@@ -26,4 +26,7 @@ a:hover { color: #fff; }
 .play { font: 14px/1 var(--display); color: var(--on); background: var(--cyan); text-decoration: none; border-radius: 8px; padding: 17px 22px; justify-self: start; box-shadow: 0 10px 24px -10px rgba(56, 217, 238, .8); transition: transform .15s, filter .15s; }
 .play:hover { color: var(--on); filter: brightness(1.08); transform: translateY(-1px); }
 .play:focus-visible, .back:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+.shot { display: block; border-radius: 12px; overflow: hidden; border: 1px solid var(--edge); line-height: 0; }
+.shot img { width: 100%; height: auto; display: block; }
+.shot:hover { border-color: var(--cyan); }
 h3 { font: 600 15px/1.4 var(--body); color: var(--ice); margin: 6px 0 -10px; }
