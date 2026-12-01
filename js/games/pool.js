@@ -575,16 +575,17 @@
     startTurn(first) {
       const pl = this.pl();
       this.aim.p = 0; this.aim.sx = 0; this.aim.sy = 0; this.charge = null; this.drag = null; this.fast = false; this.run = 0;
-      // Point the cue at something sensible: the easiest pot, or else the nearest ball to go for.
+      // The computer starts from its easiest pot (or the nearest ball). A player's cue stays where it was:
+      // the game never aims for you (Oliver: it made the game too easy).
       const c = this.B[0];
-      if (!this.brk) {
+      if (!this.brk && this.cpuTurn()) {
         const best = pots(this.B, c.x, c.z, this.targets())[0];
         if (best) this.aim.a = best.a;
         else {
           const t = this.targets().map((n) => this.B[n]).filter((b) => b && b.on).sort((p, q) => Math.hypot(p.x - c.x, p.z - c.z) - Math.hypot(q.x - c.x, q.z - c.z))[0];
           if (t) this.aim.a = Math.atan2(t.x - c.x, -(t.z - c.z));
         }
-      } else this.aim.a = (Math.random() - 0.5) * 0.02;
+      } else if (this.brk) this.aim.a = (Math.random() - 0.5) * 0.02;
       if (this.mode === 'cpu' && !pl.cpu) this.turns++;
       if (this.cpuTurn()) {
         this.phase = 'think'; this.thinkT = 0;
@@ -801,8 +802,6 @@
     placed() {
       if (this.phase !== 'place') return;
       this.inHand = false; this.phase = 'aim';
-      const best = pots(this.B, this.B[0].x, this.B[0].z, this.targets())[0];
-      if (best) this.aim.a = best.a;
     },
     // A point on the screen to a point on the cloth (or null if it misses the table).
     toTable(p) {
