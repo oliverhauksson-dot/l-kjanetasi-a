@@ -52,6 +52,9 @@
     ['words10', '🔤', 'Word nerd', 'Solve 10 words in Word Guesser.', () => P.words >= 10],
     ['words100', '📚', 'Dictionary', 'Solve 100 words in Word Guesser.', () => P.words >= 100],
     ['quiz10', '🧠', 'Know-it-all', 'Get 10 right in a row in Higher or Lower.', () => !!P.flags.quiz10],
+    ['poolwin', '🎱', 'Pool champ', 'Beat the computer in Pool.', () => !!P.flags.poolwin],
+    ['poolhard', '🎯', 'Cue master', 'Beat the Hard computer in Pool.', () => !!P.flags.poolhard],
+    ['poolrun', '⚡', 'On a roll', 'Pot 4 of your balls in one turn in Pool.', () => !!P.flags.poolrun],
     ['night', '🦉', 'Night owl', 'Finish a game between midnight and 5 am.', () => !!P.flags.night],
   ];
   // Checks every badge and returns the ones that were just earned.
