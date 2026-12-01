@@ -13,7 +13,10 @@
    only works with that PIN (on any device). Two players can have the same PIN, since it always goes with the name.
    POST /api/name { name, pin }           -> { ok: true, name, created }   (claims a free name, or checks the PIN)
    Scores also need the name's PIN, and a free name is claimed by its first score.
-   POST /api/chat { action, name, pin, ... } -> chats with friends (see "Chat" further down). */
+   POST /api/chat { action, name, pin, ... } -> chats with friends (see "Chat" further down).
+   Which games are played most (the front page puts those first):
+   GET  /api/plays                        -> { days: 30, plays: { ski: 120, snake: 80, ... } }   (the last 30 days)
+   POST /api/plays { game }               -> { ok: true }   (counts one play; one per visitor per game per day) */
 
 // The best score a very good player can really reach in each game (for Memory, the fewest moves).
 // Anything outside is refused, so a faked "Snake: 400" can't take the top spot. Raise a number if real players hit it.
@@ -37,6 +40,7 @@ const GAMES = {
   minigolf: { min: 9, max: 63, lowerWins: true }, // Shots for 9 holes: 9 is all holes in one, 7 a hole is the most.
   words: { max: 100000 }, // Word Guesser: 10 to 60 points a word.
   higherlower: { max: 1000 }, // Higher or Lower: right guesses in a row.
+  pool: { max: 100000 }, // 3D Pool: points for balls potted plus a win bonus, against the computer.
 };
 
 // The Daily Challenge game for a day (YYYY-MM-DD). This list must match DAILY in js/arcade.js.
@@ -336,6 +340,47 @@ async function chat(db, body, who) {
   }
 }
 
+/* ---------- Plays ----------
+   Counts how often each game is opened, so the front page can show the most played games first.
+   A visitor counts once per game per day (the visitor hash changes every day anyway), so reloading can't push a game up.
+   The two tables are made here the first time they are needed, so no SQL has to be run in the D1 Console for this. */
+const PLAY_DAYS = 30; // The front page ranks games by plays in the last 30 days, so a newer game can catch up.
+const KEEP_PLAYS = 90; // Older daily counts are deleted.
+let playTables = false;
+async function makePlayTables(db) {
+  if (playTables) return;
+  await db.batch([
+    db.prepare('CREATE TABLE IF NOT EXISTS plays (game TEXT NOT NULL, day TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (game, day))'),
+    db.prepare('CREATE TABLE IF NOT EXISTS played (who TEXT NOT NULL, game TEXT NOT NULL, day TEXT NOT NULL, PRIMARY KEY (who, game, day))'),
+  ]);
+  playTables = true;
+}
+async function getPlays(db) {
+  await makePlayTables(db);
+  const since = dayOf(Date.now() - (PLAY_DAYS - 1) * 864e5);
+  const { results } = await db.prepare('SELECT game, SUM(n) AS n FROM plays WHERE day >= ? GROUP BY game').bind(since).all();
+  const plays = {};
+  for (const r of results) if (GAMES[r.game]) plays[r.game] = r.n;
+  // Browsers and Cloudflare may keep this answer for 10 minutes, so a busy front page doesn't ask the database every time.
+  return new Response(JSON.stringify({ days: PLAY_DAYS, plays }), {
+    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=600' },
+  });
+}
+async function addPlay(db, game, who) {
+  if (!GAMES[game] || game === 'blackjack') return json({ error: 'Unknown game' }, 400);
+  await makePlayTables(db);
+  const now = Date.now(), day = dayOf(now);
+  const first = await db.prepare('INSERT INTO played (who, game, day) VALUES (?, ?, ?) ON CONFLICT DO NOTHING').bind(who, game, day).run();
+  if (first.meta.changes) {
+    await db.batch([
+      db.prepare('INSERT INTO plays (game, day, n) VALUES (?, ?, 1) ON CONFLICT (game, day) DO UPDATE SET n = n + 1').bind(game, day),
+      db.prepare('DELETE FROM played WHERE day < ?').bind(dayOf(now - 864e5)),
+      db.prepare('DELETE FROM plays WHERE day < ?').bind(dayOf(now - KEEP_PLAYS * 864e5)),
+    ]);
+  }
+  return json({ ok: true });
+}
+
 export default {
   // Lets jurtu.com read the answers, even though the Worker lives on pocketarcade.net.
   async fetch(request, env) {
@@ -355,7 +400,9 @@ async function handle(request, env) {
   const isDaily = url.pathname === '/api/daily';
   const isName = url.pathname === '/api/name';
   const isChat = url.pathname === '/api/chat';
-  if (url.pathname !== '/api/scores' && !isDaily && !isName && !isChat) return json({ error: 'Not found' }, 404);
+  const isPlays = url.pathname === '/api/plays';
+  if (url.pathname !== '/api/scores' && !isDaily && !isName && !isChat && !isPlays) return json({ error: 'Not found' }, 404);
+  if (isPlays && request.method === 'GET') return getPlays(env.DB);
 
   if (request.method === 'GET' && !isName && !isChat) {
     const name = cleanName(url.searchParams.get('name'));
@@ -379,6 +426,7 @@ async function handle(request, env) {
   const now = Date.now();
   const who = await visitor(request);
   if (isChat) return chat(env.DB, body, who);
+  if (isPlays) return addPlay(env.DB, body.game, who);
   if (isName) {
     const name = cleanName(body.name);
     if (!name) return json({ error: 'Type a name first (A-Z, 0-9).' }, 400);

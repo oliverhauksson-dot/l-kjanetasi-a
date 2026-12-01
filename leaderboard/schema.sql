@@ -108,3 +108,19 @@ CREATE TABLE IF NOT EXISTS best (
 );
 CREATE INDEX IF NOT EXISTS best_by_game ON best (game, score);
 INSERT OR IGNORE INTO best (game, name, score, at) SELECT game, name, score, at FROM scores;
+
+-- How often each game is played, per day, so the front page can show the most played games first (GET /api/plays).
+-- worker.js also makes these two tables by itself the first time it needs them, so running this part is optional.
+CREATE TABLE IF NOT EXISTS plays (
+  game TEXT NOT NULL,
+  day TEXT NOT NULL,
+  n INTEGER NOT NULL,
+  PRIMARY KEY (game, day)
+);
+-- Who already counted a play today (a hash of the visitor that changes every day), so one visitor counts once per game per day.
+CREATE TABLE IF NOT EXISTS played (
+  who TEXT NOT NULL,
+  game TEXT NOT NULL,
+  day TEXT NOT NULL,
+  PRIMARY KEY (who, game, day)
+);

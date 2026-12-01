@@ -103,3 +103,16 @@ To also free up the name for someone else: `DELETE FROM players WHERE name = 'BA
 
 Nobody can use someone else's name without its PIN, and one visitor gets only 10 wrong PINs an hour (one name gets 50 from everyone), so guessing a PIN takes days.
 There are no real accounts, so a determined cheater can still send a fake score. The Worker refuses scores higher than a very good player can reach (each game has a maximum at the top of `worker.js`; raise one if real players hit it), names with rude words, scores sent from other websites, and more than 20 scores from one visitor in 10 minutes. That stops almost everyone.
+
+## Most played games first + Higher or Lower + Pool (one time, December 2026)
+
+The front page now puts the most played games first. Every time someone opens a game, the Worker counts it
+(once per game per day for each visitor), and the front page asks `/api/plays` for the counts of the last 30 days.
+This Worker code also accepts scores for **Higher or Lower** and **3D Pool**.
+
+1. In the Worker (`spring-morning-a0d9`), click **Edit code**, delete what's there, paste everything in `worker.js`, and click **Deploy**.
+   No SQL is needed: the Worker makes its two new tables (`plays` and `played`) by itself.
+2. Test it: open https://pocketarcade.net/api/plays. You should see `{"days":30,"plays":{...}}`.
+   Then https://pocketarcade.net/api/scores?game=higherlower should show `{"week":...}` and not "Unknown game".
+
+Until this is done the front page keeps its normal order, and the Higher or Lower and Pool boards say the score could not be saved.
