@@ -22,6 +22,9 @@
   const lerp = (a, b, k) => a + (b - a) * k;
   const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
   const ease = (k) => k * k * (3 - 2 * k);
+  // Camera poses: {p: where it is, l: what it looks at} <-> {l, a: facing, e: how steeply it looks down, r: distance}.
+  const orbit = (q) => { const v = [q.p[0] - q.l[0], q.p[1] - q.l[1], q.p[2] - q.l[2]], r = Math.hypot(...v); return { l: q.l.slice(), a: Math.atan2(-v[0], v[2]), e: Math.asin(v[1] / r), r, fov: q.fov }; };
+  const toP = (o) => { const h = o.r * Math.cos(o.e); return [o.l[0] - h * Math.sin(o.a), o.l[1] + o.r * Math.sin(o.e), o.l[2] + h * Math.cos(o.a)]; };
   // Christmas look: 1 December to 6 January, or ?xmas on the address (?xmas=off hides it).
   const XMAS = (() => {
     const q = new URLSearchParams(location.search).get('xmas');
@@ -504,6 +507,8 @@
     power: { x: 356, y: 120, w: 36, h: 380 },
     spin: { x: 40, y: 598, r: 25 },
     view: { x: W - 40, y: 598, r: 25 },
+    zin: { x: 28, y: 286, r: 17 },
+    zout: { x: 28, y: 334, r: 17 },
     fine: { x: 84, y: 580, w: 232, h: 36 },
     ok: { x: 130, y: 578, w: 140, h: 42 },
     pick: { x: 200, y: 300, r: 104 },
@@ -527,10 +532,11 @@
   /* ---------- The game ---------- */
   const game = {
     W, H, color: 'var(--lime)', title: 'Pool', label: 'Points', quietScore: true,
-    hint: 'Drag on the table to aim, then pull the power bar down and let go. The cue ball button adds spin. Or <kbd>←</kbd><kbd>→</kbd> aim (<kbd>Shift</kbd> for fine), hold <kbd>Space</kbd> for power, <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> spin, <kbd>V</kbd> view. <kbd>P</kbd> to pause',
+    hint: 'Drag on the table to aim, then pull the power bar down and let go. The cue ball button adds spin. Or <kbd>←</kbd><kbd>→</kbd> aim (<kbd>Shift</kbd> for fine), hold <kbd>Space</kbd> for power, <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> spin, <kbd>V</kbd> view. Camera: drag up or down to tilt, <kbd>+</kbd><kbd>−</kbd> or the mouse wheel to zoom, <kbd>Q</kbd><kbd>E</kbd> to tilt. <kbd>P</kbd> to pause',
     reset() {
       this.t = 0; this.keys = {}; this.drag = null; this.spinOpen = false; this.ask = false; this.fast = false;
-      this.view = this.view || '3d'; this.cam = null; this.ending = null; this.charge = null;
+      this.view = this.view || '3d'; this.cam = null; this.lookYaw = 0;
+      if (this.camZoom === undefined) { this.camZoom = 1; this.camTilt = 0.21; } // Your own camera height and zoom, kept between games. this.ending = null; this.charge = null;
       this.aim = { a: 0, p: 0, sx: 0, sy: 0 };
       if (last) this.begin(last.mode, last.level); else this.toMenu();
     },
@@ -601,7 +607,7 @@
       strike(c, s.a, s.speed, s.sx, s.sy);
       this.rec = newRec(); this.rec.ev = [];
       this.rec.start = { x: c.x, z: c.z };
-      this.phase = 'roll'; this.acc = 0; this.rollT = 0; this.camYaw = s.a;
+      this.phase = 'roll'; this.acc = 0; this.rollT = 0; this.camYaw = s.a; this.watchF = null; this.lookYaw = 0;
       snd.cue(s.p);
       if (G) G.chalk = 0.6;
     },
@@ -707,11 +713,13 @@
       this.aim.sx = Math.abs(x) < 0.02 ? 0 : x; this.aim.sy = Math.abs(y) < 0.02 ? 0 : y;
       if (G) G.dirty = true;
     },
+    zoom(f) { this.camZoom = clamp(this.camZoom * f, 0.6, 1.6); },
     toggleView() { this.view = this.view === '3d' ? 'top' : '3d'; if (G) G.dirty = true; },
     press(down) {
-      if (down) { this.drag = { from: null }; return; }
+      if (down) { this.drag = this.pinch ? null : { from: null }; return; }
       const d = this.drag; this.drag = null;
       if (!d || !d.from) return;
+      if (d.kind === 'look' && !d.axis && this.phase === 'roll') this.fast = true;
       if (d.kind === 'power') {
         if (this.canAim() && this.aim.p >= 0.02) this.fire(this.aim.a, this.aim.p, this.aim.sx, this.aim.sy);
         else this.aim.p = 0;
@@ -720,10 +728,18 @@
     point(p) {
       const d = this.drag;
       if (!d) return;
-      if (!d.from) { d.from = p; d.kind = this.grab(p); d.a0 = this.aim.a; return; }
-      if (d.kind === 'aim' && this.canAim()) {
+      if (!d.from) { d.from = p; d.kind = this.grab(p); d.a0 = this.aim.a; d.t0 = this.camTilt; d.l0 = this.lookYaw; return; }
+      if (this.pinch) return;
+      // In 3D, a drag goes one way: sideways turns (aims), up or down tilts the camera.
+      const mx = p.x - d.from.x, my = p.y - d.from.y;
+      if ((d.kind === 'aim' || d.kind === 'look') && !d.axis && Math.hypot(mx, my) > 9) d.axis = Math.abs(mx) >= Math.abs(my) * 0.8 ? 'x' : 'y';
+      if (d.kind === 'look') {
+        if (d.axis === 'x') this.lookYaw = d.l0 + mx * 0.006;
+        else if (d.axis === 'y') this.camTilt = clamp(d.t0 - my * 0.0035, 0, 1);
+      } else if (d.kind === 'aim' && this.canAim()) {
         if (this.view === 'top' || this.phase === 'place') this.aimAt(p);
-        else this.aim.a = d.a0 + (p.x - d.from.x) * 0.0045;
+        else if (d.axis === 'y') this.camTilt = clamp(d.t0 - my * 0.0035, 0, 1);
+        else if (d.axis === 'x') this.aim.a = d.a0 + mx * 0.0045;
       } else if (d.kind === 'fine' && this.canAim()) this.aim.a = d.a0 + (p.x - d.from.x) * 0.0006;
       else if (d.kind === 'power' && this.canAim()) this.aim.p = clamp((p.y - d.from.y) / (UI.power.h * 0.82), 0, 1);
       else if (d.kind === 'spin') this.spinAt(p);
@@ -746,8 +762,13 @@
       }
       if (inCircle(p, UI.menu, 6)) { this.ask = true; return 'none'; }
       if (inCircle(p, UI.view, 6)) { this.toggleView(); return 'none'; }
+      if (this.view === '3d' && this.phase !== 'place') {
+        if (inCircle(p, UI.zin, 6)) { this.zoom(1 / 1.2); return 'none'; }
+        if (inCircle(p, UI.zout, 6)) { this.zoom(1.2); return 'none'; }
+      }
       if (this.mode === 'practice' && inBox(p, UI.rack, 4)) { if (this.phase === 'aim' || this.phase === 'place') { this.B = this.rack(); this.inHand = false; this.phase = 'aim'; this.startTurn(); Arcade.banner('NEW RACK', { color: '#b8e65c', hold: 500 }); } return 'none'; }
       if (this.mode === 'practice' && inBox(p, UI.move, 4)) { if (this.phase === 'aim') { this.inHand = true; this.phase = 'place'; } return 'none'; }
+      if ((this.phase === 'roll' || this.phase === 'settle') && this.view === '3d') return 'look'; // drag to look around, tap to speed up
       if (this.phase === 'roll') { this.fast = true; return 'none'; }
       if (this.phase === 'place') {
         if (inBox(p, UI.ok, 6)) { this.placed(); return 'none'; }
@@ -806,6 +827,13 @@
         if (this.charge) { this.charge.t += dt; this.aim.p = clamp(this.charge.t / 1.6, 0, 1); }
         if (k.ArrowLeft || k.ArrowRight || k.ArrowUp || k.ArrowDown || this.charge) { if (G) G.dirty = true; }
       }
+      { // Camera keys: + and - zoom, Q and E tilt.
+        const k = this.keys;
+        if (k.Equal || k.NumpadAdd) this.zoom(Math.exp(-dt * 0.9));
+        if (k.Minus || k.NumpadSubtract) this.zoom(Math.exp(dt * 0.9));
+        if (k.KeyQ) this.camTilt = clamp(this.camTilt + dt * 0.7, 0, 1);
+        if (k.KeyE) this.camTilt = clamp(this.camTilt - dt * 0.7, 0, 1);
+      }
       if (this.phase === 'place') {
         const k = this.keys, v = 0.6 * dt, c = this.B[0];
         const mx = (k.ArrowRight ? 1 : 0) - (k.ArrowLeft ? 1 : 0), mz = (k.ArrowDown ? 1 : 0) - (k.ArrowUp ? 1 : 0);
@@ -822,11 +850,12 @@
         if (this.cpuT >= 0.85) { this.phase = 'cpuaim'; this.cpuT = 0; this.cpuA0 = this.aim.a; }
       } else if (this.phase === 'cpuaim') {
         this.cpuT += dt;
-        const k = ease(clamp(this.cpuT / 0.8, 0, 1)), pl = this.plan;
+        // A big turn takes longer, so the camera behind the cue doesn't whip round.
+        const pl = this.plan, turnT = 0.5 + Math.abs(wrapA(pl.a - this.cpuA0)) / Math.PI * 1.2, k = ease(clamp(this.cpuT / turnT, 0, 1));
         this.aim.a = this.cpuA0 + wrapA(pl.a - this.cpuA0) * k;
         this.aim.sx = pl.sx * k; this.aim.sy = pl.sy * k;
-        this.aim.p = powerOf(pl.speed) * clamp((this.cpuT - 0.9) / 0.6, 0, 1);
-        if (this.cpuT > 1.75) { this.aim.a = pl.a; this.shot = { a: pl.a, speed: pl.speed, p: powerOf(pl.speed), sx: pl.sx, sy: pl.sy }; this.phase = 'strike'; this.strikeT = 0; }
+        this.aim.p = powerOf(pl.speed) * clamp((this.cpuT - turnT - 0.1) / 0.6, 0, 1);
+        if (this.cpuT > turnT + 0.95) { this.aim.a = pl.a; this.shot = { a: pl.a, speed: pl.speed, p: powerOf(pl.speed), sx: pl.sx, sy: pl.sy }; this.phase = 'strike'; this.strikeT = 0; }
       } else if (this.phase === 'strike') {
         this.strikeT += dt;
         if (this.strikeT >= this.strikeDur()) this.hit();
@@ -880,30 +909,51 @@
       if (kind === 'top') return { p: [0, 3.25, 0.34], l: [0, 0, 0.05], fov: 50 };
       if (kind === 'menu') { const a = this.t * 0.1 + 0.6; return { p: [Math.sin(a) * 2.6, 1.05, Math.cos(a) * 2.9], l: [0, -0.15, 0], fov: 50 }; }
       if (kind === 'aim') {
-        const [dx, dz] = dir(this.aim.a);
-        return { p: [c.x - dx * 1.05, 0.5, c.z - dz * 1.05], l: [c.x + dx * 0.75, -0.08, c.z + dz * 0.75], fov: 50 };
+        // camTilt: 0 = low behind the cue, 1 = high above it. camZoom: under 1 is closer.
+        const [dx, dz] = dir(this.aim.a), t = this.camTilt, z = this.camZoom, back = 1.05 * z, ahead = lerp(0.75, 0.35, t) * Math.min(1, z);
+        return { p: [c.x - dx * back, lerp(0.3, 1.25, t) * z, c.z - dz * back], l: [c.x + dx * ahead, -0.08, c.z + dz * ahead], fov: 50 };
       }
       // Watching a shot: from behind and above, looking at the balls that are moving.
+      // Faster balls count more, so a ball that slows down fades out of the picture instead of the view jumping when it stops.
       let fx = 0, fz = 0, n = 0;
-      for (const b of this.B) if (b.on && b.mv) { fx += b.x; fz += b.z; n++; }
-      if (!n) { fx = c.x; fz = c.z; n = 1; }
-      fx /= n; fz /= n;
-      const [dx, dz] = dir(this.camYaw);
+      for (const b of this.B) if (b.on && b.mv) { const w = Math.min(1, Math.hypot(b.vx, b.vz)) + 0.02; fx += b.x * w; fz += b.z * w; n += w; }
+      if (n) { fx /= n; fz /= n; this.watchF = [fx, fz]; } // When everything has stopped, stay where the last ball stopped.
+      else [fx, fz] = this.watchF || [c.x, c.z];
+      const [dx, dz] = dir(this.camYaw + this.lookYaw), z = this.camZoom;
       fx = clamp(fx, -HX * 0.6, HX * 0.6); fz = clamp(fz, -HZ * 0.75, HZ * 0.75);
-      return { p: [fx - dx * 1.25, 1.05, fz - dz * 1.25], l: [fx + dx * 0.15, -0.05, fz + dz * 0.15], fov: 52 };
+      return { p: [fx - dx * 1.25 * z, (0.95 + this.camTilt * 0.6) * z, fz - dz * 1.25 * z], l: [fx + dx * 0.15, -0.05, fz + dz * 0.15], fov: 52 };
     },
+    // The camera glides around the table (like a person walking round it) instead of cutting straight across.
+    // It is kept as: the point it looks at, which way it faces, how high it looks down from, how far away, and zoom.
     camera(dt) {
       const ph = this.phase;
       let kind, speed = 5;
       if (ph === 'menu') { kind = 'menu'; speed = 30; }
       else if (ph === 'place' || (this.view === 'top' && ph !== 'end')) { kind = 'top'; speed = 6; }
-      else if (ph === 'roll' || ph === 'settle' || ph === 'end') { kind = 'watch'; speed = 1.6; }
-      else { kind = 'aim'; speed = ph === 'aim' ? 25 : ph === 'cpuaim' || ph === 'strike' ? 12 : 4; }
-      const want = this.camOverride || this.pose(kind);
-      if (!this.cam || calm() || this.camOverride) { this.cam = { p: want.p.slice(), l: want.l.slice(), fov: want.fov }; return; }
-      const k = 1 - Math.exp(-dt * speed);
-      for (let i = 0; i < 3; i++) { this.cam.p[i] = lerp(this.cam.p[i], want.p[i], k); this.cam.l[i] = lerp(this.cam.l[i], want.l[i], k); }
-      this.cam.fov = lerp(this.cam.fov, want.fov, k);
+      else if (ph === 'roll' || ph === 'settle' || ph === 'end') { kind = 'watch'; speed = 2.2; }
+      else { kind = 'aim'; speed = ph === 'aim' ? 22 : ph === 'cpuaim' || ph === 'strike' ? 9 : 4; }
+      const want = orbit(this.camOverride || this.pose(kind));
+      if (!this.cam || calm() || this.camOverride) { this.cam = { o: want, sm: { ...want, l: want.l.slice() }, kind }; this.cam.p = toP(want); this.cam.l = want.l.slice(); this.cam.fov = want.fov; return; }
+      const cm = this.cam, o = cm.o;
+      // sm follows the wanted view smoothly. On a change to a new kind of view, the camera swings from where it was to sm,
+      // starting and ending gently (longer for a bigger turn), so it never jumps or whips round.
+      if (cm.kind !== kind) {
+        const far = Math.abs(wrapA(want.a - o.a)) / Math.PI + Math.hypot(want.l[0] - o.l[0], want.l[2] - o.l[2]) * 0.4;
+        cm.kind = kind; cm.from = { l: o.l.slice(), a: o.a, e: o.e, r: o.r, fov: o.fov }; cm.t = 0; cm.dur = clamp(0.8 + far, 0.8, 1.8);
+        cm.sm = { ...want, l: want.l.slice() }; cm.da = wrapA(want.a - o.a);
+      }
+      const sm = cm.sm, k = 1 - Math.exp(-dt * speed);
+      for (let i = 0; i < 3; i++) sm.l[i] = lerp(sm.l[i], want.l[i], k);
+      sm.a += wrapA(want.a - sm.a) * k; sm.e = lerp(sm.e, want.e, k); sm.r = lerp(sm.r, want.r, k); sm.fov = lerp(sm.fov, want.fov, k);
+      if (cm.from) {
+        cm.t += dt;
+        const f = cm.from, j = ease(clamp(cm.t / cm.dur, 0, 1));
+        cm.da += wrapA(sm.a - f.a - cm.da); // the turn still to go, kept unwrapped so it can't flip to the other way round
+        for (let i = 0; i < 3; i++) o.l[i] = lerp(f.l[i], sm.l[i], j);
+        o.a = f.a + cm.da * j; o.e = lerp(f.e, sm.e, j); o.r = lerp(f.r, sm.r, j); o.fov = lerp(f.fov, sm.fov, j);
+        if (j >= 1) cm.from = null;
+      } else { o.l = sm.l.slice(); o.a = sm.a; o.e = sm.e; o.r = sm.r; o.fov = sm.fov; }
+      cm.p = toP(o); cm.l = o.l.slice(); cm.fov = o.fov;
     },
 
     /* ---------- Drawing ---------- */
@@ -932,7 +982,8 @@
       if (G.dirty || moved || changed || twinkle || this.phase !== G.lastPhase) {
         cam.position.set(...cp.p); cam.lookAt(...cp.l);
         if (Math.abs(cam.fov - cp.fov) > 1e-3) { cam.fov = cp.fov; cam.updateProjectionMatrix(); }
-        G.lamp.visible = cp.p[1] < 1.5;
+        // Hide the lamp when the camera is high up or right above it (it used to fill the screen while watching a shot).
+        G.lamp.visible = !(cp.p[1] > 1.5 || (cp.p[1] > 0.86 && Math.abs(cp.p[0]) < 0.42 && Math.abs(cp.p[2]) < 1.0));
         if (XMAS) { G.lastXmas = now; animateLights(now / 1000); }
         G.r.render(G.scene, cam);
         G.lastCam = { p: cp.p.slice(), l: cp.l.slice(), fov: cp.fov };
@@ -1079,6 +1130,7 @@
       if (this.canAim() || ph === 'place' || ph === 'think' || ph === 'cpuaim' || ph === 'roll' || ph === 'settle') {
         if (this.canAim()) this.spinButton();
         this.iconButton(UI.view, this.view === '3d' ? 'TOP' : '3D');
+        if (this.view === '3d' && ph !== 'place') { this.iconButton(UI.zin, '+', 'ZOOM'); this.iconButton(UI.zout, '-', ''); }
       }
       if (ph === 'place') {
         const b = UI.ok; ctx.fillStyle = '#b8e65c'; rr(b.x, b.y, b.w, b.h, 10); ctx.fill();
@@ -1163,11 +1215,11 @@
       cueBallIcon(s.x, s.y, s.r, this.aim.sx, this.aim.sy);
       ctx.font = font(6); ctx.textAlign = 'center'; ctx.fillStyle = '#f4ecdc'; ctx.fillText('SPIN', s.x, s.y - s.r - 10);
     },
-    iconButton(b, label) {
+    iconButton(b, label, title = 'VIEW') {
       ctx.fillStyle = 'rgba(6,8,16,.62)'; ctx.beginPath(); ctx.arc(b.x, b.y, b.r + 4, 0, TAU); ctx.fill();
       ctx.strokeStyle = 'rgba(255,255,255,.3)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, TAU); ctx.stroke();
-      ctx.font = font(8); ctx.textAlign = 'center'; ctx.fillStyle = '#f4ecdc'; ctx.fillText(label, b.x, b.y + 1);
-      ctx.font = font(6); ctx.fillText('VIEW', b.x, b.y - b.r - 10);
+      ctx.font = font(label.length === 1 ? 12 : 8); ctx.textAlign = 'center'; ctx.fillStyle = '#f4ecdc'; ctx.fillText(label, b.x, b.y + 1);
+      if (title) { ctx.font = font(6); ctx.fillText(title, b.x, b.y - b.r - 10); }
     },
     spinPicker() {
       ctx.fillStyle = 'rgba(4,6,12,.6)'; ctx.fillRect(0, 0, W, H);
@@ -1544,5 +1596,33 @@
   game._t = PHYS;
   Object.defineProperty(game, '_G', { get: () => G });
   if (/[?&]pooltest\b/.test(location.search) || window.POOL_NO_3D) window.POOL = game;
+  // Camera zoom: the mouse wheel on a computer, two fingers (pinch) on a phone.
+  const cv = typeof document.getElementById === 'function' && document.getElementById('cv');
+  if (cv) {
+    const mine = () => { const c = Arcade.current(); return c && c.id === 'pool' && game.phase && game.phase !== 'menu' && game.view === '3d'; };
+    cv.addEventListener('wheel', (e) => { if (!mine()) return; e.preventDefault(); game.zoom(Math.exp(clamp(e.deltaY, -120, 120) * 0.0015)); }, { passive: false });
+    const fingers = new Map();
+    let pinch0 = 0, zoom0 = 1;
+    const gap = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+    // Capture on the parent runs before the game's own finger handling, so a second finger never aims or presses a button.
+    const host = cv.parentElement || cv;
+    host.addEventListener('pointerdown', (e) => {
+      if (e.target !== cv || e.pointerType !== 'touch') return;
+      fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (fingers.size === 2 && mine()) {
+        game.pinch = true; pinch0 = gap(); zoom0 = game.camZoom;
+        if (game.drag && game.drag.kind === 'power') game.aim.p = 0; // never shoot by accident
+        if (game.drag && game.drag.kind === 'aim' && game.drag.a0 !== undefined) game.aim.a = game.drag.a0;
+        game.drag = null;
+      }
+    }, true);
+    host.addEventListener('pointermove', (e) => {
+      if (!fingers.has(e.pointerId)) return;
+      fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (game.pinch && fingers.size === 2 && pinch0 > 0) { game.camZoom = clamp(zoom0 * pinch0 / Math.max(10, gap()), 0.6, 1.6); }
+    }, true);
+    const up = (e) => { fingers.delete(e.pointerId); if (!fingers.size) game.pinch = false; };
+    host.addEventListener('pointerup', up, true); host.addEventListener('pointercancel', up, true);
+  }
   Arcade.register('pool', game);
 })();
