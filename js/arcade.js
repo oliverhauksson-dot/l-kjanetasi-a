@@ -403,9 +403,14 @@
     async show(gid, g, score, day) {
       const ask = ++this.ask;
       this.day = day; // A Daily Challenge game goes on that day's board instead of the game's.
+      this.g = g;
       const { data, error } = await api(boardUrl(gid, day));
       if (ask !== this.ask) return;
-      if (error || !Array.isArray(data.scores) || (day && (data.day !== day || data.game !== gid))) { paintOffline(this.el, this.title()); return; }
+      if (error || !Array.isArray(data.scores) || (day && (data.day !== day || data.game !== gid))) {
+        paintOffline(this.el, this.title());
+        if (error === OFFLINE && this.later(gid, g, score, day)) this.el.querySelector('p').textContent = LATER;
+        return;
+      }
       // Every real score can be saved, so everyone gets a place. Only save when it beats the name's saved best.
       const beats = (best) => (g.lowerWins ? score < best : score > best);
       const fits = score >= (this.MIN[gid] ?? 1) && (!data.me || beats(data.me.score));
@@ -417,6 +422,12 @@
     save(gid, score, name, pin) {
       return api(this.day ? '/api/daily' : '/api/scores', { game: gid, name, pin, score, day: this.day });
     },
+    // No internet at game over: with a name on this device, the score waits in the outbox and is sent at the next sync.
+    later(gid, g, score, day) {
+      if (!player.get() || score < (this.MIN[gid] ?? 1)) return false;
+      outbox.add({ game: gid, score, day: day || null, lower: !!g.lowerWins });
+      return true;
+    },
     // Signed in on this device: the score saves by itself.
     async autoSave(gid, score, me, ask) {
       const msg = document.createElement('p'); msg.className = 'lbmsg'; msg.textContent = 'Saving as ' + me.name + '...';
@@ -426,7 +437,7 @@
       if (!error) { paintBoard(this.el, this.title(), data, gid); emit('saved', { id: gid, me: data.me }); return; }
       msg.remove();
       if (taken) { player.forget(); paintWho(); this.askName(gid, score, ask, 'The PIN saved on this device is wrong. Type it again.'); return; }
-      const p = document.createElement('p'); p.className = 'lbmsg'; p.textContent = error;
+      const p = document.createElement('p'); p.className = 'lbmsg'; p.textContent = error === OFFLINE && this.later(gid, this.g, score, this.day) ? LATER : error;
       this.el.insertBefore(p, this.el.querySelector('ol'));
     },
     askName(gid, score, ask, note) {
@@ -436,7 +447,7 @@
         const { data, error } = await this.save(gid, score, name, pin);
         if (ask !== this.ask) return null;
         if (error) return error;
-        player.set(name, pin); paintWho();
+        player.set(name, pin); paintWho(); sync();
         paintBoard(this.el, this.title(), data, gid);
         emit('saved', { id: gid, me: data.me });
         return null;
@@ -456,26 +467,159 @@
     if (me) {
       const p = document.createElement('p');
       p.append('Playing as ');
-      const b = document.createElement('b'); b.textContent = me.name; p.append(b, '. Your scores save by themselves.');
+      const b = document.createElement('b'); b.textContent = me.name; p.append(b, '. Your scores and badges save by themselves, on every device where you use this name.');
       const change = document.createElement('button'); change.className = 'link'; change.textContent = 'Change name';
-      change.addEventListener('click', () => { player.forget(); whoNote = ''; paintWho(); });
+      // Saves this device's latest scores with the old name one last time before letting go of its PIN.
+      change.addEventListener('click', () => { sync(me); player.forget(); whoNote = ''; paintWho(); });
       who.append(p, change);
       if (whoNote) { const n = document.createElement('p'); n.className = 'lbmsg'; n.textContent = whoNote; who.appendChild(n); }
       return;
     }
     const tag = document.createElement('p'); tag.className = 'dtag'; tag.textContent = 'YOUR LEADERBOARD NAME';
     const help = document.createElement('p'); help.className = 'whohelp';
-    help.textContent = 'New name? Make up any 4-digit PIN and remember it. On another phone or computer, type the same name and PIN.';
+    help.textContent = 'New name? Make up any 4-digit PIN and remember it. On another phone or computer, type the same name and PIN to get your scores and badges there too.';
     const form = nameForm('Save name', async (name, pin) => {
       const { data, error } = await api('/api/name', { name, pin });
       if (error) return error;
       player.set(data.name, pin);
-      whoNote = data.created ? 'Name saved! Remember your PIN for your other devices.' : 'Welcome back, ' + data.name + '!';
-      paintWho();
+      whoNote = data.created ? 'Name saved! Remember your PIN for your other devices.' : 'Welcome back, ' + data.name + '! Your scores and badges from your other devices are on their way.';
+      paintWho(); sync();
       return null;
     });
     who.append(tag, form, help);
   }
+
+  /* ---------- Your scores on every device ---------- */
+  // Best scores (localStorage "arcade:<board>"), the streak and badges ("arcade:progress", js/progress.js) and the Fishing
+  // book ("arcade:fishbook") are kept on each device. With a leaderboard name they are also kept with the name on the server
+  // (POST /api/profile in leaderboard/worker.js), so they follow the player to every phone and computer.
+  // sync() gets the server's copy, merges it with this device's (the better best score, the longer streak, every badge),
+  // and saves the result on both sides. It runs on page load, after typing a name and PIN, and a few seconds after a game.
+  // "arcade:synced-as" remembers whose scores this device holds. If someone signs in with a different name (two players
+  // sharing a tablet), the device swaps to that player's scores instead of mixing the two.
+  // Scores that couldn't go on the leaderboard because the internet was down wait in "arcade:outbox" and are sent at the next sync.
+  // Endless Ski outfits unlock from the best Ski score, so they come along by themselves.
+  const LATER = 'No internet right now. Your score will go on the leaderboard when you\'re back online.';
+  const LOWER = ['memory', 'minigolf', 'gp']; // Fewer is better. The Apex GP tracks are read from its card, and the server sends its own list too.
+  const isObj = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
+  const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+  const readJSON = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v === null || v === undefined ? d : v; } catch (e) { return d; } };
+  const writeJSON = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+  // Every best score a device can have: each game card, each Apex GP track and the Cube Rush levels.
+  function scoreKeys() {
+    const keys = new Set(['cube-1', 'cube-2', 'cube-3']);
+    $$('.menu [data-best]').forEach((el) => keys.add(el.dataset.best));
+    $$('.menu [data-boards]').forEach((el) => el.dataset.boards.split(',').forEach((b) => keys.add(b.split(':')[0])));
+    return [...keys];
+  }
+  function lowerSet(extra) {
+    const low = new Set(LOWER.concat(Array.isArray(extra) ? extra : []));
+    $$('.menu [data-boards][data-boardfmt="time"]').forEach((el) => el.dataset.boards.split(',').forEach((b) => low.add(b.split(':')[0])));
+    return low;
+  }
+  // This device's copy.
+  function collect() {
+    const best = {};
+    scoreKeys().forEach((k) => { const v = store.get(k); if (v !== null) best[k] = v; });
+    const fish = readJSON('arcade:fishbook', []);
+    return { best, progress: readJSON('arcade:progress', {}), fish: Array.isArray(fish) ? fish : [] };
+  }
+  function mergeBest(a, b, low) {
+    const out = Object.assign({}, isObj(a) ? a : {});
+    for (const [k, v] of Object.entries(isObj(b) ? b : {})) {
+      if (typeof v !== 'number' || !Number.isFinite(v)) continue;
+      if (out[k] === undefined || (low.has(k) ? v < out[k] : v > out[k])) out[k] = v;
+    }
+    return out;
+  }
+  // Two copies of js/progress.js's saved progress. Counters take the bigger number, so nothing is ever counted twice.
+  function mergeProgress(a, b) {
+    a = isObj(a) ? a : {}; b = isObj(b) ? b : {};
+    const out = Object.assign({}, b, a);
+    const sa = isObj(a.streak) ? a.streak : {}, sb = isObj(b.streak) ? b.streak : {};
+    const la = String(sa.last || ''), lb = String(sb.last || '');
+    const s = la > lb ? sa : lb > la ? sb : num(sa.n) >= num(sb.n) ? sa : sb; // The streak that was played most recently.
+    out.streak = { n: num(s.n), best: Math.max(num(sa.best), num(sb.best), num(s.n)), last: String(s.last || '') };
+    ['total', 'bests', 'words', 'saved', 'sent', 'beat'].forEach((k) => { out[k] = Math.max(num(a[k]), num(b[k])); });
+    const most = (x, y) => { const o = {}; [x, y].forEach((m) => { if (isObj(m)) for (const [k, v] of Object.entries(m)) o[k] = Math.max(o[k] || 0, num(v)); }); return o; };
+    out.played = most(a.played, b.played);
+    out.flags = Object.assign({}, isObj(b.flags) ? b.flags : {}, isObj(a.flags) ? a.flags : {});
+    out.badges = {}; // Each badge keeps the day it was first earned.
+    [a.badges, b.badges].forEach((m) => { if (isObj(m)) for (const [k, v] of Object.entries(m)) { const t = num(v); if (t && (!out.badges[k] || t < out.badges[k])) out.badges[k] = t; } });
+    const days = new Set([].concat(Array.isArray(a.dailyDays) ? a.dailyDays : [], Array.isArray(b.dailyDays) ? b.dailyDays : []).map(String));
+    out.dailyDays = [...days].sort().slice(-400);
+    return out;
+  }
+  const merge = (a, b, low) => ({
+    best: mergeBest(a.best, b.best, low),
+    progress: mergeProgress(a.progress, b.progress),
+    fish: [...new Set([].concat(a.fish || [], b.fish || []).filter((f) => typeof f === 'string'))],
+  });
+  // Puts a copy on this device. swap: it's another player's, so scores this device has that the copy doesn't are removed.
+  function writeLocal(d, swap) {
+    scoreKeys().forEach((k) => {
+      if (d.best[k] !== undefined) store.set(k, d.best[k]);
+      else if (swap) { try { localStorage.removeItem('arcade:' + k); } catch (e) {} }
+    });
+    writeJSON('arcade:progress', d.progress);
+    writeJSON('arcade:fishbook', d.fish);
+  }
+  const outbox = {
+    load() { const l = readJSON('arcade:outbox', []); return Array.isArray(l) ? l : []; },
+    // Keeps only the best waiting score for each board, and at most 30.
+    add(s) {
+      const list = this.load(), same = list.find((o) => o.game === s.game && o.day === s.day);
+      if (same && (s.lower ? same.score <= s.score : same.score >= s.score)) return;
+      writeJSON('arcade:outbox', list.filter((o) => o !== same).concat([s]).slice(-30));
+    },
+  };
+  async function sendOutbox(me) {
+    const list = outbox.load();
+    if (!list.length) return;
+    const left = [];
+    for (const s of list) {
+      const daily = !!s.day && s.day === today(); // A Daily Challenge score from an earlier day goes on the game's own board.
+      const { error } = await api(daily ? '/api/daily' : '/api/scores', { game: s.game, name: me.name, pin: me.pin, score: s.score, day: daily ? s.day : undefined });
+      if (error === OFFLINE || /Slow down/.test(error || '')) left.push(s); // Try again next time. Anything else (a refused score) is dropped.
+    }
+    const added = outbox.load().filter((o) => !list.some((s) => s.game === o.game && s.day === o.day && s.score === o.score));
+    writeJSON('arcade:outbox', left.concat(added).slice(-30));
+  }
+  async function syncOnce(me) {
+    if (!me) return;
+    await sendOutbox(me);
+    const { data, error } = await api('/api/profile', { name: me.name, pin: me.pin });
+    if (error || !data || !data.ok) return; // Offline, or the PIN is wrong: the next game's save sorts that out.
+    const low = lowerSet(data.lower), saved = isObj(data.data) ? data.data : {};
+    const server = { best: mergeBest(saved.best, data.best, low), progress: saved.progress, fish: Array.isArray(saved.fish) ? saved.fish : [] };
+    let owner = null; try { owner = localStorage.getItem('arcade:synced-as'); } catch (e) {}
+    const swap = !!owner && owner !== me.name;
+    // From here to writeLocal nothing waits, so a game can't save something in between that gets lost.
+    const before = JSON.stringify(collect());
+    const mine = swap ? { best: {}, progress: {}, fish: [] } : collect();
+    const both = merge(mine, server, low);
+    writeLocal(both, swap);
+    try { localStorage.setItem('arcade:synced-as', me.name); } catch (e) {}
+    if (JSON.stringify(collect()) !== before) {
+      $$('[data-best]').forEach((el) => { el.textContent = fmtBest(el.dataset.best); });
+      if (game && !screen.hidden) bestEl.textContent = fmtBest(game.boardId || id);
+      emit('synced');
+    }
+    if (JSON.stringify(both) !== JSON.stringify(saved)) await api('/api/profile', { name: me.name, pin: me.pin, data: both });
+  }
+  // One sync at a time, in order. me: the player to sync (the one on this device by default).
+  let syncChain = Promise.resolve(), lastSync = 0, syncTimer = 0;
+  function sync(me) {
+    lastSync = Date.now();
+    const who = me || player.get();
+    syncChain = syncChain.then(() => syncOnce(who)).catch(() => {});
+    return syncChain;
+  }
+  // After a game (and after its score is saved), wait a moment so everything that game changed goes in one sync.
+  const syncSoon = () => { clearTimeout(syncTimer); syncTimer = setTimeout(() => { if (player.get()) sync(); }, 3000); };
+  ['over', 'saved', 'shared'].forEach((t) => on(t, syncSoon));
+  // Coming back to the tab or the home screen app: get what was played on another device in the meantime.
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && player.get() && Date.now() - lastSync > 30000) sync(); });
 
   /* ---------- Leaderboard page ---------- */
   const boards = $('#boards'), blist = $('#blist'), btabs = $('#btabs'), bwhen = $('#bwhen');
@@ -892,6 +1036,7 @@
   });
 
   refreshMenu();
+  if (player.get()) sync();
   // Game pages link here as ?play=<game> so a search visitor lands right in that game. ?daily opens today's Daily Challenge.
   const params = new URLSearchParams(location.search), startId = params.get('play');
   if (params.has('daily')) openDaily();

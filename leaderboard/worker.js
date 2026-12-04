@@ -16,7 +16,9 @@
    POST /api/chat { action, name, pin, ... } -> chats with friends (see "Chat" further down).
    Which games are played most (the front page puts those first):
    GET  /api/plays                        -> { days: 30, plays: { ski: 120, snake: 80, ... } }   (the last 30 days)
-   POST /api/plays { game }               -> { ok: true }   (counts one play; one per visitor per game per day) */
+   POST /api/plays { game }               -> { ok: true }   (counts one play; one per visitor per game per day)
+   A player's scores and badges on every device (see "Profiles" further down):
+   POST /api/profile { name, pin[, data] } -> { ok: true, name, data, best, lower }   (needs the name's PIN) */
 
 // The best score a very good player can really reach in each game (for Memory, the fewest moves).
 // Anything outside is refused, so a faked "Snake: 400" can't take the top spot. Raise a number if real players hit it.
@@ -387,6 +389,47 @@ async function addPlay(db, game, who) {
   return json({ ok: true });
 }
 
+/* ---------- Profiles ----------
+   Lets a player's best scores, streak, badges and Fishing book follow their name and PIN to every phone and computer.
+   The website keeps them on each device (localStorage) and merges them with this copy: on page load, after typing the
+   name and PIN, and after each game. The merging is done by the website (js/arcade.js, "Your scores on every device"),
+   so this only keeps one copy per name and hands it back.
+   POST /api/profile { name, pin }        -> { ok, name, data, best, lower }   data: the saved copy (or null)
+   POST /api/profile { name, pin, data }  -> the same, after saving data as the new copy
+   best is { game: score } from the all-time board, and lower lists the games where fewer is better.
+   The table is made here the first time it's needed, so no SQL has to be run in the D1 Console for this. */
+const PROFILE_MAX = 32000; // Letters in one saved copy. A busy player's is about 3000.
+let profileTable = false;
+async function profile(db, body, who) {
+  const name = cleanName(body.name);
+  if (!name) return json({ error: 'Type a name first (A-Z, 0-9).' }, 400);
+  const me = await login(db, name, body.pin, who);
+  if (me.error) return json({ error: me.error, taken: !!me.taken }, me.status);
+  if (!profileTable) {
+    await db.prepare('CREATE TABLE IF NOT EXISTS profiles (name TEXT PRIMARY KEY, data TEXT NOT NULL, at INTEGER NOT NULL)').run();
+    profileTable = true;
+  }
+  let data = null;
+  if (body.data !== undefined && body.data !== null) {
+    if (typeof body.data !== 'object' || Array.isArray(body.data)) return json({ error: 'Bad request' }, 400);
+    const text = JSON.stringify(body.data);
+    if (text.length > PROFILE_MAX) return json({ error: 'Too much to save.' }, 413);
+    await db.prepare('INSERT INTO profiles (name, data, at) VALUES (?, ?, ?) ON CONFLICT (name) DO UPDATE SET data = excluded.data, at = excluded.at')
+      .bind(name, text, Date.now()).run();
+    data = body.data;
+  } else {
+    const row = await db.prepare('SELECT data FROM profiles WHERE name = ?').bind(name).first();
+    try { data = row ? JSON.parse(row.data) : null; } catch (e) { data = null; }
+  }
+  const best = {};
+  try {
+    const { results } = await db.prepare('SELECT game, score FROM best WHERE name = ?').bind(name).all();
+    for (const r of results) if (GAMES[r.game]) best[r.game] = r.score;
+  } catch (e) { /* The best table isn't there yet. */ }
+  const lower = Object.keys(GAMES).filter((g) => GAMES[g].lowerWins);
+  return json({ ok: true, name, data, best, lower });
+}
+
 export default {
   // Lets jurtu.com read the answers, even though the Worker lives on pocketarcade.net.
   async fetch(request, env) {
@@ -407,10 +450,11 @@ async function handle(request, env) {
   const isName = url.pathname === '/api/name';
   const isChat = url.pathname === '/api/chat';
   const isPlays = url.pathname === '/api/plays';
-  if (url.pathname !== '/api/scores' && !isDaily && !isName && !isChat && !isPlays) return json({ error: 'Not found' }, 404);
+  const isProfile = url.pathname === '/api/profile';
+  if (url.pathname !== '/api/scores' && !isDaily && !isName && !isChat && !isPlays && !isProfile) return json({ error: 'Not found' }, 404);
   if (isPlays && request.method === 'GET') return getPlays(env.DB);
 
-  if (request.method === 'GET' && !isName && !isChat) {
+  if (request.method === 'GET' && !isName && !isChat && !isProfile) {
     const name = cleanName(url.searchParams.get('name'));
     if (isDaily) {
       const day = dayOf(Date.now());
@@ -433,6 +477,7 @@ async function handle(request, env) {
   const who = await visitor(request);
   if (isChat) return chat(env.DB, body, who);
   if (isPlays) return addPlay(env.DB, body.game, who);
+  if (isProfile) return profile(env.DB, body || {}, who);
   if (isName) {
     const name = cleanName(body.name);
     if (!name) return json({ error: 'Type a name first (A-Z, 0-9).' }, 400);

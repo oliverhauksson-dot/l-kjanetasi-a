@@ -65,6 +65,15 @@ How it stays safe:
 - Messages with rude words, links, email addresses or phone numbers are refused. Messages are at most 150 letters, one player can send 15 a minute, and messages are deleted after 7 days.
 - Anyone can tap a message to **Block** that person (their messages are hidden for you) or **Report** it.
 
+## Scores on every device update (one time)
+
+A player's best scores, streak, badges and Fishing book now follow their name and PIN to every phone and computer (`POST /api/profile`).
+The Worker makes the new `profiles` table by itself, so there is nothing to run in the D1 Console.
+Until you paste the new `worker.js`, everything works as before and the scores just stay on each device.
+
+1. In the Worker, click **Edit code**, delete what's there, paste everything in `worker.js`, and click **Deploy**.
+2. Test it: on one device, type your name and PIN under the Daily Challenge and play a game. On another device, type the same name and PIN. The game's Best number should show up there.
+
 ## Reading reports
 
 In the D1 **Console**, run:
