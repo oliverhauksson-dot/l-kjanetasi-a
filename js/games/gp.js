@@ -977,7 +977,7 @@
       ctx.fillStyle = '#06102e'; ctx.font = font(14); ctx.fillText(this.mode === 'race' ? 'START RACE' : 'START', 0, 1);
       ctx.restore();
       this.ui.push({ x: W / 2 - 120, y: sy, w: 240, h: 60, tap: () => this.go() });
-      if (!TOUCH) { ctx.font = font(6); ctx.fillStyle = C.muted; ctx.fillText('← → TRACK  ·  ↑ ↓ MODE  ·  ENTER TO START', W / 2, sy + 84); }
+      if (!TOUCH) { ctx.font = font(6); ctx.fillStyle = C.muted; ctx.fillText('LEFT/RIGHT: TRACK  ·  UP/DOWN: MODE  ·  ENTER: START', W / 2, sy + 84); }
     },
 
     /* ---------- The results ---------- */
@@ -1455,8 +1455,8 @@
     S.marks = new T.InstancedMesh(markGeo, new T.MeshBasicMaterial({ color: '#141416', transparent: true, opacity: 0.45, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }), 600);
     S.marks.count = 0; S.marks.frustumCulled = false; scene.add(S.marks);
     S.puffs = [];
-    const puffGeo = new T.IcosahedronGeometry(1, 0);
-    for (let k = 0; k < 40; k++) { const p = new T.Mesh(puffGeo, new T.MeshLambertMaterial({ color: '#e4e6ea', transparent: true, depthWrite: false, flatShading: true })); p.visible = false; scene.add(p); S.puffs.push({ m: p, life: 0 }); }
+    // Smoke: soft round sprites that always face the camera.
+    for (let k = 0; k < 40; k++) { const p = new T.Sprite(new T.SpriteMaterial({ map: X.glow, color: '#e4e6ea', transparent: true, depthWrite: false })); p.visible = false; scene.add(p); S.puffs.push({ m: p, life: 0 }); }
     parkCars(tr);
     quality(R.q);
   }
@@ -1769,13 +1769,13 @@
     if (me.hit > 0) { me.hit -= 1 / 60; for (let k = 0; k < 2; k++) puff(me.x, me.z, '#ffb347', 0.25); }
     for (const p of S.puffs) {
       if (p.life <= 0) { p.m.visible = false; continue; }
-      p.life -= 1 / 60; p.m.visible = true; p.m.position.y += 0.03; p.m.scale.multiplyScalar(1.025);
-      p.m.material.opacity = Math.max(0, p.life) * 0.6;
+      p.life -= 1 / 60; p.m.visible = true; p.m.position.y += 0.02; p.m.scale.multiplyScalar(1.015);
+      p.m.material.opacity = Math.max(0, p.life) * 0.22;
     }
   }
   function puff(x, z, col, size) {
     const p = S.puffs.find((q) => q.life <= 0); if (!p) return;
-    p.life = 1; p.m.position.set(x + rnd(-0.5, 0.5), 0.4, z + rnd(-0.5, 0.5)); p.m.scale.setScalar(size || 0.6); p.m.material.color.set(col);
+    p.life = 1; p.m.position.set(x + rnd(-0.5, 0.5), 0.5, z + rnd(-0.5, 0.5)); p.m.scale.setScalar((size || 0.6) * 1.8); p.m.material.color.set(col);
   }
   // Slow phones step down: 1 drops the shadows and draws a smaller picture, 0 also hides most of the scenery.
   function quality(q) {
