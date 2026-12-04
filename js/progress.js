@@ -1,6 +1,7 @@
 /* jurtu.com progress: daily streaks, badges, the My profile page, and challenge links from friends.
-   Everything here is saved in this browser only (localStorage "arcade:progress"), like the best scores. Nothing is sent anywhere,
-   so the leaderboard server (leaderboard/worker.js) needs no change. It listens to js/arcade.js through Arcade.on(). */
+   Everything here is saved in this browser (localStorage "arcade:progress"), like the best scores. With a leaderboard name,
+   js/arcade.js also keeps a copy with the name on the server, so it follows the player to every device ("Your scores on
+   every device" there). It listens to js/arcade.js through Arcade.on(). */
 (() => {
   const A = window.Arcade;
   if (!A) return;
@@ -222,6 +223,14 @@
   streakBtn.addEventListener('click', openProfile);
   profBtn.addEventListener('click', openProfile);
   $('#pback').addEventListener('click', closeProfile);
+
+  // Scores and badges from the player's other devices just arrived (js/arcade.js, "Your scores on every device"): load them.
+  A.on('synced', () => {
+    try { P = Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { P = fresh(); }
+    check();
+    paintHome();
+    if (!prof.hidden) openProfile();
+  });
 
   // Older players already have best scores saved: count those games as tried, so their badges show up right away.
   cards().forEach((c) => { const gid = c.dataset.game; if (A.store.get(gid) !== null && !P.played[gid]) P.played[gid] = 1; });
