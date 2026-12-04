@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
-  <url><loc>https://jurtu.com/</loc><lastmod>2026-12-01</lastmod></url>
+  <url><loc>https://jurtu.com/</loc><lastmod>2026-12-04</lastmod></url>
   <url><loc>https://jurtu.com/games/snake.html</loc><lastmod>2026-12-01</lastmod><image:image><image:loc>https://jurtu.com/images/games/snake.jpg</image:loc></image:image></url>
   <url><loc>https://jurtu.com/games/runner.html</loc><lastmod>2026-12-01</lastmod><image:image><image:loc>https://jurtu.com/images/games/runner.jpg</image:loc></image:image></url>
   <url><loc>https://jurtu.com/games/breakout.html</loc><lastmod>2026-12-01</lastmod><image:image><image:loc>https://jurtu.com/images/games/breakout.jpg</image:loc></image:image></url>
@@ -13,7 +13,7 @@
   <url><loc>https://jurtu.com/games/chase.html</loc><lastmod>2026-12-01</lastmod><image:image><image:loc>https://jurtu.com/images/games/chase.jpg</image:loc></image:image></url>
   <url><loc>https://jurtu.com/games/ski.html</loc><lastmod>2026-12-01</lastmod><image:image><image:loc>https://jurtu.com/images/games/ski.jpg</image:loc></image:image></url>
   <url><loc>https://jurtu.com/games/tower.html</loc><lastmod>2026-12-01</lastmod><image:image><image:loc>https://jurtu.com/images/games/tower.jpg</image:loc></image:image></url>
-  <url><loc>https://jurtu.com/about.html</loc><lastmod>2026-12-01</lastmod></url>
+  <url><loc>https://jurtu.com/about.html</loc><lastmod>2026-12-04</lastmod></url>
   <url><loc>https://jurtu.com/privacy.html</loc><lastmod>2026-12-01</lastmod></url>
   <url><loc>https://jurtu.com/games/cube.html</loc><lastmod>2026-12-01</lastmod><image:image><image:loc>https://jurtu.com/images/games/cube.jpg</image:loc></image:image></url>
   <url><loc>https://jurtu.com/games/fishing.html</loc><lastmod>2026-12-01</lastmod><image:image><image:loc>https://jurtu.com/images/games/fishing.jpg</image:loc></image:image></url>
@@ -22,7 +22,8 @@
   <url><loc>https://jurtu.com/games/words.html</loc><lastmod>2026-12-01</lastmod><image:image><image:loc>https://jurtu.com/images/games/words.jpg</image:loc></image:image></url>
   <url><loc>https://jurtu.com/games/higherlower.html</loc><lastmod>2026-12-01</lastmod><image:image><image:loc>https://jurtu.com/images/games/higherlower.jpg</image:loc></image:image></url>
   <url><loc>https://jurtu.com/games/pool.html</loc><lastmod>2026-12-01</lastmod><image:image><image:loc>https://jurtu.com/images/games/pool.jpg</image:loc></image:image></url>
-  <url><loc>https://jurtu.com/whats-new.html</loc><lastmod>2026-12-01</lastmod></url>
+  <url><loc>https://jurtu.com/games/gp.html</loc><lastmod>2026-12-04</lastmod><image:image><image:loc>https://jurtu.com/images/games/gp.jpg</image:loc></image:image></url>
+  <url><loc>https://jurtu.com/whats-new.html</loc><lastmod>2026-12-04</lastmod></url>
   <url><loc>https://jurtu.com/contact.html</loc><lastmod>2026-12-01</lastmod></url>
   <url><loc>https://jurtu.com/terms.html</loc><lastmod>2026-12-01</lastmod></url>
   <url><loc>https://jurtu.com/quiz/</loc><lastmod>2026-12-01</lastmod></url>
