@@ -41,6 +41,12 @@ const GAMES = {
   words: { max: 100000 }, // Word Guesser: 10 to 60 points a word.
   higherlower: { max: 1000 }, // Higher or Lower: right guesses in a row.
   pool: { max: 100000 }, // 3D Pool: points for balls potted plus a win bonus, against the computer.
+  gp: { max: 0 }, // Apex GP has no board of its own (max 0 refuses every score), only one per track below. This line lets its plays be counted.
+  // Apex GP: the fastest lap on each track, in hundredths of a second (6812 = 1:08.12). Lower is better.
+  // The min is well below the best lap the game allows, so only made-up times are refused.
+  gpharbour: { min: 5500, max: 30000, lowerWins: true }, // Harbour City: a perfect lap is about 1:08.
+  gpvalley: { min: 5400, max: 30000, lowerWins: true }, // Pine Valley: a perfect lap is about 1:06.
+  gpdunes: { min: 6000, max: 30000, lowerWins: true }, // Dune Lights: a perfect lap is about 1:14.
 };
 
 // The Daily Challenge game for a day (YYYY-MM-DD). This list must match DAILY in js/arcade.js.
