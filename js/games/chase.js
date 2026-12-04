@@ -482,7 +482,9 @@
       if (this.fieldAt <= 0) { this.map(); this.fieldAt = 0.2; }
       const want = Math.min(8, 1 + Math.floor(this.t / 15));
       if (this.t > 1 && this.cops.length < want && Math.random() < dt * 2) this.addCop();
-      const cop = { acc: 270, max: Math.min(228, 165 + this.t * 0.5), turn: 3, grip: 4 };
+      // The police get faster the longer you last: after about two minutes they are faster than you (but not than a boost),
+      // and they still turn slower than you, so sharp corners are how you lose them.
+      const cop = { acc: 310, max: Math.min(255, 180 + this.t * 0.6), turn: 3, grip: 4 };
       for (const c of this.cops) this.think(c, cop, dt);
       this.crashes();
       this.dodge(pl, true);
@@ -567,7 +569,8 @@
     // One police car: drive down the distance map towards you, or straight at you when close.
     think(c, spec, dt) {
       if (c.wreck > 0) {
-        c.wreck -= dt; c.a += c.spin * dt; c.spin *= 1 - Math.min(1, 2 * dt);
+        // The wreck timer stops at exactly 0. (It used to end a little below 0, and a car with any wreck time left can't catch you.)
+        c.wreck = Math.max(0, c.wreck - dt); c.a += c.spin * dt; c.spin *= 1 - Math.min(1, 2 * dt);
         drive(c, null, 0, true, dt, spec); bump(c);
         if (Math.random() < dt * 12) this.puff(c.x, c.y, '#5a5e66', 5, 1.2);
         return;
