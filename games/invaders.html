@@ -5,18 +5,21 @@
 <head>
 {% include head-top.html %}
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Play Invaders Online Free · jurtu.com</title>
-<meta name="description" content="Play Invaders free in your browser. Defend the ground from waves of aliens while dodging their shots. No download, works on phones and computers.">
+<title>Invaders: Free Retro Space Shooter Game Online | jurtu.com</title>
+<meta name="description" content="Blast waves of alien invaders and dodge their shots in this free retro space shooter. Play on phone or computer, no download. How many waves can you last?">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <meta property="og:site_name" content="jurtu.com">
-<meta property="og:title" content="Play Invaders Online Free · jurtu.com">
-<meta property="og:description" content="Play Invaders free in your browser. Defend the ground from waves of aliens while dodging their shots. No download, works on phones and computers.">
+<meta property="og:title" content="Invaders: Free Retro Space Shooter Game Online | jurtu.com">
+<meta property="og:description" content="Blast waves of alien invaders and dodge their shots in this free retro space shooter. Play on phone or computer, no download. How many waves can you last?">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://jurtu.com/games/invaders.html">
-<meta property="og:image" content="https://jurtu.com/og-image.png">
+<meta property="og:image" content="https://jurtu.com/images/games/invaders.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Invaders game screen on jurtu.com">
 <meta name="twitter:card" content="summary_large_image">
 {% include head-end.html root="../" %}
-<link rel="stylesheet" href="../page.css">
+<link rel="stylesheet" href="../page.css?v={{ site.time | date: '%s' }}">
 <link rel="canonical" href="https://jurtu.com/games/invaders.html">
 <script type="application/ld+json">
 [
@@ -26,22 +29,59 @@
     "name": "Invaders",
     "url": "https://jurtu.com/games/invaders.html",
     "description": "Defend the ground from waves of aliens while dodging their shots.",
-    "genre": ["Arcade", "Shooter"],
+    "genre": [
+      "Arcade",
+      "Shooter"
+    ],
     "gamePlatform": "Web browser",
     "applicationCategory": "Game",
     "operatingSystem": "Any",
     "isAccessibleForFree": true,
-    "image": "https://jurtu.com/og-image.png",
+    "image": "https://jurtu.com/images/games/invaders.jpg",
     "inLanguage": "en",
     "playMode": "SinglePlayer",
-    "numberOfPlayers": {"@type": "QuantitativeValue", "value": 1},
-    "keywords": "Invaders, space shooter, alien invaders game, retro shooter, free, browser game, no download",
-    "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"},
-    "potentialAction": {"@type": "PlayAction", "target": "https://jurtu.com/?play=invaders"},
+    "numberOfPlayers": {
+      "@type": "QuantitativeValue",
+      "value": 1
+    },
+    "keywords": "Invaders, space shooter, alien invaders game, retro shooter, free, browser game, no download, play online, play on phone, no sign-up",
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    },
+    "potentialAction": {
+      "@type": "PlayAction",
+      "target": "https://jurtu.com/?play=invaders"
+    },
     "isPartOf": {
       "@type": "WebSite",
       "name": "jurtu.com",
       "url": "https://jurtu.com/"
+    },
+    "screenshot": {
+      "@type": "ImageObject",
+      "url": "https://jurtu.com/images/games/invaders.jpg",
+      "width": 1200,
+      "height": 630,
+      "caption": "Invaders on jurtu.com"
+    },
+    "author": {
+      "@type": "Organization",
+      "name": "jurtu.com",
+      "url": "https://jurtu.com/"
+    },
+    "publisher": {
+      "@type": "Organization",
+      "@id": "https://jurtu.com/#org",
+      "name": "jurtu.com",
+      "url": "https://jurtu.com/",
+      "logo": {
+        "@type": "ImageObject",
+        "url": "https://jurtu.com/icons/icon-512.png",
+        "width": 512,
+        "height": 512
+      }
     }
   },
   {
@@ -101,6 +141,7 @@
 <h1>Invaders</h1>
 <p>Defend the ground from waves of aliens while dodging their shots. Free to play in your browser, with no download and no account.</p>
 <a class="play" href="../?play=invaders">▶ PLAY INVADERS</a>
+<a class="shot" href="../?play=invaders"><img src="../images/games/invaders.jpg" alt="Invaders game screen on jurtu.com" width="1200" height="630" decoding="async"></a>
 <h2>About Invaders</h2>
 <p>Invaders is a retro space shooter. Move your cannon left and right and shoot down waves of aliens before they land, while dodging their shots. You have 3 ships.</p>
 <ul>
@@ -130,9 +171,27 @@
 <p>You have 3 ships. You lose one when an alien shot hits you, and the game ends if the aliens reach the ground.</p>
 <h3>How do I shoot on a phone?</h3>
 <p>Drag to move your cannon and tap to shoot.</p>
+<h2>Invaders strategy guide</h2>
+<p>You can only have one shot on the screen at a time. That one rule decides the whole game: a missed shot means you have to wait until it leaves the screen before you can fire again.</p>
+<h3>Shoot close, not far</h3>
+<p>Shots fired at aliens that are low and close hit much faster, so you can fire again sooner. Don't shoot at an empty space hoping an alien moves into it.</p>
+<h3>Take out a whole column</h3>
+<p>The group only turns around and moves down when its edge reaches the side of the screen. Clear the outside columns first and the group has further to travel each time, which buys you time.</p>
+<h3>Save the top row for points</h3>
+<p>The top row is worth 30 points, the middle rows 20 and the bottom rows 10. The bottom rows are the dangerous ones though, so clear those first when the group gets low.</p>
+<h2>Good to know</h2>
+<ul>
+  <li>Each wave has 45 aliens in 5 rows of 9, and is worth up to 810 points.</li>
+  <li>The aliens move faster as there are fewer of them, and every new wave starts a little lower and drops shots faster.</li>
+  <li>Alien shots always come from the lowest alien in a column.</li>
+  <li>After you are hit, your ship blinks for a moment and can't be hit again.</li>
+</ul>
+<h2>A short history of Invaders</h2>
+<p>Shooting games like this started with Space Invaders, made in Japan in 1978. In the original, the aliens sped up as you shot them because the old computer had fewer aliens to draw. That accident became the most famous rule of the game, and our version keeps it.</p>
+<p class="muted">Guide checked against the game on 30 November 2026.</p>
 <h2>More games</h2>
-<p><a href="snake.html">Snake</a> · <a href="runner.html">Ski Runner</a> · <a href="breakout.html">Breakout</a> · <a href="memory.html">Memory</a> · <a href="pong.html">Pong</a> · <a href="snapgrid.html">Snap Grid</a> · <a href="flappy.html">Sleigh Ride</a> · <a href="muncher.html">Maze Muncher</a> · <a href="cube.html">Cube Rush</a> · <a href="chase.html">Police Chase</a> · <a href="ski.html">Endless Ski</a> · <a href="tower.html">Tower Defense</a> · <a href="fishing.html">Fishing</a> · <a href="stack.html">Stack Tower</a> · <a href="minigolf.html">Minigolf</a> · <a href="words.html">Word Guesser</a></p>
-<p class="muted"><a href="../about.html">About</a> · <a href="../privacy.html">Privacy policy</a></p>
+<p><a href="snake.html">Snake</a> · <a href="runner.html">Ski Runner</a> · <a href="breakout.html">Breakout</a> · <a href="memory.html">Memory</a> · <a href="pong.html">Pong</a> · <a href="snapgrid.html">Snap Grid</a> · <a href="flappy.html">Sleigh Ride</a> · <a href="muncher.html">Maze Muncher</a> · <a href="cube.html">Cube Rush</a> · <a href="chase.html">Police Chase</a> · <a href="ski.html">Endless Ski</a> · <a href="tower.html">Tower Defense</a> · <a href="fishing.html">Fishing</a> · <a href="stack.html">Stack Tower</a> · <a href="minigolf.html">Minigolf</a> · <a href="words.html">Word Guesser</a> · <a href="higherlower.html">Higher or Lower</a> · <a href="pool.html">Pool</a> · <a href="gp.html">Apex GP</a></p>
+<p class="muted"><a href="../about.html">About</a> · <a href="../whats-new.html">What's new</a> · <a href="../quiz/">Quiz archive</a> · <a href="../contact.html">Contact</a> · <a href="../terms.html">Terms</a> · <a href="../privacy.html">Privacy policy</a></p>
 </main>
 </body>
 </html>

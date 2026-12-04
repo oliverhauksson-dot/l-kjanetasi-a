@@ -3,7 +3,13 @@
    A game file calls Arcade.register(id, game) with an object that has reset() and either
    update(dt) + draw() for canvas games, or dom: true for games built from HTML (Memory).
    Optional input hooks: key(e, down), press(down), point({x, y}), swipe(dx, dy), tap(), stop().
-   Optional flags: lowerWins (fewer is better), quietScore (no sound when the score goes up), typing (P doesn't pause). */
+   Optional flags: lowerWins (fewer is better), quietScore (no sound when the score goes up), typing (P doesn't pause),
+   square (a dom game whose board is square, so it shrinks to fit a short full screen),
+   boardId (a game with several leaderboards, like Apex GP with one per track: the board the next score goes on),
+   bestLabel (the word in front of the best score, instead of Best / Fewest).
+   A score of null at game over is not saved anywhere (Apex GP: a race with no clean lap).
+   A card's data-fmt="time" (lap times in hundredths: 1:12.34) or "place" (P1) changes how its scores are shown;
+   data-boards="gpharbour:Harbour City,..." lists a game's extra boards for the leaderboard page, and data-boardfmt their format. */
 (() => {
   const $ = (s) => document.querySelector(s);
   const $$ = (s) => document.querySelectorAll(s);
@@ -209,12 +215,30 @@
     });
   }
 
+  /* ---------- Hooks ---------- */
+  // js/progress.js (streaks, badges, challenges) listens here: 'open', 'over', 'saved', 'shared', 'stat', 'home'.
+  const hooks = {};
+  const on = (type, fn) => { (hooks[type] = hooks[type] || []).push(fn); };
+  const emit = (type, detail) => { (hooks[type] || []).forEach((fn) => { try { fn(detail); } catch (e) { console.error(e); } }); };
+
   /* ---------- Shell ---------- */
   let id = null, game = null, running = false, phase = 'idle', raf = 0, last = 0, ovAction = null, lastScore = 0;
   const ov = $('#ov'), stage = $('#stage'), screen = $('#game'), home = $('#home'), scoreEl = $('#score'), bestEl = $('#best');
 
-  const fmtBest = (gid) => { const v = store.get(gid); return v === null ? '—' : String(v); };
-  function refreshMenu() { $$('[data-best]').forEach((el) => { el.textContent = fmtBest(el.dataset.best); }); paintDaily(); paintWho(); }
+  // How a score is shown: most are plain numbers, lap times are 1:12.34 and places are P1 (set on the game's card).
+  const FMT = {
+    time: (v) => { const cs = Math.max(0, Math.round(v)), m = Math.floor(cs / 6000); return m + ':' + String(Math.floor(cs / 100) % 60).padStart(2, '0') + '.' + String(cs % 100).padStart(2, '0'); },
+    place: (v) => 'P' + v,
+  };
+  function fmtKind(gid) {
+    const card = document.querySelector('.menu [data-game="' + gid + '"]');
+    if (card) return card.dataset.fmt || '';
+    const owner = [...$$('.menu [data-boards]')].find((c) => c.dataset.boards.split(',').some((b) => b.split(':')[0] === gid));
+    return owner ? owner.dataset.boardfmt || '' : '';
+  }
+  const fmt = (gid, v) => { const k = fmtKind(gid); return k && FMT[k] && v !== null && v !== undefined ? FMT[k](v) : String(v); };
+  const fmtBest = (gid) => { const v = store.get(gid); return v === null ? '—' : fmt(gid, v); };
+  function refreshMenu() { $$('[data-best]').forEach((el) => { el.textContent = fmtBest(el.dataset.best); }); paintDaily(); paintWho(); emit('home'); }
   function setScore(v) {
     if (phase === 'play' && v > lastScore && !game.quietScore) { sfx.point(); popScore(); }
     lastScore = v; scoreEl.textContent = v;
@@ -232,7 +256,7 @@
 
   function showOverlay(title, text, btn, action, share) {
     $('#ovt').textContent = title; $('#ovp').textContent = text; $('#ovb').textContent = btn;
-    shareInfo = share || null; shareBtn.hidden = !share; shareBtn.textContent = 'Share';
+    shareInfo = share || null; shareBtn.hidden = !share; shareBtn.textContent = SHARE;
     ovAction = action; ov.hidden = false; board.hide(); next.hidden = true;
     // The box fades in and its words slide up into place.
     stopTween(ovTw);
@@ -243,24 +267,27 @@
   }
   let ovTw = null;
 
-  /* ---------- Share ---------- */
+  /* ---------- Challenge a friend ---------- */
   // At game over, players can send their score to a friend with a link straight into the same game.
-  const shareBtn = $('#ovs');
+  // The link carries the score and the player's leaderboard name (beat=, from=), so the friend sees what to beat.
+  const shareBtn = $('#ovs'), SHARE = 'Challenge a friend';
   let shareInfo = null;
   shareBtn.addEventListener('click', async () => {
     const s = shareInfo; if (!s) return;
     const what = s.label.toLowerCase();
     const text = s.day
-      ? 'My ' + what + ' in today\'s jurtu.com Daily Challenge (' + s.title + '): ' + s.score + '. Can you beat it?'
-      : 'My ' + what + ' in ' + s.title + ' on jurtu.com: ' + s.score + '. Can you beat it?';
-    const url = location.origin + location.pathname + (s.day ? '?daily' : '?play=' + s.id);
+      ? 'My ' + what + ' in today\'s jurtu.com Daily Challenge (' + s.title + '): ' + fmt(s.board, s.score) + '. Can you beat it?'
+      : 'My ' + what + ' in ' + s.title + ' on jurtu.com: ' + fmt(s.board, s.score) + '. Can you beat it?';
+    const me = player.get() || {};
+    const url = location.origin + location.pathname + (s.day ? '?daily&on=' + s.day : '?play=' + s.id) + (s.board !== s.id ? '&board=' + s.board : '') + '&beat=' + s.score + (me.name ? '&from=' + encodeURIComponent(me.name) : '');
     if (window.track) window.track('share', { game_name: s.id });
+    emit('shared', { id: s.id });
     if (navigator.share) {
       try { await navigator.share({ title: 'jurtu.com', text, url }); return; } catch (e) { if (e.name === 'AbortError') return; }
     }
     // No share sheet (most computers): copy the message so it can be pasted anywhere.
     try { await navigator.clipboard.writeText(text + ' ' + url); shareBtn.textContent = 'Copied!'; } catch (e) { shareBtn.textContent = 'Could not copy'; }
-    setTimeout(() => { if (shareInfo === s) shareBtn.textContent = 'Share'; }, 2000);
+    setTimeout(() => { if (shareInfo === s) shareBtn.textContent = SHARE; }, 2000);
   });
 
   /* ---------- Play next ---------- */
@@ -339,12 +366,12 @@
     return wrap;
   }
   // Paints a top 10 list into a .lb box.
-  function paintBoard(el, title, { scores, total, me }) {
+  function paintBoard(el, title, { scores, total, me }, gid) {
     el.textContent = ''; el.hidden = false;
     const h = document.createElement('h4'); h.textContent = title; el.appendChild(h);
     if (me) {
       const p = document.createElement('p'); p.className = 'lbme';
-      p.textContent = 'Your place: #' + me.rank.toLocaleString() + ' of ' + (total || me.rank).toLocaleString() + ' (best ' + me.score + ')';
+      p.textContent = 'Your place: #' + me.rank.toLocaleString() + ' of ' + (total || me.rank).toLocaleString() + ' (best ' + fmt(gid, me.score) + ')';
       el.appendChild(p);
     }
     if (!scores.length) { const p = document.createElement('p'); p.textContent = 'No scores yet. Be the first!'; el.appendChild(p); }
@@ -353,7 +380,7 @@
     scores.forEach((s, i) => {
       const li = document.createElement('li');
       if (me && i + 1 === me.rank) { li.className = 'me'; mine = li; }
-      [String(i + 1), s.name, String(s.score)].forEach((t) => { const b = document.createElement('span'); b.textContent = t; li.appendChild(b); });
+      [String(i + 1), s.name, fmt(gid, s.score)].forEach((t) => { const b = document.createElement('span'); b.textContent = t; li.appendChild(b); });
       ol.appendChild(li);
     });
     el.appendChild(ol);
@@ -382,7 +409,7 @@
       // Every real score can be saved, so everyone gets a place. Only save when it beats the name's saved best.
       const beats = (best) => (g.lowerWins ? score < best : score > best);
       const fits = score >= (this.MIN[gid] ?? 1) && (!data.me || beats(data.me.score));
-      paintBoard(this.el, this.title(), data);
+      paintBoard(this.el, this.title(), data, gid);
       if (!fits) return;
       const me = player.get();
       if (me) this.autoSave(gid, score, me, ask); else this.askName(gid, score, ask);
@@ -396,7 +423,7 @@
       this.el.insertBefore(msg, this.el.querySelector('ol'));
       const { data, error, taken } = await this.save(gid, score, me.name, me.pin);
       if (ask !== this.ask) return;
-      if (!error) { paintBoard(this.el, this.title(), data); return; }
+      if (!error) { paintBoard(this.el, this.title(), data, gid); emit('saved', { id: gid, me: data.me }); return; }
       msg.remove();
       if (taken) { player.forget(); paintWho(); this.askName(gid, score, ask, 'The PIN saved on this device is wrong. Type it again.'); return; }
       const p = document.createElement('p'); p.className = 'lbmsg'; p.textContent = error;
@@ -410,7 +437,8 @@
         if (ask !== this.ask) return null;
         if (error) return error;
         player.set(name, pin); paintWho();
-        paintBoard(this.el, this.title(), data);
+        paintBoard(this.el, this.title(), data, gid);
+        emit('saved', { id: gid, me: data.me });
         return null;
       });
       const ol = this.el.querySelector('ol');
@@ -455,33 +483,40 @@
   $$('#bwhen button').forEach((b) => b.addEventListener('click', () => { when = b.dataset.when; loadTab(); }));
   async function loadTab() {
     const ask = ++boardAsk;
-    const card = tab === 'daily' ? null : document.querySelector('.menu [data-game="' + tab + '"]');
     const gid = tab === 'daily' ? dailyGame(today()) : tab;
-    const dcard = document.querySelector('.menu [data-game="' + gid + '"]');
-    boards.style.setProperty('--c', (card || dcard) ? (card || dcard).style.getPropertyValue('--c') : 'var(--amber)');
+    const sub = subBoards().find((b) => b.id === gid);
+    const card = sub ? sub.card : document.querySelector('.menu [data-game="' + gid + '"]');
+    const name = card ? card.querySelector('h2').textContent + (sub ? ': ' + sub.name : '') : '';
+    boards.style.setProperty('--c', card ? card.style.getPropertyValue('--c') : 'var(--amber)');
     $$('#btabs button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tab === tab)));
     bwhen.hidden = tab === 'daily';
     $$('#bwhen button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.when === when)));
     const all = tab !== 'daily' && when === 'all';
-    const title = tab === 'daily' ? 'Today\'s top 10 · ' + (dcard ? dcard.querySelector('h2').textContent : '') : (all ? 'All-time top 10 · ' : 'This week\'s top 10 · ') + card.querySelector('h2').textContent;
+    const title = tab === 'daily' ? 'Today\'s top 10 · ' + name : (all ? 'All-time top 10 · ' : 'This week\'s top 10 · ') + name;
     blist.textContent = ''; const h = document.createElement('h4'); h.textContent = title; const p = document.createElement('p'); p.textContent = 'Loading...'; blist.append(h, p);
     const { data, error } = await api(boardUrl(gid, tab === 'daily', all));
     if (ask !== boardAsk) return;
-    if (error || !Array.isArray(data.scores)) paintOffline(blist, title); else paintBoard(blist, title, data);
+    if (error || !Array.isArray(data.scores)) paintOffline(blist, title); else paintBoard(blist, title, data, gid);
   }
   function openBoards(start) {
     if (!btabs.childElementCount) {
-      const tabs = [['daily', 'TODAY']].concat([...$$('.menu [data-game]')].map((c) => [c.dataset.game, c.querySelector('h2').textContent.toUpperCase()]));
+      // A game with a board per track (Apex GP) gets a tab for each track instead of one.
+      const tabs = [['daily', 'TODAY']].concat([...$$('.menu [data-game]')].flatMap((c) => (c.dataset.boards
+        ? subBoards().filter((b) => b.card === c).map((b) => [b.id, c.querySelector('h2').textContent.toUpperCase() + ': ' + b.name.toUpperCase()])
+        : [[c.dataset.game, c.querySelector('h2').textContent.toUpperCase()]])));
       tabs.forEach(([t, label]) => {
         const b = document.createElement('button'); b.dataset.tab = t; b.textContent = label;
         b.addEventListener('click', () => { tab = t; loadTab(); });
         btabs.appendChild(b);
       });
     }
-    if (start && (start === 'daily' || document.querySelector('.menu [data-game="' + CSS.escape(start) + '"]'))) tab = start;
-    home.hidden = true; screen.hidden = true; boards.hidden = false;
+    if (start && (start === 'daily' || subBoards().some((b) => b.id === start) || (document.querySelector('.menu [data-game="' + CSS.escape(start) + '"]') && !document.querySelector('.menu [data-game="' + CSS.escape(start) + '"]').dataset.boards))) tab = start;
+    home.hidden = true; screen.hidden = true; $('#profile').hidden = true; boards.hidden = false;
     window.scrollTo(0, 0);
     loadTab();
+  }
+  function subBoards() {
+    return [...$$('.menu [data-boards]')].flatMap((card) => card.dataset.boards.split(',').map((b) => { const [bid, name] = b.split(':'); return { id: bid, name, card }; }));
   }
   function closeBoards() { boardAsk++; boards.hidden = true; home.hidden = false; refreshMenu(); $('#lbopen').focus(); }
   $('#lbopen').addEventListener('click', () => openBoards('daily'));
@@ -509,7 +544,7 @@
     if (game.dom) return;
     running = true; last = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(loop);
   }
-  function fresh() { clearPlayFx(); if (daily) seedRandom(daily); game.reset(); setScore(0); } // A daily game starts the same way every time.
+  function fresh() { clearPlayFx(); if (daily) seedRandom(daily); setScore(0); game.reset(); } // A daily game starts the same way every time.
   function startGame() { fresh(); if (!game.dom) game.draw(); play(); }
   function pause() {
     if (phase !== 'play' || game.dom) return;
@@ -519,19 +554,22 @@
   }
   function over(score, msg, title) {
     running = false; cancelAnimationFrame(raf); phase = 'over';
-    const prev = store.get(id);
-    const better = prev === null || (game.lowerWins ? score < prev : score > prev);
-    if (better && (score > 0 || game.lowerWins)) store.set(id, score);
+    const bid = game.boardId || id, none = score === null || score === undefined; // none: nothing to save (Apex GP with no clean lap)
+    const prev = store.get(bid);
+    const better = !none && (prev === null || (game.lowerWins ? score < prev : score > prev));
+    if (better && (score > 0 || game.lowerWins)) store.set(bid, score);
     if (window.track) window.track('game_over', { game_name: id, score });
-    bestEl.textContent = fmtBest(id);
-    const line = msg || (game.label + ': ' + score + '.');
+    bestEl.textContent = fmtBest(bid);
+    const line = msg || (game.label + ': ' + fmt(bid, score) + '.');
     if (title) sfx.win(); else sfx.lose();
     showOverlay(title || 'Game over', line, 'Play again', againWithAd,
-      { id, title: game.title, label: game.label, score, day: daily });
+      none ? null : { id, board: bid, title: game.title, label: game.label, score, day: daily });
     if (better && prev !== null) newBest();
     else if (!title) shake(7, 380);
-    board.show(id, game, score, daily);
+    if (none) { board.hide(); paintOffline(board.el, 'No lap time to save'); board.el.querySelector('p').textContent = 'Drive a lap inside the track limits to get on the board.'; }
+    else board.show(bid, game, score, daily);
     showNext();
+    emit('over', { id, board: bid, score, prev, better: better && (score > 0 || !!game.lowerWins), lowerWins: !!game.lowerWins, daily, title: game.title, none });
   }
 
   // Google's game ads (AdSense H5 Games Ads): "Play again" may show one full-screen ad before the next game starts,
@@ -574,7 +612,7 @@
     uiTween({ s: 0 }, { s: 1 }, 900, { ease: 'elastic', delay: 250, update: (o) => { b.style.transform = 'scale(' + o.s + ')'; } });
   }
 
-  function showScreen(gameOpen) { home.hidden = gameOpen; screen.hidden = !gameOpen; boards.hidden = true; }
+  function showScreen(gameOpen) { home.hidden = gameOpen; screen.hidden = !gameOpen; boards.hidden = true; $('#profile').hidden = true; }
 
   async function openGame(gid, day) {
     id = gid;
@@ -585,11 +623,10 @@
     showScreen(true);
     screen.style.setProperty('--c', game.color);
     $('#gtitle').textContent = game.title + (daily ? ' · Daily' : ''); $('#slabel').textContent = game.label;
-    $('#blabel').textContent = game.lowerWins ? 'Fewest' : 'Best';
-    bestEl.textContent = fmtBest(gid); $('#hint').innerHTML = game.hint;
+    $('#blabel').textContent = game.bestLabel || (game.lowerWins ? 'Fewest' : 'Best');
+    bestEl.textContent = fmtBest(game.boardId || gid); $('#hint').innerHTML = game.hint;
     $('#mem').hidden = !game.dom; cv.hidden = !!game.dom;
-    if (game.dom) stage.style.maxWidth = '520px';
-    else {
+    if (!game.dom) {
       dpr = Math.min(window.devicePixelRatio || 1, 2);
       cv.width = game.W * dpr; cv.height = game.H * dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -599,7 +636,11 @@
     fit();
     if (!game.dom) game.draw();
     window.scrollTo(0, 0);
-    play(); // Picking a game starts it right away, with no extra Start button.
+    emit('open', { id: gid, daily, title: game.title, label: game.label, lowerWins: !!game.lowerWins });
+    // Picking a game starts it right away, with no extra Start button. Only if the cookie box is still open (a first visit
+    // straight into a game) the game waits behind a Play button, so it doesn't run while the box covers it.
+    if (!game.dom && document.getElementById('cookie-pop')) showOverlay('Ready?', 'Answer the cookie question first, then tap Play.', 'Play', play);
+    else play();
   }
   function stopGame() {
     running = false; cancelAnimationFrame(raf); phase = 'idle';
@@ -657,18 +698,26 @@
   /* ---------- Full screen ---------- */
   // Uses the browser's Fullscreen API. Where that is missing (iPhone Safari), the game screen is
   // instead stretched over the whole page, which still hides the rest of the site.
-  const fullBtn = $('#full');
   const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
   const isFull = () => screen.classList.contains('full');
   function fit() {
     // In full screen a canvas game grows as big as it can while keeping its shape.
-    if (!game || game.dom) return;
+    if (!game) return;
+    // The height left for the game in full screen, after the buttons and score at the top.
+    const room = () => {
+      const cs = getComputedStyle(screen), gap = parseFloat(cs.rowGap) || 0;
+      let h = screen.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 12; // 12 = the frame around the stage
+      [...screen.children].forEach((el) => { if (el !== stage && !el.hidden) h -= el.offsetHeight + gap; });
+      return h;
+    };
+    if (game.dom) {
+      // A square board (Memory) shrinks to fit a short screen, like a phone turned sideways, so no row is cut off.
+      stage.style.maxWidth = (game.square && isFull() ? Math.max(220, Math.min(520, Math.floor(room()))) : 520) + 'px';
+      return;
+    }
     let scale = 1;
     if (isFull()) {
-      const cs = getComputedStyle(screen), gap = parseFloat(cs.rowGap) || 0;
-      let room = screen.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 12; // 12 = the frame around the stage
-      [...screen.children].forEach((el) => { if (el !== stage && !el.hidden) room -= el.offsetHeight + gap; });
-      const w = Math.max(160, Math.floor(room * game.W / game.H));
+      const w = Math.max(160, Math.floor(room() * game.W / game.H));
       stage.style.maxWidth = w + 'px';
       scale = Math.max(1, cv.clientWidth / game.W);
     } else stage.style.maxWidth = game.W + 'px';
@@ -682,8 +731,6 @@
   }
   function paintFull() {
     const on = isFull();
-    fullBtn.textContent = on ? 'EXIT FULL' : 'FULL SCREEN';
-    fullBtn.setAttribute('aria-pressed', String(on));
     document.documentElement.classList.toggle('lock', on);
     fit();
   }
@@ -704,12 +751,12 @@
       }
     } catch (e) {}
   }
-  // Leaving real full screen with the browser's own Esc key or gesture also shrinks the game back.
-  const onFsChange = () => { if (!fsEl() && isFull()) { screen.classList.remove('full'); paintFull(); } else fit(); };
+  // Games always play in full screen. In real full screen the browser keeps the Esc key for itself, so the page
+  // never sees it. Leaving full screen that way (Esc, or the phone's own gesture) closes the game and goes back to the front page.
+  const onFsChange = () => { if (!fsEl() && isFull()) { if (!screen.hidden) closeGame(); else { screen.classList.remove('full'); paintFull(); } } else fit(); };
   document.addEventListener('fullscreenchange', onFsChange);
   document.addEventListener('webkitfullscreenchange', onFsChange);
   window.addEventListener('resize', fit);
-  fullBtn.addEventListener('click', () => { setFull(!isFull()); fullBtn.blur(); });
 
   /* ---------- Input ---------- */
   const GAME_KEYS = ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
@@ -774,6 +821,9 @@
   // because browsers allow real full screen only right after a tap. So the first tap or key in the game asks for it.
   ['pointerup', 'keydown'].forEach((t) => document.addEventListener(t, (e) => { if (e.key !== 'Escape' && isFull() && !(e.target.closest && e.target.closest('button'))) askFull(); }, { capture: true }));
   document.addEventListener('visibilitychange', () => { if (document.hidden && game) pause(); });
+  // A first-time visitor who comes straight into a game (?play= from Google) gets the cookie box a moment after it starts.
+  // It covers part of the game, so the game pauses until they have answered it and tap Resume.
+  document.addEventListener('pa-cookies-open', () => { if (game) pause(); });
 
   // A random number maker of its own, started from seed (a whole number). Same seed, same numbers.
   function seeded(seed) {
@@ -796,11 +846,36 @@
     seeded, withRandom,
     playing: () => phase === 'play',
     register(gid, g) { GAMES[gid] = g; },
+    // For badges: a game reports something that happened, like Arcade.stat('ace') for a hole in one.
+    stat: (kind, n = 1) => emit('stat', { id, kind, n }),
+    // For js/progress.js (streaks, badges, challenges).
+    on, today, dailyGame, player,
+    current: () => (id && !screen.hidden ? { id, daily } : null),
+    // For games with a board per track: show the best score for that board at the top of the game screen.
+    best: (bid) => { bestEl.textContent = fmtBest(bid); },
+    fmt,
   };
 
   /* ---------- Add to home screen ---------- */
   // sw.js keeps a copy of the site, so it opens like an app from the home screen and works offline after the first visit.
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+
+  /* ---------- A newer version of the site ---------- */
+  // Someone who keeps the site open in a tab, or as a home screen app, would keep the old version until they close it.
+  // So when they come back to it, it asks version.json (it changes every time the site is published) if there is a newer one.
+  // If there is, the page reloads, but only on the front page, so nobody loses a game. In a game it waits until they're back on the front page.
+  let newer = false, lastCheck = Date.now();
+  const reloadIfNewer = () => { if (newer && !home.hidden) location.reload(); };
+  async function checkVersion() {
+    if (!/^\?v=\d+$/.test(VERSION) || Date.now() - lastCheck < 60000) return; // At most once a minute. A copy on your own computer has no version.
+    lastCheck = Date.now();
+    try {
+      const { v } = await (await fetch('version.json', { cache: 'no-store' })).json();
+      if (/^\d+$/.test(v) && '?v=' + v !== VERSION) { newer = true; reloadIfNewer(); }
+    } catch (e) { /* Offline: try again next time. */ }
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVersion(); });
+  on('home', reloadIfNewer);
   const installBtn = $('#install'), installTip = $('#itip');
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   let installAsk = null;

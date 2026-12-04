@@ -5,18 +5,21 @@
 <head>
 {% include head-top.html %}
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Play Breakout Online Free · jurtu.com</title>
-<meta name="description" content="Play Breakout free in your browser. Bounce the ball off your paddle and clear every brick. Each new wall is faster. No download, works on phones and computers.">
+<title>Breakout: Free Brick Breaker Game Online | jurtu.com</title>
+<meta name="description" content="Play Breakout, the classic brick breaker game, free online. Smash every brick and beat each faster wall. Works on phone and computer, no download.">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <meta property="og:site_name" content="jurtu.com">
-<meta property="og:title" content="Play Breakout Online Free · jurtu.com">
-<meta property="og:description" content="Play Breakout free in your browser. Bounce the ball off your paddle and clear every brick. Each new wall is faster. No download, works on phones and computers.">
+<meta property="og:title" content="Breakout: Free Brick Breaker Game Online | jurtu.com">
+<meta property="og:description" content="Play Breakout, the classic brick breaker game, free online. Smash every brick and beat each faster wall. Works on phone and computer, no download.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://jurtu.com/games/breakout.html">
-<meta property="og:image" content="https://jurtu.com/og-image.png">
+<meta property="og:image" content="https://jurtu.com/images/games/breakout.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Breakout game screen on jurtu.com">
 <meta name="twitter:card" content="summary_large_image">
 {% include head-end.html root="../" %}
-<link rel="stylesheet" href="../page.css">
+<link rel="stylesheet" href="../page.css?v={{ site.time | date: '%s' }}">
 <link rel="canonical" href="https://jurtu.com/games/breakout.html">
 <script type="application/ld+json">
 [
@@ -26,22 +29,59 @@
     "name": "Breakout",
     "url": "https://jurtu.com/games/breakout.html",
     "description": "Bounce the ball off your paddle and clear every brick. Each new wall is faster.",
-    "genre": ["Arcade", "Brick breaker"],
+    "genre": [
+      "Arcade",
+      "Brick breaker"
+    ],
     "gamePlatform": "Web browser",
     "applicationCategory": "Game",
     "operatingSystem": "Any",
     "isAccessibleForFree": true,
-    "image": "https://jurtu.com/og-image.png",
+    "image": "https://jurtu.com/images/games/breakout.jpg",
     "inLanguage": "en",
     "playMode": "SinglePlayer",
-    "numberOfPlayers": {"@type": "QuantitativeValue", "value": 1},
-    "keywords": "Breakout, brick breaker, breakout game, arkanoid style, free, browser game, no download",
-    "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"},
-    "potentialAction": {"@type": "PlayAction", "target": "https://jurtu.com/?play=breakout"},
+    "numberOfPlayers": {
+      "@type": "QuantitativeValue",
+      "value": 1
+    },
+    "keywords": "Breakout, brick breaker, breakout game, arkanoid style, free, browser game, no download, play online, play on phone, no sign-up",
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    },
+    "potentialAction": {
+      "@type": "PlayAction",
+      "target": "https://jurtu.com/?play=breakout"
+    },
     "isPartOf": {
       "@type": "WebSite",
       "name": "jurtu.com",
       "url": "https://jurtu.com/"
+    },
+    "screenshot": {
+      "@type": "ImageObject",
+      "url": "https://jurtu.com/images/games/breakout.jpg",
+      "width": 1200,
+      "height": 630,
+      "caption": "Breakout on jurtu.com"
+    },
+    "author": {
+      "@type": "Organization",
+      "name": "jurtu.com",
+      "url": "https://jurtu.com/"
+    },
+    "publisher": {
+      "@type": "Organization",
+      "@id": "https://jurtu.com/#org",
+      "name": "jurtu.com",
+      "url": "https://jurtu.com/",
+      "logo": {
+        "@type": "ImageObject",
+        "url": "https://jurtu.com/icons/icon-512.png",
+        "width": 512,
+        "height": 512
+      }
     }
   },
   {
@@ -101,6 +141,7 @@
 <h1>Breakout</h1>
 <p>Bounce the ball off your paddle and clear every brick. Each new wall is faster. Free to play in your browser, with no download and no account.</p>
 <a class="play" href="../?play=breakout">▶ PLAY BREAKOUT</a>
+<a class="shot" href="../?play=breakout"><img src="../images/games/breakout.jpg" alt="Breakout game screen on jurtu.com" width="1200" height="630" decoding="async"></a>
 <h2>About Breakout</h2>
 <p>Breakout is a brick breaker game. Bounce the ball off your paddle to smash a wall of bricks. Clear the wall and a new, faster one appears. You get 3 balls.</p>
 <ul>
@@ -130,9 +171,27 @@
 <p>You get 3 balls. The game ends when the last one falls past your paddle.</p>
 <h3>What happens when I clear all the bricks?</h3>
 <p>A new wall appears and the ball is faster. Bricks on later walls are worth more points.</p>
+<h2>Breakout strategy guide</h2>
+<p>Breakout looks like a game of quick hands, but it is really about aiming. The paddle decides where the ball goes, so every hit is a small choice.</p>
+<h3>Aim with the paddle</h3>
+<p>A ball that hits the middle of the paddle goes almost straight up. A ball that hits near an edge flies off at a steep angle, up to about 60 degrees. Use the middle when you want a safe return, and the edges when you want to reach a corner.</p>
+<h3>Dig a tunnel</h3>
+<p>The best trick in Breakout is to break a hole through one side of the wall. Once the ball gets above the bricks, it bounces between the top wall and the bricks on its own and clears lots of them without you doing anything.</p>
+<h3>Stay calm when it speeds up</h3>
+<p>The ball gets 2% faster every time it hits your paddle. When it starts to feel too fast, keep the paddle under the ball and only aim when you are sure you can reach it.</p>
+<h2>Good to know</h2>
+<ul>
+  <li>Each wall has 40 bricks in 5 rows of 8.</li>
+  <li>A brick is worth 10 points times the wall number, so a brick on wall 3 is 30 points. Clearing wall 1 gives 400 points, wall 2 gives 800.</li>
+  <li>Each new wall starts with a faster ball.</li>
+  <li>You get 3 balls for the whole game, not one per wall.</li>
+</ul>
+<h2>A short history of Breakout</h2>
+<p>Breakout came out as an Atari arcade game in 1976 and led to a whole family of brick breaker games. Our version is made for phones too: you can drag anywhere on the screen to move the paddle.</p>
+<p class="muted">Guide checked against the game on 30 November 2026.</p>
 <h2>More games</h2>
-<p><a href="snake.html">Snake</a> · <a href="runner.html">Ski Runner</a> · <a href="memory.html">Memory</a> · <a href="pong.html">Pong</a> · <a href="snapgrid.html">Snap Grid</a> · <a href="invaders.html">Invaders</a> · <a href="flappy.html">Sleigh Ride</a> · <a href="muncher.html">Maze Muncher</a> · <a href="cube.html">Cube Rush</a> · <a href="chase.html">Police Chase</a> · <a href="ski.html">Endless Ski</a> · <a href="tower.html">Tower Defense</a> · <a href="fishing.html">Fishing</a> · <a href="stack.html">Stack Tower</a> · <a href="minigolf.html">Minigolf</a> · <a href="words.html">Word Guesser</a></p>
-<p class="muted"><a href="../about.html">About</a> · <a href="../privacy.html">Privacy policy</a></p>
+<p><a href="snake.html">Snake</a> · <a href="runner.html">Ski Runner</a> · <a href="memory.html">Memory</a> · <a href="pong.html">Pong</a> · <a href="snapgrid.html">Snap Grid</a> · <a href="invaders.html">Invaders</a> · <a href="flappy.html">Sleigh Ride</a> · <a href="muncher.html">Maze Muncher</a> · <a href="cube.html">Cube Rush</a> · <a href="chase.html">Police Chase</a> · <a href="ski.html">Endless Ski</a> · <a href="tower.html">Tower Defense</a> · <a href="fishing.html">Fishing</a> · <a href="stack.html">Stack Tower</a> · <a href="minigolf.html">Minigolf</a> · <a href="words.html">Word Guesser</a> · <a href="higherlower.html">Higher or Lower</a> · <a href="pool.html">Pool</a> · <a href="gp.html">Apex GP</a></p>
+<p class="muted"><a href="../about.html">About</a> · <a href="../whats-new.html">What's new</a> · <a href="../quiz/">Quiz archive</a> · <a href="../contact.html">Contact</a> · <a href="../terms.html">Terms</a> · <a href="../privacy.html">Privacy policy</a></p>
 </main>
 </body>
 </html>
