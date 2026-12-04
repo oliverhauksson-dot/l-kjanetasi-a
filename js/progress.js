@@ -55,6 +55,9 @@
     ['poolwin', '🎱', 'Pool champ', 'Beat the computer in Pool.', () => !!P.flags.poolwin],
     ['poolhard', '🎯', 'Cue master', 'Beat the Hard computer in Pool.', () => !!P.flags.poolhard],
     ['poolrun', '⚡', 'On a roll', 'Pot 4 of your balls in one turn in Pool.', () => !!P.flags.poolrun],
+    ['gppodium', '🏁', 'Podium', 'Finish in the top 3 of an Apex GP race.', () => !!P.flags.gppodium],
+    ['gpwin', '🏆', 'Race winner', 'Win an Apex GP race.', () => !!P.flags.gpwin],
+    ['gpnostop', '🛞', 'No stop hero', 'Win an Apex GP race without a pit stop.', () => !!P.flags.gpnostop],
     ['night', '🦉', 'Night owl', 'Finish a game between midnight and 5 am.', () => !!P.flags.night],
   ];
   // Checks every badge and returns the ones that were just earned.
@@ -90,11 +93,15 @@
     const day = q.has('daily') ? q.get('on') || A.today() : null;
     const gid = day ? A.dailyGame(day) : q.get('play');
     const from = String(q.get('from') || '').toUpperCase().replace(/[^A-Z0-9 _-]/g, '').slice(0, 12) || 'Your friend';
-    if (gid && card(gid) && (!day || day === A.today())) chal = { gid, day, score: Math.round(Number(q.get('beat'))), from, won: false };
+    // board: a game with a board per track (Apex GP) also says which track (&board=gpvalley).
+    const board = !day && q.get('board') && /^[a-z]+$/.test(q.get('board')) ? q.get('board') : gid;
+    if (gid && card(gid) && (!day || day === A.today())) chal = { gid, board, day, score: Math.round(Number(q.get('beat'))), from, won: false };
   }
   const chalBox = el('div', 'chal'); chalBox.hidden = true;
   $('#stage').before(chalBox);
-  const forThis = (d) => chal && d && d.id === chal.gid && (d.daily || null) === chal.day;
+  const forThis = (d) => chal && d && d.id === chal.gid && (d.daily || null) === chal.day && (!d.board || d.board === chal.board);
+  const show = (v) => (A.fmt ? A.fmt(chal.board, v) : String(v));
+  const timed = () => card(chal.gid) && card(chal.gid).dataset.boardfmt === 'time';
   function paintChal(d) {
     chalBox.hidden = !forThis(d);
     if (chalBox.hidden) return;
@@ -102,7 +109,7 @@
     const what = (d.label || 'score').toLowerCase();
     chalBox.append(el('span', 'ticon', chal.won ? '🏆' : '⚔️'), el('span', '', chal.won
       ? 'You beat ' + chal.from + '! Send them a challenge back.'
-      : 'Challenge: beat ' + chal.from + '\'s ' + what + ' of ' + chal.score + (d.lowerWins ? ' (fewer is better)' : '') + '.'));
+      : 'Challenge: beat ' + chal.from + '\'s ' + what + ' of ' + show(chal.score) + (chal.board !== chal.gid ? ' (' + chal.board.replace(/^gp/, '') + ' track)' : '') + (timed() ? '' : d.lowerWins ? ' (fewer is better)' : '') + '.'));
   }
 
   /* ---------- What happens in the games ---------- */
@@ -129,12 +136,12 @@
 
     // A friend's challenge: did this game beat it?
     const line = $('#ovp');
-    if (forThis(d)) {
+    if (forThis(d) && !d.none) {
       const won = d.lowerWins ? d.score < chal.score : d.score > chal.score;
       const gap = Math.abs(chal.score - d.score);
       const note = el('span', 'chalres', won
-        ? '🏆 You beat ' + chal.from + '\'s ' + chal.score + '!'
-        : chal.from + '\'s ' + chal.score + ' still stands. ' + (gap === 0 ? 'You tied it, one more!' : gap + (d.lowerWins ? ' fewer' : ' more') + ' to go.'));
+        ? '🏆 You beat ' + chal.from + '\'s ' + show(chal.score) + '!'
+        : chal.from + '\'s ' + show(chal.score) + ' still stands. ' + (gap === 0 ? 'You tied it, one more!' : timed() ? (gap / 100).toFixed(2) + ' s faster to go.' : gap + (d.lowerWins ? ' fewer' : ' more') + ' to go.'));
       line.append(' ', note);
       if (won && !chal.won) { chal.won = true; P.beat++; }
       paintChal(d);
@@ -205,7 +212,7 @@
     cards().forEach((c) => {
       const gid = c.dataset.game, best = A.store.get(gid);
       const li = el('li'); li.style.setProperty('--c', c.style.getPropertyValue('--c'));
-      li.append(el('span', '', nameOf(gid)), el('b', '', best === null ? '—' : String(best)), el('span', 'plays', (P.played[gid] || 0) + '×'));
+      li.append(el('span', '', nameOf(gid)), el('b', '', best === null ? '—' : A.fmt ? A.fmt(gid, best) : String(best)), el('span', 'plays', (P.played[gid] || 0) + '×'));
       list.appendChild(li);
     });
     home.hidden = true; $('#boards').hidden = true; $('#game').hidden = true; prof.hidden = false;

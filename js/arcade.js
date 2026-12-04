@@ -4,7 +4,12 @@
    update(dt) + draw() for canvas games, or dom: true for games built from HTML (Memory).
    Optional input hooks: key(e, down), press(down), point({x, y}), swipe(dx, dy), tap(), stop().
    Optional flags: lowerWins (fewer is better), quietScore (no sound when the score goes up), typing (P doesn't pause),
-   square (a dom game whose board is square, so it shrinks to fit a short full screen). */
+   square (a dom game whose board is square, so it shrinks to fit a short full screen),
+   boardId (a game with several leaderboards, like Apex GP with one per track: the board the next score goes on),
+   bestLabel (the word in front of the best score, instead of Best / Fewest).
+   A score of null at game over is not saved anywhere (Apex GP: a race with no clean lap).
+   A card's data-fmt="time" (lap times in hundredths: 1:12.34) or "place" (P1) changes how its scores are shown;
+   data-boards="gpharbour:Harbour City,..." lists a game's extra boards for the leaderboard page, and data-boardfmt their format. */
 (() => {
   const $ = (s) => document.querySelector(s);
   const $$ = (s) => document.querySelectorAll(s);
@@ -220,7 +225,19 @@
   let id = null, game = null, running = false, phase = 'idle', raf = 0, last = 0, ovAction = null, lastScore = 0;
   const ov = $('#ov'), stage = $('#stage'), screen = $('#game'), home = $('#home'), scoreEl = $('#score'), bestEl = $('#best');
 
-  const fmtBest = (gid) => { const v = store.get(gid); return v === null ? '—' : String(v); };
+  // How a score is shown: most are plain numbers, lap times are 1:12.34 and places are P1 (set on the game's card).
+  const FMT = {
+    time: (v) => { const cs = Math.max(0, Math.round(v)), m = Math.floor(cs / 6000); return m + ':' + String(Math.floor(cs / 100) % 60).padStart(2, '0') + '.' + String(cs % 100).padStart(2, '0'); },
+    place: (v) => 'P' + v,
+  };
+  function fmtKind(gid) {
+    const card = document.querySelector('.menu [data-game="' + gid + '"]');
+    if (card) return card.dataset.fmt || '';
+    const owner = [...$$('.menu [data-boards]')].find((c) => c.dataset.boards.split(',').some((b) => b.split(':')[0] === gid));
+    return owner ? owner.dataset.boardfmt || '' : '';
+  }
+  const fmt = (gid, v) => { const k = fmtKind(gid); return k && FMT[k] && v !== null && v !== undefined ? FMT[k](v) : String(v); };
+  const fmtBest = (gid) => { const v = store.get(gid); return v === null ? '—' : fmt(gid, v); };
   function refreshMenu() { $$('[data-best]').forEach((el) => { el.textContent = fmtBest(el.dataset.best); }); paintDaily(); paintWho(); emit('home'); }
   function setScore(v) {
     if (phase === 'play' && v > lastScore && !game.quietScore) { sfx.point(); popScore(); }
@@ -259,10 +276,10 @@
     const s = shareInfo; if (!s) return;
     const what = s.label.toLowerCase();
     const text = s.day
-      ? 'My ' + what + ' in today\'s jurtu.com Daily Challenge (' + s.title + '): ' + s.score + '. Can you beat it?'
-      : 'My ' + what + ' in ' + s.title + ' on jurtu.com: ' + s.score + '. Can you beat it?';
+      ? 'My ' + what + ' in today\'s jurtu.com Daily Challenge (' + s.title + '): ' + fmt(s.board, s.score) + '. Can you beat it?'
+      : 'My ' + what + ' in ' + s.title + ' on jurtu.com: ' + fmt(s.board, s.score) + '. Can you beat it?';
     const me = player.get() || {};
-    const url = location.origin + location.pathname + (s.day ? '?daily&on=' + s.day : '?play=' + s.id) + '&beat=' + s.score + (me.name ? '&from=' + encodeURIComponent(me.name) : '');
+    const url = location.origin + location.pathname + (s.day ? '?daily&on=' + s.day : '?play=' + s.id) + (s.board !== s.id ? '&board=' + s.board : '') + '&beat=' + s.score + (me.name ? '&from=' + encodeURIComponent(me.name) : '');
     if (window.track) window.track('share', { game_name: s.id });
     emit('shared', { id: s.id });
     if (navigator.share) {
@@ -349,12 +366,12 @@
     return wrap;
   }
   // Paints a top 10 list into a .lb box.
-  function paintBoard(el, title, { scores, total, me }) {
+  function paintBoard(el, title, { scores, total, me }, gid) {
     el.textContent = ''; el.hidden = false;
     const h = document.createElement('h4'); h.textContent = title; el.appendChild(h);
     if (me) {
       const p = document.createElement('p'); p.className = 'lbme';
-      p.textContent = 'Your place: #' + me.rank.toLocaleString() + ' of ' + (total || me.rank).toLocaleString() + ' (best ' + me.score + ')';
+      p.textContent = 'Your place: #' + me.rank.toLocaleString() + ' of ' + (total || me.rank).toLocaleString() + ' (best ' + fmt(gid, me.score) + ')';
       el.appendChild(p);
     }
     if (!scores.length) { const p = document.createElement('p'); p.textContent = 'No scores yet. Be the first!'; el.appendChild(p); }
@@ -363,7 +380,7 @@
     scores.forEach((s, i) => {
       const li = document.createElement('li');
       if (me && i + 1 === me.rank) { li.className = 'me'; mine = li; }
-      [String(i + 1), s.name, String(s.score)].forEach((t) => { const b = document.createElement('span'); b.textContent = t; li.appendChild(b); });
+      [String(i + 1), s.name, fmt(gid, s.score)].forEach((t) => { const b = document.createElement('span'); b.textContent = t; li.appendChild(b); });
       ol.appendChild(li);
     });
     el.appendChild(ol);
@@ -392,7 +409,7 @@
       // Every real score can be saved, so everyone gets a place. Only save when it beats the name's saved best.
       const beats = (best) => (g.lowerWins ? score < best : score > best);
       const fits = score >= (this.MIN[gid] ?? 1) && (!data.me || beats(data.me.score));
-      paintBoard(this.el, this.title(), data);
+      paintBoard(this.el, this.title(), data, gid);
       if (!fits) return;
       const me = player.get();
       if (me) this.autoSave(gid, score, me, ask); else this.askName(gid, score, ask);
@@ -406,7 +423,7 @@
       this.el.insertBefore(msg, this.el.querySelector('ol'));
       const { data, error, taken } = await this.save(gid, score, me.name, me.pin);
       if (ask !== this.ask) return;
-      if (!error) { paintBoard(this.el, this.title(), data); emit('saved', { id: gid, me: data.me }); return; }
+      if (!error) { paintBoard(this.el, this.title(), data, gid); emit('saved', { id: gid, me: data.me }); return; }
       msg.remove();
       if (taken) { player.forget(); paintWho(); this.askName(gid, score, ask, 'The PIN saved on this device is wrong. Type it again.'); return; }
       const p = document.createElement('p'); p.className = 'lbmsg'; p.textContent = error;
@@ -420,7 +437,7 @@
         if (ask !== this.ask) return null;
         if (error) return error;
         player.set(name, pin); paintWho();
-        paintBoard(this.el, this.title(), data);
+        paintBoard(this.el, this.title(), data, gid);
         emit('saved', { id: gid, me: data.me });
         return null;
       });
@@ -467,8 +484,9 @@
   async function loadTab() {
     const ask = ++boardAsk;
     const gid = tab === 'daily' ? dailyGame(today()) : tab;
-    const card = document.querySelector('.menu [data-game="' + gid + '"]');
-    const name = card ? card.querySelector('h2').textContent : '';
+    const sub = subBoards().find((b) => b.id === gid);
+    const card = sub ? sub.card : document.querySelector('.menu [data-game="' + gid + '"]');
+    const name = card ? card.querySelector('h2').textContent + (sub ? ': ' + sub.name : '') : '';
     boards.style.setProperty('--c', card ? card.style.getPropertyValue('--c') : 'var(--amber)');
     $$('#btabs button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tab === tab)));
     bwhen.hidden = tab === 'daily';
@@ -478,21 +496,27 @@
     blist.textContent = ''; const h = document.createElement('h4'); h.textContent = title; const p = document.createElement('p'); p.textContent = 'Loading...'; blist.append(h, p);
     const { data, error } = await api(boardUrl(gid, tab === 'daily', all));
     if (ask !== boardAsk) return;
-    if (error || !Array.isArray(data.scores)) paintOffline(blist, title); else paintBoard(blist, title, data);
+    if (error || !Array.isArray(data.scores)) paintOffline(blist, title); else paintBoard(blist, title, data, gid);
   }
   function openBoards(start) {
     if (!btabs.childElementCount) {
-      const tabs = [['daily', 'TODAY']].concat([...$$('.menu [data-game]')].map((c) => [c.dataset.game, c.querySelector('h2').textContent.toUpperCase()]));
+      // A game with a board per track (Apex GP) gets a tab for each track instead of one.
+      const tabs = [['daily', 'TODAY']].concat([...$$('.menu [data-game]')].flatMap((c) => (c.dataset.boards
+        ? subBoards().filter((b) => b.card === c).map((b) => [b.id, c.querySelector('h2').textContent.toUpperCase() + ': ' + b.name.toUpperCase()])
+        : [[c.dataset.game, c.querySelector('h2').textContent.toUpperCase()]])));
       tabs.forEach(([t, label]) => {
         const b = document.createElement('button'); b.dataset.tab = t; b.textContent = label;
         b.addEventListener('click', () => { tab = t; loadTab(); });
         btabs.appendChild(b);
       });
     }
-    if (start && (start === 'daily' || document.querySelector('.menu [data-game="' + CSS.escape(start) + '"]'))) tab = start;
+    if (start && (start === 'daily' || subBoards().some((b) => b.id === start) || (document.querySelector('.menu [data-game="' + CSS.escape(start) + '"]') && !document.querySelector('.menu [data-game="' + CSS.escape(start) + '"]').dataset.boards))) tab = start;
     home.hidden = true; screen.hidden = true; $('#profile').hidden = true; boards.hidden = false;
     window.scrollTo(0, 0);
     loadTab();
+  }
+  function subBoards() {
+    return [...$$('.menu [data-boards]')].flatMap((card) => card.dataset.boards.split(',').map((b) => { const [bid, name] = b.split(':'); return { id: bid, name, card }; }));
   }
   function closeBoards() { boardAsk++; boards.hidden = true; home.hidden = false; refreshMenu(); $('#lbopen').focus(); }
   $('#lbopen').addEventListener('click', () => openBoards('daily'));
@@ -520,7 +544,7 @@
     if (game.dom) return;
     running = true; last = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(loop);
   }
-  function fresh() { clearPlayFx(); if (daily) seedRandom(daily); game.reset(); setScore(0); } // A daily game starts the same way every time.
+  function fresh() { clearPlayFx(); if (daily) seedRandom(daily); setScore(0); game.reset(); } // A daily game starts the same way every time.
   function startGame() { fresh(); if (!game.dom) game.draw(); play(); }
   function pause() {
     if (phase !== 'play' || game.dom) return;
@@ -530,20 +554,22 @@
   }
   function over(score, msg, title) {
     running = false; cancelAnimationFrame(raf); phase = 'over';
-    const prev = store.get(id);
-    const better = prev === null || (game.lowerWins ? score < prev : score > prev);
-    if (better && (score > 0 || game.lowerWins)) store.set(id, score);
+    const bid = game.boardId || id, none = score === null || score === undefined; // none: nothing to save (Apex GP with no clean lap)
+    const prev = store.get(bid);
+    const better = !none && (prev === null || (game.lowerWins ? score < prev : score > prev));
+    if (better && (score > 0 || game.lowerWins)) store.set(bid, score);
     if (window.track) window.track('game_over', { game_name: id, score });
-    bestEl.textContent = fmtBest(id);
-    const line = msg || (game.label + ': ' + score + '.');
+    bestEl.textContent = fmtBest(bid);
+    const line = msg || (game.label + ': ' + fmt(bid, score) + '.');
     if (title) sfx.win(); else sfx.lose();
     showOverlay(title || 'Game over', line, 'Play again', againWithAd,
-      { id, title: game.title, label: game.label, score, day: daily });
+      none ? null : { id, board: bid, title: game.title, label: game.label, score, day: daily });
     if (better && prev !== null) newBest();
     else if (!title) shake(7, 380);
-    board.show(id, game, score, daily);
+    if (none) { board.hide(); paintOffline(board.el, 'No lap time to save'); board.el.querySelector('p').textContent = 'Drive a lap inside the track limits to get on the board.'; }
+    else board.show(bid, game, score, daily);
     showNext();
-    emit('over', { id, score, prev, better: better && (score > 0 || !!game.lowerWins), lowerWins: !!game.lowerWins, daily, title: game.title });
+    emit('over', { id, board: bid, score, prev, better: better && (score > 0 || !!game.lowerWins), lowerWins: !!game.lowerWins, daily, title: game.title, none });
   }
 
   // Google's game ads (AdSense H5 Games Ads): "Play again" may show one full-screen ad before the next game starts,
@@ -597,8 +623,8 @@
     showScreen(true);
     screen.style.setProperty('--c', game.color);
     $('#gtitle').textContent = game.title + (daily ? ' · Daily' : ''); $('#slabel').textContent = game.label;
-    $('#blabel').textContent = game.lowerWins ? 'Fewest' : 'Best';
-    bestEl.textContent = fmtBest(gid); $('#hint').innerHTML = game.hint;
+    $('#blabel').textContent = game.bestLabel || (game.lowerWins ? 'Fewest' : 'Best');
+    bestEl.textContent = fmtBest(game.boardId || gid); $('#hint').innerHTML = game.hint;
     $('#mem').hidden = !game.dom; cv.hidden = !!game.dom;
     if (!game.dom) {
       dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -825,6 +851,9 @@
     // For js/progress.js (streaks, badges, challenges).
     on, today, dailyGame, player,
     current: () => (id && !screen.hidden ? { id, daily } : null),
+    // For games with a board per track: show the best score for that board at the top of the game screen.
+    best: (bid) => { bestEl.textContent = fmtBest(bid); },
+    fmt,
   };
 
   /* ---------- Add to home screen ---------- */
