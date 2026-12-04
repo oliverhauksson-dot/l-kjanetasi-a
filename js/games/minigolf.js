@@ -162,23 +162,20 @@
     h.route = [[0, 0, 3.4], [0, 0, 27], [0, 0, 50], [0, 0, 56]];
     holes.push(h);
 
-    // 9. Roll up the spiral round the volcano and drop into the crater, where everything runs down to the cup.
-    //    Shortcut: the steep kicker in front of the tee jumps straight into the crater. A breeze blows to the right.
-    h = new Hole('Volcano', 4, [0, 0, 4], [0, 2.2, 30]);
-    h.wind = [-1.6, 0];
-    const V = { cx: 0, cz: 30, r0: 4, r1: 8.5, a0: -Math.PI / 2, a1: -Math.PI / 2 + 4.4, y0: 0, y1: 4.4, bank: 0.6, rim: 4.6 };
-    h.volcano = V; h.look = [0, 0, 30];
-    h.rect(-15, 0, 15, 46, 0); h.ring([[-15, 0], [15, 0], [15, 46], [-15, 46]]);
-    const sp = h.spiral(V.cx, V.cz, V.r0, V.r1, V.a0, V.a1, V.y0, V.y1, V.bank);
-    h.bowl(V.cx, V.cz, V.r0, 2.2, 0.26);
-    h.arc(V.cx, V.cz, V.r1, V.a0, V.a1, 30, -1, (a) => heightOf(sp, V.cx + Math.cos(a) * V.r1, V.cz + Math.sin(a) * V.r1) + 1.1);
-    h.arc(V.cx, V.cz, V.r0, V.a0, V.a1 - 0.6, 26, -1, () => V.rim, 'none');
-    h.arc(V.cx, V.cz, V.r0, V.a1, V.a0 + TAU, 6, -1, () => V.rim, 'none');
-    h.wall(V.cx + Math.cos(V.a1) * V.r0, V.cz + Math.sin(V.a1) * V.r0, V.cx + Math.cos(V.a1) * V.r1, V.cz + Math.sin(V.a1) * V.r1, -1, 6.2, -1, 6.2, 'cone');
-    h.kicker(-1.4, 14, 1.4, 17.5, 2.4);
-    h.route = [[0, 0, 4], [-6, 0, 9], [-10.5, 0, 16], [-9, 0, 23], [-1.5, 0, 23.8]];
-    for (let k = 1; k <= 7; k++) { const a = V.a0 + (V.a1 - V.a0) * k / 7 - (k === 7 ? 0.3 : 0), r = 6.2; h.route.push([V.cx + Math.cos(a) * r, heightOf(sp, V.cx + Math.cos(a) * r, V.cz + Math.sin(a) * r), V.cz + Math.sin(a) * r]); }
-    h.route.push([0, 2.2, 30]);
+    // 9. Grand Finale: through the bumpers and a sliding puck, up a ramp to a high deck where two bars spin round a snowman,
+    //    down a chute, and past one more puck to the cup. Shortcut: squeeze between the snowman and a spinning bar.
+    h = new Hole('Grand Finale', 4, [0, 0, 4], [0, 0, 68]);
+    h.rect(-7, 0, 7, 22, 0); h.ramp(-3, 22, 3, 32, 0, 3); h.rect(-9, 32, 9, 50, 3); h.ramp(-3, 50, 3, 58, 3, 0); h.rect(-8, 58, 8, 72, 0);
+    h.rail(-7, 0, 7, 0); h.rail(-7, 0, -7, 22); h.rail(7, 0, 7, 22); h.rail(-7, 22, -3, 22); h.rail(3, 22, 7, 22);
+    h.rail(-3, 22, -3, 32, 0, 3); h.rail(3, 22, 3, 32, 0, 3);
+    h.rail(-9, 32, -3, 32, 3); h.rail(3, 32, 9, 32, 3); h.rail(-9, 32, -9, 50, 3); h.rail(9, 32, 9, 50, 3); h.rail(-9, 50, -3, 50, 3); h.rail(3, 50, 9, 50, 3);
+    h.rail(-3, 50, -3, 58, 3, 0); h.rail(3, 50, 3, 58, 3, 0);
+    h.rail(-8, 58, -3, 58); h.rail(3, 58, 8, 58); h.rail(-8, 58, -8, 72); h.rail(8, 58, 8, 72); h.rail(-8, 72, 8, 72);
+    h.bumpers.push(...[[-3.6, 17.5, 1], [3.6, 17.5, 1], [-3, 69.5, 0.8], [3, 69.5, 0.8]].map(([x, z, r]) => ({ x, z, r, flash: 0 })));
+    h.pucks.push({ ax: -5, az: 11, bx: 5, bz: 11, r: 0.9, period: 3.2, phase: 0 }, { ax: 6, az: 63.5, bx: -6, bz: 63.5, r: 0.9, period: 3, phase: 0.8 });
+    h.posts.push({ x: 0, z: 41, r: 1.15, y0: 3, y1: 6.4, look: 'snowman' });
+    h.spinners.push({ x: -5, z: 41, y: 3, len: 2.6, speed: 1.6, phase: 0 }, { x: 5, z: 41, y: 3, len: 2.6, speed: -1.6, phase: 0.8 });
+    h.route = [[0, 0, 4], [0, 0, 21], [0, 3, 33], [-1.8, 3, 38], [-1.8, 3, 44], [0, 3, 49], [0, 0, 59], [0, 0, 68]];
     holes.push(h);
 
     for (const o of holes) {
@@ -568,7 +565,7 @@
         p.ball = newBall(Hl.tee[0] + spots[i][0], Hl.tee[1], Hl.tee[2] + spots[i][1]);
         p.shots = 0; p.done = false; p.wait = 0; p.plan = null; p.club = null; p.trail = []; p.safe = { x: p.ball.x, y: p.ball.y, z: p.ball.z }; p.sinkT = 0;
       });
-      // The aim starts toward the first turn of the hole (or toward the volcano on the last hole).
+      // The aim starts toward the first turn of the hole.
       const to = Hl.look || Hl.route[1], me = this.players[0].ball;
       this.aim = { a: Math.atan2(to[0] - me.x, to[2] - me.z), p: 0.4 };
       this.camA = this.aim.a; this.cam = null;
