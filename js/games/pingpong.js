@@ -554,8 +554,15 @@
         ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
         return;
       }
-      const cw = Math.min(ctx.canvas.width, 760), ch = Math.round(cw * H / W);
+      const cw = Math.min(ctx.canvas.width, QUAL[G.q].px), ch = Math.round(cw * H / W);
       if (G.cw !== cw) { G.cw = cw; G.r.setSize(cw, ch, false); }
+      // Running slowly (under about 40 frames a second for a few seconds)? Step the picture quality down.
+      const now = performance.now(), fdt = G.lastT ? now - G.lastT : 16; G.lastT = now;
+      if (fdt < 150 && this.phase === 'play') {
+        G.ft += (fdt - G.ft) * 0.05;
+        G.slow = G.ft > 25 ? G.slow + fdt / 1000 : Math.max(0, G.slow - fdt / 1000);
+        if (G.slow > 3 && G.q > 0) { setQuality(G.q - 1); G.slow = 0; G.ft = 16; }
+      }
       this.place3d();
       const cam = G.cam;
       cam.position.set(CAM.p[0] + this.cam.x, CAM.p[1], CAM.p[2]); cam.lookAt(CAM.l[0] + this.cam.x * 0.75, CAM.l[1], CAM.l[2]);
@@ -566,6 +573,19 @@
     place3d() {
       const b = this.ball, bat = this.bat, ai = this.ai;
       G.ball.position.set(b.x, b.y, b.z);
+      // The ball turns with its spin (much slower than real, so you can see it).
+      const wl = Math.hypot(b.wx, b.wy, b.wz), gdt = clamp(this.t - (G.lt ?? this.t), 0, 0.05); G.lt = this.t;
+      if (wl > 1 && !b.held) { G.spinAxis.set(b.wx / wl, b.wy / wl, b.wz / wl); G.ball.rotateOnWorldAxis(G.spinAxis, Math.min(wl * 0.06, 25) * gdt); }
+      // A faint streak behind a fast ball.
+      const sp = Math.hypot(b.vx, b.vy, b.vz), sa = b.held ? 0 : clamp((sp - 6) / 10, 0, 1) * 0.28;
+      G.streak.visible = sa > 0.01;
+      if (G.streak.visible) {
+        G.streak.position.set(b.x, b.y, b.z);
+        G.streak.quaternion.setFromUnitVectors(G.up, G.v3.set(-b.vx / sp, -b.vy / sp, -b.vz / sp));
+        G.streak.scale.set(1, clamp(sp * 0.018, 0.05, 0.32), 1);
+        G.streak.material.opacity = sa;
+      }
+      G.shadow.visible = !G.key.castShadow; // With real shadows on, the ball makes its own.
       const over = Math.abs(b.x) <= TW && Math.abs(b.z) <= TL && b.y >= TY;
       const floorY = over ? TY + 0.002 : 0.002, hgt = Math.max(0, b.y - floorY);
       G.shadow.position.set(b.x, floorY, b.z);
@@ -658,80 +678,157 @@
     const c = document.createElement('canvas'); c.width = w; c.height = h; paint(c.getContext('2d'), w, h);
     const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t;
   }
+  // Picture quality. Phones start one step down, and it steps down by itself if the game runs slowly.
+  // px: the most pixels across the 3D picture, shadow: shadow detail (0 = no shadows).
+  const QUAL = [{ px: 440, shadow: 0 }, { px: 560, shadow: 1024 }, { px: 760, shadow: 2048 }];
+  function setQuality(q) {
+    G.q = q;
+    const k = G.key, n = QUAL[q].shadow;
+    k.castShadow = n > 0; G.r.shadowMap.enabled = n > 0;
+    if (n) k.shadow.mapSize.set(n, n);
+    if (k.shadow.map) { k.shadow.map.dispose(); k.shadow.map = null; }
+    G.scene.traverse((o) => { if (o.material) [].concat(o.material).forEach((m) => { m.needsUpdate = true; }); });
+  }
   function setup() {
     try { G = { r: new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true }) }; } catch (e) { failed = true; G = null; return; }
-    const r = G.r;
-    r.setPixelRatio(1); r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.05;
+    const r = G.r, phone = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+    r.setPixelRatio(1); r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.15;
+    r.shadowMap.enabled = true; r.shadowMap.type = phone ? T.PCFShadowMap : T.PCFSoftShadowMap;
     G.v1 = new T.Vector3(); G.v2 = new T.Vector3(); G.v3 = new T.Vector3(); G.up = new T.Vector3(0, 1, 0);
+    G.ft = 16; G.slow = 0; G.lastT = 0;
     const S = G.scene = new T.Scene();
-    S.background = new T.Color('#1a2140'); S.fog = new T.Fog('#1a2140', 10, 24);
+    S.background = new T.Color('#0a0f22'); S.fog = new T.Fog('#0a0f22', 8, 20);
     G.cam = new T.PerspectiveCamera(CAM.fov, W / H, 0.05, 40);
-    S.add(new T.HemisphereLight('#dfe8ff', '#3a2620', 1.0));
-    const sun = new T.DirectionalLight('#ffffff', 2.0); sun.position.set(1.2, 5, 2.5); S.add(sun);
-    const spot = new T.SpotLight('#fff6e8', 30, 0, 0.9, 0.6, 2); spot.position.set(0, 4, 0); spot.target.position.set(0, TY, 0); S.add(spot, spot.target);
-
-    // The hall: a red sports floor, dark blue surround boards, dark walls.
-    const floorTex = canvasTex(256, 256, (g, w, h) => {
-      g.fillStyle = '#8c3a2c'; g.fillRect(0, 0, w, h);
-      for (let i = 0; i < 2000; i++) { g.fillStyle = Math.random() < 0.5 ? 'rgba(0,0,0,0.05)' : 'rgba(255,255,255,0.04)'; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
-    });
-    floorTex.wrapS = floorTex.wrapT = T.RepeatWrapping; floorTex.repeat.set(6, 6);
-    const floor = new T.Mesh(new T.PlaneGeometry(30, 30), new T.MeshStandardMaterial({ map: floorTex, roughness: 0.75 }));
-    floor.rotation.x = -Math.PI / 2; S.add(floor);
-    const boardTex = canvasTex(256, 64, (g, w, h) => {
-      g.fillStyle = '#18307a'; g.fillRect(0, 0, w, h);
-    });
-    boardTex.wrapS = T.RepeatWrapping;
-    const boardMat = new T.MeshStandardMaterial({ map: boardTex, roughness: 0.6 });
-    const BX = 3.5, BZ = 6;
-    const addBoard = (x, z, len, rotY) => {
-      const tex = boardTex.clone(); tex.needsUpdate = true; tex.repeat.set(len / 2, 1);
-      const m = new T.Mesh(new T.BoxGeometry(len, 0.7, 0.04), new T.MeshStandardMaterial({ map: tex, roughness: 0.6 }));
-      m.position.set(x, 0.35, z); m.rotation.y = rotY; S.add(m);
+    const add = (m, cast = true, recv = true) => { m.castShadow = cast; m.receiveShadow = recv; S.add(m); return m; };
+    // A box from point a to point b (for the table's metal frame).
+    const beam = (a, b, s, mat) => {
+      const d = new T.Vector3().subVectors(b, a), m = new T.Mesh(new T.BoxGeometry(s, d.length(), s), mat);
+      m.position.copy(a).addScaledVector(d, 0.5); m.quaternion.setFromUnitVectors(G.up, d.normalize()); return add(m);
     };
-    addBoard(0, -BZ, BX * 2, 0); addBoard(-BX, 0, BZ * 2, Math.PI / 2); addBoard(BX, 0, BZ * 2, Math.PI / 2);
-    boardMat.dispose();
-    const wallMat = new T.MeshStandardMaterial({ color: '#2a3566', roughness: 0.9 });
-    const back = new T.Mesh(new T.PlaneGeometry(30, 8), wallMat); back.position.set(0, 4, -10); S.add(back);
-    for (const x of [-8, 8]) { const w = new T.Mesh(new T.PlaneGeometry(30, 8), wallMat); w.position.set(x, 4, 0); w.rotation.y = -Math.sign(x) * Math.PI / 2; S.add(w); }
-    // Lights high up in the hall.
-    const lampMat = new T.MeshBasicMaterial({ color: new T.Color(3, 3, 2.8) });
-    for (const z of [-5, -2, 1]) for (const x of [-2.5, 2.5]) { const l = new T.Mesh(new T.BoxGeometry(1.2, 0.05, 0.3), lampMat); l.position.set(x, 6, z); S.add(l); }
 
-    // The table: blue top with white lines, a dark frame and legs.
-    const topTex = canvasTex(400, 720, (g, w, h) => {
-      g.fillStyle = '#1c4f9c'; g.fillRect(0, 0, w, h);
-      for (let i = 0; i < 3000; i++) { g.fillStyle = 'rgba(255,255,255,0.025)'; g.fillRect(Math.random() * w, Math.random() * h, 1, 1); }
+    // Light: a darker hall, with big lamps right over the table like at a real match.
+    S.add(new T.HemisphereLight('#c3d0ff', '#2a1914', 0.55));
+    const key = G.key = new T.SpotLight('#fff3e0', 70, 0, 0.78, 0.45, 2);
+    key.position.set(0.15, 4.6, 0.25); key.target.position.set(0, TY, 0);
+    key.shadow.bias = -0.0003; key.shadow.normalBias = 0.008; key.shadow.camera.near = 2.5; key.shadow.camera.far = 7;
+    S.add(key, key.target);
+    const far = new T.SpotLight('#ffe6c4', 30, 0, 0.8, 0.7, 2); far.position.set(0, 4.4, -3); far.target.position.set(0, 0.9, -2.1); S.add(far, far.target);
+    const fill = new T.DirectionalLight('#9fb2ff', 0.45); fill.position.set(-3, 3, 5); S.add(fill);
+
+    // The court: a red-brown sports floor with a thin white line round it. Dark grey floor outside.
+    const BX = 3.5, BZ = 6;
+    const floorTex = canvasTex(512, 512, (g, w, h) => {
+      g.fillStyle = '#7a2d25'; g.fillRect(0, 0, w, h);
+      for (let i = 0; i < 9000; i++) { g.fillStyle = Math.random() < 0.5 ? 'rgba(0,0,0,0.05)' : 'rgba(255,220,200,0.03)'; g.fillRect(Math.random() * w, Math.random() * h, 2, 1); }
+    });
+    floorTex.wrapS = floorTex.wrapT = T.RepeatWrapping; floorTex.repeat.set(3, 5);
+    const court = add(new T.Mesh(new T.PlaneGeometry(BX * 2, BZ * 2), new T.MeshStandardMaterial({ map: floorTex, roughness: 0.5 })), false);
+    court.rotation.x = -Math.PI / 2;
+    const outer = add(new T.Mesh(new T.PlaneGeometry(40, 40), new T.MeshStandardMaterial({ color: '#1f2128', roughness: 0.9 })), false);
+    outer.rotation.x = -Math.PI / 2; outer.position.y = -0.003;
+    const lineMat = new T.MeshStandardMaterial({ color: '#d9d2cc', roughness: 0.6 }), IN = 0.35;
+    for (const [w, d, x, z] of [[BX * 2 - IN * 2, 0.04, 0, -BZ + IN], [BX * 2 - IN * 2, 0.04, 0, BZ - IN], [0.04, BZ * 2 - IN * 2, -BX + IN, 0], [0.04, BZ * 2 - IN * 2, BX - IN, 0]]) {
+      const l = add(new T.Mesh(new T.PlaneGeometry(w, d), lineMat), false); l.rotation.x = -Math.PI / 2; l.position.set(x, 0.002, z);
+    }
+    // Blue barriers round the court, in panels with small gaps.
+    const panelTex = canvasTex(256, 96, (g, w, h) => {
+      const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#2850ad'); gr.addColorStop(1, '#142a66');
+      g.fillStyle = gr; g.fillRect(0, 0, w, h);
+      g.fillStyle = 'rgba(255,255,255,0.6)'; g.fillRect(0, 7, w, 2);
+      g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(0, h - 8, w, 8);
+    });
+    const panelMat = new T.MeshStandardMaterial({ map: panelTex, roughness: 0.45, emissive: '#16307a', emissiveIntensity: 0.35 });
+    const row = (len, place) => {
+      const n = Math.round(len / 2), pw = len / n, geo = new T.BoxGeometry(pw - 0.05, 0.72, 0.03);
+      for (let i = 0; i < n; i++) { const m = add(new T.Mesh(geo, panelMat), false); place(m, -len / 2 + pw * (i + 0.5)); m.position.y = 0.36; }
+    };
+    row(BX * 2, (m, u) => m.position.set(u, 0, -BZ));
+    row(BZ * 2, (m, u) => { m.position.set(-BX, 0, u); m.rotation.y = Math.PI / 2; });
+    row(BZ * 2, (m, u) => { m.position.set(BX, 0, u); m.rotation.y = Math.PI / 2; });
+    // The hall: dark walls with panels, and seats going up behind the far end.
+    const wallTex = canvasTex(256, 128, (g, w, h) => {
+      g.fillStyle = '#141a36'; g.fillRect(0, 0, w, h);
+      g.fillStyle = 'rgba(0,0,0,0.25)'; for (let x = 0; x < w; x += 32) g.fillRect(x, 0, 2, h);
+      g.fillStyle = 'rgba(255,255,255,0.04)'; g.fillRect(0, h * 0.7, w, 3);
+    });
+    wallTex.wrapS = T.RepeatWrapping; wallTex.repeat.set(6, 1);
+    const wallMat = new T.MeshStandardMaterial({ map: wallTex, roughness: 0.9 });
+    const back = add(new T.Mesh(new T.PlaneGeometry(30, 9), wallMat), false, false); back.position.set(0, 4.5, -12);
+    for (const x of [-9, 9]) { const w = add(new T.Mesh(new T.PlaneGeometry(30, 9), wallMat), false, false); w.position.set(x, 4.5, 0); w.rotation.y = -Math.sign(x) * Math.PI / 2; }
+    const seatMat = new T.MeshStandardMaterial({ color: '#1c2244', roughness: 0.8 }), seatEdge = new T.MeshStandardMaterial({ color: '#2b3570', roughness: 0.7 });
+    for (let i = 0; i < 6; i++) {
+      const hgt = 0.45 * (i + 1), s = add(new T.Mesh(new T.BoxGeometry(14, hgt, 0.8), [seatMat, seatMat, seatMat, seatMat, seatEdge, seatMat]), false, false);
+      s.position.set(0, hgt / 2, -7.4 - i * 0.8);
+    }
+    // Lamps high up.
+    const lampMat = new T.MeshBasicMaterial({ color: new T.Color(3, 3, 2.7) });
+    for (const z of [-8, -4.5, -1]) for (const x of [-3, 0, 3]) { const l = new T.Mesh(new T.BoxGeometry(1.0, 0.06, 0.4), lampMat); l.position.set(x, 6.5, z); S.add(l); }
+
+    // The table: a 25 mm blue top with white lines and a dark edge, a metal frame under it, and legs on wheels.
+    const topTex = canvasTex(512, 1024, (g, w, h) => {
+      g.fillStyle = '#1b4a95'; g.fillRect(0, 0, w, h);
+      for (let i = 0; i < 9000; i++) { g.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,0.025)' : 'rgba(0,0,0,0.03)'; g.fillRect(Math.random() * w, Math.random() * h, 1, 1); }
       const px = w / (TW * 2), line = 0.02 * px;
       g.fillStyle = '#f4f6ff';
       g.fillRect(0, 0, w, line); g.fillRect(0, h - line, w, line); g.fillRect(0, 0, line, h); g.fillRect(w - line, 0, line, h);
-      g.fillRect(w / 2 - 0.003 * px, 0, 0.006 * px, h);
+      g.fillRect(w / 2 - 0.0015 * px, 0, 0.003 * px, h);
     });
-    const blue = new T.MeshStandardMaterial({ color: '#173f80', roughness: 0.5 });
-    const top = new T.Mesh(new T.BoxGeometry(TW * 2, 0.025, TL * 2), [blue, blue, new T.MeshStandardMaterial({ map: topTex, roughness: 0.42, metalness: 0.0 }), blue, blue, blue]);
-    top.position.set(0, TY - 0.0125, 0); S.add(top);
-    const dark = new T.MeshStandardMaterial({ color: '#1b1d24', roughness: 0.6, metalness: 0.3 });
-    const apron = new T.Mesh(new T.BoxGeometry(TW * 2 - 0.1, 0.06, TL * 2 - 0.1), dark); apron.position.set(0, TY - 0.06, 0); S.add(apron);
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-      const leg = new T.Mesh(new T.BoxGeometry(0.05, TY - 0.05, 0.05), dark); leg.position.set(sx * (TW - 0.15), (TY - 0.05) / 2, sz * (TL - 0.3)); S.add(leg);
+    const edge = new T.MeshStandardMaterial({ color: '#0c1a36', roughness: 0.45 });
+    const top = add(new T.Mesh(new T.BoxGeometry(TW * 2, 0.025, TL * 2), [edge, edge, new T.MeshStandardMaterial({ map: topTex, roughness: 0.36 }), edge, edge, edge]));
+    top.position.set(0, TY - 0.0125, 0);
+    const metal = new T.MeshStandardMaterial({ color: '#30343e', roughness: 0.35, metalness: 0.75 });
+    const rail = (w, d, x, z) => { const m = add(new T.Mesh(new T.BoxGeometry(w, 0.05, d), metal)); m.position.set(x, TY - 0.05, z); };
+    for (const sz of [-1, 1]) { rail(TW * 2 - 0.12, 0.03, 0, sz * (TL - 0.06)); rail(TW * 2 - 0.12, 0.03, 0, sz * 0.05); }
+    for (const sx of [-1, 1]) rail(0.03, TL * 2 - 0.12, sx * (TW - 0.06), 0);
+    const tyre = new T.MeshStandardMaterial({ color: '#111216', roughness: 0.7 }), hub = new T.MeshStandardMaterial({ color: '#8a8f99', roughness: 0.3, metalness: 0.8 });
+    const wheelGeo = new T.CylinderGeometry(0.045, 0.045, 0.03, 16), hubGeo = new T.CylinderGeometry(0.02, 0.02, 0.034, 10);
+    for (const sz of [-1, 1]) {
+      const lz = sz * (TL - 0.42);
+      for (const sx of [-1, 1]) {
+        const lx = sx * (TW - 0.2);
+        beam(new T.Vector3(lx, 0.1, lz), new T.Vector3(lx, TY - 0.075, lz), 0.04, metal); // Leg.
+        beam(new T.Vector3(lx, 0.32, lz), new T.Vector3(sx * (TW - 0.12), TY - 0.075, sz * 0.25), 0.025, metal); // Brace.
+        const w = add(new T.Mesh(wheelGeo, tyre)); w.rotation.z = Math.PI / 2; w.position.set(lx, 0.045, lz + sz * 0.05);
+        const hb = new T.Mesh(hubGeo, hub); hb.rotation.z = Math.PI / 2; hb.position.copy(w.position); S.add(hb);
+        beam(new T.Vector3(lx, 0.1, lz), new T.Vector3(lx, 0.06, lz + sz * 0.05), 0.03, metal); // Wheel fork.
+      }
+      beam(new T.Vector3(-(TW - 0.2), 0.12, lz), new T.Vector3(TW - 0.2, 0.12, lz), 0.035, metal); // Foot bar.
+      beam(new T.Vector3(-(TW - 0.2), TY - 0.1, lz), new T.Vector3(TW - 0.2, TY - 0.1, lz), 0.03, metal); // Top bar.
     }
-    // The net: a see-through mesh with a white band on top, and two posts.
-    const netTex = canvasTex(256, 32, (g, w, h) => {
-      g.clearRect(0, 0, w, h); g.strokeStyle = 'rgba(20,24,40,0.85)'; g.lineWidth = 1;
-      for (let x = 0; x <= w; x += 4) { g.beginPath(); g.moveTo(x + 0.5, 0); g.lineTo(x + 0.5, h); g.stroke(); }
-      for (let y = 0; y <= h; y += 4) { g.beginPath(); g.moveTo(0, y + 0.5); g.lineTo(w, y + 0.5); g.stroke(); }
+    // The net: a fine dark mesh with a white band on top, posts out at the sides, clamped to the table's edge.
+    const netTex = canvasTex(512, 64, (g, w, h) => {
+      g.clearRect(0, 0, w, h); g.strokeStyle = 'rgba(14,18,36,0.9)'; g.lineWidth = 1;
+      for (let x = 0; x <= w; x += 5) { g.beginPath(); g.moveTo(x + 0.5, 0); g.lineTo(x + 0.5, h); g.stroke(); }
+      for (let y = 0; y <= h; y += 5) { g.beginPath(); g.moveTo(0, y + 0.5); g.lineTo(w, y + 0.5); g.stroke(); }
+      g.fillStyle = 'rgba(14,18,36,0.95)'; g.fillRect(0, h - 3, w, 3);
     });
-    netTex.wrapS = T.RepeatWrapping; netTex.repeat.set(6, 1);
+    netTex.wrapS = T.RepeatWrapping; netTex.repeat.set(3, 1);
     const netW = (TW + NET_OUT) * 2;
     const net = new T.Mesh(new T.PlaneGeometry(netW, NET_H), new T.MeshBasicMaterial({ map: netTex, transparent: true, side: T.DoubleSide, depthWrite: false }));
     net.position.set(0, TY + NET_H / 2, 0); S.add(net);
-    const band = new T.Mesh(new T.BoxGeometry(netW, 0.015, 0.006), new T.MeshStandardMaterial({ color: '#f2f2f2', roughness: 0.6 }));
-    band.position.set(0, TY + NET_H - 0.0075, 0); S.add(band);
-    for (const sx of [-1, 1]) { const p = new T.Mesh(new T.BoxGeometry(0.02, NET_H + 0.02, 0.03), dark); p.position.set(sx * (netW / 2), TY + NET_H / 2, 0); S.add(p); }
+    const band = add(new T.Mesh(new T.BoxGeometry(netW, 0.015, 0.007), new T.MeshStandardMaterial({ color: '#f4f4f4', roughness: 0.55 })));
+    band.position.set(0, TY + NET_H - 0.0075, 0);
+    for (const sx of [-1, 1]) {
+      const px = sx * (TW + NET_OUT);
+      const p = add(new T.Mesh(new T.BoxGeometry(0.022, NET_H + 0.012, 0.022), metal)); p.position.set(px, TY + NET_H / 2 + 0.006, 0);
+      const arm = add(new T.Mesh(new T.BoxGeometry(NET_OUT + 0.03, 0.016, 0.03), metal)); arm.position.set(sx * (TW + NET_OUT / 2 - 0.005), TY + 0.008, 0);
+      const clamp1 = add(new T.Mesh(new T.BoxGeometry(0.04, 0.06, 0.04), metal)); clamp1.position.set(sx * (TW + 0.005), TY - 0.02, 0);
+      const knob = add(new T.Mesh(new T.CylinderGeometry(0.012, 0.012, 0.03, 10), tyre)); knob.position.set(sx * (TW + 0.005), TY - 0.065, 0);
+    }
 
-    // The ball and its shadow.
-    G.ball = new T.Mesh(new T.SphereGeometry(R * 1.15, 20, 14), new T.MeshStandardMaterial({ color: '#ffffff', emissive: '#555555', roughness: 0.35 }));
-    S.add(G.ball);
+    // The ball: white with a small orange stamp, so you can see it spin. A faint streak behind it when it flies fast.
+    const ballTex = canvasTex(128, 64, (g, w, h) => {
+      g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h);
+      g.fillStyle = 'rgba(0,0,0,0.08)'; g.fillRect(0, h / 2 - 0.5, w, 1); // The seam.
+      g.strokeStyle = '#e8641e'; g.lineWidth = 3; g.beginPath(); g.arc(w * 0.25, h / 2, 9, 0, Math.PI * 2); g.stroke();
+      g.fillStyle = '#e8641e'; g.beginPath(); g.arc(w * 0.25, h / 2, 3.5, 0, Math.PI * 2); g.fill();
+      g.fillRect(w * 0.75 - 9, h / 2 - 2, 18, 4);
+    });
+    G.ball = add(new T.Mesh(new T.SphereGeometry(R * 1.15, 24, 16), new T.MeshStandardMaterial({ map: ballTex, emissive: '#404040', roughness: 0.3 })), true, false);
+    G.spinAxis = new T.Vector3();
+    G.streak = new T.Mesh(new T.ConeGeometry(R * 1.0, 1, 14, 1, true), new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false }));
+    G.streak.geometry.translate(0, 0.5, 0); S.add(G.streak);
+    // A soft round shadow under the ball, only used when the real shadows are off.
     G.shadow = new T.Mesh(new T.CircleGeometry(R * 1.2, 20), new T.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.45, depthWrite: false }));
     G.shadow.rotation.x = -Math.PI / 2; S.add(G.shadow);
 
@@ -758,6 +855,8 @@
     const arm2 = new T.Mesh(new T.CylinderGeometry(0.045, 0.04, 0.6, 8), skin); arm2.position.set(0.25, 1.15, 0.05); arm2.rotation.z = -0.2; body.add(arm2);
     S.add(body);
     G.arm = new T.Mesh(new T.CylinderGeometry(0.04, 0.035, 1, 8), skin); S.add(G.arm);
+    for (const o of [G.bat, G.aibat, G.body, G.arm]) o.traverse((m) => { if (m.isMesh) m.castShadow = true; });
+    setQuality(phone ? 1 : 2);
   }
 
   game._t = { stepBall, bounce, trial, aim, serveAim, screenToTable, TY, TL, TW, NET_H, R };
