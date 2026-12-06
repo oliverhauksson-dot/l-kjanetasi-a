@@ -1,0 +1,702 @@
+/* Ping Pong 3D. Loaded on demand by js/arcade.js the first time the game is opened.
+   Real table tennis against an extra hard computer player, drawn in 3D with three.js (js/vendor, only downloaded for the 3D games).
+   One mode only: you against the computer, first to 11 (win by 2), best of 3 games. Serve changes every 2 points, every point at 10-10.
+
+   The ball physics are worked out here, not by three.js, in metres and seconds, at real size and speed:
+   - a 40 mm ball with air drag (a ping pong ball slows down a lot) and the Magnus force from spin: topspin dips, backspin floats,
+     side spin curves;
+   - the table bounce has friction, so spin changes the bounce: topspin kicks on, backspin checks up;
+   - a ball that clips the top of the net slows down and pops up; a lower one hits the net and drops.
+   Your bat follows the mouse or your finger. How fast you swing it forward sets the power and the topspin, a sideways swing aims
+   and adds side spin. Spin coming at you throws your return off: topspin flies long off a slow bat, backspin drops into the net.
+   A fast swing brushes through the spin, but a fast swing is less accurate. Hit the ball off the edge of the bat and it goes wild.
+   Points for the leaderboard: 1 for every point you win, 10 for every game you win, 40 more for winning the match. */
+(() => {
+  const { ctx, C, clamp, font, setScore, over } = Arcade;
+
+  let T = null, failed = false;
+  const here = document.currentScript ? document.currentScript.src : location.href;
+  if (!window.PP_NO_3D) import(new URL('../vendor/three.module.min.js', here).href).then((m) => { T = m; }, () => { failed = true; });
+
+  const W = 400, H = 640;
+  const lerp = (a, b, k) => a + (b - a) * k;
+  const gauss = () => (Math.random() + Math.random() + Math.random() + Math.random() - 2) * 1.73; // About a normal spread, size 1.
+  const other = (s) => (s === 'p' ? 'c' : 'p');
+
+  /* ---------- The table and the ball ---------- */
+  // A real table: 2.74 m by 1.525 m, 76 cm high, net 15.25 cm. The long side runs along z: you are at +z, the computer at -z.
+  const TY = 0.76, TL = 1.37, TW = 0.7625, NET_H = 0.1525, NET_OUT = 0.1525, R = 0.02;
+  const GRAV = 9.81;
+  const KD = 0.12; // Air drag: 0.5 x air density x drag coefficient x area / mass. A ping pong ball falls no faster than 9 m/s.
+  const KM = 0.0032; // Magnus force from spin.
+  const SPIN_FADE = 0.3; // The air slows the spin down a little every second.
+  const E_TABLE = 0.88, MU_TABLE = 0.25; // Table bounce and grip.
+  const BAT_R = 0.08, REACH = BAT_R + R; // A bat blade is about 15 cm across.
+  const SUB = 1 / 600; // Physics step.
+  const AI_SPEED = 4.0, AI_REACT = 0.1; // How fast the computer moves (m/s) and how long it takes to read your shot (s).
+  const CAM = { p: [0, TY + 0.78, TL + 1.8], l: [0, TY - 0.5, -0.9], fov: 64 };
+
+  // One small step of a flying ball. hit(kind, side) is told about every bounce: 'table', 'net' (into it), 'clip' (over the top), 'floor'.
+  function stepBall(b, dt, hit) {
+    const px = b.x, py = b.y, pz = b.z;
+    const sp = Math.hypot(b.vx, b.vy, b.vz);
+    const ax = -KD * sp * b.vx + KM * (b.wy * b.vz - b.wz * b.vy);
+    const ay = -GRAV - KD * sp * b.vy + KM * (b.wz * b.vx - b.wx * b.vz);
+    const az = -KD * sp * b.vz + KM * (b.wx * b.vy - b.wy * b.vx);
+    b.vx += ax * dt; b.vy += ay * dt; b.vz += az * dt;
+    b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
+    const f = 1 - SPIN_FADE * dt; b.wx *= f; b.wy *= f; b.wz *= f;
+    // The net
+    if (pz !== 0 && (pz > 0) !== (b.z > 0) && Math.abs(b.x) < TW + NET_OUT && b.y - R < TY + NET_H && b.y > TY) {
+      if (b.y < TY + NET_H - R * 0.3) {
+        b.z = Math.sign(pz) * R * 1.05; b.vz *= -0.1; b.vx *= 0.3; b.vy = Math.min(b.vy, 0) * 0.3; b.wx *= 0.2; b.wy *= 0.2; b.wz *= 0.2;
+        if (hit) hit('net', Math.sign(pz));
+      } else {
+        b.vz *= 0.55; b.vx *= 0.8; b.vy = Math.abs(b.vy) * 0.4 + 0.5 + Math.random() * 0.3;
+        if (hit) hit('clip', Math.sign(pz));
+      }
+    }
+    // The table top
+    if (py >= TY + R && b.y < TY + R && Math.abs(b.x) <= TW && Math.abs(b.z) <= TL) {
+      b.y = TY + R;
+      bounce(b);
+      if (hit) hit('table', b.z > 0 ? 1 : -1);
+    }
+    // The floor
+    if (b.y < R) { b.y = R; b.vy = Math.abs(b.vy) * 0.6; b.vx *= 0.8; b.vz *= 0.8; if (hit) hit('floor', 0); }
+  }
+
+  // The ball bounces on the table. The ball is a hollow sphere. Friction at the touching point pushes the ball towards rolling,
+  // up to what the table's grip allows, and changes the spin the same amount.
+  function bounce(b) {
+    const vin = Math.abs(b.vy);
+    b.vy = vin * E_TABLE;
+    const N = (1 + E_TABLE) * vin;
+    const ux = b.vx + R * b.wz, uz = b.vz - R * b.wx, u = Math.hypot(ux, uz);
+    if (u < 1e-6) return;
+    const dv = Math.min(0.4 * u, MU_TABLE * N);
+    const dvx = -ux / u * dv, dvz = -uz / u * dv;
+    b.vx += dvx; b.vz += dvz;
+    b.wx += -1.5 * dvz / R; b.wz += 1.5 * dvx / R;
+  }
+
+  // Where a ball flies, without changing anything: a list of what it hits. Stops after `until` table bounces,
+  // at the net, or when it drops below the table.
+  function trial(b0, until, maxT = 2.5) {
+    const b = { ...b0 }, ev = [];
+    let stop = false, tables = 0, t = 0;
+    const dt = 1 / 400;
+    const hit = (k) => {
+      if (k === 'table') { ev.push({ k, x: b.x, z: b.z, t }); if (++tables >= until) stop = true; }
+      else if (k === 'net') { ev.push({ k, x: b.x, z: b.z, t }); stop = true; }
+      else if (k === 'clip') ev.push({ k, x: b.x, z: b.z, t });
+      else if (k === 'floor') stop = true;
+    };
+    while (!stop && t < maxT) {
+      const pz = b.z;
+      stepBall(b, dt, hit); t += dt;
+      if ((pz > 0) !== (b.z > 0) && pz !== 0) ev.over = b.y - R - (TY + NET_H); // How far over the net it went.
+      if (!stop && b.vy < 0 && b.y < TY - 0.1) { ev.push({ k: 'low', x: b.x, z: b.z, t }); break; }
+    }
+    return ev;
+  }
+
+  // The shot that sends a ball from pos to land on (tx, tz), at a set speed along the table and with a set spin
+  // (top: topspin in rad/s, minus for backspin; side: side spin). Finds how high to aim by trying (bisection).
+  // Side spin curves the ball, so it aims a little to the other side and tries again.
+  function aim(pos, tx, tz, speed, top, side) {
+    let ax = tx, shot = null;
+    for (let n = 0; n < 3; n++) {
+      shot = aimAt(pos, ax, tz, tx, speed, top, side);
+      const e = trial(shot, 1).find((q) => q.k !== 'clip');
+      if (!e || e.k === 'net' || Math.abs(e.x - tx) < 0.02) break;
+      ax += (tx - e.x) * clamp(Math.abs(tz - pos.z) / Math.max(0.3, Math.abs(e.z - pos.z)), 0.5, 1.5);
+    }
+    return shot;
+  }
+  function aimAt(pos, tx, tz, realX, speed, top, side) {
+    let dx = tx - pos.x, dz = tz - pos.z;
+    const L = Math.hypot(realX - pos.x, dz) || 1, l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+    const base = { x: pos.x, y: pos.y, z: pos.z, vx: dx * speed, vy: 0, vz: dz * speed, wx: top * dz, wy: side, wz: -top * dx };
+    let lo = -12, hi = 7;
+    for (let i = 0; i < 20; i++) {
+      const mid = (lo + hi) / 2, ev = trial({ ...base, vy: mid }, 1), e = ev.find((q) => q.k !== 'clip');
+      // Clipping the net counts as hitting it, so shots aim to clear it.
+      const s = !e || e.k === 'net' || ev.some((q) => q.k === 'clip') || (ev.over !== undefined && ev.over < 0.025) ? -1 : Math.hypot(e.x - pos.x, e.z - pos.z) * Math.sign((e.z - pos.z) * dz);
+      if (s < L) lo = mid; else hi = mid;
+    }
+    base.vy = hi; // If the spot can't be reached at this speed, this one clears the net and goes long.
+    return base;
+  }
+
+  // A serve: it must bounce on the server's side, then on the other side. dir is where it goes: -1 towards the computer, 1 towards you.
+  // depth: how far past the net the second bounce should land. Tries a few speeds and first bounces all along the server's half,
+  // and keeps the one that lands nearest the spot, clears the net by at least 3 cm, stays low and is closest to the asked speed.
+  function serveAim(pos, dir, tx, depth, speed, top, side) {
+    let best = null;
+    for (const f of [1, 0.9, 1.1, 0.8, 1.25, 0.7, 1.4, 1.6]) {
+      for (let k = 0.9; k >= 0.2; k -= 0.05) {
+        const z1 = -dir * TL * k, x1 = pos.x + (tx - pos.x) * 0.3;
+        const s = aimAt(pos, x1, z1, x1, speed * f, top, side);
+        const all = trial(s, 2, 3), ev = all.filter((q) => q.k !== 'clip'), a = ev[0], b = ev[1];
+        let cost = 99 + k;
+        if (a && a.k === 'table' && Math.sign(a.z) === -dir && b && b.k === 'table' && Math.sign(b.z) === dir) {
+          cost = Math.abs(Math.abs(b.z) - depth) + Math.abs(b.x - tx) * 0.5 + Math.abs(f - 1) * 0.3 + Math.max(0, all.over - 0.12) * 2;
+          if (all.length > ev.length || !(all.over >= 0.03)) cost += 5;
+        }
+        if (!best || cost < best.cost) best = { s, cost };
+      }
+      if (best.cost < 0.5) break;
+    }
+    return best.s;
+  }
+
+  /* ---------- Pointer to bat ---------- */
+  // Across: the full width of the screen is a step of about a metre to each side, and the camera follows you (see cam in update).
+  // Up and down: the bottom of the screen is well behind the table, higher up reaches over the table for short balls.
+  function screenToTable(sx, sy) {
+    const nx = (sx / W) * 2 - 1, fy = sy / H;
+    return { x: clamp(nx * 1.05, -0.95, 0.95), z: clamp(TL + 0.6 - (0.95 - fy) * 2.3, 0.35, TL + 0.6) };
+  }
+  let touchy = false; // The last pointer was a finger: then the bat sits a bit above it, so the finger doesn't hide it.
+  if (typeof window.addEventListener === 'function') window.addEventListener('pointerdown', (e) => { touchy = e.pointerType === 'touch'; }, true);
+
+  /* ---------- The game ---------- */
+  const game = {
+    W, H, color: 'var(--cyan)', title: 'Ping Pong', label: 'Points', quietScore: true,
+    hint: 'Move the mouse or your finger to move the bat. Swing it forward (up the screen) through the ball to hit: a faster swing hits harder with more topspin, a sideways swing aims and adds side spin. Watch the spin coming at you! To serve, tap or click to throw the ball up, then swing up through it. Or <kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> to move and <kbd>Space</kbd> to throw up and swing. First to 11, best of 3 games. <kbd>P</kbd> to pause',
+    reset() {
+      this.t = 0; this.keys = {};
+      this.score = { p: 0, c: 0 }; this.games = { p: 0, c: 0 }; this.gameNo = 0; this.pts = 0; setScore(0);
+      this.first = Math.random() < 0.5 ? 'p' : 'c';
+      this.bat = { x: 0, y: TY + 0.15, z: TL + 0.45, tx: 0, tz: TL + 0.45, hist: [], swing: 0, kz: 0 };
+      this.ai = { x: 0, y: TY + 0.15, z: -TL - 0.5, tx: 0, tz: -TL - 0.5, react: 0, swing: 0, swingType: 'drive', serveT: 0 };
+      this.ball = { x: 0, y: TY + 0.1, z: TL + 0.3, vx: 0, vy: 0, vz: 0, wx: 0, wy: 0, wz: 0, held: true };
+      this.cam = { x: 0 };
+      this.nextGame = false; this.ending = null;
+      this.newPoint();
+      Arcade.banner('EXTRA HARD', { sub: 'First to 11, best of 3 games', color: '#ff8a3d', style: 'slam', hold: 1300 });
+    },
+    serverNow() {
+      const n = this.score.p + this.score.c, first = this.gameNo % 2 ? other(this.first) : this.first;
+      const turn = n < 20 ? Math.floor(n / 2) % 2 : n % 2;
+      return turn ? other(first) : first;
+    },
+    newPoint() {
+      const s = this.serverNow();
+      this.phase = 'play';
+      this.rally = { server: s, inServe: true, hitter: null, bounces: [], net: false, netHit: false, shots: 0 };
+      const b = this.ball;
+      Object.assign(b, { vx: 0, vy: 0, vz: 0, wx: 0, wy: 0, wz: 0, held: true });
+      this.prevRel = null; this.prevA = null;
+      const ai = this.ai;
+      if (s === 'c') {
+        ai.serveX = (Math.random() - 0.5) * 0.9; ai.tx = ai.serveX; ai.tz = -TL - 0.28; ai.serveT = 1.1 + Math.random() * 0.6; ai.react = 0;
+      } else { ai.tx = 0; ai.tz = -TL - 0.55; ai.react = 0; }
+      this.placeHeld();
+    },
+    // A ball waiting to be served sits in the server's hand.
+    placeHeld() {
+      const b = this.ball;
+      if (!b.held) return;
+      if (this.rally.server === 'p') { b.x = this.bat.x; b.z = Math.max(this.bat.z - 0.16, TL + 0.04); b.y = TY + 0.1; }
+      else { b.x = this.ai.x + 0.02; b.z = -TL - 0.12; b.y = TY + 0.1; }
+    },
+    toss() {
+      const b = this.ball;
+      if (this.phase !== 'play' || !b.held) return;
+      b.held = false; b.vx = 0; b.vz = 0; b.vy = 2.3; b.wx = b.wy = b.wz = 0;
+      this.prevRel = null; this.prevA = null;
+    },
+
+    /* ---------- Input ---------- */
+    point(p) {
+      const q = screenToTable(p.x, p.y - (touchy ? 46 : 0));
+      const bat = this.bat;
+      bat.tx = q.x; bat.tz = q.z;
+      bat.hist.push({ t: performance.now(), x: q.x, z: q.z });
+      if (bat.hist.length > 24) bat.hist.shift();
+    },
+    press(down) {
+      if (down && this.rally && this.rally.server === 'p' && this.ball.held) this.toss();
+    },
+    key(e, down) {
+      this.keys[e.code] = down;
+      if (down && e.code === 'Space' && !e.repeat) {
+        if (this.rally && this.rally.server === 'p' && this.ball.held) this.toss();
+        else this.bat.kz = 0.18; // A quick forward swing.
+      }
+    },
+    // How fast the bat moves now (m/s), from the last few pointer positions.
+    batVel() {
+      const now = performance.now(), h = this.bat.hist.filter((s) => now - s.t < 80);
+      if (h.length < 2) return { x: 0, z: 0 };
+      const a = h[0], b = h[h.length - 1], dt = Math.max(now - a.t, 16) / 1000;
+      return { x: (b.x - a.x) / dt, z: (b.z - a.z) / dt };
+    },
+
+    /* ---------- Playing ---------- */
+    update(dt) {
+      this.t += dt;
+      const bat = this.bat, ai = this.ai;
+      // Keys move the bat. Space swings it forward and back.
+      const k = this.keys;
+      const kx = (k.ArrowRight || k.KeyD ? 1 : 0) - (k.ArrowLeft || k.KeyA ? 1 : 0), kz = (k.ArrowDown || k.KeyS ? 1 : 0) - (k.ArrowUp || k.KeyW ? 1 : 0);
+      if (kx || kz || bat.kz) {
+        let z = bat.tz + kz * 2.2 * dt;
+        if (bat.kz > 0) { z -= 6 * dt; bat.kz -= 6 * dt; if (bat.kz <= 0) { bat.kz = 0; bat.back = 0.18; } }
+        else if (bat.back > 0) { z += 3 * dt; bat.back -= 3 * dt; }
+        bat.tx = clamp(bat.tx + kx * 2.6 * dt, -0.95, 0.95); bat.tz = clamp(z, 0.35, TL + 0.6);
+        bat.hist.push({ t: performance.now(), x: bat.tx, z: bat.tz }); if (bat.hist.length > 24) bat.hist.shift();
+      }
+      if (this.phase !== 'play') {
+        this.wait -= dt;
+        if (this.wait <= 0) {
+          if (this.phase === 'end') { const e = this.ending; this.ending = null; this.phase = 'over'; over(e.score, e.msg, e.title); return; }
+          if (this.nextGame) { this.nextGame = false; this.score = { p: 0, c: 0 }; this.gameNo++; }
+          this.newPoint();
+        }
+      }
+      const n = Math.max(1, Math.round(dt / SUB)), sdt = dt / n;
+      const bx0 = bat.x, bz0 = bat.z;
+      for (let i = 1; i <= n; i++) {
+        bat.x = lerp(bx0, bat.tx, i / n); bat.z = lerp(bz0, bat.tz, i / n);
+        this.stepAI(sdt);
+        this.stepBall(sdt);
+      }
+      // The bat's height follows the ball when it comes near, like a real player bends down or reaches up.
+      const b = this.ball;
+      const want = Math.abs(b.z - bat.z) < 1.3 && b.vz > -0.5 ? clamp(b.y, TY - 0.08, TY + 0.75) : TY + 0.15;
+      bat.y = lerp(bat.y, want, 1 - Math.exp(-dt * 18));
+      const aw = Math.abs(b.z - ai.z) < 1.3 && b.vz < 0.5 ? clamp(b.y, TY - 0.08, TY + 0.75) : TY + 0.18;
+      ai.y = lerp(ai.y, aw, 1 - Math.exp(-dt * 18));
+      bat.swing = Math.max(0, bat.swing - dt); ai.swing = Math.max(0, ai.swing - dt);
+      this.cam.x = lerp(this.cam.x, bat.x * 0.75, 1 - Math.exp(-dt * 9));
+    },
+
+    stepAI(dt) {
+      const ai = this.ai, b = this.ball, r = this.rally;
+      if (ai.react > 0) { ai.react -= dt; if (ai.react <= 0) this.planAI(); }
+      // Serving: throw the ball up, hit it on the way down.
+      if (this.phase === 'play' && r.server === 'c' && r.inServe && r.hitter === null) {
+        if (b.held) { ai.serveT -= dt; if (ai.serveT <= 0) this.toss(); }
+        else if (b.vy < 0 && b.y < TY + 0.2) this.aiServe();
+      }
+      const dx = ai.tx - ai.x, dz = ai.tz - ai.z, d = Math.hypot(dx, dz), step = AI_SPEED * dt;
+      if (d > step) { ai.x += dx / d * step; ai.z += dz / d * step; } else { ai.x = ai.tx; ai.z = ai.tz; }
+    },
+
+    stepBall(dt) {
+      const b = this.ball, bat = this.bat, ai = this.ai;
+      if (b.held) { this.placeHeld(); return; }
+      stepBall(b, dt, (kind, side) => this.event(kind, side));
+      if (this.phase !== 'play') return;
+      // Did the ball and your bat meet? The ball crossed the bat's plane (or the bat swung through the ball), close enough sideways.
+      const rel = b.z - bat.z;
+      if (this.prevRel !== null && this.prevRel < 0 && rel >= 0) {
+        const kind = this.canHit('p');
+        if (kind && Math.abs(b.x - bat.x) < REACH && this.heightOk()) this.playerHit(kind);
+      }
+      this.prevRel = rel;
+      // The computer also reaches for a slow ball that stops short of its bat.
+      const relA = ai.z - b.z;
+      if ((this.prevA !== null && this.prevA < 0 && relA >= 0) || (Math.abs(b.vz) < 2 && Math.hypot(b.x - ai.x, relA) < REACH * 0.8)) {
+        if (this.canHit('c') === 'rally' && Math.abs(b.x - ai.x) < REACH && this.heightOk()) this.aiHit();
+      }
+      this.prevA = relA;
+      if (this.phase === 'play' && (b.y < TY - 0.3 || Math.abs(b.z) > 5 || Math.abs(b.x) > 4)) this.out();
+    },
+    heightOk() {
+      const b = this.ball;
+      return b.y > TY - 0.12 && b.y < TY + 0.85 && (Math.abs(b.z) > TL || b.y > TY + R * 0.5);
+    },
+    canHit(who) {
+      const r = this.rally;
+      if (this.phase !== 'play') return false;
+      if (r.inServe && r.server === who && r.hitter === null && !this.ball.held) return 'serve';
+      if (!r.inServe && r.hitter === other(who) && r.bounces.length === 1 && r.bounces[0] === who) return 'rally';
+      return false;
+    },
+
+    // Your shot. See the top of the file.
+    playerHit(kind) {
+      const b = this.ball, bat = this.bat, r = this.rally, v = this.batVel();
+      const fwd = clamp(-v.z, 0, 16), lat = clamp(v.x, -7, 7);
+      const off = (b.x - bat.x) / BAT_R;
+      const pos = { x: b.x, y: b.y, z: b.z };
+      let s;
+      if (kind === 'serve') {
+        const side = clamp(-lat * 40, -250, 250), tx = clamp(b.x * 0.3 + lat * 0.18 + off * 0.2, -1, 1);
+        if (fwd < 4.5) s = serveAim(pos, -1, tx, 0.4 + fwd * 0.06, 2.4 + 0.35 * fwd, -(240 - 40 * fwd), side);
+        else s = serveAim(pos, -1, tx, TL - 0.15, clamp(4 + 0.55 * fwd, 4, 10), clamp(80 + 25 * fwd, 80, 350), side);
+        s.vy += gauss() * (0.05 + 0.012 * fwd); s.vx += gauss() * (0.05 + 0.01 * fwd);
+      } else {
+        const vin = Math.hypot(b.vx, b.vz), tIn = b.wx, sIn = b.wy;
+        let speed, top, depth;
+        if (fwd < 1.2) { speed = clamp(0.5 * vin + 1.2, 2.5, 9); top = 20; depth = 0.9; } // A block: the ball comes off the bat.
+        else { speed = clamp(4.5 + 0.8 * fwd, 4.5, 17); top = clamp(40 + 28 * fwd, 40, 450); depth = clamp(0.5 + 0.06 * fwd, 0.5, 1.3); }
+        const tx = clamp(b.x * 0.35 + lat * 0.17 + off * 0.3, -1.2, 1.2), side = clamp(-lat * 30, -220, 220);
+        s = aim(pos, tx, -depth, speed, top, side);
+        const kk = 1 / (1 + 0.45 * fwd);
+        s.vy += 0.003 * tIn * kk + gauss() * (0.06 + 0.012 * fwd);
+        s.vx += 0.002 * sIn * kk + gauss() * (0.1 + 0.02 * fwd);
+      }
+      if (Math.abs(off) > 0.85) { // Off the edge of the bat.
+        s.vy += gauss() * 1.0; s.vx += gauss() * 1.2; s.vz *= 0.75;
+        Arcade.banner('EDGE!', { color: '#ff6b9a', size: 12, hold: 300, y: H * 0.5 });
+      }
+      this.launch(s, 'p');
+      bat.swing = 0.16;
+      this.ai.react = AI_REACT + Math.random() * 0.04;
+      this.ai.tx = clamp(b.x * 0.3, -0.4, 0.4); this.ai.tz = -TL - 0.55;
+    },
+    launch(s, who) {
+      const b = this.ball, r = this.rally;
+      Object.assign(b, { vx: s.vx, vy: s.vy, vz: s.vz, wx: s.wx, wy: s.wy, wz: s.wz });
+      r.hitter = who; r.bounces = []; r.shots++; r.netHit = false;
+      if (!r.inServe) r.net = false;
+      this.sound('bat', Math.hypot(s.vx, s.vy, s.vz));
+    },
+
+    // The computer works out where your shot will go and walks there. It plays it at the top of the bounce if it can get there in time.
+    planAI() {
+      const r = this.rally, ai = this.ai;
+      if (this.phase !== 'play' || r.hitter !== 'p') return;
+      const b = { ...this.ball }, dt = 1 / 300;
+      let t = 0, bounced = false, ok = true, done = false;
+      const hit = (k, side) => { if (k === 'table') { if (bounced) done = true; else if (side > 0) ok = false; bounced = true; } else if (k === 'net') ok = false; };
+      const samples = [];
+      let peak = null;
+      while (t < 2 && ok && !done) {
+        const vy0 = b.vy;
+        stepBall(b, dt, hit); t += dt;
+        if (b.y < TY - 0.12 || b.z > TL + 0.5 || b.z < -TL - 1.6) break;
+        if (bounced) {
+          if (b.vy < 0 && vy0 >= 0 && !peak) peak = { y: b.y };
+          if (b.y < TY + 0.85 && (Math.abs(b.z) > TL || b.y > TY + R)) samples.push({ t, x: b.x, y: b.y, z: b.z });
+        }
+      }
+      if (!ok || !bounced || !samples.length) { ai.tx = clamp(this.ball.x * 0.3, -0.4, 0.4); ai.tz = -TL - 0.6; ai.plan = null; return; }
+      const yTop = peak ? peak.y : Math.max(...samples.map((s) => s.y));
+      let best = null, late = null;
+      for (const s of samples) {
+        const need = Math.hypot(s.x - ai.x, s.z - ai.z) / AI_SPEED;
+        const cost = Math.abs(s.y - yTop) * 2 + Math.abs(s.z + TL + 0.3) * 0.5;
+        if (need + 0.02 <= s.t) { if (!best || cost < best.cost) best = { ...s, cost }; }
+        else if (!late || need - s.t < late.gap) late = { ...s, gap: need - s.t };
+      }
+      const go = best || late;
+      ai.tx = go.x; ai.tz = go.z; ai.plan = { late: !best };
+    },
+
+    aiHit() {
+      const b = this.ball, ai = this.ai, pl = this.bat;
+      const h = b.y - TY, tIn = -b.wx;
+      const st = clamp((Math.hypot(ai.x - ai.tx, ai.z - ai.tz) - 0.04) / 0.15 + (ai.plan && ai.plan.late ? 0.5 : 0), 0, 1); // How stretched it is: 0 = in place.
+      const away = pl.x > 0.12 ? -1 : pl.x < -0.12 ? 1 : (Math.random() < 0.5 ? -1 : 1);
+      const wide = (0.42 + Math.random() * 0.2) * away;
+      let speed, top, depth, tx, type;
+      if (h > 0.3 && st < 0.5) { type = 'smash'; speed = 14.5 + Math.random() * 2.5; top = 150; depth = 0.9 + Math.random() * 0.2; tx = wide; }
+      else if (tIn < -100 && b.z > -TL - 0.1) {
+        if (Math.random() < 0.6) { type = 'push'; speed = 3.8 + Math.random() * 1.2; top = -(180 + Math.random() * 120); depth = Math.random() < 0.5 ? 0.45 : 1.15; tx = wide * 0.9; }
+        else { type = 'flick'; speed = 8.5; top = 220; depth = 1.1; tx = wide; }
+      } else if (tIn < -100) { type = 'loop'; speed = 8.5 + Math.random() * 1.5; top = 380 + Math.random() * 120; depth = 1.1 + Math.random() * 0.15; tx = wide; }
+      else { type = 'drive'; speed = 9.5 + Math.random() * 3; top = 220 + Math.random() * 180; depth = 0.9 + Math.random() * 0.22; tx = Math.random() < 0.2 ? clamp(pl.x, -0.5, 0.5) : wide; }
+      if (st > 0.5) speed *= 0.8;
+      // A good player knows when a shot is too risky from here: it tries its shot, then slower ones and ones with more or less spin,
+      // and plays the first that lands safely (well over the net, inside the lines).
+      const sideSpin = gauss() * 60, pos = { x: b.x, y: b.y, z: b.z };
+      let s = null;
+      search: for (const f of [1, 0.9, 0.8, 0.7, 0.6, 0.5]) {
+        for (const g of [1, 1.35, 0.7]) {
+          const q = aim(pos, tx, depth, speed * f, top * g, sideSpin), ev = trial(q, 1), e = ev.find((v) => v.k !== 'clip');
+          if (!s) s = q;
+          if (e && e.k === 'table' && e.z > 0.15 && e.z < TL - 0.1 && Math.abs(e.x) < TW - 0.06 && ev.over >= 0.04) { s = q; break search; }
+        }
+      }
+      s.vy += 0.004 * tIn * 0.15 / (1 + 0.18 * speed) + gauss() * (0.04 + 0.004 * speed) * (1 + 2 * st);
+      s.vx += gauss() * 0.05 * (1 + 2 * st);
+      if (Math.random() < 0.02 + 0.06 * st) s.vy += (Math.random() < 0.5 ? -1 : 1) * (0.5 + Math.random() * 0.6); // Even the best miss sometimes.
+      this.launch(s, 'c');
+      ai.swing = 0.2; ai.swingType = type;
+      ai.tx = clamp(b.x * 0.4, -0.35, 0.35); ai.tz = -TL - 0.5; ai.plan = null;
+    },
+
+    aiServe() {
+      const b = this.ball, ai = this.ai, side = Math.random() < 0.5 ? -1 : 1, q = Math.random();
+      let s;
+      const pos = { x: b.x, y: b.y, z: b.z };
+      if (q < 0.4) s = serveAim(pos, 1, side * (0.15 + Math.random() * 0.35), 0.45, 2.8, -260, gauss() * 60); // Short backspin.
+      else if (q < 0.65) s = serveAim(pos, 1, side * (0.5 + Math.random() * 0.15), TL - 0.15, 8, 260, gauss() * 50); // Long and fast.
+      else if (q < 0.85) s = serveAim(pos, 1, side * (0.3 + Math.random() * 0.3), 0.7 + Math.random() * 0.5, 4, 40, side * 260); // Side spin.
+      else s = serveAim(pos, 1, side * (0.4 + Math.random() * 0.25), TL - 0.2, 6.5, -200, gauss() * 50); // Long backspin.
+      s.vy += gauss() * 0.012; s.vx += gauss() * 0.02;
+      this.launch(s, 'c');
+      ai.swing = 0.2; ai.swingType = q < 0.4 ? 'push' : 'drive';
+      ai.tx = clamp(ai.x * 0.5, -0.3, 0.3); ai.tz = -TL - 0.5;
+    },
+
+    /* ---------- Rules ---------- */
+    event(kind, side) {
+      if (kind === 'table' || kind === 'net' || kind === 'clip') this.sound(kind);
+      if (this.phase !== 'play') return;
+      const r = this.rally;
+      if (kind === 'clip') { r.net = true; if (r.hitter === 'p') this.ai.react = 0.05; return; }
+      if (kind === 'net') { r.netHit = true; return; }
+      if (kind !== 'table' || r.hitter === null) return;
+      const s = side > 0 ? 'p' : 'c';
+      r.bounces.push(s);
+      if (r.inServe) {
+        if (r.bounces.length === 1 && s !== r.hitter) return this.lose(r.hitter, r.hitter === 'p' ? 'Your serve must bounce on your side first' : 'Bad serve');
+        if (r.bounces.length === 2) {
+          if (s === r.hitter) return this.lose(r.hitter, r.netHit ? 'Serve into the net' : "Serve didn't go over");
+          if (r.net) return this.let();
+          r.inServe = false; r.bounces = [s];
+        }
+        return;
+      }
+      if (r.bounces.length === 1 && s === r.hitter) return this.lose(r.hitter, r.netHit ? 'Into the net' : 'Bounced on your own side');
+      if (r.bounces.length >= 2) return this.lose(r.bounces[0], r.bounces[0] === 'p' ? 'You missed it' : 'The computer missed it');
+    },
+    out() {
+      const r = this.rally, b = this.ball;
+      if (r.hitter === null) return this.lose(r.server, 'Missed the serve');
+      if (r.inServe) return this.lose(r.hitter, r.netHit ? 'Serve into the net' : 'Serve missed the table');
+      if (r.bounces.length === 1 && r.bounces[0] !== r.hitter) return this.lose(r.bounces[0], r.bounces[0] === 'p' ? 'You missed it' : 'The computer missed it');
+      return this.lose(r.hitter, r.netHit ? 'Into the net' : Math.abs(b.x) > TW + 0.05 && Math.abs(b.z) < TL + 0.4 ? 'Wide' : 'Long');
+    },
+    let() {
+      this.phase = 'point'; this.wait = 1.2;
+      Arcade.banner('LET', { sub: 'It touched the net. Serve again.', color: C.cyan, hold: 700 });
+    },
+    lose(loser, why) {
+      const win = other(loser), sc = this.score;
+      sc[win]++;
+      this.phase = 'point'; this.wait = 1.5;
+      if (win === 'p') { this.pts += 1; setScore(this.pts); this.sound('win'); } else this.sound('lose');
+      if (win === 'p' && this.rally.shots >= 12) Arcade.stat('pprally');
+      const done = sc[win] >= 11 && sc[win] - sc[loser] >= 2;
+      const line = sc.p + ' - ' + sc.c;
+      if (!done) {
+        Arcade.banner(win === 'p' ? 'YOUR POINT' : 'CPU POINT', { sub: why + '. ' + line, color: win === 'p' ? '#b8e65c' : '#ff6b9a', size: 14, hold: 750, y: H * 0.42 });
+        return;
+      }
+      this.games[win]++;
+      if (win === 'p') { this.pts += 10; setScore(this.pts); Arcade.stat('ppgame'); }
+      if (this.games[win] >= 2) {
+        const youWon = win === 'p';
+        if (youWon) { this.pts += 40; setScore(this.pts); Arcade.stat('ppwin'); }
+        this.phase = 'end'; this.wait = 2.4;
+        const gl = this.games.p + '-' + this.games.c;
+        Arcade.banner(youWon ? 'YOU WIN!' : 'CPU WINS', { sub: 'Games ' + gl + '. Last game ' + line, color: youWon ? '#ffd56b' : '#ff6b9a', style: 'slam', hold: 1800 });
+        this.ending = { score: this.pts, title: youWon ? 'You beat the computer!' : null, msg: youWon ? 'You won the match ' + gl + '! Points: ' + this.pts + '.' : 'The computer won ' + gl + '. Points: ' + this.pts + '.' };
+        return;
+      }
+      this.nextGame = true; this.wait = 2.6;
+      Arcade.banner(win === 'p' ? 'GAME TO YOU' : 'GAME TO CPU', { sub: line + '. Games ' + this.games.p + '-' + this.games.c, color: win === 'p' ? '#ffd56b' : '#ff6b9a', style: 'slam', hold: 1500 });
+    },
+
+    sound(kind, v = 0) {
+      const s = Arcade.sfx;
+      if (kind === 'bat') s.tone(700 + Math.min(v, 20) * 25, 0.04, 'triangle', 0.09);
+      else if (kind === 'table') s.tone(1500, 0.03, 'triangle', 0.06);
+      else if (kind === 'net' || kind === 'clip') s.tone(180, 0.08, 'square', 0.04);
+      else if (kind === 'win') s.tone(880, 0.08);
+      else if (kind === 'lose') s.tone(260, 0.15, 'sawtooth', 0.035, 160);
+    },
+
+    /* ---------- Drawing ---------- */
+    draw() {
+      if (!G && T && !failed) setup();
+      if (!G) {
+        ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = C.ink; ctx.font = font(12); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(failed ? "3D DIDN'T LOAD" : 'SETTING UP THE TABLE...', W / 2, H / 2);
+        if (failed) { ctx.font = font(8); ctx.fillStyle = C.muted; ctx.fillText('Check your connection and try again', W / 2, H / 2 + 24); }
+        ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+        return;
+      }
+      const cw = Math.min(ctx.canvas.width, 760), ch = Math.round(cw * H / W);
+      if (G.cw !== cw) { G.cw = cw; G.r.setSize(cw, ch, false); }
+      this.place3d();
+      const cam = G.cam;
+      cam.position.set(CAM.p[0] + this.cam.x, CAM.p[1], CAM.p[2]); cam.lookAt(CAM.l[0] + this.cam.x * 0.75, CAM.l[1], CAM.l[2]);
+      G.r.render(G.scene, cam);
+      ctx.drawImage(G.r.domElement, 0, 0, W, H);
+      this.hud();
+    },
+    place3d() {
+      const b = this.ball, bat = this.bat, ai = this.ai;
+      G.ball.position.set(b.x, b.y, b.z);
+      const over = Math.abs(b.x) <= TW && Math.abs(b.z) <= TL && b.y >= TY;
+      const floorY = over ? TY + 0.002 : 0.002, hgt = Math.max(0, b.y - floorY);
+      G.shadow.position.set(b.x, floorY, b.z);
+      G.shadow.material.opacity = clamp(0.5 - hgt * 0.35, 0.08, 0.5);
+      G.shadow.scale.setScalar(1 + hgt * 0.8);
+      // Your bat: see-through, so it never hides the ball. It tilts forward and swings with your hand.
+      const v = this.batVel();
+      G.bat.position.set(bat.x, bat.y, bat.z);
+      G.bat.rotation.set(-0.35 - bat.swing * 4, clamp(-v.x * 0.05, -0.5, 0.5), clamp(v.x * 0.04, -0.4, 0.4));
+      // The computer: a player behind its bat, with an arm to it.
+      G.aibat.position.set(ai.x, ai.y, ai.z);
+      const sw = ai.swing / 0.2, kind = ai.swingType;
+      G.aibat.rotation.set(0.35 + (kind === 'push' ? -0.6 : kind === 'smash' ? 0.6 : 0.2) * sw, 0, 0);
+      const bodyX = ai.x + 0.38, bodyZ = ai.z - 0.38;
+      G.body.position.set(bodyX, 0, bodyZ);
+      G.body.rotation.y = clamp((ai.x - bodyX) * 0.4, -0.3, 0.3);
+      const sh = G.v1.set(bodyX - 0.2, 1.38, bodyZ + 0.05), hand = G.v2.set(ai.x + 0.03, ai.y - 0.05, ai.z - 0.03);
+      const dir = G.v3.subVectors(hand, sh), len = dir.length();
+      G.arm.position.copy(sh).addScaledVector(dir, 0.5);
+      G.arm.scale.set(1, len, 1);
+      G.arm.quaternion.setFromUnitVectors(G.up, dir.normalize());
+    },
+    hud() {
+      const sc = this.score, srv = this.rally ? this.rally.server : null;
+      ctx.save();
+      ctx.fillStyle = 'rgba(6, 11, 31, 0.78)';
+      ctx.beginPath(); ctx.roundRect ? ctx.roundRect(10, 10, W - 20, 50, 10) : ctx.rect(10, 10, W - 20, 50); ctx.fill();
+      ctx.textBaseline = 'middle';
+      const side = (who, x, align, col) => {
+        ctx.textAlign = align; ctx.fillStyle = col; ctx.font = font(9);
+        ctx.fillText(who === 'p' ? 'YOU' : 'CPU', x, 24);
+        ctx.font = font(20); ctx.fillStyle = C.ink; ctx.fillText(String(sc[who]), x, 46);
+        // Games won: dots.
+        for (let i = 0; i < 2; i++) {
+          const dx = align === 'left' ? x + 40 + i * 12 : x - 40 - i * 12;
+          ctx.beginPath(); ctx.arc(dx, 24, 4, 0, Math.PI * 2);
+          ctx.fillStyle = i < this.games[who] ? col : 'rgba(255,255,255,0.15)'; ctx.fill();
+        }
+        if (srv === who) { // Who serves: a little ball.
+          const dx = align === 'left' ? x + 46 : x - 46;
+          ctx.beginPath(); ctx.arc(dx, 45, 5, 0, Math.PI * 2); ctx.fillStyle = '#ff8a3d'; ctx.fill();
+        }
+      };
+      side('p', 24, 'left', '#5ce1e6');
+      side('c', W - 24, 'right', '#ff6b9a');
+      ctx.textAlign = 'center'; ctx.font = font(7); ctx.fillStyle = C.muted;
+      ctx.fillText('GAME ' + (this.gameNo + 1), W / 2, 26);
+      ctx.fillText('FIRST TO 11', W / 2, 44);
+      // What to do now, when you serve.
+      if (this.phase === 'play' && this.rally.server === 'p' && this.rally.hitter === null) {
+        const msg = this.ball.held ? (touchy ? 'TAP TO THROW THE BALL UP' : 'CLICK TO THROW THE BALL UP') : 'SWING UP THROUGH IT!';
+        ctx.font = font(9); ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(6,11,31,0.85)'; ctx.lineJoin = 'round';
+        ctx.strokeText(msg, W / 2, H - 28); ctx.fillStyle = '#ffd56b'; ctx.fillText(msg, W / 2, H - 28);
+      }
+      ctx.restore();
+    },
+  };
+
+  /* ---------- 3D ---------- */
+  let G = null;
+  function canvasTex(w, h, paint) {
+    const c = document.createElement('canvas'); c.width = w; c.height = h; paint(c.getContext('2d'), w, h);
+    const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t;
+  }
+  function setup() {
+    try { G = { r: new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true }) }; } catch (e) { failed = true; G = null; return; }
+    const r = G.r;
+    r.setPixelRatio(1); r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.05;
+    G.v1 = new T.Vector3(); G.v2 = new T.Vector3(); G.v3 = new T.Vector3(); G.up = new T.Vector3(0, 1, 0);
+    const S = G.scene = new T.Scene();
+    S.background = new T.Color('#1a2140'); S.fog = new T.Fog('#1a2140', 10, 24);
+    G.cam = new T.PerspectiveCamera(CAM.fov, W / H, 0.05, 40);
+    S.add(new T.HemisphereLight('#dfe8ff', '#3a2620', 1.0));
+    const sun = new T.DirectionalLight('#ffffff', 2.0); sun.position.set(1.2, 5, 2.5); S.add(sun);
+    const spot = new T.SpotLight('#fff6e8', 30, 0, 0.9, 0.6, 2); spot.position.set(0, 4, 0); spot.target.position.set(0, TY, 0); S.add(spot, spot.target);
+
+    // The hall: a red sports floor, dark blue surround boards, dark walls.
+    const floorTex = canvasTex(256, 256, (g, w, h) => {
+      g.fillStyle = '#8c3a2c'; g.fillRect(0, 0, w, h);
+      for (let i = 0; i < 2000; i++) { g.fillStyle = Math.random() < 0.5 ? 'rgba(0,0,0,0.05)' : 'rgba(255,255,255,0.04)'; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
+    });
+    floorTex.wrapS = floorTex.wrapT = T.RepeatWrapping; floorTex.repeat.set(6, 6);
+    const floor = new T.Mesh(new T.PlaneGeometry(30, 30), new T.MeshStandardMaterial({ map: floorTex, roughness: 0.75 }));
+    floor.rotation.x = -Math.PI / 2; S.add(floor);
+    const boardTex = canvasTex(256, 64, (g, w, h) => {
+      g.fillStyle = '#18307a'; g.fillRect(0, 0, w, h);
+      g.fillStyle = '#ffffff'; g.font = 'bold 30px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('JURTU', w / 2, h / 2 + 2);
+    });
+    boardTex.wrapS = T.RepeatWrapping;
+    const boardMat = new T.MeshStandardMaterial({ map: boardTex, roughness: 0.6 });
+    const BX = 3.5, BZ = 6;
+    const addBoard = (x, z, len, rotY) => {
+      const tex = boardTex.clone(); tex.needsUpdate = true; tex.repeat.set(len / 2, 1);
+      const m = new T.Mesh(new T.BoxGeometry(len, 0.7, 0.04), new T.MeshStandardMaterial({ map: tex, roughness: 0.6 }));
+      m.position.set(x, 0.35, z); m.rotation.y = rotY; S.add(m);
+    };
+    addBoard(0, -BZ, BX * 2, 0); addBoard(-BX, 0, BZ * 2, Math.PI / 2); addBoard(BX, 0, BZ * 2, Math.PI / 2);
+    boardMat.dispose();
+    const wallMat = new T.MeshStandardMaterial({ color: '#2a3566', roughness: 0.9 });
+    const back = new T.Mesh(new T.PlaneGeometry(30, 8), wallMat); back.position.set(0, 4, -10); S.add(back);
+    for (const x of [-8, 8]) { const w = new T.Mesh(new T.PlaneGeometry(30, 8), wallMat); w.position.set(x, 4, 0); w.rotation.y = -Math.sign(x) * Math.PI / 2; S.add(w); }
+    // Lights high up in the hall.
+    const lampMat = new T.MeshBasicMaterial({ color: new T.Color(3, 3, 2.8) });
+    for (const z of [-5, -2, 1]) for (const x of [-2.5, 2.5]) { const l = new T.Mesh(new T.BoxGeometry(1.2, 0.05, 0.3), lampMat); l.position.set(x, 6, z); S.add(l); }
+
+    // The table: blue top with white lines, a dark frame and legs.
+    const topTex = canvasTex(400, 720, (g, w, h) => {
+      g.fillStyle = '#1c4f9c'; g.fillRect(0, 0, w, h);
+      for (let i = 0; i < 3000; i++) { g.fillStyle = 'rgba(255,255,255,0.025)'; g.fillRect(Math.random() * w, Math.random() * h, 1, 1); }
+      const px = w / (TW * 2), line = 0.02 * px;
+      g.fillStyle = '#f4f6ff';
+      g.fillRect(0, 0, w, line); g.fillRect(0, h - line, w, line); g.fillRect(0, 0, line, h); g.fillRect(w - line, 0, line, h);
+      g.fillRect(w / 2 - 0.003 * px, 0, 0.006 * px, h);
+    });
+    const blue = new T.MeshStandardMaterial({ color: '#173f80', roughness: 0.5 });
+    const top = new T.Mesh(new T.BoxGeometry(TW * 2, 0.025, TL * 2), [blue, blue, new T.MeshStandardMaterial({ map: topTex, roughness: 0.42, metalness: 0.0 }), blue, blue, blue]);
+    top.position.set(0, TY - 0.0125, 0); S.add(top);
+    const dark = new T.MeshStandardMaterial({ color: '#1b1d24', roughness: 0.6, metalness: 0.3 });
+    const apron = new T.Mesh(new T.BoxGeometry(TW * 2 - 0.1, 0.06, TL * 2 - 0.1), dark); apron.position.set(0, TY - 0.06, 0); S.add(apron);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      const leg = new T.Mesh(new T.BoxGeometry(0.05, TY - 0.05, 0.05), dark); leg.position.set(sx * (TW - 0.15), (TY - 0.05) / 2, sz * (TL - 0.3)); S.add(leg);
+    }
+    // The net: a see-through mesh with a white band on top, and two posts.
+    const netTex = canvasTex(256, 32, (g, w, h) => {
+      g.clearRect(0, 0, w, h); g.strokeStyle = 'rgba(20,24,40,0.85)'; g.lineWidth = 1;
+      for (let x = 0; x <= w; x += 4) { g.beginPath(); g.moveTo(x + 0.5, 0); g.lineTo(x + 0.5, h); g.stroke(); }
+      for (let y = 0; y <= h; y += 4) { g.beginPath(); g.moveTo(0, y + 0.5); g.lineTo(w, y + 0.5); g.stroke(); }
+    });
+    netTex.wrapS = T.RepeatWrapping; netTex.repeat.set(6, 1);
+    const netW = (TW + NET_OUT) * 2;
+    const net = new T.Mesh(new T.PlaneGeometry(netW, NET_H), new T.MeshBasicMaterial({ map: netTex, transparent: true, side: T.DoubleSide, depthWrite: false }));
+    net.position.set(0, TY + NET_H / 2, 0); S.add(net);
+    const band = new T.Mesh(new T.BoxGeometry(netW, 0.015, 0.006), new T.MeshStandardMaterial({ color: '#f2f2f2', roughness: 0.6 }));
+    band.position.set(0, TY + NET_H - 0.0075, 0); S.add(band);
+    for (const sx of [-1, 1]) { const p = new T.Mesh(new T.BoxGeometry(0.02, NET_H + 0.02, 0.03), dark); p.position.set(sx * (netW / 2), TY + NET_H / 2, 0); S.add(p); }
+
+    // The ball and its shadow.
+    G.ball = new T.Mesh(new T.SphereGeometry(R * 1.15, 20, 14), new T.MeshStandardMaterial({ color: '#ffffff', emissive: '#555555', roughness: 0.35 }));
+    S.add(G.ball);
+    G.shadow = new T.Mesh(new T.CircleGeometry(R * 1.2, 20), new T.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.45, depthWrite: false }));
+    G.shadow.rotation.x = -Math.PI / 2; S.add(G.shadow);
+
+    // Bats: a red face, black back, wooden edge and handle. The face points towards the net (-z) for you, +z for the computer.
+    const makeBat = (see) => {
+      const g = new T.Group();
+      const mat = (c) => new T.MeshStandardMaterial({ color: c, roughness: 0.55, transparent: see, opacity: see ? 0.5 : 1, depthWrite: !see });
+      const blade = new T.Mesh(new T.CylinderGeometry(BAT_R, BAT_R, 0.006, 28), mat('#c9a06a')); blade.rotation.x = Math.PI / 2; g.add(blade);
+      const red = new T.Mesh(new T.CylinderGeometry(BAT_R - 0.002, BAT_R - 0.002, 0.003, 28), mat('#d3202e')); red.rotation.x = Math.PI / 2; red.position.z = -0.004; g.add(red);
+      const blk = new T.Mesh(new T.CylinderGeometry(BAT_R - 0.002, BAT_R - 0.002, 0.003, 28), mat('#16161a')); blk.rotation.x = Math.PI / 2; blk.position.z = 0.004; g.add(blk);
+      const handle = new T.Mesh(new T.BoxGeometry(0.026, 0.1, 0.022), mat('#b8895a')); handle.position.y = -BAT_R - 0.045; g.add(handle);
+      return g;
+    };
+    G.bat = makeBat(true); S.add(G.bat);
+    G.aibat = makeBat(false); G.aibat.children.forEach((c) => { if (c.position.z) c.position.z *= -1; }); S.add(G.aibat);
+    // The computer player: legs, body, head. Simple shapes in team colours.
+    const body = G.body = new T.Group();
+    const shirt = new T.MeshStandardMaterial({ color: '#c62a3c', roughness: 0.7 }), shorts = new T.MeshStandardMaterial({ color: '#15182a', roughness: 0.8 }), skin = new T.MeshStandardMaterial({ color: '#e0b08c', roughness: 0.7 });
+    for (const sx of [-1, 1]) { const leg = new T.Mesh(new T.CylinderGeometry(0.06, 0.05, 0.8, 10), skin); leg.position.set(sx * 0.11, 0.4, 0); body.add(leg); }
+    const hips = new T.Mesh(new T.CylinderGeometry(0.17, 0.16, 0.22, 14), shorts); hips.position.y = 0.88; body.add(hips);
+    const torso = new T.Mesh(new T.CylinderGeometry(0.2, 0.17, 0.55, 14), shirt); torso.position.y = 1.25; body.add(torso);
+    const head = new T.Mesh(new T.SphereGeometry(0.11, 16, 12), skin); head.position.y = 1.65; body.add(head);
+    const hair = new T.Mesh(new T.SphereGeometry(0.115, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), shorts); hair.position.y = 1.67; body.add(hair);
+    const arm2 = new T.Mesh(new T.CylinderGeometry(0.045, 0.04, 0.6, 8), skin); arm2.position.set(0.25, 1.15, 0.05); arm2.rotation.z = -0.2; body.add(arm2);
+    S.add(body);
+    G.arm = new T.Mesh(new T.CylinderGeometry(0.04, 0.035, 1, 8), skin); S.add(G.arm);
+  }
+
+  game._t = { stepBall, bounce, trial, aim, serveAim, screenToTable, TY, TL, TW, NET_H, R };
+  Object.defineProperty(game, '_G', { get: () => G });
+  if (typeof location !== 'undefined' && /[?&]pptest\b/.test(location.search)) window.PP = game;
+  Arcade.register('pingpong', game);
+})();
