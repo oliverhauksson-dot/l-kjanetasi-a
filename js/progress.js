@@ -8,8 +8,9 @@
   const $ = (s) => document.querySelector(s);
   const $$ = (s) => document.querySelectorAll(s);
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-  const cards = () => [...$$('.menu [data-game]')];
-  const card = (gid) => document.querySelector('.menu [data-game="' + gid + '"]');
+  // The game cards come from js/arcade.js: the front page menu, or the hidden copy on a game's own page.
+  const cards = () => A.cards();
+  const card = (gid) => A.card(gid);
   const nameOf = (gid) => { const c = card(gid); return c ? c.querySelector('h2').textContent : gid; };
 
   /* ---------- Saved progress ---------- */
@@ -178,6 +179,7 @@
   /* ---------- Front page: streak and profile buttons ---------- */
   const streakBtn = $('#streak'), profBtn = $('#profopen');
   function paintHome() {
+    if (!streakBtn) return; // A game's own page has no streak or badges buttons.
     const n = liveStreak();
     streakBtn.textContent = n ? '🔥 ' + n + '-DAY STREAK' : '🔥 START A STREAK';
     streakBtn.classList.toggle('cold', !n);
@@ -223,16 +225,18 @@
     window.scrollTo(0, 0);
   }
   function closeProfile() { prof.hidden = true; home.hidden = false; paintHome(); profBtn.focus(); }
-  streakBtn.addEventListener('click', openProfile);
-  profBtn.addEventListener('click', openProfile);
-  $('#pback').addEventListener('click', closeProfile);
+  if (prof) { // The profile page is only on the front page.
+    streakBtn.addEventListener('click', openProfile);
+    profBtn.addEventListener('click', openProfile);
+    $('#pback').addEventListener('click', closeProfile);
+  }
 
   // Scores and badges from the player's other devices just arrived (js/arcade.js, "Your scores on every device"): load them.
   A.on('synced', () => {
     try { P = Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { P = fresh(); }
     check();
     paintHome();
-    if (!prof.hidden) openProfile();
+    if (prof && !prof.hidden) openProfile();
   });
 
   // Older players already have best scores saved: count those games as tried, so their badges show up right away.
@@ -241,5 +245,5 @@
   check();
   paintHome();
   const now = A.current(); if (now) paintChal(Object.assign({}, now, { label: '' }));
-  if (q.has('profile')) openProfile();
+  if (q.has('profile') && prof) openProfile();
 })();

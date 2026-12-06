@@ -19,7 +19,7 @@
 <meta property="og:image:alt" content="Pool game screen on jurtu.com">
 <meta name="twitter:card" content="summary_large_image">
 {% include head-end.html root="../" %}
-<link rel="stylesheet" href="../page.css?v={{ site.time | date: '%s' }}">
+{% include game-head.html %}
 <link rel="canonical" href="https://jurtu.com/games/pool.html">
 <script type="application/ld+json">
 [
@@ -56,7 +56,7 @@
     },
     "potentialAction": {
       "@type": "PlayAction",
-      "target": "https://jurtu.com/?play=pool"
+      "target": "https://jurtu.com/games/pool.html"
     },
     "isPartOf": {
       "@type": "WebSite",
@@ -160,8 +160,8 @@
 <a class="back" href="../">◀ ALL GAMES</a>
 <h1>Pool</h1>
 <p>Realistic 3D 8-ball pool on a full-size table. Play the computer on Easy, Medium or Hard, play a friend on the same device, or practise on your own. Free to play in your browser, with no download and no account.</p>
-<a class="play" href="../?play=pool">▶ PLAY POOL</a>
-<a class="shot" href="../?play=pool"><img src="../images/games/pool.jpg" alt="Pool game screen on jurtu.com" width="1200" height="630" decoding="async"></a>
+<button class="play" type="button" data-game="pool">▶ PLAY POOL</button>
+<button class="shot" type="button" data-game="pool" aria-label="Play Pool"><img src="../images/games/pool.jpg" alt="Pool game screen on jurtu.com" width="1200" height="630" decoding="async"></button>
 <h2>About Pool</h2>
 <p>Pool is a 3D 8-ball game on an 8-foot table in a cosy games room with a lamp over the table. The balls move like real pool balls: they slide and then roll on the cloth, bounce off each other at the right angles, lose a little speed on every cushion and can rattle in the jaws of a pocket. You can hit the white ball with spin, so it stops, comes back or follows the ball you hit, and side spin changes how it comes off a cushion. In December the room gets fairy lights and a Christmas tree.</p>
 <ul>
@@ -241,5 +241,6 @@
 <p><a href="snake.html">Snake</a> · <a href="runner.html">Ski Runner</a> · <a href="breakout.html">Breakout</a> · <a href="memory.html">Memory</a> · <a href="pong.html">Pong</a> · <a href="snapgrid.html">Snap Grid</a> · <a href="invaders.html">Invaders</a> · <a href="flappy.html">Sleigh Ride</a> · <a href="muncher.html">Maze Muncher</a> · <a href="cube.html">Cube Rush</a> · <a href="chase.html">Police Chase</a> · <a href="ski.html">Endless Ski</a> · <a href="tower.html">Tower Defense</a> · <a href="fishing.html">Fishing</a> · <a href="stack.html">Stack Tower</a> · <a href="minigolf.html">Minigolf</a> · <a href="words.html">Word Guesser</a> · <a href="higherlower.html">Higher or Lower</a> · <a href="gp.html">Apex GP</a> · <a href="pingpong.html">Ping Pong</a></p>
 <p class="muted"><a href="../about.html">About</a> · <a href="../whats-new.html">What's new</a> · <a href="../quiz/">Quiz archive</a> · <a href="../contact.html">Contact</a> · <a href="../terms.html">Terms</a> · <a href="../privacy.html">Privacy policy</a></p>
 </main>
+{% include game-screen.html id="pool" %}
 </body>
 </html>

@@ -19,7 +19,7 @@
 <meta property="og:image:alt" content="Ski Runner game screen on jurtu.com">
 <meta name="twitter:card" content="summary_large_image">
 {% include head-end.html root="../" %}
-<link rel="stylesheet" href="../page.css?v={{ site.time | date: '%s' }}">
+{% include game-head.html %}
 <link rel="canonical" href="https://jurtu.com/games/runner.html">
 <script type="application/ld+json">
 [
@@ -53,7 +53,7 @@
     },
     "potentialAction": {
       "@type": "PlayAction",
-      "target": "https://jurtu.com/?play=runner"
+      "target": "https://jurtu.com/games/runner.html"
     },
     "isPartOf": {
       "@type": "WebSite",
@@ -141,8 +141,8 @@
 <a class="back" href="../">◀ ALL GAMES</a>
 <h1>Ski Runner</h1>
 <p>Ski down an endless zig-zag mountain, jump the icebergs and trees, and fly off a ramp at every turn. It gets faster, steeper and tighter the further you go, and after 400 m snowballs fall from the sky. Free to play in your browser, with no download and no account.</p>
-<a class="play" href="../?play=runner">▶ PLAY SKI RUNNER</a>
-<a class="shot" href="../?play=runner"><img src="../images/games/runner.jpg" alt="Ski Runner game screen on jurtu.com" width="1200" height="630" decoding="async"></a>
+<button class="play" type="button" data-game="runner">▶ PLAY SKI RUNNER</button>
+<button class="shot" type="button" data-game="runner" aria-label="Play Ski Runner"><img src="../images/games/runner.jpg" alt="Ski Runner game screen on jurtu.com" width="1200" height="630" decoding="async"></button>
 <h2>About Ski Runner</h2>
 <p>Ski Runner is an endless skiing game. Your skier heads down a zig-zag mountain on their own, and every slope is different. You jump the icebergs and trees, and at the end of each slope you fly off a ramp, turn round in the air and land on the slope below. After 400 m, snowballs start falling from the sky.</p>
 <ul>
@@ -195,5 +195,6 @@
 <p><a href="snake.html">Snake</a> · <a href="breakout.html">Breakout</a> · <a href="memory.html">Memory</a> · <a href="pong.html">Pong</a> · <a href="snapgrid.html">Snap Grid</a> · <a href="invaders.html">Invaders</a> · <a href="flappy.html">Sleigh Ride</a> · <a href="muncher.html">Maze Muncher</a> · <a href="cube.html">Cube Rush</a> · <a href="chase.html">Police Chase</a> · <a href="ski.html">Endless Ski</a> · <a href="tower.html">Tower Defense</a> · <a href="fishing.html">Fishing</a> · <a href="stack.html">Stack Tower</a> · <a href="minigolf.html">Minigolf</a> · <a href="words.html">Word Guesser</a> · <a href="higherlower.html">Higher or Lower</a> · <a href="pool.html">Pool</a> · <a href="gp.html">Apex GP</a> · <a href="pingpong.html">Ping Pong</a></p>
 <p class="muted"><a href="../about.html">About</a> · <a href="../whats-new.html">What's new</a> · <a href="../quiz/">Quiz archive</a> · <a href="../contact.html">Contact</a> · <a href="../terms.html">Terms</a> · <a href="../privacy.html">Privacy policy</a></p>
 </main>
+{% include game-screen.html id="runner" %}
 </body>
 </html>

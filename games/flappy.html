@@ -19,7 +19,7 @@
 <meta property="og:image:alt" content="Sleigh Ride game screen on jurtu.com">
 <meta name="twitter:card" content="summary_large_image">
 {% include head-end.html root="../" %}
-<link rel="stylesheet" href="../page.css?v={{ site.time | date: '%s' }}">
+{% include game-head.html %}
 <link rel="canonical" href="https://jurtu.com/games/flappy.html">
 <script type="application/ld+json">
 [
@@ -51,7 +51,7 @@
     },
     "potentialAction": {
       "@type": "PlayAction",
-      "target": "https://jurtu.com/?play=flappy"
+      "target": "https://jurtu.com/games/flappy.html"
     },
     "isPartOf": {
       "@type": "WebSite",
@@ -139,8 +139,8 @@
 <a class="back" href="../">◀ ALL GAMES</a>
 <h1>Sleigh Ride</h1>
 <p>Tap to fly Santa&#x27;s sleigh between the chimneys and the icicles. One bump and the ride is over. Free to play in your browser, with no download and no account.</p>
-<a class="play" href="../?play=flappy">▶ PLAY SLEIGH RIDE</a>
-<a class="shot" href="../?play=flappy"><img src="../images/games/flappy.jpg" alt="Sleigh Ride game screen on jurtu.com" width="1200" height="630" decoding="async"></a>
+<button class="play" type="button" data-game="flappy">▶ PLAY SLEIGH RIDE</button>
+<button class="shot" type="button" data-game="flappy" aria-label="Play Sleigh Ride"><img src="../images/games/flappy.jpg" alt="Sleigh Ride game screen on jurtu.com" width="1200" height="630" decoding="async"></button>
 <h2>About Sleigh Ride</h2>
 <p>Sleigh Ride is a one-button Christmas game. Santa&#x27;s sleigh flies over a snowy town at night. Tap to make it fly up, and steer through the gaps between the brick chimneys below and the icicles above. Every chimney you pass is a point, and a present drops down it. Bump into anything or touch the snow and the ride is over.</p>
 <ul>
@@ -189,5 +189,6 @@
 <p><a href="snake.html">Snake</a> · <a href="runner.html">Ski Runner</a> · <a href="breakout.html">Breakout</a> · <a href="memory.html">Memory</a> · <a href="pong.html">Pong</a> · <a href="snapgrid.html">Snap Grid</a> · <a href="invaders.html">Invaders</a> · <a href="muncher.html">Maze Muncher</a> · <a href="cube.html">Cube Rush</a> · <a href="chase.html">Police Chase</a> · <a href="ski.html">Endless Ski</a> · <a href="tower.html">Tower Defense</a> · <a href="fishing.html">Fishing</a> · <a href="stack.html">Stack Tower</a> · <a href="minigolf.html">Minigolf</a> · <a href="words.html">Word Guesser</a> · <a href="higherlower.html">Higher or Lower</a> · <a href="pool.html">Pool</a> · <a href="gp.html">Apex GP</a> · <a href="pingpong.html">Ping Pong</a></p>
 <p class="muted"><a href="../about.html">About</a> · <a href="../whats-new.html">What's new</a> · <a href="../quiz/">Quiz archive</a> · <a href="../contact.html">Contact</a> · <a href="../terms.html">Terms</a> · <a href="../privacy.html">Privacy policy</a></p>
 </main>
+{% include game-screen.html id="flappy" %}
 </body>
 </html>

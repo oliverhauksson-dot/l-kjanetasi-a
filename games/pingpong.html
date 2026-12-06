@@ -19,7 +19,7 @@
 <meta property="og:image:alt" content="Ping Pong game screen on jurtu.com">
 <meta name="twitter:card" content="summary_large_image">
 {% include head-end.html root="../" %}
-<link rel="stylesheet" href="../page.css?v={{ site.time | date: '%s' }}">
+{% include game-head.html %}
 <link rel="canonical" href="https://jurtu.com/games/pingpong.html">
 <script type="application/ld+json">
 [
@@ -55,7 +55,7 @@
     },
     "potentialAction": {
       "@type": "PlayAction",
-      "target": "https://jurtu.com/?play=pingpong"
+      "target": "https://jurtu.com/games/pingpong.html"
     },
     "isPartOf": {
       "@type": "WebSite",
@@ -159,8 +159,8 @@
 <a class="back" href="../">◀ ALL GAMES</a>
 <h1>Ping Pong</h1>
 <p>Realistic 3D table tennis against an extra hard computer player. There is only one level, and it is tough. Free to play in your browser, with no download and no account.</p>
-<a class="play" href="../?play=pingpong">▶ PLAY PING PONG</a>
-<a class="shot" href="../?play=pingpong"><img src="../images/games/pingpong.jpg" alt="Ping Pong game screen on jurtu.com" width="1200" height="630" decoding="async"></a>
+<button class="play" type="button" data-game="pingpong">▶ PLAY PING PONG</button>
+<button class="shot" type="button" data-game="pingpong" aria-label="Play Ping Pong"><img src="../images/games/pingpong.jpg" alt="Ping Pong game screen on jurtu.com" width="1200" height="630" decoding="async"></button>
 <h2>About Ping Pong</h2>
 <p>Ping Pong is table tennis as close to the real thing as we could make it. The table, net and ball are real size, and the ball flies like a real 40 mm ball: the air slows it down, topspin makes it dip, backspin makes it float and side spin makes it curve. When it lands, the spin changes the bounce. Your opponent stands at the other end of a sports hall and plays like a strong club player: it reads your shots, moves to the ball, aims for the corners and smashes anything that sits up.</p>
 <ul>
@@ -224,5 +224,6 @@
 <p><a href="snake.html">Snake</a> · <a href="runner.html">Ski Runner</a> · <a href="breakout.html">Breakout</a> · <a href="memory.html">Memory</a> · <a href="pong.html">Pong</a> · <a href="snapgrid.html">Snap Grid</a> · <a href="invaders.html">Invaders</a> · <a href="flappy.html">Sleigh Ride</a> · <a href="muncher.html">Maze Muncher</a> · <a href="cube.html">Cube Rush</a> · <a href="chase.html">Police Chase</a> · <a href="ski.html">Endless Ski</a> · <a href="tower.html">Tower Defense</a> · <a href="fishing.html">Fishing</a> · <a href="stack.html">Stack Tower</a> · <a href="minigolf.html">Minigolf</a> · <a href="words.html">Word Guesser</a> · <a href="higherlower.html">Higher or Lower</a> · <a href="gp.html">Apex GP</a> · <a href="pool.html">Pool</a></p>
 <p class="muted"><a href="../about.html">About</a> · <a href="../whats-new.html">What's new</a> · <a href="../quiz/">Quiz archive</a> · <a href="../contact.html">Contact</a> · <a href="../terms.html">Terms</a> · <a href="../privacy.html">Privacy policy</a></p>
 </main>
+{% include game-screen.html id="pingpong" %}
 </body>
 </html>

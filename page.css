@@ -30,3 +30,14 @@ a:hover { color: #fff; }
 .shot img { width: 100%; height: auto; display: block; }
 .shot:hover { border-color: var(--cyan); }
 h3 { font: 600 15px/1.4 var(--body); color: var(--ice); margin: 6px 0 -10px; }
+
+/* Game pages: the Play button and the screenshot start the game right on the page (js/arcade.js, _includes/game-screen.html). */
+button.play { border: 0; cursor: pointer; }
+button.shot { position: relative; width: 100%; padding: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+/* A round play sign in the middle of the screenshot, like on a video. */
+button.shot::before { content: ""; position: absolute; left: 50%; top: 50%; width: 78px; height: 78px; margin: -39px 0 0 -39px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 0 6px rgba(6, 16, 46, .55), 0 14px 30px -8px rgba(0, 0, 0, .8); transition: transform .15s; }
+button.shot::after { content: ""; position: absolute; left: 50%; top: 50%; margin: -16px 0 0 -9px; border-left: 28px solid var(--on); border-block: 16px solid transparent; }
+button.shot:hover::before { transform: scale(1.08); }
+button.shot:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+.game h2 { padding: 0; border: 0; } /* The game's name above the game screen is not one of the page's section titles. */
+@media (max-width: 560px) { button.shot::before { width: 58px; height: 58px; margin: -29px 0 0 -29px; } button.shot::after { margin: -12px 0 0 -7px; border-left-width: 21px; border-block-width: 12px; } }
