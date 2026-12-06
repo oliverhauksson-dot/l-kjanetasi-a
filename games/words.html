@@ -19,7 +19,7 @@
 <meta property="og:image:alt" content="Word Guesser game screen on jurtu.com">
 <meta name="twitter:card" content="summary_large_image">
 {% include head-end.html root="../" %}
-<link rel="stylesheet" href="../page.css?v={{ site.time | date: '%s' }}">
+{% include game-head.html %}
 <link rel="canonical" href="https://jurtu.com/games/words.html">
 <script type="application/ld+json">
 [
@@ -51,7 +51,7 @@
     },
     "potentialAction": {
       "@type": "PlayAction",
-      "target": "https://jurtu.com/?play=words"
+      "target": "https://jurtu.com/games/words.html"
     },
     "isPartOf": {
       "@type": "WebSite",
@@ -139,8 +139,8 @@
 <a class="back" href="../">◀ ALL GAMES</a>
 <h1>Word Guesser</h1>
 <p>Guess the secret 5-letter word in 6 tries, then the next one. Fewer guesses give more points. Free to play in your browser, with no download and no account.</p>
-<a class="play" href="../?play=words">▶ PLAY WORD GUESSER</a>
-<a class="shot" href="../?play=words"><img src="../images/games/words.jpg" alt="Word Guesser game screen on jurtu.com" width="1200" height="630" decoding="async"></a>
+<button class="play" type="button" data-game="words">▶ PLAY WORD GUESSER</button>
+<button class="shot" type="button" data-game="words" aria-label="Play Word Guesser"><img src="../images/games/words.jpg" alt="Word Guesser game screen on jurtu.com" width="1200" height="630" decoding="async"></button>
 <h2>About Word Guesser</h2>
 <p>Word Guesser is a word puzzle game. Type any 5-letter English word as a guess. The tiles then show how close you are: green means the right letter in the right place, gold means the letter is in the word but in another place, and dark means the letter is not in the word at all. Solve the word and a new one comes. See how many words you can solve in a row.</p>
 <ul>
@@ -193,5 +193,6 @@
 <p><a href="snake.html">Snake</a> · <a href="runner.html">Ski Runner</a> · <a href="breakout.html">Breakout</a> · <a href="memory.html">Memory</a> · <a href="pong.html">Pong</a> · <a href="snapgrid.html">Snap Grid</a> · <a href="invaders.html">Invaders</a> · <a href="flappy.html">Sleigh Ride</a> · <a href="muncher.html">Maze Muncher</a> · <a href="cube.html">Cube Rush</a> · <a href="chase.html">Police Chase</a> · <a href="ski.html">Endless Ski</a> · <a href="tower.html">Tower Defense</a> · <a href="fishing.html">Fishing</a> · <a href="stack.html">Stack Tower</a> · <a href="minigolf.html">Minigolf</a> · <a href="higherlower.html">Higher or Lower</a> · <a href="pool.html">Pool</a> · <a href="gp.html">Apex GP</a> · <a href="pingpong.html">Ping Pong</a></p>
 <p class="muted"><a href="../about.html">About</a> · <a href="../whats-new.html">What's new</a> · <a href="../quiz/">Quiz archive</a> · <a href="../contact.html">Contact</a> · <a href="../terms.html">Terms</a> · <a href="../privacy.html">Privacy policy</a></p>
 </main>
+{% include game-screen.html id="words" %}
 </body>
 </html>

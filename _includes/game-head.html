@@ -1,0 +1,8 @@
+<!-- The end of the <head> of every game page (games/*.html). The game screen's look (css/arcade.css) comes first,
+     so the page's own look (page.css) wins where the two differ. The game code waits (defer) until the page is read. -->
+<link rel="stylesheet" href="../css/arcade.css?v={{ site.time | date: '%s' }}">
+<link rel="stylesheet" href="../page.css?v={{ site.time | date: '%s' }}">
+<script src="../js/vendor/tween.umd.min.js" defer></script>
+<script src="../js/arcade.js?v={{ site.time | date: '%s' }}" defer></script>
+<script src="../js/progress.js?v={{ site.time | date: '%s' }}" defer></script>
+<script src="../js/popular.js?v={{ site.time | date: '%s' }}" defer></script>

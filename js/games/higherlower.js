@@ -63,7 +63,7 @@
 
   let quiz = null, quizError = '';
   // Asks the server every time if the file changed (no-cache), so a new week's questions show up right away.
-  const ready = fetch(FILE, { cache: 'no-cache' })
+  const ready = fetch((Arcade.root || '') + FILE, { cache: 'no-cache' }) // From the site's top folder, also on the game's own page.
     .then((r) => { if (!r.ok) throw new Error(r.status); return r.text(); })
     .then((text) => {
       quiz = parse(text);

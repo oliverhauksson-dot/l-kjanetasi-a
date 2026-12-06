@@ -1,0 +1,28 @@
+<!-- The game screen of a game page (games/*.html), the same one the front page uses. Pages pass id="<game>".
+     The Play button and the screenshot (data-game) open the game here, full screen; ◀ BACK goes back to the page.
+     The <template> is never shown: it is a copy of the front page's game cards, where Play next, badges and saved
+     scores find the list of games. -->
+<section class="game" id="game" data-page="{{ include.id }}" hidden>
+  <div class="hud">
+    <button class="back" id="back">◀ BACK</button>
+    <button class="sound" id="sound2" aria-pressed="true">SOUND ON</button>
+    <h2 id="gtitle"></h2>
+    <div class="stat"><span id="slabel">Score</span><b id="score">0</b></div>
+    <div class="stat"><span id="blabel">Best</span><b id="best">—</b></div>
+  </div>
+  <div class="stage" id="stage">
+    <canvas id="cv"></canvas>
+    <div class="mem" id="mem" hidden></div>
+    <div class="ov" id="ov">
+      <h3 id="ovt"></h3>
+      <p id="ovp"></p>
+      <div class="ovrow"><button id="ovb"></button><button class="alt" id="ovs" hidden>Share</button></div>
+    </div>
+  </div>
+  <div class="next" id="next" hidden><h4>Play next</h4><div></div></div>
+  <div class="lb" id="lb" hidden></div>
+  <p class="hint" id="hint"></p>
+</section>
+<template id="catalog"><section class="menu">
+{% include cards.html %}
+</section></template>

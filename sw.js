@@ -38,5 +38,13 @@ self.addEventListener('fetch', (e) => {
   e.respondWith(fetch(fresh).then((res) => {
     if (res.status === 200 && res.type === 'basic') { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(key, copy)); }
     return res;
-  }).catch(() => caches.match(key).then((hit) => hit || (req.mode === 'navigate' ? caches.match(HOME) : Response.error()))));
+  }).catch(() => caches.match(key).then((hit) => hit || (req.mode === 'navigate' ? offlinePage(url) : Response.error()))));
 });
+
+// Offline, and this page was never opened before, so there is no saved copy of it. A game's own page (games/<id>.html)
+// sends the player to that game on the saved front page instead; any other page shows the saved front page.
+function offlinePage(url) {
+  const game = url.pathname.match(/\/games\/([a-z]+)(\.html)?$/);
+  if (game && GAMES.includes(game[1])) return Response.redirect(HOME + '?play=' + game[1], 302);
+  return caches.match(HOME);
+}
