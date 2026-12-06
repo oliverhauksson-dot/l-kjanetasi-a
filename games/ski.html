@@ -19,7 +19,7 @@
 <meta property="og:image:alt" content="Endless Ski game screen on jurtu.com">
 <meta name="twitter:card" content="summary_large_image">
 {% include head-end.html root="../" %}
-<link rel="stylesheet" href="../page.css?v={{ site.time | date: '%s' }}">
+{% include game-head.html %}
 <link rel="canonical" href="https://jurtu.com/games/ski.html">
 <script type="application/ld+json">
 [
@@ -53,7 +53,7 @@
     },
     "potentialAction": {
       "@type": "PlayAction",
-      "target": "https://jurtu.com/?play=ski"
+      "target": "https://jurtu.com/games/ski.html"
     },
     "isPartOf": {
       "@type": "WebSite",
@@ -141,8 +141,8 @@
 <a class="back" href="../">◀ ALL GAMES</a>
 <h1>Endless Ski</h1>
 <p>Ski down an endless 3D terrain park: pick your outfit, grind rails and handrails, fly out of the halfpipe, ride wall rides, clear the gap jump, fly off kickers up to the 10 m mega jump, and throw 180s, 360s, front flips and backflips. The sky goes from sunny day to sunset to a night with northern lights. Free to play in your browser, with no download and no account.</p>
-<a class="play" href="../?play=ski">▶ PLAY ENDLESS SKI</a>
-<a class="shot" href="../?play=ski"><img src="../images/games/ski.jpg" alt="Endless Ski game screen on jurtu.com" width="1200" height="630" decoding="async"></a>
+<button class="play" type="button" data-game="ski">▶ PLAY ENDLESS SKI</button>
+<button class="shot" type="button" data-game="ski" aria-label="Play Endless Ski"><img src="../images/games/ski.jpg" alt="Endless Ski game screen on jurtu.com" width="1200" height="630" decoding="async"></button>
 <h2>About Endless Ski</h2>
 <p>Endless Ski is a real 3D downhill skiing game in a terrain park that never ends, seen from just behind your skier. The park bends left and right down a mountain valley, with an orange safety fence, light towers, a chairlift and cheering fans along the sides, and it gets faster the further you go. Keep going long enough and the sun sets, the park lights come on, the stars come out and the northern lights dance over the mountains.</p>
 <ul>
@@ -224,5 +224,6 @@
 <p><a href="snake.html">Snake</a> · <a href="runner.html">Ski Runner</a> · <a href="breakout.html">Breakout</a> · <a href="memory.html">Memory</a> · <a href="pong.html">Pong</a> · <a href="snapgrid.html">Snap Grid</a> · <a href="invaders.html">Invaders</a> · <a href="flappy.html">Sleigh Ride</a> · <a href="muncher.html">Maze Muncher</a> · <a href="cube.html">Cube Rush</a> · <a href="chase.html">Police Chase</a> · <a href="tower.html">Tower Defense</a> · <a href="fishing.html">Fishing</a> · <a href="stack.html">Stack Tower</a> · <a href="minigolf.html">Minigolf</a> · <a href="words.html">Word Guesser</a> · <a href="higherlower.html">Higher or Lower</a> · <a href="pool.html">Pool</a> · <a href="gp.html">Apex GP</a> · <a href="pingpong.html">Ping Pong</a></p>
 <p class="muted"><a href="../about.html">About</a> · <a href="../whats-new.html">What's new</a> · <a href="../quiz/">Quiz archive</a> · <a href="../contact.html">Contact</a> · <a href="../terms.html">Terms</a> · <a href="../privacy.html">Privacy policy</a></p>
 </main>
+{% include game-screen.html id="ski" %}
 </body>
 </html>
