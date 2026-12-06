@@ -199,31 +199,41 @@
     placeHeld() {
       const b = this.ball;
       if (!b.held) return;
-      if (this.rally.server === 'p') { b.x = this.bat.x; b.z = Math.max(this.bat.z - 0.16, TL + 0.04); b.y = TY + 0.1; }
+      if (this.rally.server === 'p') { b.x = this.bat.tx; b.z = Math.max(this.bat.tz - 0.18, TL + 0.06); b.y = TY + 0.1; }
       else { b.x = this.ai.x + 0.02; b.z = -TL - 0.12; b.y = TY + 0.1; }
     },
     toss() {
-      const b = this.ball;
+      const b = this.ball, bat = this.bat;
       if (this.phase !== 'play' || !b.held) return;
-      b.held = false; b.vx = 0; b.vz = 0; b.vy = 2.3; b.wx = b.wy = b.wz = 0;
+      if (this.rally.server === 'p') { b.x = bat.tx; b.z = Math.max(bat.tz - 0.18, TL + 0.06); b.y = TY + 0.1; }
+      b.held = false; b.vx = 0; b.vz = 0; b.vy = this.rally.server === 'p' ? 2.6 : 2.3; b.wx = b.wy = b.wz = 0;
       this.prevRel = null; this.prevA = null;
+    },
+    // Your serve: is the ball in the air waiting to be hit?
+    serving() { const r = this.rally; return this.phase === 'play' && r && r.server === 'p' && r.hitter === null; },
+    // You missed the ball on your serve: no point lost, it comes back to your hand.
+    serveAgain() {
+      Object.assign(this.ball, { vx: 0, vy: 0, vz: 0, wx: 0, wy: 0, wz: 0, held: true });
+      this.prevRel = null; this.placeHeld();
+      this.flash = { text: 'MISSED IT. TRY AGAIN', color: '#ffd56b', t: 1.2 };
     },
 
     /* ---------- Input ---------- */
     point(p) {
       const q = screenToTable(p.x, p.y - (touchy ? 46 : 0));
       const bat = this.bat;
+      if (this.serving()) q.z = Math.max(q.z, TL + 0.24); // Serve from behind the end of the table.
       bat.tx = q.x; bat.tz = q.z;
       bat.hist.push({ t: performance.now(), x: q.x, z: q.z });
       if (bat.hist.length > 24) bat.hist.shift();
     },
     press(down) {
-      if (down && this.rally && this.rally.server === 'p' && this.ball.held) this.toss();
+      if (down && this.serving() && this.ball.held) this.tossNext = true;
     },
     key(e, down) {
       this.keys[e.code] = down;
       if (down && e.code === 'Space' && !e.repeat) {
-        if (this.rally && this.rally.server === 'p' && this.ball.held) this.toss();
+        if (this.serving() && this.ball.held) this.tossNext = true;
         else this.bat.kz = 0.18; // A quick forward swing.
       }
     },
@@ -257,6 +267,11 @@
           this.newPoint();
         }
       }
+      if (this.tossNext) { this.tossNext = false; this.toss(); }
+      // While you serve, the bat lines up with the ball by itself: only your timing and swing count.
+      // (Your sideways swing still aims the serve: it comes from the pointer, see batVel.)
+      if (this.serving() && !this.ball.held) bat.tx = this.ball.x;
+      if (this.flash) { this.flash.t -= dt; if (this.flash.t <= 0) this.flash = null; }
       const n = Math.max(1, Math.round(dt / SUB)), sdt = dt / n;
       const bx0 = bat.x, bz0 = bat.z;
       for (let i = 1; i <= n; i++) {
@@ -266,7 +281,9 @@
       }
       // The bat's height follows the ball when it comes near, like a real player bends down or reaches up.
       const b = this.ball;
-      const want = Math.abs(b.z - bat.z) < 1.3 && b.vz > -0.5 ? clamp(b.y, TY - 0.08, TY + 0.75) : TY + 0.15;
+      // When you serve, the bat waits just under the tossed ball so you can see it.
+      const want = this.serving() && !b.held ? clamp(b.y - 0.1, TY - 0.08, TY + 0.4)
+        : Math.abs(b.z - bat.z) < 1.3 && b.vz > -0.5 ? clamp(b.y, TY - 0.08, TY + 0.75) : TY + 0.15;
       bat.y = lerp(bat.y, want, 1 - Math.exp(-dt * 18));
       const aw = Math.abs(b.z - ai.z) < 1.3 && b.vz < 0.5 ? clamp(b.y, TY - 0.08, TY + 0.75) : TY + 0.18;
       ai.y = lerp(ai.y, aw, 1 - Math.exp(-dt * 18));
@@ -304,6 +321,7 @@
         if (this.canHit('c') === 'rally' && Math.abs(b.x - ai.x) < REACH && this.heightOk()) this.aiHit();
       }
       this.prevA = relA;
+      if (this.serving() && !b.held && b.vy < 0 && b.y < TY - 0.06) return this.serveAgain();
       if (this.phase === 'play' && (b.y < TY - 0.3 || Math.abs(b.z) > 5 || Math.abs(b.x) > 4)) this.out();
     },
     heightOk() {
@@ -318,6 +336,14 @@
       return false;
     },
 
+    // Where the tossed ball is for your serve: 'up' (still going up or too high), 'good' (coming down, hit it now) or 'low'.
+    // Like the real rule: hit it on the way down, above the height of the table.
+    serveTiming() {
+      const b = this.ball;
+      if (b.vy > 0 || b.y > TY + 0.34) return 'up';
+      return b.y > TY ? 'good' : 'low';
+    },
+
     // Your shot. See the top of the file.
     playerHit(kind) {
       const b = this.ball, bat = this.bat, r = this.rally, v = this.batVel();
@@ -326,10 +352,13 @@
       const pos = { x: b.x, y: b.y, z: b.z };
       let s;
       if (kind === 'serve') {
-        const side = clamp(-lat * 40, -250, 250), tx = clamp(b.x * 0.3 + lat * 0.18 + off * 0.2, -1, 1);
+        // Timing: best when the ball is coming down, up to 34 cm above the table (the ring is green).
+        const tm = this.serveTiming(), good = tm === 'good', e = good ? 1 : 2.5;
+        const side = clamp(-lat * 40, -250, 250), tx = clamp(b.x * 0.3 + lat * 0.18, -1, 1);
         if (fwd < 4.5) s = serveAim(pos, -1, tx, 0.4 + fwd * 0.06, 2.4 + 0.35 * fwd, -(240 - 40 * fwd), side);
         else s = serveAim(pos, -1, tx, TL - 0.15, clamp(4 + 0.55 * fwd, 4, 10), clamp(80 + 25 * fwd, 80, 350), side);
-        s.vy += gauss() * (0.05 + 0.012 * fwd); s.vx += gauss() * (0.05 + 0.01 * fwd);
+        s.vy += gauss() * (0.04 + 0.01 * fwd) * e; s.vx += gauss() * (0.05 + 0.01 * fwd) * e;
+        this.flash = good ? { text: fwd < 4.5 ? 'SHORT SERVE' : 'LONG SERVE', color: '#b8e65c', t: 0.8 } : { text: tm === 'up' ? 'TOO EARLY!' : 'TOO LATE!', color: '#ffb347', t: 0.8 };
       } else {
         const vin = Math.hypot(b.vx, b.vz), tIn = b.wx, sIn = b.wy;
         let speed, top, depth;
@@ -341,7 +370,7 @@
         s.vy += 0.003 * tIn * kk + gauss() * (0.06 + 0.012 * fwd);
         s.vx += 0.002 * sIn * kk + gauss() * (0.1 + 0.02 * fwd);
       }
-      if (Math.abs(off) > 0.85) { // Off the edge of the bat.
+      if (kind !== 'serve' && Math.abs(off) > 0.85) { // Off the edge of the bat.
         s.vy += gauss() * 1.0; s.vx += gauss() * 1.2; s.vz *= 0.75;
         Arcade.banner('EDGE!', { color: '#ff6b9a', size: 12, hold: 300, y: H * 0.5 });
       }
@@ -364,7 +393,11 @@
       if (this.phase !== 'play' || r.hitter !== 'p') return;
       const b = { ...this.ball }, dt = 1 / 300;
       let t = 0, bounced = false, ok = true, done = false;
-      const hit = (k, side) => { if (k === 'table') { if (bounced) done = true; else if (side > 0) ok = false; bounced = true; } else if (k === 'net') ok = false; };
+      let own = r.inServe && r.bounces.length === 0; // A serve bounces on your side first: that one is fine.
+      const hit = (k, side) => {
+        if (k === 'table') { if (own && side > 0) { own = false; return; } if (bounced) done = true; else if (side > 0) ok = false; bounced = true; }
+        else if (k === 'net') ok = false;
+      };
       const samples = [];
       let peak = null;
       while (t < 2 && ok && !done) {
@@ -576,12 +609,24 @@
       ctx.textAlign = 'center'; ctx.font = font(7); ctx.fillStyle = C.muted;
       ctx.fillText('GAME ' + (this.gameNo + 1), W / 2, 26);
       ctx.fillText('FIRST TO 11', W / 2, 44);
-      // What to do now, when you serve.
-      if (this.phase === 'play' && this.rally.server === 'p' && this.rally.hitter === null) {
-        const msg = this.ball.held ? (touchy ? 'TAP TO THROW THE BALL UP' : 'CLICK TO THROW THE BALL UP') : 'SWING UP THROUGH IT!';
-        ctx.font = font(9); ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(6,11,31,0.85)'; ctx.lineJoin = 'round';
-        ctx.strokeText(msg, W / 2, H - 28); ctx.fillStyle = '#ffd56b'; ctx.fillText(msg, W / 2, H - 28);
+      // Your serve: a ring round the tossed ball turns green when it is the moment to hit it.
+      const label = (msg, y, col) => {
+        ctx.textAlign = 'center'; ctx.font = font(9); ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(6,11,31,0.85)'; ctx.lineJoin = 'round';
+        ctx.strokeText(msg, W / 2, y); ctx.fillStyle = col; ctx.fillText(msg, W / 2, y);
+      };
+      if (this.serving()) {
+        const b = this.ball;
+        if (b.held) label(touchy ? 'TAP TO THROW THE BALL UP' : 'CLICK OR SPACE: THROW THE BALL UP', H - 28, '#ffd56b');
+        else {
+          const tm = this.serveTiming(), p = G.v1.set(b.x, b.y, b.z).project(G.cam);
+          const sx = (p.x + 1) / 2 * W, sy = (1 - p.y) / 2 * H;
+          const col = tm === 'good' ? '#7dff6b' : tm === 'up' ? 'rgba(255,255,255,0.55)' : '#ff5a5a';
+          ctx.beginPath(); ctx.arc(sx, sy, tm === 'good' ? 13 : 16, 0, Math.PI * 2);
+          ctx.lineWidth = tm === 'good' ? 3.5 : 2; ctx.strokeStyle = col; ctx.stroke();
+          label(tm === 'good' ? 'NOW! SWING UP' : tm === 'up' ? 'WAIT FOR GREEN...' : 'TOO LOW', H - 28, tm === 'good' ? '#7dff6b' : '#ffd56b');
+        }
       }
+      if (this.flash) { ctx.globalAlpha = clamp(this.flash.t * 3, 0, 1); label(this.flash.text, H - 52, this.flash.color); ctx.globalAlpha = 1; }
       ctx.restore();
     },
   };
