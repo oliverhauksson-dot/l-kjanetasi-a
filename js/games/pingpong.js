@@ -21,12 +21,15 @@
   const W = 400, H = 640;
   const lerp = (a, b, k) => a + (b - a) * k;
   const smooth01 = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+  const accColor = (a) => a >= 100 ? '#7dff6b' : a >= 90 ? '#b8e65c' : a >= 60 ? '#ffd56b' : a >= 30 ? '#ffb347' : '#ff5a5a';
   const gauss = () => (Math.random() + Math.random() + Math.random() + Math.random() - 2) * 1.73; // About a normal spread, size 1.
   const other = (s) => (s === 'p' ? 'c' : 'p');
 
   /* ---------- The table and the ball ---------- */
   // A real table: 2.74 m by 1.525 m, 76 cm high, net 15.25 cm. The long side runs along z: you are at +z, the computer at -z.
   const TY = 0.76, TL = 1.37, TW = 0.7625, NET_H = 0.1525, NET_OUT = 0.1525, R = 0.02;
+  // Your serve: the ball is thrown about 1 m above the table. Hit it halfway down (a band ACC_BAND either side) for accuracy 100.
+  const TOSS_VY = 4.5, ACC_BAND = 0.04;
   const GRAV = 9.81;
   const KD = 0.12; // Air drag: 0.5 x air density x drag coefficient x area / mass. A ping pong ball falls no faster than 9 m/s.
   const KM = 0.0032; // Magnus force from spin.
@@ -135,7 +138,7 @@
   // and keeps the one that lands nearest the spot, clears the net by at least 3 cm, stays low and is closest to the asked speed.
   function serveAim(pos, dir, tx, depth, speed, top, side) {
     let best = null;
-    for (const f of [1, 0.9, 1.1, 0.8, 1.25, 0.7, 1.4, 1.6]) {
+    for (const f of [1, 0.9, 1.1, 0.8, 1.25, 0.7, 1.4, 1.6, 0.6, 0.5, 0.42, 0.35]) { // Slower ones too: a serve hit high up needs them.
       for (let k = 0.9; k >= 0.2; k -= 0.05) {
         const z1 = -dir * TL * k, x1 = pos.x + (tx - pos.x) * 0.3;
         const s = aimAt(pos, x1, z1, x1, speed * f, top, side);
@@ -149,6 +152,8 @@
       }
       if (best.cost < 0.5) break;
     }
+    // Nothing lands? Aim nearer the middle with less side spin, like a player playing it safe.
+    if (best.cost >= 99 && (Math.abs(tx) > 0.1 || Math.abs(side) > 20)) return serveAim(pos, dir, tx * 0.5, depth, speed, top, side * 0.5);
     return best.s;
   }
 
@@ -165,7 +170,7 @@
   /* ---------- The game ---------- */
   const game = {
     W, H, color: 'var(--cyan)', title: 'Ping Pong', label: 'Points', quietScore: true,
-    hint: 'Move the mouse or your finger to move the bat. Swing it forward (up the screen) through the ball to hit: a faster swing hits harder with more topspin, a sideways swing aims and adds side spin. Watch the spin coming at you! To serve, tap or click to throw the ball up, then swing up through it when the ring turns green. Or <kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> to move and <kbd>Space</kbd> to throw up and swing. First to 11, best of 3 games. <kbd>P</kbd> to pause',
+    hint: 'Move the mouse or your finger to move the bat. Swing it forward (up the screen) through the ball to hit: a faster swing hits harder with more topspin, a sideways swing aims and adds side spin. Watch the spin coming at you! To serve, tap or click to throw the ball up, then swing up through it when it passes 100 on the accuracy bar. Or <kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> to move and <kbd>Space</kbd> to throw up and swing. First to 11, best of 3 games. <kbd>P</kbd> to pause',
     reset() {
       this.t = 0; this.keys = {};
       this.score = { p: 0, c: 0 }; this.games = { p: 0, c: 0 }; this.gameNo = 0; this.pts = 0; setScore(0);
@@ -208,7 +213,12 @@
       const b = this.ball, bat = this.bat;
       if (this.phase !== 'play' || !b.held) return;
       if (this.rally.server === 'p') { b.x = bat.tx; b.z = Math.max(bat.tz - 0.18, TL + 0.06); b.y = TY + 0.1; }
-      b.held = false; b.vx = 0; b.vz = 0; b.vy = this.rally.server === 'p' ? 2.6 : 2.3; b.wx = b.wy = b.wz = 0;
+      b.held = false; b.vx = 0; b.vz = 0; b.vy = this.rally.server === 'p' ? TOSS_VY : 2.3; b.wx = b.wy = b.wz = 0;
+      if (this.rally.server === 'p') { // How high will it go? The accuracy bar runs from there down to the table.
+        const c = { ...b }; let top = c.y;
+        for (let i = 0; i < 1200 && c.vy > 0; i++) { stepBall(c, 1 / 600, () => {}); top = Math.max(top, c.y); }
+        this.tossTop = top;
+      }
       this.prevRel = null; this.prevA = null;
     },
     // Your serve: is the ball in the air waiting to be hit?
@@ -285,7 +295,7 @@
       // The bat's height follows the ball when it comes near, like a real player bends down or reaches up.
       const b = this.ball;
       // When you serve, the bat waits just under the tossed ball so you can see it.
-      const want = this.serving() && !b.held ? clamp(b.y - 0.1, TY - 0.08, TY + 0.4)
+      const want = this.serving() && !b.held ? clamp(b.y - 0.15, TY - 0.08, TY + 0.45)
         : Math.abs(b.z - bat.z) < 1.3 && b.vz > -0.5 ? clamp(b.y, TY - 0.08, TY + 0.75) : TY + 0.15;
       bat.y = lerp(bat.y, want, 1 - Math.exp(-dt * 18));
       const aw = Math.abs(b.z - ai.z) < 1.3 && b.vz < 0.5 ? clamp(b.y, TY - 0.08, TY + 0.75) : TY + 0.18;
@@ -332,7 +342,8 @@
     },
     heightOk() {
       const b = this.ball;
-      return b.y > TY - 0.12 && b.y < TY + 0.85 && (Math.abs(b.z) > TL || b.y > TY + R * 0.5);
+      const top = this.serving() ? Math.max(TY + 0.85, (this.tossTop || 0) + 0.05) : TY + 0.85; // Your serve: anywhere up the throw.
+      return b.y > TY - 0.12 && b.y < top && (Math.abs(b.z) > TL || b.y > TY + R * 0.5);
     },
     canHit(who) {
       const r = this.rally;
@@ -342,12 +353,15 @@
       return false;
     },
 
-    // Where the tossed ball is for your serve: 'up' (still going up or too high), 'good' (coming down, hit it now) or 'low'.
-    // Like the real rule: hit it on the way down, above the height of the table.
-    serveTiming() {
-      const b = this.ball;
-      if (b.vy > 0 || b.y > TY + 0.34) return 'up';
-      return b.y > TY ? 'good' : 'low';
+    // How accurate your serve is if you hit the ball now: 100 in a small band halfway down, falling to 0 at the top of the
+    // throw and at the height of the table. On the way up it is 0 (the real rule: hit it on the way down).
+    serveAccuracy() {
+      const b = this.ball, half = ((this.tossTop || TY + 1) - TY) / 2;
+      if (b.vy > 0) return 0;
+      const d = Math.abs(b.y - (TY + half));
+      if (d <= ACC_BAND) return 100;
+      const x = clamp((d - ACC_BAND) / (half - ACC_BAND), 0, 1);
+      return Math.round(99 * (1 - x * x));
     },
 
     // Your shot. See the top of the file.
@@ -358,13 +372,14 @@
       const pos = { x: b.x, y: b.y, z: b.z };
       let s;
       if (kind === 'serve') {
-        // Timing: best when the ball is coming down, up to 34 cm above the table (the ring is green).
-        const tm = this.serveTiming(), good = tm === 'good', e = good ? 1 : 2.5;
-        const side = clamp(-lat * 40, -250, 250), tx = clamp(b.x * 0.3 + lat * 0.18, -1, 1);
+        // Accuracy (see serveAccuracy): 100 goes exactly where you aimed, lower ones less and less so, 0 is wild.
+        const acc = this.serveAccuracy(), e = Math.pow(1 - acc / 100, 1.3);
+        const early = b.vy > 0 || b.y > (this.tossTop + TY) / 2;
+        const side = clamp(-lat * 40, -250, 250), tx = clamp(b.x * 0.3 + lat * 0.18, -0.55, 0.55); // Aim inside the lines.
         if (fwd < 4.5) s = serveAim(pos, -1, tx, 0.4 + fwd * 0.06, 2.4 + 0.35 * fwd, -(240 - 40 * fwd), side);
         else s = serveAim(pos, -1, tx, TL - 0.15, clamp(4 + 0.55 * fwd, 4, 10), clamp(80 + 25 * fwd, 80, 350), side);
-        s.vy += gauss() * (0.04 + 0.01 * fwd) * e; s.vx += gauss() * (0.05 + 0.01 * fwd) * e;
-        this.flash = good ? { text: fwd < 4.5 ? 'SHORT SERVE' : 'LONG SERVE', color: '#b8e65c', t: 0.8 } : { text: tm === 'up' ? 'TOO EARLY!' : 'TOO LATE!', color: '#ffb347', t: 0.8 };
+        s.vy += gauss() * (0.9 + 0.03 * fwd) * e; s.vx += gauss() * (1.1 + 0.03 * fwd) * e; // 100: none at all. 0: wild.
+        this.flash = { text: acc === 100 ? 'PERFECT! ACCURACY 100' : 'ACCURACY ' + acc + (acc < 90 ? (early ? ': TOO EARLY' : ': TOO LATE') : ''), color: accColor(acc), t: 1.2 };
       } else {
         const vin = Math.hypot(b.vx, b.vz), tIn = b.wx, sIn = b.wy;
         let speed, top, depth;
@@ -670,7 +685,8 @@
       ctx.save();
       this.scoreboard();
       this.drawMsg();
-      // Your serve: a ring round the tossed ball turns green when it is the moment to hit it.
+      // Your serve: an accuracy bar beside the tossed ball, from 0 at the top of the throw, through a small 100 band halfway
+      // down, to 0 at the table. A ring round the ball shows the accuracy you would get now.
       const label = (msg, y, col) => {
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = font(8); ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(6,11,31,0.85)'; ctx.lineJoin = 'round';
         ctx.strokeText(msg, W / 2, y); ctx.fillStyle = col; ctx.fillText(msg, W / 2, y);
@@ -679,12 +695,36 @@
         const b = this.ball;
         if (b.held) label(touchy ? 'TAP TO THROW THE BALL UP' : 'CLICK OR SPACE: THROW THE BALL UP', H - 26, '#ffd56b');
         else {
-          const tm = this.serveTiming(), p = G.v1.set(b.x, b.y, b.z).project(G.cam);
-          const sx = (p.x + 1) / 2 * W, sy = (1 - p.y) / 2 * H;
-          const col = tm === 'good' ? '#7dff6b' : tm === 'up' ? 'rgba(255,255,255,0.55)' : '#ff5a5a';
-          ctx.beginPath(); ctx.arc(sx, sy, tm === 'good' ? 13 : 16, 0, Math.PI * 2);
-          ctx.lineWidth = tm === 'good' ? 3.5 : 2; ctx.strokeStyle = col; ctx.stroke();
-          label(tm === 'good' ? 'NOW! SWING UP' : tm === 'up' ? 'WAIT FOR GREEN...' : 'TOO LOW', H - 26, tm === 'good' ? '#7dff6b' : '#ffd56b');
+          const sy = (y) => { const p = G.v1.set(b.x, y, b.z).project(G.cam); return (1 - p.y) / 2 * H; };
+          const p0 = G.v1.set(b.x, b.y, b.z).project(G.cam), ballX = (p0.x + 1) / 2 * W, ballY = (1 - p0.y) / 2 * H;
+          const half = (this.tossTop - TY) / 2, mid = TY + half;
+          const at = (v) => ACC_BAND + Math.sqrt(1 - v / 99) * (half - ACC_BAND); // How far from the middle a number is.
+          const yTop = sy(this.tossTop), yBot = sy(TY), bw = 10;
+          const dir = ballX > W - 90 ? -1 : 1, bx = dir > 0 ? ballX + 28 : ballX - 28 - bw; // The bar goes beside the ball.
+          ctx.beginPath(); ctx.roundRect ? ctx.roundRect(bx - 3, yTop - 3, bw + 6, yBot - yTop + 6, 4) : ctx.rect(bx - 3, yTop - 3, bw + 6, yBot - yTop + 6);
+          ctx.fillStyle = 'rgba(6, 11, 31, 0.75)'; ctx.fill();
+          const gr = ctx.createLinearGradient(0, yTop, 0, yBot);
+          gr.addColorStop(0, '#ff5a5a'); gr.addColorStop(0.28, '#ffb347'); gr.addColorStop(0.42, '#ffd56b'); gr.addColorStop(0.5, '#b8e65c');
+          gr.addColorStop(0.58, '#ffd56b'); gr.addColorStop(0.72, '#ffb347'); gr.addColorStop(1, '#ff5a5a');
+          ctx.fillStyle = gr; ctx.fillRect(bx, yTop, bw, yBot - yTop);
+          const b1 = sy(mid + ACC_BAND), b2 = sy(mid - ACC_BAND); // The 100 band.
+          ctx.fillStyle = '#7dff6b'; ctx.fillRect(bx - 2, b1, bw + 4, b2 - b1);
+          ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5; ctx.strokeRect(bx - 2, b1, bw + 4, b2 - b1);
+          // Numbers on the far side of the bar.
+          ctx.textBaseline = 'middle'; ctx.textAlign = dir > 0 ? 'left' : 'right';
+          const lx = dir > 0 ? bx + bw + 5 : bx - 5;
+          for (const [v, y] of [[0, yTop], [50, sy(mid + at(50))], [100, (b1 + b2) / 2], [50, sy(mid - at(50))], [0, yBot]]) {
+            ctx.font = font(v === 100 ? 9 : 7); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(6,11,31,0.9)'; ctx.strokeText(String(v), lx, y);
+            ctx.fillStyle = v === 100 ? '#7dff6b' : '#ffffff'; ctx.fillText(String(v), lx, y);
+          }
+          // A pointer on the bar at the ball's height, and the ring round the ball, in the colour of the accuracy now.
+          const acc = this.serveAccuracy(), col = b.vy > 0 ? 'rgba(255,255,255,0.6)' : accColor(acc);
+          const my = clamp(ballY, yTop, yBot), tip = dir > 0 ? bx - 2 : bx + bw + 2;
+          ctx.beginPath(); ctx.moveTo(tip, my); ctx.lineTo(tip - 7 * dir, my - 5); ctx.lineTo(tip - 7 * dir, my + 5); ctx.closePath();
+          ctx.fillStyle = '#ffffff'; ctx.fill();
+          ctx.beginPath(); ctx.arc(ballX, ballY, acc === 100 ? 12 : 15, 0, Math.PI * 2);
+          ctx.lineWidth = acc === 100 ? 3.5 : 2; ctx.strokeStyle = col; ctx.stroke();
+          label(b.vy > 0 ? 'WAIT FOR IT...' : 'SWING UP AT 100!', H - 26, b.vy > 0 ? '#ffd56b' : col);
         }
       }
       if (this.flash) { ctx.globalAlpha = clamp(this.flash.t * 3, 0, 1); label(this.flash.text, H - 48, this.flash.color); ctx.globalAlpha = 1; }
