@@ -65,7 +65,13 @@ header.marquee { position: relative; display: grid; gap: 12px; text-align: left;
 .note.gta strong { color: #fff; font-weight: 600; }
 
 .menu { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 18px; }
-@media (max-width: 560px) { .menu { grid-template-columns: 1fr; } .marquee h1 { font-size: 21px; } }
+/* The small line under the site name in the home page title: says what the site is, for people and search engines. */
+.marquee h1 .tagline {
+  display: block; margin-top: 8px;
+  font: 11px/1.5 var(--display); letter-spacing: .04em;
+  -webkit-text-fill-color: var(--ice); color: var(--ice);
+}
+@media (max-width: 560px) { .menu { grid-template-columns: 1fr; } .marquee h1 { font-size: 21px; } .marquee h1 .tagline { font-size: 9px; } }
 .card {
   all: unset;
   box-sizing: border-box;
