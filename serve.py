@@ -28,7 +28,8 @@ def build(text):
             part = f.read()
         for key, value in re.findall(r'(\w+)="([^"]*)"', m.group(2)):
             part = part.replace("{{ include." + key + " }}", value)
-        return re.sub(r"\{\{ include\.\w+ \}\}", "", part).rstrip("\n")
+        part = re.sub(r"\{\{ include\.\w+ \}\}", "", part).rstrip("\n")
+        return INCLUDE.sub(include, part)  # An include can use another one (game-screen.html uses cards.html).
 
     return INCLUDE.sub(include, text)
 

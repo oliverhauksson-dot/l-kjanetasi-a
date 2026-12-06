@@ -19,7 +19,7 @@
 <meta property="og:image:alt" content="Apex GP game screen on jurtu.com">
 <meta name="twitter:card" content="summary_large_image">
 {% include head-end.html root="../" %}
-<link rel="stylesheet" href="../page.css?v={{ site.time | date: '%s' }}">
+{% include game-head.html %}
 <link rel="canonical" href="https://jurtu.com/games/gp.html">
 <script type="application/ld+json">
 [
@@ -55,7 +55,7 @@
     },
     "potentialAction": {
       "@type": "PlayAction",
-      "target": "https://jurtu.com/?play=gp"
+      "target": "https://jurtu.com/games/gp.html"
     },
     "isPartOf": {
       "@type": "WebSite",
@@ -159,8 +159,8 @@
 <a class="back" href="../">◀ ALL GAMES</a>
 <h1>Apex GP</h1>
 <p>A 3D Grand Prix racing game with realistic Formula 4 cars. Start from the back of the grid and race 5 laps against 7 fast computer cars, or drive a time trial and set the fastest lap. Free to play in your browser, with no download and no account.</p>
-<a class="play" href="../?play=gp">▶ PLAY APEX GP</a>
-<a class="shot" href="../?play=gp"><img src="../images/games/gp.jpg" alt="Apex GP game screen on jurtu.com" width="1200" height="630" decoding="async"></a>
+<button class="play" type="button" data-game="gp">▶ PLAY APEX GP</button>
+<button class="shot" type="button" data-game="gp" aria-label="Play Apex GP"><img src="../images/games/gp.jpg" alt="Apex GP game screen on jurtu.com" width="1200" height="630" decoding="async"></button>
 <h2>About Apex GP</h2>
 <p>Apex GP is a single-seater racing game in 3D. The cars are built like real Formula 4 cars, the first step for young drivers on the way to the top: light, open-wheel cars with a halo over the cockpit, a two-part front and rear wing and slick tyres. Every car brakes and speeds up like a real F4 car, the tyres slowly wear out during a race, and driving close behind another car gives you a slipstream boost on the straights. The 7 computer cars and their teams are all made up, and they drive well: they brake late, pass each other and make a pit stop when their tyres are worn. In December the tracks get Christmas lights.</p>
 <ul>
@@ -224,5 +224,6 @@
 <p><a href="snake.html">Snake</a> · <a href="runner.html">Ski Runner</a> · <a href="breakout.html">Breakout</a> · <a href="memory.html">Memory</a> · <a href="pong.html">Pong</a> · <a href="snapgrid.html">Snap Grid</a> · <a href="invaders.html">Invaders</a> · <a href="flappy.html">Sleigh Ride</a> · <a href="muncher.html">Maze Muncher</a> · <a href="cube.html">Cube Rush</a> · <a href="chase.html">Police Chase</a> · <a href="ski.html">Endless Ski</a> · <a href="tower.html">Tower Defense</a> · <a href="fishing.html">Fishing</a> · <a href="stack.html">Stack Tower</a> · <a href="minigolf.html">Minigolf</a> · <a href="words.html">Word Guesser</a> · <a href="higherlower.html">Higher or Lower</a> · <a href="pool.html">Pool</a> · <a href="pingpong.html">Ping Pong</a></p>
 <p class="muted"><a href="../about.html">About</a> · <a href="../whats-new.html">What's new</a> · <a href="../quiz/">Quiz archive</a> · <a href="../contact.html">Contact</a> · <a href="../terms.html">Terms</a> · <a href="../privacy.html">Privacy policy</a></p>
 </main>
+{% include game-screen.html id="gp" %}
 </body>
 </html>

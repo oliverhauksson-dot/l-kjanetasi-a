@@ -6,14 +6,28 @@
    - A new game can stay at the top for a while: give its card data-new="2026-12-21" (the last day it stays first).
    Search, the leaderboard tabs and "Play next" all read the cards in page order, so they follow this order too. */
 (() => {
-  const menu = document.getElementById('menu');
-  if (!menu) return;
   const API = /(^|\.)jurtu\.com$/.test(location.hostname) ? 'https://pocketarcade.net' : '';
   const KEY = 'arcade:plays';
   const FRESH = 10 * 60 * 1000; // Ask the server again after 10 minutes.
   const today = () => new Date().toISOString().slice(0, 10);
   const load = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
   const keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+
+  // Count a play when a game is opened: on the front page and on a game's own page (games/<id>.html).
+  // Once per game per day from this browser, so the server isn't asked again and again.
+  const A = window.Arcade;
+  if (A && A.on) A.on('open', (d) => {
+    const day = today(), sent = load('arcade:counted');
+    const games = sent && sent.day === day ? sent.games : [];
+    if (games.includes(d.id)) return;
+    games.push(d.id);
+    keep('arcade:counted', { day, games });
+    fetch(API + '/api/plays', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ game: d.id }) }).catch(() => {});
+  });
+
+  // The rest sorts the cards, so it is only for the front page.
+  const menu = document.getElementById('menu');
+  if (!menu) return;
 
   // The order in index.html, used when two games have the same number of plays.
   const cards = [...menu.querySelectorAll('.card[data-game]')];
@@ -42,16 +56,4 @@
       if (!saved && home && !home.hidden && !(box && box.value.trim())) sort(d.plays);
     }).catch(() => {});
   }
-
-  // Count a play when a game is opened. Once per game per day from this browser, so the server isn't asked again and again.
-  const A = window.Arcade;
-  if (!A || !A.on) return;
-  A.on('open', (d) => {
-    const day = today(), sent = load('arcade:counted');
-    const games = sent && sent.day === day ? sent.games : [];
-    if (games.includes(d.id)) return;
-    games.push(d.id);
-    keep('arcade:counted', { day, games });
-    fetch(API + '/api/plays', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ game: d.id }) }).catch(() => {});
-  });
 })();

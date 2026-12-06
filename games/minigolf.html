@@ -19,7 +19,7 @@
 <meta property="og:image:alt" content="Minigolf game screen on jurtu.com">
 <meta name="twitter:card" content="summary_large_image">
 {% include head-end.html root="../" %}
-<link rel="stylesheet" href="../page.css?v={{ site.time | date: '%s' }}">
+{% include game-head.html %}
 <link rel="canonical" href="https://jurtu.com/games/minigolf.html">
 <script type="application/ld+json">
 [
@@ -51,7 +51,7 @@
     },
     "potentialAction": {
       "@type": "PlayAction",
-      "target": "https://jurtu.com/?play=minigolf"
+      "target": "https://jurtu.com/games/minigolf.html"
     },
     "isPartOf": {
       "@type": "WebSite",
@@ -147,8 +147,8 @@
 <a class="back" href="../">◀ ALL GAMES</a>
 <h1>Minigolf</h1>
 <p>A 3D mini golf course with 9 adventure holes. Play against 3 bots and finish in as few shots as you can. Free to play in your browser, with no download and no account.</p>
-<a class="play" href="../?play=minigolf">▶ PLAY MINIGOLF</a>
-<a class="shot" href="../?play=minigolf"><img src="../images/games/minigolf.jpg" alt="Minigolf game screen on jurtu.com" width="1200" height="630" decoding="async"></a>
+<button class="play" type="button" data-game="minigolf">▶ PLAY MINIGOLF</button>
+<button class="shot" type="button" data-game="minigolf" aria-label="Play Minigolf"><img src="../images/games/minigolf.jpg" alt="Minigolf game screen on jurtu.com" width="1200" height="630" decoding="async"></button>
 <h2>About Minigolf</h2>
 <p>Minigolf is a 3D mini golf game with 9 holes and a camera right behind your ball. Pull back and let go to putt, like a slingshot. Roll up ramps, jump a pond, time your putt through a turning windmill, bounce off glowing pinball bumpers, cross a drawbridge, go round a loop-the-loop, slide over an ice rink and finish with a Grand Finale full of bumpers, pucks and spinning bars. Most holes have a risky shortcut, and some holes have a breeze that pushes the ball while it is in the air. You play each hole at the same time as 3 bots, and a scorecard after every hole shows who is ahead. In December the course gets a Christmas look. Your score is your total number of shots, so fewer is better.</p>
 <ul>
@@ -212,5 +212,6 @@
 <p><a href="snake.html">Snake</a> · <a href="runner.html">Ski Runner</a> · <a href="breakout.html">Breakout</a> · <a href="memory.html">Memory</a> · <a href="pong.html">Pong</a> · <a href="snapgrid.html">Snap Grid</a> · <a href="invaders.html">Invaders</a> · <a href="flappy.html">Sleigh Ride</a> · <a href="muncher.html">Maze Muncher</a> · <a href="cube.html">Cube Rush</a> · <a href="chase.html">Police Chase</a> · <a href="ski.html">Endless Ski</a> · <a href="tower.html">Tower Defense</a> · <a href="fishing.html">Fishing</a> · <a href="stack.html">Stack Tower</a> · <a href="words.html">Word Guesser</a> · <a href="higherlower.html">Higher or Lower</a> · <a href="pool.html">Pool</a> · <a href="gp.html">Apex GP</a> · <a href="pingpong.html">Ping Pong</a></p>
 <p class="muted"><a href="../about.html">About</a> · <a href="../whats-new.html">What's new</a> · <a href="../quiz/">Quiz archive</a> · <a href="../contact.html">Contact</a> · <a href="../terms.html">Terms</a> · <a href="../privacy.html">Privacy policy</a></p>
 </main>
+{% include game-screen.html id="minigolf" %}
 </body>
 </html>

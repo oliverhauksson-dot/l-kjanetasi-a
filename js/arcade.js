@@ -13,6 +13,11 @@
 (() => {
   const $ = (s) => document.querySelector(s);
   const $$ = (s) => document.querySelectorAll(s);
+  // The game cards. On the front page they are its menu. A game's own page (games/<id>.html) keeps a copy that is never
+  // shown, in <template id="catalog"> (_includes/game-screen.html), so Play next, badges and saved scores know every game.
+  const catalog = (document.getElementById('catalog') || {}).content || document;
+  const $c = (s) => catalog.querySelectorAll(s);
+  const cardOf = (gid) => catalog.querySelector('.menu [data-game="' + CSS.escape(gid) + '"]');
   const cv = $('#cv'), ctx = cv.getContext('2d', { alpha: false }); // Every game paints its whole background, so the canvas needs no transparency.
   const C = { bg: '#0d0a15', ink: '#f4ecdc', muted: '#a39abb', line: '#2a2240', amber: '#ffb347', cyan: '#5ce1e6', pink: '#ff6b9a', lime: '#b8e65c', violet: '#a78bfa' };
   const rand = (a, b) => a + Math.random() * (b - a);
@@ -69,6 +74,8 @@
   const GAMES = {};
   // Game files get the same ?v= as this file, so after an update every browser loads the new games right away.
   const VERSION = document.currentScript ? new URL(document.currentScript.src).search : '';
+  // The site's top folder (where index.html is). Files are asked for from there, so they also load on the game pages in games/.
+  const ROOT = document.currentScript ? new URL('../', document.currentScript.src).href : new URL('./', location.href).href;
   const loading = {};
   function load(gid) {
     if (GAMES[gid]) return Promise.resolve(GAMES[gid]);
@@ -76,7 +83,7 @@
     if (!loading[gid]) {
       loading[gid] = new Promise((resolve, reject) => {
         const s = document.createElement('script');
-        s.src = 'js/games/' + gid + '.js' + VERSION;
+        s.src = ROOT + 'js/games/' + gid + '.js' + VERSION;
         s.onload = () => (GAMES[gid] ? resolve(GAMES[gid]) : reject(new Error('Game did not register: ' + gid)));
         s.onerror = () => { delete loading[gid]; s.remove(); reject(new Error('Could not load ' + gid)); };
         document.head.appendChild(s);
@@ -223,7 +230,11 @@
 
   /* ---------- Shell ---------- */
   let id = null, game = null, running = false, phase = 'idle', raf = 0, last = 0, ovAction = null, lastScore = 0;
-  const ov = $('#ov'), stage = $('#stage'), screen = $('#game'), home = $('#home'), scoreEl = $('#score'), bestEl = $('#best');
+  const ov = $('#ov'), stage = $('#stage'), screen = $('#game'), scoreEl = $('#score'), bestEl = $('#best');
+  // On a game's own page (games/<id>.html) PAGE is that game. The page itself plays the part of the front page:
+  // its Play button opens the game full screen on top of it, and ◀ BACK closes the game and shows the page again.
+  const PAGE = screen.dataset.page || '';
+  const home = $('#home') || $('main');
 
   // How a score is shown: most are plain numbers, lap times are 1:12.34 and places are P1 (set on the game's card).
   const FMT = {
@@ -231,9 +242,9 @@
     place: (v) => 'P' + v,
   };
   function fmtKind(gid) {
-    const card = document.querySelector('.menu [data-game="' + gid + '"]');
+    const card = catalog.querySelector('.menu [data-game="' + gid + '"]');
     if (card) return card.dataset.fmt || '';
-    const owner = [...$$('.menu [data-boards]')].find((c) => c.dataset.boards.split(',').some((b) => b.split(':')[0] === gid));
+    const owner = [...$c('.menu [data-boards]')].find((c) => c.dataset.boards.split(',').some((b) => b.split(':')[0] === gid));
     return owner ? owner.dataset.boardfmt || '' : '';
   }
   const fmt = (gid, v) => { const k = fmtKind(gid); return k && FMT[k] && v !== null && v !== undefined ? FMT[k](v) : String(v); };
@@ -279,7 +290,9 @@
       ? 'My ' + what + ' in today\'s jurtu.com Daily Challenge (' + s.title + '): ' + fmt(s.board, s.score) + '. Can you beat it?'
       : 'My ' + what + ' in ' + s.title + ' on jurtu.com: ' + fmt(s.board, s.score) + '. Can you beat it?';
     const me = player.get() || {};
-    const url = location.origin + location.pathname + (s.day ? '?daily&on=' + s.day : '?play=' + s.id) + (s.board !== s.id ? '&board=' + s.board : '') + '&beat=' + s.score + (me.name ? '&from=' + encodeURIComponent(me.name) : '');
+    // From a game's own page the link goes to that page; from the front page, to the front page.
+    const page = PAGE ? ROOT + (s.day ? '' : 'games/' + s.id + '.html') : location.origin + location.pathname;
+    const url = page + (s.day ? '?daily&on=' + s.day : '?play=' + s.id) + (s.board !== s.id ? '&board=' + s.board : '') + '&beat=' + s.score + (me.name ? '&from=' + encodeURIComponent(me.name) : '');
     if (window.track) window.track('share', { game_name: s.id });
     emit('shared', { id: s.id });
     if (navigator.share) {
@@ -295,14 +308,18 @@
   const next = $('#next');
   function showNext() {
     const row = next.querySelector('div'); row.textContent = '';
-    const others = [...$$('.menu [data-game]')].filter((c) => c.dataset.game !== id);
+    const others = [...$c('.menu [data-game]')].filter((c) => c.dataset.game !== id);
     for (let i = others.length - 1; i > 0; i--) { const j = Math.floor(realRandom() * (i + 1)); [others[i], others[j]] = [others[j], others[i]]; }
     others.slice(0, 3).forEach((card) => {
       const gid = card.dataset.game, b = document.createElement('button');
       b.className = 'mini'; b.style.setProperty('--c', card.style.getPropertyValue('--c'));
       const name = document.createElement('span'); name.textContent = card.querySelector('h2').textContent;
       b.append(card.querySelector('svg').cloneNode(true), name);
-      b.addEventListener('click', () => { if (window.track) window.track('play_next', { game_name: gid, from: id }); switchGame(gid); });
+      b.addEventListener('click', () => {
+        if (window.track) window.track('play_next', { game_name: gid, from: id });
+        // On a game's own page, the next game opens on its own page (#play starts it there right away).
+        if (PAGE) location.href = ROOT + 'games/' + gid + '.html#play'; else switchGame(gid);
+      });
       b.addEventListener('pointerenter', () => load(gid).catch(() => {}), { once: true });
       row.appendChild(b);
     });
@@ -508,13 +525,13 @@
   // Every best score a device can have: each game card, each Apex GP track and the Cube Rush levels.
   function scoreKeys() {
     const keys = new Set(['cube-1', 'cube-2', 'cube-3']);
-    $$('.menu [data-best]').forEach((el) => keys.add(el.dataset.best));
-    $$('.menu [data-boards]').forEach((el) => el.dataset.boards.split(',').forEach((b) => keys.add(b.split(':')[0])));
+    $c('.menu [data-best]').forEach((el) => keys.add(el.dataset.best));
+    $c('.menu [data-boards]').forEach((el) => el.dataset.boards.split(',').forEach((b) => keys.add(b.split(':')[0])));
     return [...keys];
   }
   function lowerSet(extra) {
     const low = new Set(LOWER.concat(Array.isArray(extra) ? extra : []));
-    $$('.menu [data-boards][data-boardfmt="time"]').forEach((el) => el.dataset.boards.split(',').forEach((b) => low.add(b.split(':')[0])));
+    $c('.menu [data-boards][data-boardfmt="time"]').forEach((el) => el.dataset.boards.split(',').forEach((b) => low.add(b.split(':')[0])));
     return low;
   }
   // This device's copy.
@@ -629,7 +646,7 @@
     const ask = ++boardAsk;
     const gid = tab === 'daily' ? dailyGame(today()) : tab;
     const sub = subBoards().find((b) => b.id === gid);
-    const card = sub ? sub.card : document.querySelector('.menu [data-game="' + gid + '"]');
+    const card = sub ? sub.card : catalog.querySelector('.menu [data-game="' + gid + '"]');
     const name = card ? card.querySelector('h2').textContent + (sub ? ': ' + sub.name : '') : '';
     boards.style.setProperty('--c', card ? card.style.getPropertyValue('--c') : 'var(--amber)');
     $$('#btabs button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tab === tab)));
@@ -645,7 +662,7 @@
   function openBoards(start) {
     if (!btabs.childElementCount) {
       // A game with a board per track (Apex GP) gets a tab for each track instead of one.
-      const tabs = [['daily', 'TODAY']].concat([...$$('.menu [data-game]')].flatMap((c) => (c.dataset.boards
+      const tabs = [['daily', 'TODAY']].concat([...$c('.menu [data-game]')].flatMap((c) => (c.dataset.boards
         ? subBoards().filter((b) => b.card === c).map((b) => [b.id, c.querySelector('h2').textContent.toUpperCase() + ': ' + b.name.toUpperCase()])
         : [[c.dataset.game, c.querySelector('h2').textContent.toUpperCase()]])));
       tabs.forEach(([t, label]) => {
@@ -654,17 +671,19 @@
         btabs.appendChild(b);
       });
     }
-    if (start && (start === 'daily' || subBoards().some((b) => b.id === start) || (document.querySelector('.menu [data-game="' + CSS.escape(start) + '"]') && !document.querySelector('.menu [data-game="' + CSS.escape(start) + '"]').dataset.boards))) tab = start;
+    if (start && (start === 'daily' || subBoards().some((b) => b.id === start) || (catalog.querySelector('.menu [data-game="' + CSS.escape(start) + '"]') && !catalog.querySelector('.menu [data-game="' + CSS.escape(start) + '"]').dataset.boards))) tab = start;
     home.hidden = true; screen.hidden = true; $('#profile').hidden = true; boards.hidden = false;
     window.scrollTo(0, 0);
     loadTab();
   }
   function subBoards() {
-    return [...$$('.menu [data-boards]')].flatMap((card) => card.dataset.boards.split(',').map((b) => { const [bid, name] = b.split(':'); return { id: bid, name, card }; }));
+    return [...$c('.menu [data-boards]')].flatMap((card) => card.dataset.boards.split(',').map((b) => { const [bid, name] = b.split(':'); return { id: bid, name, card }; }));
   }
   function closeBoards() { boardAsk++; boards.hidden = true; home.hidden = false; refreshMenu(); $('#lbopen').focus(); }
-  $('#lbopen').addEventListener('click', () => openBoards('daily'));
-  $('#bback').addEventListener('click', closeBoards);
+  if (boards) { // The leaderboard page is only on the front page.
+    $('#lbopen').addEventListener('click', () => openBoards('daily'));
+    $('#bback').addEventListener('click', closeBoards);
+  }
 
   $('#ovb').addEventListener('click', () => ovAction && ovAction());
 
@@ -756,7 +775,10 @@
     uiTween({ s: 0 }, { s: 1 }, 900, { ease: 'elastic', delay: 250, update: (o) => { b.style.transform = 'scale(' + o.s + ')'; } });
   }
 
-  function showScreen(gameOpen) { home.hidden = gameOpen; screen.hidden = !gameOpen; boards.hidden = true; $('#profile').hidden = true; }
+  function showScreen(gameOpen) {
+    home.hidden = gameOpen; screen.hidden = !gameOpen;
+    if (boards) { boards.hidden = true; $('#profile').hidden = true; } // Only the front page has these two.
+  }
 
   async function openGame(gid, day) {
     id = gid;
@@ -819,8 +841,8 @@
   const dailyBox = $('#daily');
   let dailyShown = '';
   function paintDaily() {
-    const day = today(), gid = dailyGame(day), card = document.querySelector('.menu [data-game="' + gid + '"]');
-    if (!card) return;
+    const day = today(), gid = dailyGame(day), card = catalog.querySelector('.menu [data-game="' + gid + '"]');
+    if (!card || !dailyBox) return; // The Daily Challenge box is only on the front page.
     dailyBox.style.setProperty('--c', card.style.getPropertyValue('--c'));
     $('#dday').textContent = new Date(day + 'T12:00:00Z').toLocaleDateString('en', { month: 'short', day: 'numeric', timeZone: 'UTC' }).toUpperCase();
     $('#dname').textContent = card.querySelector('h2').textContent;
@@ -837,7 +859,7 @@
     }).catch(() => { if (dailyShown === day) lead.textContent = OFFLINE; });
   }
   function openDaily() { setFull(true); const day = today(); openGame(dailyGame(day), day); }
-  $('#dplay').addEventListener('click', openDaily);
+  if (dailyBox) $('#dplay').addEventListener('click', openDaily);
 
   /* ---------- Full screen ---------- */
   // Uses the browser's Fullscreen API. Where that is missing (iPhone Safari), the game screen is
@@ -995,6 +1017,10 @@
     // For js/progress.js (streaks, badges, challenges).
     on, today, dailyGame, player,
     current: () => (id && !screen.hidden ? { id, daily } : null),
+    // Every game's card (the front page menu, or the hidden copy on a game page), and one game's card.
+    cards: () => [...$c('.menu [data-game]')],
+    card: cardOf,
+    root: ROOT, // The site's top folder, for files a game reads (like the Higher or Lower questions).
     // For games with a board per track: show the best score for that board at the top of the game screen.
     best: (bid) => { bestEl.textContent = fmtBest(bid); },
     fmt,
@@ -1002,7 +1028,7 @@
 
   /* ---------- Add to home screen ---------- */
   // sw.js keeps a copy of the site, so it opens like an app from the home screen and works offline after the first visit.
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register(ROOT + 'sw.js').catch(() => {});
 
   /* ---------- A newer version of the site ---------- */
   // Someone who keeps the site open in a tab, or as a home screen app, would keep the old version until they close it.
@@ -1014,32 +1040,40 @@
     if (!/^\?v=\d+$/.test(VERSION) || Date.now() - lastCheck < 60000) return; // At most once a minute. A copy on your own computer has no version.
     lastCheck = Date.now();
     try {
-      const { v } = await (await fetch('version.json', { cache: 'no-store' })).json();
+      const { v } = await (await fetch(ROOT + 'version.json', { cache: 'no-store' })).json();
       if (/^\d+$/.test(v) && '?v=' + v !== VERSION) { newer = true; reloadIfNewer(); }
     } catch (e) { /* Offline: try again next time. */ }
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVersion(); });
   on('home', reloadIfNewer);
   const installBtn = $('#install'), installTip = $('#itip');
-  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-  let installAsk = null;
-  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installAsk = e; installBtn.hidden = false; });
-  window.addEventListener('appinstalled', () => { installBtn.hidden = true; installTip.hidden = true; if (window.track) window.track('app_installed'); });
-  // iPhones and iPads never offer the install prompt, so there the button shows how to do it by hand.
-  const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  if (apple && !standalone) installBtn.hidden = false;
-  installBtn.addEventListener('click', async () => {
-    if (!installAsk) { installTip.hidden = !installTip.hidden; return; }
-    installAsk.prompt();
-    try { await installAsk.userChoice; } catch (e) {}
-    installAsk = null; installBtn.hidden = true;
-  });
+  if (installBtn) { // The button is only on the front page.
+    const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+    let installAsk = null;
+    window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installAsk = e; installBtn.hidden = false; });
+    window.addEventListener('appinstalled', () => { installBtn.hidden = true; installTip.hidden = true; if (window.track) window.track('app_installed'); });
+    // iPhones and iPads never offer the install prompt, so there the button shows how to do it by hand.
+    const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    if (apple && !standalone) installBtn.hidden = false;
+    installBtn.addEventListener('click', async () => {
+      if (!installAsk) { installTip.hidden = !installTip.hidden; return; }
+      installAsk.prompt();
+      try { await installAsk.userChoice; } catch (e) {}
+      installAsk = null; installBtn.hidden = true;
+    });
+  }
 
   refreshMenu();
   if (player.get()) sync();
-  // Game pages link here as ?play=<game> so a search visitor lands right in that game. ?daily opens today's Daily Challenge.
+  // Old links and bookmarks open a game on the front page as ?play=<game>. ?daily opens today's Daily Challenge.
   const params = new URLSearchParams(location.search), startId = params.get('play');
-  if (params.has('daily')) openDaily();
+  if (PAGE) {
+    // A game page starts its game right away when it was opened from Play next (#play) or a friend's challenge (?play=<game>).
+    // Otherwise it waits for the Play button, so the page stays quick to load and easy to read.
+    const now = location.hash === '#play' || startId === PAGE;
+    if (location.hash === '#play') history.replaceState(null, '', location.pathname + location.search); // So a copied address doesn't start the game.
+    if (now && cardOf(PAGE)) { setFull(true); openGame(PAGE); }
+  } else if (params.has('daily')) openDaily();
   else if (params.has('board')) openBoards(params.get('board') || 'daily');
   else if (startId && document.querySelector('[data-game="' + CSS.escape(startId) + '"]')) { setFull(true); openGame(startId); }
 })();
