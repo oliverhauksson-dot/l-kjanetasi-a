@@ -38,6 +38,7 @@
   const BAT_R = 0.08, REACH = BAT_R + R; // A bat blade is about 15 cm across.
   const SUB = 1 / 600; // Physics step.
   const AI_SPEED = 4.0, AI_REACT = 0.1; // How fast the computer moves (m/s) and how long it takes to read your shot (s).
+  const AI_ACC = 90; // How quickly it speeds up and slows down (m/s²): smooth, but still quick.
   const CAM = { p: [0, TY + 0.78, TL + 1.8], l: [0, TY - 0.5, -0.9], fov: 64 };
 
   // One small step of a flying ball. hit(kind, side) is told about every bounce: 'table', 'net' (into it), 'clip' (over the top), 'floor'.
@@ -176,7 +177,7 @@
       this.score = { p: 0, c: 0 }; this.games = { p: 0, c: 0 }; this.gameNo = 0; this.pts = 0; setScore(0);
       this.first = Math.random() < 0.5 ? 'p' : 'c';
       this.bat = { x: 0, y: TY + 0.15, z: TL + 0.45, tx: 0, tz: TL + 0.45, hist: [], swing: 0, kz: 0 };
-      this.ai = { x: 0, y: TY + 0.15, z: -TL - 0.5, tx: 0, tz: -TL - 0.5, react: 0, swing: 0, swingType: 'drive', serveT: 0 };
+      this.ai = { x: 0, y: TY + 0.15, z: -TL - 0.5, vx: 0, vz: 0, tx: 0, tz: -TL - 0.5, react: 0, swing: 0, swingType: 'drive', serveT: 0 };
       this.ball = { x: 0, y: TY + 0.1, z: TL + 0.3, vx: 0, vy: 0, vz: 0, wx: 0, wy: 0, wz: 0, held: true };
       this.cam = { x: 0, v: 0 };
       this.nextGame = false; this.ending = null;
@@ -315,8 +316,13 @@
         if (b.held) { ai.serveT -= dt; if (ai.serveT <= 0) this.toss(); }
         else if (b.vy < 0 && b.y < TY + 0.2) this.aiServe();
       }
-      const dx = ai.tx - ai.x, dz = ai.tz - ai.z, d = Math.hypot(dx, dz), step = AI_SPEED * dt;
-      if (d > step) { ai.x += dx / d * step; ai.z += dz / d * step; } else { ai.x = ai.tx; ai.z = ai.tz; }
+      // Move towards where it wants to be: speed up smoothly, then slow down so it stops right there (no jerky starts and stops).
+      const dx = ai.tx - ai.x, dz = ai.tz - ai.z, d = Math.hypot(dx, dz);
+      const sp = d > 1e-4 ? Math.min(AI_SPEED, Math.sqrt(2 * AI_ACC * d)) / d : 0;
+      const ux = dx * sp - ai.vx, uz = dz * sp - ai.vz, ul = Math.hypot(ux, uz), most = AI_ACC * dt;
+      if (ul > most) { ai.vx += ux / ul * most; ai.vz += uz / ul * most; } else { ai.vx = dx * sp; ai.vz = dz * sp; }
+      ai.x += ai.vx * dt; ai.z += ai.vz * dt;
+      if (d < 0.003 && Math.hypot(ai.vx, ai.vz) < 0.3) { ai.x = ai.tx; ai.z = ai.tz; ai.vx = ai.vz = 0; }
     },
 
     stepBall(dt) {
@@ -434,7 +440,7 @@
       const yTop = peak ? peak.y : Math.max(...samples.map((s) => s.y));
       let best = null, late = null;
       for (const s of samples) {
-        const need = Math.hypot(s.x - ai.x, s.z - ai.z) / AI_SPEED;
+        const need = Math.hypot(s.x - ai.x, s.z - ai.z) / AI_SPEED + AI_SPEED / AI_ACC * 0.5; // Plus the time to speed up and slow down.
         const cost = Math.abs(s.y - yTop) * 2 + Math.abs(s.z + TL + 0.3) * 0.5;
         if (need + 0.02 <= s.t) { if (!best || cost < best.cost) best = { ...s, cost }; }
         else if (!late || need - s.t < late.gap) late = { ...s, gap: need - s.t };
@@ -604,8 +610,8 @@
         G.streak.scale.set(1, clamp(sp * 0.018, 0.05, 0.32), 1);
         G.streak.material.opacity = sa;
       }
-      G.shadow.visible = !G.key.castShadow; // With real shadows on, the ball makes its own.
       const over = Math.abs(b.x) <= TW && Math.abs(b.z) <= TL && b.y >= TY;
+      G.shadow.visible = !G.key.castShadow || !over; // With real shadows on, the ball makes its own on the table (not on the white floor).
       const floorY = over ? TY + 0.002 : 0.002, hgt = Math.max(0, b.y - floorY);
       G.shadow.position.set(b.x, floorY, b.z);
       G.shadow.material.opacity = clamp(0.5 - hgt * 0.35, 0.08, 0.5);
@@ -621,10 +627,9 @@
       G.bat.rotation.set(P.tilt - bat.swing * 3, P.flip + P.yaw, 0.45);
       this.placeCPU(gdt);
     },
-    // The computer player. Its bat goes back before it hits, then follows through: loops end high, pushes stay short,
-    // smashes come down. Its body goes with the bat: it shuffles sideways, bends its knees for low balls and turns with the swing.
+    // The computer's bat. It goes back before it hits, then follows through: loops end high, pushes stay short, smashes come down.
     placeCPU(gdt) {
-      const b = this.ball, ai = this.ai, r = this.rally, A = G.a;
+      const b = this.ball, ai = this.ai, r = this.rally;
       const off = G.v1.set(0, 0, 0);
       let rx = 0.3;
       if (this.phase === 'play' && r && r.hitter === 'p' && b.vz < -0.5 && b.z > ai.z) { // The ball is coming: get ready.
@@ -642,44 +647,8 @@
         rx += (ai.swingType === 'push' ? -0.45 : ai.swingType === 'smash' ? 0.7 : 0.45) * e;
       }
       G.aibat.position.set(ai.x + off.x, ai.y + off.y, ai.z + off.z);
-      G.aibat.rotation.set(rx, 0, -0.4); G.aibat.updateMatrixWorld();
-      // The body: behind and to the left of the bat as we see it (it plays right-handed), moving smoothly.
-      if (!A.on) Object.assign(A, { on: true, x: ai.x + 0.36, z: ai.z - 0.36, px: ai.x + 0.36, pz: ai.z - 0.36 });
-      const kb = 1 - Math.exp(-gdt * 12);
-      A.x = lerp(A.x, ai.x + 0.36, kb); A.z = lerp(A.z, ai.z - 0.36, kb);
-      // Never fall so far behind the bat that the arm can't reach it.
-      const lx = A.x - (ai.x + 0.36), lz = A.z - (ai.z - 0.36), lg = Math.hypot(lx, lz);
-      if (lg > 0.12) { A.x -= lx * (1 - 0.12 / lg); A.z -= lz * (1 - 0.12 / lg); }
-      const spd = gdt > 0 ? Math.hypot(A.x - A.px, A.z - A.pz) / gdt : 0; A.px = A.x; A.pz = A.z;
-      A.amp = lerp(A.amp, clamp(spd / 1.2, 0, 1), 1 - Math.exp(-gdt * 10));
-      A.ph += Math.min(spd, 4) * gdt * 10; // Steps.
-      const low = r && r.hitter === 'p' ? clamp(0.45 + (TY + 0.25 - b.y) * 2, 0.3, 1) : 0.35;
-      A.crouch = lerp(A.crouch, low, 1 - Math.exp(-gdt * 6));
-      A.twist = lerp(A.twist, clamp(off.z * 2.2 - off.x * 0.8, -0.7, 0.7), 1 - Math.exp(-gdt * 20));
-      const step = Math.sin(A.ph) * A.amp;
-      const hipY = 0.9 - A.crouch * 0.15 - Math.abs(step) * 0.02;
-      G.torso.position.set(A.x, hipY, A.z);
-      G.torso.rotation.set(0.15 + A.crouch * 0.25, A.twist, 0);
-      G.hips.position.set(A.x, hipY, A.z); G.hips.rotation.y = A.twist * 0.35;
-      G.torso.updateMatrixWorld();
-      // Legs: feet planted wide; when it moves, they shuffle and lift in turn.
-      for (const [sx, i] of [[-1, 0], [1, 1]]) {
-        const s2 = i ? -step : step;
-        const foot = G.v2.set(A.x + sx * 0.27 + s2 * 0.07, 0.07 + Math.max(0, s2) * 0.06, A.z + sx * 0.05);
-        const hip = G.v3.set(A.x + sx * 0.1, hipY - 0.04, A.z);
-        const knee = bend(hip, foot, 0.45, 0.45, G.fwd, G.v4);
-        limb(G.legs[i * 2], hip, knee); limb(G.legs[i * 2 + 1], knee, foot);
-        G.shoes[i].position.set(foot.x, 0.035, foot.z + 0.04);
-      }
-      // Arms: the right one holds the bat, the left one stays out in front for balance.
-      const grip = G.aibat.localToWorld(G.v5.set(0, -BAT_R - 0.05, 0));
-      for (const [sx, i] of [[-1, 0], [1, 1]]) {
-        const sh = G.torso.localToWorld(G.v6.set(sx * 0.2, 0.5, 0.02));
-        const hand = i ? G.torso.localToWorld(G.v7.set(0.3, 0.18, 0.32)) : G.v7.copy(grip);
-        const el = bend(sh, hand, 0.32, 0.3, i ? G.poleL : G.poleR, G.v4);
-        limb(G.arms[i * 2], sh, el); limb(G.arms[i * 2 + 1], el, hand);
-        G.hands[i].position.copy(hand);
-      }
+      G.arx = G.arx === undefined ? rx : lerp(G.arx, rx, 1 - Math.exp(-gdt * 25)); // Its tilt changes smoothly too.
+      G.aibat.rotation.set(G.arx, 0, -0.4);
     },
     hud() {
       ctx.save();
@@ -779,37 +748,24 @@
   // Picture quality. Phones start one step down, and it steps down by itself if the game runs slowly.
   // px: the most pixels across the 3D picture, shadow: shadow detail (0 = no shadows).
   const QUAL = [{ px: 440, shadow: 0 }, { px: 560, shadow: 1024 }, { px: 760, shadow: 2048 }];
-  // A two-bone reach (an arm or a leg) from joint a towards c, bones l1 and l2 long, bending towards the direction pole.
-  // Writes the middle joint (elbow or knee) into out.
-  function bend(a, c, l1, l2, pole, out) {
-    const d = G.t1.subVectors(c, a), len = d.length() || 1e-6, dist = Math.min(len, l1 + l2 - 1e-4);
-    d.divideScalar(len);
-    const x = (l1 * l1 - l2 * l2 + dist * dist) / (2 * dist), h = Math.sqrt(Math.max(0, l1 * l1 - x * x));
-    const p = G.t2.copy(pole).addScaledVector(d, -pole.dot(d)).normalize();
-    return out.copy(a).addScaledVector(d, x).addScaledVector(p, h);
-  }
-  // Put a unit-tall cylinder between two points.
-  function limb(m, a, b) {
-    const d = G.t3.subVectors(b, a), l = d.length() || 1e-6;
-    m.position.copy(a).addScaledVector(d, 0.5); m.scale.set(1, l, 1); m.quaternion.setFromUnitVectors(G.up, d.divideScalar(l));
-  }
   function setQuality(q) {
     G.q = q;
-    const k = G.key, n = QUAL[q].shadow;
+    const k = G.key, n = QUAL[q].shadow, was = k.castShadow;
     k.castShadow = n > 0; G.r.shadowMap.enabled = n > 0;
     if (n) k.shadow.mapSize.set(n, n);
     if (k.shadow.map) { k.shadow.map.dispose(); k.shadow.map = null; }
-    G.scene.traverse((o) => { if (o.material) [].concat(o.material).forEach((m) => { m.needsUpdate = true; }); });
+    // Turning shadows on or off means rebuilding every material, which makes the game stop for a moment. Only do it then.
+    if (was !== n > 0) G.scene.traverse((o) => { if (o.material) [].concat(o.material).forEach((m) => { m.needsUpdate = true; }); });
   }
   function setup() {
-    try { G = { r: new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true }) }; } catch (e) { failed = true; G = null; return; }
+    try { G = { r: new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }) }; } catch (e) { failed = true; G = null; return; }
     const r = G.r, phone = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
     r.setPixelRatio(1); r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.15;
     r.shadowMap.enabled = true; r.shadowMap.type = phone ? T.PCFShadowMap : T.PCFSoftShadowMap;
     G.v1 = new T.Vector3(); G.v2 = new T.Vector3(); G.v3 = new T.Vector3(); G.up = new T.Vector3(0, 1, 0);
     G.ft = 16; G.slow = 0; G.lastT = 0;
     const S = G.scene = new T.Scene();
-    S.background = new T.Color('#0a0f22'); S.fog = new T.Fog('#0a0f22', 8, 20);
+    S.background = new T.Color('#ffffff');
     G.cam = new T.PerspectiveCamera(CAM.fov, W / H, 0.05, 40);
     const add = (m, cast = true, recv = true) => { m.castShadow = cast; m.receiveShadow = recv; S.add(m); return m; };
     // A box from point a to point b (for the table's metal frame).
@@ -818,63 +774,20 @@
       m.position.copy(a).addScaledVector(d, 0.5); m.quaternion.setFromUnitVectors(G.up, d.normalize()); return add(m);
     };
 
-    // Light: a darker hall, with big lamps right over the table like at a real match.
-    S.add(new T.HemisphereLight('#c3d0ff', '#2a1914', 0.55));
-    const key = G.key = new T.SpotLight('#fff3e0', 70, 0, 0.78, 0.45, 2);
+    // Light: a bright, plain white room. One lamp over the table makes the shadows, the rest is soft light from all round.
+    S.add(new T.HemisphereLight('#ffffff', '#cfd3dc', 1.0));
+    const key = G.key = new T.SpotLight('#ffffff', 55, 0, 0.8, 0.6, 2);
     key.position.set(0.15, 4.6, 0.25); key.target.position.set(0, TY, 0);
     key.shadow.bias = -0.0003; key.shadow.normalBias = 0.008; key.shadow.camera.near = 2.5; key.shadow.camera.far = 7;
     S.add(key, key.target);
-    const far = new T.SpotLight('#ffe6c4', 30, 0, 0.8, 0.7, 2); far.position.set(0, 4.4, -3); far.target.position.set(0, 0.9, -2.1); S.add(far, far.target);
-    const fill = new T.DirectionalLight('#9fb2ff', 0.45); fill.position.set(-3, 3, 5); S.add(fill);
+    const fill = new T.DirectionalLight('#ffffff', 0.5); fill.position.set(-3, 3, 5); S.add(fill);
 
-    // The court: a red-brown sports floor with a thin white line round it. Dark grey floor outside.
-    const BX = 3.5, BZ = 6;
-    const floorTex = canvasTex(512, 512, (g, w, h) => {
-      g.fillStyle = '#7a2d25'; g.fillRect(0, 0, w, h);
-      for (let i = 0; i < 9000; i++) { g.fillStyle = Math.random() < 0.5 ? 'rgba(0,0,0,0.05)' : 'rgba(255,220,200,0.03)'; g.fillRect(Math.random() * w, Math.random() * h, 2, 1); }
-    });
-    floorTex.wrapS = floorTex.wrapT = T.RepeatWrapping; floorTex.repeat.set(3, 5);
-    const court = add(new T.Mesh(new T.PlaneGeometry(BX * 2, BZ * 2), new T.MeshStandardMaterial({ map: floorTex, roughness: 0.5 })), false);
-    court.rotation.x = -Math.PI / 2;
-    const outer = add(new T.Mesh(new T.PlaneGeometry(40, 40), new T.MeshStandardMaterial({ color: '#1f2128', roughness: 0.9 })), false);
-    outer.rotation.x = -Math.PI / 2; outer.position.y = -0.003;
-    const lineMat = new T.MeshStandardMaterial({ color: '#d9d2cc', roughness: 0.6 }), IN = 0.35;
-    for (const [w, d, x, z] of [[BX * 2 - IN * 2, 0.04, 0, -BZ + IN], [BX * 2 - IN * 2, 0.04, 0, BZ - IN], [0.04, BZ * 2 - IN * 2, -BX + IN, 0], [0.04, BZ * 2 - IN * 2, BX - IN, 0]]) {
-      const l = add(new T.Mesh(new T.PlaneGeometry(w, d), lineMat), false); l.rotation.x = -Math.PI / 2; l.position.set(x, 0.002, z);
-    }
-    // Blue barriers round the court, in panels with small gaps.
-    const panelTex = canvasTex(256, 96, (g, w, h) => {
-      const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#2850ad'); gr.addColorStop(1, '#142a66');
-      g.fillStyle = gr; g.fillRect(0, 0, w, h);
-      g.fillStyle = 'rgba(255,255,255,0.6)'; g.fillRect(0, 7, w, 2);
-      g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(0, h - 8, w, 8);
-    });
-    const panelMat = new T.MeshStandardMaterial({ map: panelTex, roughness: 0.45, emissive: '#16307a', emissiveIntensity: 0.35 });
-    const row = (len, place) => {
-      const n = Math.round(len / 2), pw = len / n, geo = new T.BoxGeometry(pw - 0.05, 0.72, 0.03);
-      for (let i = 0; i < n; i++) { const m = add(new T.Mesh(geo, panelMat), false); place(m, -len / 2 + pw * (i + 0.5)); m.position.y = 0.36; }
-    };
-    row(BX * 2, (m, u) => m.position.set(u, 0, -BZ));
-    row(BZ * 2, (m, u) => { m.position.set(-BX, 0, u); m.rotation.y = Math.PI / 2; });
-    row(BZ * 2, (m, u) => { m.position.set(BX, 0, u); m.rotation.y = Math.PI / 2; });
-    // The hall: dark walls with panels, and seats going up behind the far end.
-    const wallTex = canvasTex(256, 128, (g, w, h) => {
-      g.fillStyle = '#141a36'; g.fillRect(0, 0, w, h);
-      g.fillStyle = 'rgba(0,0,0,0.25)'; for (let x = 0; x < w; x += 32) g.fillRect(x, 0, 2, h);
-      g.fillStyle = 'rgba(255,255,255,0.04)'; g.fillRect(0, h * 0.7, w, 3);
-    });
-    wallTex.wrapS = T.RepeatWrapping; wallTex.repeat.set(6, 1);
-    const wallMat = new T.MeshStandardMaterial({ map: wallTex, roughness: 0.9 });
-    const back = add(new T.Mesh(new T.PlaneGeometry(30, 9), wallMat), false, false); back.position.set(0, 4.5, -12);
-    for (const x of [-9, 9]) { const w = add(new T.Mesh(new T.PlaneGeometry(30, 9), wallMat), false, false); w.position.set(x, 4.5, 0); w.rotation.y = -Math.sign(x) * Math.PI / 2; }
-    const seatMat = new T.MeshStandardMaterial({ color: '#1c2244', roughness: 0.8 }), seatEdge = new T.MeshStandardMaterial({ color: '#2b3570', roughness: 0.7 });
-    for (let i = 0; i < 6; i++) {
-      const hgt = 0.45 * (i + 1), s = add(new T.Mesh(new T.BoxGeometry(14, hgt, 0.8), [seatMat, seatMat, seatMat, seatMat, seatEdge, seatMat]), false, false);
-      s.position.set(0, hgt / 2, -7.4 - i * 0.8);
-    }
-    // Lamps high up.
-    const lampMat = new T.MeshBasicMaterial({ color: new T.Color(3, 3, 2.7) });
-    for (const z of [-8, -4.5, -1]) for (const x of [-3, 0, 3]) { const l = new T.Mesh(new T.BoxGeometry(1.0, 0.06, 0.4), lampMat); l.position.set(x, 6.5, z); S.add(l); }
+    // The floor: plain white, with only a soft, faint shadow under the table so it stands on something.
+    const under = new T.Mesh(new T.PlaneGeometry(TW * 2 + 1.4, TL * 2 + 1.4), new T.MeshBasicMaterial({ transparent: true, depthWrite: false,
+      map: canvasTex(128, 256, (g, w, h) => {
+        const gr = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); gr.addColorStop(0, 'rgba(0,0,0,0.1)'); gr.addColorStop(0.6, 'rgba(0,0,0,0.05)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+        g.setTransform(1, 0, 0, h / w, 0, 0); g.fillStyle = gr; g.fillRect(0, 0, w, w); }) }));
+    under.rotation.x = -Math.PI / 2; under.position.y = 0.001; S.add(under);
 
     // The table: a 25 mm blue top with white lines and a dark edge, a metal frame under it, and legs on wheels.
     const topTex = canvasTex(512, 1024, (g, w, h) => {
@@ -937,6 +850,8 @@
       g.fillRect(w * 0.75 - 9, h / 2 - 2, 18, 4);
     });
     G.ball = add(new T.Mesh(new T.SphereGeometry(R * 1.15, 24, 16), new T.MeshStandardMaterial({ map: ballTex, emissive: '#404040', roughness: 0.3 })), true, false);
+    // A thin grey rim round the ball, so a white ball still stands out against the white room.
+    G.ball.add(new T.Mesh(new T.SphereGeometry(R * 1.15 * 1.16, 20, 12), new T.MeshBasicMaterial({ color: '#59606e', side: T.BackSide })));
     G.spinAxis = new T.Vector3();
     G.streak = new T.Mesh(new T.ConeGeometry(R * 1.0, 1, 14, 1, true), new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false }));
     G.streak.geometry.translate(0, 0.5, 0); S.add(G.streak);
@@ -956,30 +871,7 @@
     };
     G.bat = makeBat(true); S.add(G.bat);
     G.aibat = makeBat(false); G.aibat.children.forEach((c) => { if (c.position.z) c.position.z *= -1; }); S.add(G.aibat);
-    // The computer player, with joints: hips, knees, shoulders and elbows (see placeCPU).
-    const shirt = new T.MeshStandardMaterial({ color: '#c62a3c', roughness: 0.65 }), shorts = new T.MeshStandardMaterial({ color: '#15182a', roughness: 0.8 });
-    const skin = new T.MeshStandardMaterial({ color: '#e0b08c', roughness: 0.7 }), white = new T.MeshStandardMaterial({ color: '#f1f1f4', roughness: 0.6 });
-    const ppl = [];
-    const part = (geo, mat) => { const m = new T.Mesh(geo, mat); S.add(m); ppl.push(m); return m; };
-    const limbGeo = (ra, rb) => new T.CylinderGeometry(rb, ra, 1, 10); // ra at the joint it starts from.
-    G.torso = new T.Group(); G.torso.rotation.order = 'YXZ'; S.add(G.torso);
-    const tp = (geo, mat, y, sx = 1) => { const m = new T.Mesh(geo, mat); m.position.y = y; m.scale.x = sx; G.torso.add(m); ppl.push(m); return m; };
-    tp(new T.CapsuleGeometry(0.17, 0.3, 6, 16), shirt, 0.32, 1.3).scale.z = 0.8; // Body and shoulders.
-    tp(new T.CylinderGeometry(0.045, 0.05, 0.1, 10), skin, 0.6);
-    tp(new T.SphereGeometry(0.105, 16, 12), skin, 0.74);
-    tp(new T.SphereGeometry(0.11, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), shorts, 0.76).rotation.x = -0.25; // Hair.
-    G.hips = part(new T.CylinderGeometry(0.17, 0.19, 0.24, 14), shorts); G.hips.scale.x = 1.15;
-    G.legs = [0, 1, 2, 3].map((i) => part(i % 2 ? limbGeo(0.055, 0.04) : limbGeo(0.075, 0.055), skin));
-    G.shoes = [0, 1].map(() => part(new T.BoxGeometry(0.1, 0.07, 0.25), white));
-    G.arms = [0, 1, 2, 3].map((i) => part(i % 2 ? limbGeo(0.038, 0.032) : limbGeo(0.05, 0.04), i % 2 ? skin : shirt));
-    G.hands = [0, 1].map(() => part(new T.SphereGeometry(0.04, 10, 8), skin));
-    G.a = { on: false, amp: 0, ph: 0, crouch: 0.35, twist: 0 };
-    G.p = { fh: true, flip: 0, tilt: -0.3, yaw: 0 };
-    G.fwd = new T.Vector3(0, 0.15, 1).normalize(); // Knees bend towards the table.
-    G.poleR = new T.Vector3(-0.6, -1, -0.4).normalize(); G.poleL = new T.Vector3(0.6, -1, -0.2).normalize(); // Elbows: down and out.
-    G.v4 = new T.Vector3(); G.v5 = new T.Vector3(); G.v6 = new T.Vector3(); G.v7 = new T.Vector3();
-    G.t1 = new T.Vector3(); G.t2 = new T.Vector3(); G.t3 = new T.Vector3();
-    for (const m of ppl) m.castShadow = true;
+    G.p = { fh: true, flip: 0, tilt: -0.3, yaw: 0 }; // How your bat is turned (see place3d).
     for (const o of [G.bat, G.aibat]) o.traverse((m) => { if (m.isMesh) m.castShadow = true; });
     setQuality(phone ? 1 : 2);
   }
