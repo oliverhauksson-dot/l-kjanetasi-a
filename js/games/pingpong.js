@@ -175,7 +175,8 @@
       this.cam = { x: 0 };
       this.nextGame = false; this.ending = null;
       this.newPoint();
-      Arcade.banner('EXTRA HARD', { sub: 'First to 11, best of 3 games', color: '#ff8a3d', style: 'slam', hold: 1300 });
+      this.flash = null; this.msg = null;
+      this.say('EXTRA HARD', 'First to 11, best of 3 games', '#ff8a3d', 2.4, true);
     },
     serverNow() {
       const n = this.score.p + this.score.c, first = this.gameNo % 2 ? other(this.first) : this.first;
@@ -272,6 +273,7 @@
       // (Your sideways swing still aims the serve: it comes from the pointer, see batVel.)
       if (this.serving() && !this.ball.held) bat.tx = this.ball.x;
       if (this.flash) { this.flash.t -= dt; if (this.flash.t <= 0) this.flash = null; }
+      if (this.msg) { this.msg.t -= dt; if (this.msg.t <= 0) this.msg = null; }
       const n = Math.max(1, Math.round(dt / SUB)), sdt = dt / n;
       const bx0 = bat.x, bz0 = bat.z;
       for (let i = 1; i <= n; i++) {
@@ -372,7 +374,7 @@
       }
       if (kind !== 'serve' && Math.abs(off) > 0.85) { // Off the edge of the bat.
         s.vy += gauss() * 1.0; s.vx += gauss() * 1.2; s.vz *= 0.75;
-        Arcade.banner('EDGE!', { color: '#ff6b9a', size: 12, hold: 300, y: H * 0.5 });
+        this.flash = { text: 'OFF THE EDGE OF THE BAT!', color: '#ff6b9a', t: 0.8 };
       }
       this.launch(s, 'p');
       bat.swing = 0.16;
@@ -500,7 +502,7 @@
     },
     let() {
       this.phase = 'point'; this.wait = 1.2;
-      Arcade.banner('LET', { sub: 'It touched the net. Serve again.', color: C.cyan, hold: 700 });
+      this.say('LET', 'It touched the net. Serve again.', '#5ce1e6', 1.2);
     },
     lose(loser, why) {
       const win = other(loser), sc = this.score;
@@ -511,7 +513,7 @@
       const done = sc[win] >= 11 && sc[win] - sc[loser] >= 2;
       const line = sc.p + ' - ' + sc.c;
       if (!done) {
-        Arcade.banner(win === 'p' ? 'YOUR POINT' : 'CPU POINT', { sub: why + '. ' + line, color: win === 'p' ? '#b8e65c' : '#ff6b9a', size: 14, hold: 750, y: H * 0.42 });
+        this.say(win === 'p' ? 'YOUR POINT' : 'CPU POINT', why, win === 'p' ? '#b8e65c' : '#ff6b9a', 1.5);
         return;
       }
       this.games[win]++;
@@ -521,13 +523,16 @@
         if (youWon) { this.pts += 40; setScore(this.pts); Arcade.stat('ppwin'); }
         this.phase = 'end'; this.wait = 2.4;
         const gl = this.games.p + '-' + this.games.c;
-        Arcade.banner(youWon ? 'YOU WIN!' : 'CPU WINS', { sub: 'Games ' + gl + '. Last game ' + line, color: youWon ? '#ffd56b' : '#ff6b9a', style: 'slam', hold: 1800 });
+        this.say(youWon ? 'YOU WIN!' : 'CPU WINS', 'Games ' + gl + '. Last game ' + line, youWon ? '#ffd56b' : '#ff6b9a', 2.4, true);
         this.ending = { score: this.pts, title: youWon ? 'You beat the computer!' : null, msg: youWon ? 'You won the match ' + gl + '! Points: ' + this.pts + '.' : 'The computer won ' + gl + '. Points: ' + this.pts + '.' };
         return;
       }
       this.nextGame = true; this.wait = 2.6;
-      Arcade.banner(win === 'p' ? 'GAME TO YOU' : 'GAME TO CPU', { sub: line + '. Games ' + this.games.p + '-' + this.games.c, color: win === 'p' ? '#ffd56b' : '#ff6b9a', style: 'slam', hold: 1500 });
+      this.say(win === 'p' ? 'GAME TO YOU' : 'GAME TO CPU', line + '. Games ' + this.games.p + '-' + this.games.c, win === 'p' ? '#ffd56b' : '#ff6b9a', 2.6, true);
     },
+
+    // A short message in a small card near the top, over the far wall: it never covers the table or the computer.
+    say(title, sub, color, dur, big = false) { this.msg = { title, sub, color, t: dur, dur, big }; },
 
     sound(kind, v = 0) {
       const s = Arcade.sfx;
@@ -584,50 +589,66 @@
       G.arm.quaternion.setFromUnitVectors(G.up, dir.normalize());
     },
     hud() {
-      const sc = this.score, srv = this.rally ? this.rally.server : null;
       ctx.save();
-      ctx.fillStyle = 'rgba(6, 11, 31, 0.78)';
-      ctx.beginPath(); ctx.roundRect ? ctx.roundRect(10, 10, W - 20, 50, 10) : ctx.rect(10, 10, W - 20, 50); ctx.fill();
-      ctx.textBaseline = 'middle';
-      const side = (who, x, align, col) => {
-        ctx.textAlign = align; ctx.fillStyle = col; ctx.font = font(9);
-        ctx.fillText(who === 'p' ? 'YOU' : 'CPU', x, 24);
-        ctx.font = font(20); ctx.fillStyle = C.ink; ctx.fillText(String(sc[who]), x, 46);
-        // Games won: dots.
-        for (let i = 0; i < 2; i++) {
-          const dx = align === 'left' ? x + 40 + i * 12 : x - 40 - i * 12;
-          ctx.beginPath(); ctx.arc(dx, 24, 4, 0, Math.PI * 2);
-          ctx.fillStyle = i < this.games[who] ? col : 'rgba(255,255,255,0.15)'; ctx.fill();
-        }
-        if (srv === who) { // Who serves: a little ball.
-          const dx = align === 'left' ? x + 46 : x - 46;
-          ctx.beginPath(); ctx.arc(dx, 45, 5, 0, Math.PI * 2); ctx.fillStyle = '#ff8a3d'; ctx.fill();
-        }
-      };
-      side('p', 24, 'left', '#5ce1e6');
-      side('c', W - 24, 'right', '#ff6b9a');
-      ctx.textAlign = 'center'; ctx.font = font(7); ctx.fillStyle = C.muted;
-      ctx.fillText('GAME ' + (this.gameNo + 1), W / 2, 26);
-      ctx.fillText('FIRST TO 11', W / 2, 44);
+      this.scoreboard();
+      this.drawMsg();
       // Your serve: a ring round the tossed ball turns green when it is the moment to hit it.
       const label = (msg, y, col) => {
-        ctx.textAlign = 'center'; ctx.font = font(9); ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(6,11,31,0.85)'; ctx.lineJoin = 'round';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = font(8); ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(6,11,31,0.85)'; ctx.lineJoin = 'round';
         ctx.strokeText(msg, W / 2, y); ctx.fillStyle = col; ctx.fillText(msg, W / 2, y);
       };
       if (this.serving()) {
         const b = this.ball;
-        if (b.held) label(touchy ? 'TAP TO THROW THE BALL UP' : 'CLICK OR SPACE: THROW THE BALL UP', H - 28, '#ffd56b');
+        if (b.held) label(touchy ? 'TAP TO THROW THE BALL UP' : 'CLICK OR SPACE: THROW THE BALL UP', H - 26, '#ffd56b');
         else {
           const tm = this.serveTiming(), p = G.v1.set(b.x, b.y, b.z).project(G.cam);
           const sx = (p.x + 1) / 2 * W, sy = (1 - p.y) / 2 * H;
           const col = tm === 'good' ? '#7dff6b' : tm === 'up' ? 'rgba(255,255,255,0.55)' : '#ff5a5a';
           ctx.beginPath(); ctx.arc(sx, sy, tm === 'good' ? 13 : 16, 0, Math.PI * 2);
           ctx.lineWidth = tm === 'good' ? 3.5 : 2; ctx.strokeStyle = col; ctx.stroke();
-          label(tm === 'good' ? 'NOW! SWING UP' : tm === 'up' ? 'WAIT FOR GREEN...' : 'TOO LOW', H - 28, tm === 'good' ? '#7dff6b' : '#ffd56b');
+          label(tm === 'good' ? 'NOW! SWING UP' : tm === 'up' ? 'WAIT FOR GREEN...' : 'TOO LOW', H - 26, tm === 'good' ? '#7dff6b' : '#ffd56b');
         }
       }
-      if (this.flash) { ctx.globalAlpha = clamp(this.flash.t * 3, 0, 1); label(this.flash.text, H - 52, this.flash.color); ctx.globalAlpha = 1; }
+      if (this.flash) { ctx.globalAlpha = clamp(this.flash.t * 3, 0, 1); label(this.flash.text, H - 48, this.flash.color); ctx.globalAlpha = 1; }
       ctx.restore();
+    },
+    // A small TV-style scoreboard in the top left corner: who serves, games won, points.
+    scoreboard() {
+      const sc = this.score, srv = this.rally ? this.rally.server : null;
+      const x0 = 10, y0 = 10, w = 132, rh = 20;
+      const box = (x, y, bw, bh, r, fill) => { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, bw, bh, r) : ctx.rect(x, y, bw, bh); ctx.fillStyle = fill; ctx.fill(); };
+      box(x0, y0, w, rh * 2, 6, 'rgba(6, 11, 31, 0.82)');
+      ctx.textBaseline = 'middle';
+      [['p', 'YOU', '#5ce1e6'], ['c', 'CPU', '#ff6b9a']].forEach(([who, name, col], i) => {
+        const y = y0 + i * rh, cy = y + rh / 2 + 1;
+        ctx.fillStyle = col; ctx.fillRect(x0, y + (i ? 0 : 3), 3, rh - 3); // Colour stripe.
+        ctx.textAlign = 'left'; ctx.font = font(8); ctx.fillStyle = C.ink; ctx.fillText(name, x0 + 11, cy);
+        if (srv === who) { ctx.beginPath(); ctx.arc(x0 + 56, cy - 1, 3.5, 0, Math.PI * 2); ctx.fillStyle = '#ff8a3d'; ctx.fill(); } // Serving.
+        ctx.textAlign = 'center';
+        ctx.font = font(8); ctx.fillStyle = this.games[who] ? col : 'rgba(255,255,255,0.35)'; ctx.fillText(String(this.games[who]), x0 + w - 42, cy); // Games.
+        box(x0 + w - 28, y + 2, 26, rh - 4, 3, i ? 'rgba(255,255,255,0.1)' : 'rgba(255,255,255,0.14)');
+        ctx.font = font(9); ctx.fillStyle = '#fff'; ctx.fillText(String(sc[who]), x0 + w - 15, cy); // Points.
+      });
+      ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fillRect(x0 + 6, y0 + rh, w - 12, 1);
+    },
+    drawMsg() {
+      const m = this.msg;
+      if (!m) return;
+      const age = m.dur - m.t, a = clamp(Math.min(age / 0.15, m.t / 0.3), 0, 1), pop = 1 + 0.1 * Math.max(0, 1 - age / 0.2);
+      ctx.globalAlpha = a;
+      const ts = m.big ? 14 : 11;
+      ctx.font = font(ts); const tw = ctx.measureText(m.title).width;
+      ctx.font = font(7); const sw = m.sub ? ctx.measureText(m.sub).width : 0;
+      const bw = Math.min(W - 40, Math.max(tw, sw) + 40), bh = m.sub ? ts + 30 : ts + 18;
+      ctx.save(); ctx.translate(W / 2, 90); ctx.scale(pop, pop);
+      ctx.beginPath(); ctx.roundRect ? ctx.roundRect(-bw / 2, -bh / 2, bw, bh, 8) : ctx.rect(-bw / 2, -bh / 2, bw, bh);
+      ctx.fillStyle = 'rgba(6, 11, 31, 0.86)'; ctx.fill();
+      ctx.fillStyle = m.color; ctx.fillRect(-bw / 2 + 12, -bh / 2, bw - 24, 2); // A thin coloured line on top.
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = font(ts); ctx.fillStyle = m.color; ctx.fillText(m.title, 0, m.sub ? -8 : 1);
+      if (m.sub) { ctx.font = font(7); ctx.fillStyle = C.ink; ctx.fillText(m.sub, 0, ts - 1); }
+      ctx.restore();
+      ctx.globalAlpha = 1;
     },
   };
 
@@ -659,7 +680,6 @@
     floor.rotation.x = -Math.PI / 2; S.add(floor);
     const boardTex = canvasTex(256, 64, (g, w, h) => {
       g.fillStyle = '#18307a'; g.fillRect(0, 0, w, h);
-      g.fillStyle = '#ffffff'; g.font = 'bold 30px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('JURTU', w / 2, h / 2 + 2);
     });
     boardTex.wrapS = T.RepeatWrapping;
     const boardMat = new T.MeshStandardMaterial({ map: boardTex, roughness: 0.6 });
