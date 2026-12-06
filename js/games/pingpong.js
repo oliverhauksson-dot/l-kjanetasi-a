@@ -165,7 +165,7 @@
   /* ---------- The game ---------- */
   const game = {
     W, H, color: 'var(--cyan)', title: 'Ping Pong', label: 'Points', quietScore: true,
-    hint: 'Move the mouse or your finger to move the bat. Swing it forward (up the screen) through the ball to hit: a faster swing hits harder with more topspin, a sideways swing aims and adds side spin. Watch the spin coming at you! To serve, tap or click to throw the ball up, then swing up through it. Or <kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> to move and <kbd>Space</kbd> to throw up and swing. First to 11, best of 3 games. <kbd>P</kbd> to pause',
+    hint: 'Move the mouse or your finger to move the bat. Swing it forward (up the screen) through the ball to hit: a faster swing hits harder with more topspin, a sideways swing aims and adds side spin. Watch the spin coming at you! To serve, tap or click to throw the ball up, then swing up through it when the ring turns green. Or <kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> to move and <kbd>Space</kbd> to throw up and swing. First to 11, best of 3 games. <kbd>P</kbd> to pause',
     reset() {
       this.t = 0; this.keys = {};
       this.score = { p: 0, c: 0 }; this.games = { p: 0, c: 0 }; this.gameNo = 0; this.pts = 0; setScore(0);
