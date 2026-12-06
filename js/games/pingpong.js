@@ -20,6 +20,7 @@
 
   const W = 400, H = 640;
   const lerp = (a, b, k) => a + (b - a) * k;
+  const smooth01 = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
   const gauss = () => (Math.random() + Math.random() + Math.random() + Math.random() - 2) * 1.73; // About a normal spread, size 1.
   const other = (s) => (s === 'p' ? 'c' : 'p');
 
@@ -172,7 +173,7 @@
       this.bat = { x: 0, y: TY + 0.15, z: TL + 0.45, tx: 0, tz: TL + 0.45, hist: [], swing: 0, kz: 0 };
       this.ai = { x: 0, y: TY + 0.15, z: -TL - 0.5, tx: 0, tz: -TL - 0.5, react: 0, swing: 0, swingType: 'drive', serveT: 0 };
       this.ball = { x: 0, y: TY + 0.1, z: TL + 0.3, vx: 0, vy: 0, vz: 0, wx: 0, wy: 0, wz: 0, held: true };
-      this.cam = { x: 0 };
+      this.cam = { x: 0, v: 0 };
       this.nextGame = false; this.ending = null;
       this.newPoint();
       this.flash = null; this.msg = null;
@@ -290,7 +291,10 @@
       const aw = Math.abs(b.z - ai.z) < 1.3 && b.vz < 0.5 ? clamp(b.y, TY - 0.08, TY + 0.75) : TY + 0.18;
       ai.y = lerp(ai.y, aw, 1 - Math.exp(-dt * 18));
       bat.swing = Math.max(0, bat.swing - dt); ai.swing = Math.max(0, ai.swing - dt);
-      this.cam.x = lerp(this.cam.x, bat.x * 0.75, 1 - Math.exp(-dt * 9));
+      // The camera follows your bat sideways on a soft spring: no jerks, no overshoot.
+      const om = 2 / 0.16, xx = om * dt, ex = 1 / (1 + xx + 0.48 * xx * xx + 0.235 * xx * xx * xx);
+      const cd = this.cam.x - bat.x * 0.75, ct = (this.cam.v + om * cd) * dt;
+      this.cam.v = (this.cam.v - om * ct) * ex; this.cam.x = bat.x * 0.75 + (cd + ct) * ex;
     },
 
     stepAI(dt) {
@@ -453,7 +457,7 @@
       s.vx += gauss() * 0.05 * (1 + 2 * st);
       if (Math.random() < 0.02 + 0.06 * st) s.vy += (Math.random() < 0.5 ? -1 : 1) * (0.5 + Math.random() * 0.6); // Even the best miss sometimes.
       this.launch(s, 'c');
-      ai.swing = 0.2; ai.swingType = type;
+      ai.swing = 0.35; ai.swingType = type;
       ai.tx = clamp(b.x * 0.4, -0.35, 0.35); ai.tz = -TL - 0.5; ai.plan = null;
     },
 
@@ -467,7 +471,7 @@
       else s = serveAim(pos, 1, side * (0.4 + Math.random() * 0.25), TL - 0.2, 6.5, -200, gauss() * 50); // Long backspin.
       s.vy += gauss() * 0.012; s.vx += gauss() * 0.02;
       this.launch(s, 'c');
-      ai.swing = 0.2; ai.swingType = q < 0.4 ? 'push' : 'drive';
+      ai.swing = 0.35; ai.swingType = q < 0.4 ? 'push' : 'drive';
       ai.tx = clamp(ai.x * 0.5, -0.3, 0.3); ai.tz = -TL - 0.5;
     },
 
@@ -591,22 +595,76 @@
       G.shadow.position.set(b.x, floorY, b.z);
       G.shadow.material.opacity = clamp(0.5 - hgt * 0.35, 0.08, 0.5);
       G.shadow.scale.setScalar(1 + hgt * 0.8);
-      // Your bat: see-through, so it never hides the ball. It tilts forward and swings with your hand.
-      const v = this.batVel();
+      // Your bat: see-through, so it never hides the ball. On your forehand (right) you see its black side; take it over to
+      // your backhand (left) and it turns round. A fast forward swing tilts it over, a sideways one turns it.
+      const v = this.batVel(), P = G.p, k = 1 - Math.exp(-gdt * 16);
+      if (bat.x < -0.16) P.fh = false; else if (bat.x > -0.04) P.fh = true;
+      P.flip = lerp(P.flip, P.fh ? 0 : Math.PI, 1 - Math.exp(-gdt * 14));
+      P.tilt = lerp(P.tilt, -0.3 - clamp(-v.z, 0, 10) * 0.035, k);
+      P.yaw = lerp(P.yaw, clamp(-v.x * 0.04, -0.45, 0.45), k);
       G.bat.position.set(bat.x, bat.y, bat.z);
-      G.bat.rotation.set(-0.35 - bat.swing * 4, clamp(-v.x * 0.05, -0.5, 0.5), clamp(v.x * 0.04, -0.4, 0.4));
-      // The computer: a player behind its bat, with an arm to it.
-      G.aibat.position.set(ai.x, ai.y, ai.z);
-      const sw = ai.swing / 0.2, kind = ai.swingType;
-      G.aibat.rotation.set(0.35 + (kind === 'push' ? -0.6 : kind === 'smash' ? 0.6 : 0.2) * sw, 0, 0);
-      const bodyX = ai.x + 0.38, bodyZ = ai.z - 0.38;
-      G.body.position.set(bodyX, 0, bodyZ);
-      G.body.rotation.y = clamp((ai.x - bodyX) * 0.4, -0.3, 0.3);
-      const sh = G.v1.set(bodyX - 0.2, 1.38, bodyZ + 0.05), hand = G.v2.set(ai.x + 0.03, ai.y - 0.05, ai.z - 0.03);
-      const dir = G.v3.subVectors(hand, sh), len = dir.length();
-      G.arm.position.copy(sh).addScaledVector(dir, 0.5);
-      G.arm.scale.set(1, len, 1);
-      G.arm.quaternion.setFromUnitVectors(G.up, dir.normalize());
+      G.bat.rotation.set(P.tilt - bat.swing * 3, P.flip + P.yaw, 0.45);
+      this.placeCPU(gdt);
+    },
+    // The computer player. Its bat goes back before it hits, then follows through: loops end high, pushes stay short,
+    // smashes come down. Its body goes with the bat: it shuffles sideways, bends its knees for low balls and turns with the swing.
+    placeCPU(gdt) {
+      const b = this.ball, ai = this.ai, r = this.rally, A = G.a;
+      const off = G.v1.set(0, 0, 0);
+      let rx = 0.3;
+      if (this.phase === 'play' && r && r.hitter === 'p' && b.vz < -0.5 && b.z > ai.z) { // The ball is coming: get ready.
+        const tc = (b.z - ai.z) / -b.vz;
+        const kind = b.y > TY + 0.38 ? 'smash' : b.wx > 100 ? (ai.z > -TL - 0.1 ? 'push' : 'loop') : 'drive';
+        const a = tc > 0.12 ? smooth01((0.5 - tc) / 0.22) : tc / 0.12;
+        const q = { loop: [-0.08, -0.2, -0.22], drive: [-0.12, -0.05, -0.2], smash: [-0.1, 0.18, -0.25], push: [-0.03, 0.04, -0.08] }[kind];
+        off.set(q[0] * a, q[1] * a, q[2] * a);
+        rx += (kind === 'push' ? -0.45 : kind === 'smash' ? 0.2 : -0.1) * a;
+      }
+      if (ai.swing > 0) { // Follow-through after a hit.
+        const t = 1 - ai.swing / 0.35, e = Math.sin(Math.min(t * 1.8, 1) * Math.PI / 2) * (1 - smooth01((t - 0.55) / 0.45));
+        const f = { loop: [0.15, 0.38, 0.15], drive: [0.2, 0.2, 0.2], smash: [0.22, -0.15, 0.25], push: [0.05, 0.02, 0.14], flick: [0.1, 0.12, 0.12] }[ai.swingType] || [0.15, 0.15, 0.15];
+        off.set(off.x + f[0] * e, off.y + f[1] * e, off.z + f[2] * e);
+        rx += (ai.swingType === 'push' ? -0.45 : ai.swingType === 'smash' ? 0.7 : 0.45) * e;
+      }
+      G.aibat.position.set(ai.x + off.x, ai.y + off.y, ai.z + off.z);
+      G.aibat.rotation.set(rx, 0, -0.4); G.aibat.updateMatrixWorld();
+      // The body: behind and to the left of the bat as we see it (it plays right-handed), moving smoothly.
+      if (!A.on) Object.assign(A, { on: true, x: ai.x + 0.36, z: ai.z - 0.36, px: ai.x + 0.36, pz: ai.z - 0.36 });
+      const kb = 1 - Math.exp(-gdt * 12);
+      A.x = lerp(A.x, ai.x + 0.36, kb); A.z = lerp(A.z, ai.z - 0.36, kb);
+      // Never fall so far behind the bat that the arm can't reach it.
+      const lx = A.x - (ai.x + 0.36), lz = A.z - (ai.z - 0.36), lg = Math.hypot(lx, lz);
+      if (lg > 0.12) { A.x -= lx * (1 - 0.12 / lg); A.z -= lz * (1 - 0.12 / lg); }
+      const spd = gdt > 0 ? Math.hypot(A.x - A.px, A.z - A.pz) / gdt : 0; A.px = A.x; A.pz = A.z;
+      A.amp = lerp(A.amp, clamp(spd / 1.2, 0, 1), 1 - Math.exp(-gdt * 10));
+      A.ph += Math.min(spd, 4) * gdt * 10; // Steps.
+      const low = r && r.hitter === 'p' ? clamp(0.45 + (TY + 0.25 - b.y) * 2, 0.3, 1) : 0.35;
+      A.crouch = lerp(A.crouch, low, 1 - Math.exp(-gdt * 6));
+      A.twist = lerp(A.twist, clamp(off.z * 2.2 - off.x * 0.8, -0.7, 0.7), 1 - Math.exp(-gdt * 20));
+      const step = Math.sin(A.ph) * A.amp;
+      const hipY = 0.9 - A.crouch * 0.15 - Math.abs(step) * 0.02;
+      G.torso.position.set(A.x, hipY, A.z);
+      G.torso.rotation.set(0.15 + A.crouch * 0.25, A.twist, 0);
+      G.hips.position.set(A.x, hipY, A.z); G.hips.rotation.y = A.twist * 0.35;
+      G.torso.updateMatrixWorld();
+      // Legs: feet planted wide; when it moves, they shuffle and lift in turn.
+      for (const [sx, i] of [[-1, 0], [1, 1]]) {
+        const s2 = i ? -step : step;
+        const foot = G.v2.set(A.x + sx * 0.27 + s2 * 0.07, 0.07 + Math.max(0, s2) * 0.06, A.z + sx * 0.05);
+        const hip = G.v3.set(A.x + sx * 0.1, hipY - 0.04, A.z);
+        const knee = bend(hip, foot, 0.45, 0.45, G.fwd, G.v4);
+        limb(G.legs[i * 2], hip, knee); limb(G.legs[i * 2 + 1], knee, foot);
+        G.shoes[i].position.set(foot.x, 0.035, foot.z + 0.04);
+      }
+      // Arms: the right one holds the bat, the left one stays out in front for balance.
+      const grip = G.aibat.localToWorld(G.v5.set(0, -BAT_R - 0.05, 0));
+      for (const [sx, i] of [[-1, 0], [1, 1]]) {
+        const sh = G.torso.localToWorld(G.v6.set(sx * 0.2, 0.5, 0.02));
+        const hand = i ? G.torso.localToWorld(G.v7.set(0.3, 0.18, 0.32)) : G.v7.copy(grip);
+        const el = bend(sh, hand, 0.32, 0.3, i ? G.poleL : G.poleR, G.v4);
+        limb(G.arms[i * 2], sh, el); limb(G.arms[i * 2 + 1], el, hand);
+        G.hands[i].position.copy(hand);
+      }
     },
     hud() {
       ctx.save();
@@ -681,6 +739,20 @@
   // Picture quality. Phones start one step down, and it steps down by itself if the game runs slowly.
   // px: the most pixels across the 3D picture, shadow: shadow detail (0 = no shadows).
   const QUAL = [{ px: 440, shadow: 0 }, { px: 560, shadow: 1024 }, { px: 760, shadow: 2048 }];
+  // A two-bone reach (an arm or a leg) from joint a towards c, bones l1 and l2 long, bending towards the direction pole.
+  // Writes the middle joint (elbow or knee) into out.
+  function bend(a, c, l1, l2, pole, out) {
+    const d = G.t1.subVectors(c, a), len = d.length() || 1e-6, dist = Math.min(len, l1 + l2 - 1e-4);
+    d.divideScalar(len);
+    const x = (l1 * l1 - l2 * l2 + dist * dist) / (2 * dist), h = Math.sqrt(Math.max(0, l1 * l1 - x * x));
+    const p = G.t2.copy(pole).addScaledVector(d, -pole.dot(d)).normalize();
+    return out.copy(a).addScaledVector(d, x).addScaledVector(p, h);
+  }
+  // Put a unit-tall cylinder between two points.
+  function limb(m, a, b) {
+    const d = G.t3.subVectors(b, a), l = d.length() || 1e-6;
+    m.position.copy(a).addScaledVector(d, 0.5); m.scale.set(1, l, 1); m.quaternion.setFromUnitVectors(G.up, d.divideScalar(l));
+  }
   function setQuality(q) {
     G.q = q;
     const k = G.key, n = QUAL[q].shadow;
@@ -844,18 +916,31 @@
     };
     G.bat = makeBat(true); S.add(G.bat);
     G.aibat = makeBat(false); G.aibat.children.forEach((c) => { if (c.position.z) c.position.z *= -1; }); S.add(G.aibat);
-    // The computer player: legs, body, head. Simple shapes in team colours.
-    const body = G.body = new T.Group();
-    const shirt = new T.MeshStandardMaterial({ color: '#c62a3c', roughness: 0.7 }), shorts = new T.MeshStandardMaterial({ color: '#15182a', roughness: 0.8 }), skin = new T.MeshStandardMaterial({ color: '#e0b08c', roughness: 0.7 });
-    for (const sx of [-1, 1]) { const leg = new T.Mesh(new T.CylinderGeometry(0.06, 0.05, 0.8, 10), skin); leg.position.set(sx * 0.11, 0.4, 0); body.add(leg); }
-    const hips = new T.Mesh(new T.CylinderGeometry(0.17, 0.16, 0.22, 14), shorts); hips.position.y = 0.88; body.add(hips);
-    const torso = new T.Mesh(new T.CylinderGeometry(0.2, 0.17, 0.55, 14), shirt); torso.position.y = 1.25; body.add(torso);
-    const head = new T.Mesh(new T.SphereGeometry(0.11, 16, 12), skin); head.position.y = 1.65; body.add(head);
-    const hair = new T.Mesh(new T.SphereGeometry(0.115, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), shorts); hair.position.y = 1.67; body.add(hair);
-    const arm2 = new T.Mesh(new T.CylinderGeometry(0.045, 0.04, 0.6, 8), skin); arm2.position.set(0.25, 1.15, 0.05); arm2.rotation.z = -0.2; body.add(arm2);
-    S.add(body);
-    G.arm = new T.Mesh(new T.CylinderGeometry(0.04, 0.035, 1, 8), skin); S.add(G.arm);
-    for (const o of [G.bat, G.aibat, G.body, G.arm]) o.traverse((m) => { if (m.isMesh) m.castShadow = true; });
+    // The computer player, with joints: hips, knees, shoulders and elbows (see placeCPU).
+    const shirt = new T.MeshStandardMaterial({ color: '#c62a3c', roughness: 0.65 }), shorts = new T.MeshStandardMaterial({ color: '#15182a', roughness: 0.8 });
+    const skin = new T.MeshStandardMaterial({ color: '#e0b08c', roughness: 0.7 }), white = new T.MeshStandardMaterial({ color: '#f1f1f4', roughness: 0.6 });
+    const ppl = [];
+    const part = (geo, mat) => { const m = new T.Mesh(geo, mat); S.add(m); ppl.push(m); return m; };
+    const limbGeo = (ra, rb) => new T.CylinderGeometry(rb, ra, 1, 10); // ra at the joint it starts from.
+    G.torso = new T.Group(); G.torso.rotation.order = 'YXZ'; S.add(G.torso);
+    const tp = (geo, mat, y, sx = 1) => { const m = new T.Mesh(geo, mat); m.position.y = y; m.scale.x = sx; G.torso.add(m); ppl.push(m); return m; };
+    tp(new T.CapsuleGeometry(0.17, 0.3, 6, 16), shirt, 0.32, 1.3).scale.z = 0.8; // Body and shoulders.
+    tp(new T.CylinderGeometry(0.045, 0.05, 0.1, 10), skin, 0.6);
+    tp(new T.SphereGeometry(0.105, 16, 12), skin, 0.74);
+    tp(new T.SphereGeometry(0.11, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), shorts, 0.76).rotation.x = -0.25; // Hair.
+    G.hips = part(new T.CylinderGeometry(0.17, 0.19, 0.24, 14), shorts); G.hips.scale.x = 1.15;
+    G.legs = [0, 1, 2, 3].map((i) => part(i % 2 ? limbGeo(0.055, 0.04) : limbGeo(0.075, 0.055), skin));
+    G.shoes = [0, 1].map(() => part(new T.BoxGeometry(0.1, 0.07, 0.25), white));
+    G.arms = [0, 1, 2, 3].map((i) => part(i % 2 ? limbGeo(0.038, 0.032) : limbGeo(0.05, 0.04), i % 2 ? skin : shirt));
+    G.hands = [0, 1].map(() => part(new T.SphereGeometry(0.04, 10, 8), skin));
+    G.a = { on: false, amp: 0, ph: 0, crouch: 0.35, twist: 0 };
+    G.p = { fh: true, flip: 0, tilt: -0.3, yaw: 0 };
+    G.fwd = new T.Vector3(0, 0.15, 1).normalize(); // Knees bend towards the table.
+    G.poleR = new T.Vector3(-0.6, -1, -0.4).normalize(); G.poleL = new T.Vector3(0.6, -1, -0.2).normalize(); // Elbows: down and out.
+    G.v4 = new T.Vector3(); G.v5 = new T.Vector3(); G.v6 = new T.Vector3(); G.v7 = new T.Vector3();
+    G.t1 = new T.Vector3(); G.t2 = new T.Vector3(); G.t3 = new T.Vector3();
+    for (const m of ppl) m.castShadow = true;
+    for (const o of [G.bat, G.aibat]) o.traverse((m) => { if (m.isMesh) m.castShadow = true; });
     setQuality(phone ? 1 : 2);
   }
 
