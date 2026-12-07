@@ -18,7 +18,9 @@
    GET  /api/plays                        -> { days: 30, plays: { ski: 120, snake: 80, ... } }   (the last 30 days)
    POST /api/plays { game }               -> { ok: true }   (counts one play; one per visitor per game per day)
    A player's scores and badges on every device (see "Profiles" further down):
-   POST /api/profile { name, pin[, data] } -> { ok: true, name, data, best, lower }   (needs the name's PIN) */
+   POST /api/profile { name, pin[, data] } -> { ok: true, name, data, best, lower }   (needs the name's PIN)
+   School arcades with their own games (only for players who joined with the school's code, see "Schools" further down):
+   POST /api/school { action, school, name, pin, ... } -> join, save, board, kings, leave */
 
 // The best score a very good player can really reach in each game (for Memory, the fewest moves).
 // Anything outside is refused, so a faked "Snake: 400" can't take the top spot. Raise a number if real players hit it.
@@ -431,6 +433,123 @@ async function profile(db, body, who) {
   return json({ ok: true, name, data, best, lower });
 }
 
+/* ---------- Schools ----------
+   A school has its own little arcade (jurtu.com/alftanes) with its own games, only for players from that school.
+   A player joins once with the school's code, using the same name and PIN as the normal leaderboards.
+   The codes are NOT in this file (the repository is public). They are a Worker secret called SCHOOL_CODES,
+   like "alftanes=<code>" (more schools: "alftanes=<code>,other=<code>"). See leaderboard/README.md.
+   POST /api/school { action: 'join', school, code, name, pin }         -> { ok, school, title }
+   POST /api/school { action: 'save', school, game, score, name, pin }  -> { ok, scores, total, me }   (members only)
+   POST /api/school { action: 'board', school, game, name, pin }        -> { scores, total, me }        (members only)
+   POST /api/school { action: 'kings', school, name, pin }              -> { kings: { game: { name, score } } }
+   POST /api/school { action: 'leave', school, name, pin }              -> { ok }
+   Wrong codes count like wrong PINs (10 an hour for one visitor), so nobody can try all 1000.
+   The tables are made here the first time they are needed, so no SQL has to be run in the D1 Console. */
+const SCHOOLS = { alftanes: 'Álftanes' }; // Add a school here, and its code to SCHOOL_CODES.
+// The school arcade's own games, with the same kind of limits as GAMES above.
+const SCHOOL_GAMES = {
+  reaction: { min: 80, max: 1500, lowerWins: true }, // Reaction Duel, solo: average of 5 reactions in milliseconds.
+  typing: { max: 250 }, // Typing Race: words per minute in 30 seconds.
+  darts: { max: 540 }, // Darts: points with 9 darts (treble 20 every time is 540).
+};
+let schoolTables = false;
+function schoolCode(env, school) {
+  for (const part of String(env.SCHOOL_CODES || '').split(',')) {
+    const [k, v] = part.split('=').map((x) => x.trim());
+    if (k === school && v) return v;
+  }
+  return null;
+}
+async function schoolTop(db, school, game) {
+  const order = SCHOOL_GAMES[game].lowerWins ? 'ASC' : 'DESC';
+  const { results } = await db.prepare(`SELECT name, score FROM school_scores WHERE school = ? AND game = ? ORDER BY score ${order}, at ASC LIMIT ?`)
+    .bind(school, game, TOP).all();
+  return results;
+}
+async function schoolBoard(db, school, game, name) {
+  const [scores, { n }, row] = await Promise.all([
+    schoolTop(db, school, game),
+    db.prepare('SELECT COUNT(*) AS n FROM school_scores WHERE school = ? AND game = ?').bind(school, game).first(),
+    db.prepare('SELECT score, at FROM school_scores WHERE school = ? AND game = ? AND name = ?').bind(school, game, name).first(),
+  ]);
+  let me = null;
+  if (row) {
+    const better = SCHOOL_GAMES[game].lowerWins ? 'score < ?' : 'score > ?';
+    const r = await db.prepare(`SELECT COUNT(*) AS n FROM school_scores WHERE school = ? AND game = ? AND (${better} OR (score = ? AND at < ?))`)
+      .bind(school, game, row.score, row.score, row.at).first();
+    me = { rank: r.n + 1, score: row.score };
+  }
+  return { scores, total: n, me };
+}
+async function schoolApi(db, env, body, who) {
+  const school = String(body.school ?? '');
+  if (!SCHOOLS[school]) return json({ error: 'Unknown school.' }, 400);
+  const name = cleanName(body.name);
+  if (!name) return json({ error: 'Type a name first (A-Z, 0-9).' }, 400);
+  const me = await login(db, name, body.pin, who);
+  if (me.error) return json({ error: me.error, taken: !!me.taken }, me.status);
+  if (!schoolTables) {
+    await db.batch([
+      db.prepare('CREATE TABLE IF NOT EXISTS schools (school TEXT NOT NULL, name TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (school, name))'),
+      db.prepare('CREATE TABLE IF NOT EXISTS school_scores (school TEXT NOT NULL, game TEXT NOT NULL, name TEXT NOT NULL, score INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (school, game, name))'),
+    ]);
+    schoolTables = true;
+  }
+  const now = Date.now();
+  const member = async () => !!(await db.prepare('SELECT 1 AS y FROM schools WHERE school = ? AND name = ?').bind(school, name).first());
+  const notIn = () => json({ error: 'Join with the school code first.', join: true }, 403);
+  const game = String(body.game ?? '');
+  switch (body.action) {
+    case 'join': {
+      const real = schoolCode(env, school);
+      if (!real) return json({ error: 'The school arcade is not set up yet.' }, 503);
+      if (await member()) return json({ ok: true, school, title: SCHOOLS[school] });
+      const { n } = await db.prepare('SELECT COUNT(*) AS n FROM tries WHERE who = ? AND at > ?').bind(who, now - TRY_WINDOW).first();
+      if (n >= TRIES) return json({ error: 'Too many wrong codes. Try again in an hour.' }, 429);
+      if (String(body.code ?? '').trim() !== real) {
+        await db.prepare('INSERT INTO tries (who, name, at) VALUES (?, ?, ?)').bind(who, '#school', now).run();
+        return json({ error: 'That is not the right school code.' }, 403);
+      }
+      await db.prepare('INSERT INTO schools (school, name, at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING').bind(school, name, now).run();
+      return json({ ok: true, school, title: SCHOOLS[school] });
+    }
+    case 'save': {
+      if (!(await member())) return notIn();
+      const rules = SCHOOL_GAMES[game];
+      const score = Number(body.score);
+      if (!rules || !Number.isInteger(score) || score < (rules.min ?? 1) || score > rules.max) return json({ error: 'Invalid score' }, 400);
+      const { n } = await db.prepare('SELECT COUNT(*) AS n FROM hits WHERE who = ? AND at > ?').bind(who, now - WINDOW).first();
+      if (n >= LIMIT) return json({ error: 'Slow down! Try again in a few minutes.' }, 429);
+      const better = rules.lowerWins ? 'excluded.score < school_scores.score' : 'excluded.score > school_scores.score';
+      await db.batch([
+        db.prepare('INSERT INTO hits (who, at) VALUES (?, ?)').bind(who, now),
+        db.prepare(`INSERT INTO school_scores (school, game, name, score, at) VALUES (?, ?, ?, ?, ?)
+          ON CONFLICT (school, game, name) DO UPDATE SET score = excluded.score, at = excluded.at WHERE ${better}`).bind(school, game, name, score, now),
+      ]);
+      return json(Object.assign({ ok: true }, await schoolBoard(db, school, game, name)));
+    }
+    case 'board': {
+      if (!(await member())) return notIn();
+      if (!SCHOOL_GAMES[game]) return json({ error: 'Unknown game' }, 400);
+      return json(await schoolBoard(db, school, game, name));
+    }
+    case 'kings': {
+      if (!(await member())) return notIn();
+      const kings = {};
+      const games = Object.keys(SCHOOL_GAMES);
+      const tops = await Promise.all(games.map((g) => schoolTop(db, school, g)));
+      games.forEach((g, i) => { if (tops[i][0]) kings[g] = tops[i][0]; });
+      return json({ kings, title: SCHOOLS[school] });
+    }
+    case 'leave': {
+      await db.prepare('DELETE FROM schools WHERE school = ? AND name = ?').bind(school, name).run();
+      return json({ ok: true });
+    }
+    default:
+      return json({ error: 'Bad request' }, 400);
+  }
+}
+
 export default {
   // Lets jurtu.com read the answers, even though the Worker lives on pocketarcade.net.
   async fetch(request, env) {
@@ -452,10 +571,11 @@ async function handle(request, env) {
   const isChat = url.pathname === '/api/chat';
   const isPlays = url.pathname === '/api/plays';
   const isProfile = url.pathname === '/api/profile';
-  if (url.pathname !== '/api/scores' && !isDaily && !isName && !isChat && !isPlays && !isProfile) return json({ error: 'Not found' }, 404);
+  const isSchool = url.pathname === '/api/school';
+  if (url.pathname !== '/api/scores' && !isDaily && !isName && !isChat && !isPlays && !isProfile && !isSchool) return json({ error: 'Not found' }, 404);
   if (isPlays && request.method === 'GET') return getPlays(env.DB);
 
-  if (request.method === 'GET' && !isName && !isChat && !isProfile) {
+  if (request.method === 'GET' && !isName && !isChat && !isProfile && !isSchool) {
     const name = cleanName(url.searchParams.get('name'));
     if (isDaily) {
       const day = dayOf(Date.now());
@@ -479,6 +599,7 @@ async function handle(request, env) {
   if (isChat) return chat(env.DB, body, who);
   if (isPlays) return addPlay(env.DB, body.game, who);
   if (isProfile) return profile(env.DB, body || {}, who);
+  if (isSchool) return schoolApi(env.DB, env, body || {}, who);
   if (isName) {
     const name = cleanName(body.name);
     if (!name) return json({ error: 'Type a name first (A-Z, 0-9).' }, 400);

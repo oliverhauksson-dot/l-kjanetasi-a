@@ -125,3 +125,21 @@ This Worker code also accepts scores for **Higher or Lower** and **3D Pool**.
    Then https://pocketarcade.net/api/scores?game=higherlower should show `{"week":...}` and not "Unknown game".
 
 Until this is done the front page keeps its normal order, and the Higher or Lower and Pool boards say the score could not be saved.
+
+## Álftanes Arcade (one time, December 2026)
+
+jurtu.com/alftanes is a small arcade only for players from Álftanes, with its own games (Reaction Duel, Typing Race, Darts)
+and its own top 10s. A player joins once with the school code. The code is kept as a **secret** in Cloudflare and must
+never be written in this repository (anyone can read the repository).
+
+1. In the Worker (`spring-morning-a0d9`), click **Edit code**, delete what's there, paste everything in `worker.js`, and click **Deploy**.
+   No SQL is needed: the Worker makes its two new tables (`schools` and `school_scores`) by itself.
+2. In the Worker, go to **Settings > Variables and Secrets > Add**. Type: **Secret**. Name: `SCHOOL_CODES`.
+   Value: `alftanes=` followed by the school code (no spaces). Click **Deploy**.
+3. Test it: open https://jurtu.com/alftanes, type a name, PIN and the school code, and play a game. Your score should show in the School top 10.
+
+To change the code, edit the `SCHOOL_CODES` secret (players who already joined stay in). To add another school, add it to
+`SCHOOLS` in `worker.js` and to the secret, separated by a comma, and copy the `alftanes` folder.
+Wrong codes count like wrong PINs, so one visitor gets 10 tries an hour.
+
+To remove a player from the Álftanes Arcade: `DELETE FROM schools WHERE school = 'alftanes' AND name = 'BADNAME'; DELETE FROM school_scores WHERE school = 'alftanes' AND name = 'BADNAME';`

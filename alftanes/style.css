@@ -1,0 +1,93 @@
+/* The Álftanes Arcade (jurtu.com/alftanes): a school notebook look, on purpose nothing like jurtu.com's midnight blue.
+   Lined paper, a red margin, felt-tip ink and games stuck on like stickers. Only system fonts (the page loads no font files). */
+:root {
+  --paper: #fbf6ea; --line: #c9dcf2; --margin: #ef8f8f; --ink: #1f2a44; --soft: #5b6478;
+  --red: #e5484d; --blue: #2f6fde; --green: #2fa36b; --yellow: #ffd23f; --orange: #ff8a3d;
+  --hand: "Marker Felt", "Comic Sans MS", "Chalkboard SE", "Segoe Print", "Bradley Hand", cursive;
+  --body: ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", "Trebuchet MS", system-ui, sans-serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html { background: var(--paper); }
+body {
+  margin: 0; min-height: 100dvh; color: var(--ink); font: 16px/1.5 var(--body);
+  background:
+    linear-gradient(90deg, transparent 38px, var(--margin) 38px, var(--margin) 40px, transparent 40px),
+    repeating-linear-gradient(180deg, transparent 0 31px, var(--line) 31px 32px), var(--paper);
+  padding: 24px 16px 48px 56px;
+}
+main { max-width: 760px; margin: 0 auto; display: grid; gap: 22px; }
+h1 { font: 700 44px/0.95 var(--hand); margin: 0; color: var(--blue); transform: rotate(-2deg); transform-origin: left; }
+h1 span { color: var(--red); font-size: 58px; }
+.tag { margin: 6px 0 0; color: var(--soft); font-family: var(--hand); font-size: 18px; }
+h2 { font: 700 24px/1.2 var(--hand); margin: 0 0 10px; color: var(--ink); }
+.paper { background: #fff; border-radius: 6px; padding: 18px 18px 20px; box-shadow: 0 1px 0 #e6dcc4, 0 10px 24px -14px rgba(31, 42, 68, .45); position: relative; }
+.paper::before { content: ""; position: absolute; top: -10px; left: 50%; width: 90px; height: 22px; margin-left: -45px; background: rgba(255, 210, 63, .55); transform: rotate(-3deg); }
+form { display: grid; gap: 12px; max-width: 340px; }
+label { display: grid; gap: 4px; font-weight: 700; font-size: 14px; color: var(--soft); }
+input { font: 700 18px/1.2 var(--body); color: var(--ink); background: var(--paper); border: 2px solid var(--ink); border-radius: 10px; padding: 10px 12px; text-transform: uppercase; }
+input:focus { outline: 3px solid var(--yellow); }
+.btn { font: 700 18px/1 var(--hand); color: #fff; background: var(--red); border: 2px solid var(--ink); border-radius: 12px; padding: 14px 20px; cursor: pointer; box-shadow: 3px 3px 0 var(--ink); transition: transform .1s, box-shadow .1s; justify-self: start; }
+.btn:active { transform: translate(3px, 3px); box-shadow: 0 0 0 var(--ink); }
+.btn.small { font-size: 15px; padding: 8px 12px; }
+.btn.blue { background: var(--blue); } .btn.green { background: var(--green); }
+.msg { color: var(--red); font-weight: 700; min-height: 1.4em; margin: 0; }
+.who { margin: 0; font-family: var(--hand); font-size: 20px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 18px; }
+.card {
+  text-align: left; font: inherit; color: var(--ink); cursor: pointer; border: 2px solid var(--ink); border-radius: 16px; padding: 16px;
+  background: var(--c); box-shadow: 4px 4px 0 var(--ink); transform: rotate(var(--r)); transition: transform .15s;
+  display: grid; gap: 6px; min-height: 170px; align-content: start;
+}
+.card:hover { transform: rotate(0) scale(1.02); }
+.card .ico { font-size: 40px; line-height: 1; }
+.card h3 { margin: 0; font: 700 24px/1.1 var(--hand); }
+.card p { margin: 0; font-size: 14px; }
+.card .king { font-weight: 700; font-size: 13px; background: rgba(255, 255, 255, .6); border-radius: 8px; padding: 4px 8px; justify-self: start; }
+.tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.tabs button { font: 700 15px/1 var(--body); border: 2px solid var(--ink); background: #fff; color: var(--ink); border-radius: 999px; padding: 8px 14px; cursor: pointer; }
+.tabs button[aria-selected="true"] { background: var(--ink); color: #fff; }
+.board ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.board li { display: grid; grid-template-columns: 3ch 1fr auto; gap: 10px; padding: 6px 10px; border-radius: 8px; font-weight: 700; }
+.board li:nth-child(odd) { background: #f4f1e8; }
+.board li:first-child span:first-child::after { content: " 👑"; }
+.board li.me { background: var(--yellow); }
+.board .mine { margin: 0 0 8px; color: var(--blue); font-weight: 700; }
+.foot { color: var(--soft); font-size: 14px; }
+.foot a, .link { color: var(--soft); }
+.link { background: none; border: 0; padding: 0; font: inherit; text-decoration: underline; cursor: pointer; }
+
+/* The game screen: covers the whole page while a game is played. */
+.screen { position: fixed; inset: 0; z-index: 10; background: var(--paper); display: grid; grid-template-rows: auto 1fr; }
+.screen[hidden] { display: none; }
+.bar { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-bottom: 2px solid var(--ink); background: #fff; }
+.bar b { font: 700 20px/1 var(--hand); }
+.bar span { margin-left: auto; font-weight: 700; }
+.stage { position: relative; overflow: hidden; display: grid; place-items: center; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.panel { display: grid; gap: 14px; justify-items: center; text-align: center; padding: 20px; max-width: 440px; }
+.panel h2 { font-size: 34px; margin: 0; }
+.panel .big { font: 700 56px/1 var(--hand); color: var(--blue); }
+.panel .row { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+
+/* Reaction Duel */
+.tapzone { position: absolute; inset: 0; display: grid; place-items: center; font: 700 34px/1.2 var(--hand); color: #fff; text-align: center; padding: 20px; cursor: pointer; }
+.tapzone.wait { background: var(--red); } .tapzone.go { background: var(--green); } .tapzone.idle { background: var(--blue); }
+.duel { position: absolute; inset: 0; display: grid; grid-template-rows: 1fr 1fr; }
+.duel .half { position: relative; display: grid; place-items: center; font: 700 30px/1.2 var(--hand); color: #fff; text-align: center; cursor: pointer; border: 0; }
+.duel .half.p1 { transform: rotate(180deg); border-bottom: 3px solid var(--ink); }
+.duel .half small { display: block; font-size: 18px; opacity: .85; }
+
+/* Typing Race */
+.typing { width: min(640px, 94vw); display: grid; gap: 16px; align-self: start; margin-top: 24px; }
+.words { font: 700 26px/1.6 var(--body); background: #fff; border: 2px solid var(--ink); border-radius: 14px; padding: 14px 16px; min-height: 120px; }
+.words span { padding: 0 3px; border-radius: 6px; }
+.words .now { background: var(--yellow); } .words .ok { color: var(--green); } .words .bad { color: var(--red); text-decoration: line-through; }
+.typing input { width: 100%; text-transform: none; font-size: 22px; }
+
+/* Darts */
+.stage canvas { display: block; width: 100%; height: 100%; }
+@media (max-width: 520px) {
+  body { padding-left: 46px; background: linear-gradient(90deg, transparent 30px, var(--margin) 30px, var(--margin) 32px, transparent 32px), repeating-linear-gradient(180deg, transparent 0 31px, var(--line) 31px 32px), var(--paper); }
+  h1 { font-size: 36px; } h1 span { font-size: 48px; }
+}
+@media (prefers-reduced-motion: reduce) { .card, .card:hover { transform: none; } }
