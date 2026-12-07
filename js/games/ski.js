@@ -81,6 +81,13 @@
   const GRAB_MIN = 0.3, GRAB_PTS = 120, GRAB_RATE = 180, GRAB_MAX = 2.5;
   // Park challenges: one in every section of the park, worth CHAL_PTS when you do it before the section ends.
   const CHAL_PTS = 2500;
+  /* A shifty: Z (or a quick tap of GRAB on a phone) in the air twists the skis sideways and back in SHIFTY_T seconds,
+     for SHIFTY_PTS. Touch down while still twisted (more than SHIFTY_OFF radians) and the landing is sketchy. */
+  const SHIFTY_T = 0.45, SHIFTY_PTS = 150, SHIFTY_TW = 1.25, SHIFTY_OFF = 0.6, TAP_T = 0.15;
+  // On the snow: hold W (or up) to tuck for TUCK more speed, S (or down) to brake down to BRAKE of it.
+  const TUCK = 1.08, BRAKE = 0.7;
+  // Camera views: V (or the camera button on a phone) goes to the next one. back and up are metres behind and above you.
+  const CAMS = [{ name: 'NORMAL', back: 10, up: 5, fov: 0 }, { name: 'CLOSE', back: 6.5, up: 3, fov: 4 }, { name: 'HIGH', back: 15, up: 9.5, fov: -6 }];
   const SPIN_PTS = [0, 100, 200, 350, 500, 700, 900];
   // Clean tricks give a speed boost on top of cruising speed, as a share of it, that fades over a few seconds.
   const BOOST_MAX = 0.6, BOOST_FADE = 0.6;
@@ -503,8 +510,8 @@
      (see chal() in the game), need how much of it. Spins count in half turns: spin4 is a 720. */
   const CHALLENGES = {
     rails: [['GRIND 4 RAILS OR BOXES', 'grind', 4], ['SLIDE RAILS FOR 5 SECONDS', 'grindT', 5], ['SPIN ONTO A RAIL', 'spinOn', 1], ['LAND 3 GRABS', 'grab', 3]],
-    jumps: [['LAND 3 GRABS', 'grab', 3], ['LAND A 720', 'spin4', 1], ['LAND A FLIP WITH A GRAB', 'flipgrab', 1], ['2 PERFECT POPS', 'perfect', 2]],
-    gap: [['CLEAR THE GAP WITH A GRAB', 'gapgrab', 1], ['CLEAR THE GAP WITH A 360', 'gapspin', 1]],
+    jumps: [['LAND 3 GRABS', 'grab', 3], ['LAND A 720', 'spin4', 1], ['LAND A FLIP WITH A GRAB', 'flipgrab', 1], ['2 PERFECT POPS', 'perfect', 2], ['LAND 2 SHIFTIES', 'shifty', 2]],
+    gap: [['CLEAR THE GAP WITH A GRAB', 'gapgrab', 1], ['CLEAR THE GAP WITH A 360', 'gapspin', 1], ['CLEAR THE GAP WITH A SHIFTY', 'gapshifty', 1]],
     pipe: [['6 CLEAN HITS IN THE PIPE', 'pipehit', 6], ['LAND A 540 IN THE PIPE', 'pipe540', 1], ['LAND 4 GRABS IN THE PIPE', 'grab', 4]],
     street: [['SLIDE A HANDRAIL', 'hand', 1], ['CLEAR A STAIR GAP', 'stairs', 1], ['GRIND 3 RAILS OR LEDGES', 'grind', 3]],
     walls: [['RIDE 3 WALLS', 'wall', 3], ['LAND A BACKFLIP', 'backflip', 1], ['LAND A 540', 'spin3', 1]],
@@ -519,21 +526,23 @@
   const GRAB_CYCLE = [8, 1, 2, 3, 0, 4, 9, 5, 11, 7, 6, 10];
   // Pose the skier. c is how low the tuck is (0 to 1), forward is -z. g is a grab ({ pose, side, k } with k from 0 to 1
   // as the hand gets there) or null. look turns the head (radians), to see downhill when riding backwards.
-  function poseSkier(sk, c, armsUp, g, look = 0) {
+  // tw twists the skis and legs round under the hips (a shifty).
+  function poseSkier(sk, c, armsUp, g, look = 0, tw = 0) {
     const V = (x, y, z) => ({ x, y, z }), F = sk.fit, gk = g ? g.k : 0, P = g ? g.pose : null;
     c = Math.min(1, c + (P && P.tuck ? 0.15 * gk : 0));
     const hip = V(0, 0.92 - 0.3 * c, 0.08 + 0.12 * c), bend = 0.3 + 0.75 * c;
     const cross = P && P.cross ? 0.38 * gk * (g.side || 1) : 0, lift = 0.12 * gk; // Skis pulled up a little to the hands.
     for (let i = 0; i < 2; i++) {
       const s = i ? 1 : -1, x = s * 0.13, r = s * cross, sn = Math.sin(r), cs = Math.cos(r);
-      const along = (oz, y, part, pitch) => { part.position.set(x + oz * sn, y + lift, -0.15 + oz * cs); part.rotation.set(pitch, r, 0, 'YXZ'); };
+      const tc = Math.cos(tw), ts = Math.sin(tw), rx = (px, pz) => px * tc + pz * ts, rz = (px, pz) => -px * ts + pz * tc; // Turned by tw.
+      const along = (oz, y, part, pitch) => { const px = x + oz * sn, pz = -0.15 + oz * cs; part.position.set(rx(px, pz), y + lift, rz(px, pz)); part.rotation.set(pitch, r + tw, 0, 'YXZ'); };
       along(0, 0.02, sk.skis[i], 0); along(0, 0.0, sk.soles[i], 0);
       along(-0.92, 0.06, sk.tips[i], 0.45); // Turned-up tips, and twin-tip tails.
       along(0.95, 0.05, sk.tails[i], -0.4);
-      sk.bindings[i].position.set(x, 0.05 + lift, 0); sk.bindings[i].rotation.y = r;
-      sk.boots[i].position.set(x, 0.15 + lift, 0); sk.boots[i].rotation.y = r;
-      const knee = V(x * 1.05, 0.5 - 0.14 * c + lift, -0.2 - 0.12 * c);
-      placeLimb(sk.shins[i], V(x, 0.2 + lift, 0), knee, 0.095 * F.leg);
+      sk.bindings[i].position.set(rx(x, 0), 0.05 + lift, rz(x, 0)); sk.bindings[i].rotation.y = r + tw;
+      sk.boots[i].position.set(rx(x, 0), 0.15 + lift, rz(x, 0)); sk.boots[i].rotation.y = r + tw;
+      const kx = x * 1.05, kz = -0.2 - 0.12 * c, knee = V(rx(kx, kz), 0.5 - 0.14 * c + lift, rz(kx, kz));
+      placeLimb(sk.shins[i], V(rx(x, 0), 0.2 + lift, rz(x, 0)), knee, 0.095 * F.leg);
       placeLimb(sk.thighs[i], knee, V(s * 0.1, hip.y, hip.z), 0.115 * F.leg);
       sk.knees[i].position.set(knee.x, knee.y, knee.z - 0.05); sk.knees[i].scale.set(0.085, 0.07, 0.06); sk.knees[i].visible = F.leg <= 1; // Knee pads, not on baggy pants.
     }
@@ -1474,7 +1483,7 @@
     quietScore: true, // The score goes up every metre, so coins and jumps get their own sounds instead.
     intro: PARK_ONLY ? 'Pick your outfit, start with a ski jump, then ski down an endless 3D terrain park. Grind rails, slide handrails down the street stairs, fly out of the halfpipe, ski over the village rooftops and hit the mega jump. Grab, spin and flip, land clean, and beat the park challenge in every section. Stay off the fence.'
       : 'Ski down an endless 3D valley. Dodge the trees, rocks and reindeer, grab coins, fly off kickers, and survive slaloms, frozen lakes, snowstorms and avalanches.',
-    hint: '<kbd>←</kbd> <kbd>→</kbd> or <kbd>A</kbd> <kbd>D</kbd> to steer. Hold <kbd>Space</kbd> and let go to jump: the longer you hold, the higher you pop, and letting go right at a kicker\'s lip is a perfect pop. In the air, hold <kbd>←</kbd> <kbd>→</kbd> to spin, <kbd>W</kbd> to front flip, <kbd>S</kbd> to back flip, and hold <kbd>1</kbd> to <kbd>9</kbd> (or <kbd>E</kbd>) to grab. <kbd>S</kbd> on a rail spins you round. On a phone, hold a side to steer, swipe up and keep your finger down to charge a jump (lift it to pop), swipe up or down in the air to flip, and hold the GRAB button to grab. <kbd>P</kbd> to pause. At the start, <kbd>O</kbd> opens the outfit locker',
+    hint: '<kbd>←</kbd> <kbd>→</kbd> to steer and spin. Hold <kbd>Space</kbd>, let go to jump. In the air: <kbd>W</kbd> <kbd>S</kbd> to flip, hold <kbd>1</kbd>-<kbd>9</kbd> or <kbd>E</kbd> to grab, <kbd>Z</kbd> for a shifty. On the snow: <kbd>W</kbd> tuck, <kbd>S</kbd> brake. <kbd>V</kbd> camera, <kbd>P</kbd> pause. Phone: hold a side to steer, swipe up and lift to jump, swipe in the air to flip, hold GRAB to grab, tap it for a shifty',
 
     reset() {
       locked = true; // Keep the screen shape until the game is closed.
@@ -1500,6 +1509,9 @@
       this.charging = false; this.charge = 0; this.jumpQc = 0; this.lipK = false; this.perfect = false;
       this.grabBy = null; this.grabWant = -1; this.grabOn = -1; this.grabHeldT = 0; this.grabs = []; this.grabCycle = 0; this.grabbed = 0; this.airs = 0;
       this.secs = []; this.sec = null; this.chalDone = 0; this.chalN = 0; this.grindSpun = false;
+      this.shiftyT = -1; this.shiftyDir = 1; this.shifties = 0; this.tw = 0; this.btnT = -1; this.pitchLock = false; this.shiftyUsed = false;
+      this.tucking = false; this.braking = false; this.brakeTouch = false; this.camMsg = 0;
+      this.camK = clamp((Arcade.store && Arcade.store.get('ski-cam')) | 0, 0, CAMS.length - 1);
       this.wallR = null; this.line = 0; this.lineT = 0; this.bestLine = 0; this.parkStart = 0;
       this.zoneK = -1; this.gateHit = 0; this.gateStreak = 0; this.gateN = 0; this.gateI = 0; this.ava = null;
       this.storm = 0; this.wind = 0; this.windX = 0; this.fallT = 0; this.ice = 0;
@@ -1512,15 +1524,17 @@
     stop() { locked = false; },
 
     key(e, down) {
+      if (e.code === 'KeyV' && down && !e.repeat) { this.nextCam(); return; }
       if (!this.go) { if (down) this.gateKey(e); return; } // At the top of the ski jump, keys work the start gate and the locker.
       if (e.code === 'ArrowLeft' || e.code === 'KeyA') this.left = down;
       if (e.code === 'ArrowRight' || e.code === 'KeyD') this.right = down;
-      if (e.code === 'ArrowUp' || e.code === 'KeyW') this.up = down;
-      if (e.code === 'ArrowDown' || e.code === 'KeyS') { this.down = down; if (down && !e.repeat) this.switchUp(); }
+      if (e.code === 'ArrowUp' || e.code === 'KeyW') { this.up = down; if (!down) this.pitchLock = false; }
+      if (e.code === 'ArrowDown' || e.code === 'KeyS') { this.down = down; if (!down) this.pitchLock = false; if (down && !e.repeat) this.switchUp(); }
+      if (e.code === 'KeyZ' && down && !e.repeat) this.shifty();
       if (e.code === 'Space') { if (down && !e.repeat) this.pressJump(); else if (!down) this.releaseJump(); }
       if (GRAB_KEYS[e.code] !== undefined && !(down && e.repeat)) this.grabInput(e.code, down, GRAB_KEYS[e.code]);
     },
-    press(down) { this.touch = down && this.go; if (!down) { this.flipTouch = 0; this.releaseJump(); } },
+    press(down) { this.touch = down && this.go; if (!down) { this.flipTouch = 0; this.brakeTouch = false; this.releaseJump(); } },
     // On a phone: swipe up and keep your finger down to charge a jump, lift it to pop. In the air, swipe up (front flip)
     // or down (back flip) and keep the finger down to keep flipping.
     swipe(dx, dy) {
@@ -1528,7 +1542,7 @@
       if (Math.abs(dy) < Math.abs(dx)) return;
       if (this.air && !this.grind) this.flipTouch = dy < 0 ? 1 : -1;
       else if (dy < 0) { if (!this.charging) this.pressJump(); }
-      else this.switchUp();
+      else { this.switchUp(); if (!this.grind) this.brakeTouch = true; } // Swipe down and hold on the snow: brake.
     },
     point(p) { this.tx = p.x; this.tapP = p; },
     tap() { if (!this.go && this.tapP) this.gateTap(this.tapP); },
@@ -2098,7 +2112,7 @@
         return;
       }
       let dir = (this.right ? 1 : 0) - (this.left ? 1 : 0);
-      if (this.touch) dir = clamp((this.tx - W / 2) / 70, -1, 1);
+      if (this.touch) dir = this.air || Math.abs(this.tx - W / 2) >= 30 ? clamp((this.tx - W / 2) / 70, -1, 1) : 0; // The middle of the screen tucks on the snow.
       const u = this.x - center(this.d), wall = Math.max(0, Math.abs(u) - FLOOR), maxSide = 5 + 0.3 * this.v;
       const bend = (center(this.d + 1) - center(this.d - 1)) / 2;
       if (inPark(this.d) && !this.wasPark) { this.pop('TERRAIN PARK', 'RAILS, BOXES AND JUMPS', '#7fe3ff'); this.parkStart = this.bonus; this.bestLine = 0; }
@@ -2117,7 +2131,20 @@
       this.jumpCd = Math.max(0, this.jumpCd - dt); this.jumpQ = Math.max(0, this.jumpQ - dt);
       this.boost *= Math.exp(-BOOST_FADE * dt); this.boostT = Math.max(0, this.boostT - dt);
       this.swapT = Math.max(0, this.swapT - dt);
-      const pitch = (this.up ? 1 : 0) - (this.down ? 1 : 0) || this.flipTouch;
+      const pitch = (this.pitchLock ? 0 : (this.up ? 1 : 0) - (this.down ? 1 : 0)) || this.flipTouch;
+      // A shifty twists the skis out and back.
+      if (this.shiftyT >= 0) {
+        this.shiftyT += dt;
+        if (this.shiftyT >= SHIFTY_T) { this.shiftyT = -1; this.tw = 0; if (this.air) this.shifties++; }
+        else this.tw = Math.sin(Math.PI * this.shiftyT / SHIFTY_T) * SHIFTY_TW * this.shiftyDir;
+      }
+      // The GRAB button on a phone: a quick tap is a shifty, holding it grabs.
+      if (this.btnT >= 0) { this.btnT += dt; if (this.btnT >= TAP_T && !this.grabBy) this.grabInput('touch', true, -1); }
+      // On the snow: tuck for speed, or brake. On a phone, a finger near the middle of the screen tucks.
+      const mid = this.touch && Math.abs(this.tx - W / 2) < 30;
+      this.tucking = !this.air && !this.grind && !this.charging && (this.up || mid);
+      this.braking = !this.air && !this.grind && (this.down || this.brakeTouch) && !this.tucking;
+      this.camMsg = Math.max(0, this.camMsg - dt);
       // A jump charges up while you hold it on the snow.
       if (this.charging && !this.air && !this.grind) this.charge = Math.min(1, this.charge + dt / CHARGE_T);
       // A grab only happens in the air. Change keys mid-air and the first grab ends and the new one starts.
@@ -2166,7 +2193,7 @@
           this.v += (JUMP_V - this.v) * Math.min(1, dt * 0.9); this.vx = 0;
         } else if (!this.air) {
           // On ice you go a bit faster, and turning hardly bites, so you slide on sideways.
-          const want = Math.min(VMAX, cruise(this.d) * (wall > 0 ? 0.75 : 1) * (1 + 0.12 * this.ice) + this.boost);
+          const want = Math.min(VMAX, cruise(this.d) * (wall > 0 ? 0.75 : 1) * (1 + 0.12 * this.ice) * (this.tucking ? TUCK : this.braking ? BRAKE : 1) + this.boost);
           this.v += (want - this.v) * Math.min(1, dt * (want > this.v ? 0.5 : 1.2));
           if (pipe) {
             // In the halfpipe: on a wall you are carried up it (or back down it); on the flat bottom you keep
@@ -2273,8 +2300,8 @@
       if (this.critters(dt)) return;
       this.gates();
 
-      // Snow spray when carving hard or ploughing up the side.
-      const carve = Math.abs(this.vx) / maxSide;
+      // Snow spray when carving hard or ploughing up the side, and a wall of it when you brake.
+      const carve = Math.abs(this.vx) / maxSide + (this.braking ? 0.9 : 0);
       if (!this.air && !this.grind && Math.random() < dt * (carve * 90 + wall * 6 + 6) * (1 - 0.8 * this.ice)) {
         const s = -Math.sign(this.vx || 1);
         this.parts.push({ x: this.x + rand(-0.2, 0.2), y: this.y + 0.05, d: this.d - 0.5, vx: s * rand(1, 5) * (0.5 + carve), vy: rand(1, 4) * (0.5 + carve), vd: this.v * rand(0.5, 0.85), life: rand(0.4, 0.9), max: 0.9, sz: rand(0.25, 0.45) * (0.7 + carve), grow: 1.6 });
@@ -2381,6 +2408,8 @@
     takeoff(ollie) {
       this.air = true; this.airT = 0; this.ollie = ollie; this.airSw = this.sw; this.airs++;
       this.lipK = false; this.perfect = false; this.grabs = []; this.grabOn = -1; this.grabHeldT = 0;
+      this.shiftyT = -1; this.shifties = 0; this.tw = 0;
+      this.pitchLock = this.up || this.down; // Holding W to tuck (or S to brake) into a jump doesn't flip you: press it again in the air.
       if (this.sj && !this.sj.done && this.d > JUMP_LIP - 10 && this.d < JUMP_LIP + 3) this.jumpFlight = true; // Off the ski jump.
       // Off a roof? Then the landing can be a roof gap or a roof drop. Off the village kicker counts as off the snow.
       const k = this.kickerAt(this.x, this.d);
@@ -2435,12 +2464,26 @@
       if (this.grabOn >= 0 && this.grabHeldT >= GRAB_MIN) this.grabs.push({ name: GRAB_POSES[this.grabOn].name, t: this.grabHeldT });
       this.grabOn = -1; this.grabHeldT = 0;
     },
+    // Z in the air (or a quick tap of GRAB on a phone): a shifty, the skis twist sideways and back. One at a time.
+    shifty() {
+      if (!this.air || this.grind || this.crash || this.shiftyT >= 0 || this.jumpFlight) return;
+      this.shiftyT = 0; this.shiftyDir = -this.shiftyDir; this.shiftyUsed = true;
+      snd.hiss(0.2, 0.04, 'bandpass', 1400, 600);
+    },
+    // The next camera view. Saved, so it stays for the next run.
+    nextCam() {
+      this.camK = (this.camK + 1) % CAMS.length; this.camMsg = 1.2;
+      if (Arcade.store) Arcade.store.set('ski-cam', this.camK);
+      snd.note(740, 0.06, 'square', 0.025);
+    },
+    shiftyName(n) { return n ? (n > 1 ? n + 'X SHIFTY' : 'SHIFTY') : ''; },
     // Points for the grabs of one jump, and their names.
     grabPts(list) { return list.reduce((a, g) => a + GRAB_PTS + Math.round(GRAB_RATE * Math.min(g.t, GRAB_MAX)), 0); },
     grabName(list) { return list.map((g) => g.name).join(' + '); },
     // The GRAB button: only on a touch screen, once you are skiing.
     showGrabBtn() { return (coarse || touchSeen) && this.go && !this.crash; },
     grabBtn() { return W > H ? { x: W - 56, y: H - 62, r: 34 } : { x: W - 60, y: H - 78, r: 38 }; },
+    camBtn() { return { x: W - 26, y: W > H ? 84 : 92, r: 15 }; },
     // Park challenges: a section's challenge starts as you pass its sign and ends where the section ends.
     secUpdate() {
       if (this.sec && this.d >= this.sec.b) {
@@ -2479,9 +2522,11 @@
       this.grindSide = SIDEWAYS.includes(base);
       // A grab on the way onto the rail counts too.
       this.endGrab(); const grabs = this.grabs; this.grabs = []; this.perfect = false;
+      const shifties = this.shifties; this.shifties = 0; this.shiftyT = -1; this.tw = 0;
       this.grindSpun = n !== 0;
-      this.grindName = [this.sw ? 'SWITCH' : '', flipName(nf), n ? Math.abs(n) * 180 : '', this.grabName(grabs), base].filter(Boolean).join(' ');
-      this.grindBonus = Math.round(spinPts(Math.abs(n)) * 0.75) + 300 * Math.abs(nf) + Math.round(this.grabPts(grabs) * 0.75) + (this.airT > 0.55 ? Math.round(this.airT * 100) : 0);
+      this.grindName = [this.sw ? 'SWITCH' : '', flipName(nf), n ? Math.abs(n) * 180 : '', this.shiftyName(shifties), this.grabName(grabs), base].filter(Boolean).join(' ');
+      this.grindBonus = Math.round(spinPts(Math.abs(n)) * 0.75) + 300 * Math.abs(nf) + Math.round((this.grabPts(grabs) + SHIFTY_PTS * shifties) * 0.75) + (this.airT > 0.55 ? Math.round(this.airT * 100) : 0);
+      if (shifties) this.chal('shifty', shifties);
       if (grabs.length) this.chal('grab', grabs.length);
       this.spin = this.flip = 0; this.airT = 0; this.fromRail = false; this.flipTouch = 0; snd.clank();
     },
@@ -2546,12 +2591,13 @@
       const flips = this.flip / (Math.PI * 2), nf = Math.round(flips), offF = Math.abs(flips - nf);
       const wasSw = this.airSw, out = this.fromRail && n !== 0, perfect = this.perfect;
       this.endGrab(); const grabs = this.grabs; this.grabs = []; this.perfect = false; this.lipK = false;
+      const twisted = Math.abs(this.tw) > SHIFTY_OFF, shifties = this.shifties; this.shiftyT = -1; this.tw = 0; this.shifties = 0;
       this.spin = this.flip = 0; this.airT = 0; this.fromRail = false; this.ollie = false; this.flipTouch = 0; this.jumpCd = 0.08;
       const pa = this.pipeAir, sf = this.stairFrom; this.pipeAir = null; this.stairFrom = null;
       if (offF > 0.22) return this.hit('the snow head first');
       if (Math.abs(n) % 2) this.sw = !this.sw;
       // Back into the halfpipe: down the wall and across to the other one.
-      const clean = !((Math.abs(halves) > 0.3 && off > 0.28) || offF > 0.1);
+      const clean = !((Math.abs(halves) > 0.3 && off > 0.28) || offF > 0.1 || twisted); // Still twisted from a shifty: sketchy.
       if (pa) { this.vx = -pa.side * PIPE_V * 1.1; if (clean) { pa.f.whole.hits++; this.chal('pipehit'); } }
       // Off the street platform and over every step.
       if (sf && this.d > sf.d + sf.len * 0.94 && t > 0.3) { const pts = (200 + 25 * sf.steps) * this.mult; this.bonus += pts; this.pop(sf.steps + ' STAIR GAP', '+' + pts, '#7fe3ff'); this.lineHit(); this.chal('stairs'); }
@@ -2565,14 +2611,14 @@
       }
       if (!clean) { this.endLine(); this.v *= 0.85; this.boost = 0; this.mult = 1; this.multT = 0; this.pop('SKETCHY LANDING', 'SPEED LOST', '#ff6b9a'); snd.sketchy(); }
       else {
-        if (grabs.length || n !== 0 || nf !== 0) {
+        if (grabs.length || shifties || n !== 0 || nf !== 0) {
           // A trick: spins, flips and grabs. Tricks in a row raise the multiplier. Taking off backwards is worth half as much again,
           // and a perfect pop off the lip adds a little.
           const trick = n !== 0 || nf !== 0;
-          let pts = Math.round(t * 100) + spinPts(Math.abs(n)) + 300 * Math.abs(nf) + this.grabPts(grabs) + (out ? 100 : 0) + (perfect ? PERFECT_PTS : 0);
+          let pts = Math.round(t * 100) + spinPts(Math.abs(n)) + 300 * Math.abs(nf) + this.grabPts(grabs) + SHIFTY_PTS * shifties + (out ? 100 : 0) + (perfect ? PERFECT_PTS : 0);
           if (wasSw) pts *= 1.5;
           pts = Math.round(pts) * this.mult;
-          const name = [wasSw ? 'SWITCH' : '', flipName(nf), n ? Math.abs(n) * 180 : '', this.grabName(grabs), out ? 'OUT' : ''].filter(Boolean).join(' ');
+          const name = [wasSw ? 'SWITCH' : '', flipName(nf), n ? Math.abs(n) * 180 : '', this.shiftyName(shifties), this.grabName(grabs), out ? 'OUT' : ''].filter(Boolean).join(' ');
           this.bonus += pts; this.pop(name, '+' + pts + (this.mult > 1 ? '  (x' + this.mult + ')' : ''), '#ffd75e');
           this.speedUp(trick ? Math.min(0.1 * Math.abs(n) + 0.2 * Math.abs(nf) + 0.03 * grabs.length, 0.4) : 0.08);
           snd.trick(); this.mult = Math.min(this.mult + 1, 5); this.multT = 7;
@@ -2587,6 +2633,8 @@
           if (pa && Math.abs(n) >= 3) this.chal('pipe540');
           if (gap && grabs.length) this.chal('gapgrab');
           if (gap && Math.abs(n) >= 2) this.chal('gapspin');
+          if (shifties) this.chal('shifty', shifties);
+          if (gap && shifties) this.chal('gapshifty');
         }
         else if (perfect) this.bonus += PERFECT_PTS * this.mult; // A perfect pop with no trick still counts a little.
         if (perfect) this.chal('perfect');
@@ -2620,12 +2668,14 @@
 
       // Camera: behind and above, swinging round with your direction.
       const head = Math.atan2(this.vx, this.v) * 0.6, k = Math.min(1, dt * 4);
-      const tx = this.x - Math.sin(head) * 10, td = this.d - Math.cos(head) * 10, ty = Math.max(this.y, this.ground(tx, td)) + 5; // ground: stay above the roofs behind you too.
+      const CV = CAMS[this.camK || 0];
+      const tx = this.x - Math.sin(head) * CV.back, td = this.d - Math.cos(head) * CV.back, ty = Math.max(this.y, this.ground(tx, td)) + CV.up; // ground: stay above the roofs behind you too.
       if (!this.cam) this.cam = { x: tx, y: ty, d: td, h: head };
       const c = this.cam;
       c.x += (tx - c.x) * k; c.d = td; c.y += (ty - c.y) * Math.min(1, dt * 6); c.h += (head - c.h) * k;
       this.lean += (clamp(this.vx / (5 + 0.3 * this.v), -1, 1) - this.lean) * Math.min(1, dt * 8);
-      const tuck = !this.go ? (this.locker ? 0.04 : 0.4) : this.air ? 0.85 : Math.min(1, 0.25 + 0.55 * clamp((this.v - 14) / 24, 0, 1) + (this.charging ? 0.6 * this.charge : 0));
+      const tuck = !this.go ? (this.locker ? 0.04 : 0.4) : this.air ? 0.85 : this.tucking ? 1 : this.braking ? 0.15
+        : Math.min(1, 0.25 + 0.55 * clamp((this.v - 14) / 24, 0, 1) + (this.charging ? 0.6 * this.charge : 0));
       this.crouch += (tuck - this.crouch) * Math.min(1, dt * 4);
       // Holding a grab, the hand goes to it; let go and it comes back.
       const grabbing = this.grabOn >= 0 && this.air && !this.grind && !this.crash;
@@ -2827,7 +2877,7 @@
       sk.root.rotation.set(0, -heading, 0);
       sk.root.position.y += Math.sin(swap * Math.PI) * 0.35;
       sk.flip.rotation.set(-this.flip, 0, this.pipeTilt); // On a halfpipe wall you stand square to it.
-      sk.turn.rotation.set(0, -this.spin - (this.sw ? Math.PI : 0) + swap * Math.PI - (this.grind && this.grindSide ? Math.PI / 2 : 0), 0);
+      sk.turn.rotation.set(0, -this.spin - (this.sw ? Math.PI : 0) + swap * Math.PI - (this.grind && this.grindSide ? Math.PI / 2 : 0) + this.tw * 0.3, 0);
       sk.lean.rotation.set(0, 0, -this.lean * 0.45);
       if (this.wallR) sk.lean.rotation.z = Math.sign(this.wallR.f.u) * 1.1 * Math.sin(Math.PI * Math.min(this.wallR.t / 0.85, 1));
       if (this.crash) {
@@ -2836,7 +2886,7 @@
         sk.root.position.y += Math.sin(t * Math.PI) * 0.8;
       }
       const big = this.air && this.airT > 0.3;
-      poseSkier(sk, this.crouch, big && !!this.flip, this.gk > 0.01 ? { pose: GRAB_POSES[this.grabI], side: this.grabSide, k: this.gk } : null, this.look);
+      poseSkier(sk, this.crouch, big && !!this.flip, this.gk > 0.01 ? { pose: GRAB_POSES[this.grabI], side: this.grabSide, k: this.gk } : null, this.look, this.tw);
       const gy = this.ground(this.x, this.d);
       s.blob.position.set(this.x, gy + 0.04, -this.d);
       s.blob.material.opacity = this.y - gy > 0.4 ? (0.3 / (1 + (this.y - gy) * 0.4)) * (1 - night * 0.4) : 0; // Helps judge a landing.
@@ -2898,7 +2948,7 @@
       const lookG = this.ground(lookX, lookD) + 2;
       cam.lookAt(lookX, clamp(lookG, this.y - 16, this.y - (W > H ? 5.7 : 3.9)), -lookD);
       cam.rotateZ(-this.lean * 0.05);
-      cam.aspect = W / H; cam.fov = (W > H ? 50 : 64) + clamp(this.v - 14, 0, 30) * 0.3;
+      cam.aspect = W / H; cam.fov = (W > H ? 50 : 64) + CAMS[this.camK || 0].fov + clamp(this.v - 14, 0, 30) * 0.3;
       if (this.locker) {
         // In the locker the camera swings round in front of you, and the picture slides over to make room for the list.
         const a = Math.sin(this.locker.t * 0.45) * 0.7, r = W > H ? 3.8 : 5.6;
@@ -3092,7 +3142,17 @@
         ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, 7);
         ctx.fillStyle = on ? 'rgba(255,215,94,0.85)' : 'rgba(14,18,36,0.5)'; ctx.fill();
         ctx.lineWidth = 3; ctx.strokeStyle = on ? '#ffffff' : live ? '#ffd75e' : 'rgba(255,255,255,0.6)'; ctx.stroke();
-        ctx.textBaseline = 'middle'; text('GRAB', b.x, b.y, 8, on ? '#1b2140' : '#ffffff', 'center'); ctx.textBaseline = 'top';
+        ctx.textBaseline = 'middle'; text('GRAB', b.x, b.y - 4, 8, on ? '#1b2140' : '#ffffff', 'center'); text('TAP: SHIFTY', b.x, b.y + 9, 5, on ? '#1b2140' : '#c9d2ea', 'center'); ctx.textBaseline = 'top';
+        // The camera button: a little camera.
+        const cb = this.camBtn();
+        ctx.globalAlpha = 0.75; ctx.beginPath(); ctx.arc(cb.x, cb.y, cb.r, 0, 7); ctx.fillStyle = 'rgba(14,18,36,0.5)'; ctx.fill();
+        ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.stroke();
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(cb.x - 8, cb.y - 4, 12, 9); ctx.beginPath(); ctx.moveTo(cb.x + 4, cb.y); ctx.lineTo(cb.x + 9, cb.y - 4); ctx.lineTo(cb.x + 9, cb.y + 5); ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+      if (this.camMsg > 0 && !this.crash) {
+        ctx.globalAlpha = clamp(this.camMsg * 2, 0, 1);
+        text('CAMERA: ' + CAMS[this.camK].name, W / 2, H * 0.24, 9, '#ffffff', 'center');
         ctx.globalAlpha = 1;
       }
       const top = !this.crash && this.v >= VMAX - 0.05;
@@ -3115,7 +3175,7 @@
       if (this.air && this.airT > 0.35 && !this.crash) {
         // While you are up: air time, how far round you have spun or flipped so far, and your grab.
         const sp = Math.round(Math.abs(this.spin) / Math.PI) * 180, fl = Math.round(Math.abs(this.flip) / (Math.PI * 2));
-        const live = [fl ? flipName(Math.sign(this.flip) * fl) : '', sp ? sp : '', this.grabName(this.grabs),
+        const live = [fl ? flipName(Math.sign(this.flip) * fl) : '', sp ? sp : '', this.shiftyName(this.shifties), this.grabName(this.grabs),
           this.grabOn >= 0 ? GRAB_POSES[this.grabOn].name + ' ' + this.grabHeldT.toFixed(1) + 's' : ''].filter(Boolean).join(' ');
         text('AIR ' + this.airT.toFixed(1) + 's', W / 2, H - 100, 10, '#ffffff', 'center');
         if (live) text(live, W / 2, this.jumpFlight ? H - 146 : H - 116, 9, '#ffd75e', 'center');
@@ -3147,6 +3207,8 @@
       } else if (this.air && !this.grind && !this.crash && this.airT > 0.25 && !this.grabbed && this.airs <= 6 && !this.jumpFlight) {
         // Until you have grabbed once: how to grab.
         text(this.showGrabBtn() ? 'HOLD GRAB TO GRAB!' : 'HOLD 1-9 OR E TO GRAB!', W / 2, H * 0.36, 9, '#ffd75e', 'center');
+      } else if (this.air && !this.grind && !this.crash && this.airT > 0.25 && this.grabbed && !this.shiftyUsed && this.airs <= 12 && !this.jumpFlight) {
+        text(this.showGrabBtn() ? 'TAP GRAB FOR A SHIFTY!' : 'Z FOR A SHIFTY!', W / 2, H * 0.36, 9, '#ffd75e', 'center');
       }
       ctx.textBaseline = 'alphabetic';
     },
@@ -3162,15 +3224,27 @@
       const r = cv.getBoundingClientRect(), b = ski.grabBtn();
       return Math.hypot((e.clientX - r.left) / r.width * W - b.x, (e.clientY - r.top) / r.height * H - b.y) < b.r + 12;
     };
+    const onCam = (e) => {
+      const r = cv.getBoundingClientRect(), b = ski.camBtn();
+      return Math.hypot((e.clientX - r.left) / r.width * W - b.x, (e.clientY - r.top) / r.height * H - b.y) < b.r + 10;
+    };
     let finger = null;
     window.addEventListener('pointerdown', (e) => {
       if (e.pointerType === 'touch') touchSeen = true;
-      if (e.target !== cv || !mine() || !ski.showGrabBtn() || !onBtn(e)) return;
+      if (e.target !== cv || !mine() || !(coarse || touchSeen)) return;
+      if (ski.go && onCam(e)) { e.stopPropagation(); e.preventDefault(); ski.nextCam(); return; }
+      if (!ski.showGrabBtn() || !onBtn(e)) return;
       e.stopPropagation(); e.preventDefault();
-      finger = e.pointerId; ski.grabInput('touch', true, -1);
+      // A quick tap is a shifty; held a moment longer, it grabs (see btnT in update).
+      finger = e.pointerId; ski.btnT = 0;
     }, true);
     window.addEventListener('pointermove', (e) => { if (e.pointerId === finger) e.stopPropagation(); }, true);
-    const up = (e) => { if (e.pointerId !== finger) return; finger = null; ski.grabInput('touch', false); e.stopPropagation(); };
+    const up = (e) => {
+      if (e.pointerId !== finger) return;
+      finger = null; e.stopPropagation();
+      if (ski.btnT >= 0 && ski.btnT < TAP_T) ski.shifty();
+      ski.btnT = -1; ski.grabInput('touch', false);
+    };
     window.addEventListener('pointerup', up, true); window.addEventListener('pointercancel', up, true);
   }
 
