@@ -10,9 +10,9 @@
    - a ball that clips the top of the net slows down and pops up; a lower one hits the net and drops.
    You only move your bat left and right (mouse, finger or arrow keys): it goes forward and back by itself and swings by itself
    when the ball reaches it. Where the ball hits the bat aims the shot: off the left side it goes left, off the right side right.
-   Tap, click or press Space just before the ball reaches you for a power shot: faster, but riskier. Spin coming at you still
-   throws your return off: topspin flies long, backspin drops into the net.
-   To serve: tap to throw the ball up, tap again to hit it as it comes down, when it passes 100 on the accuracy bar.
+   Every shot is a normal shot (no power shots). Spin coming at you still throws your return off: topspin flies long,
+   backspin drops into the net.
+   To serve: tap, click or press Space. The ball goes up and your bat hits it by itself on the way down.
    Points for the leaderboard: 1 for every point you win, 10 for every game you win, 40 more for winning the match,
    all times 1 on Chill, 2 on Moderate and 3 on Professional. */
 (() => {
@@ -25,15 +25,14 @@
   const W = 400, H = 640;
   const lerp = (a, b, k) => a + (b - a) * k;
   const smooth01 = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
-  const accColor = (a) => a >= 100 ? '#7dff6b' : a >= 90 ? '#b8e65c' : a >= 60 ? '#ffd56b' : a >= 30 ? '#ffb347' : '#ff5a5a';
   const gauss = () => (Math.random() + Math.random() + Math.random() + Math.random() - 2) * 1.73; // About a normal spread, size 1.
   const other = (s) => (s === 'p' ? 'c' : 'p');
 
   /* ---------- The table and the ball ---------- */
   // A real table: 2.74 m by 1.525 m, 76 cm high, net 15.25 cm. The long side runs along z: you are at +z, the computer at -z.
   const TY = 0.76, TL = 1.37, TW = 0.7625, NET_H = 0.1525, NET_OUT = 0.1525, R = 0.02;
-  // Your serve: the ball is thrown about 1 m above the table. Hit it halfway down (a band ACC_BAND either side) for accuracy 100.
-  const TOSS_VY = 4.5, ACC_BAND = 0.04;
+  // Your serve: the ball is thrown about 1 m above the table and your bat hits it by itself halfway down.
+  const TOSS_VY = 4.5;
   const GRAV = 9.81;
   const KD = 0.12; // Air drag: 0.5 x air density x drag coefficient x area / mass. A ping pong ball falls no faster than 9 m/s.
   const KM = 0.0032; // Magnus force from spin.
@@ -188,7 +187,7 @@
   /* ---------- The game ---------- */
   const game = {
     W, H, color: 'var(--cyan)', title: 'Ping Pong', label: 'Points', quietScore: true,
-    hint: 'Pick Chill, Moderate or Professional. Move the mouse or your finger left and right to get in line with the ball: your bat swings by itself. Off the side of the bat, the ball goes that way. Tap or click just before the ball reaches you for a power shot. To serve, tap to throw the ball up and tap again when it passes 100 on the accuracy bar. Or <kbd>←</kbd><kbd>→</kbd> to move and <kbd>Space</kbd> to tap. First to 11, best of 3 games. <kbd>P</kbd> to pause',
+    hint: 'Pick Chill, Moderate or Professional. Move the mouse or your finger left and right to get in line with the ball: your bat swings by itself. Off the side of the bat, the ball goes that way. To serve, tap or click: the ball goes up and your bat hits it by itself. Or <kbd>←</kbd><kbd>→</kbd> to move and <kbd>Space</kbd> to serve. First to 11, best of 3 games. <kbd>P</kbd> to pause',
     reset() {
       this.t = 0; this.keys = {};
       this.score = { p: 0, c: 0 }; this.games = { p: 0, c: 0 }; this.gameNo = 0; this.pts = 0; setScore(0);
@@ -201,7 +200,7 @@
       const saved = store.get();
       this.pickIx = saved >= 0 && saved < LEVELS.length ? saved : 1; this.pickHover = -1; this.pickTap = false;
       this.L = LEVELS[this.pickIx];
-      this.powerAt = -9; this.aimX = 0;
+      this.aimX = 0;
       this.newPoint();
       this.flash = null; this.msg = null;
       this.phase = 'pick'; // First pick a level (see pick and drawPick).
@@ -275,12 +274,12 @@
     press(down) {
       if (!down) return;
       if (this.phase === 'pick') { this.pickTap = true; return; }
-      this.tap();
+      this.serveTap();
     },
-    // A tap, a click or Space: throw the ball up, hit your serve, or get ready for a power shot.
-    tap() {
-      if (this.serving()) { if (this.ball.held) this.tossNext = true; else this.serveHitNext = true; }
-      else this.powerAt = this.t;
+    // A tap, a click or Space serves: the ball goes up and the bat hits it by itself. In a rally a tap does nothing.
+    // (Not called tap(): the shell would then call it a second time when the finger or mouse button comes up.)
+    serveTap() {
+      if (this.serving() && this.ball.held) this.tossNext = true;
     },
     key(e, down) {
       this.keys[e.code] = down;
@@ -293,7 +292,7 @@
         this.pickHover = -1;
         return;
       }
-      if (e.code === 'Space') this.tap();
+      if (e.code === 'Space') this.serveTap();
     },
     // How fast the bat moves now (m/s), from the last few pointer positions.
     batVel() {
@@ -323,11 +322,7 @@
         }
       }
       if (this.tossNext) { this.tossNext = false; this.toss(); }
-      if (this.serveHitNext) { // Your second tap on the serve hits the ball, at the accuracy it has now.
-        this.serveHitNext = false;
-        if (this.canHit('p') === 'serve' && this.heightOk()) this.playerHit('serve');
-      }
-      // While you serve, the bat lines up with the ball by itself: only your timing counts. The pointer aims the serve (aimX).
+      // While you serve, the bat lines up with the ball by itself. The pointer aims the serve (aimX).
       if (this.serving() && !this.ball.held) bat.tx = this.ball.x;
       if (this.flash) { this.flash.t -= dt; if (this.flash.t <= 0) this.flash = null; }
       if (this.msg) { this.msg.t -= dt; if (this.msg.t <= 0) this.msg = null; }
@@ -383,6 +378,8 @@
         if (this.canHit('c') === 'rally' && Math.abs(b.x - ai.x) < REACH && this.heightOk()) this.aiHit();
       }
       this.prevA = relA;
+      // Your serve: the bat hits the tossed ball by itself, halfway down.
+      if (this.serving() && !b.held && b.vy < 0 && b.y <= (this.tossTop + TY) / 2 && this.canHit('p') === 'serve') return this.playerHit('serve');
       if (this.serving() && !b.held && b.vy < 0 && b.y < TY - 0.06) return this.serveAgain();
       if (this.phase === 'play' && (b.y < TY - 0.3 || Math.abs(b.z) > 5 || Math.abs(b.x) > 4)) this.out();
     },
@@ -399,38 +396,20 @@
       return false;
     },
 
-    // How accurate your serve is if you hit the ball now: 100 in a small band halfway down, falling to 0 at the top of the
-    // throw and at the height of the table. On the way up it is 0 (the real rule: hit it on the way down).
-    serveAccuracy() {
-      const b = this.ball, half = ((this.tossTop || TY + 1) - TY) / 2;
-      if (b.vy > 0) return 0;
-      const d = Math.abs(b.y - (TY + half));
-      if (d <= ACC_BAND) return 100;
-      const x = clamp((d - ACC_BAND) / (half - ACC_BAND), 0, 1);
-      return Math.round(99 * (1 - x * x));
-    },
-
     // Your shot. See the top of the file.
     playerHit(kind) {
       const b = this.ball, bat = this.bat, r = this.rally, L = this.L;
       // The swing is done for you. Where the ball meets the bat aims it (-1 = the left edge, 1 = the right edge).
-      // A tap just before it gets there makes it a power shot.
       const offN = clamp((b.x - bat.x) / (REACH * L.reach), -1, 1);
-      const power = kind !== 'serve' && this.t - this.powerAt < 0.6;
-      const fwd = kind === 'serve' ? 6.5 : power ? L.shot + 6 : L.shot;
+      const fwd = kind === 'serve' ? 6.5 : L.shot;
       const lat = kind === 'serve' ? clamp((this.aimX - b.x) * 3, -4, 4) : offN * 2;
       const off = offN * 0.6;
       const pos = { x: b.x, y: b.y, z: b.z };
       let s;
       if (kind === 'serve') {
-        // Accuracy (see serveAccuracy): 100 goes exactly where you aimed, lower ones less and less so, 0 is wild.
-        const acc = this.serveAccuracy(), e = Math.pow(1 - acc / 100, 1.3);
-        const early = b.vy > 0 || b.y > (this.tossTop + TY) / 2;
         const side = clamp(-lat * 40, -250, 250), tx = clamp(b.x * 0.3 + lat * 0.18, -0.55, 0.55); // Aim inside the lines.
         if (fwd < 4.5) s = serveAim(pos, -1, tx, 0.4 + fwd * 0.06, 2.4 + 0.35 * fwd, -(240 - 40 * fwd), side);
         else s = serveAim(pos, -1, tx, TL - 0.15, clamp(4 + 0.55 * fwd, 4, 10), clamp(80 + 25 * fwd, 80, 350), side);
-        s.vy += gauss() * (0.9 + 0.03 * fwd) * e; s.vx += gauss() * (1.1 + 0.03 * fwd) * e; // 100: none at all. 0: wild.
-        this.flash = { text: acc === 100 ? 'PERFECT! ACCURACY 100' : 'ACCURACY ' + acc + (acc < 90 ? (early ? ': TOO EARLY' : ': TOO LATE') : ''), color: accColor(acc), t: 1.2 };
       } else {
         const vin = Math.hypot(b.vx, b.vz), tIn = b.wx, sIn = b.wy;
         let speed, top, depth;
@@ -442,17 +421,15 @@
         s.vy += 0.003 * tIn * kk + gauss() * (0.06 + 0.012 * fwd);
         s.vx += 0.002 * sIn * kk + gauss() * (0.1 + 0.02 * fwd);
       }
-      if (kind !== 'serve') { // Even a good shot goes wrong sometimes: more off the side of the bat, against pace or spin, and on a power shot.
+      if (kind !== 'serve') { // Even a good shot goes wrong sometimes: more off the side of the bat, and against pace or spin.
         const vin = Math.hypot(b.vx, b.vz), spin = Math.abs(b.wx);
-        const risk = (0.03 + 0.06 * offN * offN + clamp((vin - 8) * 0.012, 0, 0.08) + clamp((spin - 200) / 4000, 0, 0.06) + (power ? 0.12 : 0)) * L.err;
+        const risk = (0.03 + 0.06 * offN * offN + clamp((vin - 8) * 0.012, 0, 0.08) + clamp((spin - 200) / 4000, 0, 0.06)) * L.err;
         if (Math.random() < risk) s.vy += (Math.random() < 0.5 ? -1 : 1) * (0.7 + Math.random() * 0.5); // Into the net or long.
       }
-      this.lastPower = power;
       if (kind !== 'serve' && L.id !== 'chill' && Math.abs(offN) > 0.92) { // Off the very edge of the bat.
         s.vy += gauss() * 0.8; s.vx += gauss() * 1.0; s.vz *= 0.8;
         this.flash = { text: 'OFF THE EDGE OF THE BAT!', color: '#c8452a', t: 0.8 };
-      } else if (power) this.flash = { text: 'POWER SHOT!', color: '#c8452a', t: 0.7 };
-      if (power) this.powerAt = -9;
+      }
       this.launch(s, 'p');
       bat.swing = 0.16; bat.pz = null;
       this.ai.react = L.react + Math.random() * 0.04;
@@ -550,7 +527,7 @@
       }
       s.vy += 0.004 * tIn * 0.15 / (1 + 0.18 * speed) + gauss() * (0.04 + 0.004 * speed) * (1 + 2 * st);
       s.vx += gauss() * 0.05 * (1 + 2 * st);
-      if (Math.random() < L.miss + 0.08 * st + (this.lastPower ? 0.12 : 0)) s.vy += (Math.random() < 0.5 ? -1 : 1) * (0.5 + Math.random() * 0.6); // Even the best miss sometimes.
+      if (Math.random() < L.miss + 0.08 * st) s.vy += (Math.random() < 0.5 ? -1 : 1) * (0.5 + Math.random() * 0.6); // Even the best miss sometimes.
       this.launch(s, 'c');
       ai.swing = 0.35; ai.swingType = type;
       ai.tx = clamp(b.x * 0.4, -0.35, 0.35); ai.tz = -TL - 0.5; ai.plan = null;
@@ -731,8 +708,6 @@
       if (this.phase === 'pick') { this.drawPick(); ctx.restore(); return; }
       this.scoreboard();
       this.drawMsg();
-      // Your serve: an accuracy bar beside the tossed ball, from 0 at the top of the throw, through a small 100 band halfway
-      // down, to 0 at the table. A ring round the ball shows the accuracy you would get now.
       const label = (msg, y, col) => { // A small dark pill with the words in it.
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = font(8);
         const tw = ctx.measureText(msg).width + 22;
@@ -740,42 +715,8 @@
         ctx.fillStyle = 'rgba(23, 32, 27, 0.88)'; ctx.fill();
         ctx.fillStyle = col; ctx.fillText(msg, W / 2, y + 1);
       };
-      if (this.serving()) {
-        const b = this.ball;
-        if (b.held) label(touchy ? 'TAP TO THROW THE BALL UP' : 'CLICK OR SPACE: THROW THE BALL UP', H - 26, '#ffd56b');
-        else {
-          const sy = (y) => { const p = G.v1.set(b.x, y, b.z).project(G.cam); return (1 - p.y) / 2 * H; };
-          const p0 = G.v1.set(b.x, b.y, b.z).project(G.cam), ballX = (p0.x + 1) / 2 * W, ballY = (1 - p0.y) / 2 * H;
-          const half = (this.tossTop - TY) / 2, mid = TY + half;
-          const at = (v) => ACC_BAND + Math.sqrt(1 - v / 99) * (half - ACC_BAND); // How far from the middle a number is.
-          const yTop = sy(this.tossTop), yBot = sy(TY), bw = 10;
-          const dir = ballX > W - 90 ? -1 : 1, bx = dir > 0 ? ballX + 28 : ballX - 28 - bw; // The bar goes beside the ball.
-          ctx.beginPath(); ctx.roundRect ? ctx.roundRect(bx - 3, yTop - 3, bw + 6, yBot - yTop + 6, 4) : ctx.rect(bx - 3, yTop - 3, bw + 6, yBot - yTop + 6);
-          ctx.fillStyle = 'rgba(6, 11, 31, 0.75)'; ctx.fill();
-          const gr = ctx.createLinearGradient(0, yTop, 0, yBot);
-          gr.addColorStop(0, '#ff5a5a'); gr.addColorStop(0.28, '#ffb347'); gr.addColorStop(0.42, '#ffd56b'); gr.addColorStop(0.5, '#b8e65c');
-          gr.addColorStop(0.58, '#ffd56b'); gr.addColorStop(0.72, '#ffb347'); gr.addColorStop(1, '#ff5a5a');
-          ctx.fillStyle = gr; ctx.fillRect(bx, yTop, bw, yBot - yTop);
-          const b1 = sy(mid + ACC_BAND), b2 = sy(mid - ACC_BAND); // The 100 band.
-          ctx.fillStyle = '#7dff6b'; ctx.fillRect(bx - 2, b1, bw + 4, b2 - b1);
-          ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5; ctx.strokeRect(bx - 2, b1, bw + 4, b2 - b1);
-          // Numbers on the far side of the bar.
-          ctx.textBaseline = 'middle'; ctx.textAlign = dir > 0 ? 'left' : 'right';
-          const lx = dir > 0 ? bx + bw + 5 : bx - 5;
-          for (const [v, y] of [[0, yTop], [50, sy(mid + at(50))], [100, (b1 + b2) / 2], [50, sy(mid - at(50))], [0, yBot]]) {
-            ctx.font = font(v === 100 ? 9 : 7); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(6,11,31,0.9)'; ctx.strokeText(String(v), lx, y);
-            ctx.fillStyle = v === 100 ? '#7dff6b' : '#ffffff'; ctx.fillText(String(v), lx, y);
-          }
-          // A pointer on the bar at the ball's height, and the ring round the ball, in the colour of the accuracy now.
-          const acc = this.serveAccuracy(), col = b.vy > 0 ? 'rgba(255,255,255,0.6)' : accColor(acc);
-          const my = clamp(ballY, yTop, yBot), tip = dir > 0 ? bx - 2 : bx + bw + 2;
-          ctx.beginPath(); ctx.moveTo(tip, my); ctx.lineTo(tip - 7 * dir, my - 5); ctx.lineTo(tip - 7 * dir, my + 5); ctx.closePath();
-          ctx.fillStyle = '#ffffff'; ctx.fill();
-          ctx.beginPath(); ctx.arc(ballX, ballY, acc === 100 ? 12 : 15, 0, Math.PI * 2);
-          ctx.lineWidth = acc === 100 ? 3.5 : 2; ctx.strokeStyle = col; ctx.stroke();
-          label(b.vy > 0 ? 'WAIT FOR IT...' : touchy ? 'TAP AGAIN AT 100!' : 'CLICK AGAIN AT 100!', H - 26, b.vy > 0 ? '#ffd56b' : col);
-        }
-      }
+      // Your serve: a note to tap. Once the ball is up, the bat hits it by itself.
+      if (this.serving() && this.ball.held) label(touchy ? 'TAP TO SERVE' : 'CLICK OR SPACE TO SERVE', H - 26, '#ffd56b');
       if (this.flash) { ctx.globalAlpha = clamp(this.flash.t * 3, 0, 1); label(this.flash.text, H - 52, this.flash.color === '#c8452a' ? '#ff8a6b' : this.flash.color); ctx.globalAlpha = 1; }
       ctx.restore();
     },
