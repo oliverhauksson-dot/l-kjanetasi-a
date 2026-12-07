@@ -15,7 +15,12 @@
      drive in, the car stops at its box by itself, the crew changes the tyres, and you drive out (80 km/h limit).
    - The leaderboard keeps your fastest lap on each track (in hundredths of a second), one board per track:
      gpharbour, gpvalley and gpdunes in leaderboard/worker.js. A lap where you cut the track (all wheels past the kerb)
-     does not count as a best lap. */
+     does not count as a best lap.
+   - Race friends (FRIENDS on the menu): one player makes a room and gets a 4-letter code, friends type it, and up to 8
+     race 3 laps live, each on their own phone or computer. The rooms live in race-server/worker.js (a Cloudflare Worker).
+     Each phone drives its own car and sends where it is 10 times a second; the friends' cars are drawn a moment ahead of
+     where they were last heard of (by their speed), so they line up with what their owner sees. Crashes: each phone pushes
+     only its own car when it touches a friend's car, so both players feel the hit. See "Racing friends" further down. */
 (() => {
   const { ctx, C, clamp, font, setScore, over, sfx } = Arcade;
 
@@ -24,7 +29,7 @@
   if (!window.GP_NO_3D) import(new URL('../vendor/three.module.min.js', here).href).then((m) => { T = m; }, () => { failed = true; });
 
   const W = 400, H = 640, TAU = Math.PI * 2, DS = 2, G = 9.81;
-  const LAPS = 5, TT_LAPS = 3;
+  const LAPS = 5, TT_LAPS = 3, FRIEND_LAPS = 3;
   const lerp = (a, b, k) => a + (b - a) * k;
   const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
   const ease = (k) => k * k * (3 - 2 * k);
@@ -289,6 +294,22 @@
     { team: 'Monarch', col: '#0f6e4a', col2: '#e9c46a', name: 'slipSam', code: 'SAM', num: 16 },
   ];
   const ME = { team: 'jurtu GP', col: '#2f6bff', col2: '#f3cf7c', name: 'YOU', code: 'YOU', num: 1 };
+  // Racing friends: each player in a room has a place (0-7) and keeps its car colours on every screen.
+  // Place 0 (usually the one who made the room) gets the blue jurtu car, the others the teams' cars.
+  const SLOTS = [ME].concat(TEAMS);
+  const meshOf = (slot) => (slot === 0 ? 7 : slot - 1); // Which of the 8 built cars (TEAMS..., ME) a place uses.
+  const short = (name) => (String(name).replace(/[^A-Z0-9]/g, '').slice(0, 3) || 'CAR');
+  const MENUS = new Set(['menu', 'friends', 'join', 'room']); // The screens over the slow flight round the track.
+  // A car in a race (yours, a computer car or a friend's).
+  const carState = (info, ai) => ({
+    ...info, ai, s: 0, d: 0, prog: 0, v: 0, x: 0, z: 0, h: 0, th: 0, steer: 0, slip: 0, wear: 0, laps: 0, lapStart: 0, last: null, best: null,
+    clean: true, finished: false, finishT: 0, pits: 0, pit: null, idx: 0, pace: 1, top: 1, passD: 0, passT: 0, mistake: 0, sliding: 0, lane: false, wheel: 0, surf: 0, hit: 0,
+  });
+  // Room codes: 4 letters, no vowels (so a code is never a word). The same letters as race-server/worker.js.
+  const CODE_LETTERS = 'BCDFGHJKLMNPQRSTVWXZ';
+  const newCode = () => { const b = new Uint8Array(4); crypto.getRandomValues(b); return [...b].map((x) => CODE_LETTERS[x % 20]).join(''); };
+  // The room server. On jurtu.com it is on pocketarcade.net (like the leaderboard); a local copy of the site asks itself.
+  const raceUrl = () => window.GP_RACE_URL || (/(^|\.)jurtu\.com$/.test(location.hostname) ? 'wss://pocketarcade.net' : (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host) + '/api/race/';
 
   // The tracks are worked out the first time each one is needed.
   const BUILT = [];
@@ -299,12 +320,15 @@
   /* ---------- The game ---------- */
   const game = {
     W, H, color: 'var(--cyan)', title: 'Apex GP', label: 'Best lap', lowerWins: true, quietScore: true, bestLabel: 'Best',
-    hint: 'Phone: <b>◀ ▶</b> to steer (the car speeds up by itself) and <b>BRAKE</b> to slow down, or tilt the phone. Computer: <kbd>←</kbd><kbd>→</kbd> or <kbd>A</kbd><kbd>D</kbd> steer, <kbd>↑</kbd>/<kbd>W</kbd> gas, <kbd>↓</kbd>/<kbd>S</kbd> brake, <kbd>C</kbd> camera, <kbd>P</kbd> pause. Drive into the pit lane on the main straight for new tyres.',
+    hint: 'Phone: <b>◀ ▶</b> to steer (the car speeds up by itself) and <b>BRAKE</b> to slow down, or tilt the phone. Computer: <kbd>←</kbd><kbd>→</kbd> or <kbd>A</kbd><kbd>D</kbd> steer, <kbd>↑</kbd>/<kbd>W</kbd> gas, <kbd>↓</kbd>/<kbd>S</kbd> brake, <kbd>C</kbd> camera, <kbd>P</kbd> pause. Drive into the pit lane on the main straight for new tyres. Race friends: press <b>FRIENDS</b>, make a room and send them the 4-letter code.',
     fmt: fmtLap,
     ti: clamp(saved('gptrack', 0), 0, 2),
     mode: saved('gpmode', 0) === 1 ? 'tt' : 'race',
     tilt: saved('gptilt', 0) === 1,
     get boardId() { return TRACKS[this.ti].board; },
+    get typing() { return this.phase === 'join'; }, // Typing a room code: P is a letter, not pause.
+    net: null, // The friends room we are in (see "Racing friends").
+    totalLaps() { return this.mode === 'tt' ? TT_LAPS : this.net ? FRIEND_LAPS : LAPS; },
 
     reset() {
       // A friend's challenge link can name the track (&board=gpvalley).
@@ -313,9 +337,10 @@
       this.phase = 'menu'; this.t = 0; this.clock = 0; this.keys = {}; this.btn = {}; this.view = this.view || 0;
       this.cars = []; this.me = null; this.msgs = []; this.order = []; this.result = null; this.menuT = 0;
       this.bestLap = null; this.shake = 0; this.flash = null;
+      if (this.net) this.leave(true);
       setScore('-:--.--');
     },
-    stop() { engineSound(0); },
+    stop() { engineSound(0); this.leave(true); },
 
     /* ---------- Starting a race ---------- */
     begin() {
@@ -323,10 +348,7 @@
       store.set('gptrack', this.ti); store.set('gpmode', this.mode === 'tt' ? 1 : 0);
       if (Arcade.best) Arcade.best(this.boardId);
       this.t = 0; this.cars = []; this.bestLap = null; this.lightsT = 0; this.lights = 0; this.jump = 0; this.radio = {};
-      const mk = (info, ai) => ({
-        ...info, ai, s: 0, d: 0, prog: 0, v: 0, x: 0, z: 0, h: 0, th: 0, steer: 0, slip: 0, wear: 0, laps: 0, lapStart: 0, last: null, best: null,
-        clean: true, finished: false, finishT: 0, pits: 0, pit: null, idx: 0, pace: 1, top: 1, passD: 0, passT: 0, mistake: 0, sliding: 0, lane: false, wheel: 0, surf: 0, hit: 0,
-      });
+      const mk = carState;
       if (this.mode === 'tt') {
         const me = this.me = mk(ME, false);
         me.s = tr.L - 160; me.prog = -160; me.d = tr.line[tr.N - 80]; me.v = 50; me.timed = false;
@@ -357,17 +379,21 @@
     update(dt) {
       this.clock += dt; this.menuT += dt;
       this.shake = Math.max(0, this.shake - dt);
-      if (this.phase === 'menu' || this.phase === 'results') return;
+      if (this.net) this.netTick(dt);
+      // In a friends race the cars keep going on the results screen, so the others still see your car.
+      if (MENUS.has(this.phase) || this.phase === 'over' || (this.phase === 'results' && !(this.net && this.me))) return;
       const tr = this.tr;
       if (this.phase === 'grid') {
+        if (this.net) this.netStep(dt);
         // The start lights: one more red light every 0.9 s, then all go out after a short random wait.
         this.gridT += dt;
         const n = Math.min(5, Math.floor((this.gridT - 0.8) / 0.9) + 1);
         if (n > this.lights && n >= 1) { this.lights = n; sfx.tone(440, 0.18, 'square', 0.05); }
-        if (this.lights === 5 && this.outAt === undefined) this.outAt = this.gridT + 0.6 + Math.random() * 1.2;
+        if (this.lights === 5 && this.outAt === undefined) this.outAt = this.gridT + (this.net ? this.net.race.out : 0.6 + Math.random() * 1.2);
         if (this.keys.u && this.lights >= 1 && !this.jump) { this.jump = 1; } // Gas before the lights go out: a jump start.
         if (this.outAt !== undefined && this.gridT >= this.outAt) {
           this.outAt = undefined; this.lights = 0; this.phase = 'race'; this.lightsOut = true; this.t = 0;
+          this.outWall = performance.now() / 1000; // Friends' finish times count from here, by the clock (a pause doesn't stop it).
           sfx.tone(880, 0.4, 'square', 0.06);
           if (this.jump) this.say('JUMP START', '+5 second penalty', '#ff6b9a', 1500);
           else this.say('GO GO GO!', '', '#b8e65c', 700);
@@ -379,16 +405,17 @@
       // You (or the autopilot after the finish, in the pits, and in tests).
       this.drive(me, dt);
       for (const c of this.cars) if (c.ai) this.aiStep(c, dt);
+      if (this.net) this.netStep(dt);
       this.contacts();
-      for (const c of this.cars) this.laps(c);
+      for (const c of this.cars) if (!c.remote) this.laps(c);
       // Standings: who is ahead (finished cars by their finish time).
-      this.order = this.cars.slice().sort((a, b) => (a.finished && b.finished ? a.finishT - b.finishT : a.finished ? -1 : b.finished ? 1 : b.prog - a.prog));
+      this.order = this.cars.filter((c) => !c.left).sort((a, b) => (a.finished && b.finished ? a.finishT - b.finishT : a.finished ? -1 : b.finished ? 1 : b.prog - a.prog));
       if (this.phase === 'done') { this.doneT += dt; if (this.doneT > 3.2) this.showResults(); }
     },
 
     // Lap counting, lap times and the finish.
     laps(c) {
-      const tr = this.tr, total = this.mode === 'tt' ? TT_LAPS : LAPS;
+      const tr = this.tr, total = this.totalLaps();
       if (c.finished) return;
       const done = Math.floor(c.prog / tr.L);
       if (this.mode === 'tt' && !c.timed && c.prog >= 0) { c.timed = true; c.lapStart = this.t - c.prog / Math.max(1, c.v); c.clean = true; c.laps = 0; return; }
@@ -405,15 +432,16 @@
           c.clean = true;
         }
         if (done >= total) {
-          c.finished = true; c.finishT = cross + (c === this.me && this.jump ? 5 : 0);
+          c.finished = true; c.finishT = (this.net && c === this.me ? performance.now() / 1000 - this.outWall : cross) + (c === this.me && this.jump ? 5 : 0);
           if (c === this.me) this.finish();
         }
       }
     },
     finish() {
       this.phase = 'done'; this.doneT = 0;
-      const tr = this.tr, total = this.mode === 'tt' ? TT_LAPS : LAPS;
+      const tr = this.tr, total = this.totalLaps();
       if (this.mode === 'tt') { this.say('CHEQUERED FLAG', 'Best lap ' + (this.bestLap ? fmtT(this.bestLap) : 'none'), '#ffd56b', 2200); return; }
+      if (this.net) { this.netFinish(); return; }
       // Where everyone ends up: cars still racing get the time they are heading for.
       const res = this.cars.map((c) => {
         let t = c.finishT;
@@ -428,6 +456,7 @@
     },
     showResults() {
       this.phase = 'results'; this.resT = 0;
+      if (this.net) return;
       if (this.mode === 'race') {
         const p = this.finalPlace;
         if (p <= 3) Arcade.stat('gppodium');
@@ -439,6 +468,7 @@
     },
     end() {
       if (this.phase !== 'results') return;
+      if (this.net) { this.backToRoom(); return; }
       const name = TRACKS[this.ti].name, best = this.bestLap;
       const score = best === null ? null : Math.round(best * 100);
       const lapTxt = best === null ? 'No clean lap (all were cut).' : 'Best lap ' + fmtT(best) + '.';
@@ -454,7 +484,7 @@
     drive(c, dt) {
       const tr = this.tr, N = tr.N;
       let steerIn = 0, gas = 0, brake = 0;
-      const autoNow = this.auto || this.phase === 'done' || c.pit;
+      const autoNow = this.auto || this.phase === 'done' || this.phase === 'results' || c.pit;
       if (autoNow) { const a = this.pilot(c); steerIn = a.steer; gas = a.gas; brake = a.brake; }
       else {
         const k = this.keys, b = this.btn;
@@ -677,6 +707,7 @@
     },
     // Cars touching: pushed apart. A side touch moves them sideways, a bump from behind slows the car behind.
     contacts() {
+      if (this.net) { this.netContacts(); return; }
       const tr = this.tr, cs = this.cars, LEN = 4.5, WID = 1.8;
       for (let i = 0; i < cs.length; i++) for (let j = i + 1; j < cs.length; j++) {
         const a = cs[i], b = cs[j];
@@ -713,7 +744,22 @@
         if (k === 'l') this.pickTrack(-1);
         else if (k === 'r') this.pickTrack(1);
         else if (k === 'u' || k === 'd') this.mode = this.mode === 'race' ? 'tt' : 'race';
+        else if (e.code === 'KeyF') this.toScreen('friends');
         else if (e.code === 'Enter' || e.code === 'Space') this.go();
+        return;
+      }
+      if (this.phase === 'join') {
+        const ch = (e.key || '').toUpperCase();
+        if (e.code === 'Backspace') this.typeCode(null);
+        else if (e.code === 'Enter') this.typeCode('GO');
+        else if (ch.length === 1 && /[A-Z]/.test(ch)) this.typeCode(ch);
+        return;
+      }
+      if (this.phase === 'friends') { if (e.code === 'Enter' || e.code === 'Space') this.makeRoom(); return; }
+      if (this.phase === 'room') {
+        if (k === 'l') this.roomTrack(-1);
+        else if (k === 'r') this.roomTrack(1);
+        else if (e.code === 'Enter' || e.code === 'Space') this.roomStart();
         return;
       }
       if (this.phase === 'results' && (e.code === 'Enter' || e.code === 'Space')) { this.end(); return; }
@@ -755,19 +801,233 @@
       else on();
     },
 
+    /* ---------- Racing friends ----------
+       Screens: friends (make a room or join one), join (type the code), room (the code, who is in, the track, START).
+       Then the usual grid, race and finish, and a results list that fills in as friends cross the line.
+       The rooms live in race-server/worker.js. Each phone drives its own car and sends it 10 times a second as
+       [s, d, speed, heading against the road, steering, progress, laps, flags]. */
+    toScreen(phase, msg) {
+      this.phase = phase; this.friendMsg = msg || ''; this.menuT = 0; engineSound(0);
+      if (phase === 'join') this.typed = '';
+      if (phase !== 'room') { this.cars = []; this.me = null; }
+      sfx.tone(520, 0.05, 'square', 0.03);
+    },
+    makeRoom() { this.connect(newCode(), true, 0); },
+    // A letter of the code from the keys on the screen or the keyboard (null = delete one).
+    typeCode(ch) {
+      const t = this.typed || '';
+      if (ch === null) { this.typed = t.slice(0, -1); this.friendMsg = ''; return; }
+      if (ch === 'GO') { if (t.length === 4) this.connect(t, false, 0); else this.friendMsg = 'The code has 4 letters.'; return; }
+      if (!CODE_LETTERS.includes(ch)) { this.friendMsg = 'Codes have no vowels (A E I O U Y).'; return; }
+      if (t.length >= 4) return;
+      this.typed = t + ch; this.friendMsg = ''; sfx.tone(700, 0.03, 'square', 0.02);
+      if (this.typed.length === 4) this.connect(this.typed, false, 0); // All 4 letters: join straight away.
+    },
+    connect(code, make, tries) {
+      this.leave(true);
+      const name = Arcade.player && Arcade.player.lastName ? Arcade.player.lastName() : '';
+      const net = { code, make, tries, you: 0, host: 0, players: [], phase: 'lobby', track: this.ti, results: {}, race: null, error: '', lag: 0.1, pingT: 2, pingAt: 0, sendT: 0, open: false, ws: null };
+      this.net = net; this.toScreen('room');
+      try { net.ws = new WebSocket(raceUrl() + code + '?name=' + encodeURIComponent(name) + (make ? '&make=1&track=' + this.ti : '')); } catch (e) { this.netClosed(net); return; }
+      net.ws.onopen = () => { net.open = true; };
+      net.ws.onmessage = (e) => { if (this.net === net) this.onNet(net, e.data); };
+      net.ws.onclose = () => { if (this.net === net) this.netClosed(net); };
+    },
+    // Leave the room (quiet: without going back to the friends screen).
+    leave(quiet) {
+      const net = this.net;
+      if (!net) return;
+      this.net = null;
+      if (net.ws) { net.ws.onclose = null; net.ws.onmessage = null; try { net.ws.close(1000); } catch (e) {} }
+      this.mode = saved('gpmode', 0) === 1 ? 'tt' : 'race';
+      if (!quiet) this.toScreen('friends');
+    },
+    netClosed(net) {
+      net.ws = null;
+      // The code was already in use: pick another one (a few tries).
+      if (net.make && net.error === 'taken' && net.tries < 5) { this.connect(newCode(), true, net.tries + 1); return; }
+      const msg = net.error && net.error !== 'taken' ? net.error : net.open ? 'Lost the connection to the room.' : 'Can\'t reach the race server. Check your connection and try again.';
+      if (this.me && !MENUS.has(this.phase)) {
+        // In a race: finish it on your own.
+        net.lost = true;
+        for (const c of this.cars) if (c.remote) c.left = true;
+        this.say('CONNECTION LOST', 'Finish the race on your own', '#ff6b9a', 1800);
+        return;
+      }
+      this.leave(true);
+      this.toScreen(net.make ? 'friends' : 'join', msg);
+    },
+    netSendRaw(msg) {
+      const ws = this.net && this.net.ws;
+      if (ws && ws.readyState === 1) ws.send(typeof msg === 'string' ? msg : JSON.stringify(msg));
+    },
+    onNet(net, data) {
+      const now = performance.now() / 1000;
+      if (data === 'pong') { const rtt = now - net.pingAt; if (rtt > 0 && rtt < 3) net.lag = clamp(net.lag * 0.7 + rtt * 0.3, 0.02, 0.35); return; }
+      let m; try { m = JSON.parse(data); } catch (e) { return; }
+      if (!m) return;
+      if (m.t === 's') { const c = this.cars.find((o) => o.remote && o.id === m.id); if (c && Array.isArray(m.c)) c.net = { c: m.c, at: now }; return; }
+      if (m.t === 'hi') net.you = m.you;
+      else if (m.t === 'error') net.error = String(m.msg || '');
+      else if (m.t === 'room') {
+        const was = net.players.length;
+        net.code = m.code; net.host = m.host; net.players = m.players || []; net.phase = m.phase; net.track = m.track;
+        if (this.phase === 'room' && m.track !== this.ti) this.ti = m.track;
+        for (const c of this.cars) if (c.remote && !net.players.some((p) => p.id === c.id)) c.left = true;
+        if (this.phase === 'room' && was && net.players.length > was) sfx.tone(880, 0.08, 'square', 0.03); // Someone joined.
+      } else if (m.t === 'start') {
+        if ((this.phase === 'room' || this.phase === 'results' || this.phase === 'done') && m.race && (m.race.grid || []).includes(net.you)) { this.ti = m.track; this.beginFriends(m); }
+      } else if (m.t === 'res' || m.t === 'end') {
+        net.results = m.results || {};
+        for (const c of this.cars) { const r = net.results[c.id]; if (c.remote && r && !c.finished) { c.finished = true; c.finishT = r.time; } }
+        if (this.me && this.me.finished && net.results[net.you]) this.netPlace();
+        if (m.t === 'end') {
+          net.over = true;
+          // The time ran out before you finished (60 seconds after the winner).
+          if (this.me && !this.me.finished && (this.phase === 'race' || this.phase === 'grid')) { this.me.dnf = true; this.phase = 'done'; this.doneT = 0; this.say('RACE OVER', 'Time ran out', '#ff6b9a', 2000); }
+        }
+      }
+    },
+    // Every step: a ping now and then (keeps the line open, and measures how long news takes).
+    netTick(dt) {
+      const net = this.net;
+      net.pingT -= dt;
+      if (net.pingT <= 0) { net.pingT = this.me && !MENUS.has(this.phase) ? 2 : 20; net.pingAt = performance.now() / 1000; this.netSendRaw('ping'); }
+    },
+    // In a race: send my car, and move the friends' cars.
+    netStep(dt) {
+      const net = this.net, tr = this.tr, me = this.me, now = performance.now() / 1000;
+      if (!me) return;
+      net.sendT -= dt;
+      if (net.sendT <= 0 && net.ws && net.ws.readyState === 1 && net.ws.bufferedAmount < 2000) {
+        net.sendT = 0.1;
+        const r = (x, k = 100) => Math.round(x * k) / k, hr = wrapA(me.h - at(tr, me.s, me.d).a);
+        const flags = (me.pit ? 2 : 0) | (me.pit && me.pit.stage === 'stop' ? 1 : 0) | (me.finished ? 4 : 0);
+        net.ws.send(JSON.stringify([r(me.s), r(me.d), r(me.v), r(hr, 1000), r(me.steer), r(me.prog, 10), me.laps, flags]));
+      }
+      for (const c of this.cars) {
+        if (!c.remote || !c.net) continue;
+        const st = c.net.c, heard = now - c.net.at, num = (k) => (Number.isFinite(st[k]) ? st[k] : 0);
+        c.stale = heard > 3;
+        // Where the car is now: where it was, moved on by its speed for as long as the news took to get here.
+        const v = num(2), ahead = v * Math.min(0.6, heard + net.lag), aim = num(0) + ahead;
+        const err = wrapS(aim - c.s, tr.L);
+        if (!c.seen || Math.abs(err) > 30) { c.s = aim; c.d = num(1); c.seen = true; } else c.s += v * dt + err * Math.min(1, dt * 6);
+        c.s = ((c.s % tr.L) + tr.L) % tr.L;
+        c.d += (num(1) - c.d) * Math.min(1, dt * 8);
+        c.v = v; c.prog = num(5) + ahead; c.laps = num(6); c.steer = clamp(num(4), -1, 1);
+        const fl = num(7);
+        c.pit = fl & 2 ? { stage: fl & 1 ? 'stop' : 'go' } : null;
+        const p = at(tr, c.s, c.d); c.x = p.x; c.z = p.z; c.idx = p.i; c.th = c.h = p.a + num(3);
+        c.wheel += v * dt / 0.34;
+      }
+    },
+    // Crashes with friends' cars. Only my car is moved here: their phones move theirs, so both feel the hit.
+    netContacts() {
+      const tr = this.tr, me = this.me, LEN = 4.5, WID = 1.8;
+      if (!me || (me.pit && me.pit.stage === 'stop')) return;
+      let moved = false;
+      for (const o of this.cars) {
+        if (o === me || o.left || o.stale || !o.seen || (o.pit && o.pit.stage === 'stop')) continue;
+        const ds = wrapS(o.s - me.s, tr.L), dd = o.d - me.d;
+        if (Math.abs(ds) >= LEN || Math.abs(dd) >= WID) continue;
+        const penS = LEN - Math.abs(ds), penD = WID - Math.abs(dd), fresh = this.t - (o.bumpAt ?? -9) > 0.35;
+        moved = true;
+        if (penD / WID < penS / LEN) {
+          // Side by side: pushed apart, and a little knock to the steering.
+          const side = Math.sign(dd || 1);
+          me.d -= side * penD * 0.6; me.th -= side * 0.04; me.v *= 0.995;
+          if (fresh) { o.bumpAt = this.t; sfx.tone(200, 0.08, 'sawtooth', 0.04, 90); this.shake = Math.max(this.shake, 0.12); }
+        } else {
+          // Nose to tail: the car behind loses speed, the one in front is shoved on (and a big hit can turn it).
+          const behind = ds > 0, step = penS * 0.6 * (behind ? -1 : 1);
+          me.s += step; me.prog += step;
+          const rel = behind ? me.v - o.v : o.v - me.v; // How fast the car behind comes in.
+          if (fresh && rel > 0) {
+            o.bumpAt = this.t;
+            if (behind) me.v -= rel * 0.6;
+            else { me.v += rel * 0.4; if (rel > 8) me.th += (Math.random() < 0.5 ? -1 : 1) * Math.min(0.25, rel * 0.012); }
+            if (rel > 3) { sfx.tone(160, 0.15, 'sawtooth', 0.05, 70); this.shake = Math.min(0.5, rel * 0.03); me.hit = 0.3; }
+          }
+        }
+      }
+      if (moved) { me.s = ((me.s % tr.L) + tr.L) % tr.L; const p = at(tr, me.s, me.d); me.x = p.x; me.z = p.z; }
+    },
+    // The host pressed START: everyone in the room gets this at the same moment.
+    beginFriends(m) {
+      const net = this.net, tr = this.tr = track(this.ti);
+      this.mode = 'race';
+      if (Arcade.best) Arcade.best(this.boardId);
+      this.t = 0; this.cars = []; this.me = null; this.bestLap = null; this.lightsT = 0; this.lights = 0; this.jump = 0; this.radio = {};
+      this.result = null; this.outAt = undefined; this.shake = 0; this.keys = {}; this.btn = {}; this.fingers.clear(); this.finalPlace = 0;
+      net.race = m.race; net.results = {}; net.over = false; net.sendT = 0; net.pingT = 0;
+      m.race.grid.forEach((id, k) => {
+        const p = net.players.find((q) => q.id === id), slot = p ? p.slot : k, name = p ? p.name : 'PLAYER ' + (slot + 1);
+        const liv = SLOTS[slot % SLOTS.length], mine = id === net.you;
+        const c = carState({ team: name, col: liv.col, col2: liv.col2, name, code: mine ? 'YOU' : short(name), num: liv.num }, false);
+        Object.assign(c, { id, room: slot, mesh: meshOf(slot % 8), remote: !mine, slot: k });
+        // The grid: two by two, 8 m apart (the same as a race against the computer).
+        c.box = (tr.box + (k - 4) * 6 + tr.N) % tr.N;
+        const back = 12 + k * 8; c.s = tr.L - back; c.prog = -back; c.d = (k % 2 ? 1 : -1) * tr.hw * 0.45;
+        const q = at(tr, c.s, c.d); c.x = q.x; c.z = q.z; c.h = c.th = q.a; c.idx = q.i;
+        if (mine) this.me = c;
+        this.cars.push(c);
+      });
+      if (!this.me) { this.toScreen('room'); return; }
+      this.phase = 'grid'; this.lightsOut = false; this.gridT = 0; this.camSet = false; this.order = this.cars.slice(); this.doneT = 0;
+      this.say('LIGHTS', FRIEND_LAPS + ' laps against your friends. Wait for the lights!', '#ffd56b');
+      setScore('-:--.--');
+    },
+    // You crossed the line: tell the room. Your place comes back with the finish times (a friend may have crossed
+    // the line a moment before you, and that news can still be on its way).
+    netFinish() {
+      const me = this.me, net = this.net;
+      if (net.ws && !net.lost) { this.netSendRaw({ t: 'fin', time: me.finishT, best: this.bestLap, pits: me.pits }); this.say('CHEQUERED FLAG', '', '#ffd56b', 900); return; }
+      this.netPlace(1 + this.cars.filter((c) => c !== me && c.finished && c.finishT < me.finishT).length);
+    },
+    // Your place, from the room's finish times (or as worked out here, without a connection).
+    netPlace(place) {
+      const net = this.net;
+      if (!place) { const list = Object.entries(net.results).sort((a, b) => a[1].time - b[1].time); place = list.findIndex(([id]) => +id === net.you) + 1; }
+      if (!place || place === this.finalPlace) return;
+      const first = !this.finalPlace;
+      this.finalPlace = place;
+      if (!first) { this.say('PHOTO FINISH', 'You are P' + place, '#5ce1e6', 2000); return; }
+      this.say(place === 1 ? 'YOU WIN!' : 'FINISHED P' + place, place === 1 ? 'You beat your friends!' : '', place === 1 ? '#ffd56b' : '#5ce1e6', 2400);
+      if (place === 1) sfx.win();
+    },
+    backToRoom() {
+      const net = this.net;
+      if (!net || net.lost || !net.ws) { this.leave(true); this.toScreen('friends', net && net.lost ? 'Lost the connection to the room.' : ''); return; }
+      this.ti = net.track; this.toScreen('room');
+    },
+    isHost() { return !!(this.net && this.net.you && this.net.host === this.net.you); },
+    roomTrack(dir) {
+      if (!this.isHost() || this.net.phase !== 'lobby') return;
+      this.pickTrack(dir); this.net.track = this.ti; this.netSendRaw({ t: 'track', i: this.ti });
+    },
+    roomStart() {
+      if (!this.isHost() || this.net.phase !== 'lobby' || !this.ready()) return;
+      this.netSendRaw({ t: 'start' });
+    },
+
     /* ---------- Drawing ---------- */
     draw() {
       if (window.GP_NO_3D) return;
       if (!R && T && !failed) initRenderer();
       if (!R) return this.loading(failed ? "3D DIDN'T LOAD" : 'LOADING...', failed);
-      const want = this.phase === 'menu' ? this.ti : this.tr ? TRACKS.indexOf(this.tr.def) : this.ti;
+      const want = MENUS.has(this.phase) ? this.ti : this.tr ? TRACKS.indexOf(this.tr.def) : this.ti;
       if (!S || S.ti !== want) {
         // Building a track takes a moment: show a loading screen for one frame first.
         if (this.buildAsk !== want) { this.buildAsk = want; return this.loading('BUILDING ' + TRACKS[want].name.toUpperCase() + '...'); }
         buildScene(track(want), want);
       }
       this.ui = [];
-      if (this.phase === 'menu') { this.menuCam(); renderScene(); this.menu(); return; }
+      if (MENUS.has(this.phase)) {
+        this.menuCam(); renderScene();
+        if (this.phase === 'menu') this.menu(); else if (this.phase === 'friends') this.friendsMenu(); else if (this.phase === 'join') this.joinMenu(); else this.roomMenu();
+        return;
+      }
       syncCars(this);
       this.camera();
       renderScene(this);
@@ -834,7 +1094,7 @@
 
     /* ---------- The flat bits on top: race info, buttons ---------- */
     hud() {
-      const me = this.me, tr = this.tr, race = this.mode === 'race', total = race ? LAPS : TT_LAPS;
+      const me = this.me, tr = this.tr, race = this.mode === 'race', total = this.totalLaps();
       const box = (x, y, w, h) => { ctx.fillStyle = 'rgba(6,11,31,0.62)'; ctx.fillRect(x, y, w, h); };
       ctx.textBaseline = 'middle';
       // Place and lap, top left.
@@ -843,7 +1103,7 @@
       if (race) {
         const pos = this.order.indexOf(me) + 1;
         ctx.font = font(20); ctx.fillStyle = pos === 1 ? '#ffd56b' : C.ink; ctx.fillText('P' + pos, 14, 26);
-        ctx.font = font(8); ctx.fillStyle = C.muted; ctx.fillText('/8', 14 + ctx.measureText('P' + pos).width * 2.5 + 4, 30);
+        ctx.font = font(8); ctx.fillStyle = C.muted; ctx.fillText('/' + this.order.length, 14 + ctx.measureText('P' + pos).width * 2.5 + 4, 30);
       } else { ctx.font = font(10); ctx.fillStyle = '#c77dff'; ctx.fillText('TIME TRIAL', 14, 24); }
       ctx.font = font(9); ctx.fillStyle = C.ink;
       const lapNow = Math.min(total, Math.max(1, me.laps + 1));
@@ -920,7 +1180,7 @@
       ctx.save(); ctx.translate(x + 5 + m.ox, y + 5 + m.oy);
       ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 2.5; ctx.stroke(m.path);
       if (this.cars) for (const c of this.cars) {
-        if (c === this.me) continue;
+        if (c === this.me || c.left || c.stale) continue;
         ctx.fillStyle = c.col; ctx.beginPath(); ctx.arc(c.x * m.k, c.z * m.k, 2.4, 0, TAU); ctx.fill();
       }
       if (this.me) { ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(this.me.x * m.k, this.me.z * m.k, 3.6, 0, TAU); ctx.fill(); ctx.fillStyle = ME.col; ctx.beginPath(); ctx.arc(this.me.x * m.k, this.me.z * m.k, 2.4, 0, TAU); ctx.fill(); }
@@ -967,8 +1227,9 @@
         this.ui.push({ x, y, w, h, tap });
       };
       const my = 372;
-      pill(30, my, 166, 56, 'RACE', '5 LAPS VS 7 CARS', this.mode === 'race', () => { this.mode = 'race'; });
-      pill(204, my, 166, 56, 'TIME TRIAL', '3 LAPS ALONE', this.mode === 'tt', () => { this.mode = 'tt'; });
+      pill(10, my, 122, 56, 'RACE', '5 LAPS VS 7 CARS', this.mode === 'race', () => { this.mode = 'race'; });
+      pill(139, my, 122, 56, 'TIME TRIAL', '3 LAPS ALONE', this.mode === 'tt', () => { this.mode = 'tt'; });
+      pill(268, my, 122, 56, 'FRIENDS', 'RACE BY CODE', false, () => this.toScreen('friends'));
       if (TOUCH) {
         ctx.font = font(7); ctx.fillStyle = C.ink; ctx.fillText('STEERING', W / 2, my + 78);
         pill(60, my + 90, 136, 40, 'BUTTONS', '', !this.tilt, () => { if (this.tilt) this.askTilt(); });
@@ -982,12 +1243,151 @@
       ctx.fillStyle = '#06102e'; ctx.font = font(14); ctx.fillText(this.mode === 'race' ? 'START RACE' : 'START', 0, 1);
       ctx.restore();
       this.ui.push({ x: W / 2 - 120, y: sy, w: 240, h: 60, tap: () => this.go() });
-      if (!TOUCH) { ctx.font = font(6); ctx.fillStyle = C.muted; ctx.fillText('LEFT/RIGHT: TRACK  ·  UP/DOWN: MODE  ·  ENTER: START', W / 2, sy + 84); }
+      if (!TOUCH) { ctx.font = font(6); ctx.fillStyle = C.muted; ctx.fillText('LEFT/RIGHT: TRACK  ·  UP/DOWN: MODE  ·  ENTER: START', W / 2, sy + 84); ctx.fillText('F: RACE FRIENDS', W / 2, sy + 100); }
+    },
+
+    /* ---------- The friends screens ---------- */
+    shade() {
+      const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(6,11,31,0.7)'); g.addColorStop(0.5, 'rgba(6,11,31,0.45)'); g.addColorStop(1, 'rgba(6,11,31,0.85)');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    },
+    heading(text, y) {
+      ctx.textAlign = 'center'; ctx.font = font(16); ctx.fillStyle = '#0d0a15'; ctx.fillText(text, W / 2 + 2, y + 2); ctx.fillStyle = '#ffd56b'; ctx.fillText(text, W / 2, y);
+    },
+    // A button: kind 'go' (yellow), 'alt' (dark with a blue edge) or 'off' (greyed out, still tappable for a message).
+    uiBtn(x, y, w, h, label, kind, tap, size) {
+      ctx.fillStyle = kind === 'go' ? '#ffd56b' : kind === 'off' ? 'rgba(107,100,80,0.85)' : 'rgba(6,11,31,0.78)'; ctx.fillRect(x, y, w, h);
+      if (kind === 'alt') { ctx.strokeStyle = 'rgba(126,170,255,0.6)'; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1, w - 2, h - 2); }
+      ctx.fillStyle = kind === 'alt' ? C.ink : '#06102e'; ctx.font = font(size || 11); ctx.textAlign = 'center'; ctx.fillText(label, x + w / 2, y + h / 2 + 1);
+      this.ui.push({ x, y, w, h, tap });
+    },
+    note(text, y, col) {
+      if (!text) return;
+      ctx.font = '12px "IBM Plex Mono", monospace'; ctx.fillStyle = col || '#ff8fae'; ctx.textAlign = 'center';
+      wrapText(text, W / 2, y, W - 60, 15);
+    },
+    friendsMenu() {
+      this.shade();
+      this.heading('RACE FRIENDS', 50);
+      ctx.fillStyle = 'rgba(6,11,31,0.72)'; ctx.fillRect(30, 84, W - 60, 196);
+      ctx.strokeStyle = 'rgba(126,170,255,0.4)'; ctx.lineWidth = 2; ctx.strokeRect(31, 85, W - 62, 194);
+      ctx.font = '13px "IBM Plex Mono", monospace'; ctx.fillStyle = C.ink;
+      wrapText('Race your friends live, each on your own phone or computer. One of you makes a room and sends the code to the others.', W / 2, 136, W - 100, 17);
+      ctx.font = font(8); ctx.fillStyle = '#5ce1e6'; ctx.fillText(FRIEND_LAPS + ' LAPS · UP TO 8 PLAYERS', W / 2, 200);
+      ctx.fillStyle = '#ff8fae'; ctx.fillText('CARS CAN CRASH!', W / 2, 222);
+      const name = Arcade.player && Arcade.player.lastName ? Arcade.player.lastName() : '';
+      ctx.font = font(6); ctx.fillStyle = C.muted;
+      ctx.fillText(name ? 'YOU RACE AS ' + name : 'NO NAME SAVED: YOU RACE AS PLAYER 1, 2...', W / 2, 254);
+      this.uiBtn(50, 306, W - 100, 60, 'MAKE A ROOM', 'go', () => this.makeRoom(), 13);
+      this.uiBtn(50, 380, W - 100, 60, 'JOIN WITH A CODE', 'alt', () => this.toScreen('join'), 11);
+      this.note(this.friendMsg, 474);
+      this.uiBtn(W / 2 - 80, 548, 160, 44, '◀ BACK', 'alt', () => this.toScreen('menu'), 9);
+    },
+    joinMenu() {
+      this.shade();
+      this.heading('JOIN A ROOM', 44);
+      ctx.font = font(7); ctx.fillStyle = C.ink; ctx.fillText('TYPE YOUR FRIEND\'S CODE', W / 2, 74);
+      const t = this.typed || '';
+      for (let i = 0; i < 4; i++) {
+        const x = W / 2 - 116 + i * 60;
+        ctx.fillStyle = 'rgba(6,11,31,0.85)'; ctx.fillRect(x, 92, 52, 62);
+        ctx.strokeStyle = i === t.length ? '#ffd56b' : 'rgba(126,170,255,0.5)'; ctx.lineWidth = 2; ctx.strokeRect(x + 1, 93, 50, 60);
+        if (t[i]) { ctx.font = font(24); ctx.fillStyle = '#ffd56b'; ctx.fillText(t[i], x + 27, 125); }
+      }
+      // The keys: the 20 letters a code can have.
+      for (let i = 0; i < CODE_LETTERS.length; i++) {
+        const ch = CODE_LETTERS[i], x = 24 + (i % 5) * 72, y = 178 + Math.floor(i / 5) * 58;
+        this.uiBtn(x, y, 64, 50, ch, 'alt', () => this.typeCode(ch), 16);
+      }
+      this.uiBtn(24, 412, 136, 52, 'DELETE', 'alt', () => this.typeCode(null), 9);
+      this.uiBtn(168, 412, 208, 52, 'JOIN', t.length === 4 ? 'go' : 'off', () => this.typeCode('GO'), 12);
+      this.note(this.friendMsg, 494);
+      this.uiBtn(W / 2 - 80, 548, 160, 44, '◀ BACK', 'alt', () => this.toScreen('friends'), 9);
+    },
+    roomMenu() {
+      const net = this.net;
+      this.shade();
+      if (!net) return;
+      const host = this.isHost(), ok = net.open && net.you;
+      ctx.font = font(10); ctx.fillStyle = C.ink; ctx.fillText('FRIENDS ROOM', W / 2, 26);
+      // The code, big.
+      ctx.fillStyle = 'rgba(6,11,31,0.8)'; ctx.fillRect(40, 42, W - 80, 92);
+      ctx.strokeStyle = 'rgba(255,213,107,0.6)'; ctx.lineWidth = 2; ctx.strokeRect(41, 43, W - 82, 90);
+      ctx.font = font(6); ctx.fillStyle = C.muted; ctx.fillText('ROOM CODE', W / 2, 56);
+      if (ok) {
+        ctx.font = font(30); ctx.fillStyle = '#ffd56b'; ctx.fillText(net.code.split('').join(' '), W / 2, 90);
+        ctx.font = font(6); ctx.fillStyle = C.ink; ctx.fillText('SEND THIS CODE TO YOUR FRIENDS', W / 2, 120);
+      } else { ctx.font = font(10); ctx.fillStyle = C.ink; ctx.fillText(Math.floor(this.clock * 3) % 2 ? 'CONNECTING...' : 'CONNECTING..', W / 2, 92); }
+      // The track: the host picks it.
+      ctx.fillStyle = 'rgba(6,11,31,0.72)'; ctx.fillRect(40, 144, W - 80, 50);
+      ctx.font = font(10); ctx.fillStyle = C.ink; ctx.fillText(TRACKS[this.ti].name.toUpperCase(), W / 2, 162);
+      ctx.font = font(6); ctx.fillStyle = C.muted; ctx.fillText(host ? 'TAP THE ARROWS TO CHANGE TRACK' : 'THE HOST PICKS THE TRACK', W / 2, 182);
+      if (host && net.phase === 'lobby') {
+        const arrow = (x, dir) => {
+          ctx.fillStyle = 'rgba(6,11,31,0.85)'; ctx.fillRect(x, 144, 34, 50);
+          ctx.fillStyle = '#ffd56b'; ctx.font = font(14); ctx.fillText(dir < 0 ? '◀' : '▶', x + 17, 170);
+          this.ui.push({ x: x - 8, y: 136, w: 50, h: 66, tap: () => this.roomTrack(dir) });
+        };
+        arrow(4, -1); arrow(W - 38, 1);
+      }
+      // Who is in.
+      ctx.textAlign = 'left'; ctx.font = font(6); ctx.fillStyle = C.muted; ctx.fillText('PLAYERS ' + net.players.length + '/8', 44, 210);
+      net.players.forEach((p, i) => {
+        const y = 220 + i * 30, mine = p.id === net.you, liv = SLOTS[p.slot % SLOTS.length];
+        ctx.fillStyle = mine ? 'rgba(47,107,255,0.6)' : 'rgba(6,11,31,0.72)'; ctx.fillRect(40, y, W - 80, 26);
+        ctx.fillStyle = liv.col; ctx.fillRect(40, y, 6, 26);
+        ctx.textAlign = 'left'; ctx.font = font(8); ctx.fillStyle = C.ink; ctx.fillText(p.name + (mine ? ' (YOU)' : ''), 56, y + 14);
+        ctx.textAlign = 'right'; ctx.font = font(6);
+        if (p.id === net.host) { ctx.fillStyle = '#ffd56b'; ctx.fillText('HOST', W - 48, y + 14); }
+        else if (net.phase === 'race' && p.racing) { ctx.fillStyle = '#5ce1e6'; ctx.fillText('RACING', W - 48, y + 14); }
+      });
+      ctx.textAlign = 'center';
+      // Start, or wait.
+      const me = net.players.find((p) => p.id === net.you), raceOn = net.phase === 'race';
+      let line = '';
+      if (!ok) line = '';
+      else if (raceOn) line = me && me.racing ? 'Waiting for the others to finish the race...' : 'A race is on. You will race in the next one.';
+      else if (host) line = net.players.length < 2 ? 'Waiting for friends to join... You can also start alone.' : '';
+      else line = 'Waiting for the host to start the race...';
+      this.note(line, 476, C.ink);
+      if (host && ok) this.uiBtn(W / 2 - 120, 500, 240, 56, 'START RACE', !raceOn && this.ready() ? 'go' : 'off', () => this.roomStart(), 14);
+      this.uiBtn(W / 2 - 80, 574, 160, 44, 'LEAVE', 'alt', () => this.leave(), 9);
+    },
+    // The results of a friends race: filled in as friends cross the line.
+    friendsResults() {
+      const net = this.net, me = this.me;
+      ctx.fillStyle = 'rgba(6,11,31,0.78)'; ctx.fillRect(0, 0, W, H);
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = font(14); ctx.fillStyle = '#ffd56b'; ctx.fillText('RESULTS', W / 2, 52);
+      ctx.font = font(7); ctx.fillStyle = C.muted; ctx.fillText(this.tr.def.name.toUpperCase() + ' · ' + FRIEND_LAPS + ' LAPS · FRIENDS', W / 2, 76);
+      const rows = [];
+      for (const [id, r] of Object.entries(net.results || {})) rows.push({ id: +id, name: r.name, col: SLOTS[(r.slot || 0) % SLOTS.length].col, time: r.time, best: r.best, pits: r.pits, done: true });
+      if (me && me.finished && !rows.some((r) => r.id === net.you)) rows.push({ id: net.you, name: me.name, col: me.col, time: me.finishT, best: this.bestLap, pits: me.pits, done: true });
+      rows.sort((a, b) => a.time - b.time);
+      for (const c of this.order) if (!c.left && !rows.some((r) => r.id === c.id)) rows.push({ id: c.id, name: c.name, col: c.col, laps: c.laps, done: false, dnf: net.over || c.dnf });
+      const lead = rows.length && rows[0].done ? rows[0].time : 0;
+      rows.slice(0, 8).forEach((r, i) => {
+        const y = 100 + i * 40, mine = r.id === net.you;
+        ctx.fillStyle = mine ? 'rgba(47,107,255,0.6)' : 'rgba(255,255,255,0.06)'; ctx.fillRect(24, y, W - 48, 34);
+        ctx.fillStyle = r.col; ctx.fillRect(24, y, 5, 34);
+        ctx.textAlign = 'left'; ctx.font = font(11); ctx.fillStyle = r.done && i < 3 ? ['#ffd56b', '#d9dde6', '#e0a070'][i] : C.ink; ctx.fillText(r.done ? String(i + 1) : '-', 38, y + 17);
+        ctx.font = font(8); ctx.fillStyle = C.ink; ctx.fillText(mine ? 'YOU' : r.name, 70, y + 12);
+        ctx.font = font(6); ctx.fillStyle = C.muted;
+        ctx.fillText(r.done ? 'BEST LAP ' + (r.best ? fmtT(r.best) : '-:--.--') + ' · ' + r.pits + (r.pits === 1 ? ' STOP' : ' STOPS') : 'LAP ' + Math.min(FRIEND_LAPS, r.laps + 1) + '/' + FRIEND_LAPS, 70, y + 25);
+        ctx.textAlign = 'right'; ctx.font = font(8); ctx.fillStyle = r.done ? C.ink : r.dnf ? '#ff6b9a' : '#5ce1e6';
+        ctx.fillText(r.done ? (i === 0 ? fmtT(r.time) : '+' + (r.time - lead).toFixed(2) + 's') : r.dnf ? 'DNF' : 'RACING', W - 34, y + 17);
+      });
+      ctx.textAlign = 'center'; ctx.font = font(8); ctx.fillStyle = C.ink;
+      ctx.fillText('YOUR BEST LAP: ' + (this.bestLap ? fmtT(this.bestLap) : 'NONE'), W / 2, 440);
+      if (!net.over && rows.some((r) => !r.done)) { ctx.font = font(6); ctx.fillStyle = C.muted; ctx.fillText('WAITING FOR THE OTHERS TO FINISH...', W / 2, 462); }
+      this.uiBtn(W / 2 - 120, H - 110, 240, 50, net.lost ? 'CONTINUE' : 'BACK TO ROOM', 'go', () => this.end(), 11);
     },
 
     /* ---------- The results ---------- */
     results() {
       this.resT = (this.resT || 0);
+      if (this.net) { this.friendsResults(); return; }
       ctx.fillStyle = 'rgba(6,11,31,0.78)'; ctx.fillRect(0, 0, W, H);
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       const def = this.tr.def;
@@ -1429,7 +1829,7 @@
     const sw = new T.Mesh(P.wheelSW, mats.carbon); sw.position.set(0.42, 0.6, 0); sw.rotation.y = Math.PI / 2; sw.visible = false; g.add(sw);
     const blob = new T.Mesh(P.blob, mats.blob); blob.position.y = 0.03; blob.renderOrder = 1; g.add(blob);
     S.scene.add(g);
-    return { g, wheels, helmet, sw, body, light, mats: [bodyM, wingM, helmet.material, numM, nameM] };
+    return { g, wheels, helmet, sw, body, light, mats: [bodyM, wingM, helmet.material, numM, nameM], label: info.team };
   }
 
   /* ---------- Building a whole track ---------- */
@@ -1854,8 +2254,11 @@
     const tr = gm.tr, me = gm.me;
     S.cars.forEach((o) => { o.g.visible = false; });
     gm.cars.forEach((c) => {
-      const o = S.cars[c === me ? 7 : TEAMS.indexOf(TEAMS.find((t) => t.code === c.code))];
+      if (c.left || c.stale) return; // A friend who left (or whose phone went quiet).
+      const o = S.cars[c.mesh ?? (c === me ? 7 : TEAMS.indexOf(TEAMS.find((t) => t.code === c.code)))];
       o.g.visible = true;
+      // The name on the sidepods: the team, or a friend's name.
+      if (o.label !== c.team) { const m = o.mats[4]; m.map.dispose(); m.map = nameTex(c); m.needsUpdate = true; o.label = c.team; }
       // A little lift on the kerbs and a wobble on the grass.
       const lift = c.surf === 1 ? 0.04 : 0;
       o.g.position.set(c.x, lift + (c.surf >= 2 ? Math.random() * 0.03 : 0), c.z);
