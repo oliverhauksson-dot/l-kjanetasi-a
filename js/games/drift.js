@@ -13,9 +13,10 @@
    - Every lap you finish is +1,000.
    Ranks at the end: Rookie, Street, Pro, Legend and DRIFT KING (100,000).
 
-   Three cars, picked in the garage before a run: Hornet (always), Sakura (unlocks at a best of 15,000), Thunder (35,000).
+   Seven cars, picked in the garage before a run. Hornet and Kitsune are open from the start; your best score unlocks
+   Pizza Van (5,000), Sakura (10,000), Ghost (20,000), Thunder (35,000) and Nova (60,000).
 
-   Controls. Computer: ← → or A D steer, Space or Shift drift (handbrake), ↓ or S brake.
+   Controls. Computer: ← → or A D steer, Space or Shift drift (handbrake), ↓ or S brake, C (or V) changes the camera view.
    Phone or tablet: ◀ ▶ buttons bottom left, DRIFT and BRAKE bottom right.
 
    Units are the game's own pixels: the screen is 480 x 720 and the track is about 10,000 long and 160 wide. */
@@ -33,6 +34,10 @@
   const CLIP_R = 46, CLIP_PTS = 300, LAP_PTS = 1000;
   const RANKS = [[0, 'ROOKIE', '#a39abb'], [10000, 'STREET', '#5ce1e6'], [30000, 'PRO', '#b8e65c'], [60000, 'LEGEND', '#ffb347'], [100000, 'DRIFT KING', '#ffd23a']];
   const rankOf = (s) => RANKS.reduce((r, x) => (s >= x[0] ? x : r), RANKS[0]);
+  // Camera views (C or the VIEW button switches): CHASE turns with the car and keeps it pointing up the screen,
+  // ANGLED is the same seen at a slant from behind (more road ahead), OVERHEAD never turns (north is always up).
+  const VIEWS = [{ id: 'chase', name: 'CHASE', y: 0.56, sq: 1 }, { id: 'tilt', name: 'ANGLED', y: 0.6, sq: 0.58 }, { id: 'top', name: 'OVERHEAD', y: 0.5, sq: 1 }];
+  const CAM_BTN = [36, 82, 24]; // The VIEW button on a touch screen: x, y, radius.
   const TOUCH = typeof matchMedia === 'function' && (matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window);
   const fmtN = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   const wrap = (a) => { while (a > Math.PI) a -= TAU; while (a < -Math.PI) a += TAU; return a; };
@@ -40,13 +45,23 @@
   // The cars. vmax: top speed. acc: how hard it speeds up. grip: the most sideways force before the tyres let go.
   // slide: the sideways force while sliding (lower = longer, wider drifts). steer: how fast it turns (radians a second).
   // unlock: the best score that opens it.
+  // Looks: shape 'car' (default), 'van' or 'wedge' (a low supercar). hood: a different colour on the bonnet and boot.
+  // stripes / spoiler / glow (a neon light under the car) / sign (a sign on the roof).
   const CARS = [
     { name: 'HORNET', about: 'Small and nimble. Easy to hold a slide.', body: '#ffcf3a', dark: '#c79312', trim: '#1b1b22', L: 50, Wd: 26,
       vmax: 470, acc: 430, grip: 980, slide: 760, steer: 3.7, unlock: 0, stats: [2, 4, 3] },
+    { name: 'KITSUNE', about: 'A quick little hatch. Grips hard.', body: '#ff8a2a', dark: '#b85a12', trim: '#1b1b22', hood: '#1b1b22', L: 50, Wd: 27,
+      vmax: 495, acc: 450, grip: 1020, slide: 780, steer: 3.8, unlock: 0, stats: [3, 5, 2] },
+    { name: 'PIZZA VAN', about: 'Hot pizza, delivered sideways.', body: '#f4f1e8', dark: '#b9b3a2', trim: '#e8473a', shape: 'van', sign: 'PIZZA', L: 60, Wd: 30,
+      vmax: 470, acc: 400, grip: 920, slide: 720, steer: 3.5, unlock: 5000, stats: [1, 3, 4] },
     { name: 'SAKURA', about: 'A balanced coupe. Faster, longer drifts.', body: '#ff5d8f', dark: '#b8325e', trim: '#f4ecdc', L: 56, Wd: 28, spoiler: true,
-      vmax: 530, acc: 420, grip: 960, slide: 700, steer: 3.6, unlock: 15000, stats: [3, 3, 4] },
+      vmax: 530, acc: 420, grip: 960, slide: 700, steer: 3.6, unlock: 10000, stats: [3, 3, 4] },
+    { name: 'GHOST', about: 'Black and white street racer. Smooth slides.', body: '#f4f4f4', dark: '#a9adb6', trim: '#16161a', hood: '#16161a', L: 56, Wd: 28, spoiler: true,
+      vmax: 550, acc: 430, grip: 970, slide: 690, steer: 3.65, unlock: 20000, stats: [4, 3, 4] },
     { name: 'THUNDER', about: 'Big V8 muscle. Huge angles, huge points.', body: '#3a7bff', dark: '#1f4bb0', trim: '#f4f4f4', L: 62, Wd: 30, stripes: true,
       vmax: 590, acc: 450, grip: 940, slide: 640, steer: 3.5, unlock: 35000, stats: [4, 2, 5] },
+    { name: 'NOVA', about: 'Purple supercar with neon lights. The king car.', body: '#9b5cff', dark: '#5a2fb0', trim: '#5ce1e6', shape: 'wedge', glow: '#5ce1e6', L: 60, Wd: 29,
+      vmax: 630, acc: 490, grip: 1000, slide: 660, steer: 3.7, unlock: 60000, stats: [5, 3, 5] },
   ];
 
   /* ---------- The track ----------
@@ -196,8 +211,8 @@
     W, H, color: 'var(--pink)', title: 'Drift King', label: 'Points', quietScore: true,
     intro: 'Slide around the corners for 90 seconds. Long drifts build a combo up to x5.',
     hint: TOUCH
-      ? '◀ ▶ steer, hold DRIFT to slide, BRAKE to slow down. Drift in the corners for double points.'
-      : '<kbd>←</kbd><kbd>→</kbd> steer, hold <kbd>Space</kbd> to drift, <kbd>↓</kbd> brake. Drift in the corners for double points. <kbd>P</kbd> to pause',
+      ? '◀ ▶ steer, hold DRIFT to slide, BRAKE to slow down, 📷 camera. Drift in the corners for double points.'
+      : '<kbd>←</kbd><kbd>→</kbd> steer, hold <kbd>Space</kbd> to drift, <kbd>↓</kbd> brake, <kbd>C</kbd> camera. Drift in the corners for double points. <kbd>P</kbd> to pause',
     keys: new Set(),
     fingers: new Map(),
     touchy: TOUCH,
@@ -208,6 +223,7 @@
       this.pick = clamp(store.get('drift-car') || 0, 0, CARS.length - 1);
       if (best < CARS[this.pick].unlock) this.pick = 0;
       this.menuT = 0; this.t = 0;
+      this.view = clamp(store.get('drift-cam') ?? 1, 0, VIEWS.length - 1); // ANGLED until the player picks another.
       this.score = 0; setScore(0);
       this.place(CARS[this.pick]);
       clearMarks();
@@ -219,7 +235,7 @@
       const p = T.pts[4];
       this.car = { spec, x: p.x, y: p.y, h: Math.atan2(p.ty, p.tx), vx: 0, vy: 0, w: 0, steer: 0, slide: false,
         seg: 4, half: false, off: false, d: 0, wheel: 0, brake: false, hand: false, beta: 0 };
-      this.cam = { x: p.x + p.tx * 60, y: p.y + p.ty * 60, a: Math.atan2(p.ty, p.tx), z: 1.3 };
+      this.cam = { x: p.x + p.tx * 30, y: p.y + p.ty * 30, a: VIEWS[this.view || 0].id === 'top' ? -Math.PI / 2 : Math.atan2(p.ty, p.tx), z: 1.3 };
       this.clock = RUN; this.lap = 1; this.score = 0; this.chain = null; this.fx = []; this.toasts = [];
       this.clips = new Set(); this.nClips = 0; this.bestMult = 1; this.bestChain = 0; this.lastMark = null;
       this.flash = 0;
@@ -239,15 +255,22 @@
       if (down) this.keys.add(e.code); else this.keys.delete(e.code);
       if (!down) return;
       if (e.code === 'ArrowLeft' || e.code === 'ArrowRight' || e.code === 'KeyA' || e.code === 'KeyD') this.touchy = false;
+      if (e.code === 'KeyC' || e.code === 'KeyV') { this.cycleView(); return; }
       if (this.phase !== 'menu') return;
       if (e.code === 'ArrowLeft' || e.code === 'KeyA') this.choose(-1);
       else if (e.code === 'ArrowRight' || e.code === 'KeyD') this.choose(1);
       else if (e.code === 'Space' || e.code === 'Enter' || e.code === 'ArrowUp') this.begin();
     },
+    cycleView() {
+      this.view = (this.view + 1) % VIEWS.length; store.set('drift-cam', this.view);
+      this.toast('VIEW: ' + VIEWS[this.view].name, '#5ce1e6'); sfx.tone(880, 0.05, 'triangle', 0.05);
+    },
     choose(d) { this.pick = (this.pick + d + CARS.length) % CARS.length; this.menuT = 0; sfx.tone(660, 0.05, 'triangle', 0.05); },
     // Fingers (and the mouse): in the garage, taps on the arrows and GO; while driving, which buttons are held.
     touch(kind, id, p) {
       if (kind === 'up') { this.fingers.delete(id); return; }
+      if (kind === 'down' && this.phase === 'menu' && p.y < 60 && p.x < 200) { this.cycleView(); return; }
+      if (kind === 'down' && this.phase !== 'menu' && Math.hypot(p.x - CAM_BTN[0], p.y - CAM_BTN[1]) < CAM_BTN[2] + 12) { this.cycleView(); return; }
       if (kind === 'down' && this.phase === 'menu') {
         if (p.y > 430 && p.y < 540 && p.x < 110) this.choose(-1);
         else if (p.y > 430 && p.y < 540 && p.x > W - 110) this.choose(1);
@@ -460,8 +483,9 @@
       const nextR = RANKS.find((x) => x[0] > this.score);
       const msg = 'Rank: ' + r[1] + '. ' + fmtN(this.score) + ' points, best combo x' + this.bestMult + ', ' + this.nClips + ' clip' + (this.nClips === 1 ? '' : 's') + ', ' + (this.lap - 1) + ' lap' + (this.lap === 2 ? '' : 's') + '.' +
         (nextR ? ' ' + fmtN(nextR[0]) + ' for ' + nextR[1] + '.' : '');
-      const unlocked = CARS.find((k) => k.unlock > (store.get('drift') || 0) && this.score >= k.unlock);
-      over(this.score, msg + (unlocked ? ' New car unlocked: ' + unlocked.name + '!' : ''), r[1] === 'DRIFT KING' ? 'DRIFT KING!' : null);
+      const unlocked = CARS.filter((k) => k.unlock > (store.get('drift') || 0) && this.score >= k.unlock).map((k) => k.name);
+      const news = unlocked.length ? ' New car' + (unlocked.length > 1 ? 's' : '') + ' unlocked: ' + unlocked.join(', ') + '!' : '';
+      over(this.score, msg + news, r[1] === 'DRIFT KING' ? 'DRIFT KING!' : null);
     },
     toast(text, color) { this.toasts = this.toasts.slice(-2); this.toasts.push({ text, color, t: 0 }); },
 
@@ -491,14 +515,22 @@
       if (this.fx.length > 160) this.fx.splice(0, this.fx.length - 160);
     },
 
-    // The camera sits behind the car and turns to the way it is moving, so a drifting car is seen sideways.
+    // The camera. CHASE and ANGLED turn with the car, aimed between where it points and where it is going, so a drift
+    // shows as the car sliding sideways while the road stays steady. The turn is smoothed and capped, so the picture
+    // never whips round. OVERHEAD stays still (north up) and only follows the car.
     follow(dt) {
-      const c = this.car, cam = this.cam, sp = Math.hypot(c.vx, c.vy);
-      const dir = sp > 60 ? Math.atan2(c.vy, c.vx) : c.h;
-      cam.a += wrap(dir - cam.a) * Math.min(1, 2.6 * dt);
-      const tx = c.x + c.vx * 0.32, ty = c.y + c.vy * 0.32;
-      cam.x += (tx - cam.x) * Math.min(1, 6 * dt); cam.y += (ty - cam.y) * Math.min(1, 6 * dt);
-      const z = 1.3 - clamp(sp / 600, 0, 1) * 0.32;
+      const c = this.car, cam = this.cam, sp = Math.hypot(c.vx, c.vy), v = VIEWS[this.view];
+      let aim = c.h;
+      if (v.id === 'top') aim = -Math.PI / 2;
+      else if (sp > 40) aim = c.h + clamp(c.beta, -1.2, 1.2) * 0.45;
+      const da = wrap(aim - cam.a), turn = clamp(da * 4, -2.4, 2.4) * dt;
+      cam.a = wrap(cam.a + (Math.abs(turn) > Math.abs(da) ? da : turn));
+      let tx, ty;
+      if (v.id === 'top') { tx = c.x + c.vx * 0.3; ty = c.y + c.vy * 0.3; }
+      else { const ahead = 30 + sp * (v.id === 'tilt' ? 0.3 : 0.22); tx = c.x + Math.cos(cam.a) * ahead; ty = c.y + Math.sin(cam.a) * ahead; }
+      const k = Math.min(1, 8 * dt);
+      cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k;
+      const z = (v.id === 'tilt' ? 1.55 : 1.3) - clamp(sp / 600, 0, 1) * (v.id === 'tilt' ? 0.38 : 0.32);
       cam.z += (z - cam.z) * Math.min(1, 1.5 * dt);
     },
 
@@ -508,8 +540,9 @@
       const cam = this.cam;
       ctx.save();
       ctx.fillStyle = '#2f6e2d'; ctx.fillRect(0, 0, W, H);
-      ctx.translate(W / 2, H * 0.6); ctx.scale(cam.z, cam.z); ctx.rotate(-cam.a - Math.PI / 2); ctx.translate(-cam.x, -cam.y);
-      const R = 560 / cam.z, vx = cam.x, vy = cam.y;
+      const v = VIEWS[this.view];
+      ctx.translate(W / 2, H * v.y); ctx.scale(cam.z, cam.z * v.sq); ctx.rotate(-cam.a - Math.PI / 2); ctx.translate(-cam.x, -cam.y);
+      const R = Math.hypot(W / 2, H * Math.max(v.y, 1 - v.y) / v.sq) / cam.z + 20, vx = cam.x, vy = cam.y;
       const near = (x, y, r) => (x - vx) ** 2 + (y - vy) ** 2 < (R + r) ** 2;
       // Ground.
       ctx.fillStyle = grassPattern() || '#3d8a3a'; ctx.fillRect(vx - R, vy - R, R * 2, R * 2);
@@ -557,6 +590,11 @@
       drawCar(this.car, this.t);
       for (const o of PROPS) if (near(o.x, o.y, o.r + 40)) drawProp(o, cam.a);
       ctx.restore();
+      if (v.id === 'tilt') { // A light haze in the distance, for depth.
+        const g = ctx.createLinearGradient(0, 0, 0, H * 0.4);
+        g.addColorStop(0, 'rgba(200,220,240,0.5)'); g.addColorStop(1, 'rgba(200,220,240,0)');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H * 0.4);
+      }
       this.drawHud();
     },
 
@@ -619,7 +657,15 @@
       const kmh = Math.round(Math.hypot(c.vx, c.vy) * 0.5);
       ctx.textAlign = 'center'; ctx.font = font(10); ctx.fillStyle = 'rgba(244,236,220,0.75)';
       ctx.fillText(kmh + ' KM/H', W / 2, this.touchy ? H - 22 : H - 20);
-      if (this.touchy) this.drawButtons();
+      if (this.touchy) {
+        this.drawButtons();
+        const [bx, by, br] = CAM_BTN;
+        ctx.fillStyle = 'rgba(13,10,21,0.45)'; ctx.strokeStyle = 'rgba(92,225,230,0.8)'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(bx, by, br, 0, TAU); ctx.fill(); ctx.stroke();
+        // A little camera.
+        ctx.fillStyle = '#5ce1e6'; roundRect(bx - 11, by - 7, 22, 14, 3); ctx.fill(); ctx.fillRect(bx - 4, by - 10, 8, 4);
+        ctx.fillStyle = '#0d0a15'; ctx.beginPath(); ctx.arc(bx, by, 4.5, 0, TAU); ctx.fill();
+      }
       ctx.restore();
     },
     drawButtons() {
@@ -679,6 +725,12 @@
       ctx.globalAlpha = 1;
       ctx.restore();
       if (locked) { ctx.font = font(30); ctx.fillStyle = '#f4ecdc'; ctx.fillText('🔒', W / 2, 400); }
+      // The camera view (tap or C to change).
+      ctx.save(); ctx.textAlign = 'left';
+      ctx.fillStyle = 'rgba(92,225,230,0.15)'; roundRect(12, 14, 172, 30, 8); ctx.fill();
+      ctx.font = font(8); ctx.fillStyle = '#5ce1e6'; ctx.fillText((this.touchy ? 'VIEW: ' : 'C  VIEW: ') + VIEWS[this.view].name, 24, 30);
+      ctx.restore();
+      ctx.font = font(8); ctx.fillStyle = '#a39abb'; ctx.fillText((this.pick + 1) + ' / ' + CARS.length, W / 2, 530);
       // Arrows.
       ctx.fillStyle = '#f4ecdc';
       for (const d of [-1, 1]) {
@@ -720,37 +772,67 @@
     ctx.restore();
   }
   // A car seen from above, pointing along h. Front wheels turn with the steering.
+  // The outline of a car's body: a rounded box, or a wedge (narrow nose) for the supercar.
+  function bodyPath(s, x, y, L, Wd, r) {
+    if (s.shape !== 'wedge') { roundRect(x, y, L, Wd, r); return; }
+    const n = Wd * 0.2;
+    ctx.beginPath(); ctx.moveTo(x + r, y); ctx.lineTo(x + L - r * 1.5, y + n); ctx.quadraticCurveTo(x + L, y + n, x + L, y + n + r);
+    ctx.lineTo(x + L, y + Wd - n - r); ctx.quadraticCurveTo(x + L, y + Wd - n, x + L - r * 1.5, y + Wd - n); ctx.lineTo(x + r, y + Wd);
+    ctx.quadraticCurveTo(x, y + Wd, x, y + Wd - r); ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y); ctx.closePath();
+  }
+  // A car seen from above, pointing along h. Front wheels turn with the steering.
   function drawCar(c, t) {
-    const s = c.spec, L = s.L, Wd = s.Wd;
+    const s = c.spec, L = s.L, Wd = s.Wd, van = s.shape === 'van';
     ctx.save(); ctx.translate(c.x, c.y);
-    // Shadow (not turned with the car, so it always falls the same way on screen... close enough from above).
-    ctx.fillStyle = 'rgba(0,0,0,0.32)';
-    ctx.save(); ctx.rotate(c.h); roundRect(-L / 2 + 3, -Wd / 2 + 4, L, Wd, 6); ctx.fill(); ctx.restore();
     ctx.rotate(c.h);
+    // Neon under the car, then the shadow.
+    if (s.glow) { ctx.fillStyle = s.glow; ctx.globalAlpha *= 0.35; ctx.beginPath(); ctx.ellipse(0, 0, L * 0.68, Wd * 0.85, 0, 0, TAU); ctx.fill(); ctx.globalAlpha /= 0.35; }
+    ctx.fillStyle = 'rgba(0,0,0,0.32)'; bodyPath(s, -L / 2 + 3, -Wd / 2 + 4, L, Wd, 6); ctx.fill();
     // Wheels.
     ctx.fillStyle = '#121216';
     const wl = L * 0.2, ww = 5;
-    for (const [ax, turn] of [[L * 0.3, true], [-L * 0.3, false]]) {
+    for (const [ax, turn] of [[L * (van ? 0.34 : 0.3), true], [-L * 0.3, false]]) {
       for (const sd of [-1, 1]) {
-        ctx.save(); ctx.translate(ax, sd * (Wd / 2 - 1)); if (turn) ctx.rotate((c.steer || 0) * 0.45);
+        ctx.save(); ctx.translate(ax, sd * (Wd / 2 - 1 - (turn && s.shape === 'wedge' ? Wd * 0.12 : 0))); if (turn) ctx.rotate((c.steer || 0) * 0.45);
         ctx.fillRect(-wl / 2, -ww / 2, wl, ww); ctx.restore();
       }
     }
     // Body.
-    ctx.fillStyle = s.dark; roundRect(-L / 2, -Wd / 2, L, Wd, 6); ctx.fill();
-    ctx.fillStyle = s.body; roundRect(-L / 2 + 1, -Wd / 2 + 2, L - 2, Wd - 4, 5); ctx.fill();
+    ctx.fillStyle = s.dark; bodyPath(s, -L / 2, -Wd / 2, L, Wd, van ? 4 : 6); ctx.fill();
+    ctx.fillStyle = s.body; bodyPath(s, -L / 2 + 1, -Wd / 2 + 2, L - 2, Wd - 4, van ? 3 : 5); ctx.fill();
+    if (s.hood) { // Bonnet and boot in another colour.
+      ctx.fillStyle = s.hood;
+      ctx.save(); bodyPath(s, -L / 2 + 1, -Wd / 2 + 2, L - 2, Wd - 4, 5); ctx.clip();
+      ctx.fillRect(L * 0.22, -Wd / 2, L * 0.3, Wd); ctx.fillRect(-L / 2, -Wd / 2, L * 0.17, Wd);
+      ctx.restore();
+    }
     if (s.stripes) { ctx.fillStyle = s.trim; ctx.fillRect(-L / 2 + 1, -3.5, L - 2, 2.5); ctx.fillRect(-L / 2 + 1, 1, L - 2, 2.5); }
-    // Windows and roof.
-    ctx.fillStyle = '#1d2a3c';
-    ctx.beginPath(); ctx.moveTo(L * 0.2, -Wd / 2 + 3.5); ctx.lineTo(L * 0.05, -Wd / 2 + 4.5); ctx.lineTo(L * 0.05, Wd / 2 - 4.5); ctx.lineTo(L * 0.2, Wd / 2 - 3.5); ctx.closePath(); ctx.fill();
-    ctx.fillRect(-L * 0.28, -Wd / 2 + 4.5, L * 0.08, Wd - 9);
-    ctx.fillStyle = s.stripes ? s.body : s.dark; ctx.fillRect(-L * 0.2, -Wd / 2 + 4, L * 0.25, Wd - 8);
-    if (s.stripes) { ctx.fillStyle = s.trim; ctx.fillRect(-L * 0.2, -3.5, L * 0.25, 2.5); ctx.fillRect(-L * 0.2, 1, L * 0.25, 2.5); }
-    ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(L * 0.08, -Wd / 2 + 5, L * 0.08, 3);
+    if (van) {
+      // A tall roof over most of the van, a windscreen at the front and a sign on top.
+      ctx.fillStyle = '#1d2a3c'; ctx.fillRect(L * 0.22, -Wd / 2 + 3, L * 0.09, Wd - 6);
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(-L / 2 + 3, -Wd / 2 + 3.5, L * 0.7, Wd - 7);
+      ctx.fillStyle = s.trim; ctx.fillRect(-L / 2 + 3, -Wd / 2 + 3.5, L * 0.7, 2); ctx.fillRect(-L / 2 + 3, Wd / 2 - 5.5, L * 0.7, 2);
+      ctx.save(); ctx.translate(-L * 0.12, 0); ctx.rotate(Math.PI / 2);
+      ctx.fillStyle = s.trim; roundRect(-10, -5, 20, 10, 2); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 6px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(s.sign || '', 0, 0.5);
+      ctx.restore();
+    } else {
+      // Windows and roof.
+      const wed = s.shape === 'wedge';
+      ctx.fillStyle = '#1d2a3c';
+      const f0 = wed ? 0.12 : 0.2, f1 = wed ? -0.02 : 0.05;
+      ctx.beginPath(); ctx.moveTo(L * f0, -Wd / 2 + 4.5); ctx.lineTo(L * f1, -Wd / 2 + 4.5); ctx.lineTo(L * f1, Wd / 2 - 4.5); ctx.lineTo(L * f0, Wd / 2 - 4.5); ctx.closePath(); ctx.fill();
+      ctx.fillRect(-L * 0.28, -Wd / 2 + 4.5, L * 0.08, Wd - 9);
+      ctx.fillStyle = s.stripes ? s.body : s.hood && !wed ? s.body : s.dark; ctx.fillRect(-L * 0.2, -Wd / 2 + 4, L * (wed ? 0.18 : 0.25), Wd - 8);
+      if (s.stripes) { ctx.fillStyle = s.trim; ctx.fillRect(-L * 0.2, -3.5, L * 0.25, 2.5); ctx.fillRect(-L * 0.2, 1, L * 0.25, 2.5); }
+      if (wed) { ctx.fillStyle = s.trim; ctx.fillRect(L * 0.2, -1, L * 0.26, 2); ctx.fillRect(-L / 2 + 2, -Wd / 2 + 3, 3, Wd - 6); }
+      ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(L * (f1 + 0.03), -Wd / 2 + 5, L * 0.08, 3);
+    }
     // Spoiler.
-    if (s.spoiler) { ctx.fillStyle = s.trim; ctx.fillRect(-L / 2 - 1, -Wd / 2 + 1, 4, Wd - 2); }
+    if (s.spoiler) { ctx.fillStyle = s.trim === '#16161a' ? '#16161a' : s.trim; ctx.fillRect(-L / 2 - 1, -Wd / 2 + 1, 4, Wd - 2); }
     // Lights.
-    ctx.fillStyle = '#fff6c8'; ctx.fillRect(L / 2 - 3, -Wd / 2 + 2.5, 3, 4); ctx.fillRect(L / 2 - 3, Wd / 2 - 6.5, 3, 4);
+    const ly = s.shape === 'wedge' ? Wd * 0.2 : 0;
+    ctx.fillStyle = '#fff6c8'; ctx.fillRect(L / 2 - 3, -Wd / 2 + 2.5 + ly, 3, 4); ctx.fillRect(L / 2 - 3, Wd / 2 - 6.5 - ly, 3, 4);
     ctx.fillStyle = c.brake || c.hand ? '#ff2a3a' : '#a0141e'; ctx.fillRect(-L / 2, -Wd / 2 + 2.5, 2.5, 4); ctx.fillRect(-L / 2, Wd / 2 - 6.5, 2.5, 4);
     if (c.brake || c.hand) { ctx.fillStyle = 'rgba(255,40,60,0.25)'; ctx.beginPath(); ctx.arc(-L / 2 - 4, 0, 10, 0, TAU); ctx.fill(); }
     ctx.restore();
