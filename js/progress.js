@@ -60,7 +60,7 @@
     ['ppgame', '🏓', 'Game point', 'Win a game against the computer in Ping Pong.', () => !!P.flags.ppgame],
     ['ppwin', '🥇', 'Table tennis champ', 'Beat the computer in a Ping Pong match.', () => !!P.flags.ppwin],
     ['pprally', '🔁', 'Long rally', 'Win a point after a rally of 12 shots or more in Ping Pong.', () => !!P.flags.pprally],
-    ['hoopswin', '🏀', 'Streetball king', 'Beat Dre or Kingston in Rooftop Hoops.', () => !!P.flags.hoopswin],
+    ['hoopswin', '🏀', 'Streetball king', 'Win a game of Rooftop Hoops on Starter or All-Star.', () => !!P.flags.hoopswin],
     ['hoopsdunk', '💥', 'Posterized', 'Dunk in Rooftop Hoops.', () => !!P.flags.hoopsdunk],
     ['hoopsankles', '🦶', 'Ankle breaker', 'Break the defender\'s ankles with a crossover in Rooftop Hoops.', () => !!P.flags.hoopsankles],
     ['gppodium', '🏁', 'Podium', 'Finish in the top 3 of an Apex GP race.', () => !!P.flags.gppodium],
