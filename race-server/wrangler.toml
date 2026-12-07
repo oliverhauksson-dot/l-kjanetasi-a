@@ -1,0 +1,20 @@
+# The race rooms Worker (see README.md). Cloudflare reads this file when it builds the Worker from GitHub.
+# name must match the Worker's name in the Cloudflare dashboard.
+name = "jurtu-race"
+main = "worker.js"
+compatibility_date = "2025-11-01"
+workers_dev = true
+
+# The game connects to wss://pocketarcade.net/api/race/<CODE>. This route is more exact than the leaderboard's
+# pocketarcade.net/api/*, so Cloudflare sends these addresses here and everything else under /api/ to the leaderboard.
+routes = [{ pattern = "pocketarcade.net/api/race*", zone_name = "pocketarcade.net" }]
+
+# One room per code: the RaceRoom class in worker.js.
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "RaceRoom"
+
+# Makes the RaceRoom class the first time the Worker is built. Never change or remove this entry.
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["RaceRoom"]
