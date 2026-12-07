@@ -43,7 +43,12 @@ input:focus { outline: 3px solid var(--yellow); }
 .card .ico { font-size: 40px; line-height: 1; }
 .card h3 { margin: 0; font: 700 24px/1.1 var(--hand); }
 .card p { margin: 0; font-size: 14px; }
-.card .king { font-weight: 700; font-size: 13px; background: rgba(255, 255, 255, .6); border-radius: 8px; padding: 4px 8px; justify-self: start; }
+.king { display: grid; justify-items: center; text-align: center; gap: 2px; padding: 18px 16px 16px; border: 3px solid var(--ink); border-radius: 18px; background: var(--yellow); box-shadow: 5px 5px 0 var(--ink); transform: rotate(1deg); }
+.king .crown { font-size: 54px; line-height: 1; animation: bob 2.4s ease-in-out infinite; }
+.king small { font: 700 16px/1 var(--hand); text-transform: uppercase; letter-spacing: 1px; color: var(--soft); }
+.king strong { font: 700 40px/1.1 var(--hand); color: var(--red); word-break: break-word; }
+@keyframes bob { 50% { transform: translateY(-6px) rotate(-6deg); } }
+.card .cking { font-weight: 700; font-size: 13px; background: rgba(255, 255, 255, .6); border-radius: 8px; padding: 4px 8px; justify-self: start; }
 .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
 .tabs button { font: 700 15px/1 var(--body); border: 2px solid var(--ink); background: #fff; color: var(--ink); border-radius: 999px; padding: 8px 14px; cursor: pointer; }
 .tabs button[aria-selected="true"] { background: var(--ink); color: #fff; }
@@ -69,25 +74,10 @@ input:focus { outline: 3px solid var(--yellow); }
 .panel .big { font: 700 56px/1 var(--hand); color: var(--blue); }
 .panel .row { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
 
-/* Reaction Duel */
-.tapzone { position: absolute; inset: 0; display: grid; place-items: center; font: 700 34px/1.2 var(--hand); color: #fff; text-align: center; padding: 20px; cursor: pointer; }
-.tapzone.wait { background: var(--red); } .tapzone.go { background: var(--green); } .tapzone.idle { background: var(--blue); }
-.duel { position: absolute; inset: 0; display: grid; grid-template-rows: 1fr 1fr; }
-.duel .half { position: relative; display: grid; place-items: center; font: 700 30px/1.2 var(--hand); color: #fff; text-align: center; cursor: pointer; border: 0; }
-.duel .half.p1 { transform: rotate(180deg); border-bottom: 3px solid var(--ink); }
-.duel .half small { display: block; font-size: 18px; opacity: .85; }
-
-/* Typing Race */
-.typing { width: min(640px, 94vw); display: grid; gap: 16px; align-self: start; margin-top: 24px; }
-.words { font: 700 26px/1.6 var(--body); background: #fff; border: 2px solid var(--ink); border-radius: 14px; padding: 14px 16px; min-height: 120px; }
-.words span { padding: 0 3px; border-radius: 6px; }
-.words .now { background: var(--yellow); } .words .ok { color: var(--green); } .words .bad { color: var(--red); text-decoration: line-through; }
-.typing input { width: 100%; text-transform: none; font-size: 22px; }
-
-/* Darts */
+/* Snake */
 .stage canvas { display: block; width: 100%; height: 100%; }
 @media (max-width: 520px) {
   body { padding-left: 46px; background: linear-gradient(90deg, transparent 30px, var(--margin) 30px, var(--margin) 32px, transparent 32px), repeating-linear-gradient(180deg, transparent 0 31px, var(--line) 31px 32px), var(--paper); }
   h1 { font-size: 36px; } h1 span { font-size: 48px; }
 }
-@media (prefers-reduced-motion: reduce) { .card, .card:hover { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .card, .card:hover { transform: none; } .king .crown { animation: none; } }

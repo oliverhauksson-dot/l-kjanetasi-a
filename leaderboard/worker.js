@@ -448,9 +448,7 @@ async function profile(db, body, who) {
 const SCHOOLS = { alftanes: 'Álftanes' }; // Add a school here, and its code to SCHOOL_CODES.
 // The school arcade's own games, with the same kind of limits as GAMES above.
 const SCHOOL_GAMES = {
-  reaction: { min: 80, max: 1500, lowerWins: true }, // Reaction Duel, solo: average of 5 reactions in milliseconds.
-  typing: { max: 250 }, // Typing Race: words per minute in 30 seconds.
-  darts: { max: 540 }, // Darts: points with 9 darts (treble 20 every time is 540).
+  snake: { max: 397 }, // The school's own Snake: apples eaten. The 20x20 page is full at 397.
 };
 let schoolTables = false;
 function schoolCode(env, school) {

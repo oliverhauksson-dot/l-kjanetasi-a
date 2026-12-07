@@ -2,7 +2,7 @@
    A player joins once with the school's code (checked by the leaderboard server, never in this file), using the same
    name and PIN as the jurtu.com leaderboards. Every game has a school top 10, and the #1 in each game wears the crown.
    The server part is "Schools" in leaderboard/worker.js. To add a game: add it to GAMES below, give it a play function
-   like the three at the bottom, and add it to SCHOOL_GAMES in leaderboard/worker.js. */
+   like snake at the bottom, and add it to SCHOOL_GAMES in leaderboard/worker.js. */
 (() => {
   const SCHOOL = 'alftanes';
   const $ = (id) => document.getElementById(id);
@@ -10,11 +10,9 @@
   const API = /(^|\.)jurtu\.com$/.test(location.hostname) ? 'https://pocketarcade.net' : '';
   const OFFLINE = 'The arcade server can\'t be reached right now. Try again soon.';
 
-  // [id, name, icon, what it is, card colour, tilt, unit, lower is better]
+  // The games. To add one: a line here, a play function at the bottom (see snake), and a line in SCHOOL_GAMES in leaderboard/worker.js.
   const GAMES = [
-    { id: 'reaction', name: 'Reaction Duel', ico: '⚡', text: 'Tap the moment it turns green. Play alone for the top 10, or 2 players on one phone.', c: '#ffd23f', r: '-2deg', unit: 'ms', lower: true },
-    { id: 'typing', name: 'Typing Race', ico: '⌨️', text: 'Type as many words as you can in 30 seconds.', c: '#9fd8ff', r: '1.5deg', unit: 'WPM' },
-    { id: 'darts', name: 'Darts', ico: '🎯', text: '9 darts. Tap to throw when the wobbly aim is on the treble 20.', c: '#ffb0a8', r: '-1deg', unit: 'pts' },
+    { id: 'snake', name: 'Snake', ico: '🐍', text: 'Eat the apples, grow longer, don\'t hit the edge or yourself.', c: '#b9f0a8', r: '-1.5deg', unit: 'apples' },
   ];
   const game = (id) => GAMES.find((g) => g.id === id);
   const fmt = (id, v) => v + ' ' + game(id).unit;
@@ -67,7 +65,7 @@
   });
 
   /* ---------- Home: game cards, crowns and the school top 10 ---------- */
-  let tab = 'reaction';
+  let tab = 'snake';
   async function showHome() {
     const me = player.get();
     if (!me) return showJoin();
@@ -77,14 +75,19 @@
     if (error) return status(error);
     status('');
     $('join').hidden = true; $('home').hidden = false;
-    $('who').textContent = 'Hi ' + me.name + '! Pick a game.';
+    $('who').textContent = 'Hi ' + me.name + '!';
+    const king = data.kings.snake;
+    $('king').textContent = '';
+    $('king').append(el('span', 'crown', '👑'), el('small', null, 'King of the school'),
+      el('strong', null, king ? king.name : 'Nobody yet'),
+      el('span', null, king ? fmt('snake', king.score) + (king.name === me.name ? ' · That\'s you! Defend it.' : ' · Beat it to take the crown.') : 'Be the first to take the crown!'));
     const cards = $('cards'); cards.textContent = '';
     GAMES.forEach((g) => {
       const b = el('button', 'card'); b.type = 'button';
       b.style.setProperty('--c', g.c); b.style.setProperty('--r', g.r);
       const k = data.kings[g.id];
       b.append(el('span', 'ico', g.ico), el('h3', null, g.name), el('p', null, g.text),
-        el('span', 'king', k ? '👑 ' + k.name + ' · ' + fmt(g.id, k.score) : '👑 No king yet. Be the first!'));
+        el('span', 'cking', k ? '👑 ' + k.name + ' · ' + fmt(g.id, k.score) : '👑 No king yet. Be the first!'));
       b.addEventListener('click', () => play(g.id));
       cards.appendChild(b);
     });
@@ -127,6 +130,7 @@
   function open(id) {
     $('gtitle').textContent = game(id).ico + ' ' + game(id).name; $('ghud').textContent = '';
     $('screen').hidden = false; document.body.style.overflow = 'hidden';
+    if (document.activeElement) document.activeElement.blur(); // So Space doesn't press the game card again behind the game.
   }
   function close() {
     if (stop) stop(); stop = null;
@@ -169,217 +173,100 @@
   function play(id) {
     if (stop) stop();
     open(id);
-    ({ reaction: reactionMenu, typing, darts })[id]();
+    ({ snake })[id]();
   }
 
-  /* ---------- Reaction Duel ---------- */
-  function reactionMenu() {
-    stage.textContent = ''; hud('');
-    const p = el('div', 'panel');
-    const solo = el('button', 'btn', 'Solo: 5 tries'); solo.type = 'button';
-    const duel = el('button', 'btn blue', '2 players, one phone'); duel.type = 'button';
-    solo.addEventListener('click', reactionSolo); duel.addEventListener('click', reactionDuel);
-    const row = el('div', 'row'); row.append(solo, duel);
-    p.append(el('h2', null, 'Reaction Duel'), el('p', null, 'Wait for green, then tap as fast as you can. Tap too early and it doesn\'t count.'), row);
-    stage.appendChild(p);
-  }
-  function reactionSolo() {
-    const L = life(); stop = L.end;
-    stage.textContent = '';
-    const zone = el('div', 'tapzone idle'); stage.appendChild(zone);
-    const times = []; let state = 'idle', went = 0, timer = 0;
-    const show = (cls, text) => { zone.className = 'tapzone ' + cls; zone.textContent = text; };
-    const next = () => {
-      hud('Try ' + (times.length + 1) + ' of 5');
-      state = 'wait'; show('wait', 'Wait for green...');
-      timer = setTimeout(() => { state = 'go'; went = performance.now(); show('go', 'TAP!'); }, 1000 + Math.random() * 2500);
-    };
-    L.on(zone, 'pointerdown', (e) => {
-      e.preventDefault();
-      if (state === 'idle') return next();
-      if (state === 'wait') { clearTimeout(timer); state = 'idle'; show('idle', 'Too soon! Tap to try again.'); return; }
-      if (state !== 'go') return;
-      const ms = Math.round(performance.now() - went); times.push(ms);
-      if (times.length < 5) { state = 'idle'; show('idle', ms + ' ms · tap for the next one'); return; }
-      const avg = Math.round(times.reduce((x, y) => x + y, 0) / 5);
-      state = 'done'; L.end(); stop = null;
-      finish('reaction', Math.max(80, Math.min(1500, avg)), avg < 250 ? 'Lightning fast!' : 'Your average', reactionSolo);
-    });
-    const old = L.end; stop = () => { clearTimeout(timer); old(); };
-    show('idle', 'Tap to start');
-  }
-  function reactionDuel() {
-    const L = life();
-    stage.textContent = '';
-    const wrap = el('div', 'duel');
-    const halves = [el('button', 'half p1'), el('button', 'half p2')];
-    halves.forEach((h) => { h.type = 'button'; wrap.appendChild(h); });
-    stage.appendChild(wrap);
-    const score = [0, 0], TO = 5; let state = 'ready', timer = 0;
-    stop = () => { clearTimeout(timer); L.end(); };
-    const paint = (txt, col) => halves.forEach((h, i) => {
-      h.style.background = col; h.textContent = '';
-      h.append(document.createTextNode(typeof txt === 'function' ? txt(i) : txt), el('small', null, 'Player ' + (i + 1) + ': ' + score[i] + ' · first to ' + TO));
-    });
-    const start = () => {
-      state = 'wait';
-      hud(score[0] + ' – ' + score[1]);
-      paint('Wait for green...', 'var(--red)');
-      timer = setTimeout(() => { state = 'go'; paint('TAP!', 'var(--green)'); }, 1200 + Math.random() * 3000);
-    };
-    const point = (i, why) => {
-      score[i]++; state = 'shown';
-      hud(score[0] + ' – ' + score[1]);
-      if (score[i] >= TO) { state = 'over'; paint((j) => (j === i ? '🏆 You win!' : 'You lose! Tap to play again'), 'var(--blue)'); return; }
-      paint((j) => (j === i ? 'Point!' : why), 'var(--blue)');
-      timer = setTimeout(start, 1500);
-    };
-    halves.forEach((h, i) => L.on(h, 'pointerdown', (e) => {
-      e.preventDefault();
-      if (state === 'ready') return start();
-      if (state === 'over') { score[0] = score[1] = 0; return start(); }
-      if (state === 'wait') { clearTimeout(timer); return point(1 - i, 'Too soon!'); } // Tapping before green gives the point away.
-      if (state === 'go') point(i, 'Too slow!');
-    }));
-    paint('Tap to start', 'var(--blue)');
-  }
-
-  /* ---------- Typing Race ---------- */
-  const WORDS = ('apple house green river cloud jump happy music water friend school pencil table window light ' +
-    'summer winter tiger horse rocket planet ocean island garden yellow purple orange banana coffee pizza ' +
-    'soccer guitar camera dragon castle forest mountain bridge rabbit monkey turtle penguin dolphin pirate ' +
-    'robot magic secret puzzle hammer ladder candle mirror pillow blanket jacket rainbow thunder sunset ' +
-    'teacher lesson chalk paper eraser ruler class break lunch bus snow wave fish boat star moon sun fire ' +
-    'game score level fast slow quick brave smart funny lucky crazy quiet loud bright dark cold warm').split(' ');
-  function typing() {
-    const L = life(); stop = L.end;
-    stage.textContent = '';
-    const box = el('div', 'typing');
-    const words = el('div', 'words');
-    const input = el('input'); input.autocomplete = 'off'; input.setAttribute('autocapitalize', 'off'); input.setAttribute('autocorrect', 'off'); input.spellcheck = false;
-    input.placeholder = 'Start typing to begin';
-    box.append(el('p', null, 'Type the yellow word and press space. You have 30 seconds.'), words, input);
-    stage.appendChild(box);
-    const list = Array.from({ length: 200 }, () => WORDS[Math.floor(Math.random() * WORDS.length)]);
-    let at = 0, chars = 0, started = 0, done = false;
-    const show = () => {
-      words.textContent = '';
-      const from = Math.max(0, at - 2);
-      list.slice(from, from + 12).forEach((w, k) => {
-        const s = el('span', null, w);
-        const i = from + k;
-        if (i === at) s.className = 'now'; else if (i < at) s.className = list[i].ok ? 'ok' : 'bad';
-        words.append(s, ' ');
-      });
-    };
-    list.forEach((w, i) => { list[i] = new String(w); });
-    show(); hud('30 s');
-    input.focus();
-    const end = () => {
-      done = true; L.end(); stop = null;
-      const wpm = Math.round(chars / 5 / 0.5);
-      if (wpm < 1) { stage.textContent = ''; const p = el('div', 'panel'); const b = el('button', 'btn', 'Try again'); b.type = 'button'; b.addEventListener('click', typing); p.append(el('h2', null, 'No words typed'), b); stage.appendChild(p); return; }
-      finish('typing', Math.min(250, wpm), wpm >= 60 ? 'Super speedy!' : 'Words per minute', typing);
-    };
-    L.on(input, 'input', () => {
-      if (done) return;
-      if (!started) {
-        started = performance.now();
-        L.frame(() => { const left = 30 - (performance.now() - started) / 1000; hud(Math.max(0, Math.ceil(left)) + ' s'); if (left <= 0) { end(); return false; } });
-      }
-      const v = input.value;
-      if (/\s/.test(v)) {
-        const typed = v.trim();
-        if (typed) {
-          const target = String(list[at]);
-          list[at].ok = typed.toLowerCase() === target;
-          if (list[at].ok) chars += target.length + 1;
-          at++;
-        }
-        input.value = '';
-        show();
-      }
-    });
-  }
-
-  /* ---------- Darts ---------- */
-  // The numbers around a dartboard, clockwise from the top.
-  const ORDER = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5];
-  // What a dart scores at (x, y), in board units where the outside of the double ring is 1.
-  function dartScore(x, y) {
-    const r = Math.hypot(x, y);
-    if (r > 1) return { pts: 0, label: 'Miss' };
-    if (r < 0.037) return { pts: 50, label: 'Bullseye!' };
-    if (r < 0.094) return { pts: 25, label: 'Bull 25' };
-    const deg = (Math.atan2(x, -y) * 180 / Math.PI + 360 + 9) % 360;
-    const n = ORDER[Math.floor(deg / 18)];
-    if (r > 0.582 && r < 0.629) return { pts: n * 3, label: 'Treble ' + n };
-    if (r > 0.953) return { pts: n * 2, label: 'Double ' + n };
-    return { pts: n, label: String(n) };
-  }
-  function darts() {
+  /* ---------- Snake ----------
+     Drawn like a doodle on squared paper: a blue ink snake and red apples. Steer with the arrow keys or WASD,
+     or swipe anywhere on a phone. It gets a little faster with every apple. */
+  function snake() {
     const L = life(); stop = L.end;
     stage.textContent = '';
     const cv = el('canvas'); stage.appendChild(cv);
     const ctx = cv.getContext('2d');
-    let W = 0, H = 0, R = 0, cx = 0, cy = 0;
+    const N = 20;
+    let S = 0, ox = 0, oy = 0;
     const size = () => {
       const dpr = Math.min(2, window.devicePixelRatio || 1);
-      W = stage.clientWidth; H = stage.clientHeight;
+      const W = stage.clientWidth, H = stage.clientHeight;
       cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      R = Math.min(W, H - 90) * 0.42; cx = W / 2; cy = (H - 60) / 2 + 10;
+      S = Math.floor(Math.min(W - 16, H - 70) / N); ox = Math.round((W - S * N) / 2); oy = Math.round((H - 50 - S * N) / 2);
     };
     size(); L.on(window, 'resize', size);
-    const thrown = []; let total = 0, last = '', t0 = performance.now(), flash = 0;
-    const DARTS = 9;
-    // The aim wobbles around the board in a loopy path, a little faster with every throw.
-    const aim = (t) => {
-      const s = (t - t0) / 1000, k = 1 + thrown.length * 0.06;
-      return { x: 0.62 * Math.sin(s * 1.7 * k) * Math.cos(s * 0.45), y: -0.35 + 0.55 * Math.sin(s * 2.3 * k + 1) };
+    let body = [{ x: 9, y: 10 }, { x: 8, y: 10 }, { x: 7, y: 10 }], dir = { x: 1, y: 0 }, queue = [];
+    let score = 0, step = 0.14, acc = 0, last = 0, waiting = true, dead = false, bump = 0;
+    const place = () => { let p; do { p = { x: Math.floor(Math.random() * N), y: Math.floor(Math.random() * N) }; } while (body.some((b) => b.x === p.x && b.y === p.y)); return p; };
+    let apple = place();
+    const turn = (dx, dy) => {
+      waiting = false;
+      const lastDir = queue.length ? queue[queue.length - 1] : dir;
+      if ((lastDir.x === -dx && lastDir.y === -dy) || (lastDir.x === dx && lastDir.y === dy)) return;
+      if (queue.length < 3) queue.push({ x: dx, y: dy });
     };
-    const ring = (r, col) => { ctx.beginPath(); ctx.arc(cx, cy, r * R, 0, Math.PI * 2); ctx.fillStyle = col; ctx.fill(); };
-    const board = () => {
-      ring(1.12, '#1f2a44');
-      // Segments, from the outside in: double, outer single, treble, inner single.
-      const bands = [[0.953, 1, ['#e5484d', '#2fa36b']], [0.629, 0.953, ['#1f2a44', '#f3e7c9']], [0.582, 0.629, ['#e5484d', '#2fa36b']], [0.094, 0.582, ['#1f2a44', '#f3e7c9']]];
-      bands.forEach(([r0, r1, cols]) => {
-        for (let i = 0; i < 20; i++) {
-          const a0 = (i * 18 - 9 - 90) * Math.PI / 180, a1 = a0 + Math.PI / 10;
-          ctx.beginPath(); ctx.arc(cx, cy, r1 * R, a0, a1); ctx.arc(cx, cy, r0 * R, a1, a0, true); ctx.closePath();
-          ctx.fillStyle = cols[i % 2]; ctx.fill();
-        }
-      });
-      ring(0.094, '#2fa36b'); ring(0.037, '#e5484d');
-      ctx.fillStyle = '#fff'; ctx.font = '700 ' + Math.round(R * 0.085) + 'px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ORDER.forEach((n, i) => { const a = (i * 18 - 90) * Math.PI / 180; ctx.fillText(n, cx + Math.cos(a) * R * 1.06, cy + Math.sin(a) * R * 1.06); });
-    };
-    L.frame((t) => {
-      ctx.clearRect(0, 0, W, H);
-      board();
-      thrown.forEach((d) => {
-        const x = cx + d.x * R, y = cy + d.y * R;
-        ctx.fillStyle = '#ffd23f'; ctx.strokeStyle = '#1f2a44'; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      });
-      if (thrown.length < DARTS) {
-        const a = aim(t), x = cx + a.x * R, y = cy + a.y * R;
-        ctx.strokeStyle = '#2f6fde'; ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.arc(x, y, 14, 0, Math.PI * 2); ctx.moveTo(x - 22, y); ctx.lineTo(x + 22, y); ctx.moveTo(x, y - 22); ctx.lineTo(x, y + 22); ctx.stroke();
+    L.on(document, 'keydown', (e) => {
+      const m = { ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1], ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0] }[e.code];
+      if (m) { e.preventDefault(); turn(m[0], m[1]); } else if (e.code === 'Space') { e.preventDefault(); waiting = false; }
+    });
+    let start = null;
+    L.on(stage, 'pointerdown', (e) => { start = { x: e.clientX, y: e.clientY }; });
+    L.on(stage, 'pointermove', (e) => {
+      if (!start) return;
+      const dx = e.clientX - start.x, dy = e.clientY - start.y;
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < 22) return;
+      if (Math.abs(dx) > Math.abs(dy)) turn(Math.sign(dx), 0); else turn(0, Math.sign(dy));
+      start = { x: e.clientX, y: e.clientY };
+    });
+    L.on(stage, 'pointerup', () => { if (start) waiting = false; start = null; });
+    L.on(stage, 'touchmove', (e) => e.preventDefault(), { passive: false });
+    const tick = () => {
+      if (queue.length) dir = queue.shift();
+      const h = body[0], n = { x: h.x + dir.x, y: h.y + dir.y };
+      const eat = n.x === apple.x && n.y === apple.y;
+      const self = body.some((b, i) => (eat || i < body.length - 1) && b.x === n.x && b.y === n.y);
+      if (n.x < 0 || n.y < 0 || n.x >= N || n.y >= N || self) {
+        dead = true;
+        L.later(() => { L.end(); stop = null; score > 0 ? finish('snake', score, score >= 30 ? 'What a snake!' : 'Apples eaten', snake) : again(); }, 700);
+        return;
       }
-      ctx.fillStyle = '#1f2a44'; ctx.textAlign = 'center'; ctx.font = '700 22px "Marker Felt", "Comic Sans MS", cursive';
-      ctx.fillText(thrown.length < DARTS ? 'Tap to throw' : '', W / 2, H - 52);
-      if (last && t - flash < 1200) { ctx.fillStyle = '#e5484d'; ctx.font = '700 30px "Marker Felt", "Comic Sans MS", cursive'; ctx.fillText(last, W / 2, H - 20); }
-      hud('Dart ' + Math.min(DARTS, thrown.length + 1) + '/' + DARTS + ' · ' + total + ' pts');
+      body.unshift(n);
+      if (eat) { score++; bump = performance.now(); step = Math.max(0.065, step - 0.003); if (body.length >= N * N) { dead = true; L.later(() => { L.end(); stop = null; finish('snake', Math.min(397, score), 'You filled the page!', snake); }, 500); return; } apple = place(); }
+      else body.pop();
+    };
+    const again = () => { stage.textContent = ''; const p = el('div', 'panel'); const b = el('button', 'btn', 'Try again'); b.type = 'button'; b.addEventListener('click', snake); p.append(el('h2', null, 'Oops! No apples.'), b); stage.appendChild(p); };
+    const cell = (x, y) => [ox + x * S + S / 2, oy + y * S + S / 2];
+    L.frame((t) => {
+      const dt = last ? Math.min(0.1, (t - last) / 1000) : 0; last = t;
+      if (!waiting && !dead) { acc += dt; while (acc >= step && !dead) { acc -= step; tick(); } }
+      const W = cv.width, H = cv.height;
+      ctx.clearRect(0, 0, W, H);
+      // Squared paper.
+      ctx.fillStyle = '#fff'; ctx.fillRect(ox, oy, S * N, S * N);
+      ctx.strokeStyle = '#d7e6f7'; ctx.lineWidth = 1; ctx.beginPath();
+      for (let i = 0; i <= N; i++) { ctx.moveTo(ox + i * S + .5, oy); ctx.lineTo(ox + i * S + .5, oy + S * N); ctx.moveTo(ox, oy + i * S + .5); ctx.lineTo(ox + S * N, oy + i * S + .5); }
+      ctx.stroke();
+      ctx.strokeStyle = '#1f2a44'; ctx.lineWidth = 3; ctx.strokeRect(ox, oy, S * N, S * N);
+      // The apple: a red doodle with a green leaf.
+      const [ax, ay] = cell(apple.x, apple.y), pulse = 1 + 0.08 * Math.sin(t / 180);
+      ctx.fillStyle = '#e5484d'; ctx.beginPath(); ctx.arc(ax, ay + 1, S * 0.36 * pulse, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#1f2a44'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = '#2fa36b'; ctx.beginPath(); ctx.ellipse(ax + S * 0.14, ay - S * 0.34, S * 0.14, S * 0.07, -0.6, 0, Math.PI * 2); ctx.fill();
+      // The snake: one thick blue ink line through the middle of each square, with a darker outline.
+      const pts = body.map((b) => cell(b.x, b.y));
+      const line = (w, col) => { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = ctx.lineJoin = 'round'; ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); if (pts.length === 1) ctx.lineTo(pts[0][0] + .1, pts[0][1]); ctx.stroke(); };
+      const fat = 1 + 0.18 * Math.max(0, 1 - (t - bump) / 250);
+      line(S * 0.78 * fat, '#1f2a44'); line(S * 0.6 * fat, '#2f6fde');
+      // Eyes, looking where the snake is going.
+      const [hx, hy] = pts[0];
+      [[-1, 1], [1, 1]].forEach(([sx]) => {
+        const ex = hx + dir.x * S * 0.12 + -dir.y * sx * S * 0.17, ey = hy + dir.y * S * 0.12 + dir.x * sx * S * 0.17;
+        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(ex, ey, S * 0.13, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#1f2a44'; ctx.beginPath(); ctx.arc(ex + dir.x * S * 0.04, ey + dir.y * S * 0.04, S * 0.06, 0, Math.PI * 2); ctx.fill();
+      });
+      ctx.fillStyle = '#1f2a44'; ctx.textAlign = 'center'; ctx.font = '700 20px "Marker Felt", "Comic Sans MS", cursive';
+      const H2 = stage.clientHeight;
+      ctx.fillText(dead ? 'Ouch!' : waiting ? 'Swipe or press an arrow key to start' : '', ox + S * N / 2, Math.min(H2 - 16, oy + S * N + 32));
+      hud('🍎 ' + score);
     });
-    L.on(cv, 'pointerdown', (e) => {
-      e.preventDefault();
-      if (thrown.length >= DARTS) return;
-      const now = performance.now(), a = aim(now);
-      const s = dartScore(a.x, a.y);
-      thrown.push(a); total += s.pts; last = s.label + (s.pts ? ' +' + s.pts : ''); flash = now;
-      if (thrown.length === DARTS) L.later(() => { L.end(); stop = null; total > 0 ? finish('darts', total, total >= 180 ? 'Great throwing!' : 'Your score', darts) : finishZero(); }, 1100);
-    });
-    const finishZero = () => { stage.textContent = ''; const p = el('div', 'panel'); const b = el('button', 'btn', 'Try again'); b.type = 'button'; b.addEventListener('click', darts); p.append(el('h2', null, 'All misses!'), b); stage.appendChild(p); };
   }
 
   showHome();

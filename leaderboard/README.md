@@ -128,7 +128,7 @@ Until this is done the front page keeps its normal order, and the Higher or Lowe
 
 ## Álftanes Arcade (one time, December 2026)
 
-jurtu.com/alftanes is a small arcade only for players from Álftanes, with its own games (Reaction Duel, Typing Race, Darts)
+jurtu.com/alftanes is a small arcade only for players from Álftanes, with its own notebook-style Snake game
 and its own top 10s. A player joins once with the school code. The code is kept as a **secret** in Cloudflare and must
 never be written in this repository (anyone can read the repository).
 

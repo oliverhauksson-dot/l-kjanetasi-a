@@ -54,5 +54,5 @@ Plain HTML, CSS and JavaScript. There is no build step: GitHub Pages serves thes
 - `version.json`: changes every time the site is published. A page that was left open checks it when someone comes back, and reloads to the new version (only on the front page).
 - `leaderboard/`: the small Cloudflare server that keeps the leaderboard scores. See `leaderboard/README.md` for how to set it up.
 - `games/*.html`, `about.html`, `privacy.html`: the "how to play" and info pages, styled by `page.css`. Each game page also plays its game: two shared lines pull in `_includes/game-head.html` (the game code) and `_includes/game-screen.html` (the game screen, the same as on the front page).
-- `alftanes/`: the Álftanes Arcade at jurtu.com/alftanes, a separate little arcade with its own look and games (Reaction Duel, Typing Race, Darts), only for players who join with the school code. Its server part and setup are in `leaderboard/README.md` ("Álftanes Arcade").
+- `alftanes/`: the Álftanes Arcade at jurtu.com/alftanes, a separate little arcade with its own look and its own notebook-style Snake with a King of the school, only for players who join with the school code. Its server part and setup are in `leaderboard/README.md` ("Álftanes Arcade").
 - `_includes/cards.html`: the game cards, shared by the front page and the game pages. A new game gets its card here.
