@@ -60,6 +60,8 @@
     ['ppgame', '🏓', 'Game point', 'Win a game against the computer in Ping Pong.', () => !!P.flags.ppgame],
     ['ppwin', '🥇', 'Table tennis champ', 'Beat the computer in a Ping Pong match.', () => !!P.flags.ppwin],
     ['pprally', '🔁', 'Long rally', 'Win a point after a rally of 12 shots or more in Ping Pong.', () => !!P.flags.pprally],
+    ['skichal', '🎿', 'Challenge accepted', 'Beat a park challenge in Endless Ski.', () => !!P.flags.skichal],
+    ['skichal5', '🏔️', 'Park boss', 'Beat 5 park challenges in one run of Endless Ski.', () => !!P.flags.skichal5],
     ['gppodium', '🏁', 'Podium', 'Finish in the top 3 of an Apex GP race.', () => !!P.flags.gppodium],
     ['gpwin', '🏆', 'Race winner', 'Win an Apex GP race.', () => !!P.flags.gpwin],
     ['gpnostop', '🛞', 'One stop hero', 'Win an Apex GP race with just one pit stop.', () => !!P.flags.gpnostop],
