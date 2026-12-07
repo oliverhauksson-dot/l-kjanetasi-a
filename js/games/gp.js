@@ -9,10 +9,12 @@
    - Your car is driven by real-ish physics in metres and seconds: engine power, air drag, brakes, and tyres that only grip
      so much in a corner (more at high speed, from the wings). Ask for more and the car slides wide and loses speed.
    - The computer cars follow a racing line worked out from the track (the smoothest line between the edges) at the fastest
-     speed the tyres allow, brake in time for corners, pass slower cars, use the slipstream, wear their tyres and stop
-     in the pits once. They always drive on Hard, but they can make a mistake.
-   - Tyres wear a little every metre (more when they slide). Worn tyres grip less. The pit lane runs along the main straight:
-     drive in, the car stops at its box by itself, the crew changes the tyres, and you drive out (80 km/h limit).
+     speed the tyres allow, brake in time for corners, pass slower cars, use the slipstream, wear their tyres, burn fuel
+     and stop in the pits once, at the end of lap 2 or 3. They always drive on Hard, but they can make a mistake.
+   - Tyres wear a little every metre (more when they slide): about 60% is left after 3 laps, and below that the grip drops
+     fast. A full tank lasts about 3½ laps, so a 5-lap race needs one stop (a 3-lap race none). An empty tank doesn't end
+     the race: the car limps to the pits at up to 60 km/h. The pit lane runs along the main straight: drive in, the car
+     stops at its box by itself, the crew changes the tyres and fills the tank, and you drive out (80 km/h limit).
    - The leaderboard keeps your fastest lap on each track (in hundredths of a second), one board per track:
      gpharbour, gpvalley and gpdunes in leaderboard/worker.js. A lap where you cut the track (all wheels past the kerb)
      does not count as a best lap.
@@ -60,8 +62,22 @@
   const brakes = (v) => G * (1.5 + 0.00012 * v * v);       // Braking, a little stronger with speed: about 2 g at top speed.
   const cornering = (v) => G * (GRIP0 + GRIPV * v * v);
   const GEARS = 6, GEAR_V = VTOP / 5.8;  // A 6-speed gearbox: each gear covers about 41 km/h.
-  // Grip left in tyres worn by w (0 = new, 1 = a full race on one set). Slowly at first, then a "cliff".
-  const tyreGrip = (w) => (w < 0.6 ? 1 - 0.1 * w : Math.max(0.35, 1 - 0.06 - 1.5 * (w - 0.6) * (w - 0.6)));
+  // Tyres: wear w goes up about WEAR_LAP a lap (more on a hot track, and much more when sliding), so after about 3 laps
+  // only 60% of the tyre is left (w = TYRE_CLIFF): the normal time to change them. Up to there the grip drops slowly;
+  // after it, fast (the "cliff"). The tyre ring on the screen shows the tyre left: 100% new, 60% time to box.
+  const WEAR_LAP = 0.12, TYRE_CLIFF = 0.4;
+  const tyreGrip = (w) => (w < TYRE_CLIFF ? 1 - 0.1 * w : Math.max(0.35, 1 - 0.1 * TYRE_CLIFF - 0.4 * (w - TYRE_CLIFF) - 2 * (w - TYRE_CLIFF) * (w - TYRE_CLIFF)));
+  // Fuel: 1 is a full tank, enough for FUEL_LAPS laps with the gas held down (a little more if you lift off). So a 3-lap
+  // race needs no stop and a 5-lap race needs one, best on lap 3. A full tank weighs the car down a little (the engine
+  // pushes 4% less), so the car gets faster as the fuel burns off. With an empty tank the engine only just runs: the car
+  // limps along at up to 60 km/h (LIMP_V) until it gets to the pits.
+  const FUEL_LAPS = 3.4, FUEL_WEIGHT = 0.04, LIMP_V = 16.7;
+  const heavy = (f) => 1 + FUEL_WEIGHT * f;
+  // What an empty engine does (m/s²): pulls as usual when slow (so the car still gets off the grass), less and less up to
+  // LIMP_V, and above it holds the car back (up to 3 m/s²), so it slows to limping speed over a few seconds.
+  const limpPush = (v) => (v < LIMP_V ? Math.min(engine(v), (LIMP_V - v) * 1.2) : -Math.min(3, (v - LIMP_V) * 0.6));
+  // A pit stop: new tyres take TYRE_STOP seconds, filling the tank from empty FILL_TIME more (about 3 to 6 s in all).
+  const TYRE_STOP = 2.6, FILL_TIME = 3.4;
   const WHEELBASE = 2.75, CAR_W = 1.8, PIT_SPEED = 22.2; // 80 km/h in the pit lane.
 
   /* ---------- The tracks ----------
@@ -302,7 +318,7 @@
   const MENUS = new Set(['menu', 'friends', 'join', 'room']); // The screens over the slow flight round the track.
   // A car in a race (yours, a computer car or a friend's).
   const carState = (info, ai) => ({
-    ...info, ai, s: 0, d: 0, prog: 0, v: 0, x: 0, z: 0, h: 0, th: 0, steer: 0, slip: 0, wear: 0, laps: 0, lapStart: 0, last: null, best: null,
+    ...info, ai, s: 0, d: 0, prog: 0, v: 0, x: 0, z: 0, h: 0, th: 0, steer: 0, slip: 0, wear: 0, fuel: 1, laps: 0, lapStart: 0, last: null, best: null,
     clean: true, finished: false, finishT: 0, pits: 0, pit: null, idx: 0, pace: 1, top: 1, passD: 0, passT: 0, mistake: 0, sliding: 0, lane: false, wheel: 0, surf: 0, hit: 0,
   });
   // Room codes: 4 letters, no vowels (so a code is never a word). The same letters as race-server/worker.js.
@@ -320,7 +336,7 @@
   /* ---------- The game ---------- */
   const game = {
     W, H, color: 'var(--cyan)', title: 'Apex GP', label: 'Best lap', lowerWins: true, quietScore: true, bestLabel: 'Best',
-    hint: 'Phone: <b>◀ ▶</b> to steer (the car speeds up by itself) and <b>BRAKE</b> to slow down, or tilt the phone. Computer: <kbd>←</kbd><kbd>→</kbd> or <kbd>A</kbd><kbd>D</kbd> steer, <kbd>↑</kbd>/<kbd>W</kbd> gas, <kbd>↓</kbd>/<kbd>S</kbd> brake, <kbd>C</kbd> camera, <kbd>P</kbd> pause. Drive into the pit lane on the main straight for new tyres. Race friends: press <b>FRIENDS</b>, make a room and send them the 4-letter code.',
+    hint: 'Phone: <b>◀ ▶</b> to steer (the car speeds up by itself) and <b>BRAKE</b> to slow down, or tilt the phone. Computer: <kbd>←</kbd><kbd>→</kbd> or <kbd>A</kbd><kbd>D</kbd> steer, <kbd>↑</kbd>/<kbd>W</kbd> gas, <kbd>↓</kbd>/<kbd>S</kbd> brake, <kbd>C</kbd> camera, <kbd>P</kbd> pause. Drive into the pit lane on the main straight for new tyres and fuel (a 5-lap race needs one stop). Race friends: press <b>FRIENDS</b>, make a room and send them the 4-letter code.',
     fmt: fmtLap,
     ti: clamp(saved('gptrack', 0), 0, 2),
     mode: saved('gpmode', 0) === 1 ? 'tt' : 'race',
@@ -360,7 +376,8 @@
         const ais = TEAMS.map((t, i) => Object.assign(mk(t, true), { pace: paces[i], top: 1 + (Math.random() - 0.5) * 0.03 }));
         ais.sort(() => Math.random() - 0.5);
         ais.forEach((c, i) => { c.pace = paces[i]; });
-        ais.forEach((c) => { c.pitLap = 2 + Math.floor(Math.random() * 2); if (Math.random() < 0.15) c.pitLap = 99; c.stopFor = 2.4 + Math.random() * 0.8; c.err = 0; });
+        // Every computer car stops once, at the end of lap 2 or 3 (a full tank doesn't last 5 laps).
+        ais.forEach((c) => { c.pitLap = 2 + Math.floor(Math.random() * 2); c.stopFor = 2.4 + Math.random() * 0.8; c.err = 0; });
         const me = this.me = mk(ME, false);
         this.cars = ais.concat([me]);
         // The grid: two by two, 8 m apart, the first car 12 m behind the line.
@@ -461,7 +478,7 @@
         const p = this.finalPlace;
         if (p <= 3) Arcade.stat('gppodium');
         if (p === 1) Arcade.stat('gpwin');
-        if (p === 1 && !this.me.pits) Arcade.stat('gpnostop');
+        if (p === 1 && this.me.pits === 1) Arcade.stat('gpnostop'); // One stop hero (the badge's old name was No stop hero).
         const prev = store.get('gp');
         if (prev === null || p < prev) store.set('gp', p);
       }
@@ -519,8 +536,10 @@
         let gap = o.s - c.s; if (gap < -tr.L / 2) gap += tr.L; if (gap > tr.L / 2) gap -= tr.L;
         if (gap > 4 && gap < 38 && Math.abs(o.d - c.d) < 2.2) { const k2 = 1 - gap / 38; slip = Math.min(slip, 1 - 0.38 * k2); c.tow = Math.max(c.tow, k2); }
       }
-      // Along the car: engine, drag, rolling, brakes.
-      let a = gas * engine(v) * Math.min(1, grip * 1.15) - DRAG * c.top * slip * v * v - 0.12 - drag;
+      // Along the car: engine (a little weaker with a full tank, hardly anything with an empty one), drag, rolling, brakes.
+      const race = this.mode === 'race';
+      const push = !race ? engine(v) : c.fuel > 0 ? engine(v) / heavy(c.fuel) : limpPush(v);
+      let a = (push < 0 ? push : gas * push * Math.min(1, grip * 1.15)) - DRAG * c.top * slip * v * v - 0.12 - drag;
       if (brake) a -= brakes(v) * Math.min(1, grip * 1.05) * brake;
       let nv = Math.max(0, v + a * dt);
       // The pit lane speed limit.
@@ -544,8 +563,13 @@
       c.h = c.th + c.slip;
       c.v = nv;
       c.x += Math.cos(c.th) * nv * dt; c.z += Math.sin(c.th) * nv * dt;
-      // Tyre wear: a bit every metre, more when sliding. None in the Time Trial.
-      if (this.mode === 'race') c.wear += nv * dt * (0.24 / tr.L) * tr.def.wear * (1 + c.sliding * 3);
+      // Tyre wear: a bit every metre, more when sliding. Fuel: a bit every metre, a little less off the gas.
+      // Neither in the Time Trial, and no fuel is used after the finish.
+      if (race) c.wear += nv * dt * (WEAR_LAP / tr.L) * tr.def.wear * (1 + c.sliding * 3);
+      if (race && !c.finished && c.fuel > 0) {
+        c.fuel = Math.max(0, c.fuel - nv * dt * (0.8 + 0.2 * gas) / (FUEL_LAPS * tr.L));
+        if (c.fuel <= 0 && c === this.me) { this.say('OUT OF FUEL', 'Limp to the pits', '#ff6b9a', 2000); sfx.tone(90, 0.5, 'sawtooth', 0.06, 40); }
+      }
       c.wheel += nv * dt / 0.34;
       this.place(c);
       this.walls(c, inLane);
@@ -583,7 +607,8 @@
         }
       }
     },
-    // The pit stop: in the lane, the car stops at its box by itself, then the crew fits new tyres.
+    // The pit stop: in the lane, the car stops at its box by itself, then the crew fits new tyres and fills the tank
+    // (the fuel gauge fills up as they do). The emptier the tank, the longer the stop.
     pitStop(c, dt, inLane) {
       const tr = this.tr;
       if (!c.pit) {
@@ -596,10 +621,12 @@
       }
       const p = c.pit;
       let toBox = c.box * DS - c.s; if (toBox < -tr.L / 2) toBox += tr.L;
-      if (p.stage === 'in' && c.v < 0.4 && Math.abs(toBox) < 1.2) { p.stage = 'stop'; p.t = 0; c.v = 0; sfx.tone(660, 0.1, 'square', 0.05); }
+      if (p.stage === 'in' && c.v < 0.4 && Math.abs(toBox) < 1.2) { p.stage = 'stop'; p.t = 0; p.f0 = c.fuel; p.need = TYRE_STOP + FILL_TIME * (1 - c.fuel); c.v = 0; sfx.tone(660, 0.1, 'square', 0.05); }
       if (p.stage === 'stop') {
         p.t += dt; c.v = 0;
-        if (p.t > 2.6) { c.wear = 0; c.pits++; p.stage = 'out'; sfx.tone(990, 0.15, 'square', 0.05); this.say('GO!', 'New tyres', '#b8e65c', 700); }
+        c.fuel = Math.min(1, p.f0 + (1 - p.f0) * p.t / Math.max(0.1, p.need - 0.2));
+        if (p.t > TYRE_STOP) c.wear = 0;
+        if (p.t > p.need) { c.wear = 0; c.fuel = 1; c.pits++; p.stage = 'out'; sfx.tone(990, 0.15, 'square', 0.05); this.say('GO!', 'New tyres, full tank', '#b8e65c', 700); }
       }
       if (p.stage === 'out' && (toBox < -15 || !tr.inPitZone(c.idx))) { c.pit = null; c.pitDone = true; }
     },
@@ -641,10 +668,11 @@
       // A mistake now and then: locks up at a big stop and runs wide.
       if (c.mistake > 0) { c.mistake -= dt; vt *= 0.8; want = clamp(c.d + c.err * 3, -hw + 1.2, hw - 1.2); }
       else if (c.v > 45 && sample(tr.vmax, c.s + 50, N) < c.v - 18 && Math.random() < dt * 0.012) { c.mistake = 1.3; c.err = sample(tr.k, c.s + 70, N) > 0 ? -1 : 1; }
-      // The pit stop, at the end of the chosen lap.
-      const lane = tr.side * tr.laneD;
+      // The pit stop, at the end of the chosen lap (or the next time round, with an empty tank).
+      const lane = tr.side * tr.laneD, empty = c.fuel <= 0;
+      if (empty) vt = Math.min(vt, Math.max(LIMP_V, c.v - 3 * dt)); // Slows down to limping speed over a few seconds.
       let pitting = false;
-      if (!c.pitDone && c.laps === c.pitLap - 1 && this.mode === 'race' && !c.finished) {
+      if (((!c.pitDone && c.laps === c.pitLap - 1) || empty) && this.mode === 'race' && !c.finished) {
         const toIn = wrapS(tr.pitIn * DS - c.s, tr.L);
         if (c.pit || (toIn < 220 && toIn > -40)) pitting = true;
         c.toIn = toIn;
@@ -657,8 +685,12 @@
         if (c.pit) {
           const toBox = wrapS(c.box * DS - c.s, tr.L);
           if (c.pit.stage !== 'out' && toBox < 28) want = tr.side * tr.boxD; // Into the box, out of the way of the others.
-          if (c.pit.stage === 'in') { vt = Math.min(vt, Math.sqrt(Math.max(0, 2 * 7 * toBox))); if (toBox < 0.8) { c.pit.stage = 'stop'; c.pit.t = 0; c.v = 0; } }
-          if (c.pit.stage === 'stop') { vt = 0; c.v = 0; c.pit.t += dt; if (c.pit.t > c.stopFor) { c.pit.stage = 'out'; c.wear = 0; c.pits++; } }
+          if (c.pit.stage === 'in') { vt = Math.min(vt, Math.sqrt(Math.max(0, 2 * 7 * toBox))); if (toBox < 0.8) { c.pit.stage = 'stop'; c.pit.t = 0; c.pit.f0 = c.fuel; c.pit.need = c.stopFor + FILL_TIME * (1 - c.fuel); c.v = 0; } }
+          if (c.pit.stage === 'stop') {
+            vt = 0; c.v = 0; c.pit.t += dt;
+            c.fuel = Math.min(1, c.pit.f0 + (1 - c.pit.f0) * c.pit.t / Math.max(0.1, c.pit.need - 0.2));
+            if (c.pit.t > c.pit.need) { c.pit.stage = 'out'; c.wear = 0; c.fuel = 1; c.pits++; }
+          }
           if (c.pit.stage === 'out') { vt = Math.min(vt, PIT_SPEED); if (toBox < -20) { c.pit = null; c.pitDone = true; c.leaving = true; } }
         }
       }
@@ -691,14 +723,15 @@
       c.d += clamp(want - c.d, -latSpeed * dt, latSpeed * dt);
       const inLaneNow = tr.inPitZone(c.idx) && (c.pit || pitting || c.leaving);
       if (!inLaneNow) c.d = clamp(c.d, -tr.wl[c.idx] + 1.1, tr.wr[c.idx] - 1.1);
-      // Speed: the same engine and brakes as yours.
-      const slip = 1 - 0.38 * c.tow;
-      if (c.v < vt) c.v = Math.min(vt, c.v + Math.max(0, engine(c.v) - DRAG * c.top * slip * c.v * c.v - 0.12) * dt);
+      // Speed: the same engine and brakes as yours (and the same fuel weight).
+      const slip = 1 - 0.38 * c.tow, push = empty ? limpPush(c.v) : engine(c.v) / heavy(c.fuel);
+      if (c.v < vt) c.v = Math.min(vt, c.v + Math.max(0, push - DRAG * c.top * slip * c.v * c.v - 0.12) * dt);
       else c.v = Math.max(vt, c.v - brakes(c.v) * 0.95 * dt);
       const old = c.d;
       c.s += c.v * dt; c.prog += c.v * dt;
       if (c.s >= tr.L) c.s -= tr.L;
-      if (this.mode === 'race') c.wear += c.v * dt * (0.24 / tr.L) * tr.def.wear * 0.95;
+      if (this.mode === 'race') c.wear += c.v * dt * (WEAR_LAP / tr.L) * tr.def.wear * 0.95;
+      if (this.mode === 'race' && !c.finished) c.fuel = Math.max(0, c.fuel - c.v * dt * 0.97 / (FUEL_LAPS * tr.L));
       c.wheel += c.v * dt / 0.34;
       const p = at(tr, c.s, c.d); c.x = p.x; c.z = p.z; c.idx = p.i;
       c.dv = lerp(c.dv || 0, (c.d - (c.lastD ?? c.d)) / dt, 0.2); c.lastD = old;
@@ -1128,27 +1161,43 @@
       }
       // Track map, top right.
       this.minimap(W - 104, 64, 98);
-      // Speed, gear and tyres, bottom middle.
+      // Speed, gear, tyres and fuel, bottom middle.
       const kmh = Math.round(me.v * 3.6), gear = me.v < 1 ? 'N' : String(clamp(1 + Math.floor(me.v / GEAR_V), 1, GEARS));
       const by = H - 66;
-      box(W / 2 - 62, by - 6, 124, 50);
-      ctx.textAlign = 'center'; ctx.font = font(18); ctx.fillStyle = C.ink; ctx.fillText(String(kmh), W / 2 - 14, by + 12);
-      ctx.font = font(6); ctx.fillStyle = C.muted; ctx.fillText('KM/H', W / 2 - 14, by + 32);
-      ctx.font = font(12); ctx.fillStyle = '#ffd56b'; ctx.fillText(gear, W / 2 + 40, by + 12);
+      box(W / 2 - 62, by - 6, 136, 52);
+      ctx.textAlign = 'center'; ctx.font = font(18); ctx.fillStyle = C.ink; ctx.fillText(String(kmh), W / 2 - 20, by + 12);
+      ctx.font = font(6); ctx.fillStyle = C.muted; ctx.fillText('KM/H', W / 2 - 20, by + 32);
+      ctx.font = font(12); ctx.fillStyle = '#ffd56b'; ctx.fillText(gear, W / 2 + 38, by + 9);
       // Revs: a bar that fills up through each gear.
       const rev = me.v < 1 ? 0.15 : (me.v >= GEAR_V * (GEARS - 1) ? Math.min(1, (me.v - GEAR_V * (GEARS - 1)) / (VTOP - GEAR_V * (GEARS - 1))) : (me.v / GEAR_V) % 1) * 0.75 + 0.25;
-      ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(W / 2 - 56, by + 38, 112, 3);
-      ctx.fillStyle = rev > 0.92 ? '#ff6b9a' : '#5ce1e6'; ctx.fillRect(W / 2 - 56, by + 38, 112 * rev, 3);
+      ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(W / 2 - 56, by + 38, 64, 3);
+      ctx.fillStyle = rev > 0.92 ? '#ff6b9a' : '#5ce1e6'; ctx.fillRect(W / 2 - 56, by + 38, 64 * rev, 3);
       if (race) {
-        const g2 = tyreGrip(me.wear), col = me.wear < 0.45 ? '#7be07b' : me.wear < 0.75 ? '#ffd56b' : '#ff5a5a';
-        ctx.lineWidth = 4; ctx.strokeStyle = '#111'; ctx.beginPath(); ctx.arc(W / 2 + 40, by + 30, 7, 0, TAU); ctx.stroke();
-        ctx.lineWidth = 2.5; ctx.strokeStyle = col; ctx.beginPath(); ctx.arc(W / 2 + 40, by + 30, 7, 0, TAU); ctx.stroke();
-        ctx.font = font(5); ctx.fillStyle = col; ctx.fillText(Math.round(g2 * 100) + '%', W / 2 + 40, by + 43);
+        // The tyre ring (the tyre left: 100% new, red under 60%) and the fuel gauge (fills round like a dial).
+        const life = clamp(1 - me.wear, 0, 1), tcol = life >= 0.7 ? '#7be07b' : life >= 0.6 ? '#ffd56b' : '#ff5a5a';
+        const fcol = me.fuel > 0.35 ? '#7be07b' : me.fuel > 0.15 ? '#ffd56b' : '#ff5a5a';
+        const ring = (x, k, col, letter) => {
+          ctx.lineWidth = 4; ctx.strokeStyle = '#111'; ctx.beginPath(); ctx.arc(x, by + 27, 7, 0, TAU); ctx.stroke();
+          if (k > 0) { ctx.lineWidth = 2.5; ctx.strokeStyle = col; ctx.beginPath(); ctx.arc(x, by + 27, 7, -Math.PI / 2, -Math.PI / 2 + TAU * k); ctx.stroke(); }
+          ctx.font = font(5); ctx.fillStyle = C.muted; ctx.fillText(letter, x + 0.5, by + 27.5);
+          ctx.fillStyle = col; ctx.fillText(Math.round(k * 100) + '%', x, by + 41);
+        };
+        ring(W / 2 + 24, life, tcol, 'T');
+        ring(W / 2 + 52, me.fuel, fcol, 'F');
       }
       if (me.tow > 0.15 && this.phase === 'race') { ctx.font = font(7); ctx.fillStyle = 'rgba(92,225,230,' + (0.4 + me.tow * 0.6) + ')'; ctx.fillText('SLIPSTREAM', W / 2, by - 16); }
       const tr2 = this.tr, lane = tr2.inPitZone(me.idx) && me.d * tr2.side > tr2.divD;
-      if (lane) { ctx.font = font(7); ctx.fillStyle = '#ffd56b'; ctx.fillText(me.pit && me.pit.stage === 'stop' ? 'NEW TYRES...' : 'PIT LIMITER 80', W / 2, by - 28); }
-      if (race && !me.pits && !me.pit && me.wear > 0.55 && this.phase === 'race' && Math.floor(this.clock * 2) % 2) { ctx.font = font(6); ctx.fillStyle = '#ff9f5a'; ctx.fillText('TYRES WORN: BOX THIS LAP?', W / 2, by - 40); }
+      const stopped = me.pit && me.pit.stage === 'stop';
+      if (lane) { ctx.font = font(7); ctx.fillStyle = '#ffd56b'; ctx.fillText(stopped ? (me.pit.t < TYRE_STOP ? 'NEW TYRES + FUEL...' : 'FUEL...') : 'PIT LIMITER 80', W / 2, by - 28); }
+      // A warning a lap before the fuel runs out (with the gas held down), and when the tyres are down to about 60%.
+      if (race && this.phase === 'race' && !me.pit) {
+        const left = total * tr.L - me.prog, fuelM = me.fuel * FUEL_LAPS * tr.L, toIn = ((tr.pitIn * DS - me.s) % tr.L + tr.L) % tr.L;
+        let warn = null;
+        if (me.fuel <= 0) warn = 'OUT OF FUEL: LIMP TO THE PITS';
+        else if (fuelM < left && fuelM < toIn + tr.L) warn = 'FUEL LOW: BOX THIS LAP';
+        else if (me.wear > TYRE_CLIFF - 0.03 && left > 1.3 * tr.L) warn = 'TYRES AT 60%: BOX THIS LAP?';
+        if (warn && Math.floor(this.clock * 2) % 2) { ctx.font = font(6); ctx.fillStyle = me.fuel <= 0 ? '#ff6b9a' : '#ff9f5a'; ctx.fillText(warn, W / 2, by - 40); }
+      }
       // The start lights.
       if (this.phase === 'grid') {
         box(W / 2 - 92, 72, 184, 46);

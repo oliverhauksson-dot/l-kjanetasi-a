@@ -62,7 +62,7 @@
     ['pprally', '🔁', 'Long rally', 'Win a point after a rally of 12 shots or more in Ping Pong.', () => !!P.flags.pprally],
     ['gppodium', '🏁', 'Podium', 'Finish in the top 3 of an Apex GP race.', () => !!P.flags.gppodium],
     ['gpwin', '🏆', 'Race winner', 'Win an Apex GP race.', () => !!P.flags.gpwin],
-    ['gpnostop', '🛞', 'No stop hero', 'Win an Apex GP race without a pit stop.', () => !!P.flags.gpnostop],
+    ['gpnostop', '🛞', 'One stop hero', 'Win an Apex GP race with just one pit stop.', () => !!P.flags.gpnostop],
     ['night', '🦉', 'Night owl', 'Finish a game between midnight and 5 am.', () => !!P.flags.night],
   ];
   // Checks every badge and returns the ones that were just earned.
