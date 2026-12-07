@@ -409,14 +409,16 @@
     const p = document.createElement('p'); p.textContent = OFFLINE;
     el.append(h, p);
   }
-  const boardUrl = (gid, day, all) => (day ? '/api/daily?' : '/api/scores?game=' + gid + (all ? '&all=1' : '') + '&') + 'name=' + encodeURIComponent((player.get() || {}).name || '');
+  // A game's board is its all-time top 10 (each name's best score ever). day: that day's Daily Challenge board instead.
+  // name: whose place to show (the name saved on this device if not given).
+  const boardUrl = (gid, day, name) => (day ? '/api/daily?' : '/api/scores?game=' + gid + '&all=1&') + 'name=' + encodeURIComponent(name || (player.get() || {}).name || '');
 
   // The box under the game screen at game over.
   const board = {
     el: $('#lb'), ask: 0,
     MIN: { memory: 8, minigolf: 9 }, // Scores below this can't go on the board.
     hide() { this.ask++; this.el.hidden = true; this.el.textContent = ''; },
-    title() { return this.day ? 'Today\'s top 10' : 'This week\'s top 10'; },
+    title() { return this.day ? 'Today\'s top 10' : 'All-time top 10'; },
     async show(gid, g, score, day) {
       const ask = ++this.ask;
       this.day = day; // A Daily Challenge game goes on that day's board instead of the game's.
@@ -428,7 +430,7 @@
         if (error === OFFLINE && this.later(gid, g, score, day)) this.el.querySelector('p').textContent = LATER;
         return;
       }
-      // Every real score can be saved, so everyone gets a place. Only save when it beats the name's saved best.
+      // Every real score can be saved, so everyone gets a place. Only save when it beats the name's best ever.
       const beats = (best) => (g.lowerWins ? score < best : score > best);
       const fits = score >= (this.MIN[gid] ?? 1) && (!data.me || beats(data.me.score));
       paintBoard(this.el, this.title(), data, gid);
@@ -436,8 +438,12 @@
       const me = player.get();
       if (me) this.autoSave(gid, score, me, ask); else this.askName(gid, score, ask);
     },
-    save(gid, score, name, pin) {
-      return api(this.day ? '/api/daily' : '/api/scores', { game: gid, name, pin, score, day: this.day });
+    async save(gid, score, name, pin) {
+      const r = await api(this.day ? '/api/daily' : '/api/scores', { game: gid, name, pin, score, day: this.day });
+      if (this.day || r.error) return r;
+      // The server answers with the game's weekly board, which the site no longer shows, so ask for the all-time one.
+      const all = await api(boardUrl(gid, false, name));
+      return !all.error && Array.isArray(all.data.scores) ? all : r;
     },
     // No internet at game over: with a name on this device, the score waits in the outbox and is sent at the next sync.
     later(gid, g, score, day) {
@@ -639,9 +645,8 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden && player.get() && Date.now() - lastSync > 30000) sync(); });
 
   /* ---------- Leaderboard page ---------- */
-  const boards = $('#boards'), blist = $('#blist'), btabs = $('#btabs'), bwhen = $('#bwhen');
-  let tab = 'daily', when = 'week', boardAsk = 0; // when: a game's board for this week, or 'all' for its best scores ever.
-  $$('#bwhen button').forEach((b) => b.addEventListener('click', () => { when = b.dataset.when; loadTab(); }));
+  const boards = $('#boards'), blist = $('#blist'), btabs = $('#btabs');
+  let tab = 'daily', boardAsk = 0; // tab: 'daily' (today's Daily Challenge) or a game, whose board is all time.
   async function loadTab() {
     const ask = ++boardAsk;
     const gid = tab === 'daily' ? dailyGame(today()) : tab;
@@ -650,12 +655,9 @@
     const name = card ? card.querySelector('h2').textContent + (sub ? ': ' + sub.name : '') : '';
     boards.style.setProperty('--c', card ? card.style.getPropertyValue('--c') : 'var(--amber)');
     $$('#btabs button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tab === tab)));
-    bwhen.hidden = tab === 'daily';
-    $$('#bwhen button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.when === when)));
-    const all = tab !== 'daily' && when === 'all';
-    const title = tab === 'daily' ? 'Today\'s top 10 · ' + name : (all ? 'All-time top 10 · ' : 'This week\'s top 10 · ') + name;
+    const title = (tab === 'daily' ? 'Today\'s top 10 · ' : 'All-time top 10 · ') + name;
     blist.textContent = ''; const h = document.createElement('h4'); h.textContent = title; const p = document.createElement('p'); p.textContent = 'Loading...'; blist.append(h, p);
-    const { data, error } = await api(boardUrl(gid, tab === 'daily', all));
+    const { data, error } = await api(boardUrl(gid, tab === 'daily'));
     if (ask !== boardAsk) return;
     if (error || !Array.isArray(data.scores)) paintOffline(blist, title); else paintBoard(blist, title, data, gid);
   }
