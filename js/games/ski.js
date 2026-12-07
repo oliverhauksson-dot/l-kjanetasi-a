@@ -319,6 +319,8 @@
      Pick your jacket, pants, hat, goggles, skis and how baggy it all fits in the locker at the top of the ski jump.
      Some things are locked until your best score in Endless Ski gets high enough. Your pick is saved in the browser. */
   const OUTFIT = {
+    // Two skis, or one snowboard. The SKIS row below paints the top of either.
+    ride: [{ name: 'SKIS' }, { name: 'SNOWBOARD', board: true }],
     jacket: [
       { name: 'SUNNY', pat: 'solid', c: ['#ffb020'], acc: '#1f2740' },
       { name: 'GLACIER', pat: 'band', c: ['#eef3fa', '#2fb5c8', '#1f2740'], acc: '#2fb5c8' },
@@ -374,7 +376,7 @@
       { name: 'RACE', leg: 0.85, top: 0.9, long: 0 },
     ],
   };
-  const SLOTS = [['jacket', 'JACKET'], ['pants', 'PANTS'], ['hat', 'HAT'], ['lens', 'GOGGLES'], ['skis', 'SKIS'], ['fit', 'FIT']];
+  const SLOTS = [['ride', 'RIDE'], ['jacket', 'JACKET'], ['pants', 'PANTS'], ['hat', 'HAT'], ['lens', 'GOGGLES'], ['skis', 'SKIS'], ['fit', 'FIT']];
   const bestScore = () => (Arcade.store && Arcade.store.get('ski')) || 0;
   const unlocked = (it) => !it.at || bestScore() >= it.at;
   let outfit = (() => { try { return JSON.parse(localStorage.getItem('arcade:ski-outfit')) || {}; } catch (e) { return {}; } })();
@@ -445,8 +447,13 @@
     const ring = add(new T.TorusGeometry(0.15, 0.018, 6, 24), strap, head); ring.rotation.x = Math.PI / 2; ring.position.y = 0.0;
     const frame = add(new T.BoxGeometry(0.22, 0.085, 0.05), strap, head); frame.position.set(0, 0.0, -0.135);
     const lens = add(new T.BoxGeometry(0.2, 0.068, 0.02), M.lens, head); lens.position.set(0, 0.0, -0.162);
-    return {
-      root, flip, turn, lean, M, head, helmet, beanie, pom, ears, fit: OUTFIT.fit[0],
+    const sk = {
+      root, flip, turn, lean, M, head, helmet, beanie, pom, ears, fit: OUTFIT.fit[0], board: false,
+      // The snowboard: a deck with a dark base, the nose and tail turned up, and two bindings.
+      deck: add(new T.BoxGeometry(1.22, 0.03, 0.27), M.skis),
+      deckBase: add(new T.BoxGeometry(1.22, 0.012, 0.265), base),
+      noseTail: [0, 1].map(() => add(new T.BoxGeometry(0.2, 0.03, 0.25), M.skis)),
+      straps: [0, 1].map(() => add(new T.BoxGeometry(0.2, 0.1, 0.26), dark)),
       skis: [0, 1].map(() => add(new T.BoxGeometry(0.11, 0.035, 1.75), M.skis)),
       soles: [0, 1].map(() => add(new T.BoxGeometry(0.105, 0.012, 1.74), base)),
       tips: [0, 1].map(() => add(new T.BoxGeometry(0.11, 0.035, 0.22), M.skis)),
@@ -468,6 +475,11 @@
       baskets: [0, 1].map(() => add(new T.CylinderGeometry(0.05, 0.05, 0.01, 10), dark)),
       pack: add(new T.BoxGeometry(0.26, 0.3, 0.12), M.accent),
     };
+    // Everything stands in body, which turns side-on to the hill on a snowboard.
+    sk.body = new T.Group();
+    [...lean.children].forEach((o) => sk.body.add(o));
+    lean.add(sk.body);
+    return sk;
   }
   // Dress the skier in an outfit (a pick for every slot, like the saved one).
   function applyOutfit(sk, o = outfit) {
@@ -480,6 +492,11 @@
     else { dress(M.beanie, H, 0.95); M.beanie.metalness = 0; M.pom.color.set(H.pom || H.c[0]); sk.pom.visible = !!H.pom; sk.ears.forEach((e) => { e.visible = !!H.ears; }); }
     M.lens.color.set(L.c[0]); M.lens.emissive.set(L.c[0]); sk.rainbow = !!L.rainbow;
     sk.fit = F; sk.hood.visible = !!F.hood;
+    // Skis and poles, or a snowboard ridden side-on.
+    const B = !!pick('ride', o).board; sk.board = B;
+    [sk.skis, sk.soles, sk.tips, sk.tails, sk.bindings, sk.poles, sk.baskets].forEach((l) => l.forEach((m) => { m.visible = !B; }));
+    [sk.deck, sk.deckBase, ...sk.noseTail, ...sk.straps].forEach((m) => { m.visible = B; });
+    sk.body.rotation.y = B ? Math.PI / 2 : 0;
   }
   const UP = { x: 0, y: 1, z: 0 };
   let vA = null, vB = null;
@@ -506,6 +523,23 @@
     { name: 'SCREAMING SEAMAN', main: [0.17, 0.14, 0.05], off: [0.17, 0.14, 0.05], tuck: 1 },
     { name: 'CRITICAL', main: [0.14, 0.2, -0.2], cross: 1 },
   ];
+  /* Grabs on a snowboard, one for each grab above (same keys). The board lies along x under the feet, the toe edge
+     is at minus z and the nose at plus x. hand is which hand grabs (1: the front hand), at where it goes, off where
+     the other hand goes (null: up for balance), tuck pulls the knees up. */
+  const BOARD_POSES = [
+    { name: 'MELON', hand: 1, at: [0.02, 0.1, 0.15] },
+    { name: 'MUTE', hand: 1, at: [0.12, 0.1, -0.15] },
+    { name: 'TAIL GRAB', hand: -1, at: [-0.68, 0.12, 0] },
+    { name: 'NOSE GRAB', hand: 1, at: [0.7, 0.12, 0], tuck: 1 },
+    { name: 'JAPAN', hand: 1, at: [0.18, 0.12, -0.16], tuck: 1 },
+    { name: 'TRUCK DRIVER', hand: 1, at: [0.2, 0.1, -0.15], off: [-0.2, 0.1, -0.15], tuck: 1 },
+    { name: 'STALEFISH', hand: -1, at: [-0.05, 0.1, 0.16] },
+    { name: 'METHOD', hand: 1, at: [0.0, 0.16, 0.17] },
+    { name: 'INDY', hand: -1, at: [-0.02, 0.1, -0.15] },
+    { name: 'ROAST BEEF', hand: -1, at: [0.05, 0.1, 0.16], tuck: 1 },
+    { name: 'CRAIL', hand: -1, at: [0.6, 0.12, -0.08], tuck: 1 },
+    { name: 'SEATBELT', hand: 1, at: [-0.6, 0.12, -0.06] },
+  ];
   /* Park challenges: one for every section of the park, picked at random from its list. kind is what counts
      (see chal() in the game), need how much of it. Spins count in half turns: spin4 is a 720. */
   const CHALLENGES = {
@@ -531,20 +565,32 @@
     const V = (x, y, z) => ({ x, y, z }), F = sk.fit, gk = g ? g.k : 0, P = g ? g.pose : null;
     c = Math.min(1, c + (P && P.tuck ? 0.15 * gk : 0));
     const hip = V(0, 0.92 - 0.3 * c, 0.08 + 0.12 * c), bend = 0.3 + 0.75 * c;
-    const cross = P && P.cross ? 0.38 * gk * (g.side || 1) : 0, lift = 0.12 * gk; // Skis pulled up a little to the hands.
+    const B = sk.board; // On a snowboard: feet wide apart on one board, and the whole body turned side-on (see applyOutfit).
+    const cross = !B && P && P.cross ? 0.38 * gk * (g.side || 1) : 0, lift = 0.12 * gk; // Skis pulled up a little to the hands.
+    const tc = Math.cos(tw), ts = Math.sin(tw), rx = (px, pz) => px * tc + pz * ts, rz = (px, pz) => -px * ts + pz * tc; // Turned by tw.
     for (let i = 0; i < 2; i++) {
-      const s = i ? 1 : -1, x = s * 0.13, r = s * cross, sn = Math.sin(r), cs = Math.cos(r);
-      const tc = Math.cos(tw), ts = Math.sin(tw), rx = (px, pz) => px * tc + pz * ts, rz = (px, pz) => -px * ts + pz * tc; // Turned by tw.
-      const along = (oz, y, part, pitch) => { const px = x + oz * sn, pz = -0.15 + oz * cs; part.position.set(rx(px, pz), y + lift, rz(px, pz)); part.rotation.set(pitch, r + tw, 0, 'YXZ'); };
-      along(0, 0.02, sk.skis[i], 0); along(0, 0.0, sk.soles[i], 0);
-      along(-0.92, 0.06, sk.tips[i], 0.45); // Turned-up tips, and twin-tip tails.
-      along(0.95, 0.05, sk.tails[i], -0.4);
-      sk.bindings[i].position.set(rx(x, 0), 0.05 + lift, rz(x, 0)); sk.bindings[i].rotation.y = r + tw;
-      sk.boots[i].position.set(rx(x, 0), 0.15 + lift, rz(x, 0)); sk.boots[i].rotation.y = r + tw;
-      const kx = x * 1.05, kz = -0.2 - 0.12 * c, knee = V(rx(kx, kz), 0.5 - 0.14 * c + lift, rz(kx, kz));
+      const s = i ? 1 : -1, x = s * (B ? 0.25 : 0.13), r = s * cross, sn = Math.sin(r), cs = Math.cos(r);
+      if (!B) {
+        const along = (oz, y, part, pitch) => { const px = x + oz * sn, pz = -0.15 + oz * cs; part.position.set(rx(px, pz), y + lift, rz(px, pz)); part.rotation.set(pitch, r + tw, 0, 'YXZ'); };
+        along(0, 0.02, sk.skis[i], 0); along(0, 0.0, sk.soles[i], 0);
+        along(-0.92, 0.06, sk.tips[i], 0.45); // Turned-up tips, and twin-tip tails.
+        along(0.95, 0.05, sk.tails[i], -0.4);
+        sk.bindings[i].position.set(rx(x, 0), 0.05 + lift, rz(x, 0)); sk.bindings[i].rotation.y = r + tw;
+      } else {
+        // The nose (plus x) and tail turn up, and a binding holds each boot.
+        const t = s, ex = t * 0.69;
+        sk.noseTail[i].position.set(rx(ex, 0), 0.07 + lift, rz(ex, 0)); sk.noseTail[i].rotation.set(0, tw, t * 0.42, 'YXZ');
+        sk.straps[i].position.set(rx(x, 0), 0.09 + lift, rz(x, 0)); sk.straps[i].rotation.set(0, tw + s * 0.2, 0);
+      }
+      sk.boots[i].position.set(rx(x, 0), 0.15 + lift, rz(x, 0)); sk.boots[i].rotation.y = r + tw + (B ? s * 0.2 : 0);
+      const kx = x * (B ? 0.85 : 1.05), kz = -0.2 - 0.12 * c, knee = V(rx(kx, kz), 0.5 - 0.14 * c + lift, rz(kx, kz));
       placeLimb(sk.shins[i], V(rx(x, 0), 0.2 + lift, rz(x, 0)), knee, 0.095 * F.leg);
-      placeLimb(sk.thighs[i], knee, V(s * 0.1, hip.y, hip.z), 0.115 * F.leg);
+      placeLimb(sk.thighs[i], knee, V(s * (B ? 0.12 : 0.1), hip.y, hip.z), 0.115 * F.leg);
       sk.knees[i].position.set(knee.x, knee.y, knee.z - 0.05); sk.knees[i].scale.set(0.085, 0.07, 0.06); sk.knees[i].visible = F.leg <= 1; // Knee pads, not on baggy pants.
+    }
+    if (B) {
+      sk.deck.position.set(0, 0.03 + lift, 0); sk.deck.rotation.set(0, tw, 0);
+      sk.deckBase.position.set(0, 0.012 + lift, 0); sk.deckBase.rotation.set(0, tw, 0);
     }
     const neck = V(0, hip.y + 0.55 * Math.cos(bend), hip.z - 0.55 * Math.sin(bend));
     // A long (baggy) jacket starts lower down.
@@ -561,10 +607,12 @@
     for (let i = 0; i < 2; i++) {
       const s = i ? 1 : -1, sh = V(s * 0.22 * F.top, neck.y - 0.08, neck.z + 0.02);
       // A grab: the hand goes to its spot on the skis, and a free hand goes up for balance.
-      const mine = P && (s === (g.side || 1) ? P.main : P.off), up = armsUp || (P && !mine);
-      const rest = up ? V(s * 0.55, neck.y + 0.15, neck.z - 0.1) : V(s * 0.26, hip.y + 0.05 + 0.1 * c, hip.z - 0.42 - 0.05 * c);
+      const mine = P && (B ? (s === P.hand ? P.at : P.off || null) : (s === (g.side || 1) ? P.main : P.off)), up = armsUp || (P && !mine);
+      // On a snowboard the arms hang out to the sides for balance; on skis they hold the poles.
+      const rest = up ? V(s * 0.55, neck.y + 0.15, neck.z - 0.1) : B ? V(s * 0.42, hip.y + 0.2 + 0.1 * c, hip.z - 0.22) : V(s * 0.26, hip.y + 0.05 + 0.1 * c, hip.z - 0.42 - 0.05 * c);
       let hand = rest;
-      if (mine) { const r = s * cross, tz = mine[2]; hand = V(rest.x + (s * mine[0] + (tz + 0.15) * Math.sin(r) - rest.x) * gk, rest.y + (mine[1] + lift - rest.y) * gk, rest.z + (-0.15 + (tz + 0.15) * Math.cos(r) - rest.z) * gk); }
+      if (mine && B) { const to = V(rx(mine[0], mine[2]), mine[1] + lift, rz(mine[0], mine[2])); hand = V(rest.x + (to.x - rest.x) * gk, rest.y + (to.y - rest.y) * gk, rest.z + (to.z - rest.z) * gk); }
+      else if (mine) { const r = s * cross, tz = mine[2]; hand = V(rest.x + (s * mine[0] + (tz + 0.15) * Math.sin(r) - rest.x) * gk, rest.y + (mine[1] + lift - rest.y) * gk, rest.z + (-0.15 + (tz + 0.15) * Math.cos(r) - rest.z) * gk); }
       placeLimb(sk.arms[i], sh, hand, 0.075 * F.top);
       const tip = mine ? V(hand.x + s * 0.15, hand.y + 0.2, hand.z + 1.1) : up ? V(s * 0.75, hand.y - 0.6, hand.z + 0.9) : V(s * 0.35, 0.05, hand.z + 1.05);
       placeLimb(sk.poles[i], hand, tip, 0, true);
@@ -1481,7 +1529,7 @@
     get H() { return H; },
     color: 'var(--violet)', title: 'Endless Ski', label: 'Score',
     quietScore: true, // The score goes up every metre, so coins and jumps get their own sounds instead.
-    intro: PARK_ONLY ? 'Pick your outfit, start with a ski jump, then ski down an endless 3D terrain park. Grind rails, slide handrails down the street stairs, fly out of the halfpipe, ski over the village rooftops and hit the mega jump. Grab, spin and flip, land clean, and beat the park challenge in every section. Stay off the fence.'
+    intro: PARK_ONLY ? 'Pick skis or a snowboard and your outfit, start with a ski jump, then ski down an endless 3D terrain park. Grind rails, slide handrails down the street stairs, fly out of the halfpipe, ski over the village rooftops and hit the mega jump. Grab, spin and flip, land clean, and beat the park challenge in every section. Stay off the fence.'
       : 'Ski down an endless 3D valley. Dodge the trees, rocks and reindeer, grab coins, fly off kickers, and survive slaloms, frozen lakes, snowstorms and avalanches.',
     hint: '<kbd>←</kbd> <kbd>→</kbd> to steer and spin. Hold <kbd>Space</kbd>, let go to jump. In the air: <kbd>W</kbd> <kbd>S</kbd> to flip, hold <kbd>1</kbd>-<kbd>9</kbd> or <kbd>E</kbd> to grab, <kbd>Z</kbd> for a shifty. On the snow: <kbd>W</kbd> tuck, <kbd>S</kbd> brake. <kbd>V</kbd> camera, <kbd>P</kbd> pause. Phone: hold a side to steer, swipe up and lift to jump, swipe in the air to flip, hold GRAB to grab, tap it for a shifty',
 
@@ -2461,7 +2509,7 @@
     },
     // Let go of the grab you are holding: it counts if you held it long enough.
     endGrab() {
-      if (this.grabOn >= 0 && this.grabHeldT >= GRAB_MIN) this.grabs.push({ name: GRAB_POSES[this.grabOn].name, t: this.grabHeldT });
+      if (this.grabOn >= 0 && this.grabHeldT >= GRAB_MIN) this.grabs.push({ name: this.poseName(this.grabOn), t: this.grabHeldT });
       this.grabOn = -1; this.grabHeldT = 0;
     },
     // Z in the air (or a quick tap of GRAB on a phone): a shifty, the skis twist sideways and back. One at a time.
@@ -2476,6 +2524,8 @@
       if (Arcade.store) Arcade.store.set('ski-cam', this.camK);
       snd.note(740, 0.06, 'square', 0.025);
     },
+    // A grab's name: snowboard grabs have their own names.
+    poseName(i) { return (pick('ride').board ? BOARD_POSES : GRAB_POSES)[i].name; },
     shiftyName(n) { return n ? (n > 1 ? n + 'X SHIFTY' : 'SHIFTY') : ''; },
     // Points for the grabs of one jump, and their names.
     grabPts(list) { return list.reduce((a, g) => a + GRAB_PTS + Math.round(GRAB_RATE * Math.min(g.t, GRAB_MAX)), 0); },
@@ -2681,7 +2731,8 @@
       const grabbing = this.grabOn >= 0 && this.air && !this.grind && !this.crash;
       this.gk += ((grabbing ? 1 : 0) - this.gk) * Math.min(1, dt * (grabbing ? 10 : 12));
       // Riding backwards, the skier looks over a shoulder down the hill.
-      this.look += ((this.sw && !this.air && !this.swapT ? 2.1 : 0) - this.look) * Math.min(1, dt * 6);
+      const board = S && S.skier.board; // On a snowboard you look over your front shoulder (the other one when riding switch).
+      this.look += ((board ? (this.sw ? 1.2 : -1.2) : this.sw && !this.air && !this.swapT ? 2.1 : 0) - this.look) * Math.min(1, dt * 6);
     },
 
     /* ----- Drawing ----- */
@@ -2886,7 +2937,7 @@
         sk.root.position.y += Math.sin(t * Math.PI) * 0.8;
       }
       const big = this.air && this.airT > 0.3;
-      poseSkier(sk, this.crouch, big && !!this.flip, this.gk > 0.01 ? { pose: GRAB_POSES[this.grabI], side: this.grabSide, k: this.gk } : null, this.look, this.tw);
+      poseSkier(sk, this.crouch, big && !!this.flip, this.gk > 0.01 ? { pose: (sk.board ? BOARD_POSES : GRAB_POSES)[this.grabI], side: this.grabSide, k: this.gk } : null, this.look, this.tw);
       const gy = this.ground(this.x, this.d);
       s.blob.position.set(this.x, gy + 0.04, -this.d);
       s.blob.material.opacity = this.y - gy > 0.4 ? (0.3 / (1 + (this.y - gy) * 0.4)) * (1 - night * 0.4) : 0; // Helps judge a landing.
@@ -3058,7 +3109,7 @@
       text('LOCKER', P.x + 14, P.y + 12, 14, '#ffffff', 'left');
       text('BEST ' + best.toLocaleString('en-US'), P.x + P.w - 14, P.y + 16, 7, '#ffd75e', 'right');
       U.rows.forEach((r, i) => {
-        const [slot, label] = SLOTS[i], list = OUTFIT[slot], k = clamp(L.o[slot] | 0, 0, list.length - 1), it = list[k], ok = unlocked(it), sel = L.row === i;
+        const [slot, lbl] = SLOTS[i], label = slot === 'skis' && pick('ride', L.o).board ? 'BOARD' : lbl, list = OUTFIT[slot], k = clamp(L.o[slot] | 0, 0, list.length - 1), it = list[k], ok = unlocked(it), sel = L.row === i;
         if (sel) box(r, 'rgba(255,255,255,0.08)', coarse ? null : 'rgba(255,215,94,0.7)', 6);
         const cy = r.y + r.h / 2, mid = r.x + r.w * 0.3, nx = (mid + r.x + r.w) / 2;
         text(label, r.x + 8, cy - 4, 7, '#9aa8cc', 'left');
@@ -3176,7 +3227,7 @@
         // While you are up: air time, how far round you have spun or flipped so far, and your grab.
         const sp = Math.round(Math.abs(this.spin) / Math.PI) * 180, fl = Math.round(Math.abs(this.flip) / (Math.PI * 2));
         const live = [fl ? flipName(Math.sign(this.flip) * fl) : '', sp ? sp : '', this.shiftyName(this.shifties), this.grabName(this.grabs),
-          this.grabOn >= 0 ? GRAB_POSES[this.grabOn].name + ' ' + this.grabHeldT.toFixed(1) + 's' : ''].filter(Boolean).join(' ');
+          this.grabOn >= 0 ? this.poseName(this.grabOn) + ' ' + this.grabHeldT.toFixed(1) + 's' : ''].filter(Boolean).join(' ');
         text('AIR ' + this.airT.toFixed(1) + 's', W / 2, H - 100, 10, '#ffffff', 'center');
         if (live) text(live, W / 2, this.jumpFlight ? H - 146 : H - 116, 9, '#ffd75e', 'center');
       }
