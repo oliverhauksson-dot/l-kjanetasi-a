@@ -3,3 +3,4 @@ exclude:
   - serve.py
   - README.md
   - leaderboard
+  - race-server
