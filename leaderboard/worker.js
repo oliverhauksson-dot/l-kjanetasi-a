@@ -44,6 +44,7 @@ const GAMES = {
   higherlower: { max: 1000 }, // Higher or Lower: right guesses in a row.
   pool: { max: 100000 }, // 3D Pool: points for balls potted plus a win bonus, against the computer.
   pingpong: { max: 1000 }, // Ping Pong: 1 a point won, 10 a game won, 40 for winning the match (best of 3).
+  fliprider: { max: 25000 }, // Flip Rider: the total of the best points on its 10 levels, at most 2000 a level.
   gp: { max: 0 }, // Apex GP has no board of its own (max 0 refuses every score), only one per track below. This line lets its plays be counted.
   // Apex GP: the fastest lap on each track, in hundredths of a second (6812 = 1:08.12). Lower is better.
   // The min is well below the best lap the game allows, so only made-up times are refused.
