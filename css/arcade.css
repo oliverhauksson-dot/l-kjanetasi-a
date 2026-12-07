@@ -311,6 +311,9 @@ html.lock, html.lock body { overflow: hidden; }
 .daily .dtag { font: 10px/1.4 var(--display); color: var(--muted); margin: 0 0 8px; letter-spacing: 1px; }
 .daily h2 { font: 16px/1.3 var(--display); color: var(--c); margin: 0 0 8px; }
 .daily p { margin: 0; font-size: 14px; }
+.daily .dwords { font: 13px/1.5 var(--display); color: var(--ink); margin: 0 0 8px; letter-spacing: 1px; }
+.daily .dwords:empty { display: none; }
+.daily .dpar { font-size: 10px; color: var(--muted); white-space: nowrap; margin-left: 6px; }
 .daily .dlead { color: var(--muted); font-size: 13px; margin-top: 6px; }
 .daily .dlead:empty { display: none; }
 #dplay {
@@ -340,6 +343,7 @@ html.lock, html.lock body { overflow: hidden; }
   .daily { grid-template-columns: 64px minmax(0, 1fr); padding: 18px; }
   .dart svg { width: 64px; height: 64px; }
   #dplay { grid-column: 1 / -1; }
+  .daily .dwords { font-size: 12px; }
 }
 
 /* Add to home screen button and the iPhone tip under it. */
