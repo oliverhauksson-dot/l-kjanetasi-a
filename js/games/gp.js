@@ -506,7 +506,9 @@
         const run = (onSide === 'R' ? tr.runR : tr.runL)[c.idx];
         if (kerbHere) { grip = 0.93; bump = 1; }
         else if (run === 1) { grip = 0.5; drag = 2.5 + 0.004 * v * v; bump = 2; }
-        else if (run === 2) { grip = 0.42; drag = 7 + 0.006 * v * v; bump = 3; }
+        // Gravel: slows a fast car hard (the same from about 33 km/h up), but a car that has stopped in it can still
+        // crawl out at about 15 km/h (it used to hold a stopped car for ever).
+        else if (run === 2) { grip = 0.42; drag = Math.min(7, 0.6 + 0.7 * v) + 0.006 * v * v; bump = 3; }
         else if (run === 4) { grip = 1; }
         else grip = 0.9;
       }
