@@ -84,8 +84,20 @@
   /* A shifty: Z (or a quick tap of GRAB on a phone) in the air twists the skis sideways and back in SHIFTY_T seconds,
      for SHIFTY_PTS. Touch down while still twisted (more than SHIFTY_OFF radians) and the landing is sketchy. */
   const SHIFTY_T = 0.45, SHIFTY_PTS = 150, SHIFTY_TW = 1.25, SHIFTY_OFF = 0.6, TAP_T = 0.15;
-  // On the snow: hold W (or up) to tuck for TUCK more speed, S (or down) to brake down to BRAKE of it.
-  const TUCK = 1.08, BRAKE = 0.7;
+  /* Ski physics. Your speed comes from the slope: gravity (GS) pulls you along your skis, so steep snow is fast, flatter
+     snow slows you down, and riding across the hill is slower than pointing down it. Snow friction (MU) and air drag hold
+     you back. The drag is set so that on the plain mountain slope you level out at cruise(d), which still rises the further
+     you go. On the snow, hold W (or up) to tuck: less drag (TUCK_DRAG of it). Hold S (or down) to brake: the skis skid and
+     slow you by BRAKE_A m/s², down to BRAKE_MIN of cruising speed. You never drop below VMIN of it: the snow carries you on. */
+  const GS = 17, MU = 0.15, TUCK_DRAG = 0.86, BRAKE_A = 7, BRAKE_MIN = 0.6, VMIN = 0.45;
+  /* Carving. Hold left or right and the skis roll onto their edges (EDGE_RATE a second, slower when you are fast). The more
+     edge, the tighter the turn: up to TURN_K radians a second for every m/s, but never more than GRIP m/s² sideways, so fast
+     turns are wider. You turn at most HEAD_MAX (radians) away from straight down the hill. Let go and the skis flatten and
+     drift back to the fall line (FALL_LINE a second). A hard carve costs up to CARVE_COST m/s². */
+  const EDGE_RATE = 7, TURN_K = 0.11, GRIP = 32, HEAD_MAX = 1.15, FALL_LINE = 3, CARVE_COST = 1.2;
+  /* Landings. Land on a slope steeper than the run (a jump's landing hill) and you STOMP it: STOMP_V m/s faster.
+     Land in the flats after a long air and you lose FLAT_LOSS of your speed. */
+  const STOMP_V = 2, FLAT_LOSS = 0.12;
   // Camera views: V (or the camera button on a phone) goes to the next one. back and up are metres behind and above you.
   const CAMS = [{ name: 'NORMAL', back: 10, up: 5, fov: 0 }, { name: 'CLOSE', back: 6.5, up: 3, fov: 4 }, { name: 'HIGH', back: 15, up: 9.5, fov: -6 }];
   const SPIN_PTS = [0, 100, 200, 350, 500, 700, 900];
@@ -141,12 +153,40 @@
   const hillDrop = (d) => (d <= JUMP_LIP ? 0 : table(HILL, (d - JUMP_LIP) * 4));
   // 1 on the landing hill, where the snow is groomed smooth, 0 away from it.
   const hillMask = (d) => clamp(Math.min(d - (JUMP_LIP - 20), JUMP_LIP + JUMP_HILL + 30 - d) / 15, 0, 1);
+  /* ---------- Slopes ----------
+     The mountain is not one even slope. After every section of the park the snow rolls over a crest into a steeper pitch
+     (fast enough, and the crest throws you into the air), and the big jumps have real landing hills: a short table, a
+     knuckle, then a steep landing that eases back out into the run. Each is a drop: from a to b the snow falls e more per
+     metre than the plain slope, easing in over ri metres and back out over ro metres. Drops are planned with the park,
+     always ahead of the mountain already built, and never overlap. sum is how much lower all the drops before it have made
+     the snow. */
+  let DROPS = [];
+  const S3 = (t) => t * t * t - (t * t * t * t) / 2; // smooth() added up from 0 to t.
+  function dropIn(r, d) { // How much drop r has lowered the snow at d, in metres of full pitch.
+    if (d <= r.a) return 0;
+    if (d < r.a + r.ri) return r.ri * S3((d - r.a) / r.ri);
+    const m = r.b - r.ro;
+    if (d < m) return r.ri / 2 + d - r.a - r.ri;
+    if (d < r.b) { const t = (d - m) / r.ro; return r.ri / 2 + m - r.a - r.ri + r.ro * (t - S3(t)); }
+    return r.ri / 2 + m - r.a - r.ri + r.ro / 2;
+  }
+  function dropAt(d) { // How much lower than the plain slope the snow is at d.
+    let lo = 0, hi = DROPS.length - 1, k = -1;
+    while (lo <= hi) { const m = (lo + hi) >> 1; if (DROPS[m].a < d) { k = m; lo = m + 1; } else hi = m - 1; }
+    return k < 0 ? 0 : DROPS[k].sum + DROPS[k].e * dropIn(DROPS[k], d);
+  }
+  function addDrop(a, b, e, ri, ro) {
+    const last = DROPS[DROPS.length - 1];
+    if (last && a < last.b) a = last.b;
+    if (b - a < ri + ro) return;
+    DROPS.push({ a, b, e, ri, ro, sum: last ? last.sum + last.e * dropIn(last, last.b) : 0 });
+  }
   const rollers = (d) => { if (PARK_ONLY) return 0; const e = Math.max(0, Math.sin(d / 330 + ph[2])); return e * e * 1.7 * Math.sin(d / 5.6 + ph[3]) * (1 - parkMask(d)); };
   function height(x, d) {
     const u = x - center(d), t = Math.max(0, Math.abs(u) - FLOOR);
     const side = t < 40 ? 0.02 * t * t : 32 + 1.6 * (t - 40); // The valley sides get steeper, then rise straight on.
     const flat = (1 - 0.92 * iceAt(x, d)) * (1 - 0.85 * hillMask(d)); // The lake's ice is smooth: no rollers and no bumps. So is the landing hill.
-    return -SLOPE * d + hillDrop(d) + rollers(d) * flat + 0.0016 * u * u + side
+    return -SLOPE * d - dropAt(d) + hillDrop(d) + rollers(d) * flat + 0.0016 * u * u + side
       + (noise(x * 0.04, d * 0.04) * 1.4 + noise(x * 0.17, d * 0.17) * 0.3 + noise(x * 0.5, d * 0.35) * 0.06) * flat + t * 0.12 * noise(x * 0.02 + 40, d * 0.02);
   }
   function normalAt(x, d) {
@@ -154,6 +194,8 @@
     const l = Math.hypot(hx, 1, hd); // In three.js z = -d, so the slope along z is -hd.
     return [-hx / l, 1 / l, hd / l];
   }
+  // How steep the mountain is at d, as a drop per metre, without the bumps: the plain slope, the drops and the ski jump's hill.
+  const pitchAt = (d) => SLOPE + dropAt(d + 0.5) - dropAt(d - 0.5) - hillDrop(d + 0.5) + hillDrop(d - 0.5);
   const level = (d) => clamp(d / 5000, 0, 1);
   const cruise = (d) => 16 + 22 * (1 - Math.exp(-d / 2500));
 
@@ -737,10 +779,18 @@
     const sparkle = { value: 1 };
     groundMat.onBeforeCompile = (sh) => {
       sh.uniforms.sparkle = sparkle;
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPos;')
-        .replace('#include <project_vertex>', '#include <project_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPos; uniform float sparkle;\nfloat glintHash(vec3 p){ return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }')
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aU; varying vec3 vWPos; varying float vU;')
+        .replace('#include <project_vertex>', '#include <project_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz; vU = aU;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPos; varying float vU; uniform float sparkle;\nfloat glintHash(vec3 p){ return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }')
         .replace('#include <tonemapping_fragment>', `{
+          // Groomed corduroy on the run: fine ridges down the fall line, in passes of the groomer a few metres wide.
+          // They fade out where they get too fine to see, so they don't flicker in the distance.
+          float groomed = smoothstep(${(FLOOR + 0.5).toFixed(1)}, ${(FLOOR - 2.5).toFixed(1)}, abs(vU)) * smoothstep(0.75, 0.9, min(vColor.r, vColor.b));
+          float ridge = 0.5 + 0.5 * sin(vU * 19.6), fine = 1.0 - smoothstep(0.12, 0.35, fwidth(vU * 3.12));
+          float pass = glintHash(vec3(floor(vU / 4.6), 3.0, 1.0));
+          gl_FragColor.rgb *= 1.0 - groomed * (0.09 * ridge * fine + 0.025 * pass);
+        }
+        {
           vec2 cell = floor(vWPos.xz * 5.0); vec2 inCell = fract(vWPos.xz * 5.0) - 0.5;
           vec3 toCam = normalize(cameraPosition - vWPos);
           float pick = glintHash(vec3(cell, floor(toCam.x * 9.0) + floor(toCam.z * 9.0) * 7.0));
@@ -756,6 +806,7 @@
       const g = new T.BufferGeometry();
       g.setIndex(index);
       for (const a of ['position', 'normal', 'color']) g.setAttribute(a, new T.BufferAttribute(new Float32Array(NU * ND * 3), 3));
+      g.setAttribute('aU', new T.BufferAttribute(new Float32Array(NU * ND), 1)); // How far across the run, for the corduroy.
       const m = new T.Mesh(g, groundMat); m.receiveShadow = true; m.frustumCulled = false; m.visible = false; m.chunk = null;
       scene.add(m); tiles.push(m);
     }
@@ -921,7 +972,7 @@
 
   /* ---------- Turning chunks into 3D ---------- */
   function fillTile(tile, ch) {
-    const g = tile.geometry, P = g.attributes.position.array, N = g.attributes.normal.array, C = g.attributes.color.array;
+    const g = tile.geometry, P = g.attributes.position.array, N = g.attributes.normal.array, C = g.attributes.color.array, U = g.attributes.aU.array;
     const snow = new T.Color('#f5f8fd'), blue = new T.Color('#d3def2'), rock = new T.Color('#545a6a'), rock2 = new T.Color('#7a8192'), c = new T.Color(), r = new T.Color();
     const ice1 = new T.Color('#4f9fd4'), ice2 = new T.Color('#93cdeb');
     for (let j = 0; j < ND; j++) {
@@ -930,7 +981,7 @@
         // Points are packed close together on the valley floor and spread out up the sides.
         const s = (i / (NU - 1)) * 2 - 1, x = cx + 170 * Math.sign(s) * Math.pow(Math.abs(s), 1.7), k = (j * NU + i) * 3;
         const n = normalAt(x, d);
-        P[k] = x; P[k + 1] = height(x, d); P[k + 2] = -d;
+        P[k] = x; P[k + 1] = height(x, d); P[k + 2] = -d; U[k / 3] = x - cx;
         N[k] = n[0]; N[k + 1] = n[1]; N[k + 2] = n[2];
         // Snow everywhere, with bare rock where it is too steep for snow to stay.
         const steep = clamp((0.42 - n[1]) / 0.15 + noise(x * 0.08, d * 0.08) * 0.35, 0, 1);
@@ -945,7 +996,7 @@
         C[k] = c.r; C[k + 1] = c.g; C[k + 2] = c.b;
       }
     }
-    g.attributes.position.needsUpdate = g.attributes.normal.needsUpdate = g.attributes.color.needsUpdate = true;
+    g.attributes.position.needsUpdate = g.attributes.normal.needsUpdate = g.attributes.color.needsUpdate = g.attributes.aU.needsUpdate = true;
     tile.chunk = ch; tile.visible = true;
   }
   // Park features. Kickers are curved wedges of snow with a coloured lip, boxes are flat-topped slides,
@@ -1535,7 +1586,7 @@
 
     reset() {
       locked = true; // Keep the screen shape until the game is closed.
-      ph = ph.map(() => rand(0, 6.3)); SEED = (Math.random() * 1e9) | 0;
+      ph = ph.map(() => rand(0, 6.3)); SEED = (Math.random() * 1e9) | 0; DROPS = [];
       ZONES = PARK_ONLY ? [] : ZONE_TYPES.slice().sort(() => Math.random() - 0.5);
       // The ski jump: its lip stands 4 m over the snow, and the in-run rises behind it.
       this.sj = { lipY: height(center(JUMP_LIP), JUMP_LIP) + 4, done: false, dist: null, mesh: null };
@@ -1551,7 +1602,7 @@
       this.parts = []; this.sparks = []; this.pops = []; this.trail = []; this.trailD = -1;
       this.coins = 0; this.bonus = 0; this.score = 0; this.t = 0; this.crash = null; this.shake = 0; this.sndT = 0; this.km = 0;
       this.left = this.right = this.touch = false; this.tx = W / 2;
-      this.cam = null; this.lean = 0; this.crouch = 0.3; this.mult = 1; this.multT = 0; this.grab = ''; this.grabI = 0; this.grabSide = 1; this.gk = 0;
+      this.cam = null; this.lean = 0; this.edge = 0; this.crouch = 0.3; this.mult = 1; this.multT = 0; this.grab = ''; this.grabI = 0; this.grabSide = 1; this.gk = 0;
       this.pipeAir = null; this.pipeTilt = 0; this.stairFrom = null;
       // Charged jumps, grabs and park challenges (see CHARGE_T, GRAB_MIN and CHAL_PTS at the top).
       this.charging = false; this.charge = 0; this.jumpQc = 0; this.lipK = false; this.perfect = false;
@@ -1722,9 +1773,9 @@
       if (noCoins) return;
       const v = cruise(d), a = Math.min(2 * h / len - SLOPE, 0.5) + SLOPE, side = type === 'hip' ? -Math.sign(u) * HIP_THROW : 0;
       for (let s = 4; s < 90; s += 4) {
-        const up = h + a * s - ((G / 2) * s * s) / (v * v); // Height above the snow where the jump goes.
-        if (up < 0.8) break;
         const dd = d + len + s, x = center(dd) + u + (side * s) / v;
+        const up = h + a * s - ((G / 2) * s * s) / (v * v) + dropAt(dd) - dropAt(d + len); // Height above the snow where the jump goes.
+        if (up < 0.8) break;
         ch.coins.push({ x, d: dd, y: height(x, dd) + up });
       }
     },
@@ -1753,6 +1804,10 @@
         // Each section gets a park challenge, from where its sign stands to where it ends.
         if (list) { const [text, kind, need] = list[(Math.random() * list.length) | 0]; this.secs.push({ type, a: this.planD, b: this.planD + len, text, kind, need, got: 0, done: false }); }
         this.planD += len + 12;
+        // Then the snow rolls over a crest into a steeper pitch, a bit steeper the further you go, before the next section.
+        const L = rand(38, 55);
+        addDrop(this.planD - 10, this.planD - 10 + L, rand(0.13, 0.2) + 0.06 * level(this.planD), rand(6, 9), 16);
+        this.planD += L - 14;
       }
       const keep = [];
       for (const it of this.plan) { if (it.d >= d0 && it.d < d0 + CL) it.make(ch); else if (it.d >= d0 + CL) keep.push(it); }
@@ -1766,6 +1821,9 @@
       const v = cruise(d) * 1.15, a = Math.min(2 * h / len - SLOPE, 0.5) + SLOPE;
       return (a + Math.sqrt(a * a + 2 * G * h / (v * v))) * v * v / G * 0.8;
     },
+    /* A landing hill behind a kicker's lip, for a jump that would come down about L metres past it on the plain slope:
+       a short table, a knuckle, then a landing e steeper than the run that eases back out. Returns how far past the lip it ends. */
+    landHill(lip, L, e) { addDrop(lip + 0.3 * L, lip + 2.2 * L, e, 0.45 * L, 0.7 * L); return 2.2 * L; },
     sign(d, text, opts) { this.at(d, (ch) => ch.feats.push(Object.assign({ type: 'arch', x: center(d), u: 0, d, len: 1, text }, opts))); },
     fans(a, b, rows = 2) {
       for (let d = a; d < b; d += 1.4) this.at(d, (ch) => {
@@ -1807,9 +1865,9 @@
     sec_jumps(d) {
       this.sign(d, 'JUMP LINE'); this.fans(d - 6, d + 8, 1);
       let k = d + 20;
-      for (const [len, w, h, type] of [[8, 2.4, 2.6, 'kick'], [10, 2.8, 3.6, 'big'], [12, 3.2, 4.6, 'big'], [14, 3.6, 5.6, 'big']]) {
+      for (const [len, w, h, type, e] of [[8, 2.4, 2.6, 'kick', 0.22], [10, 2.8, 3.6, 'big', 0.28], [12, 3.2, 4.6, 'big', 0.33], [14, 3.6, 5.6, 'big', 0.38]]) {
         const at = k; this.at(at, (ch) => this.kicker(ch, at, 0, len, w, h, type));
-        k += len + this.landDist(len, h, at) + 22;
+        k += len + this.landHill(at + len, this.landDist(len, h, at), e) + 8;
       }
       for (let b = d + 24; b < k - 30; b += 19) { const bd = b; this.at(bd, (ch) => this.rail(ch, bd, -14, 12, true)); }
       for (let r = d + 30; r < k - 40; r += 42) { const rd = r, shape = ['kink', 'rainbow', ''][(Math.random() * 3) | 0] || undefined; this.at(rd, (ch) => this.rail(ch, rd, 13.5, 17, false, shape)); }
@@ -1875,21 +1933,27 @@
     // Wall rides on both sides in turn, with big kickers and boxes down the middle.
     sec_walls(d) {
       this.sign(d, 'WALL RIDE'); this.fans(d - 6, d + 8, 1);
-      for (let i = 0; i < 4; i++) this.wallRide(d + 20 + i * 38, i % 2 ? 1 : -1);
-      for (const m of [40, 115]) { const kd = d + m; this.at(kd, (ch) => this.kicker(ch, kd, 0, 11, 2.8, 4.2, 'big')); }
-      for (const m of [30, 80, 130]) { const bd = d + m, u = (m / 10) % 2 ? 7 : -7; this.at(bd, (ch) => this.rail(ch, bd, u, 13, true)); }
-      return 175;
+      // Two big kickers down the middle, each with its landing hill.
+      let k = d + 40;
+      for (let i = 0; i < 2; i++) { const kd = k; this.at(kd, (ch) => this.kicker(ch, kd, 0, 11, 2.8, 4.2, 'big')); k += 11 + this.landHill(kd + 11, this.landDist(11, 4.2, kd), 0.3) + 8; }
+      const end = Math.max(175, k - d);
+      for (let i = 0; i < 4; i++) this.wallRide(d + 20 + i * (end - 40) / 3.5, i % 2 ? 1 : -1);
+      for (let m = 30; m < end - 25; m += 50) { const bd = d + m, u = (m / 10) % 2 ? 7 : -7; this.at(bd, (ch) => this.rail(ch, bd, u, 13, true)); }
+      return end;
     },
     // The mega jump: ten metres high, with a big crowd, speakers and a DJ booth by the landing.
     sec_mega(d) {
-      const kd = d + 32, len = 24, h = 10, land = kd + len + this.landDist(len, h, kd);
+      // A steeper in-run for speed, and a long, steep landing hill.
+      const kd = d + 32, len = 24, h = 10, L = this.landDist(len, h, kd), land = kd + len + 1.3 * L;
+      addDrop(d + 6, kd - 2, 0.12, 7, 7);
+      const hill = this.landHill(kd + len, L, 0.42);
       this.sign(d + 6, 'MEGA JUMP', { tall: 14 });
       this.at(kd, (ch) => this.kicker(ch, kd, 0, len, 6, h, 'mega'));
       this.fans(d, kd + 20, 2); this.fans(land - 40, land + 25, 3);
       this.speakers(d + 4); this.speakers(kd + 12); this.speakers(land - 30); this.speakers(land + 10);
       const bd = land - 12, side = Math.random() < 0.5 ? -1 : 1;
       this.at(bd, (ch) => { const x = center(bd) + side * (FLOOR + 5); ch.feats.push({ type: 'booth', x, u: side * (FLOOR + 5), d: bd, len: 0, y: height(x, bd), side }); });
-      return land + 30 - d;
+      return Math.max(land + 30, kd + len + hill) - d;
     },
     /* The ski village. A kicker takes you up onto the first roof of the middle row, then each roof is a step
        lower than the last, so you can ski from roof to roof. Two of the chalets have a rail along the ridge,
@@ -2233,36 +2297,36 @@
         if (this.d > f.d + f.len) this.endGrind(0);
         else if (Math.abs(dir) > 0.5 && this.grindT > 0.45) this.endGrind(Math.sign(dir) * 6);
       } else {
-        // Speed creeps up the further you go. Climbing the valley side slows you and pushes you back down.
+        // Speed comes from the slope under you (see slopeSpeed). Climbing the valley side slows you and turns you back down.
         const inrun = !this.air && this.onInrun(this.x, this.d) && this.y > this.inrunY(this.d) - 0.5;
         const pipe = this.air ? null : this.pipeAt(this.x, this.d), pu = this.x - center(this.d);
         if (inrun) {
           // In the ski jump's tracks: no steering, and you pick up speed fast.
           this.v += (JUMP_V - this.v) * Math.min(1, dt * 0.9); this.vx = 0;
         } else if (!this.air) {
-          // On ice you go a bit faster, and turning hardly bites, so you slide on sideways.
-          const want = Math.min(VMAX, cruise(this.d) * (wall > 0 ? 0.75 : 1) * (1 + 0.12 * this.ice) * (this.tucking ? TUCK : this.braking ? BRAKE : 1) + this.boost);
-          this.v += (want - this.v) * Math.min(1, dt * (want > this.v ? 0.5 : 1.2));
           if (pipe) {
             // In the halfpipe: on a wall you are carried up it (or back down it); on the flat bottom you keep
-            // going across by yourself, and steering changes your way.
+            // going across by yourself, and steering changes your way. Your speed down the pipe comes from its slope.
+            this.edge += (dir - this.edge) * Math.min(1, dt * 6);
+            this.v = this.slopeSpeed(this.v, pitchAt(this.d), dt, 0, 0);
             const a = Math.abs(pu) - pipe.hw;
             if (a > 0.05) this.vx = Math.sign(this.vx || pu) * Math.max(Math.abs(this.vx), PIPE_V);
             else if (dir) this.vx += (dir * maxSide - this.vx) * Math.min(1, dt * 3);
           } else {
-            this.vx += (dir * maxSide + this.wind - this.vx) * Math.min(1, dt * (5 - 4.3 * this.ice));
-            this.vx -= Math.sign(u) * wall * 1.6 * dt;
+            this.carve(dir, dt, bend, wall);
+            this.vx -= Math.sign(u) * wall * 1.6 * dt; // Up the valley side, the slope turns you back down.
           }
         } else {
           // In the air: hold left or right to spin, up (W) to front flip and down (S) to back flip.
           if (dir && this.airT > (this.ollie || this.fromRail ? 0.05 : 0.2)) this.spin += dir * SPIN_RATE * dt;
           if (pitch) this.flip += pitch * FLIP_RATE * dt;
           this.vx += this.wind * 0.8 * dt; // The storm blows you sideways in the air too.
+          this.edge *= Math.exp(-4 * dt); // The skis flatten out.
         }
 
         // The valley bends under you. You follow half of a bend by yourself and steer for the rest.
         const y0 = this.y;
-        this.d += this.v * dt; this.x += (this.vx + bend * this.v * 0.5) * dt;
+        this.d += this.v * dt; this.x += (this.vx + bend * this.v * 0.5 + (this.air || pipe ? 0 : this.wind)) * dt; // The storm pushes your skis sideways.
         if (inrun) this.x = center(this.d);
 
         // Stay on the snow, or fly when it drops away faster than gravity can pull you down.
@@ -2348,10 +2412,10 @@
       if (this.critters(dt)) return;
       this.gates();
 
-      // Snow spray when carving hard or ploughing up the side, and a wall of it when you brake.
-      const carve = Math.abs(this.vx) / maxSide + (this.braking ? 0.9 : 0);
+      // Snow spray when carving hard or ploughing up the side, and a wall of it when you brake. It flies out of the turn.
+      const carve = Math.abs(this.edge) * clamp(this.v / 20, 0.3, 1.3) + (this.braking ? 0.9 : 0);
       if (!this.air && !this.grind && Math.random() < dt * (carve * 90 + wall * 6 + 6) * (1 - 0.8 * this.ice)) {
-        const s = -Math.sign(this.vx || 1);
+        const s = -Math.sign(this.edge || this.vx || 1);
         this.parts.push({ x: this.x + rand(-0.2, 0.2), y: this.y + 0.05, d: this.d - 0.5, vx: s * rand(1, 5) * (0.5 + carve), vy: rand(1, 4) * (0.5 + carve), vd: this.v * rand(0.5, 0.85), life: rand(0.4, 0.9), max: 0.9, sz: rand(0.25, 0.45) * (0.7 + carve), grow: 1.6 });
       }
       // Fast on the snow: a thin cloud of powder kicked up behind the skis.
@@ -2452,6 +2516,34 @@
           this.gateN = 0;
         }
       }
+    },
+    /* Speed along the snow after dt seconds on a slope p (drop per metre, in the way you are going): gravity pulls you
+       along, friction and drag hold you back (see GS at the top). wall: how far up the valley side, where the snow is deep.
+       carve: how hard the skis are biting into a turn, 0 to 1. */
+    slopeSpeed(v, p, dt, wall, carve) {
+      const c = cruise(this.d), top = Math.min(VMAX, c + this.boost), ice = this.ice, pull = (q) => GS * q / Math.sqrt(1 + q * q);
+      // The drag that makes top speed on the plain slope. Less tucked, more in deep snow, a little less on ice.
+      const k = (pull(SLOPE) - MU) / (top * top) * (this.tucking ? TUCK_DRAG : 1) * (wall > 0 ? 1.8 : 1) * (1 - 0.2 * ice);
+      let a = pull(p) - MU * (1 - 0.6 * ice) - k * v * Math.abs(v) - CARVE_COST * carve * (1 - ice);
+      if (this.braking && v > BRAKE_MIN * c) a -= BRAKE_A;
+      return Math.max(v + a * dt, VMIN * c);
+    },
+    // Carving on the snow: edge, turn, and speed from the slope (see EDGE_RATE at the top). dir is how hard you steer, -1 to 1.
+    carve(dir, dt, bend, wall) {
+      let s = Math.hypot(this.v, this.vx), h = Math.atan2(this.vx, this.v);
+      const ice = this.ice;
+      // The skis roll onto their edges, slower when you are fast.
+      const er = EDGE_RATE * clamp(14 / Math.max(s, 1), 0.45, 1) * dt;
+      this.edge += clamp(dir - this.edge, -er, er);
+      // More edge, tighter turn, as much as the snow can hold. On ice the edges hardly bite.
+      h += this.edge * Math.min(TURN_K * s + 0.3, GRIP / Math.max(s, 1)) * (1 - 0.8 * ice) * dt;
+      if (Math.abs(dir) < 0.1) h -= h * Math.min(1, dt * FALL_LINE * (1 - 0.7 * ice)); // Flat skis drift back down the hill.
+      h = clamp(h, -HEAD_MAX, HEAD_MAX);
+      // The slope under your skis, in the way you are going (the valley bends under you, so that counts too).
+      const ex = Math.sin(h) + bend * Math.cos(h) * 0.5, ed = Math.cos(h), el = Math.hypot(ex, ed), sx = (ex / el) * 0.75, sd = (ed / el) * 0.75;
+      const p = (height(this.x - sx, this.d - sd) - height(this.x + sx, this.d + sd)) / 1.5;
+      s = this.slopeSpeed(s, p, dt, wall, Math.abs(this.edge) * clamp((s - 6) / 24, 0, 1));
+      this.v = s * Math.cos(h); this.vx = s * Math.sin(h);
     },
     takeoff(ollie) {
       this.air = true; this.airT = 0; this.ollie = ollie; this.airSw = this.sw; this.airs++;
@@ -2568,7 +2660,7 @@
       if (f.yAt) this.roofFrom = null; // Onto the rail between two roofs: not a roof drop.
       else this.roofScore(f.base != null ? this.roofAt(this.x, this.d, top, 1.2) : null, top, this.airT);
       const names = f.type === 'rail' ? RAILS : BOXES, base = names[(Math.random() * names.length) | 0];
-      this.grind = f; this.grindT = 0; this.grindSwT = 0; this.grindSwaps = 0; this.air = false; this.y = top; this.vy = 0;
+      this.grind = f; this.edge = 0; this.grindT = 0; this.grindSwT = 0; this.grindSwaps = 0; this.air = false; this.y = top; this.vy = 0;
       this.grindSide = SIDEWAYS.includes(base);
       // A grab on the way onto the rail counts too.
       this.endGrab(); const grabs = this.grabs; this.grabs = []; this.perfect = false;
@@ -2659,6 +2751,11 @@
       if (dk && dk.type === 'deck' && !dk.hit && !dk.done && t > 0.3) {
         dk.done = true; gap = true; const pts = 300 * this.mult; this.bonus += pts; this.pop('GAP CLEARED', '+' + pts, '#7fe3ff'); this.lineHit();
       }
+      // Momentum: come down on a landing hill (or over a roll-over) and you stomp it, a little faster. Come down hard
+      // in the flats after a long air and it costs you speed.
+      const onSnow = !pa && !this.onInrun(this.x, this.d) && !this.kickerAt(this.x, this.d) && !this.roofAt(this.x, this.d, g), lp = pitchAt(this.d);
+      if (clean && onSnow && t > 0.6 && lp > SLOPE + 0.1) this.speedUp(STOMP_V / cruise(this.d));
+      else if (onSnow && t > 2 && lp < SLOPE + 0.05) { this.v *= 1 - FLAT_LOSS; this.vx *= 1 - FLAT_LOSS; this.pop('FLAT LANDING', 'LAND ON THE DOWNSLOPE', '#ff9d2f'); this.shake = Math.max(this.shake, 0.6); }
       if (!clean) { this.endLine(); this.v *= 0.85; this.boost = 0; this.mult = 1; this.multT = 0; this.pop('SKETCHY LANDING', 'SPEED LOST', '#ff6b9a'); snd.sketchy(); }
       else {
         if (grabs.length || shifties || n !== 0 || nf !== 0) {
@@ -2723,7 +2820,9 @@
       if (!this.cam) this.cam = { x: tx, y: ty, d: td, h: head };
       const c = this.cam;
       c.x += (tx - c.x) * k; c.d = td; c.y += (ty - c.y) * Math.min(1, dt * 6); c.h += (head - c.h) * k;
-      this.lean += (clamp(this.vx / (5 + 0.3 * this.v), -1, 1) - this.lean) * Math.min(1, dt * 8);
+      // Leaning into a carve: the more edge and the faster you go, the deeper. In the air you straighten up.
+      const lean = this.air || this.grind || !this.go ? 0 : this.edge * (0.5 + 0.75 * clamp((this.v - 8) / 24, 0, 1));
+      this.lean += (lean - this.lean) * Math.min(1, dt * 8);
       const tuck = !this.go ? (this.locker ? 0.04 : 0.4) : this.air ? 0.85 : this.tucking ? 1 : this.braking ? 0.15
         : Math.min(1, 0.25 + 0.55 * clamp((this.v - 14) / 24, 0, 1) + (this.charging ? 0.6 * this.charge : 0));
       this.crouch += (tuck - this.crouch) * Math.min(1, dt * 4);
@@ -3207,7 +3306,7 @@
         ctx.globalAlpha = 1;
       }
       const top = !this.crash && this.v >= VMAX - 0.05;
-      text(String(Math.round(this.v * 3.6)), W / 2, H - 50, 24, top ? (Math.sin(this.t * 10) > 0 ? '#ff6b6b' : '#ffffff') : this.boost > cruise(this.d) * 0.08 && !this.crash ? '#7fe3ff' : '#ffd23f', 'center');
+      text(String(Math.round(Math.hypot(this.v, this.vx) * 3.6)), W / 2, H - 50, 24, top ? (Math.sin(this.t * 10) > 0 ? '#ff6b6b' : '#ffffff') : this.boost > cruise(this.d) * 0.08 && !this.crash ? '#7fe3ff' : '#ffd23f', 'center');
       if (top) text('MAX SPEED', W / 2, H - 66, 8, '#ff6b6b', 'center');
       text('KM/H', W / 2, H - 20, 7, '#f4f6fb', 'center');
       // Boosted: speed lines down both sides of the screen, and BOOST by the speed.
