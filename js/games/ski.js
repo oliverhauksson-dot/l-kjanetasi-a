@@ -84,17 +84,13 @@
   /* A shifty: Z (or a quick tap of GRAB on a phone) in the air twists the skis sideways and back in SHIFTY_T seconds,
      for SHIFTY_PTS. Touch down while still twisted (more than SHIFTY_OFF radians) and the landing is sketchy. */
   const SHIFTY_T = 0.45, SHIFTY_PTS = 150, SHIFTY_TW = 1.25, SHIFTY_OFF = 0.6, TAP_T = 0.15;
-  /* Ski physics. Your speed comes from the slope: gravity (GS) pulls you along your skis, so steep snow is fast, flatter
-     snow slows you down, and riding across the hill is slower than pointing down it. Snow friction (MU) and air drag hold
-     you back. The drag is set so that on the plain mountain slope you level out at cruise(d), which still rises the further
-     you go. On the snow, hold W (or up) to tuck: less drag (TUCK_DRAG of it). Hold S (or down) to brake: the skis skid and
-     slow you by BRAKE_A m/s², down to BRAKE_MIN of cruising speed. You never drop below VMIN of it: the snow carries you on. */
-  const GS = 17, MU = 0.15, TUCK_DRAG = 0.86, BRAKE_A = 7, BRAKE_MIN = 0.6, VMIN = 0.45;
+  // On the snow: hold W (or up) to tuck for TUCK more speed, S (or down) to brake down to BRAKE of it.
+  const TUCK = 1.08, BRAKE = 0.7;
   /* Carving. Hold left or right and the skis roll onto their edges (EDGE_RATE a second, slower when you are fast). The more
      edge, the tighter the turn: up to TURN_K radians a second for every m/s, but never more than GRIP m/s² sideways, so fast
-     turns are wider. You turn at most HEAD_MAX (radians) away from straight down the hill. Let go and the skis flatten and
-     drift back to the fall line (FALL_LINE a second). A hard carve costs up to CARVE_COST m/s². */
-  const EDGE_RATE = 7, TURN_K = 0.11, GRIP = 32, HEAD_MAX = 1.15, FALL_LINE = 3, CARVE_COST = 1.2;
+     turns are wider. Sideways you go at most HEAD_MAX times as fast as you used to steer (5 m/s plus 0.3 of your speed).
+     Let go and the skis flatten and drift back to the fall line (FALL_LINE a second). Turning doesn't slow you down. */
+  const EDGE_RATE = 7, TURN_K = 0.11, GRIP = 32, HEAD_MAX = 1.15, FALL_LINE = 3;
   /* Landings. Land on a slope steeper than the run (a jump's landing hill) and you STOMP it: STOMP_V m/s faster.
      Land in the flats after a long air and you lose FLAT_LOSS of your speed. */
   const STOMP_V = 2, FLAT_LOSS = 0.12;
@@ -2297,23 +2293,25 @@
         if (this.d > f.d + f.len) this.endGrind(0);
         else if (Math.abs(dir) > 0.5 && this.grindT > 0.45) this.endGrind(Math.sign(dir) * 6);
       } else {
-        // Speed comes from the slope under you (see slopeSpeed). Climbing the valley side slows you and turns you back down.
+        // Speed creeps up the further you go. Climbing the valley side slows you and turns you back down.
         const inrun = !this.air && this.onInrun(this.x, this.d) && this.y > this.inrunY(this.d) - 0.5;
         const pipe = this.air ? null : this.pipeAt(this.x, this.d), pu = this.x - center(this.d);
         if (inrun) {
           // In the ski jump's tracks: no steering, and you pick up speed fast.
           this.v += (JUMP_V - this.v) * Math.min(1, dt * 0.9); this.vx = 0;
         } else if (!this.air) {
+          // On ice you go a bit faster, and turning hardly bites, so you slide on sideways.
+          const want = Math.min(VMAX, cruise(this.d) * (wall > 0 ? 0.75 : 1) * (1 + 0.12 * this.ice) * (this.tucking ? TUCK : this.braking ? BRAKE : 1) + this.boost);
+          this.v += (want - this.v) * Math.min(1, dt * (want > this.v ? 0.5 : 1.2));
           if (pipe) {
             // In the halfpipe: on a wall you are carried up it (or back down it); on the flat bottom you keep
-            // going across by yourself, and steering changes your way. Your speed down the pipe comes from its slope.
+            // going across by yourself, and steering changes your way.
             this.edge += (dir - this.edge) * Math.min(1, dt * 6);
-            this.v = this.slopeSpeed(this.v, pitchAt(this.d), dt, 0, 0);
             const a = Math.abs(pu) - pipe.hw;
             if (a > 0.05) this.vx = Math.sign(this.vx || pu) * Math.max(Math.abs(this.vx), PIPE_V);
             else if (dir) this.vx += (dir * maxSide - this.vx) * Math.min(1, dt * 3);
           } else {
-            this.carve(dir, dt, bend, wall);
+            this.carve(dir, dt);
             this.vx -= Math.sign(u) * wall * 1.6 * dt; // Up the valley side, the slope turns you back down.
           }
         } else {
@@ -2517,33 +2515,17 @@
         }
       }
     },
-    /* Speed along the snow after dt seconds on a slope p (drop per metre, in the way you are going): gravity pulls you
-       along, friction and drag hold you back (see GS at the top). wall: how far up the valley side, where the snow is deep.
-       carve: how hard the skis are biting into a turn, 0 to 1. */
-    slopeSpeed(v, p, dt, wall, carve) {
-      const c = cruise(this.d), top = Math.min(VMAX, c + this.boost), ice = this.ice, pull = (q) => GS * q / Math.sqrt(1 + q * q);
-      // The drag that makes top speed on the plain slope. Less tucked, more in deep snow, a little less on ice.
-      const k = (pull(SLOPE) - MU) / (top * top) * (this.tucking ? TUCK_DRAG : 1) * (wall > 0 ? 1.8 : 1) * (1 - 0.2 * ice);
-      let a = pull(p) - MU * (1 - 0.6 * ice) - k * v * Math.abs(v) - CARVE_COST * carve * (1 - ice);
-      if (this.braking && v > BRAKE_MIN * c) a -= BRAKE_A;
-      return Math.max(v + a * dt, VMIN * c);
-    },
-    // Carving on the snow: edge, turn, and speed from the slope (see EDGE_RATE at the top). dir is how hard you steer, -1 to 1.
-    carve(dir, dt, bend, wall) {
-      let s = Math.hypot(this.v, this.vx), h = Math.atan2(this.vx, this.v);
-      const ice = this.ice;
+    // Carving on the snow: edge and turn (see EDGE_RATE at the top). dir is how hard you steer, -1 to 1. Your speed stays the same.
+    carve(dir, dt) {
+      const v = Math.max(this.v, 1), ice = this.ice, hm = Math.atan((5 + 0.3 * v) / v) * HEAD_MAX;
+      let h = Math.atan(this.vx / v);
       // The skis roll onto their edges, slower when you are fast.
-      const er = EDGE_RATE * clamp(14 / Math.max(s, 1), 0.45, 1) * dt;
+      const er = EDGE_RATE * clamp(14 / v, 0.45, 1) * dt;
       this.edge += clamp(dir - this.edge, -er, er);
       // More edge, tighter turn, as much as the snow can hold. On ice the edges hardly bite.
-      h += this.edge * Math.min(TURN_K * s + 0.3, GRIP / Math.max(s, 1)) * (1 - 0.8 * ice) * dt;
+      h += this.edge * Math.min(TURN_K * v + 0.3, GRIP / v) * (1 - 0.8 * ice) * dt;
       if (Math.abs(dir) < 0.1) h -= h * Math.min(1, dt * FALL_LINE * (1 - 0.7 * ice)); // Flat skis drift back down the hill.
-      h = clamp(h, -HEAD_MAX, HEAD_MAX);
-      // The slope under your skis, in the way you are going (the valley bends under you, so that counts too).
-      const ex = Math.sin(h) + bend * Math.cos(h) * 0.5, ed = Math.cos(h), el = Math.hypot(ex, ed), sx = (ex / el) * 0.75, sd = (ed / el) * 0.75;
-      const p = (height(this.x - sx, this.d - sd) - height(this.x + sx, this.d + sd)) / 1.5;
-      s = this.slopeSpeed(s, p, dt, wall, Math.abs(this.edge) * clamp((s - 6) / 24, 0, 1));
-      this.v = s * Math.cos(h); this.vx = s * Math.sin(h);
+      this.vx = Math.tan(clamp(h, -hm, hm)) * v;
     },
     takeoff(ollie) {
       this.air = true; this.airT = 0; this.ollie = ollie; this.airSw = this.sw; this.airs++;
