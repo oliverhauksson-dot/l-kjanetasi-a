@@ -859,7 +859,8 @@
       this.save = loadSave();
       this.keys.clear(); this.fingers.clear();
       // Back from a finished level: straight to the level map. Otherwise the main menu.
-      this.phase = this.next != null ? 'menu' : 'title';
+      this.phase = this.next != null ? 'menu' : LOADER.done ? 'title' : 'loading';
+      this.loadI = 0; this.loadT = 0;
       if (this.next != null) { this.sel = this.next; this.next = null; }
       this.gSel = this.gSel || 0; this.upSel = this.upSel ?? -1; this.toast = null;
       this.sel = clamp(this.sel, 0, this.unlocked() - 1);
@@ -1017,7 +1018,7 @@
     /* ----- Input ----- */
     key(e, down) {
       if (down) this.keys.add(e.code); else this.keys.delete(e.code);
-      if (!down || e.repeat) return;
+      if (!down || e.repeat || this.phase === 'loading') return;
       if (this.phase === 'title') {
         if (e.code === 'Enter' || e.code === 'Space') { audio.click(); this.phase = 'menu'; }
         else if (e.code === 'KeyG') { audio.click(); this.openGarage(); }
@@ -1053,6 +1054,7 @@
     },
     touch(kind, id, p) {
       if (kind === 'up') { this.fingers.delete(id); return; }
+      if (this.phase === 'loading') return;
       if (kind === 'down') {
         const inR = (r) => p.x > r.x && p.x < r.x + r.w && p.y > r.y && p.y < r.y + r.h;
         if (this.phase === 'title') {
@@ -1167,6 +1169,12 @@
     },
     update(rdt) {
       if (this.toast) { this.toast.t += rdt; if (this.toast.t > 1.8) this.toast = null; }
+      if (this.phase === 'loading') {
+        this.menuT += rdt; this.loadT += rdt;
+        if (this.loadI < LOADER.steps.length) { try { LOADER.steps[this.loadI](); } catch (e) { /* a picture that fails is painted later */ } this.loadI++; }
+        else if (this.loadT > 1.1) { LOADER.done = true; this.phase = 'title'; this.menuT = 0; }
+        return;
+      }
       if (this.phase === 'menu' || this.phase === 'title' || this.phase === 'garage') { this.menuT += rdt; return; }
       // Slow motion after a crash, at the finish line and while the Focus ability is on.
       const ab = this.ab, focus = ab.kind === 'focus' && ab.act > 0 && !this.crashed;
@@ -1635,6 +1643,7 @@
     /* ----- Drawing ----- */
     sideways() { return TOUCH && typeof innerWidth === 'number' && innerHeight > innerWidth * 1.05; },
     draw() {
+      if (this.phase === 'loading') { this.drawLoading(); return; }
       if (this.phase === 'title') { this.drawTitle(); return; }
       if (this.phase === 'garage') { this.drawGarage(); return; }
       if (this.phase === 'menu' || !this.L) { this.drawMenu(); return; }
@@ -1761,10 +1770,10 @@
       ctx.font = font(20); ctx.fillStyle = '#13101c'; ctx.fillText(fmtT(Math.max(0, T)), W / 2 + 2, 30);
       ctx.fillStyle = '#f4ecdc'; ctx.fillText(fmtT(Math.max(0, T)), W / 2, 28);
       const goal = T <= def.par[0] ? [3, def.par[0]] : T <= def.par[1] ? [2, def.par[1]] : [1, null];
-      for (let s = 0; s < 3; s++) drawStar(W / 2 - 72 + s * 15, 51, 6, s < goal[0]);
+      drawMedal(W / 2 - 66, 50, 7, goal[0]);
       ctx.font = font(7); ctx.textAlign = 'left';
-      if (goal[1]) { ctx.fillStyle = '#ffd56b'; ctx.fillText('UNDER ' + fmtT(goal[1]).slice(0, -3), W / 2 - 22, 52); }
-      else { ctx.fillStyle = '#a39abb'; ctx.fillText('JUST FINISH', W / 2 - 22, 52); }
+      if (goal[1]) { ctx.fillStyle = goal[0] === 3 ? '#ffd56b' : '#dfe6f5'; ctx.fillText((goal[0] === 3 ? 'GOLD' : 'SILVER') + ' UNDER ' + fmtT(goal[1]).slice(0, -3), W / 2 - 54, 51); }
+      else { ctx.fillStyle = '#e0a070'; ctx.fillText('BRONZE: JUST FINISH', W / 2 - 54, 51); }
       // Against the ghost: ahead (green) or behind (red).
       let y = 76;
       if (this.ghostX && this.going && this.phase === 'ride') {
@@ -1883,12 +1892,40 @@
       let x = W / 2 - 196;
       for (const [m, n] of [[3, md[2]], [2, md[1] - md[2]], [1, md[0] - md[1]]]) { drawMedal(x, 360, 8, m); ctx.fillStyle = '#f4ecdc'; ctx.fillText(String(n), x + 13, 361); x += 52; }
       drawGemIcon(x + 4, 360, 7); ctx.fillStyle = '#f4ecdc'; ctx.fillText(gems + '/' + LEVELS.length, x + 16, 361); x += 70;
-      ctx.fillStyle = '#b8e65c'; ctx.fillText('✓ ' + challengesOf(this.save) + '/' + LEVELS.length * 3, x, 361); x += 82;
+      ctx.strokeStyle = '#b8e65c'; ctx.lineWidth = 2.5; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x - 4, 360); ctx.lineTo(x, 364); ctx.lineTo(x + 7, 355); ctx.stroke(); ctx.lineCap = 'butt';
+      ctx.fillStyle = '#b8e65c'; ctx.fillText(challengesOf(this.save) + '/' + LEVELS.length * 3, x + 12, 361); x += 82;
       ctx.fillStyle = '#ffd56b'; ctx.fillText(totalOf(this.save).toLocaleString('en') + ' PTS', x, 361);
       ctx.textAlign = 'center'; ctx.font = font(7); ctx.fillStyle = '#a39abb';
       ctx.fillText(this.touchy ? 'TAP PLAY TO PICK A LEVEL' : 'ENTER: PLAY · G: GARAGE', W / 2, H - 12);
       this.drawToast();
       if (this.sideways()) turnPhone();
+    },
+    // The loading screen: the logo, a bar with a wheel rolling along it, and a tip.
+    drawLoading() {
+      const mt = this.menuT || 0, p = clamp(Math.min(this.loadI / LOADER.steps.length, this.loadT / 1.1), 0, 1);
+      const bg = ctx.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#1d1630'); bg.addColorStop(1, '#0d0a15');
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+      ctx.save(); ctx.translate(W / 2, 150);
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = font(46); ctx.lineJoin = 'round';
+      ctx.lineWidth = 16; ctx.strokeStyle = '#13101c'; ctx.strokeText('FLIP RIDER', 0, 5);
+      ctx.lineWidth = 8; ctx.strokeStyle = '#6a2a12'; ctx.strokeText('FLIP RIDER', 0, 0);
+      const g = ctx.createLinearGradient(0, -24, 0, 24); g.addColorStop(0, '#fff3b0'); g.addColorStop(0.5, '#ffd56b'); g.addColorStop(1, '#ff7a2a');
+      ctx.fillStyle = g; ctx.fillText('FLIP RIDER', 0, 0);
+      ctx.restore();
+      const bw = 340, bx = W / 2 - bw / 2, by = 268;
+      ctx.fillStyle = '#2a2140'; roundRect(bx, by, bw, 14, 7); ctx.fill();
+      if (p > 0.01) { const gg = ctx.createLinearGradient(bx, 0, bx + bw, 0); gg.addColorStop(0, '#ff7a2a'); gg.addColorStop(1, '#ffd56b'); ctx.fillStyle = gg; roundRect(bx, by, Math.max(14, bw * p), 14, 7); ctx.fill(); }
+      // A wheel rolling along the top of the bar.
+      const wx = bx + Math.max(14, bw * p) - 7, wy = by - 13, a = wx / 11;
+      ctx.fillStyle = '#1a1622'; ctx.beginPath(); ctx.arc(wx, wy, 12, 0, TAU); ctx.fill();
+      ctx.strokeStyle = '#5b5470'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(wx, wy, 11, 0, TAU); ctx.stroke();
+      ctx.strokeStyle = '#c9ced8'; ctx.lineWidth = 1.5;
+      for (let i = 0; i < 6; i++) line(wx, wy, wx + Math.cos(a + i * TAU / 6) * 8, wy + Math.sin(a + i * TAU / 6) * 8);
+      ctx.fillStyle = '#ffd56b'; ctx.beginPath(); ctx.arc(wx, wy, 3, 0, TAU); ctx.fill();
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = font(10); ctx.fillStyle = '#f4ecdc';
+      ctx.fillText('LOADING ' + Math.round(p * 100) + '%', W / 2, by + 36);
+      const tips = ['Land on both wheels to keep your speed.', 'A full flip takes time off your run.', 'Stop on the glowing arrows: a secret route waits above.', 'Spend coins in the garage on bikes and upgrades.'];
+      ctx.font = font(8); ctx.fillStyle = '#a39abb'; ctx.fillText(tips[Math.floor(mt / 1.6) % tips.length], W / 2, by + 70);
     },
     // The level map.
     drawMenu() {
@@ -1990,7 +2027,7 @@
       ctx.font = font(6); ctx.fillStyle = '#d8dde6'; wrapText(A.text, 78, 302, 285, 10);
       const sel = this.upSel < 0, bbtn = gb.find((q) => q.act === 'bike');
       const cur = this.bikeIdx() === bi;
-      bigButton(bbtn, own ? (cur ? 'RIDING ✓' : 'RIDE THIS BIKE') : 'BUY', own ? (cur ? '#b8e65c' : '#5ce1e6') : sv.coins >= bk.price ? '#ffd56b' : '#8a80a8', 10, own ? null : bk.price, mt, sel);
+      bigButton(bbtn, own ? (cur ? 'RIDING' : 'RIDE THIS BIKE') : 'BUY', own ? (cur ? '#b8e65c' : '#5ce1e6') : sv.coins >= bk.price ? '#ffd56b' : '#8a80a8', 10, own ? null : bk.price, mt, sel);
       // Right: stats and upgrades.
       panel(396, 50, 388, 362);
       const t = tuned(bi, up), base = tuned(bi, null);
@@ -2197,8 +2234,11 @@
     layer(th, 'near', th.nearKind, th.near, 0.34, cam, 378 - cam.y * 0.18, 0.12);
   }
   // One far-away layer: a 1200 px strip that repeats, standing on its bottom edge, with mist at its foot.
+  function layerImg(th, which, kind, color, haze) {
+    return Arcade.cached('fr-' + which + '-' + kind + color, SPAN, LH, (g) => { paintLayer(g, kind, color, which === 'far' ? 11 : which === 'mid' ? 23 : 37, th); mist(g, th, haze); });
+  }
   function layer(th, which, kind, color, k, cam, bottom, haze) {
-    const img = Arcade.cached('fr-' + which + '-' + kind + color, SPAN, LH, (g) => { paintLayer(g, kind, color, which === 'far' ? 11 : which === 'mid' ? 23 : 37, th); mist(g, th, haze); });
+    const img = layerImg(th, which, kind, color, haze);
     const off = -(((cam.x * k) % SPAN) + SPAN) % SPAN, y = Math.round(bottom - LH);
     for (let x = off; x < W; x += SPAN) ctx.drawImage(img, Math.round(x), y, SPAN, LH);
     if (y + LH < H) { ctx.fillStyle = mixed(color, th.sky[2], haze); ctx.fillRect(0, y + LH - 1, W, H - y - LH + 1); }
@@ -2473,6 +2513,12 @@
     g.globalCompositeOperation = 'source-over';
   }
   function roundRectG(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+  // The loading screen paints every world's pictures once, one world a frame, so nothing stutters later.
+  const LOADER = { done: false, steps: Object.keys(THEMES).map((name) => () => {
+    const th = THEMES[name];
+    skyArt(th); tileArt(name);
+    layerImg(th, 'far', th.farKind, th.far, 0.4); layerImg(th, 'mid', th.midKind, th.mid, 0.25); layerImg(th, 'near', th.nearKind, th.near, 0.12);
+  }) };
   // The picture on a level's tile on the map.
   function tileArt(theme) {
     const th = THEMES[theme];
