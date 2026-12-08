@@ -96,8 +96,9 @@
     const L = {
       pieces: [], blocks: [], loops: [], planks: [], spikes: [], saws: [], tnts: [], crushers: [], maces: [],
       boosts: [], springs: [], cps: [], pits: [], finish: null, maxY: 0, minY: 0,
+      bodies: [], spinners: [], smash: [], gates: [],
     };
-    let x = -260, y = 0;
+    let x = -260, y = 0, deckMode = false;
     let cur = [[x, y - 700], [x, y], [0, 0]]; // A tall wall behind the start, so you can't ride off the back.
     x = 0;
     L.pieces.push(cur);
@@ -111,6 +112,17 @@
       L,
       get x() { return x; }, get y() { return y; },
       flat(len) { x += len; add(); return b; },
+      // From here on (until the next gap) the track is a built deck on stilts, not ground: wood, or steel in town.
+      // Where it changes in the middle of a piece, the piece is cut in two there (with no pit between).
+      deck(on = true) {
+        deckMode = on;
+        if (cur[cur.length - 1][0] > cur[1][0] && !!cur.deck !== on) {
+          cur.push([x, y + 900]); cur.joinEnd = true;
+          cur = [[x, y + 900], [x, y]]; cur.joinStart = true; L.pieces.push(cur);
+        }
+        cur.deck = on;
+        return b;
+      },
       slope(len, dy) { x += len; y += dy; add(); return b; },
       // Smooth S-curve up (dy < 0) or down.
       ease(len, dy) { return smooth(len, (t) => dy * (1 - Math.cos(Math.PI * t)) / 2); },
@@ -129,7 +141,7 @@
         cur.push([x, y + 900]);
         L.pits.push({ x1: x, x2: x + len, y: Math.max(y, y + dy) + 70 });
         x += len; y += dy;
-        cur = [[x, y + 900], [x, y]]; L.pieces.push(cur); add();
+        cur = [[x, y + 900], [x, y]]; cur.deck = deckMode; L.pieces.push(cur); add();
         return b;
       },
       // A loop the loop of radius r. The ground goes on flat under it.
@@ -146,7 +158,7 @@
         const w = len / n;
         for (let i = 0; i < n; i++) L.planks.push({ x1: x0 + i * w + 1, x2: x0 + (i + 1) * w - 1, y, state: 0, t: 0, dy: 0, vy: 0 });
         x += len;
-        cur = [[x, y + 900], [x, y]]; L.pieces.push(cur); add();
+        cur = [[x, y + 900], [x, y]]; cur.deck = deckMode; L.pieces.push(cur); add();
         return b;
       },
       // A solid shape. pts go clockwise on the screen, so the outside of each edge is its left-hand normal.
@@ -165,7 +177,48 @@
         const x0 = x + dx;
         return b.block([[x0, y], [x0 + w, y - h], [x0 + w, y]], kind);
       },
+      // A floating lump of ground (an island, or a cave roof): dy is how high its top is above the cursor.
+      island(dx, dy, w, h = 60) { return b.platform(dx, dy, w, h, 'rock'); },
+      // A roof over the track, its underside 'above' over the cursor: ride under it, but don't jump.
+      roof(dx, w, above, thick = 300) { return b.platform(dx, above + thick, w, thick, 'rock'); },
+      // Moving things. Each is a solid shape on a 'body' that moves it: slides, falls or tips.
+      // A platform dy above the cursor that slides back and forth by (mx, my), there and back in 'period' seconds.
+      mover(dx, dy, w, mx, my, period = 3, phase = 0, h = 18) {
+        const x0 = x + dx, y0 = y - dy;
+        L.bodies.push({ kind: 'mover', px: x0 + w / 2, py: y0, mx, my, period, phase, pts: [[x0, y0], [x0 + w, y0], [x0 + w, y0 + h], [x0, y0 + h]] });
+        return b;
+      },
+      // A row of n stone blocks over a pit, at the cursor's height. Each drops a moment after a wheel touches it.
+      drops(len, n, delay = 0.3) {
+        cur.push([x, y + 900]);
+        L.pits.push({ x1: x, x2: x + len, y: y + 70 });
+        const w = len / n;
+        for (let i = 0; i < n; i++) {
+          const x0 = x + i * w + (i ? 0 : 2), x1 = x + (i + 1) * w - (i === n - 1 ? 2 : 0);
+          L.bodies.push({ kind: 'drop', px: (x0 + x1) / 2, py: y, delay, pts: [[x0, y], [x1, y], [x1 - 4, y + 34], [x0 + 4, y + 34]] });
+        }
+        x += len;
+        cur = [[x, y + 900], [x, y]]; cur.deck = deckMode; L.pieces.push(cur); add();
+        return b;
+      },
+      // A see-saw over a pit: a plank on a post. It starts with its near end down at the ground and its far end up;
+      // ride past the middle and it tips over, so you can ride down the far side.
+      seesaw(len, tilt = 0.32) {
+        cur.push([x, y + 900]);
+        L.pits.push({ x1: x, x2: x + len, y: y + 70 });
+        const half = len / 2 - 6, cx = x + len / 2, cy = y - Math.sin(tilt) * half;
+        L.bodies.push({ kind: 'seesaw', px: cx, py: cy, tilt, pts: [[cx - half, cy], [cx + half, cy], [cx + half, cy + 14], [cx - half, cy + 14]] });
+        x += len;
+        cur = [[x, y + 900], [x, y]]; cur.deck = deckMode; L.pieces.push(cur); add();
+        return b;
+      },
       // Traps. dx is measured from the cursor; they sit on the ground at the cursor's height.
+      // A spinning bar with blades on both ends, its middle 'above' over the cursor. speed: turns a second (minus: the other way).
+      spinner(dx, above, len = 70, speed = 0.5, phase = 0) { L.spinners.push({ x: x + dx, y: y - above, len, speed, phase }); return b; },
+      // A stack of cardboard boxes that you smash straight through (they slow you down a little).
+      smash(dx, w = 44, h = 44) { L.smash.push({ x: x + dx, y, w, h, broken: false }); return b; },
+      // A beam (laser, fire jet or sparks) from the ground up to h, on for part of each 'period' seconds.
+      gate(dx, h = 120, period = 2.4, phase = 0, on = 0.45) { L.gates.push({ x: x + dx, y, h, period, phase, on }); return b; },
       spikes(dx, w, up = 0) { L.spikes.push({ x: x + dx, y: y - up, w, down: false }); return b; },
       roofSpikes(dx, w, above) { L.spikes.push({ x: x + dx, y: y - above, w, down: true }); return b; },
       saw(dx, above, r = 26, mx = 0, my = 0, period = 2.4, phase = 0) { L.saws.push({ x: x + dx, y: y - above, r, mx, my, period, phase }); return b; },
@@ -190,151 +243,174 @@
   /* ---------- The levels ---------- */
   // par: [3-star time, 2-star time] in seconds (after flip bonuses). grip: how well the tyres hold (1 is normal, ice is less).
   const LEVELS = [
-    { name: 'First Gear', theme: 'meadow', par: [12, 17], build(b) {
-      b.flat(420).hill(420, 50).flat(160).ease(300, -50).flat(140).ease(260, 50).flat(180)
-        .kick(150, 40).gap(150, 10).land(200, 30).flat(200).cp()
-        .hill(500, 80).flat(140).ease(300, 60).flat(120)
-        .kick(170, 55).gap(210, 20).land(260, 50).flat(160)
-        .hill(360, 40).flat(120).hill(360, 40).flat(160);
+    // 1: smash boxes, a see-saw, an island hop and a first big jump.
+    { name: 'First Gear', theme: 'meadow', par: [16, 22], build(b) {
+      b.flat(420).smash(120).flat(260).hill(380, 50).flat(160)
+        .kick(150, 40).gap(150, 10).land(200, 30).flat(260)
+        .seesaw(360).flat(300).cp()
+        .flat(400).kick(170, 60).flat(1).step(60).flat(110).island(0, 60, 300, 60).flat(520)
+        .smash(80, 44, 88).flat(300).hill(420, 70).flat(200).cp()
+        .flat(400).boost(0).flat(200).kick(200, 80).gap(320, 60).land(320, 120).flat(260)
+        .smash(60, 88, 44).flat(300);
     } },
-    { name: 'Dune Hopper', theme: 'desert', par: [17, 24], build(b) {
+    // 2: dunes, stones that fall away under you, and a sliding platform in mid-air.
+    { name: 'Dune Hopper', theme: 'desert', par: [21, 29], build(b) {
       b.flat(420).ease(320, -70).ease(320, 70).flat(160)
         .kick(170, 60).gap(220, 30).land(280, 90).flat(260)
-        .hill(420, 70).flat(200).cp()
-        .flat(460).kick(180, 70).gap(240, 40).land(300, 110).flat(200)
-        .jump(150, 50).spikes(40, 130).flat(380)
-        .ease(400, -120).flat(60).land(300, 120).flat(300).cp()
-        .flat(450).kick(200, 90).gap(300, 60).land(320, 150).flat(200)
-        .hill(380, 60).flat(160);
+        .kick(150, 50).drops(400, 5).flat(300).cp()
+        .flat(400).kick(170, 60).gap(480, 140).mover(-300, 130, 200, 50, 0, 2.6, 0.81).land(300, 80).flat(300)
+        .hill(420, 70).flat(160).smash(60).flat(260).cp()
+        .flat(400).boost(0).flat(200).kick(200, 90).gap(420, 120).land(360, 160).flat(200)
+        .kick(150, 50).drops(480, 6).flat(200).hill(380, 60).flat(160);
     } },
-    { name: 'Crate Yard', theme: 'docks', par: [15, 21], build(b) {
-      b.flat(460).wedge(0, 110, 40).crate(110, 40).flat(450)
-        .wedge(0, 120, 50).crate(120, 50).crate(170, 50).flat(560)
-        .jump(150, 45).spikes(40, 130).flat(360).cp()
-        .flat(450).wedge(0, 140, 60).platform(140, 60, 280, 24).spikes(170, 220).flat(640)
-        .jump(150, 45).tnt(100).flat(360)
-        .kick(160, 50).gap(220, 30).land(200, 20).flat(300).cp()
-        .flat(400).wedge(0, 130, 55).flat(130).step(-55).flat(200).step(55).flat(200)
-        .jump(150, 45).tnt(80).tnt(116).flat(360)
-        .hill(400, 50).flat(160);
+    // 3: crates, boxes to smash, barrels, and a wooden pier.
+    { name: 'Crate Yard', theme: 'docks', par: [18, 25], build(b) {
+      b.flat(460).smash(40).smash(84, 44, 88).flat(400)
+        .wedge(0, 110, 40).crate(110, 40).flat(420)
+        .jump(150, 45).tnt(90).tnt(126).flat(380).cp()
+        .flat(400).boost(0).flat(200).kick(170, 60).gap(200, 20).deck().flat(400).smash(150, 44, 88).flat(1)
+        .kick(150, 40).gap(220, 60).deck(false).land(280, 60).flat(300)
+        .wedge(0, 140, 60).platform(140, 60, 280, 24).spikes(170, 220).flat(640).cp()
+        .flat(400).seesaw(360).flat(260).jump(150, 45).tnt(80).tnt(116).flat(360)
+        .boost(0).flat(200).kick(200, 80).gap(320, 60).land(320, 120).flat(200)
+        .smash(40, 88, 88).flat(300);
     } },
-    { name: 'Loop Town', theme: 'city', par: [18, 25], build(b) {
-      b.flat(320).boost(80).flat(260).loop(105).flat(400).cp()
-        .flat(400).hill(420, 60).flat(200)
-        .kick(160, 55).gap(230, 30).land(240, 25).flat(200)
-        .boost(20).flat(220).loop(115).flat(300)
-        .jump(150, 50).spikes(50, 110).flat(360).cp()
-        .flat(450).kick(170, 60).gap(250, 30).land(200, 30).flat(300)
-        .jump(150, 45).tnt(100).flat(300)
-        .ease(300, -60).flat(100).boost(0).flat(240).loop(100).flat(160)
+    // 4: two loops in a row, a tunnel with lasers, and a steel deck.
+    { name: 'Loop Town', theme: 'city', par: [20, 28], build(b) {
+      b.flat(320).boost(80).flat(260).loop(105).flat(380)
+        .gate(150, 120, 2.4, 0.23).flat(400).cp()
+        .flat(400).roof(100, 560, 120).gate(260, 120, 2.2, 0.47).flat(760)
+        .kick(170, 60).gap(200, 20).deck().flat(260).boost(0).flat(200).kick(150, 40).gap(220, 60).deck(false).land(260, 60).flat(260)
+        .jump(150, 45).tnt(100).flat(340).cp()
+        .flat(400).boost(0).flat(200).loop(105).flat(140).boost(0).flat(160).loop(115).flat(300)
+        .gate(150, 120, 2.0, 0.87).flat(360)
         .land(300, 60).flat(160);
     } },
-    { name: 'Saw Mill', theme: 'forest', par: [16, 23], build(b) {
+    // 5: saws, spinning blades, see-saw logs and a sawmill deck.
+    { name: 'Saw Mill', theme: 'forest', par: [20, 28], build(b) {
       b.flat(420).jump(150, 45).saw(90, 20, 20).flat(400)
-        .hill(400, 70).flat(200).bridge(360, 6).flat(300).cp()
-        .flat(300).saw(150, 150, 30, 0, 70, 2.2).flat(400)
-        .kick(160, 55).gap(220, 30).land(220, 25).flat(300)
-        .jump(150, 45).saw(90, 20, 20, 30, 0, 1.6).flat(400).cp()
-        .flat(400).bridge(420, 7).flat(160).ease(300, -60).flat(100)
-        .saw(120, 150, 34).saw(320, 150, 34).flat(460)
-        .land(320, 60).flat(120).hill(340, 40).flat(160);
+        .seesaw(360).flat(300).spinner(200, 135, 60, 0.3, 0.25).flat(400).cp()
+        .flat(400).boost(0).flat(200).kick(170, 60).gap(200, 20).deck().flat(200).saw(150, 150, 30, 0, 70, 2.2, 0.91).flat(300)
+        .kick(150, 40).gap(200, 60).deck(false).land(260, 60).flat(300)
+        .bridge(360, 6).flat(200).spinner(200, 135, 60, 0.3, 0.21).flat(400).cp()
+        .flat(400).seesaw(360).flat(200).seesaw(360).flat(300)
+        .jump(150, 45).saw(90, 20, 20, 30, 0, 1.6).flat(360).hill(340, 40).flat(160);
     } },
-    { name: 'Spring Fever', theme: 'quarry', par: [23, 32], build(b) {
+    // 6: springs up cliffs, swinging maces, falling stones and an island.
+    { name: 'Spring Fever', theme: 'quarry', par: [21, 29], build(b) {
       b.flat(500).spring(100, 1000).flat(260).step(-180).flat(400).land(300, 180).flat(200)
-        .mace(200, 240, 150, 1.0, 2.6).flat(500).cp()
-        .flat(450).spring(0, 1000).flat(150).gap(400, 0).flat(500)
-        .hill(360, 60).flat(200).mace(160, 240, 140, 1.15, 2.2, 0.5).flat(400)
-        .kick(160, 55).gap(240, 40).land(260, 15).flat(300).cp()
+        .mace(200, 240, 150, 1.0, 2.6, 0.22).flat(500).cp()
+        .flat(450).kick(150, 50).drops(400, 5).flat(300)
+        .spring(40, 1000).flat(150).gap(400, 0).flat(400)
+        .kick(170, 60).flat(1).step(60).flat(110).island(0, 60, 300, 60).flat(500).cp()
         .flat(450).spring(40, 1150).flat(300).step(-200).flat(200).jump(120, 30).spikes(40, 100).flat(260)
-        .land(300, 200).flat(200).mace(180, 240, 140, 1.1, 2.4).flat(400)
+        .land(300, 200).flat(200).mace(180, 240, 140, 1.1, 2.4, 0.01).flat(400)
         .hill(400, 60).flat(160);
     } },
-    { name: 'TNT Quarry', theme: 'canyon', par: [21, 29], build(b) {
+    // 7: barrels, crushers, stones that fall into the canyon, and a wooden tower to jump off.
+    { name: 'TNT Quarry', theme: 'canyon', par: [19, 27], build(b) {
       b.flat(420).jump(150, 45).tnt(100).flat(360)
-        .crusher(200, 80, 180, 2.4).flat(460).cp()
-        .flat(450).kick(170, 60).gap(200, 30).land(240, 30).flat(200)
-        .jump(150, 45).tnt(80).tnt(116).flat(320).crusher(120, 80, 180, 2.2, 0.5).flat(400).cp()
-        .flat(400).bridge(360, 6).flat(160).crusher(160, 80, 190, 2.6).crusher(360, 80, 190, 2.6, 0.9).flat(560)
+        .crusher(200, 80, 180, 2.4, 0.94).flat(460).cp()
+        .flat(450).kick(150, 50).drops(400, 5).flat(260).jump(150, 45).tnt(100).flat(320)
+        .crusher(120, 80, 180, 2.2, 0.98).flat(400).cp()
+        .flat(300).deck().ease(400, -140).boost(0).flat(220).kick(150, 40).gap(420, 120).deck(false).land(360, 160).flat(200)
+        .smash(40, 88, 44).flat(260).crusher(160, 80, 190, 2.6, 0.9).crusher(360, 80, 190, 2.6, 0.78).flat(560)
         .jump(160, 50).tnt(100).flat(300).kick(140, 40).gap(170, 30).land(260, 10).flat(160);
     } },
-    { name: 'Frost Peak', theme: 'snow', par: [21, 29], build(b) {
+    // 8: a big drop, an ice cave with icicles, and downhill jumps.
+    { name: 'Frost Peak', theme: 'snow', par: [23, 32], build(b) {
       b.flat(400).ease(400, -100).flat(300).kick(150, 40).gap(240, 80).land(320, 160).flat(200)
         .boost(20).flat(250).loop(110).flat(300).cp()
-        .flat(400).ease(500, -150).flat(100).roofSpikes(140, 160, 118).flat(400)
-        .land(400, 150).flat(100).kick(200, 80).gap(300, 40).land(340, 140).flat(300).cp()
-        .flat(400).bridge(400, 6).flat(120).ease(300, -60).flat(60).saw(120, 150, 28, 0, 60, 2.0).flat(300)
+        .flat(400).roof(100, 1000, 130).roofSpikes(350, 120, 130).roofSpikes(700, 120, 130).flat(1200)
+        .flat(100).boost(0).flat(200).kick(200, 80).gap(380, 80).land(340, 140).flat(300).cp()
+        .flat(400).seesaw(360).flat(200).bridge(400, 6).flat(120).ease(300, -60).flat(60).saw(120, 150, 28, 0, 60, 2.0, 0.68).flat(300)
         .boost(0).flat(200).loop(100).flat(100).land(300, 100).flat(160);
     } },
-    { name: 'Lava Run', theme: 'lava', par: [24, 33], build(b) {
-      b.flat(450).kick(160, 50).gap(220, 40).land(240, 40).flat(300)
-        .saw(100, 150, 30, 0, 70, 1.8).flat(300)
-        .crusher(140, 80, 190, 2.0).flat(400).cp()
+    // 9: stones that crumble into lava, fire jets and spinning blades.
+    { name: 'Lava Run', theme: 'lava', par: [21, 29], build(b) {
+      b.flat(450).kick(150, 50).drops(400, 5).flat(300)
+        .gate(150, 120, 2.4, 0.17).flat(300).spinner(200, 135, 60, 0.3, 0.22).flat(400).cp()
         .flat(450).kick(180, 65).gap(220, 40).land(280, 90).flat(300)
-        .bridge(380, 7).flat(200).jump(150, 45).tnt(100).flat(360).cp()
-        .flat(400).mace(160, 240, 150, 1.1, 2.0).saw(400, 150, 30, 0, 70, 1.6, 0.4).flat(600)
-        .spring(60, 950).flat(80).gap(360, -40).flat(800).crusher(120, 80, 190, 2.2, 0.6).flat(400)
+        .bridge(380, 7).flat(200).gate(100, 120, 2.0, 0.67).gate(300, 120, 2.0, 0.5).flat(500).cp()
+        .flat(400).kick(150, 50).drops(560, 7).flat(200).mace(160, 240, 150, 1.1, 2.0, 0.1).flat(500)
+        .spring(60, 950).flat(80).gap(360, -40).flat(600)
         .boost(0).flat(200).loop(105).flat(160).land(320, 120).flat(160);
     } },
-    { name: 'Neon Finale', theme: 'neon', par: [29, 40], build(b) {
+    // 10: lasers, sliding platforms in mid-air and two loops.
+    { name: 'Neon Finale', theme: 'neon', par: [25, 35], build(b) {
       b.flat(320).boost(60).flat(220).loop(110).flat(300)
-        .kick(170, 60).gap(250, 30).land(260, 80).flat(260).cp()
-        .flat(400).jump(150, 45).saw(90, 20, 20).flat(400)
-        .spring(60, 1050).flat(240).step(-180).flat(300).land(260, 180).flat(200)
-        .crusher(140, 80, 200, 2.2).flat(400).cp()
-        .flat(400).bridge(400, 7).flat(160).mace(140, 240, 150, 1.15, 2.2).flat(400)
-        .ease(400, -140).roofSpikes(200, 160, 118).flat(500).land(400, 140).flat(300).cp()
-        .flat(450).kick(200, 80).gap(240, 40).land(320, 120).flat(100).boost(30).flat(200).loop(115).flat(260)
+        .gate(150, 120, 2.4, 0.28).flat(400)
+        .kick(170, 60).gap(480, 140).mover(-300, 130, 200, 50, 0, 2.6).land(300, 80).flat(300).cp()
+        .flat(400).roof(100, 600, 120).gate(250, 120, 2.2, 0.56).gate(450, 120, 2.2, 0.43).flat(800)
+        .spring(60, 1050).flat(240).step(-180).flat(300).land(260, 180).flat(450)
+        .spinner(200, 135, 60, 0.3, 0.01).flat(400).cp()
+        .flat(450).kick(170, 60).gap(480, 140).mover(-300, 130, 200, 50, 0, 2.6, 0.26).land(300, 80).flat(200)
+        .boost(0).flat(200).loop(110).flat(140).boost(0).flat(160).loop(115).flat(260)
         .jump(150, 45).spikes(50, 110).flat(360).hill(360, 50).flat(160);
     } },
-    { name: 'Harbor Rush', theme: 'docks', par: [23, 31], build(b) {
+    // 11: piers, a see-saw over the water, barrels and a sliding platform.
+    { name: 'Harbor Rush', theme: 'docks', par: [23, 32], build(b) {
       b.flat(420).wedge(0, 120, 45).crate(120, 45).crate(165, 45).flat(520)
-        .jump(150, 45).spikes(40, 130).flat(360)
-        .kick(170, 60).gap(220, 30).land(220, 30).flat(300).cp()
+        .seesaw(360).flat(260).jump(150, 45).tnt(90).tnt(126).flat(360).cp()
+        .flat(400).boost(0).flat(200).kick(170, 60).gap(200, 20).deck().flat(300).smash(100).smash(144, 44, 88).flat(1)
+        .kick(150, 40).gap(220, 60).deck(false).land(280, 60).flat(300)
+        .kick(170, 60).gap(480, 140).mover(-300, 130, 200, 50, 0, 2.6, 0.39).land(300, 80).flat(300).cp()
         .flat(450).wedge(0, 140, 60).platform(140, 60, 300, 24).tnt(260).flat(700)
         .boost(0).flat(240).loop(110).flat(300)
-        .jump(150, 45).tnt(80).tnt(116).flat(360).cp()
-        .flat(450).kick(170, 60).gap(190, 30).land(260, 40).flat(200)
-        .wedge(0, 130, 55).flat(130).step(-55).flat(160).jump(120, 30).spikes(40, 100).flat(220).step(55).flat(200)
+        .seesaw(360).flat(260).smash(40, 88, 88).flat(300)
         .hill(400, 50).flat(160);
     } },
-    { name: 'Rooftops', theme: 'city', par: [20, 27], build(b) {
+    // 12: gaps between rooftops, steel decks, lasers and big air.
+    { name: 'Rooftops', theme: 'city', par: [23, 32], build(b) {
       b.flat(460).kick(150, 40).gap(200, 60).land(160, 20).flat(320)
-        .kick(150, 50).gap(220, 40).flat(260).cp()
-        .flat(450).boost(0).flat(240).kick(160, 60).gap(300, 80).land(260, 60).flat(260)
-        .saw(150, 150, 30, 0, 70, 2.0).flat(400)
-        .kick(150, 40).gap(200, -10).flat(300).cp()
+        .kick(150, 50).gap(220, 40).deck().flat(400).gate(150, 120, 2.4, 0.8).flat(1)
+        .kick(150, 40).gap(220, 60).deck(false).land(240, 60).flat(260).cp()
+        .flat(450).boost(0).flat(240).kick(200, 80).gap(380, 80).land(340, 140).flat(260)
+        .spinner(200, 135, 60, 0.3, 0.35).flat(400)
+        .roof(100, 500, 120).gate(280, 120, 2.0, 0.94).flat(700).cp()
         .flat(450).spring(40, 1000).flat(220).step(-160).flat(300).jump(150, 45).tnt(100).flat(320)
-        .land(300, 150).flat(200).boost(0).flat(220).loop(110).flat(300);
+        .land(300, 150).flat(200).boost(0).flat(200).kick(200, 90).gap(420, 120).land(360, 160).flat(200)
+        .boost(0).flat(220).loop(110).flat(300);
     } },
-    { name: 'Timber Trail', theme: 'forest', par: [20, 27], build(b) {
+    // 13: rope bridges, see-saw logs, blades and a treetop deck.
+    { name: 'Timber Trail', theme: 'forest', par: [24, 34], build(b) {
       b.flat(420).bridge(320, 5).flat(320)
-        .jump(150, 45).saw(90, 20, 20).flat(400).cp()
-        .flat(450).kick(170, 60).gap(180, 30).land(220, 30).flat(200)
-        .bridge(400, 7).flat(200).saw(150, 150, 30, 0, 70, 2.2).flat(400).cp()
-        .flat(450).mace(200, 240, 150, 1.0, 2.4).flat(500)
+        .seesaw(360).flat(260).jump(150, 45).saw(90, 20, 20).flat(400).cp()
+        .flat(300).deck().ease(400, -140).boost(0).flat(220)
+        .kick(150, 40).gap(420, 120).deck(false).land(360, 160).flat(260)
+        .bridge(400, 7).flat(260).spinner(200, 135, 60, 0.3, 0.05).flat(400).saw(150, 150, 30, 0, 70, 2.2, 0.05).flat(400).cp()
+        .flat(450).seesaw(360).flat(200).seesaw(360).flat(300)
+        .mace(200, 240, 150, 1.0, 2.4, 0.42).flat(500)
         .jump(150, 45).saw(90, 20, 20, 30, 0, 1.6).flat(360)
         .bridge(360, 6).flat(200).hill(400, 60).flat(160);
     } },
-    { name: 'Glacier', theme: 'snow', grip: 0.7, par: [22, 30], build(b) {
+    // 14: slippery ice, crumbling ice blocks, an ice cave and floating ice.
+    { name: 'Glacier', theme: 'snow', grip: 0.7, par: [25, 35], build(b) {
       b.flat(500).ease(400, -100).flat(200).kick(150, 40).gap(220, 60).land(300, 120).flat(260)
-        .roofSpikes(100, 160, 118).flat(360).cp()
+        .kick(150, 50).drops(400, 5).flat(300).cp()
         .flat(450).boost(0).flat(240).loop(110).flat(300)
-        .kick(180, 70).gap(240, 40).land(300, 110).flat(200)
-        .bridge(360, 6).flat(260).cp()
+        .roof(100, 700, 130).roofSpikes(400, 120, 130).flat(900)
+        .kick(170, 60).flat(1).step(60).flat(110).island(0, 60, 300, 60).flat(500).cp()
         .flat(450).spring(40, 1050).flat(220).step(-180).flat(260).land(300, 180).flat(200)
-        .saw(150, 150, 28, 0, 60, 1.8).flat(400).hill(400, 60).flat(160);
+        .saw(150, 150, 28, 0, 60, 1.8, 0.94).flat(400)
+        .boost(0).flat(200).kick(200, 80).gap(320, 60).land(320, 120).flat(200)
+        .hill(400, 60).flat(160);
     } },
-    { name: 'Volcano Core', theme: 'lava', par: [31, 42], build(b) {
-      b.flat(420).jump(150, 45).tnt(100).flat(360).crusher(160, 80, 190, 2.0, 0.6).flat(420).cp()
-        .flat(450).kick(180, 65).gap(220, 40).land(260, 80).flat(260)
-        .saw(120, 150, 30, 0, 70, 1.6).saw(380, 150, 30, 0, 70, 1.6, 0.5).flat(560)
-        .bridge(400, 7).flat(200).cp()
-        .flat(450).mace(160, 240, 150, 1.15, 2.0).flat(400).crusher(140, 80, 190, 2.2, 0.3).crusher(300, 80, 190, 2.2, 0.18).flat(500)
-        .spring(60, 1000).flat(80).gap(360, -40).flat(800).cp()
-        .flat(400).boost(0).flat(220).loop(110).flat(200).jump(150, 45).spikes(50, 110).flat(360)
+    // 15: everything at once, over lava.
+    { name: 'Volcano Core', theme: 'lava', par: [29, 41], build(b) {
+      b.flat(420).jump(150, 45).tnt(100).flat(360).crusher(160, 80, 190, 2.0, 0.73).flat(420).cp()
+        .flat(450).kick(150, 50).drops(480, 6).flat(260)
+        .spinner(200, 135, 60, 0.3, 0.17).flat(300).gate(100, 120, 2.0, 0.51).flat(400)
+        .kick(170, 60).gap(480, 140).mover(-300, 130, 200, 50, 0, 2.6, 0.83).land(300, 80).flat(300).cp()
+        .flat(450).mace(160, 240, 150, 1.15, 2.0, 0.29).flat(400).crusher(140, 80, 190, 2.2, 0.35).crusher(300, 80, 190, 2.2, 0.24).flat(500)
+        .seesaw(360).flat(260)
+        .spring(60, 1000).flat(80).gap(360, -40).flat(600).cp()
+        .flat(300).deck().ease(400, -140).boost(0).flat(220).kick(150, 40).gap(420, 120).deck(false).land(360, 160).flat(200)
+        .boost(0).flat(220).loop(110).flat(200).jump(150, 45).spikes(50, 110).flat(360)
         .kick(180, 70).gap(240, 40).land(300, 120).flat(160);
     } },
   ];
+
   // Turns a level's ride into collision segments, a few per 128 px column so each wheel only checks what is near it.
   const COL = 128;
   function compile(def, i) {
@@ -353,7 +429,11 @@
       const c0 = Math.floor((Math.min(ax, bx) - 40) / COL), c1 = Math.floor((Math.max(ax, bx) + 40) / COL);
       for (let c = c0; c <= c1; c++) { if (!L.grid.has(c)) L.grid.set(c, []); L.grid.get(c).push(s); }
     };
-    for (const p of L.pieces) for (let k = 1; k < p.length; k++) seg(p[k - 1][0], p[k - 1][1], p[k][0], p[k][1]);
+    // Where a piece was only cut in two (ground to deck), the cut's walls are not solid.
+    for (const p of L.pieces) for (let k = 1; k < p.length; k++) {
+      if ((k === 1 && p.joinStart) || (k === p.length - 1 && p.joinEnd)) continue;
+      seg(p[k - 1][0], p[k - 1][1], p[k][0], p[k][1]);
+    }
     for (const bl of L.blocks) for (let k = 0; k < bl.pts.length; k++) { const a = bl.pts[k], c = bl.pts[(k + 1) % bl.pts.length]; seg(a[0], a[1], c[0], c[1]); }
     // Loops: 36 pieces, walked the way the bike rides it (up the right side, over the top, down the left).
     // The lower right part only counts on the way in, the lower left only on the way out, so the bike can ride in and out.
@@ -366,6 +446,22 @@
       }
     }
     for (const pl of L.planks) seg(pl.x1, pl.y, pl.x2, pl.y, { plank: pl });
+    // Moving bodies: their edges are kept in rest position (r...) and moved every physics step.
+    // Each edge is filed in every column the body can reach.
+    for (const bd of L.bodies) {
+      bd.segs = [];
+      const xs = bd.pts.map((q) => q[0]), reach = bd.kind === 'mover' ? Math.abs(bd.mx) + 10 : 20;
+      const lo = Math.min(...xs) - reach, hi = Math.max(...xs) + reach;
+      // Moving things are only ridden on top: their sides would catch the wheels.
+      const edges = 1;
+      for (let k = 0; k < edges; k++) {
+        const a = bd.pts[k], c = bd.pts[(k + 1) % bd.pts.length], dx = c[0] - a[0], dy = c[1] - a[1], l = Math.hypot(dx, dy);
+        const s = { ax: a[0], ay: a[1], bx: c[0], by: c[1], dx, dy, l2: l * l, nx: dy / l, ny: -dx / l, m: bd, r: [a[0], a[1], c[0], c[1]] };
+        L.segs.push(s); bd.segs.push(s);
+        for (let cc = Math.floor((lo - 40) / COL); cc <= Math.floor((hi + 40) / COL); cc++) { if (!L.grid.has(cc)) L.grid.set(cc, []); L.grid.get(cc).push(s); }
+      }
+      bd.x0 = Math.min(...xs); bd.x1 = Math.max(...xs);
+    }
     for (const bl of L.blocks) { bl.x0 = Math.min(...bl.pts.map((q) => q[0])); bl.x1 = Math.max(...bl.pts.map((q) => q[0])); }
     L.deathY = L.maxY + 520;
     L.length = L.finish.x;
@@ -377,8 +473,11 @@
     const busyAt = (xx, pad) => L.loops.some((lp) => Math.abs(xx - lp.cx) < lp.r + 40 + pad) || L.tnts.some((t) => Math.abs(xx - t.x) < 50 + pad)
       || L.cps.some((c) => Math.abs(xx - c.x) < 40) || Math.abs(xx - L.finish.x) < 110 || L.springs.some((s) => Math.abs(xx - s.x - 23) < 60 + pad)
       || L.spikes.some((s) => xx > s.x - 30 - pad && xx < s.x + s.w + 30 + pad) || L.saws.some((s) => Math.abs(xx - s.x) < 60 + pad)
-      || L.crushers.some((c) => xx > c.x - 30 - pad && xx < c.x + c.w + 30 + pad) || L.boosts.some((bp) => xx > bp.x - 20 && xx < bp.x + bp.w + 20);
+      || L.crushers.some((c) => xx > c.x - 30 - pad && xx < c.x + c.w + 30 + pad) || L.boosts.some((bp) => xx > bp.x - 20 && xx < bp.x + bp.w + 20)
+      || L.spinners.some((s) => Math.abs(xx - s.x) < s.len + 30 + pad) || L.smash.some((s) => xx > s.x - 30 - pad && xx < s.x + s.w + 30 + pad)
+      || L.gates.some((g) => Math.abs(xx - g.x) < 40 + pad) || L.blocks.some((bl) => xx > bl.x0 - 20 && xx < bl.x1 + 20);
     for (const p of L.pieces) {
+      if (p.deck) continue;
       for (let k = 1; k < p.length; k++) {
         const [ax, ay] = p[k - 1], [bx, by] = p[k];
         if (bx - ax < 10 || Math.abs(by - ay) / (bx - ax) > 0.25) continue;
@@ -488,10 +587,31 @@
     return out;
   };
   const active = (s) => {
+    if (s.m) return !s.m.gone;
     if (s.plank) return s.plank.state < 2;
     if (s.loop) return s.zone === 'both' || (s.zone === 'in' ? s.loop.state === 0 : s.loop.state === 1);
     return true;
   };
+  // Puts a moving body's edges where the body is now: turned by a around (px, py), then moved by (ox, oy).
+  function placeBody(bd) {
+    const c = Math.cos(bd.a || 0), sn = Math.sin(bd.a || 0), X = bd.px + (bd.ox || 0), Y = bd.py + (bd.oy || 0);
+    for (const s of bd.segs) {
+      const [rax, ray, rbx, rby] = s.r;
+      s.ax = X + c * (rax - bd.px) - sn * (ray - bd.py); s.ay = Y + sn * (rax - bd.px) + c * (ray - bd.py);
+      s.bx = X + c * (rbx - bd.px) - sn * (rby - bd.py); s.by = Y + sn * (rbx - bd.px) + c * (rby - bd.py);
+      s.dx = s.bx - s.ax; s.dy = s.by - s.ay;
+      const l = Math.sqrt(s.l2); s.nx = s.dy / l; s.ny = -s.dx / l;
+    }
+  }
+  // How fast a moving body's surface moves at (x, y).
+  const bodyVel = (bd, x, y) => ({ x: (bd.vx || 0) - (bd.w || 0) * (y - bd.py - (bd.oy || 0)), y: (bd.vy || 0) + (bd.w || 0) * (x - bd.px - (bd.ox || 0)) });
+  // How far (x, y) is from the line from (ax, ay) to (bx, by).
+  function segDist(x, y, ax, ay, bx, by) {
+    const dx = bx - ax, dy = by - ay, t = clamp(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1), 0, 1);
+    return Math.hypot(x - ax - dx * t, y - ay - dy * t);
+  }
+  // 1 when a gate's beam is on, 0 when off, and in between (0.5) just before it comes on, as a warning.
+  const gateOn = (g, t) => { const p = ((t / g.period + g.phase) % 1 + 1) % 1; return p < g.on ? 1 : p > 0.88 ? 0.5 : 0; };
   const wrap = (a) => { while (a > Math.PI) a -= TAU; while (a < -Math.PI) a += TAU; return a; };
   const circleRect = (cx, cy, r, x, y, w, h) => { const qx = clamp(cx, x, x + w), qy = clamp(cy, y, y + h); return (cx - qx) ** 2 + (cy - qy) ** 2 < r * r; };
   function spring(a, b, rest, dt) {
@@ -595,10 +715,13 @@
     },
     // Puts a fresh bike on the ground at x (the ground there is flat, at height y).
     spawn(x, y) {
+      this.progX = -1e9; this.noProg = 0;
       const L = this.L;
       for (const lp of L.loops) lp.state = 0;
       for (const t of L.tnts) t.gone = false;
       for (const p of L.planks) { p.state = 0; p.t = 0; p.dy = 0; p.vy = 0; }
+      for (const bd of L.bodies) { Object.assign(bd, { ox: 0, oy: 0, vx: 0, vy: 0, w: 0, a: bd.kind === 'seesaw' ? -bd.tilt : 0, state: 0, t: 0, gone: false, tq: 0 }); placeBody(bd); }
+      for (const sm of L.smash) sm.broken = false;
       const cy = y - WR - 0.5;
       const wheel = (wx) => ({ x: wx, y: cy, vx: 0, vy: 0, m: 1, s: 0, spin: 0, contact: true, nx: 0, ny: -1 });
       const R = wheel(x - BASE / 2), F = wheel(x + BASE / 2);
@@ -774,7 +897,8 @@
       const inp = this.readInput();
       if (this.phase === 'ride' && !this.going && (inp.gas || inp.brake || inp.lean)) this.going = true;
       const h = dt / SUB;
-      for (let s = 0; s < SUB; s++) this.step(h, this.crashed || this.phase === 'done' ? { gas: false, brake: this.phase === 'done', lean: 0 } : inp);
+      this.st = this.t;
+      for (let s = 0; s < SUB; s++) this.step(h, this.crashed || this.phase === 'done' ? { gas: false, brake: this.phase === 'done' && this.bike.R.s > 30, lean: 0 } : inp);
       this.t += dt;
       if (this.phase === 'ride' && this.going && !this.crashed) {
         this.time += dt;
@@ -834,6 +958,9 @@
         }
         this.stuck = inp.gas && Math.hypot(B.vx, B.vy) < 12 ? this.stuck + dt : 0;
         if (this.stuck > 3) { this.stuck = 0; this.crash('stuck'); }
+        // Also stuck: holding gas for 4 seconds without getting anywhere (say, hooked on a moving platform).
+        if (!(B.x < (this.progX ?? -1e9) + 40)) { this.progX = B.x; this.noProg = 0; } else if (inp.gas) this.noProg += dt;
+        if (this.noProg > 4) { this.noProg = 0; this.progX = -1e9; this.crash('stuck'); return; }
         if (B.y > L.deathY || L.pits.some((p) => B.x > p.x1 && B.x < p.x2 && B.y > p.y)) this.crash('fall');
       }
       if (this.phase === 'done') {
@@ -898,6 +1025,8 @@
 
     step(dt, inp) {
       const L = this.L, k = this.bike, { R, F, B } = k, ms = [R, F, B], bk = this.bk;
+      this.st += dt;
+      this.moveBodies(dt);
       for (const m of ms) m.vy += G * dt;
       spring(R, B, k.lRB, dt); spring(F, B, k.lFB, dt);
       // Whole-bike spin: worked out around the centre of mass.
@@ -981,6 +1110,27 @@
         const y = crusherY(c, t);
         for (const [q, r] of parts) if (circleRect(q.x, q.y, r - 1, c.x, y - 80, c.w, 80)) { this.crash('crush'); return; }
       }
+      for (const sp of L.spinners) {
+        const a = TAU * (sp.phase + t * sp.speed), cx = Math.cos(a) * sp.len, cy = Math.sin(a) * sp.len;
+        for (const [q, r] of parts) {
+          if (segDist(q.x, q.y, sp.x - cx, sp.y - cy, sp.x + cx, sp.y + cy) < r + 6) { for (let i = 0; i < 20; i++) this.spark(q.x, q.y, (fx() - 0.5) * 600, -fx() * 400, '#ffe58a'); this.crash('blade'); return; }
+        }
+      }
+      for (const g of L.gates) {
+        if (gateOn(g, t) < 1) continue;
+        for (const [q, r] of parts) if (circleRect(q.x, q.y, r - 1, g.x - 5, g.y - g.h, 10, g.h)) { for (let i = 0; i < 16; i++) this.spark(q.x, q.y, (fx() - 0.5) * 500, -fx() * 400, '#ff9ad0'); this.crash('zap'); return; }
+      }
+      for (const sm of L.smash) {
+        if (sm.broken) continue;
+        if (parts.some(([q, r]) => circleRect(q.x, q.y, r, sm.x, sm.y - sm.h, sm.w, sm.h))) {
+          sm.broken = true;
+          for (const m of ms) m.vx *= 0.9;
+          const n = Math.max(1, Math.round(sm.w / 22)) * Math.max(1, Math.round(sm.h / 22));
+          for (let i = 0; i < 6 + n * 3; i++) this.bit(sm.x + fx() * sm.w, sm.y - fx() * sm.h, B.vx * 0.6 + (fx() - 0.2) * 300, -100 - fx() * 300, ['#d9a86a', '#b8854a', '#efc98f'][i % 3], 4 + fx() * 6, 1.2);
+          for (let i = 0; i < 6; i++) this.puff(sm.x + fx() * sm.w, sm.y - fx() * sm.h, (fx() - 0.5) * 80, -fx() * 40, '#d9c3a0', 8, 0.6);
+          audio.thud(0.7); audio.burst(0.15, 0.06, 900, 300); shake(3, 120);
+        }
+      }
       for (const tn of L.tnts) {
         if (tn.gone) continue;
         for (const [q, r] of parts) {
@@ -1016,6 +1166,26 @@
         }
       }
     },
+    // Moves the platforms: sliding ones by the clock, dropping ones by gravity, see-saws by the weight on them.
+    moveBodies(dt) {
+      for (const bd of this.L.bodies) {
+        if (bd.gone) continue;
+        if (bd.kind === 'mover') {
+          const ph = TAU * (this.st / bd.period + bd.phase), k = Math.sin(ph), c = Math.cos(ph) * TAU / bd.period;
+          bd.ox = bd.mx * k; bd.oy = bd.my * k; bd.vx = bd.mx * c; bd.vy = bd.my * c;
+        } else if (bd.kind === 'drop') {
+          if (bd.state === 1) { bd.t -= dt; if (bd.t <= 0) bd.state = 2; }
+          else if (bd.state === 2) { bd.vy += G * dt; bd.oy += bd.vy * dt; if (bd.oy > 900) bd.gone = true; }
+        } else if (bd.kind === 'seesaw') {
+          bd.w += bd.tq * 0.5 * dt; bd.tq = 0;
+          bd.w *= 1 - Math.min(1, 1.5 * dt);
+          bd.a += bd.w * dt;
+          if (bd.a < -bd.tilt) { bd.a = -bd.tilt; bd.w = Math.max(0, bd.w); }
+          if (bd.a > bd.tilt) { bd.a = bd.tilt; bd.w = Math.min(0, bd.w); }
+        }
+        placeBody(bd);
+      }
+    },
     explode(x, y) {
       for (let i = 0; i < 10; i++) this.fire(x + (fx() - 0.5) * 30, y + (fx() - 0.5) * 30, (fx() - 0.5) * 260, -fx() * 260, 16 + fx() * 14, 0.5 + fx() * 0.3);
       for (let i = 0; i < 14; i++) this.puff(x + (fx() - 0.5) * 40, y + (fx() - 0.5) * 30, (fx() - 0.5) * 200, -fx() * 160, 'rgba(60,50,50,0.7)', 14 + fx() * 10, 1.2, 1.6);
@@ -1043,6 +1213,8 @@
         if (nx * s.nx + ny * s.ny < 0.2) { nx = s.nx; ny = s.ny; }
         const pen = WR - (d > 0.01 ? d : 0);
         w.x += nx * pen; w.y += ny * pen;
+        const bv = s.m ? bodyVel(s.m, qx, qy) : null;
+        if (bv) { w.vx -= bv.x; w.vy -= bv.y; }
         const vn = w.vx * nx + w.vy * ny;
         let jn = 0;
         if (vn < 0) { jn = -vn; const e = jn > 320 ? 0.12 : 0; w.vx -= nx * vn * (1 + e); w.vy -= ny * vn * (1 + e); }
@@ -1050,6 +1222,11 @@
         const avg = (vt + w.s * MI) / (1 + MI), lim = this.mu * jn + 1.2;
         const dv = clamp(avg - vt, -lim, lim);
         w.vx += tx * dv; w.vy += ty * dv; w.s -= dv / MI;
+        if (bv) { w.vx += bv.x; w.vy += bv.y; }
+        if (s.m) {
+          if (s.m.kind === 'drop' && s.m.state === 0) { s.m.state = 1; s.m.t = s.m.delay; }
+          if (s.m.kind === 'seesaw') s.m.tq += qx - (s.m.px + s.m.ox);
+        }
         w.nx = nx; w.ny = ny;
         if (s.plank && s.plank.state === 0) { s.plank.state = 1; s.plank.t = 0.4; }
         hit = true;
@@ -1071,10 +1248,13 @@
         let nx = s.nx, ny = s.ny;
         if (d > 0.01 && (ex * s.nx + ey * s.ny) / d > 0.2) { nx = ex / d; ny = ey / d; }
         m.x += nx * (r - d); m.y += ny * (r - d);
+        const bv = s.m ? bodyVel(s.m, qx, qy) : null;
+        if (bv) { m.vx -= bv.x; m.vy -= bv.y; }
         const vn = m.vx * nx + m.vy * ny;
         if (vn < 0) { m.vx -= nx * vn * (1 + bounce); m.vy -= ny * vn * (1 + bounce); }
         const tx = -ny, ty = nx, vt = m.vx * tx + m.vy * ty;
         m.vx -= tx * vt * fric; m.vy -= ty * vt * fric;
+        if (bv) { m.vx += bv.x; m.vy += bv.y; }
         hit = true;
       }
       return hit;
@@ -1107,9 +1287,14 @@
       for (const lp of L.loops) if (seen(lp.cx - lp.r - 40, lp.cx + lp.r + 40)) drawLoop(lp, th);
       if (seen(L.finish.x - 120, L.finish.x + 120)) drawFinish(L.finish, t);
       L.cps.forEach((c, i) => { if (seen(c.x - 40, c.x + 60)) drawFlag(c, i <= this.cp, t); });
+      for (const sp of L.spinners) if (seen(sp.x - 20, sp.x + 20)) drawSpinnerPost(sp, th);
+      for (const bd of L.bodies) if (!bd.gone && seen(bd.x0 - (bd.mx ? Math.abs(bd.mx) : 0) - 20, bd.x1 + (bd.mx ? Math.abs(bd.mx) : 0) + 20)) drawBodyBack(bd, th);
       drawGround(L, th, x0, x1, yb, cam);
-      for (const bl of L.blocks) if (seen(bl.x0, bl.x1)) drawBlock(bl, th);
+      for (const bl of L.blocks) if (seen(bl.x0 - 10, bl.x1 + 10)) drawBlock(bl, th);
       for (const p of L.planks) if (seen(p.x1, p.x2)) drawPlank(p);
+      for (const bd of L.bodies) if (!bd.gone && seen(bd.x0 - (bd.mx ? Math.abs(bd.mx) : 0) - 20, bd.x1 + (bd.mx ? Math.abs(bd.mx) : 0) + 20)) drawBody(bd, th, t);
+      for (const sm of L.smash) if (!sm.broken && seen(sm.x - 10, sm.x + sm.w + 10)) drawSmash(sm);
+      for (const g of L.gates) if (seen(g.x - 30, g.x + 30)) drawGate(g, th, t);
       for (const bp of L.boosts) if (seen(bp.x, bp.x + bp.w)) drawBoost(bp, t);
       for (const sp of L.springs) { if (seen(sp.x - 10, sp.x + sp.w + 10)) drawSpring(sp); sp.squash = Math.max(0, sp.squash - 0.05); }
       for (const s of L.spikes) if (seen(s.x, s.x + s.w)) drawSpikes(s, th);
@@ -1120,6 +1305,7 @@
       this.drawShadow();
       this.drawBike();
       for (const sw of L.saws) if (seen(sw.x - Math.abs(sw.mx) - sw.r - 10, sw.x + Math.abs(sw.mx) + sw.r + 10)) drawSaw(sw, t);
+      for (const sp of L.spinners) if (seen(sp.x - sp.len - 30, sp.x + sp.len + 30)) drawSpinner(sp, t);
       for (const d of L.deco) if (!d.back && seen(d.x - 40, d.x + 40)) drawDeco(th.deco, d, t, true);
       drawParts(this.parts);
       ctx.restore();
@@ -1851,6 +2037,7 @@
     const pat = soil(th), st = th.style;
     for (const p of L.pieces) {
       if (p[p.length - 1][0] < x0 || p[0][0] > x1) continue;
+      if (p.deck) { drawDeck(p, th, x0, x1, yb); continue; }
       // The soil, filled down past the bottom of the screen.
       ctx.beginPath();
       let first = null, last = null;
@@ -1876,6 +2063,57 @@
       for (const rn of rs) surface(rn, th, st);
     }
     ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
+  }
+  // A built deck on stilts: wooden planks on posts, or a steel girder in town.
+  function drawDeck(p, th, x0, x1, yb) {
+    const steel = th.style === 'concrete' || th.style === 'asphalt' || th.style === 'neon' || th.style === 'lava';
+    const post = steel ? (th.style === 'neon' ? '#2a2260' : th.style === 'lava' ? '#2a1719' : '#3d424c') : '#6e4220';
+    const post2 = steel ? (th.style === 'neon' ? '#5ce1e6' : th.style === 'lava' ? '#5a3438' : '#5a606a') : '#8f5a2a';
+    for (const rn of runs(p, x0 - 80, x1 + 80)) {
+      const yAt = (x) => { for (let i = 1; i < rn.length; i++) if (x <= rn[i][0]) { const [ax, ay] = rn[i - 1], [bx, by] = rn[i]; return ay + (by - ay) * (x - ax) / (bx - ax || 1); } return rn[rn.length - 1][1]; };
+      const a = rn[0][0], b = rn[rn.length - 1][0];
+      // Posts every 64 px, braced crosswise.
+      const xs = [];
+      for (let x = Math.ceil((a + 10) / 64) * 64; x < b - 8; x += 64) if (x > x0 - 70 && x < x1 + 70) xs.push(x);
+      if (a + 8 > x0 - 70) xs.unshift(a + 8);
+      if (b - 8 < x1 + 70) xs.push(b - 8);
+      ctx.lineCap = 'butt';
+      for (let i = 0; i < xs.length; i++) {
+        const x = xs[i], y = yAt(x);
+        ctx.fillStyle = post; ctx.fillRect(x - 5, y + 8, 10, yb - y);
+        ctx.fillStyle = post2; ctx.fillRect(x - 5, y + 8, 3, yb - y);
+        if (i > 0) {
+          const px = xs[i - 1], py = yAt(px), top = Math.max(y, py) + 24;
+          ctx.strokeStyle = post; ctx.lineWidth = steel ? 3 : 4;
+          for (let k = 0; k < 4; k++) { const yy = top + k * 64; if (yy > yb) break; line(px, yy, x, yy + 64); line(x, yy, px, yy + 64); }
+        }
+      }
+      ctx.lineJoin = 'round';
+      if (steel) {
+        ctx.strokeStyle = OUT; ctx.lineWidth = 18; strokeRun(rn, 7);
+        ctx.strokeStyle = th.style === 'neon' ? '#2a2260' : '#4a5160'; ctx.lineWidth = 14; strokeRun(rn, 7);
+        ctx.strokeStyle = th.style === 'neon' ? '#5ce1e6' : th.style === 'lava' ? '#ff7a2a' : '#ffd23a'; ctx.lineWidth = 3; strokeRun(rn, 1);
+        ctx.strokeStyle = OUT; ctx.lineWidth = 1.5;
+        for (let i = 1; i < rn.length; i++) {
+          const [ax, ay] = rn[i - 1], [bx, by] = rn[i], sl = (by - ay) / (bx - ax || 1);
+          for (let x = Math.ceil(ax / 16) * 16; x < bx; x += 16) { const y = ay + sl * (x - ax); line(x, y + 4, x + 8, y + 13); line(x + 8, y + 13, x + 16, y + 4); }
+        }
+      } else {
+        ctx.strokeStyle = OUT; ctx.lineWidth = 16; strokeRun(rn, 5);
+        ctx.strokeStyle = '#9a6430'; ctx.lineWidth = 12; strokeRun(rn, 5);
+        ctx.strokeStyle = '#d99b5a'; ctx.lineWidth = 6; strokeRun(rn, 1);
+        ctx.strokeStyle = '#f0c08a'; ctx.lineWidth = 1.5; strokeRun(rn, -1.5);
+        ctx.strokeStyle = 'rgba(70,40,15,0.6)'; ctx.lineWidth = 1.5;
+        for (let i = 1; i < rn.length; i++) {
+          const [ax, ay] = rn[i - 1], [bx, by] = rn[i], sl = (by - ay) / (bx - ax || 1);
+          for (let x = Math.ceil(ax / 15) * 15; x < bx; x += 15) { const y = ay + sl * (x - ax); line(x, y - 1, x, y + 10); }
+        }
+        ctx.fillStyle = '#5a3418'; for (let i = 0; i < xs.length; i++) { const y = yAt(xs[i]); ctx.fillRect(xs[i] - 1.5, y + 2, 3, 3); }
+      }
+      // Snow lies on top of decks in the snow.
+      if (th.style === 'snow') { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 5; strokeRun(rn, -2); }
+    }
+    ctx.lineJoin = 'miter';
   }
   function surface(rn, th, st) {
     const top = th.top, top2 = th.top2;
@@ -2012,7 +2250,45 @@
     const path = () => { ctx.beginPath(); ctx.moveTo(p[0][0], p[0][1]); for (let i = 1; i < p.length; i++) ctx.lineTo(p[i][0], p[i][1]); ctx.closePath(); };
     const ys = p.map((q) => q[1]), bx = bl.x0, by = Math.min(...ys), bw = bl.x1 - bl.x0, bh = Math.max(...ys) - by;
     ctx.lineJoin = 'round';
-    if (bl.kind === 'crate') {
+    if (bl.kind === 'rock' && (th.style === 'asphalt' || th.style === 'neon') && bh > 100) {
+      // In town a roof is a concrete overpass: panels, a steel beam, hazard stripes and lamps.
+      const neon = th.style === 'neon';
+      path(); ctx.fillStyle = neon ? '#1d1838' : '#4e4a62'; ctx.fill();
+      ctx.strokeStyle = neon ? '#2c2552' : '#5d5974'; ctx.lineWidth = 2;
+      for (let x = bx + 60; x < bx + bw - 10; x += 60) line(x, by, x, by + bh - 24);
+      for (let y = by + 40; y < by + bh - 30; y += 50) line(bx, y, bx + bw, y);
+      ctx.fillStyle = neon ? '#2a2260' : '#3d424c'; ctx.fillRect(bx, by + bh - 24, bw, 24);
+      ctx.save(); ctx.beginPath(); ctx.rect(bx, by + bh - 12, bw, 12); ctx.clip();
+      ctx.fillStyle = neon ? '#ff6b9a' : '#ffd23a'; ctx.fillRect(bx, by + bh - 12, bw, 12);
+      ctx.fillStyle = neon ? '#2a2260' : '#22252c';
+      for (let x = bx - 12; x < bx + bw; x += 24) { ctx.beginPath(); ctx.moveTo(x, by + bh); ctx.lineTo(x + 12, by + bh - 12); ctx.lineTo(x + 24, by + bh - 12); ctx.lineTo(x + 12, by + bh); ctx.fill(); }
+      ctx.restore();
+      for (let x = bx + 80; x < bx + bw - 40; x += 160) {
+        ctx.fillStyle = '#22252c'; ctx.fillRect(x - 10, by + bh, 20, 5);
+        const g = ctx.createRadialGradient(x, by + bh + 6, 2, x, by + bh + 6, 70);
+        g.addColorStop(0, neon ? 'rgba(92,225,230,0.45)' : 'rgba(255,230,160,0.45)'); g.addColorStop(1, 'rgba(255,230,160,0)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x - 8, by + bh + 5); ctx.lineTo(x + 8, by + bh + 5); ctx.lineTo(x + 40, by + bh + 80); ctx.lineTo(x - 40, by + bh + 80); ctx.fill();
+        ctx.fillStyle = neon ? '#5ce1e6' : '#fff2c0'; ctx.fillRect(x - 7, by + bh + 4, 14, 3);
+      }
+      ctx.strokeStyle = OUT; ctx.lineWidth = 3; path(); ctx.stroke();
+    } else if (bl.kind === 'rock') {
+      const st = th.style;
+      path(); ctx.fillStyle = soil(th) || th.dirt; ctx.fill();
+      ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(bx, by + bh - 14, bw, 14);
+      // Rough underside: rocks, roots, icicles or glowing drips.
+      ctx.fillStyle = shade(th.dirt, -0.3);
+      ctx.beginPath(); ctx.moveTo(bx, by + bh);
+      for (let x = bx; x <= bx + bw; x += 14) ctx.lineTo(x, by + bh + (x === bx || x + 14 > bx + bw ? 0 : 4 + hash(x) * 10));
+      ctx.lineTo(bx + bw, by + bh); ctx.closePath(); ctx.fill();
+      if (st === 'snow') { ctx.fillStyle = '#dff1ff'; for (let x = bx + 10; x < bx + bw - 6; x += 18) { const l = 8 + hash(x * 3) * 16; ctx.beginPath(); ctx.moveTo(x - 4, by + bh + 2); ctx.lineTo(x, by + bh + l); ctx.lineTo(x + 4, by + bh + 2); ctx.fill(); } }
+      else if (st === 'grass') { ctx.strokeStyle = '#5a3b25'; ctx.lineWidth = 1.5; for (let x = bx + 12; x < bx + bw - 6; x += 26) { ctx.beginPath(); ctx.moveTo(x, by + bh); ctx.quadraticCurveTo(x + 6, by + bh + 10, x + 2, by + bh + 16 + hash(x) * 10); ctx.stroke(); } }
+      else if (st === 'lava') { ctx.fillStyle = 'rgba(255,122,42,0.8)'; for (let x = bx + 14; x < bx + bw - 6; x += 34) { ctx.beginPath(); ctx.arc(x, by + bh + 6 + ((Date.now() / 30 + x) % 20), 2, 0, TAU); ctx.fill(); } }
+      else if (st === 'neon') { ctx.fillStyle = '#ff6b9a'; ctx.fillRect(bx, by + bh - 3, bw, 2); }
+      ctx.strokeStyle = shade(th.dirt, -0.3); ctx.lineWidth = 3; line(bx, by, bx, by + bh); line(bx + bw, by, bx + bw, by + bh);
+      ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+      surface([[bx + 3, by], [bx + bw - 3, by]], th, st);
+      ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
+    } else if (bl.kind === 'crate') {
       path(); ctx.fillStyle = '#c98a45'; ctx.fill();
       ctx.save(); ctx.clip();
       ctx.fillStyle = '#b5773a'; for (let y = by; y < by + bh; y += 11) ctx.fillRect(bx, y + 9, bw, 2);
@@ -2346,6 +2622,136 @@
       }
     }
     ctx.globalAlpha = 1;
+  }
+
+  /* ---------- Moving platforms, see-saws, blades, boxes and beams ---------- */
+  // Behind the ground: a see-saw's post, a sliding platform's rail.
+  function drawBodyBack(bd, th) {
+    if (bd.kind === 'seesaw') {
+      const x = bd.px, y = bd.py + 6;
+      ctx.fillStyle = '#3d424c'; ctx.fillRect(x - 6, y, 12, 600);
+      ctx.fillStyle = '#5a606a'; ctx.fillRect(x - 6, y, 4, 600);
+      ctx.strokeStyle = '#30343b'; ctx.lineWidth = 3;
+      for (let yy = y + 30; yy < y + 400; yy += 40) { line(x - 6, yy, x + 6, yy + 20); line(x + 6, yy, x - 6, yy + 20); }
+    } else if (bd.kind === 'mover') {
+      const x = bd.px, y = bd.py + 9;
+      ctx.strokeStyle = rgba(th.style === 'neon' ? '#5ce1e6' : '#ffffff', 0.25); ctx.lineWidth = 2; ctx.setLineDash([6, 8]);
+      line(x - bd.mx, y - bd.my, x + bd.mx, y + bd.my); ctx.setLineDash([]);
+      ctx.fillStyle = rgba('#ffffff', 0.3);
+      for (const d of [-1, 1]) { ctx.beginPath(); ctx.arc(x + d * bd.mx, y + d * bd.my, 4, 0, TAU); ctx.fill(); }
+    }
+  }
+  function drawBody(bd, th, t) {
+    const p = bd.pts;
+    ctx.save();
+    ctx.translate(bd.px + (bd.ox || 0) + (bd.state === 1 ? Math.sin(t * 70) * 1.3 : 0), bd.py + (bd.oy || 0)); ctx.rotate(bd.a || 0); ctx.translate(-bd.px, -bd.py);
+    const xs = p.map((q) => q[0]), ys = p.map((q) => q[1]);
+    const x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0, h = Math.max(...ys) - y0;
+    const path = () => { ctx.beginPath(); ctx.moveTo(p[0][0], p[0][1]); for (let i = 1; i < p.length; i++) ctx.lineTo(p[i][0], p[i][1]); ctx.closePath(); };
+    ctx.lineJoin = 'round';
+    if (bd.kind === 'seesaw') {
+      path(); ctx.fillStyle = '#5a3418'; ctx.fill();
+      ctx.fillStyle = '#b8783a'; ctx.fillRect(x0 + 1, y0 + 1, w - 2, h - 5);
+      ctx.fillStyle = '#d99b5a'; ctx.fillRect(x0 + 1, y0 + 1, w - 2, 3);
+      ctx.strokeStyle = 'rgba(80,45,20,0.45)'; ctx.lineWidth = 1;
+      for (let i = 0; i < 3; i++) line(x0 + 10 + i * 30, y0 + 6 + (i % 2) * 2, x0 + w - 20 - i * 25, y0 + 6 + (i % 2) * 2);
+      ctx.fillStyle = '#5a606a'; for (const fx2 of [0.12, 0.5, 0.88]) ctx.fillRect(x0 + w * fx2 - 4, y0, 8, h);
+      ctx.fillStyle = '#ffd23a'; ctx.fillRect(x0 + w - 10, y0, 8, 4); ctx.fillRect(x0 + 2, y0, 8, 4);
+      ctx.fillStyle = '#2a2e35'; ctx.beginPath(); ctx.arc(bd.px, bd.py + 3, 5, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#9aa1ab'; ctx.beginPath(); ctx.arc(bd.px, bd.py + 3, 2, 0, TAU); ctx.fill();
+    } else if (bd.kind === 'drop') {
+      const look = th.style === 'lava' ? ['#3b2327', '#5a3438', '#ff7a2a'] : th.style === 'snow' ? ['#a8d4ef', '#e4f4ff', '#ffffff'] : th.style === 'neon' ? ['#221d44', '#3a3070', '#ff6b9a'] : ['#7c7f88', '#a3a7b0', '#4a4d55'];
+      path(); ctx.fillStyle = look[0]; ctx.fill();
+      ctx.fillStyle = look[1]; ctx.fillRect(x0 + 2, y0, w - 4, 6);
+      ctx.strokeStyle = look[2]; ctx.lineWidth = th.style === 'lava' ? 2 : 1.5; ctx.globalAlpha = th.style === 'lava' ? 0.6 + 0.4 * Math.sin(t * 5 + x0) : 0.7;
+      ctx.beginPath(); ctx.moveTo(x0 + w * 0.3, y0 + 6); ctx.lineTo(x0 + w * 0.42, y0 + 18); ctx.lineTo(x0 + w * 0.36, y0 + 30);
+      ctx.moveTo(x0 + w * 0.7, y0 + 8); ctx.lineTo(x0 + w * 0.62, y0 + 20); ctx.stroke(); ctx.globalAlpha = 1;
+      ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(x0 + 4, y0 + h - 6, w - 8, 6);
+      if (bd.state === 1) { ctx.fillStyle = 'rgba(255,80,60,0.25)'; path(); ctx.fill(); }
+    } else {
+      const neon = th.style === 'neon';
+      path(); ctx.fillStyle = OUT; ctx.fill();
+      ctx.fillStyle = neon ? '#2a2260' : '#4a5160'; ctx.fillRect(x0 + 1.5, y0 + 1.5, w - 3, h - 3);
+      ctx.fillStyle = neon ? '#5ce1e6' : '#ffd23a'; ctx.fillRect(x0 + 1.5, y0 + 1.5, w - 3, 3);
+      ctx.save(); ctx.beginPath(); ctx.rect(x0 + 2, y0 + 6, w - 4, h - 8); ctx.clip();
+      ctx.fillStyle = neon ? 'rgba(255,107,154,0.6)' : 'rgba(255,210,58,0.85)';
+      for (let i = -h; i < w; i += 16) { ctx.beginPath(); ctx.moveTo(x0 + i, y0 + h); ctx.lineTo(x0 + i + 8, y0 + h); ctx.lineTo(x0 + i + 8 + h, y0); ctx.lineTo(x0 + i + h, y0); ctx.fill(); }
+      ctx.restore();
+      ctx.fillStyle = neon ? '#5ce1e6' : '#c9ced8'; for (const xx of [x0 + 6, x0 + w - 6]) { ctx.beginPath(); ctx.arc(xx, y0 + h / 2 + 2, 2, 0, TAU); ctx.fill(); }
+    }
+    ctx.restore();
+  }
+  function drawSpinnerPost(sp, th) {
+    ctx.fillStyle = '#30343b'; ctx.fillRect(sp.x - 5, sp.y, 10, 600);
+    ctx.fillStyle = '#5a606a'; ctx.fillRect(sp.x - 5, sp.y, 3, 600);
+  }
+  function drawSpinner(sp, t) {
+    const a = TAU * (sp.phase + t * sp.speed);
+    ctx.save(); ctx.translate(sp.x, sp.y); ctx.rotate(a);
+    ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.beginPath(); ctx.arc(0, 0, sp.len + 16, 0, TAU); ctx.fill();
+    ctx.fillStyle = OUT; roundRect(-sp.len - 2, -7, sp.len * 2 + 4, 14, 6); ctx.fill();
+    ctx.fillStyle = '#6a707c'; roundRect(-sp.len, -5, sp.len * 2, 10, 5); ctx.fill();
+    ctx.fillStyle = '#9aa1ab'; ctx.fillRect(-sp.len + 4, -4, sp.len * 2 - 8, 2.5);
+    ctx.fillStyle = '#ffd23a'; for (let i = -sp.len + 12; i < sp.len - 10; i += 18) ctx.fillRect(i, -5, 6, 10);
+    for (const d of [-1, 1]) {
+      ctx.save(); ctx.translate(d * sp.len, 0); ctx.rotate(t * 20 * d);
+      ctx.fillStyle = '#c9ced8'; ctx.beginPath();
+      for (let i = 0; i < 20; i++) { const b = i * Math.PI / 10, r = i % 2 ? 10 : 15; ctx.lineTo(Math.cos(b) * r, Math.sin(b) * r); }
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#5a606a'; ctx.beginPath(); ctx.arc(0, 0, 5, 0, TAU); ctx.fill();
+      ctx.restore();
+    }
+    ctx.fillStyle = '#2a2e35'; ctx.beginPath(); ctx.arc(0, 0, 9, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#e8503a'; ctx.beginPath(); ctx.arc(0, 0, 3.5, 0, TAU); ctx.fill();
+    ctx.restore();
+  }
+  function drawSmash(sm) {
+    const n = Math.max(1, Math.round(sm.w / 22)), m = Math.max(1, Math.round(sm.h / 22)), bw = sm.w / n, bh = sm.h / m;
+    for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) {
+      const x = sm.x + i * bw, y = sm.y - (j + 1) * bh;
+      ctx.fillStyle = '#8a6236'; ctx.fillRect(x, y, bw, bh);
+      ctx.fillStyle = (i + j) % 2 ? '#d9a86a' : '#cf9c5c'; ctx.fillRect(x + 1, y + 1, bw - 2, bh - 2);
+      ctx.fillStyle = '#e9c48f'; ctx.fillRect(x + bw / 2 - 2, y + 1, 4, bh - 2);
+      ctx.fillStyle = 'rgba(0,0,0,0.12)'; ctx.fillRect(x + 1, y + bh - 4, bw - 2, 3);
+      ctx.strokeStyle = 'rgba(90,50,20,0.55)'; ctx.lineWidth = 1; line(x + 4, y + 5, x + 8, y + 5); line(x + 4, y + 8, x + 7, y + 8);
+    }
+  }
+  function drawGate(g, th, t) {
+    const on = gateOn(g, t), x = g.x, y = g.y;
+    const kind = th.style === 'lava' ? 'fire' : th.style === 'neon' || th.style === 'asphalt' ? 'laser' : 'zap';
+    // The parts that hold it: a box on the ground and a cap at the top.
+    ctx.fillStyle = OUT; roundRect(x - 11, y - 10, 22, 12, 3); ctx.fill();
+    ctx.fillStyle = kind === 'fire' ? '#3b2327' : '#4a5160'; roundRect(x - 9, y - 9, 18, 10, 2); ctx.fill();
+    ctx.fillStyle = on === 1 ? '#ff3b2a' : on ? '#ffd23a' : '#7bd84a'; ctx.fillRect(x - 3, y - 7, 6, 3);
+    if (kind !== 'fire') {
+      ctx.fillStyle = '#30343b'; ctx.fillRect(x - 3, y - g.h - 14, 6, 14); ctx.fillStyle = OUT; roundRect(x - 9, y - g.h - 16, 18, 8, 3); ctx.fill();
+      ctx.fillStyle = '#4a5160'; roundRect(x - 7, y - g.h - 15, 14, 6, 2); ctx.fill();
+    }
+    if (!on) return;
+    const a = on === 1 ? 1 : 0.35 * (Math.floor(t * 16) % 2);
+    if (!a) return;
+    ctx.save(); ctx.globalAlpha = a;
+    if (kind === 'fire') {
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 9; i++) {
+        const u = ((t * 3 + i / 9) % 1), yy = y - 10 - u * (on === 1 ? g.h : 30), r = (on === 1 ? 13 : 6) * (1 - u * 0.5);
+        ctx.fillStyle = u < 0.3 ? 'rgba(255,240,170,0.8)' : u < 0.7 ? 'rgba(255,160,60,0.7)' : 'rgba(255,70,30,0.5)';
+        ctx.beginPath(); ctx.arc(x + Math.sin(t * 20 + i) * 3, yy, r, 0, TAU); ctx.fill();
+      }
+      ctx.globalCompositeOperation = 'source-over';
+    } else {
+      const col = kind === 'laser' ? (th.style === 'neon' ? '#ff6b9a' : '#ff3b2a') : '#7ad7ff';
+      const top = y - g.h - 8, bot = y - 10;
+      ctx.fillStyle = rgba(col, 0.18); ctx.fillRect(x - 9, top, 18, bot - top);
+      ctx.fillStyle = rgba(col, 0.45); ctx.fillRect(x - 4, top, 8, bot - top);
+      if (kind === 'laser') { ctx.fillStyle = '#ffffff'; ctx.fillRect(x - 1.5, top, 3, bot - top); }
+      else {
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, top);
+        for (let yy = top; yy < bot; yy += 10) ctx.lineTo(x + (hash(yy + Math.floor(t * 20)) - 0.5) * 10, yy);
+        ctx.lineTo(x, bot); ctx.stroke();
+      }
+    }
+    ctx.restore();
   }
 
   /* ---------- The bike and the rider ---------- */
