@@ -61,7 +61,7 @@
     ['ppwin', '🥇', 'Table tennis champ', 'Beat the computer in a Ping Pong match.', () => !!P.flags.ppwin],
     ['pprally', '🔁', 'Long rally', 'Win a point after a rally of 12 shots or more in Ping Pong.', () => !!P.flags.pprally],
     ['riderflip2', '🤸', 'Double flip', 'Land a double flip in Flip Rider.', () => !!P.flags.riderflip2],
-    ['riderdone', '🏍️', 'Stunt rider', 'Finish all 10 levels of Flip Rider.', () => !!P.flags.riderdone],
+    ['riderdone', '🏍️', 'Stunt rider', 'Finish all 15 levels of Flip Rider.', () => !!P.flags.riderdone],
     ['ridergold', '⭐', 'Three-star rider', 'Get 3 stars on every level of Flip Rider.', () => !!P.flags.ridergold],
     ['gppodium', '🏁', 'Podium', 'Finish in the top 3 of an Apex GP race.', () => !!P.flags.gppodium],
     ['gpwin', '🏆', 'Race winner', 'Win an Apex GP race.', () => !!P.flags.gpwin],
