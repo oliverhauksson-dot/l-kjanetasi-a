@@ -296,9 +296,13 @@
         const dx = px - ci[0], dy = py - ci[1], d2 = dx * dx + dy * dy, rr = rad + ci[2];
         if (d2 < rr * rr && d2 > 1e-8) { const d = Math.sqrt(d2); impulse(c, ox, oy, dx / d, dy / d, rr - d); }
       }
-      if (map.movers) for (const o of map.movers) {
-        const dx = px - o.x, dy = py - o.y, d2 = dx * dx + dy * dy, rr = rad + o.rad;
-        if (d2 < rr * rr && d2 > 1e-8) { const d = Math.sqrt(d2); impulse(c, ox, oy, dx / d, dy / d, rr - d, o); o.bumped = Math.max(o.bumped || 0, c.hit); }
+      if (map.movers) for (const o of map.movers) { // Other cars: two circles each, front and back.
+        if (Math.abs(o.x - px) > 8 || Math.abs(o.y - py) > 8) continue;
+        for (const k of [1.2, -1.2]) {
+          const qx = o.x + Math.cos(o.h) * k, qy = o.y + Math.sin(o.h) * k;
+          const dx = px - qx, dy = py - qy, d2 = dx * dx + dy * dy, rr = rad + 1;
+          if (d2 < rr * rr && d2 > 1e-8) { const d = Math.sqrt(d2); impulse(c, ox, oy, dx / d, dy / d, rr - d, o); o.bumped = Math.max(o.bumped || 0, c.hit, 0.5); }
+        }
       }
     }
   }
@@ -315,4 +319,144 @@
     return best;
   };
   UD.closestOnSeg = (px, py, s) => { const q = closestOnSeg(px, py, s); return { x: q.x, y: q.y }; };
+
+  /* ---------- Drift scoring ----------
+     A drift counts above 10 degrees sideways and 20 km/h, going forwards. Points come in all the time while sliding:
+     more for a bigger angle and more speed, half as much again close to a wall, up to double right behind the car in
+     front (tandem). Drifts link into one chain if the next starts within GRACE seconds; the chain's points are banked
+     when it ends, times the multiplier. The multiplier climbs every 2.5 s of chain and with each switch from one side to
+     the other. Hitting something hard or spinning loses the chain. */
+  const GRACE = 1.25;
+  UD.newScore = () => ({ total: 0, chain: 0, mult: 1, multT: 0, grace: 0, active: false, side: 0, sideT: 0, driftT: 0, chainT: 0, bigT: 0, fastT: 0,
+    flags: {}, best: 0, bestMult: 1, maxAngle: 0, longest: 0, drifts: 0, links: 0, zoneT: {}, closeT: 0, tandemT: 0, events: [], drifting: false, rate: 0, close: false, tandem: 0 });
+  UD.scoreStep = (sc, c, ctx, dt) => {
+    sc.events.length = 0;
+    const ev = (kind, text, pts = 0, col) => { sc.events.push({ kind, text, pts, col }); if (pts) sc.chain += pts; };
+    const kmh = c.speed * 3.6, ab = Math.abs(c.beta), deg = ab * 57.3;
+    const drifting = c.speed > 5.5 && ab > 0.17 && ab < 1.75 && c.u > 0 && c.gear !== -1 && c.onRoad !== false && !ctx.off;
+    sc.drifting = drifting; sc.rate = 0; sc.close = false;
+    // Lost: a big hit, or spun right round.
+    if (sc.active && (c.hit > 3.5 || ab > 1.95)) {
+      ev('lost', c.hit > 3.5 ? 'CRASHED' : 'SPUN OUT', 0, '#ff3355');
+      sc.lostPts = sc.chain * sc.mult; sc.chain = 0; sc.mult = 1; sc.multT = 0; sc.active = false; sc.chainT = 0; sc.side = 0; sc.driftT = 0;
+      return sc;
+    }
+    if (drifting) {
+      if (!sc.active) { sc.active = true; sc.chain = 0; sc.mult = 1; sc.multT = 0; sc.chainT = 0; sc.links = 0; sc.flags = {}; }
+      const side = Math.sign(c.beta);
+      if (sc.side && side !== sc.side && sc.sideT > 0.5) { sc.mult = Math.min(5, sc.mult + 1); sc.multT = 0; sc.links++; ev('switch', 'TRANSITION', 500 * sc.links, '#2ee6ff'); sc.flags = {}; }
+      if (side !== sc.side) { sc.sideT = 0; sc.driftT = 0; sc.drifts++; }
+      sc.side = side; sc.sideT += dt; sc.driftT += dt; sc.chainT += dt; sc.grace = GRACE;
+      sc.multT += dt;
+      if (sc.multT > 2.5 && sc.mult < 5) { sc.mult++; sc.multT = 0; ev('mult', 'x' + sc.mult, 0, '#ffd23a'); }
+      let rate = 300 * clamp(deg / 30, 0.3, 2.2) * clamp(kmh / 60, 0.4, 2.5);
+      if (ctx.gap !== undefined && ctx.gap < 1.6) { rate *= 1.5; sc.close = true; sc.closeT += dt; if (sc.closeT > 0.6 && !sc.flags.close) { sc.flags.close = true; ev('close', 'PROXIMITY', 400); } } else sc.closeT = 0;
+      if (ctx.tandem !== undefined) { const k = clamp((10 - ctx.tandem) / 7, 0, 1); sc.tandem = k; if (k > 0) { rate *= 1 + k; sc.tandemT += dt; if (sc.tandemT > 1.5 && !sc.flags.tandem) { sc.flags.tandem = true; ev('tandem', 'TANDEM', 600); } } else sc.tandemT = 0; }
+      sc.rate = rate; sc.chain += rate * dt;
+      sc.maxAngle = Math.max(sc.maxAngle, deg);
+      if (deg > 55) { sc.bigT += dt; if (sc.bigT > 1.2 && !sc.flags.big) { sc.flags.big = true; ev('angle', 'BIG ANGLE', 800); } } else sc.bigT = 0;
+      if (kmh > 110) { sc.fastT += dt; if (sc.fastT > 1 && !sc.flags.fast) { sc.flags.fast = true; ev('speed', 'SPEED DRIFT', 800); } } else sc.fastT = 0;
+      if (sc.driftT > 5 && !sc.flags['long' + Math.floor(sc.driftT / 5)]) { sc.flags['long' + Math.floor(sc.driftT / 5)] = true; ev('long', 'LONG DRIFT', 1000); }
+      // Clipping zones (circuit apexes, pillars): drive through one while sliding.
+      if (ctx.zones) ctx.zones.forEach((z, i) => {
+        if ((c.x - z.x) ** 2 + (c.y - z.y) ** 2 < (z.r + 1.2) ** 2 && (sc.zoneT[i] || 0) <= 0) { sc.zoneT[i] = 15; ev('clip', z.kind === 'out' ? 'OUTER ZONE' : z.kind === 'pillar' ? 'PILLAR CLIP' : 'CLIP', 600); }
+      });
+      sc.longest = Math.max(sc.longest, sc.chainT);
+    } else if (sc.active) {
+      sc.grace -= dt; sc.sideT += dt;
+      if (sc.grace <= 0) UD.bank(sc);
+    }
+    for (const k in sc.zoneT) sc.zoneT[k] -= dt;
+    return sc;
+  };
+  UD.bank = (sc) => {
+    if (!sc.active) return 0;
+    const pts = Math.round(sc.chain * sc.mult);
+    sc.total += pts; sc.best = Math.max(sc.best, pts); sc.bestMult = Math.max(sc.bestMult, sc.mult);
+    sc.events.push({ kind: 'bank', text: '+' + pts, pts });
+    sc.active = false; sc.chain = 0; sc.mult = 1; sc.multT = 0; sc.side = 0; sc.chainT = 0; sc.driftT = 0;
+    return pts;
+  };
+
+  /* ---------- Computer drivers ----------
+     They follow the map's route exactly (no physics): a speed from the curve ahead, and in corners the body swings out
+     like a drift. Used for the tandem lead car and the touge rival. */
+  UD.newBot = (map, o = {}) => {
+    const sp = map.route.sp, s0 = o.s || 0;
+    const b = { sp, s: s0, v: o.v0 || 0, k: o.speedK || 1, driftK: o.driftK ?? 1, lane: o.lane || 0, yaw: 0, x: 0, y: 0, h: 0, vx: 0, vy: 0, rad: 1.1, steer: 0, wheel: 0, laps: 0, done: false, drifting: false, smoke: 0, spec: o.spec, z: 0 };
+    UD.placeBot(b); return b;
+  };
+  UD.routeAt = (sp, s, out = {}) => {
+    const L = sp.len;
+    let ss = sp.closed ? ((s % L) + L) % L : clamp(s, 0, L - sp.step * 1.01);
+    const f = ss / sp.step, i = Math.floor(f), t = f - i, a = sp.pts[i % sp.N], b = sp.pts[(i + 1) % sp.N];
+    out.x = a.x + (b.x - a.x) * t; out.y = a.y + (b.y - a.y) * t; out.z = (a.z || 0) + ((b.z || 0) - (a.z || 0)) * t;
+    out.tx = a.tx; out.ty = a.ty; out.nx = a.nx; out.ny = a.ny; out.k = a.k; out.i = i % sp.N; out.v = sp.v[i % sp.N];
+    return out;
+  };
+  const at = {};
+  UD.placeBot = (b) => {
+    UD.routeAt(b.sp, b.s, at);
+    b.x = at.x + at.nx * b.lane; b.y = at.y + at.ny * b.lane; b.z = at.z;
+    b.h = Math.atan2(at.ty, at.tx) + b.yaw;
+  };
+  UD.stepBot = (b, dt, slow = 1) => {
+    if (b.done) { b.v = Math.max(0, b.v - 8 * dt); }
+    else {
+      // The slowest speed needed over the next 25 m.
+      let tgt = 1e9;
+      for (let d = 0; d <= 25; d += 5) { UD.routeAt(b.sp, b.s + d, at); tgt = Math.min(tgt, at.v); }
+      tgt *= b.k * slow;
+      b.v += clamp(tgt - b.v, -7 * dt, 3.6 * dt);
+    }
+    const ox = b.x, oy = b.y;
+    b.s += b.v * dt;
+    if (b.sp.closed && b.s >= b.sp.len * (b.laps + 1)) b.laps++;
+    if (!b.sp.closed && b.s >= b.sp.len - 3) { b.s = b.sp.len - 3; b.done = true; }
+    UD.routeAt(b.sp, b.s + 6, at);
+    const want = b.driftK * clamp(at.k * 30, -0.8, 0.8) * smooth(6, 12, b.v);
+    b.yaw += (want - b.yaw) * Math.min(1, dt * 2.5);
+    b.drifting = Math.abs(b.yaw) > 0.2;
+    b.steer = -b.yaw * 0.8;
+    UD.placeBot(b);
+    b.vx = (b.x - ox) / dt; b.vy = (b.y - oy) / dt; b.speed = b.v; b.beta = -b.yaw;
+    b.wheel += b.v / 0.31 * dt;
+    return b;
+  };
+
+  /* ---------- Traffic ----------
+     Cars going round loops of streets at a steady speed, stopping for anything just ahead of them. */
+  UD.makeTraffic = (map) => {
+    const out = [];
+    (map.lanes || []).forEach((ln, li) => {
+      // Round the corners of the loop.
+      const P = ln.pts, R = 9, ctrl = [];
+      for (let i = 0; i < P.length; i++) {
+        const a = P[(i - 1 + P.length) % P.length], b = P[i], c = P[(i + 1) % P.length];
+        const l1 = Math.hypot(b[0] - a[0], b[1] - a[1]), l2 = Math.hypot(c[0] - b[0], c[1] - b[1]);
+        ctrl.push([b[0] - (b[0] - a[0]) / l1 * R, b[1] - (b[1] - a[1]) / l1 * R], [b[0] + (c[0] - b[0]) / l2 * R, b[1] + (c[1] - b[1]) / l2 * R]);
+      }
+      const sp = UD.spline(ctrl, true, 2);
+      sp.v = sp.pts.map(() => ln.v);
+      for (let k = 0; k < ln.cars; k++) {
+        const b = { sp, s: sp.len * (k + 0.37 * li) / ln.cars, v: ln.v, vmax: ln.v, lane: 0, yaw: 0, x: 0, y: 0, h: 0, vx: 0, vy: 0, rad: 1.1, wheel: 0, traffic: true, tint: (k * 3 + li * 5) % 8, z: 0 };
+        UD.placeBot(b); out.push(b);
+      }
+    });
+    return out;
+  };
+  UD.stepTraffic = (list, cars, dt) => {
+    for (const b of list) {
+      // Stop for a car (the player's or another) in the 10 m ahead.
+      const fx = Math.cos(b.h), fy = Math.sin(b.h);
+      let blocked = false;
+      for (const o of cars) { if (o === b) continue; const dx = o.x - b.x, dy = o.y - b.y, f = dx * fx + dy * fy, l = Math.abs(-dx * fy + dy * fx); if (f > 1 && f < 11 && l < 2.6) { blocked = true; break; } }
+      if (b.bumped) { b.stun = 2; b.bumped = 0; }
+      if (b.stun > 0) { b.stun -= dt; blocked = true; }
+      b.v += clamp((blocked ? 0 : b.vmax) - b.v, -9 * dt, 2.5 * dt);
+      const ox = b.x, oy = b.y;
+      b.s += b.v * dt; UD.placeBot(b);
+      b.vx = (b.x - ox) / dt; b.vy = (b.y - oy) / dt; b.speed = b.v; b.wheel += b.v / 0.31 * dt;
+    }
+  };
 })();

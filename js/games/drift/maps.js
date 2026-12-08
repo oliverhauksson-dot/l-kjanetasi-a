@@ -247,7 +247,8 @@
         ctrl.push([x1 + dir * r * 0.9, y + GAP * 0.18], [x1 + dir * r, y + GAP * 0.5], [x1 + dir * r * 0.9, y + GAP * 0.82]);
       }
     }
-    ctrl.push([ctrl[ctrl.length - 1][0] - 40, (LEGS - 1) * GAP + 6], [ctrl[ctrl.length - 1][0] - 80, (LEGS - 1) * GAP + 30]);
+    const ld = (LEGS - 1) % 2 ? -1 : 1, lx = ctrl[ctrl.length - 1][0];
+    ctrl.push([lx + ld * 40, (LEGS - 1) * GAP + 4], [lx + ld * 75, (LEGS - 1) * GAP + 22]);
     const sp = spline(ctrl, false, 2);
     // Height: an even 6.5% downhill from the summit (180 m) to the bottom.
     const Z0 = 175;
@@ -378,8 +379,8 @@
   // 5. Old Airfield: a long runway and taxiway on grass, hangars (one open), old planes and a cone course.
   MAPS.airfield = () => {
     const boxes = [], posts = [], decor = [], lights = [], areas = [];
-    areas.push(rect(0, 0, 1000, 42, { surface: 'runway' }), rect(0, -110, 700, 20, { surface: 'asphalt' }));
-    [-330, 0, 330].forEach((x) => areas.push(rect(x, -55, 20, 92, { surface: 'asphalt' })));
+    areas.push(rect(0, 0, 1000, 42, { surface: 'runway' }), rect(0, -110, 1000, 20, { surface: 'asphalt' }));
+    [-490, -330, 0, 330, 490].forEach((x) => areas.push(rect(x, -55, 20, 92, { surface: 'asphalt' })));
     areas.push(rect(0, -195, 300, 130, { surface: 'concrete' }));
     // Hangars behind the apron (the middle one is open at the front: drive in).
     [-100, 0, 100].forEach((x, i) => boxes.push(rect(x, -290, 56, 40, { kind: 'hangar', h: 14, open: i === 1 ? 2 : undefined })));
@@ -390,11 +391,11 @@
     [[-30, -215], [30, -215]].forEach(([x, y]) => { for (let k = 0; k < 10; k++) decor.push({ kind: 'cone', x: x + Math.cos(k / 10 * TAU) * 9, y: y + Math.sin(k / 10 * TAU) * 9 }); });
     for (let x = -480; x <= 480; x += 40) { lights.push({ x, y: 23, z: 0, kind: 'edge' }, { x, y: -23, z: 0, kind: 'edge' }); }
     [-150, 150].forEach((x) => { lights.push({ x, y: -260, z: 0, kind: 'mast' }); posts.push({ x, y: -262, r: 0.5, kind: 'mast' }); });
-    const routeCtrl = [[-470, 0], [470, 0], [490, -40], [330, -100], [0, -110], [-330, -100], [-490, -40]];
+    const routeCtrl = [[-440, 0], [0, 0], [440, 0], [480, -15], [490, -55], [480, -95], [440, -110], [0, -110], [-440, -110], [-480, -95], [-490, -55], [-480, -15]];
     return make({
       id: 'airfield', boxes, posts, decor, lights, areas, offMu: 0.62, offDrag: 0.07,
       bounds: { x0: -560, y0: -340, x1: 560, y1: 120 }, edge: 'fence',
-      start: { x: -440, y: 0, h: 0 },
+      start: { x: -420, y: 0, h: 0 },
       route: { ctrl: routeCtrl, closed: true, vmax: 60 },
       zones: [{ x: 0, y: -215, r: 22, kind: 'eight' }],
       secrets: [{ x: 0, y: -295, z: 0 }, { x: 540, y: 100, z: 0 }, { x: -520, y: -320, z: 0 }],
