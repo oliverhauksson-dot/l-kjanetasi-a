@@ -25,7 +25,7 @@
       const sEnd = (i + 1 === N) ? sp.len : c.s;
       const A0 = P(a, d0, 0), A1 = P(a, d1, opt.u || 1), C0 = P(c, d0, 0), C1 = P(c, d1, opt.u || 1);
       C0[4] = C1[4] = sEnd / vLen;
-      b.quad(A0, C0, C1, A1);
+      b.quad(A0, A1, C1, C0);
     }
     const geo = b.geo(); geo.computeVertexNormals();
     const m = new X.Mesh(geo, mat); m.receiveShadow = true; W.add(m); return m;
@@ -238,7 +238,7 @@
     const floor = wet(std({ map: G.tex.concrete, roughness: 0.55, color: '#b4b6b8' }));
     patch(cx, cy, w, d, 0, 0, floor, 6);
     patch(cx, cy, w + 40, d + 40, 0, -0.05, lam('#2a2a2c'), 10);
-    const ceil = patch(cx, cy, w, d, 0, 3.1, lam('#55575b', { side: X.DoubleSide, map: G.tex.concrete }), 8); ceil.rotation.x = Math.PI; ceil.castShadow = false;
+    const ceil = patch(cx, cy, w, d, 0, 3.1, new X.MeshBasicMaterial({ color: '#5b5e64', side: X.DoubleSide, map: G.tex.concrete }), 8); ceil.rotation.x = Math.PI; ceil.castShadow = false;
     // Outer walls: tall concrete with a painted band.
     const wallM = std({ map: G.tex.concrete, roughness: 0.9, color: '#9a9c9e' }), band = std({ color: '#2f6fd6', roughness: 0.6 });
     [[cx, b.y0, w, 0], [cx, b.y1, w, 0], [b.x0, cy, d, Math.PI / 2], [b.x1, cy, d, Math.PI / 2]].forEach(([x, y, L, a]) => { add(new X.BoxGeometry(L, 3.1, 0.4), wallM, x, y, 1.55, a, false); add(new X.BoxGeometry(L, 0.5, 0.42), band, x, y, 0.9, a, false); });

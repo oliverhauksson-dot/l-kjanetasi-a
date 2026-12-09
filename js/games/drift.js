@@ -125,7 +125,7 @@
     },
     stop() { if (UD && UD.sound) UD.sound.stop(); },
     go(screen) {
-      this.screen = screen; this.focus = 0; this.scroll = 0; this.t = 0;
+      this.screen = screen; this.focus = 0; this.scroll = 0; this.t = 0; if (screen === 'custom' && this.tab === undefined) this.tab = 0;
       if (screen !== 'drive' && screen !== 'pause' && screen !== 'results' && UD && UD.sound) UD.sound.stop();
       if (['title', 'garage', 'custom', 'modes', 'maps', 'chal', 'settings', 'records'].includes(screen)) { this.view = this.view || { yaw: 0.6, pitch: 0.12, zoom: 0.35, spin: true }; }
       A.setScore(0);
@@ -538,8 +538,8 @@
       if (s === 'drive' || s === 'pause' || s === 'results') {
         const G = UD.gfx, cam = s === 'results' && this.mode !== 'free' ? 'cinema' : G.CAMS[this.camI];
         const cars = [{ car: this.car, model: this.model }, ...this.others];
-        G.frame(ctx, { cars, simple: this.simple, player: cars[0], cam, dt: 1 / 60, paused: s !== 'drive' && s !== 'results', blur: SAVE.set.blur, speed: this.car.speed });
         for (const o of this.simple) { o.g.position.set(o.car.x, o.car.z || 0, o.car.y); o.g.rotation.y = -o.car.h; }
+        G.frame(ctx, { cars, player: cars[0], cam, dt: 1 / 60, paused: s !== 'drive' && s !== 'results', blur: SAVE.set.blur, speed: this.car.speed });
         this.watchLag();
         if (s === 'drive') this.drawHud();
         else if (s === 'pause') { this.drawHud(true); this.drawPause(); }
@@ -588,7 +588,7 @@
     m_title() {
       logo(40, 92, 1, 'left');
       const items = [['PLAY', () => this.go('modes')], ['GARAGE', () => { this.gsel = UD.CARS.findIndex((c) => c.id === SAVE.car); this.go('garage'); }], ['CUSTOMIZE', () => { this.tab = 0; this.go('custom'); }],
-        ['MAPS', () => { this.pickMode = 'free'; this.go('maps'); }], ['CHALLENGES', () => this.go('chal')], ['SETTINGS', () => { this.setFrom = 'title'; this.go('settings'); }], ['RECORDS', () => this.go('records')]];
+        ['MAPS', () => { this.pickMode = 'free'; this.fromTitle = true; this.go('maps'); }], ['CHALLENGES', () => this.go('chal')], ['SETTINGS', () => { this.setFrom = 'title'; this.go('settings'); }], ['RECORDS', () => this.go('records')]];
       items.forEach(([l, act], i) => this.button(40, 160 + i * 50, 300, 42, l, act, { big: true }));
       const car = UD.carById(SAVE.car);
       txt(car.name, W - 40, H - 58, FB(34), WHITE, 'right'); txt(car.about, W - 40, H - 30, F(14), MUTED, 'right');
@@ -598,7 +598,7 @@
       MODES.forEach((m, i) => {
         const maps = m.maps === null ? UD.MAP_LIST.map((x) => x.id) : m.maps, open = m.id === 'chal' || maps.some((id) => this.mapOpen(id));
         this.button(40, 120 + i * 62, 420, 54, m.name, () => {
-          this.pickMode = m.id;
+          this.pickMode = m.id; this.fromTitle = false;
           if (m.id === 'chal') this.go('chal');
           else if (maps.length === 1) this.start(m.id, maps[0]);
           else this.go('maps');
@@ -708,8 +708,8 @@
         ['CAMERA', CAM_NAMES[['chase', 'close', 'hood', 'cockpit', 'cinema'][s.cam]], () => { s.cam = (s.cam + 1) % 5; this.camI = s.cam; }],
         ['VOLUME', s.vol + ' / 10', () => { s.vol = (s.vol + 1) % 11; UD.sound.vol = s.vol / 10; }],
       ];
-      rows.forEach(([l, v, act], i) => this.button(40, 110 + i * 46, 460, 40, l, () => { act(); persist(); }, { right: v, small: true }));
-      this.button(40, 110 + rows.length * 46 + 10, 460, 40, this.confirmWipe ? 'TAP AGAIN TO ERASE ALL PROGRESS' : 'RESET SAVE', () => { if (this.confirmWipe) { SAVE = blankSave(); for (const id of ['hachi', 'kaizen']) SAVE.cars[id] = UD.defaultSetup(UD.carById(id)); persist(); this.confirmWipe = false; this.toast('PROGRESS ERASED', RED); } else { this.confirmWipe = true; setTimeout(() => { this.confirmWipe = false; }, 3000); } }, { small: true, danger: true });
+      rows.forEach(([l, v, act], i) => this.button(40, 108 + i * 45, 460, 39, l, () => { act(); persist(); }, { right: v, small: true }));
+      this.button(196, H - 60, 304, 40, this.confirmWipe ? 'TAP AGAIN TO ERASE ALL' : 'RESET SAVE', () => { if (this.confirmWipe) { SAVE = blankSave(); for (const id of ['hachi', 'kaizen']) SAVE.cars[id] = UD.defaultSetup(UD.carById(id)); persist(); this.confirmWipe = false; this.toast('PROGRESS ERASED', RED); } else { this.confirmWipe = true; setTimeout(() => { this.confirmWipe = false; }, 3000); } }, { small: true, danger: true });
       this.button(40, H - 60, 140, 40, 'BACK', () => this.go(this.setFrom === 'pause' ? 'pause' : 'title'), { back: true });
     },
     m_records() {
@@ -723,6 +723,7 @@
       line('TOTAL EARNED', fmtN(SAVE.earned) + ' CR'); line('REP', fmtN(SAVE.rep));
       txt('The Drift Competition posts to the jurtu leaderboard.', 48, y + 8, F(12), MUTED, 'left');
       const got = ACH.filter((a) => SAVE.ach[a[0]]).length;
+      panel(488, 102, 456, 392);
       txt('ACHIEVEMENTS ' + got + '/' + ACH.length, 500, 124, F(14), WHITE, 'left');
       ACH.forEach((a, i) => { const x = 500 + (i % 2) * 222, yy = 140 + Math.floor(i / 2) * 38, on = SAVE.ach[a[0]]; rr(x, yy, 212, 32, 6, on ? 'rgba(255,42,74,0.22)' : 'rgba(20,22,28,0.8)'); txt(a[1], x + 10, yy + 14, F(12), on ? WHITE : '#5d6270', 'left'); txt(a[2], x + 10, yy + 27, F(9, 400), on ? '#d0d4de' : '#4a4f5c', 'left'); });
       this.button(40, H - 60, 140, 40, 'BACK', () => this.go('title'), { back: true });
@@ -939,7 +940,7 @@
     cv.style.touchAction = 'none';
   }
 
-  if (typeof location !== 'undefined' && /[?&]dktest/.test(location.search)) window.DK = game;
+  if (typeof location !== 'undefined' && /[?&]dktest/.test(location.search)) { window.DK = game; game._CHAL = CHAL; window.UDx = () => UD; }
   A.register('drift', game);
   boot(game); // Start downloading right away, while the site shows the game screen.
 })();

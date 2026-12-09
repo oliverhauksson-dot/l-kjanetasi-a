@@ -180,7 +180,7 @@
   G.rebakeEnv = bakeEnv;
 
   // Time of day and weather.
-  G.setEnv = (hour, weather) => { G.env.hour = hour; G.env.weather = weather; applyEnv(false); };
+  G.setEnv = (hour, weather, bake) => { G.env.hour = hour; G.env.weather = weather; applyEnv(!bake); };
   function applyEnv(force) {
     const map = G.map, e = G.env, k = skyAt(map.indoor ? 13 : e.hour);
     const rain = e.weather === 'rain', fog = e.weather === 'fog';
