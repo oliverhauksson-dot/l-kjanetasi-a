@@ -646,7 +646,7 @@
       // Stats on the right.
       const x = W - 330, y = 300;
       panel(x - 16, y - 46, 320, 214);
-      txt(car.name, x, y - 16, FB(28), WHITE, 'left'); txt(car.about, x, y + 6, F(12), MUTED, 'left');
+      txt(car.name, x, y - 16, FB(28), WHITE, 'left'); txt(car.about, x, y + 6, F(12), MUTED, 'left', 290);
       const top = Math.min(330, Math.round(Math.cbrt(spec.hp * 745.7 * (1 + spec.boostMax * 0.3) / (0.5 * 1.2 * spec.cda * 2.2)) * 3.6 * 0.92));
       bar(x, y + 30, 'POWER', fmtN(spec.hp * (1 + spec.boostMax * 0.3)) + ' HP', spec.hp * (1 + spec.boostMax * 0.3) / 900);
       bar(x, y + 58, 'WEIGHT', fmtN(spec.mass) + ' KG', spec.mass / 1800);
