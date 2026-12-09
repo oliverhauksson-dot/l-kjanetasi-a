@@ -736,7 +736,8 @@
     bestEl.textContent = fmtBest(bid);
     const line = msg || (game.label + ': ' + fmt(bid, score) + '.');
     if (title) sfx.win(); else sfx.lose();
-    showOverlay(title || 'Game over', line, 'Play again', againWithAd,
+    // The Daily Word Ladder is one try a day: its game over goes back to the front page instead of playing again.
+    showOverlay(title || 'Game over', line, daily ? 'Done for today' : 'Play again', daily ? closeGame : againWithAd,
       none ? null : { id, board: bid, title: game.title, label: game.label, score, day: daily });
     if (better && prev !== null) newBest();
     else if (!title) shake(7, 380);
@@ -872,10 +873,17 @@
       lead.textContent = !r ? 'Not climbed yet today.'
         : r.ok ? 'You did it in ' + r.n + ' step' + (r.n === 1 ? '' : 's') + ' for ' + r.s.toLocaleString('en') + ' points. A new ladder comes at midnight.'
           : 'You gave up today. A new ladder comes at midnight.';
-      $('#dplay').textContent = r ? '▶ PLAY AGAIN' : '▶ PLAY';
+      $('#dplay').textContent = r ? '✓ DONE TODAY' : '▶ PLAY';
+      $('#dplay').disabled = !!r;
     }).catch(() => { if (dailyShown === day) lead.textContent = 'Could not load today\'s ladder. Check your connection.'; });
   }
-  function openDaily() { setFull(true); const day = today(); openGame(dailyGame(day), day); }
+  // Today's ladder already played on this device (js/games/ladder.js saves each day's first result there).
+  const doneToday = (day) => { try { return !!(JSON.parse(localStorage.getItem('arcade:ladder-days') || '{}') || {})[day]; } catch (e) { return false; } };
+  function openDaily() {
+    const day = today();
+    if (doneToday(day)) { refreshMenu(); if (dailyBox) dailyBox.scrollIntoView({ block: 'center' }); return; } // One try a day.
+    setFull(true); openGame(dailyGame(day), day);
+  }
   if (dailyBox) $('#dplay').addEventListener('click', openDaily);
 
   /* ---------- Full screen ---------- */

@@ -4,7 +4,7 @@
    ladder comes at their midnight). Opened from its card, it is practice: a new random ladder every game.
    Points: 1,000 for a ladder in par (the fewest steps possible), 100 less for each extra step, 150 less for each hint,
    plus a time bonus of up to 500 (2 less every second). A solved ladder is worth at least 100. Giving up scores nothing.
-   Only the first try at a day's ladder counts as that day's result (saved on the device); replays are just for fun.
+   One try a day: the first result of a day's ladder is saved on the device, and js/arcade.js won't open that day's ladder again.
    There is no leaderboard for Word Ladder (noBoard).
 
    The words come from SCOWL (lists of size 50 and below, no names), cross-checked with the MIT-licensed "word-list"

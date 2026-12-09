@@ -322,6 +322,7 @@ html.lock, html.lock body { overflow: hidden; }
   transition: transform .15s, filter .15s;
 }
 #dplay:hover { filter: brightness(1.08); transform: translateY(-1px); }
+#dplay:disabled { cursor: default; filter: saturate(.4) brightness(.8); transform: none; box-shadow: none; }
 #dplay:active { transform: translateY(1px); }
 #dplay:focus-visible, .install:focus-visible, .mini:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
 /* Your leaderboard name, along the bottom of the Daily Challenge box. */

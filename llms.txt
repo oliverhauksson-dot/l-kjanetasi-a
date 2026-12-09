@@ -36,7 +36,7 @@ Open `https://jurtu.com/?play=<game>` to start a game right away, where `<game>`
 
 ## Daily Challenge
 
-The Daily Challenge is one Word Ladder puzzle a day, the same for everyone on the same date, with a new one at the player's own midnight. Daily ladders take 3 steps on Monday and Tuesday, 4 on Wednesday and Thursday, 5 on Friday and Saturday and 6 on Sunday. Only the first try of the day counts as that day's result, and there is no daily leaderboard. Open `https://jurtu.com/?daily` to play today's ladder.
+The Daily Challenge is one Word Ladder puzzle a day, the same for everyone on the same date, with a new one at the player's own midnight. Daily ladders take 3 steps on Monday and Tuesday, 4 on Wednesday and Thursday, 5 on Friday and Saturday and 6 on Sunday. Players get one try a day, and there is no daily leaderboard. Open `https://jurtu.com/?daily` to play today's ladder.
 
 ## App
 
