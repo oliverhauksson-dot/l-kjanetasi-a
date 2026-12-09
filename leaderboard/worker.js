@@ -33,7 +33,6 @@ const GAMES = {
   flappy: { max: 1000 }, // Sleigh Ride (it was called Flappy, so it keeps the old id and scores).
   muncher: { max: 200000 },
   blackjack: { min: 101, max: 100000 }, // Everyone starts with 100 coins.
-  cube: { max: 30000 }, // Cube Rush Endless, in tiles. About 70 minutes at top speed.
   chase: { max: 60000 }, // 10 points a second plus coins and crashes, so about an hour of play.
   ski: { max: 10000000 }, // Ten million: long runs with big trick combos add up.
   tower: { max: 500000 }, // Monster coins plus 10 x wave for each wave survived. Wave 60 is about 100000.
