@@ -120,7 +120,7 @@
     const from = String(q.get('from') || '').toUpperCase().replace(/[^A-Z0-9 _-]/g, '').slice(0, 12) || 'Your friend';
     // board: a game with a board per track (Apex GP) also says which track (&board=gpvalley).
     const board = !day && q.get('board') && /^[a-z]+$/.test(q.get('board')) ? q.get('board') : gid;
-    if (gid && card(gid) && (!day || day === A.today())) chal = { gid, board, day, score: Math.round(Number(q.get('beat'))), from, won: false };
+    if (gid && (card(gid) || day) && (!day || day === A.today())) chal = { gid, board, day, score: Math.round(Number(q.get('beat'))), from, won: false };
   }
   const chalBox = el('div', 'chal'); chalBox.hidden = true;
   $('#stage').before(chalBox);

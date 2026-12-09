@@ -854,12 +854,11 @@
   const dailyBox = $('#daily');
   let dailyShown = '';
   function paintDaily() {
-    const day = today(), gid = dailyGame(day), card = catalog.querySelector('.menu [data-game="' + gid + '"]');
-    if (!card || !dailyBox) return; // The Daily Challenge box is only on the front page.
-    dailyBox.style.setProperty('--c', card.style.getPropertyValue('--c'));
+    const day = today(), gid = dailyGame(day);
+    if (!dailyBox) return; // The Daily Challenge box is only on the front page.
+    // Word Ladder is only the daily, not a game in the list, so it has no card: its name and picture are in the box itself.
+    dailyBox.style.setProperty('--c', 'var(--lime)');
     $('#dday').textContent = new Date(day + 'T12:00:00Z').toLocaleDateString('en', { month: 'short', day: 'numeric', timeZone: 'UTC' }).toUpperCase();
-    $('#dname').textContent = card.querySelector('h2').textContent;
-    const art = $('#dart'); art.textContent = ''; art.appendChild(card.querySelector('svg').cloneNode(true));
     dailyBox.hidden = false;
     // Today's two words and par come from the game file, and so does this device's result for today.
     const words = $('#dwords'), lead = $('#dlead');
