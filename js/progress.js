@@ -15,7 +15,7 @@
 
   /* ---------- Saved progress ---------- */
   const KEY = 'arcade:progress';
-  const fresh = () => ({ streak: { n: 0, best: 0, last: '' }, played: {}, total: 0, bests: 0, words: 0, dailyDays: [], saved: 0, sent: 0, beat: 0, flags: {}, badges: {} });
+  const fresh = () => ({ streak: { n: 0, best: 0, last: '' }, played: {}, total: 0, bests: 0, words: 0, dailyDays: [], ladderDays: [], saved: 0, sent: 0, beat: 0, flags: {}, badges: {} });
   let P = fresh();
   try { P = Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(P)); } catch (e) {} };
@@ -30,6 +30,16 @@
   // [id, emoji, name, how to get it, test]. Add a new badge by adding a line here.
   // Only games that are still on the site count (old saves can have Blackjack, which was taken off).
   const tried = () => cards().filter((c) => P.played[c.dataset.game]).length;
+  // The most days in a row with a solved Daily Word Ladder (the first try of the day counts).
+  function ladderRun() {
+    const days = [...new Set((Array.isArray(P.ladderDays) ? P.ladderDays : []).map(String))].sort();
+    let best = 0, run = 0, prev = '';
+    days.forEach((d) => {
+      const next = prev && new Date(Date.parse(prev + 'T12:00:00Z') + 864e5).toISOString().slice(0, 10);
+      run = d === next ? run + 1 : 1; best = Math.max(best, run); prev = d;
+    });
+    return best;
+  }
   const BADGES = [
     ['first', '🎮', 'First game', 'Finish any game.', () => P.total >= 1],
     ['explorer', '🧭', 'Explorer', 'Play 5 different games.', () => tried() >= 5],
@@ -41,6 +51,8 @@
     ['streak30', '☄️', 'Unstoppable', 'Play 30 days in a row.', () => P.streak.best >= 30],
     ['daily', '☀️', 'Daily player', 'Play a Daily Challenge.', () => P.dailyDays.length >= 1],
     ['daily10', '🗓️', 'Daily devotee', 'Play the Daily Challenge on 10 different days.', () => P.dailyDays.length >= 10],
+    ['ladder3', '🪜', 'Ladder climber', 'Solve the Daily Word Ladder 3 days in a row.', () => ladderRun() >= 3],
+    ['ladder7', '🧗', 'Sky high', 'Solve the Daily Word Ladder 7 days in a row.', () => ladderRun() >= 7],
     ['pb', '📈', 'Personal best', 'Beat your own best score 10 times.', () => P.bests >= 10],
     ['board', '📋', 'On the board', 'Save a score on a leaderboard.', () => P.saved >= 1],
     ['top10', '🏆', 'Top 10', 'Make the top 10 of any leaderboard.', () => !!P.flags.top10],
@@ -177,6 +189,10 @@
   A.on('shared', () => { P.sent++; announce(check()); });
   A.on('stat', (d) => {
     if (d.kind === 'word') P.words += d.n;
+    else if (d.kind === 'ladderday') { // Word Ladder: today's Daily ladder was solved on the first try. n is the day.
+      if (!Array.isArray(P.ladderDays)) P.ladderDays = [];
+      if (!P.ladderDays.includes(String(d.n))) { P.ladderDays.push(String(d.n)); P.ladderDays = P.ladderDays.slice(-400); }
+    }
     else P.flags[d.kind] = true;
     save();
     // Shown at game over, so nothing pops up while you play.
