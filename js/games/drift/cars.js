@@ -144,14 +144,19 @@
     // Inside: dashboard with lit dials, seats, steering wheel (right-hand drive), a roll cage on the pro car.
     const inside = new X.Group(); body.add(inside);
     const dashX = edgeX(cab, belt + 0.05, 1) - 0.18;
-    box(0.5, 0.22, cabW - 0.1, black, dashX - 0.1, belt + 0.02, 0, inside, false);
-    const dial = std({ color: '#111', emissive: '#ff3348', emissiveIntensity: 0.9 });
-    box(0.06, 0.14, 0.34, dial, dashX - 0.32, belt + 0.12, cabW * 0.28, inside, false);
+    box(0.5, 0.6, cabW - 0.1, black, dashX - 0.1, belt - 0.17, 0, inside, false);
+    const trim = std({ color: '#2a2b31', roughness: 0.8 });
+    for (const sd of [-1, 1]) box(1.5, 0.5, 0.04, trim, mx - 0.05, belt - 0.17, sd * (cabW / 2 - 0.01), inside, false); // Door cards.
+    const dial = std({ color: '#111', emissive: '#ff3348', emissiveIntensity: 0.35 });
+    box(0.05, 0.08, 0.26, dial, dashX - 0.34, belt + 0.12, cabW * 0.28, inside, false);
     const wheel = new X.Mesh(new X.TorusGeometry(0.18, 0.025, 8, 22), black); wheel.rotation.y = Math.PI / 2; wheel.rotation.z = 0; wheel.position.set(dashX - 0.42, belt + 0.12, cabW * 0.28);
     const wpiv = new X.Group(); wpiv.position.copy(wheel.position); wheel.position.set(0, 0, 0); wpiv.rotation.z = 0.35; wpiv.add(wheel); inside.add(wpiv);
     const seatM = std({ color: M.cage ? '#a0121c' : '#26272d', roughness: 0.85 });
     for (const sd of [-1, 1]) { box(0.5, 0.12, 0.46, seatM, mx - 0.35, belt - 0.32, sd * cabW * 0.27, inside, false); box(0.12, 0.62, 0.46, seatM, mx - 0.62, belt + 0.0, sd * cabW * 0.27, inside, false); }
-    box(1.2, 0.04, cabW - 0.06, std({ color: '#3a3b40', roughness: 0.9 }), mx - 0.1, roofY - 0.1, 0, inside, false); // Headliner.
+    box(0.95, 0.04, cabW - 0.06, std({ color: '#3a3b40', roughness: 0.9 }), mx - 0.3, roofY - 0.05, 0, inside, false); // Headliner.
+    // Seen from the driver's seat (the outside is hidden there): the bonnet ahead and the windscreen pillars.
+    box(L * 0.3, 0.05, Wd * 0.86, paint, dashX + 0.15 + L * 0.15, belt + 0.06, 0, inside, false);
+    for (const sd of [-1, 1]) { const pil = new X.Mesh(new X.BoxGeometry(Math.hypot(fb[0] - fa[0], fb[1] - fa[1]), 0.07, 0.09), black); pil.position.set((fa[0] + fb[0]) / 2, (fa[1] + fb[1]) / 2, sd * (cabW / 2 - 0.06)); pil.rotation.z = Math.atan2(fb[1] - fa[1], fb[0] - fa[0]); inside.add(pil); }
     if (M.cage) { const cm = std({ color: '#c8ccd2', metalness: 0.7, roughness: 0.3 }); for (const sd of [-1, 1]) { box(0.05, roofY - belt + 0.2, 0.05, cm, mx - 0.25, (roofY + belt) / 2 - 0.1, sd * (cabW / 2 - 0.12), inside, false); } box(0.05, 0.05, cabW - 0.2, cm, mx - 0.25, roofY - 0.16, 0, inside, false); }
     // Bonnet scoop, wings.
     if (M.scoop) box(0.7, 0.1, 0.55, black, L * 0.2, top[4][1] + 0.04, 0);
@@ -300,7 +305,7 @@
       if (G.map && G.map.indoor) pos.y = Math.min(pos.y, 2.6);
     } else if (mode === 'hood' || mode === 'cockpit') {
       m.body.updateWorldMatrix(true, false);
-      const local = mode === 'hood' ? new X.Vector3(m.dashX + 0.35, m.belt + 0.32, 0) : new X.Vector3(m.mx - 0.32, m.belt + 0.42, m.cabW * 0.27);
+      const local = mode === 'hood' ? new X.Vector3(m.dashX + 0.35, m.belt + 0.32, 0) : new X.Vector3(m.mx - 0.32, Math.min(m.belt + 0.3, m.roofY - 0.2), m.cabW * 0.27);
       pos = local.clone().applyMatrix4(m.body.matrixWorld);
       look = new X.Vector3(1.5 + local.x, local.y - (mode === 'hood' ? 0.15 : 0.1), local.z).applyMatrix4(m.body.matrixWorld);
       fov = mode === 'cockpit' ? 70 : 66;
@@ -367,7 +372,7 @@
     for (const o of s.cars) { G.poseCar(o.model, o.car, dt, night); if (!s.paused) emit(o.car, o.model, dt, G.wet > 0.5); o.model.g.visible = true; }
     camera(s.cam, p.car, p.model, dt);
     // In the cockpit, hide the outside of the player's car except the cabin bits.
-    p.model.body.children.forEach((ch) => { if (ch !== p.model.inside) ch.visible = !p.model.inCar || ch.material === p.model.headM || ch.isSprite; });
+    p.model.body.children.forEach((ch) => { if (ch !== p.model.inside) ch.visible = !p.model.inCar; });
     // Sun shadows follow the car; the headlights point where it points.
     const c = p.car, z = c.z || 0;
     const sd = G.sunDir || new X.Vector3(0.4, 1, 0.3);
