@@ -43,6 +43,7 @@ const GAMES = {
   words: { max: 100000 }, // Word Guesser: 10 to 60 points a word.
   higherlower: { max: 1000 }, // Higher or Lower: right guesses in a row.
   pool: { max: 100000 }, // 3D Pool: points for balls potted plus a win bonus, against the computer.
+  football: { max: 5000 }, // Football Duel cup: 10 a goal (+10 fire shot), 25 x the round for a win, 25 a clean sheet, 100 for the cup.
   pingpong: { max: 1000 }, // Ping Pong: 1 a point won, 10 a game won, 40 for winning the match (best of 3).
   gp: { max: 0 }, // Apex GP has no board of its own (max 0 refuses every score), only one per track below. This line lets its plays be counted.
   // Apex GP: the fastest lap on each track, in hundredths of a second (6812 = 1:08.12). Lower is better.
