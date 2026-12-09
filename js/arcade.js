@@ -801,6 +801,9 @@
     try { game = await load(gid); } catch (e) { game = null; setFull(false); alert('Sorry, that game could not load. Check your connection and try again.'); return; }
     if (id !== gid) return; // Another game was picked while this one was loading.
     showScreen(true);
+    // A history step for the open game, so the phone's back swipe (or Android's back button) closes the game
+    // and goes back to the games, instead of leaving the site.
+    if (!(history.state && history.state.arcadeGame)) { try { history.pushState({ arcadeGame: 1 }, ''); } catch (e) {} }
     screen.style.setProperty('--c', game.color);
     $('#gtitle').textContent = game.title + (daily ? ' · Daily' : ''); $('#slabel').textContent = game.label;
     $('#blabel').textContent = game.bestLabel || (game.lowerWins ? 'Fewest' : 'Best');
@@ -832,6 +835,7 @@
   // From the "Play next" row: the game screen stays open (and in full screen) and the new game starts.
   function switchGame(gid) { stopGame(); openGame(gid); }
   function closeGame() {
+    if (history.state && history.state.arcadeGame && !closingFromBack) { try { history.back(); } catch (e) {} } // Takes the game's history step away again.
     stopGame();
     setFull(false);
     showScreen(false);
@@ -849,7 +853,16 @@
     b.addEventListener('focus', warm, { once: true });
     b.addEventListener('touchstart', warm, { once: true, passive: true });
   });
-  $('#back').addEventListener('click', closeGame);
+  $('#back').addEventListener('click', () => closeGame());
+  let closingFromBack = false;
+  window.addEventListener('popstate', () => {
+    if (screen.hidden) return;
+    closingFromBack = true; try { closeGame(); } finally { closingFromBack = false; }
+  });
+  // While a game is open, a finger moving anywhere on the game screen never scrolls or drags the page
+  // (on iPhones a swipe that missed the game used to scroll the page or slide the whole screen away).
+  // At game over the screen can still scroll, to reach Play next and the top 10.
+  document.addEventListener('touchmove', (e) => { if (phase === 'play' && isFull() && !screen.hidden && e.cancelable) e.preventDefault(); }, { passive: false });
 
   /* ---------- Daily challenge box on the front page ---------- */
   const dailyBox = $('#daily');
