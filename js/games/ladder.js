@@ -379,5 +379,5 @@
   };
 
   Arcade.register('ladder', ladder);
-  if (/[?&]laddertest\b/.test(location.search)) window.ladderGame = ladder; // For tests and screenshots.
+  if (/[?&]laddertest\b/.test(location.search)) { window.ladderGame = ladder; window.ladderWay = bestWay; } // For tests and screenshots.
 })();

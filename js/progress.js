@@ -72,9 +72,15 @@
     ['ppgame', '🏓', 'Game point', 'Win a game against the computer in Ping Pong.', () => !!P.flags.ppgame],
     ['ppwin', '🥇', 'Table tennis champ', 'Beat the computer in a Ping Pong match.', () => !!P.flags.ppwin],
     ['pprally', '🔁', 'Long rally', 'Win a point after a rally of 12 shots or more in Ping Pong.', () => !!P.flags.pprally],
+    ['terr10', '🗺️', 'Land grabber', 'Hold 10% of the map in Territory.io.', () => !!P.flags.terr10],
+    ['terrko', '✂️', 'Trail cutter', 'Knock out 5 players in one game of Territory.io.', () => !!P.flags.terrko],
+    ['terrtop', '👑', 'Top of the map', 'Be #1 on the Territory.io leaderboard during a game.', () => !!P.flags.terrtop],
     ['gppodium', '🏁', 'Podium', 'Finish in the top 3 of an Apex GP race.', () => !!P.flags.gppodium],
     ['gpwin', '🏆', 'Race winner', 'Win an Apex GP race.', () => !!P.flags.gpwin],
     ['gpnostop', '🛞', 'One stop hero', 'Win an Apex GP race with just one pit stop.', () => !!P.flags.gpnostop],
+    ['rjfirst', '🎵', 'On the beat', 'Finish a level in Rhythm Jumper.', () => !!P.flags.rjfirst],
+    ['rjcombo', '⚡', 'Combo king', 'Get a 50 jump combo in Rhythm Jumper.', () => !!P.flags.rjcombo],
+    ['rjall', '🎧', 'Rhythm master', 'Finish all 15 levels of Rhythm Jumper.', () => !!P.flags.rjall],
     ['night', '🦉', 'Night owl', 'Finish a game between midnight and 5 am.', () => !!P.flags.night],
   ];
   // Checks every badge and returns the ones that were just earned.
