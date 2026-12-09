@@ -74,7 +74,7 @@
     S('DAL', 'Dallas', ['#1a5fb4', '#c4ced4', '#0b1f3a'], 'Owen Brandt', '32', 'PF', 2.06, 0.98, { skin: SKIN.pale, hair: 'fade', hc: '#6b4a2e', beard: 'none' }, { spd: 80, s3: 76, mid: 80, fin: 84, dnk: 82, hnd: 76, pas: 74, def: 88, blk: 80 }),
     S('DEN', 'Denver', ['#0e2240', '#fec524', '#8b2131'], 'Marko Petrin', '15', 'C', 2.11, 1.18, { skin: SKIN.pale, hair: 'buzz', hc: '#2b1d12', beard: 'stubble' }, { spd: 56, s3: 78, mid: 92, fin: 94, dnk: 55, hnd: 78, pas: 99, def: 68, blk: 62 }),
     S('DET', 'Detroit', ['#1d42ba', '#c8102e', '#f4f4f4'], 'Jordan Vale', '2', 'PG', 1.98, 1.06, { skin: SKIN.brown, hair: 'buzz', hc: '#120c08', beard: 'short' }, { spd: 78, s3: 80, mid: 84, fin: 86, dnk: 72, hnd: 90, pas: 91, def: 74, blk: 50 }),
-    S('GSW', 'Golden State', ['#1d428a', '#ffc72c', '#f4f4f4'], 'Kenny Lark', '30', 'PG', 1.88, 0.92, { skin: SKIN.light, hair: 'fade', hc: '#1d140d', beard: 'short' }, { spd: 84, s3: 99, mid: 92, fin: 82, dnk: 40, hnd: 95, pas: 86, def: 60, blk: 30 }),
+    S('SF', 'San Francisco', ['#1d428a', '#ffc72c', '#f4f4f4'], 'Kenny Lark', '30', 'PG', 1.88, 0.92, { skin: SKIN.light, hair: 'fade', hc: '#1d140d', beard: 'short' }, { spd: 84, s3: 99, mid: 92, fin: 82, dnk: 40, hnd: 95, pas: 86, def: 60, blk: 30 }),
     S('HOU', 'Houston', ['#c8102e', '#c4ced4', '#151515'], 'Silas Reed', '7', 'SF', 2.11, 0.88, { skin: SKIN.brown, hair: 'buzz', hc: '#120c08', beard: 'short' }, { spd: 74, s3: 88, mid: 98, fin: 84, dnk: 74, hnd: 84, pas: 70, def: 70, blk: 72 }),
     S('IND', 'Indiana', ['#002d62', '#fdbb30', '#f4f4f4'], 'Tobias Wren', '0', 'PG', 1.96, 0.9, { skin: SKIN.brown, hair: 'curly', hc: '#120c08', beard: 'none', band: '#f4f4f4' }, { spd: 82, s3: 88, mid: 78, fin: 74, dnk: 52, hnd: 84, pas: 97, def: 62, blk: 38 }),
     S('ING', 'Inglewood', ['#1d428a', '#c8102e', '#f4f4f4'], 'Jace Monroe', '10', 'PG', 1.85, 0.9, { skin: SKIN.brown, hair: 'fade', hc: '#120c08', beard: 'none' }, { spd: 86, s3: 86, mid: 82, fin: 76, dnk: 46, hnd: 92, pas: 84, def: 56, blk: 30 }),
@@ -84,15 +84,15 @@
     S('MIL', 'Milwaukee', ['#00471b', '#eee1c6', '#0077c0'], 'Cody Fairbanks', '14', 'SG', 1.96, 0.94, { skin: SKIN.pale, hair: 'fade', hc: '#2b1d12', beard: 'stubble' }, { spd: 74, s3: 90, mid: 88, fin: 72, dnk: 50, hnd: 80, pas: 72, def: 56, blk: 32 }),
     S('MIN', 'Minnesota', ['#0c2340', '#78be20', '#f4f4f4'], 'Tre Sanders', '5', 'SG', 1.93, 1.12, { skin: SKIN.dark, hair: 'twists', hc: '#120c08', beard: 'none' }, { spd: 90, s3: 84, mid: 80, fin: 90, dnk: 97, hnd: 86, pas: 70, def: 80, blk: 54 }),
     S('MIN', 'Minnesota', ['#0c2340', '#78be20', '#f4f4f4'], 'Nico Vance', '1', 'PG', 2.01, 0.88, { skin: SKIN.tan, hair: 'long', hc: '#d9b35c', beard: 'none', sleeve: 'L' }, { spd: 84, s3: 84, mid: 74, fin: 80, dnk: 70, hnd: 95, pas: 95, def: 60, blk: 40 }),
-    S('NOP', 'New Orleans', ['#0c2340', '#c8102e', '#85714d'], 'Andre Toussaint', '1', 'PF', 1.98, 1.24, { skin: SKIN.brown, hair: 'buzz', hc: '#120c08', beard: 'none' }, { spd: 80, s3: 44, mid: 60, fin: 97, dnk: 97, hnd: 72, pas: 72, def: 60, blk: 58 }),
-    S('NYK', 'New York', ['#006bb6', '#f58426', '#f4f4f4'], 'Danny Reyes', '11', 'PG', 1.88, 1.06, { skin: SKIN.tan, hair: 'fade', hc: '#120c08', beard: 'short' }, { spd: 78, s3: 86, mid: 93, fin: 88, dnk: 40, hnd: 93, pas: 84, def: 58, blk: 26 }),
+    S('NOLA', 'New Orleans', ['#0c2340', '#c8102e', '#85714d'], 'Andre Toussaint', '1', 'PF', 1.98, 1.24, { skin: SKIN.brown, hair: 'buzz', hc: '#120c08', beard: 'none' }, { spd: 80, s3: 44, mid: 60, fin: 97, dnk: 97, hnd: 72, pas: 72, def: 60, blk: 58 }),
+    S('NY', 'New York', ['#006bb6', '#f58426', '#f4f4f4'], 'Danny Reyes', '11', 'PG', 1.88, 1.06, { skin: SKIN.tan, hair: 'fade', hc: '#120c08', beard: 'short' }, { spd: 78, s3: 86, mid: 93, fin: 88, dnk: 40, hnd: 93, pas: 84, def: 58, blk: 26 }),
     S('OKC', 'Oklahoma City', ['#007ac1', '#ef3b24', '#002d62'], 'Isaiah Wolde', '2', 'PG', 1.98, 0.9, { skin: SKIN.light, hair: 'fade', hc: '#120c08', beard: 'mustache' }, { spd: 86, s3: 84, mid: 98, fin: 95, dnk: 66, hnd: 95, pas: 82, def: 86, blk: 52 }),
     S('ORL', 'Orlando', ['#0077c0', '#151515', '#c4ced4'], 'Benny Castell', '5', 'PF', 2.08, 1.12, { skin: SKIN.light, hair: 'curly', hc: '#1d140d', beard: 'stubble' }, { spd: 72, s3: 74, mid: 84, fin: 88, dnk: 82, hnd: 80, pas: 76, def: 68, blk: 60 }),
     S('PHI', 'Philadelphia', ['#006bb6', '#ed174c', '#f4f4f4'], 'Rashad Lyle', '23', 'PF', 2.06, 1.18, { skin: SKIN.brown, hair: 'buzz', hc: '#120c08', beard: 'full', band: '#f4f4f4' }, { spd: 76, s3: 80, mid: 84, fin: 95, dnk: 88, hnd: 86, pas: 95, def: 70, blk: 62 }),
     S('PHX', 'Phoenix', ['#1d1160', '#e56020', '#f4f4f4'], 'Victor Salas', '1', 'SG', 1.96, 0.94, { skin: SKIN.light, hair: 'fade', hc: '#120c08', beard: 'short' }, { spd: 76, s3: 86, mid: 96, fin: 80, dnk: 60, hnd: 86, pas: 76, def: 56, blk: 34 }),
     S('POR', 'Portland', ['#c8102e', '#151515', '#f4f4f4'], 'Jaylin Cross', '12', 'PG', 1.88, 0.86, { skin: SKIN.brown, hair: 'locs', hc: '#120c08', beard: 'none', band: '#151515' }, { spd: 97, s3: 66, mid: 78, fin: 93, dnk: 98, hnd: 92, pas: 82, def: 58, blk: 40 }),
     S('SAC', 'Sacramento', ['#5a2d81', '#63727a', '#f4f4f4'], 'Tomas Lukas', '10', 'PF', 2.06, 1.16, { skin: SKIN.pale, hair: 'buzz', hc: '#3a2817', beard: 'stubble' }, { spd: 58, s3: 60, mid: 80, fin: 90, dnk: 60, hnd: 70, pas: 89, def: 62, blk: 56 }),
-    S('SAS', 'San Antonio', ['#c4ced4', '#151515', '#f4f4f4'], 'Remy Delacroix', '1', 'C', 2.24, 0.84, { skin: SKIN.dark, hair: 'twists', hc: '#120c08', beard: 'none' }, { spd: 76, s3: 80, mid: 80, fin: 92, dnk: 94, hnd: 72, pas: 66, def: 92, blk: 99 }),
+    S('SA', 'San Antonio', ['#c4ced4', '#151515', '#f4f4f4'], 'Remy Delacroix', '1', 'C', 2.24, 0.84, { skin: SKIN.dark, hair: 'twists', hc: '#120c08', beard: 'none' }, { spd: 76, s3: 80, mid: 80, fin: 92, dnk: 94, hnd: 72, pas: 66, def: 92, blk: 99 }),
     S('TOR', 'Toronto', ['#ce1141', '#151515', '#a1a1a4'], 'Calvin Ashby', '2', 'SF', 2.01, 1.1, { skin: SKIN.brown, hair: 'cornrows', hc: '#120c08', beard: 'full' }, { spd: 72, s3: 82, mid: 93, fin: 84, dnk: 72, hnd: 80, pas: 68, def: 95, blk: 64 }),
     S('UTA', 'Utah', ['#4b2e83', '#f9a01b', '#f4f4f4'], 'Aleksi Virta', '23', 'PF', 2.13, 0.92, { skin: SKIN.pale, hair: 'swept', hc: '#d6b26a', beard: 'none' }, { spd: 66, s3: 88, mid: 84, fin: 82, dnk: 76, hnd: 62, pas: 58, def: 58, blk: 62 }),
     S('WAS', 'Washington', ['#002b5c', '#e31837', '#c4ced4'], 'Darius Holloway', '3', 'PF', 2.08, 1.04, { skin: SKIN.brown, hair: 'fade', hc: '#120c08', beard: 'stubble', unibrow: true }, { spd: 72, s3: 62, mid: 82, fin: 90, dnk: 86, hnd: 66, pas: 64, def: 88, blk: 94 }),
@@ -784,7 +784,7 @@
     passPress() {
       if (this.phase !== 'live' || !this.duo || this.solo) return;
       const p = this.you, h = this.holder();
-      if (this.hasBall(p) && p.mode === 'run' && p.y === 0) this.pass(p, this.mates(p)[0]);
+      if (this.hasBall(p) && p.mode === 'run' && p.y === 0) { const m = this.mates(p)[0]; this.pass(p, m, this.canOop(p, m)); } // LOB when the button says so.
       else if (h && h.team === 0) this.call = 2;
     },
     // CALL: with the ball, your teammate gets open (a cut or an open spot); without it, you ask for it.
