@@ -459,7 +459,7 @@
   /* ---------- The game ---------- */
   const game = {
     W, H, color: 'var(--amber)', title: 'Rooftop Hoops', label: 'Points', quietScore: true,
-    hint: 'Drag on the left to move. Hold <b>SHOOT</b> and let go at the top. <b>MOVE</b>: crossover, behind the back or hesi. <b>PASS</b> and <b>CALL</b> in 2 on 2. Keys: arrows, <kbd>Space</kbd>, <kbd>Shift</kbd>, <kbd>Q</kbd>, <kbd>C</kbd>, or hold the mouse to aim. <kbd>Esc</kbd> menu',
+    hint: 'Drag on the left to move. Hold <b>SHOOT</b> and let go at the top. <b>MOVE</b>: crossover, behind the back or hesi. <b>PASS</b> and <b>CALL</b> in 2 on 2. Keys: arrows, <kbd>Space</kbd>, <kbd>Shift</kbd>, <kbd>Q</kbd>, <kbd>C</kbd>, or hold the mouse to aim. <kbd>M</kbd> menu',
     // Time Attack has its own top 10.
     get boardId() { return MODES[this.modeIx || 0].id === 'time' ? 'hoopsta' : 'hoops'; },
     reset() {
@@ -575,10 +575,10 @@
       } else if (s === 'stats' || s === 'badges') { if (hit(UI.done)) this.goTo('home'); }
       else if (s === 'bracket') { if (hit(UI.next)) this.startMatch(); else if (hit(UI.quit)) this.quitTour(); }
     },
-    // Keys on the menus: arrows (or WASD) to move about, Space or Enter to pick, Esc to go back.
+    // Keys on the menus: arrows (or WASD) to move about, Space or Enter to pick, Backspace to go back.
     menuKey(c) {
       this.kbd = true;
-      const ok = c === 'Space' || c === 'Enter', back = c === 'Escape' || c === 'Backspace';
+      const ok = c === 'Space' || c === 'Enter', back = c === 'Backspace' || c === 'KeyM';
       const up = c === 'ArrowUp' || c === 'KeyW', down = c === 'ArrowDown' || c === 'KeyS', left = c === 'ArrowLeft' || c === 'KeyA', right = c === 'ArrowRight' || c === 'KeyD';
       const step = (n) => { if (up || left) this.focus = (this.focus + n - 1) % n; if (down || right) this.focus = (this.focus + 1) % n; if (up || down || left || right) this.tick(); };
       if (this.paused) { if (up || down) { this.focus = (this.focus + (up ? 2 : 1)) % 3; this.tick(); } if (ok) this.pauseAct(this.focus); if (back) this.pauseAct(0); return; }
@@ -665,7 +665,7 @@
       this.phase = 'intro'; this.wait = this.solo ? 1.6 : 2.4;
       const names = (t) => this.pl.filter((p) => p.team === t).map((p) => p.star.last).join(' & ');
       if (this.mode.id === 'time') this.say('TIME ATTACK', '60 SECONDS · 3 IN A ROW = DOUBLE', '#ffd56b', 1.6, true);
-      else if (this.mode.id === 'practice') this.say('PRACTICE', 'SHOOT AROUND · ESC OR II TO LEAVE', '#5ce1e6', 1.6, true);
+      else if (this.mode.id === 'practice') this.say('PRACTICE', 'SHOOT AROUND · II TO LEAVE', '#5ce1e6', 1.6, true);
       else if (this.tour) this.say(ROUNDS[this.tour.round], names(0) + ' vs ' + names(1), '#ffd56b', 2.4, true);
       else this.say(names(0) + ' vs ' + names(1), this.L.name + ' · FIRST TO 11', '#ffd56b', 2.4, false);
     },
@@ -737,7 +737,7 @@
       this.keys[e.code] = down;
       if (menuish(this)) { if (down && !e.repeat) this.menuKey(e.code); return; }
       if (e.repeat) return;
-      if (down && e.code === 'Escape') { this.setPause(true); return; }
+      if (down && e.code === 'KeyM') { this.setPause(true); return; } // M: the game menu (Esc leaves the game on this site).
       this.keyButtons(e, down);
     },
     keyButtons(e, down) {
@@ -2037,7 +2037,7 @@
       label('CAMERA', 300);
       ['CLOSE', 'WIDE'].forEach((t, i) => { const b = UI.cam[i], on = this.wide === (i === 1); uiBtn(b, t, { on, size: 9, hov: this.hov(b), focus: f === 2 && on }); });
       box(24, 384, W - 48, 166, 14, 'rgba(14, 16, 30, 0.72)');
-      const rows = [['MOVE', 'ARROWS OR WASD'], ['SHOOT / JUMP', 'SPACE, OR HOLD THE MOUSE'], ['AIM', 'POINT THE MOUSE AT THE RIM'], ['MOVE / STEAL', 'SHIFT'], ['PASS · CALL', 'Q · C'], ['MENU · PAUSE', 'ESC · P']];
+      const rows = [['MOVE', 'ARROWS OR WASD'], ['SHOOT / JUMP', 'SPACE, OR HOLD THE MOUSE'], ['AIM', 'POINT THE MOUSE AT THE RIM'], ['MOVE / STEAL', 'SHIFT'], ['PASS · CALL', 'Q · C'], ['MENU · PAUSE', 'M · P']];
       ctx.font = font(7); ctx.fillStyle = '#ffd56b'; ctx.textAlign = 'center'; ctx.fillText('KEYS', W / 2, 400);
       rows.forEach(([a, b], i) => {
         ctx.font = font(6); ctx.textAlign = 'left'; ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.fillText(a, 40, 424 + i * 20);
