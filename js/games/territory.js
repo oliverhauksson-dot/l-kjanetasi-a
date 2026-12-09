@@ -280,7 +280,11 @@
     v.cells = 0;
     alive = P.filter((q) => q && q.alive);
     if (k && k !== v) k.kills++;
-    const text = how === 'self' ? v.name + ' hit their own trail' : how === 'land' ? (k ? k.name + ' took all of ' + v.name + '\'s land' : v.name + ' lost all their land') : k.name + ' cut ' + v.name;
+    world.stats[how] = (world.stats[how] || 0) + 1;
+    const who = (p) => (p === human ? 'You' : p.name), whom = (p) => (p === human ? 'you' : p.name);
+    const text = how === 'self' ? (v === human ? 'You ran into your own trail' : v.name + ' ran into their own trail')
+      : how === 'land' ? (k && k !== v ? who(k) + ' took the last of ' + (v === human ? 'your' : v.name + '\'s') + ' land' : who(v) + ' lost all ' + (v === human ? 'your' : 'their') + ' land')
+        : who(k) + ' cut ' + whom(v);
     feed.push({ text, color: (k && k !== v ? k : v).look.c, t: now });
     if (feed.length > 4) feed.shift();
     if (v.bot) world.respawns.push(now + 2.5 + Math.random() * 3);
@@ -534,7 +538,7 @@
 
   /* ---------- The world: a run, or the bots playing behind the start screen ---------- */
   const world = {
-    M: MODES.normal, lvl: 1, t: 0, respawns: [], waiting: false,
+    M: MODES.normal, lvl: 1, t: 0, respawns: [], waiting: false, stats: {},
     clear() {
       owner.fill(0); trail.fill(0); capT.fill(-9); lostT.fill(-9); lostO.fill(0);
       P.length = 0; alive = []; human = null; now = 0;
@@ -551,7 +555,7 @@
       const bots = alive.filter((p) => p.bot).length;
       if (this.respawns.length && this.respawns[0] <= now) { this.respawns.shift(); if (bots < this.target()) spawnBot(); }
       else if (!this.respawns.length && bots < this.target()) this.respawns.push(now + 1.5);
-      if (human) for (let k = 0; k < 3 && pickups.length < 14; k++) placeCoin();
+      if (human) for (let k = 0; k < 3 && pickups.length < 24; k++) placeCoin();
     },
     gainLand() {}, humanOut() {}, humanKO() {}, addCoins() {},
   };
@@ -808,7 +812,7 @@
   const game = {
     W, H, color: 'var(--cyan)', title: 'Territory.io', label: 'Points', quietScore: true,
     hint: TOUCH
-      ? 'Drag anywhere to steer. Leave your land to draw a trail, come back to capture what it closes in. Don\'t let anyone touch your trail!'
+      ? 'Drag to steer. Loop back to your land to capture. Keep your trail safe!'
       : '<kbd>←</kbd><kbd>↑</kbd><kbd>→</kbd><kbd>↓</kbd> or <kbd>WASD</kbd> to steer (or drag). Leave your land, loop back to capture it. <kbd>P</kbd> pause, <kbd>R</kbd> restart, <kbd>M</kbd> menu',
     loaded: false, again: false,
 
@@ -930,9 +934,9 @@
       this.phase = 'over';
       save.bestPct = Math.max(save.bestPct, r.peak); writeSave();
       const rank = won ? 1 : r.final;
-      const line = (won ? 'You held ' + fmtPct(r.peak) + ' of the map!' : this.deathWhy + '.') + ' Final rank #' + rank + ' of ' + all
-        + '. Land captured: ' + r.captured + ' squares (best ' + fmtPct(r.peak) + ' of the map), ' + r.kos + ' KO' + (r.kos === 1 ? '' : 's')
-        + '. +' + r.coins + ' coins.';
+      const line = (won ? 'You held ' + fmtPct(r.peak) + ' of the map!' : this.deathWhy + '.') + ' Final rank: #' + rank + ' of ' + all
+        + '. Most land: ' + fmtPct(r.peak) + ' of the map. Captured ' + r.captured + ' squares, ' + r.kos + ' KO' + (r.kos === 1 ? '' : 's')
+        + ', +' + r.coins + ' coins.';
       this.again = true;
       over(r.points, line, won ? 'Map conquered!' : undefined);
     },
@@ -1108,7 +1112,7 @@
       ctx.fillStyle = BG; ctx.fillRect(0, 0, W, H);
       // A few squares drawing a loop, as a logo.
       const cx = W / 2, cy = H / 2 - 40;
-      const k = clamp(Math.max(this.loadT / 0.9, (this.loadStep || 0) / 4), 0, 1);
+      const k = clamp(Math.min(this.loadT / 0.9, (this.loadStep || 0) / 4), 0, 1);
       ctx.save(); ctx.translate(cx, cy);
       ctx.fillStyle = rgba('#2ee6c8', 0.25); rr(-46, -46, 92, 92, 16); ctx.fill();
       ctx.strokeStyle = '#2ee6c8'; ctx.lineWidth = 4; ctx.setLineDash([12, 8]); ctx.lineDashOffset = -t * 40; rr(-46, -46, 92, 92, 16); ctx.stroke(); ctx.setLineDash([]);
@@ -1318,7 +1322,7 @@
   };
 
   if (typeof location !== 'undefined' && /[?&]terrtest\b/.test(location.search)) {
-    window.TERR = { game, world, P: () => P, owner, trail, N, human: () => human, alive: () => alive, now: () => now, capture, knockOut, save, SKINS, MODES };
+    window.TERR = { game, world, think, okDir, safeDir, P: () => P, owner, trail, N, human: () => human, alive: () => alive, now: () => now, capture, knockOut, save, SKINS, MODES };
   }
   Arcade.register('territory', game);
 })();
