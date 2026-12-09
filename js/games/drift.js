@@ -23,7 +23,8 @@
   const fmtN = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   const fmtT = (s) => { if (!isFinite(s)) return '--:--.--'; const m = Math.floor(s / 60), r = s - m * 60; return m + ':' + (r < 10 ? '0' : '') + r.toFixed(2); };
   const RED = '#ff2a4a', BLUE = '#4fb8ff', WHITE = '#f4f6fa', MUTED = '#8d93a3', DARK = '#0b0c10', GOLD = '#ffd23a';
-  const F = (px, w = 600) => w + ' ' + px + 'px "IBM Plex Mono", monospace';
+  // Small text is drawn a little bigger on phones and tablets, where the game screen is small.
+  const F = (px, w = 600) => w + ' ' + (TOUCH && px < 20 ? Math.round(px * 1.2) : px) + 'px "IBM Plex Mono", monospace';
   const FB = (px) => 'italic 800 ' + px + 'px system-ui, "Segoe UI", sans-serif';
   let UD = null, THREE = null;
 
@@ -181,7 +182,7 @@
       this.car.z = map.heightAt(st.x, st.y);
       this.sc = UD.newScore();
       this.runT = 0; this.left = 0; this.cd = 3.2; this.toasts = []; this.done = false; this.result = null; this.moneyRun = 0; this.coneHits = 0; this.trafficHits = 0;
-      this.zonesHit = 0; this.donut = 0; this.donutA = null; this.angleT = 0; this.zoneScore = 0; this.topKmh = 0; this.idx = 0;
+      this.zonesHit = 0; this.donut = 0; this.donutA = null; this.angleT = 0; this.zoneScore = 0; this.topKmh = 0; this.prog = 0; this.botDoneT = 0; this.idx = UD.locate(map.route.sp, st.x, st.y).i;
       this.tokens = (SAVE.secrets[map.id] || [0, 0, 0]).slice();
       G.secrets.forEach((g, i) => { g.visible = !this.tokens[i]; });
       if (G.cones) { G.cones.list.forEach((c) => Object.assign(c, { x: c.x0, y: c.y0, z: 0, vx: 0, vy: 0, vz: 0, rx: 0, rz: 0, hit: false })); G.cones.dirty = true; }
@@ -197,7 +198,7 @@
       if (this.mode === 'tandem' || this.mode === 'touge') {
         const rid = this.mode === 'touge' ? ['supremo', 'raiden', 'oni'][Math.min(2, SAVE.wins.touge)] : 'oni';
         const rset = Object.assign(UD.defaultSetup(UD.carById(rid)), { paint: this.mode === 'touge' ? '#f1f1ee' : '#16171c', rim: 3, rimColor: 2, height: 0 });
-        const bot = UD.newBot(map, { s: 14, speedK: this.mode === 'touge' ? 0.9 + 0.04 * Math.min(4, SAVE.wins.touge) : 0.92, driftK: 1, spec: UD.specOf(UD.carById(rid), rset) });
+        const bot = UD.newBot(map, { s: this.idx * map.route.sp.step + (this.mode === 'touge' ? 20 : 14), speedK: this.mode === 'touge' ? 0.9 + 0.04 * Math.min(4, SAVE.wins.touge) : 0.92, driftK: 1, spec: UD.specOf(UD.carById(rid), rset) });
         bot.model = this.carModel(rid, rset); bot.eng = UD.carById(rid).eng; G.scene.add(bot.model.g);
         this.bot = bot; this.others.push({ car: bot, model: bot.model }); map.movers.push(bot);
       }
@@ -235,11 +236,11 @@
       if (!n) return;
       if (k === 'ArrowDown' || k === 'ArrowRight' || k === 'KeyS' || k === 'KeyD' || k === 'Tab') { this.focus = (this.focus + 1) % n; UD && UD.sound.ui(660, 0.03); }
       else if (k === 'ArrowUp' || k === 'ArrowLeft' || k === 'KeyW' || k === 'KeyA') { this.focus = (this.focus - 1 + n) % n; UD && UD.sound.ui(660, 0.03); }
-      else if (k === 'Enter' || k === 'Space') { const b = this.btns[this.focus]; if (b) this.press(b); }
-      else if (k === 'Backspace') { const b = this.btns.find((x) => x.back); if (b) this.press(b); }
+      else if (k === 'Enter' || k === 'Space') { const b = this.btns[this.focus]; if (b) this.pressBtn(b); }
+      else if (k === 'Backspace') { const b = this.btns.find((x) => x.back); if (b) this.pressBtn(b); }
       if (e.preventDefault && (k === 'Tab' || k === 'Backspace')) e.preventDefault();
     },
-    press(b) { if (b.off) { UD.sound.ui(200, 0.08); if (b.why) this.toast(b.why, RED); return; } UD.sound.ui(990, 0.04); b.act(); },
+    pressBtn(b) { if (b.off) { UD.sound.ui(200, 0.08); if (b.why) this.toast(b.why, RED); return; } UD.sound.ui(990, 0.04); b.act(); },
     touch(kind, id, p) {
       if (kind === 'down') {
         A.sfx.unlock();
@@ -267,7 +268,7 @@
       this.fingers.delete(id);
       if (this.screen !== 'drive' && !f.moved) {
         const b = this.btns.find((x) => f.p.x >= x.x && f.p.x <= x.x + x.w && f.p.y >= x.y && f.p.y <= x.y + x.h);
-        if (b) { this.focus = this.btns.indexOf(b); this.press(b); }
+        if (b) { this.focus = this.btns.indexOf(b); this.pressBtn(b); }
       }
     },
     wheel(dy) { if (this.view && (this.screen === 'garage' || this.screen === 'custom' || this.screen === 'title')) this.view.zoom = clamp(this.view.zoom - dy * 0.001, 0, 1); else this.scroll = Math.max(0, (this.scroll || 0) + dy * 0.5); },
@@ -352,7 +353,7 @@
         let slow = 1;
         if (this.mode === 'tandem') slow = gap > 16 ? clamp(1 - (gap - 16) / 40, 0.45, 1) : gap < 5 ? 1.06 : 1;
         else slow = gap < -6 ? 1.05 : gap > 70 ? 0.85 : 1;
-        if (b.bumped) { b.v *= 0.75; b.bumped = 0; }
+        b.bumpT = (b.bumpT || 0) - dt; if (b.bumped && b.bumpT <= 0) { b.v *= 0.85; b.bumpT = 0.8; } b.bumped = 0;
         UD.stepBot(b, dt, slow);
         b.rpm = 3000 + b.v * 120; b.thr = 0.8;
         if (this.mode === 'tandem' && b.drifting && gap > -3) tandem = Math.hypot(b.x - c.x, b.y - c.y);
@@ -504,7 +505,7 @@
         r.lines.push('RUN TIME ' + fmtT(this.runT));
         if (r.win) { SAVE.wins.touge++; this.ach('touge'); const k = 'touge'; if (!SAVE.best[k] || this.runT < SAVE.best[k]) { SAVE.best[k] = this.runT; r.record = true; } }
       } else if (this.mode === 'comp') {
-        const lvl = SAVE.wins.comp, scores = RIVALS.map((n, i) => ({ name: n, score: Math.round((64000 - i * 7200) * (1 + lvl * 0.12) / 100) * 100 }));
+        const lvl = SAVE.wins.comp, scores = RIVALS.map((n, i) => ({ name: n, score: Math.round((150000 - i * 16000) * (1 + Math.min(5, lvl) * 0.12) * (0.94 + Math.random() * 0.12) / 100) * 100 }));
         scores.push({ name: 'YOU', score: sc.total, you: true }); scores.sort((a, b) => b.score - a.score);
         r.table = scores; r.place = scores.findIndex((s) => s.you) + 1; r.win = r.place === 1;
         r.reward = [0, 12000, 7000, 4500, 3000, 2000, 1500, 1000, 800][r.place];
@@ -586,10 +587,10 @@
       txt(fmtN(SAVE.money) + ' CR', W - 24, 36, F(20), WHITE, 'right'); txt('REP ' + fmtN(SAVE.rep), W - 24, 58, F(14), MUTED, 'right');
     },
     m_title() {
-      logo(40, 92, 1, 'left');
+      logo(40, 74, 0.82, 'left');
       const items = [['PLAY', () => this.go('modes')], ['GARAGE', () => { this.gsel = UD.CARS.findIndex((c) => c.id === SAVE.car); this.go('garage'); }], ['CUSTOMIZE', () => { this.tab = 0; this.go('custom'); }],
         ['MAPS', () => { this.pickMode = 'free'; this.fromTitle = true; this.go('maps'); }], ['CHALLENGES', () => this.go('chal')], ['SETTINGS', () => { this.setFrom = 'title'; this.go('settings'); }], ['RECORDS', () => this.go('records')]];
-      items.forEach(([l, act], i) => this.button(40, 160 + i * 50, 300, 42, l, act, { big: true }));
+      items.forEach(([l, act], i) => this.button(40, 150 + i * 50, 300, 42, l, act, { big: true }));
       const car = UD.carById(SAVE.car);
       txt(car.name, W - 40, H - 58, FB(34), WHITE, 'right'); txt(car.about, W - 40, H - 30, F(14), MUTED, 'right');
     },
@@ -840,10 +841,12 @@
     },
     drawToasts() {
       let y = this.screen === 'drive' ? 150 : 110, yb = 210;
+      if (this.screen === 'results') { y = 512; yb = -1; }
       for (const t of this.toasts) {
+        if (yb < 0 && y > H - 4) break;
         const a = clamp(t.life / 0.3, 0, 1) * clamp((t.max - t.life) / 0.12, 0, 1);
         ctx.globalAlpha = a;
-        if (t.big) { txt(t.text, W / 2, yb, FB(30), t.col); yb += 40; } else { txt(t.text, W / 2, y, F(17), t.col); y += 26; }
+        if (t.big && yb >= 0) { txt(t.text, W / 2, yb, FB(30), t.col); yb += 40; } else { txt(t.text, W / 2, y, F(17), t.col); y += 26; }
         ctx.globalAlpha = 1;
       }
     },
