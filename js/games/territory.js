@@ -30,7 +30,11 @@
   const TOUCH = typeof matchMedia === 'function' && (matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window);
   // A wide screen (a computer, a phone held sideways) gets a wide game; a phone held upright a tall one.
   const WIDE = typeof innerWidth === 'number' && innerWidth > innerHeight * 1.1;
-  const W = WIDE ? 800 : 400, H = WIDE ? 500 : 640;
+  // A phone held sideways is short, so it gets a smaller wide game (everything in it looks bigger).
+  const COMPACT = WIDE && innerHeight < 560;
+  const W = WIDE ? (COMPACT ? 640 : 800) : 400, H = WIDE ? (COMPACT ? 400 : 500) : 640;
+  // The start screen is laid out for 800 x 500 (wide) or 400 x 640 (tall) and scaled to fit.
+  const MK = WIDE ? H / 500 : 1, MW = W / MK, MH = H / MK;
   const N = 120, NN = N * N, CS = 16;
   const SPEED = 7.2; // Cells a second.
   const MAXP = 16; // Player ids are 1 to MAXP (0 is nobody).
@@ -624,18 +628,17 @@
     ctx.lineTo(x + s * 0.5, y - s * 0.4); ctx.lineTo(x + s, y - s * 0.9); ctx.lineTo(x + s, y); ctx.closePath(); ctx.fill(); ctx.stroke();
   }
 
-  let vignette = null;
   // The map, the land, the trails, the players: everything that lives in the world, seen through the camera.
   function drawWorld(t, ranking) {
-    ctx.fillStyle = BG; ctx.fillRect(0, 0, W, H);
     const z = cam.z;
     ctx.save();
     ctx.translate(W / 2, H / 2); ctx.scale(z, z); ctx.translate(-cam.x, -cam.y);
     const vx0 = cam.x - W / 2 / z, vx1 = cam.x + W / 2 / z, vy0 = cam.y - H / 2 / z, vy1 = cam.y + H / 2 / z;
     const cx0 = Math.max(0, Math.floor(vx0 / CS)), cx1 = Math.min(N - 1, Math.floor(vx1 / CS));
     const cy0 = Math.max(0, Math.floor(vy0 / CS)), cy1 = Math.min(N - 1, Math.floor(vy1 / CS));
-    // The field and its edge.
-    ctx.fillStyle = FIELD; ctx.fillRect(0, 0, N * CS, N * CS);
+    // The field, and the dark outside where the screen goes past the edge of the map.
+    if (vx0 < 0 || vy0 < 0 || vx1 > N * CS || vy1 > N * CS) { ctx.fillStyle = BG; ctx.fillRect(vx0, vy0, vx1 - vx0, vy1 - vy0); }
+    ctx.fillStyle = FIELD; ctx.fillRect(Math.max(0, vx0), Math.max(0, vy0), Math.min(N * CS, vx1) - Math.max(0, vx0), Math.min(N * CS, vy1) - Math.max(0, vy0));
     // Land: one shape per player, made of runs of cells.
     const fills = [], edges = [];
     for (let y = cy0; y <= cy1; y++) {
@@ -680,15 +683,14 @@
       }
     }
     ctx.globalAlpha = 1;
-    // The grid.
-    ctx.beginPath();
-    for (let x = cx0; x <= cx1 + 1; x++) { ctx.moveTo(x * CS, cy0 * CS); ctx.lineTo(x * CS, (cy1 + 1) * CS); }
-    for (let y = cy0; y <= cy1 + 1; y++) { ctx.moveTo(cx0 * CS, y * CS); ctx.lineTo((cx1 + 1) * CS, y * CS); }
-    ctx.strokeStyle = 'rgba(150,170,255,0.06)'; ctx.lineWidth = 1; ctx.stroke();
-    ctx.beginPath();
-    for (let x = Math.ceil(cx0 / 10) * 10; x <= cx1 + 1; x += 10) { ctx.moveTo(x * CS, cy0 * CS); ctx.lineTo(x * CS, (cy1 + 1) * CS); }
-    for (let y = Math.ceil(cy0 / 10) * 10; y <= cy1 + 1; y += 10) { ctx.moveTo(cx0 * CS, y * CS); ctx.lineTo((cx1 + 1) * CS, y * CS); }
-    ctx.strokeStyle = 'rgba(150,170,255,0.06)'; ctx.stroke();
+    // The grid: thin filled strips (much cheaper to draw than stroked lines), a little brighter every 10 cells.
+    const gy0 = cy0 * CS, gh = (cy1 + 1 - cy0) * CS, gx0 = cx0 * CS, gw = (cx1 + 1 - cx0) * CS, lw = 1 / z;
+    ctx.fillStyle = 'rgba(150,170,255,0.06)';
+    for (let x = cx0; x <= cx1 + 1; x++) ctx.fillRect(x * CS - lw / 2, gy0, lw, gh);
+    for (let y = cy0; y <= cy1 + 1; y++) ctx.fillRect(gx0, y * CS - lw / 2, gw, lw);
+    ctx.fillStyle = 'rgba(150,170,255,0.07)';
+    for (let x = Math.ceil(cx0 / 10) * 10; x <= cx1 + 1; x += 10) ctx.fillRect(x * CS - lw / 2, gy0, lw, gh);
+    for (let y = Math.ceil(cy0 / 10) * 10; y <= cy1 + 1; y += 10) ctx.fillRect(gx0, y * CS - lw / 2, gw, lw);
     // Glowing edges of the land.
     edges.forEach((path, o) => {
       const L = P[o] ? P[o].look : null; if (!L || !path) return;
@@ -761,8 +763,6 @@
     });
     ctx.globalAlpha = 1;
     ctx.restore();
-    if (!vignette) { vignette = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.75); vignette.addColorStop(0, 'rgba(0,0,0,0)'); vignette.addColorStop(1, 'rgba(0,0,0,0.45)'); }
-    ctx.fillStyle = vignette; ctx.fillRect(0, 0, W, H);
   }
   function updateFx(dt) {
     parts.forEach((q) => { q.t += dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= 1 - 2.5 * dt; q.vy *= 1 - 2.5 * dt; });
@@ -839,8 +839,8 @@
       setScore(0);
     },
     menuLayout() {
-      const cx = W / 2, sy = H / 640;
-      const y = (v) => Math.round(v * (WIDE ? H / 560 : sy));
+      const cx = MW / 2;
+      const y = (v) => Math.round(v * (WIDE ? MH / 560 : MH / 640));
       return {
         title: y(WIDE ? 70 : 92), sub: y(WIDE ? 104 : 128), skin: y(WIDE ? 205 : 262),
         left: { x: cx - 128, y: y(WIDE ? 205 : 262) - 24, w: 48, h: 48 }, right: { x: cx + 80, y: y(WIDE ? 205 : 262) - 24, w: 48, h: 48 },
@@ -1016,7 +1016,7 @@
       }
     },
     tap() {
-      const p = this.down || this.last;
+      let p = this.down || this.last;
       if (!p) return;
       if (this.confirm) {
         const c = this.confirmBoxes();
@@ -1025,6 +1025,7 @@
       }
       if (this.phase === 'menu') {
         const L = this.menuLayout();
+        p = { x: p.x / MK, y: p.y / MK }; // Into the start screen's own units.
         if (inside(p, L.left)) this.browse(-1);
         else if (inside(p, L.right)) this.browse(1);
         else if (inside(p, L.play)) this.play();
@@ -1126,8 +1127,9 @@
       label('Loading the map... ' + Math.round(k * 100) + '%', cx, by + 30, 13, '#a3abd6', 'center', 600, null);
     },
     drawMenu(t) {
-      const L = this.menuLayout(), cx = W / 2;
+      const L = this.menuLayout(), cx = MW / 2;
       ctx.fillStyle = 'rgba(6,8,18,0.62)'; ctx.fillRect(0, 0, W, H);
+      ctx.save(); ctx.scale(MK, MK);
       // Title.
       ctx.save();
       const g = ctx.createLinearGradient(cx - 150, 0, cx + 150, 0); g.addColorStop(0, '#2ee6c8'); g.addColorStop(0.5, '#7c6bff'); g.addColorStop(1, '#ff5d73');
@@ -1141,7 +1143,7 @@
       // Coins.
       const coinTxt = String(save.coins);
       ctx.fillStyle = 'rgba(12,16,34,0.8)'; ctx.font = F(15, 800); const cw = ctx.measureText(coinTxt).width + 46;
-      rr(W - 12 - cw, 12, cw, 32, 16); ctx.fill(); coinIcon(W - 12 - cw + 18, 28, 9); label(coinTxt, W - 12 - cw + 34, 29, 15, '#ffe9a0', 'left', 800, null);
+      rr(MW - 12 - cw, 12, cw, 32, 16); ctx.fill(); coinIcon(MW - 12 - cw + 18, 28, 9); label(coinTxt, MW - 12 - cw + 34, 29, 15, '#ffe9a0', 'left', 800, null);
       // Skin picker.
       const s = this.menuSkin(), have = this.owned(s), look = lookOf(s);
       const bob = Math.sin(t * 2.4) * 5;
@@ -1197,7 +1199,9 @@
         ctx.fillStyle = 'rgba(12,16,34,0.8)'; rr(12, 12, bw, 32, 16); ctx.fill();
         label(bt, 24, 29, 12, '#c9b2ff', 'left', 800, null);
       }
+      ctx.restore();
     },
+
     drawHud(t, list) {
       const r = this.run;
       if (!r) return;
@@ -1205,10 +1209,10 @@
       if (human && human.alive && human.trail.length) {
         const m = (() => { let m = 1e9; for (const e of alive) { if (e === human) continue; for (const i of human.trail) { const d = manh(i, e.x, e.y); if (d < m) m = d; } const d = Math.abs(e.x - human.x) + Math.abs(e.y - human.y); if (d < m) m = d; } return m; })();
         if (m < 7) {
-          const a = (1 - m / 7) * (0.35 + 0.2 * Math.sin(t * 14));
-          const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.3, W / 2, H / 2, Math.max(W, H) * 0.7);
-          g.addColorStop(0, 'rgba(255,40,70,0)'); g.addColorStop(1, 'rgba(255,40,70,' + a.toFixed(3) + ')');
-          ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+          // A red glow around the edge of the screen (two wide outlines: cheap to draw).
+          const a = (1 - m / 7) * (0.5 + 0.25 * Math.sin(t * 14));
+          ctx.strokeStyle = 'rgba(255,40,70,' + (a * 0.35).toFixed(3) + ')'; ctx.lineWidth = 40; ctx.strokeRect(0, 0, W, H);
+          ctx.strokeStyle = 'rgba(255,40,70,' + (a * 0.6).toFixed(3) + ')'; ctx.lineWidth = 14; ctx.strokeRect(0, 0, W, H);
         }
       }
       // Arrows at the edge of the screen to bots close by but out of sight.
