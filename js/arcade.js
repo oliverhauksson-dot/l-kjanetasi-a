@@ -528,9 +528,10 @@
   const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
   const readJSON = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v === null || v === undefined ? d : v; } catch (e) { return d; } };
   const writeJSON = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
-  // Every best score a device can have: each game card, each Apex GP track and the Cube Rush levels.
+  // Every best score a device can have: each game card, each Apex GP track, the Cube Rush levels and the Rhythm Jumper levels.
   function scoreKeys() {
     const keys = new Set(['cube-1', 'cube-2', 'cube-3']);
+    for (let i = 1; i <= 15; i++) keys.add('rhythm-' + i);
     $c('.menu [data-best]').forEach((el) => keys.add(el.dataset.best));
     $c('.menu [data-boards]').forEach((el) => el.dataset.boards.split(',').forEach((b) => keys.add(b.split(':')[0])));
     return [...keys];

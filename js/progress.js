@@ -63,6 +63,9 @@
     ['gppodium', '🏁', 'Podium', 'Finish in the top 3 of an Apex GP race.', () => !!P.flags.gppodium],
     ['gpwin', '🏆', 'Race winner', 'Win an Apex GP race.', () => !!P.flags.gpwin],
     ['gpnostop', '🛞', 'One stop hero', 'Win an Apex GP race with just one pit stop.', () => !!P.flags.gpnostop],
+    ['rjfirst', '🎵', 'On the beat', 'Finish a level in Rhythm Jumper.', () => !!P.flags.rjfirst],
+    ['rjcombo', '⚡', 'Combo king', 'Get a 50 jump combo in Rhythm Jumper.', () => !!P.flags.rjcombo],
+    ['rjall', '🎧', 'Rhythm master', 'Finish all 15 levels of Rhythm Jumper.', () => !!P.flags.rjall],
     ['night', '🦉', 'Night owl', 'Finish a game between midnight and 5 am.', () => !!P.flags.night],
   ];
   // Checks every badge and returns the ones that were just earned.
