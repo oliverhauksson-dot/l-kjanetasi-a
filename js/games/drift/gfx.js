@@ -51,7 +51,7 @@
 
   /* ---------- Setting up ---------- */
   G.init = (three, W, H) => {
-    X = three;
+    X = three; G.X = three;
     try {
       const R = new X.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance', preserveDrawingBuffer: false });
       R.setPixelRatio(1); R.outputColorSpace = X.SRGBColorSpace;
