@@ -1,6 +1,6 @@
 /* Rooftop Hoops. Loaded on demand by js/arcade.js the first time the game is opened.
    Streetball on a half court on a city rooftop, drawn in 3D with three.js (js/vendor, only downloaded for the 3D games).
-   1 on 1, or 2 on 2 with a computer teammate. First to 11: baskets inside the arc are worth 1, from outside the arc 2.
+   1 on 1, or 2 on 2 with a computer teammate. First to 21: baskets inside the arc are worth 2, from outside the arc 3.
    The ball changes hands after every basket (check ball at the top).
 
    The stars: every city has its own made-up star (see STARS). Each one is built to look and play a bit like the best-known
@@ -52,8 +52,8 @@
   const KEY_W = 2.45, FT_Z = BASE_Z + 5.8;
   const GRAV = 9.81;
   const SUB = 1 / 240;
-  const isTwo = (x, z) => (z < CORNER_Z ? Math.abs(x) > CORNER_X : Math.hypot(x, z) > ARC);
-  const TO_WIN = 11;
+  const isThree = (x, z) => (z < CORNER_Z ? Math.abs(x) > CORNER_X : Math.hypot(x, z) > ARC);
+  const TO_WIN = 21;
   const SPOTS = [[-5.4, 4.2], [5.4, 4.2], [0, 7.6], [-6.4, 0.6], [6.4, 0.6], [-3.4, 6.6], [3.4, 6.6]]; // Where a teammate waits for a pass.
 
   /* ---------- The stars ---------- */
@@ -148,12 +148,12 @@
   const LIGHTS = [['sunset', 'SUNSET'], ['golden', 'GOLDEN'], ['night', 'NIGHT'], ['neon', 'NEON']];
   // The four ways to play. solo: just you and the ball.
   const MODES = [
-    { id: 'quick', name: 'QUICK MATCH', short: 'FIRST TO 11', info: 'ONE GAME: FIRST TO 11, OR AHEAD AT 2:30', solo: false },
+    { id: 'quick', name: 'QUICK MATCH', short: 'FIRST TO 21', info: 'ONE GAME: FIRST TO 21, OR AHEAD AT 2:30', solo: false },
     { id: 'tour', name: 'TOURNAMENT', short: '3 WINS = CHAMPION', info: 'BEAT 3 SIDES IN A ROW, EACH ONE BETTER', solo: false },
     { id: 'time', name: 'TIME ATTACK', short: '60 SECONDS', info: 'TAKE IT BACK, SCORE. 3 IN A ROW = x2', solo: true },
     { id: 'practice', name: 'PRACTICE', short: 'NO DEFENCE', info: 'SHOOT AROUND ON YOUR OWN, NO CLOCK', solo: true },
   ];
-  const GAME_TIME = 150; // A game ends at 11, or when this many seconds of play have run out (the side ahead wins).
+  const GAME_TIME = 150; // A game ends at 21, or when this many seconds of play have run out (the side ahead wins).
   const TA_TIME = 60;
   const ROUNDS = ['QUARTERFINAL', 'SEMIFINAL', 'FINAL'];
   // The locker: balls, courts and outfits to buy with coins.
@@ -667,7 +667,7 @@
       if (this.mode.id === 'time') this.say('TIME ATTACK', '60 SECONDS · 3 IN A ROW = DOUBLE', '#ffd56b', 1.6, true);
       else if (this.mode.id === 'practice') this.say('PRACTICE', 'SHOOT AROUND · II TO LEAVE', '#5ce1e6', 1.6, true);
       else if (this.tour) this.say(ROUNDS[this.tour.round], names(0) + ' vs ' + names(1), '#ffd56b', 2.4, true);
-      else this.say(names(0) + ' vs ' + names(1), this.L.name + ' · FIRST TO 11', '#ffd56b', 2.4, false);
+      else this.say(names(0) + ' vs ' + names(1), this.L.name + ' · FIRST TO 21', '#ffd56b', 2.4, false);
     },
     // The players: you (and your teammate) against stars from other cities. On the menus: four random stars.
     cast() {
@@ -803,7 +803,7 @@
       if (pl.mode !== 'run' || pl.y > 0 || pl.stun > 0) return;
       if (this.nearRim(pl)) { this.startLayup(pl); return; }
       const d = Math.hypot(pl.x, pl.z);
-      pl.mode = 'shoot'; pl.mt = 0; pl.shot = { released: false, m: 0, d, two: isTwo(pl.x, pl.z) };
+      pl.mode = 'shoot'; pl.mt = 0; pl.shot = { released: false, m: 0, d, three: isThree(pl.x, pl.z) };
       pl.face = Math.atan2(-pl.x, -pl.z);
       if (!pl.human) { const L = this.lvl(pl); pl.release = clamp(Math.random() < L.green ? 0.81 + gauss() * 0.02 : 0.81 + gauss() * L.err, 0.35, 1); }
       this.contestShot(pl);
@@ -812,7 +812,7 @@
       const sp = Math.hypot(pl.vx, pl.vz), d = Math.hypot(pl.x, pl.z);
       const dunk = this.canDunk(pl, sp, d) && (pl.human || Math.random() < 0.3 + pl.r.dnk * 0.005);
       pl.mode = 'layup'; pl.mt = 0;
-      pl.shot = { released: false, layup: true, dunk, two: false, d, fx: pl.x, fz: pl.z };
+      pl.shot = { released: false, layup: true, dunk, three: false, d, fx: pl.x, fz: pl.z };
       pl.face = Math.atan2(-pl.x, -pl.z);
       pl.vy = dunk ? 4.6 : 4.1; pl.y = 0.001;
       this.contestShot(pl);
@@ -859,7 +859,7 @@
         p *= 1 - 0.6 * miss; if (miss > 0.15) ey = -Math.sign(adx);
       }
       const make = Math.random() < p;
-      pl.st.fga++; if (s.two) pl.st.tpa++;
+      pl.st.fga++; if (s.three) pl.st.tpa++;
       s.make = make;
       let shot;
       if (s.dunk && make) {
@@ -869,7 +869,7 @@
         const es = s.layup || s.green ? 0 : s.m < 0.81 - band ? -1 : s.m > 0.81 + band ? 1 : 0;
         shot = planShot(pos, angle, make, s.layup ? 0.7 : s.green ? 0.6 : 1 + contest * 0.5, { es, ey });
       }
-      Object.assign(b, shot, { state: 'shot', owner: null, last: pl.i, acc: 0, pass: null, shot: { by: pl.i, two: s.two, touched: false, t: 0, green: s.green, dunk: s.dunk && make, oop: s.oop, layup: s.layup, blockable: true } });
+      Object.assign(b, shot, { state: 'shot', owner: null, last: pl.i, acc: 0, pass: null, shot: { by: pl.i, three: s.three, touched: false, t: 0, green: s.green, dunk: s.dunk && make, oop: s.oop, layup: s.layup, blockable: true } });
       if (s.green && pl.human) this.pop('GREEN!', '#7dffa0', pl.x, pl.z);
       this.sound('shot');
     },
@@ -978,7 +978,7 @@
     },
     oopDunk(pl) {
       pl.mode = 'layup'; pl.mt = 0.24;
-      pl.shot = { released: false, layup: true, dunk: true, oop: true, two: false, d: Math.hypot(pl.x, pl.z), fx: pl.x, fz: pl.z };
+      pl.shot = { released: false, layup: true, dunk: true, oop: true, three: false, d: Math.hypot(pl.x, pl.z), fx: pl.x, fz: pl.z };
       pl.face = Math.atan2(-pl.x, -pl.z);
       if (pl.vy < 0.8) pl.vy = 0.8; // Hang up there a moment.
       this.contestShot(pl);
@@ -1057,7 +1057,7 @@
         if (b.state === 'loose') { this.retT += dt; if (this.retT > 1.4) this.returnBall(); } else this.retT = 0;
       }
       const h = this.holder();
-      if (h && isTwo(h.x, h.z)) this.cleared[h.team] = true;
+      if (h && isThree(h.x, h.z)) this.cleared[h.team] = true;
     },
     returnBall() {
       const b = this.ball, p = this.you;
@@ -1276,7 +1276,7 @@
       // You called for the ball: your teammate gives it to you.
       if (mate && mate.human && this.call > 0) { this.pass(pl, mate, this.canOop(pl, mate) && Math.hypot(mate.vx, mate.vz) > 2); return { x: 0, z: 0 }; }
       if (!this.cleared[pl.team]) {
-        if (mate && isTwo(mate.x, mate.z) && this.openness(mate) > 1.8 && this.laneClear(pl, mate) && Math.random() < dt * 2) { this.pass(pl, mate); return { x: 0, z: 0 }; }
+        if (mate && isThree(mate.x, mate.z) && this.openness(mate) > 1.8 && this.laneClear(pl, mate) && Math.random() < dt * 2) { this.pass(pl, mate); return { x: 0, z: 0 }; }
         const a = Math.atan2(pl.x, Math.max(pl.z, 0.5));
         return this.go(pl, Math.sin(a) * 7.5, Math.max(Math.cos(a) * 7.5, 2), sp * 0.85);
       }
@@ -1288,14 +1288,14 @@
       pl.think -= dt;
       if (pl.think <= 0) {
         pl.think = 0.22;
-        const two = isTwo(pl.x, pl.z), range = hd < (r.s3 > 85 ? 9 : 8.2);
+        const three = isThree(pl.x, pl.z), range = hd < (r.s3 > 85 ? 9 : 8.2);
         // How much this star likes the shot from here.
-        const like = two ? (r.s3 - 50) / 45 : hd > 3 ? (r.mid - 50) / 45 : 0.5;
+        const like = three ? (r.s3 - 50) / 45 : hd > 3 ? (r.mid - 50) / 45 : 0.5;
         // Pass to an open teammate now and then (more for good passers), above all when guarded closely.
         // An alley-oop to a teammate cutting to the rim (better levels see it more).
         if (mate && !mate.human && mate.plan && mate.plan.cut && this.canOop(pl, mate) && Math.random() < L.oop * 0.6) { this.pass(pl, mate, true); return { x: 0, z: 0 }; }
         if (mate && this.openness(mate) > 2.2 && (Math.random() > L.lane || this.laneClear(pl, mate)) && Math.random() < (dd < 1.4 ? 0.25 : 0.08) * (0.5 + r.pas / 100) * L.pass) { this.pass(pl, mate); return { x: 0, z: 0 }; }
-        if (this.clock < 1.8 || (range && open > L.open && Math.random() < (0.15 + like * 0.3) * (two ? 1 : 1.2)) || (range && open > 3 && Math.random() < 0.5 * like + 0.1)) {
+        if (this.clock < 1.8 || (range && open > L.open && Math.random() < (0.15 + like * 0.3) * (three ? 1 : 1.2)) || (range && open > 3 && Math.random() < 0.5 * like + 0.1)) {
           this.startShot(pl); return { x: 0, z: 0 };
         }
         if (ahead > 0.3 && dd < 1.6 && pl.cd <= 0 && Math.random() < (0.1 + r.hnd * 0.003) * (0.6 + LEVELS.indexOf(L) * 0.25)) {
@@ -1446,7 +1446,7 @@
       const offReb = sh && this.pl[sh.by].team === pl.team && sh.touched;
       const change = this.lastTeam !== pl.team;
       Object.assign(b, { state: 'held', owner: pl.i, last: pl.i, shot: null, pass: null });
-      if (change) { this.cleared[pl.team] = isTwo(pl.x, pl.z); this.clock = 12; this.call = 0; }
+      if (change) { this.cleared[pl.team] = isThree(pl.x, pl.z); this.clock = 12; this.call = 0; }
       else if (offReb) this.cleared[pl.team] = true;
       if (change && !this.cleared[pl.team]) this.flash = { text: pl.team === 0 ? 'TAKE IT BACK' : pl.star.last + ' TAKES IT BACK', color: '#ffd56b', t: 1.2 };
       this.lastTeam = pl.team;
@@ -1455,15 +1455,15 @@
     },
     scored() {
       const b = this.ball, sh = b.shot, who = this.pl[sh.by];
-      let pts = sh.two ? 2 : 1;
-      who.st.pts += pts; who.st.fgm++; if (sh.two) who.st.tpm++; if (sh.dunk) who.st.dnk++;
+      let pts = sh.three ? 3 : 2;
+      who.st.pts += pts; who.st.fgm++; if (sh.three) who.st.tpm++; if (sh.dunk) who.st.dnk++;
       const lp = this.lastPass;
       if (lp && lp.from !== who.i && this.pl[lp.from].team === who.team && this.t - lp.t < 4) this.pl[lp.from].st.ast++;
       this.lastPass = null;
       if (who.human) { if (sh.dunk) this.bump('dunks'); else if (!sh.layup) this.bump('jumpers'); }
       b.state = 'loose'; b.shot = null; b.last = who.i;
-      this.netKick = 0.6; who.celebrate = 1.4; this.cheer = sh.dunk || pts === 2 ? 2.2 : 1.2;
-      const word = sh.oop ? 'ALLEY-OOP!' : sh.dunk ? 'SLAM DUNK!' : sh.green && !sh.touched ? 'SPLASH!' : !sh.touched ? 'SWISH!' : sh.layup ? 'LAYUP' : 'BUCKET';
+      this.netKick = 0.6; who.celebrate = 1.4; this.cheer = sh.dunk || pts === 3 ? 2.2 : 1.2;
+      const word = sh.oop ? 'ALLEY-OOP!' : sh.dunk ? 'SLAM DUNK!' : sh.green && !sh.touched ? 'SPLASH!' : sh.three ? 'THREE!' : !sh.touched ? 'SWISH!' : sh.layup ? 'LAYUP' : 'BUCKET';
       if (this.solo) {
         // Time Attack: three in a row and every basket counts double until you miss.
         this.streak = (this.streak || 0) + 1;
@@ -1473,7 +1473,7 @@
         if (this.mode.id === 'time') { this.pts += pts; setScore(this.pts); }
         this.pop('+' + pts, fire ? '#ff9a3d' : '#7dffa0', who.x, who.z);
         const p = this.you.st;
-        this.say(word, fire ? 'ON FIRE · EVERY BASKET x2' : this.mode.id === 'time' ? this.score[0] + ' POINTS' : 'MADE ' + p.fgm + ' OF ' + p.fga, fire ? '#ff9a3d' : '#7dffa0', 1.2, sh.dunk || pts >= 2);
+        this.say(word, fire ? 'ON FIRE · EVERY BASKET x2' : this.mode.id === 'time' ? this.score[0] + ' POINTS' : 'MADE ' + p.fgm + ' OF ' + p.fga, fire ? '#ff9a3d' : '#7dffa0', 1.2, sh.dunk || pts >= 3);
         this.sound(sh.dunk ? 'dunk' : 'swish');
         this.retT = 0.8;
         if (this.mode.id === 'time') this.cleared[0] = false; // Time Attack: take it back past the arc after every basket.
@@ -1487,7 +1487,7 @@
         return;
       }
       if (who.team === 0) { this.pts += pts * this.L.mult; setScore(this.pts); this.pop('+' + pts, '#7dffa0', who.x, who.z); }
-      this.say(word, who.star.last + ' · ' + this.score[0] + ' - ' + this.score[1], who.team === 0 ? '#7dffa0' : '#ff9a7d', 1.4, sh.dunk || pts === 2);
+      this.say(word, who.star.last + ' · ' + this.score[0] + ' - ' + this.score[1], who.team === 0 ? '#7dffa0' : '#ff9a7d', 1.4, sh.dunk || pts === 3);
       this.sound(sh.dunk ? 'dunk' : who.team === 0 ? 'swish' : 'swishC');
       if (this.score[who.team] >= TO_WIN || this.sudden || (this.buzzer && this.score[0] !== this.score[1])) { this.finish(this.score[0] > this.score[1] ? 0 : 1); return; }
       if (this.buzzer) { this.buzzer = false; this.sudden = true; this.say('NEXT BASKET WINS', 'TIED ' + this.score[0] + ' - ' + this.score[1], '#ffd56b', 1.8, true); }
@@ -1518,7 +1518,7 @@
       const start = t ? t.pts : 0;
       if (won) { this.pts += 20 * L.mult; if (t && t.round === ROUNDS.length - 1) this.pts += 50 * L.mult; setScore(this.pts); }
       const champ = won && t && t.round === ROUNDS.length - 1, out = t && !won;
-      const coins = (won ? 25 * (this.levelIx + 1) : 5) + this.score[0] * 2 + (champ ? 200 : 0);
+      const coins = (won ? 25 * (this.levelIx + 1) : 5) + this.score[0] + (champ ? 200 : 0);
       this.coins += coins; save.set('coins', this.coins);
       const c = this.career;
       c.games = (c.games || 0) + 1; c.wins = (c.wins || 0) + (won ? 1 : 0); c.points = (c.points || 0) + mine.pts;
@@ -1543,7 +1543,7 @@
     },
     // Time Attack is over.
     finishSolo() {
-      const c = this.career, pts = this.pts, coins = pts * 2;
+      const c = this.career, pts = this.pts, coins = pts;
       this.coins += coins; save.set('coins', this.coins);
       c.taBest = Math.max(c.taBest || 0, pts); save.put('career', c);
       this.res = { won: true, solo: true, coins, score: pts, msg: 'Time Attack: ' + pts + ' points in 60 seconds, ' + this.you.st.fgm + ' of ' + this.you.st.fga + ' shots.', title: 'Time!', head: 'TIME!' };
@@ -2154,7 +2154,7 @@
         rows.forEach(([t, v], i) => { ctx.textAlign = 'left'; ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.fillText(t, 48, 152 + i * 24); ctx.textAlign = 'right'; ctx.fillStyle = '#ffffff'; ctx.fillText(String(v), W - 48, 152 + i * 24); });
       } else {
         // The box score.
-        const cols = [['PTS', 170], ['FG', 214], ['2PT', 254], ['REB', 288], ['AST', 318], ['STL', 346], ['BLK', 374]];
+        const cols = [['PTS', 170], ['FG', 214], ['3PT', 254], ['REB', 288], ['AST', 318], ['STL', 346], ['BLK', 374]];
         ctx.font = font(5); ctx.fillStyle = 'rgba(255,255,255,0.6)';
         cols.forEach(([t, x]) => { ctx.textAlign = 'right'; ctx.fillText(t, x, 148); });
         this.pl.forEach((q, i) => {
@@ -2888,7 +2888,7 @@
     });
   }
 
-  game._t = { stepBall, trial, launch, planShot, makeChance, isTwo, LEVELS, STARS, ORDER };
+  game._t = { stepBall, trial, launch, planShot, makeChance, isThree, LEVELS, STARS, ORDER };
   Object.defineProperty(game, '_G', { get: () => G });
   if (typeof location !== 'undefined' && /[?&]hoopstest\b/.test(location.search)) window.HOOPS = game;
   Arcade.register('hoops', game);

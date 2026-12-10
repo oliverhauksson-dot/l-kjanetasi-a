@@ -44,7 +44,7 @@ const GAMES = {
   higherlower: { max: 1000 }, // Higher or Lower: right guesses in a row.
   pool: { max: 100000 }, // 3D Pool: points for balls potted plus a win bonus, against the computer.
   pingpong: { max: 1000 }, // Ping Pong: 1 a point won, 10 a game won, 40 for winning the match (best of 3).
-  hoops: { max: 1000 }, // Rooftop Hoops matches: 1 a point scored, 20 for a win, times 1-3 for the level (93 a game). A whole tournament is at most 429.
+  hoops: { max: 1000 }, // Rooftop Hoops matches: 1 a point scored, 20 for a win, times 1-3 for the level (129 a game at most). A whole tournament is at most 537.
   hoopsta: { max: 600 }, // Rooftop Hoops Time Attack: points in 60 seconds, doubled on a streak.
   gp: { max: 0 }, // Apex GP has no board of its own (max 0 refuses every score), only one per track below. This line lets its plays be counted.
   // Apex GP: the fastest lap on each track, in hundredths of a second (6812 = 1:08.12). Lower is better.
