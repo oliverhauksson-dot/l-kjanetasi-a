@@ -147,7 +147,14 @@ header.marquee { position: relative; display: grid; gap: 12px; text-align: left;
      and the screen scrolls, instead of the game (and its Play again button) being squashed flat. */
   grid-auto-rows: max-content; align-content: safe center;
   padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  /* Phones and tablets: two quick taps (on a Memory card, a button) don't zoom the page, and scrolling the game over
+     screen doesn't drag the page behind it. A finger held down on the game doesn't start selecting words or open
+     iPhone's copy menu, which would also cut the held finger off the game (hold to jump, hold to brake). */
+  touch-action: manipulation; overscroll-behavior: contain;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
 }
+.game.full button, .game.full .mem { touch-action: manipulation; }
+.game.full input { -webkit-user-select: text; user-select: text; } /* The leaderboard name and PIN still take typing. */
 .game.full .hud { max-width: 860px; width: 100%; margin: 0 auto; }
 /* A phone turned sideways: the buttons, name and scores stay on one line, so the game gets the height. */
 @media (max-height: 520px) and (orientation: landscape) {

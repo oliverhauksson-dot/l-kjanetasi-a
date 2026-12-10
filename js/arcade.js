@@ -38,7 +38,17 @@
   /* ---------- Sound ---------- */
   const sfx = {
     on: store.get('sound') !== 0, ac: null,
-    unlock() { try { if (!this.ac) this.ac = new (window.AudioContext || window.webkitAudioContext)(); if (this.ac.state === 'suspended') this.ac.resume(); } catch (e) {} },
+    // Browsers keep sound off until the player taps or presses a key. iPhones and iPads only count the end of a tap
+    // (not the moment the finger lands), want one silent sound played inside that tap, and also stop the sound after
+    // a phone call or a trip to another app ("interrupted"). So this runs at every tap until the sound is running.
+    unlock() {
+      try {
+        if (!this.ac) this.ac = new (window.AudioContext || window.webkitAudioContext)();
+        if (this.ac.state === 'running') return;
+        const p = this.ac.resume(); if (p && p.catch) p.catch(() => {});
+        const s = this.ac.createBufferSource(); s.buffer = this.ac.createBuffer(1, 1, 22050); s.connect(this.ac.destination); s.start(0);
+      } catch (e) {}
+    },
     tone(f, d, type = 'square', vol = 0.05, to = 0) {
       if (!this.on || !this.ac) return;
       try {
@@ -64,6 +74,8 @@
   function cached(key, w, h, paint) {
     let layer = layers.get(key);
     if (!layer || layer.dpr !== dpr) {
+      // iPhones and iPads only free an old canvas's memory late, and stop drawing when too much is held, so give it back now.
+      if (layer) { layer.width = 0; layer.height = 0; }
       layer = document.createElement('canvas');
       layer.width = w * dpr; layer.height = h * dpr; layer.dpr = dpr;
       const g = layer.getContext('2d'); g.scale(dpr, dpr); paint(g);
@@ -800,6 +812,9 @@
     try { game = await load(gid); } catch (e) { game = null; setFull(false); alert('Sorry, that game could not load. Check your connection and try again.'); return; }
     if (id !== gid) return; // Another game was picked while this one was loading.
     showScreen(true);
+    // A history step for the open game, so the phone's back swipe (or Android's back button) closes the game
+    // and goes back to the games, instead of leaving the site.
+    if (!(history.state && history.state.arcadeGame)) { try { history.pushState({ arcadeGame: 1 }, ''); } catch (e) {} }
     screen.style.setProperty('--c', game.color);
     $('#gtitle').textContent = game.title + (daily ? ' · Daily' : ''); $('#slabel').textContent = game.label;
     $('#blabel').textContent = game.bestLabel || (game.lowerWins ? 'Fewest' : 'Best');
@@ -831,6 +846,7 @@
   // From the "Play next" row: the game screen stays open (and in full screen) and the new game starts.
   function switchGame(gid) { stopGame(); openGame(gid); }
   function closeGame() {
+    if (history.state && history.state.arcadeGame && !closingFromBack) { try { history.back(); } catch (e) {} } // Takes the game's history step away again.
     stopGame();
     setFull(false);
     showScreen(false);
@@ -848,7 +864,16 @@
     b.addEventListener('focus', warm, { once: true });
     b.addEventListener('touchstart', warm, { once: true, passive: true });
   });
-  $('#back').addEventListener('click', closeGame);
+  $('#back').addEventListener('click', () => closeGame());
+  let closingFromBack = false;
+  window.addEventListener('popstate', () => {
+    if (screen.hidden) return;
+    closingFromBack = true; try { closeGame(); } finally { closingFromBack = false; }
+  });
+  // While a game is open, a finger moving anywhere on the game screen never scrolls or drags the page
+  // (on iPhones a swipe that missed the game used to scroll the page or slide the whole screen away).
+  // At game over the screen can still scroll, to reach Play next and the top 10.
+  document.addEventListener('touchmove', (e) => { if (phase === 'play' && isFull() && !screen.hidden && e.cancelable) e.preventDefault(); }, { passive: false });
 
   /* ---------- Daily challenge box on the front page ---------- */
   const dailyBox = $('#daily');
@@ -924,8 +949,14 @@
     document.documentElement.classList.toggle('lock', on);
     fit();
   }
+  // iPhones and iPads never use the browser's full screen; there the game screen just fills the window, like on iPhone Safari.
+  // iPhones don't have it for web pages. iPads do, but there Safari puts its own ✕ over ◀ BACK, a swipe down leaves full
+  // screen (which closed the game in the middle of play), and quick taps in a game bring up Safari's "Typing in Full Screen"
+  // warning over the game. (An iPad says it is a Mac, so it is told apart by its touch screen.)
+  const APPLE_TOUCH = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   function askFull() {
     const root = document.documentElement, req = root.requestFullscreen || root.webkitRequestFullscreen;
+    if (APPLE_TOUCH) return;
     if (navigator.userActivation && !navigator.userActivation.isActive) return; // No tap yet, so the browser would say no.
     if (req && !fsEl()) { try { const p = req.call(root); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
   }
@@ -947,6 +978,19 @@
   document.addEventListener('fullscreenchange', onFsChange);
   document.addEventListener('webkitfullscreenchange', onFsChange);
   window.addEventListener('resize', fit);
+  // A phone turned sideways can tell the page its new size a moment after the resize, so the game is fitted again then.
+  window.addEventListener('orientationchange', () => setTimeout(fit, 400));
+
+  /* ---------- iPhones and iPads ---------- */
+  if (APPLE_TOUCH) {
+    // Safari zooms the whole page in when a box with small letters (the leaderboard name and PIN) is tapped, and stays
+    // zoomed in afterwards, so the game no longer fits. maximum-scale=1 stops only that zoom: iPhones and iPads still
+    // let people pinch to zoom on purpose (on the front page and the info pages).
+    const vp = document.querySelector('meta[name="viewport"]');
+    if (vp && !/maximum-scale/.test(vp.content)) vp.content += ', maximum-scale=1';
+    // While a game is open, a pinch (two fingers, like steering with both thumbs) must not zoom the page.
+    ['gesturestart', 'gesturechange'].forEach((t) => document.addEventListener(t, (e) => { if (isFull() && !screen.hidden) e.preventDefault(); }, { passive: false }));
+  }
 
   /* ---------- Input ---------- */
   const GAME_KEYS = ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
@@ -1006,7 +1050,8 @@
   cv.addEventListener('pointerup', release);
   cv.addEventListener('pointercancel', release);
   // A game opened from a link starts without a click, so sound is switched on at the first touch or key.
-  ['pointerdown', 'keydown'].forEach((t) => document.addEventListener(t, () => sfx.unlock(), { capture: true }));
+  // The end of a tap (touchend, pointerup, click) is what counts on iPhones and iPads.
+  ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'].forEach((t) => document.addEventListener(t, () => sfx.unlock(), { capture: true, passive: true }));
   // A game opened from a link (like the Play button on a game's own page) can only fill the window at first,
   // because browsers allow real full screen only right after a tap. So the first tap or key in the game asks for it.
   ['pointerup', 'keydown'].forEach((t) => document.addEventListener(t, (e) => { if (e.key !== 'Escape' && isFull() && !(e.target.closest && e.target.closest('button'))) askFull(); }, { capture: true }));
