@@ -3,10 +3,21 @@
   const { ctx, C, cached, setScore, over, tween, pop, font } = Arcade;
 
   const N = 20;
+  // Phones and tablets get four arrow buttons under the board, because a swipe on a small board is easy to miss
+  // (and a swipe from the left edge of an iPhone goes back a page instead). Swiping on the board still works too.
+  const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+  const PAD = TOUCH ? 172 : 0;
+  const BW = 76, BH = 52, CX = 220, TOP = 446;
+  const BUTTONS = [
+    { x: CX - BW / 2, y: TOP, dx: 0, dy: -1 },
+    { x: CX - BW / 2 - BW - 6, y: TOP + BH + 4, dx: -1, dy: 0 },
+    { x: CX + BW / 2 + 6, y: TOP + BH + 4, dx: 1, dy: 0 },
+    { x: CX - BW / 2, y: TOP + 2 * (BH + 4), dx: 0, dy: 1 },
+  ];
   const snake = {
-    W: 440, H: 440, color: 'var(--lime)', title: 'Snake', label: 'Score',
+    W: 440, H: 440 + PAD, color: 'var(--lime)', title: 'Snake', label: 'Score',
     intro: 'Eat the fruit to grow. Hitting a wall or yourself ends the run.',
-    hint: '<kbd>←</kbd><kbd>↑</kbd><kbd>→</kbd><kbd>↓</kbd> or <kbd>WASD</kbd> to steer, swipe on a phone, <kbd>P</kbd> to pause',
+    hint: '<kbd>←</kbd><kbd>↑</kbd><kbd>→</kbd><kbd>↓</kbd> or <kbd>WASD</kbd> to steer, swipe on the board or tap the arrows on a phone, <kbd>P</kbd> to pause',
     reset() {
       this.body = [{ x: 9, y: 10 }, { x: 8, y: 10 }, { x: 7, y: 10 }];
       this.dir = { x: 1, y: 0 }; this.queue = []; this.score = 0; this.acc = 0; this.step = 0.13; this.t = 0;
@@ -33,6 +44,14 @@
       else if (e.code === 'Space' || e.code === 'Enter') this.waiting = false;
     },
     tap() { this.waiting = false; },
+    // A finger landing on an arrow button turns right away (not when it lifts), so quick turns aren't late.
+    press(down) { this.armed = down; },
+    point(p) {
+      if (!this.armed || !PAD) return;
+      this.armed = false;
+      const b = BUTTONS.find((q) => p.x >= q.x - 4 && p.x <= q.x + BW + 4 && p.y >= q.y - 2 && p.y <= q.y + BH + 2);
+      if (b) { this.turn(b.dx, b.dy); b.lit = 1; }
+    },
     swipe(dx, dy) {
       if (Math.max(Math.abs(dx), Math.abs(dy)) < 18) { this.waiting = false; return; }
       if (Math.abs(dx) > Math.abs(dy)) this.turn(Math.sign(dx), 0); else this.turn(0, Math.sign(dy));
@@ -61,11 +80,12 @@
     },
     draw() {
       const s = this.W / N;
-      ctx.drawImage(cached('snake-board', this.W, this.H, (g) => {
-        g.fillStyle = C.bg; g.fillRect(0, 0, this.W, this.H);
+      ctx.drawImage(cached('snake-board', this.W, this.W, (g) => {
+        g.fillStyle = C.bg; g.fillRect(0, 0, this.W, this.W);
         g.fillStyle = '#151024';
         for (let y = 0; y < N; y++) for (let x = (y % 2); x < N; x += 2) g.fillRect(x * s, y * s, s, s);
-      }), 0, 0, this.W, this.H);
+      }), 0, 0, this.W, this.W);
+      if (PAD) this.drawPad();
       const pulse = 2 + Math.sin(this.t * 8) * 1.5, fs = (s - 10 + pulse) * this.grow.s;
       ctx.fillStyle = C.amber; ctx.fillRect(this.food.x * s + s / 2 - fs / 2, this.food.y * s + s / 2 - fs / 2, fs, fs);
       if (this.grow.s > 0.6) { ctx.fillStyle = '#7a3b8a'; ctx.fillRect(this.food.x * s + s / 2 - 1, this.food.y * s + 1, 3, 4); }
@@ -82,8 +102,24 @@
       ctx.fillRect(cx + d.y * 5 - 2, cy + d.x * 5 - 2, 4, 4);
       if (this.waiting && Math.sin(this.t * 4) > -0.6) {
         ctx.save(); ctx.font = font(12); ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = C.bg; ctx.fillStyle = C.ink;
-        const msg = matchMedia('(pointer: coarse)').matches ? 'SWIPE TO START' : 'PRESS AN ARROW TO START';
-        ctx.strokeText(msg, this.W / 2, this.H * 0.7); ctx.fillText(msg, this.W / 2, this.H * 0.7); ctx.restore();
+        const msg = PAD ? 'SWIPE OR TAP AN ARROW' : 'PRESS AN ARROW TO START';
+        ctx.strokeText(msg, this.W / 2, this.W * 0.7); ctx.fillText(msg, this.W / 2, this.W * 0.7); ctx.restore();
+      }
+    },
+    drawPad() {
+      ctx.fillStyle = '#0a0812'; ctx.fillRect(0, this.W, this.W, PAD);
+      ctx.fillStyle = C.line; ctx.fillRect(0, this.W, this.W, 2);
+      for (const b of BUTTONS) {
+        const on = (b.lit || 0) > 0; if (on) b.lit = Math.max(0, b.lit - 0.08);
+        ctx.fillStyle = on ? C.lime : '#211b31'; ctx.fillRect(b.x, b.y, BW, BH);
+        ctx.strokeStyle = C.lime; ctx.lineWidth = 2; ctx.strokeRect(b.x + 1, b.y + 1, BW - 2, BH - 2);
+        // The arrow: a triangle pointing the way the button turns.
+        const mx = b.x + BW / 2, my = b.y + BH / 2, r = 13;
+        ctx.fillStyle = on ? C.bg : C.lime; ctx.beginPath();
+        ctx.moveTo(mx + b.dx * r, my + b.dy * r);
+        ctx.lineTo(mx - b.dx * r * 0.6 + b.dy * r, my - b.dy * r * 0.6 + b.dx * r);
+        ctx.lineTo(mx - b.dx * r * 0.6 - b.dy * r, my - b.dy * r * 0.6 - b.dx * r);
+        ctx.closePath(); ctx.fill();
       }
     },
   };

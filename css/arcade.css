@@ -147,7 +147,14 @@ header.marquee { position: relative; display: grid; gap: 12px; text-align: left;
      and the screen scrolls, instead of the game (and its Play again button) being squashed flat. */
   grid-auto-rows: max-content; align-content: safe center;
   padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  /* Phones and tablets: two quick taps (on a Memory card, a button) don't zoom the page, and scrolling the game over
+     screen doesn't drag the page behind it. A finger held down on the game doesn't start selecting words or open
+     iPhone's copy menu, which would also cut the held finger off the game (hold to jump, hold to brake). */
+  touch-action: manipulation; overscroll-behavior: contain;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
 }
+.game.full button, .game.full .mem { touch-action: manipulation; }
+.game.full input { -webkit-user-select: text; user-select: text; } /* The leaderboard name and PIN still take typing. */
 .game.full .hud { max-width: 860px; width: 100%; margin: 0 auto; }
 /* A phone turned sideways: the buttons, name and scores stay on one line, so the game gets the height. */
 @media (max-height: 520px) and (orientation: landscape) {
@@ -311,6 +318,9 @@ html.lock, html.lock body { overflow: hidden; }
 .daily .dtag { font: 10px/1.4 var(--display); color: var(--muted); margin: 0 0 8px; letter-spacing: 1px; }
 .daily h2 { font: 16px/1.3 var(--display); color: var(--c); margin: 0 0 8px; }
 .daily p { margin: 0; font-size: 14px; }
+.daily .dwords { font: 13px/1.5 var(--display); color: var(--ink); margin: 0 0 8px; letter-spacing: 1px; }
+.daily .dwords:empty { display: none; }
+.daily .dpar { font-size: 10px; color: var(--muted); white-space: nowrap; margin-left: 6px; }
 .daily .dlead { color: var(--muted); font-size: 13px; margin-top: 6px; }
 .daily .dlead:empty { display: none; }
 #dplay {
@@ -319,6 +329,7 @@ html.lock, html.lock body { overflow: hidden; }
   transition: transform .15s, filter .15s;
 }
 #dplay:hover { filter: brightness(1.08); transform: translateY(-1px); }
+#dplay:disabled { cursor: default; filter: saturate(.4) brightness(.8); transform: none; box-shadow: none; }
 #dplay:active { transform: translateY(1px); }
 #dplay:focus-visible, .install:focus-visible, .mini:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
 /* Your leaderboard name, along the bottom of the Daily Challenge box. */
@@ -340,6 +351,7 @@ html.lock, html.lock body { overflow: hidden; }
   .daily { grid-template-columns: 64px minmax(0, 1fr); padding: 18px; }
   .dart svg { width: 64px; height: 64px; }
   #dplay { grid-column: 1 / -1; }
+  .daily .dwords { font-size: 12px; }
 }
 
 /* Add to home screen button and the iPhone tip under it. */

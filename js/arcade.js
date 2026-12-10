@@ -4,6 +4,8 @@
    update(dt) + draw() for canvas games, or dom: true for games built from HTML (Memory).
    Optional input hooks: key(e, down), press(down), point({x, y}), swipe(dx, dy), tap(), stop().
    Optional flags: lowerWins (fewer is better), quietScore (no sound when the score goes up), typing (P doesn't pause),
+   noBoard (no leaderboard: Word Ladder; its card has data-noboard so the Leaderboard page has no tab for it),
+   shareText(s) (the "Challenge a friend" message, or null for the usual one),
    square (a dom game whose board is square, so it shrinks to fit a short full screen),
    boardId (a game with several leaderboards, like Apex GP with one per track: the board the next score goes on),
    bestLabel (the word in front of the best score, instead of Best / Fewest).
@@ -36,7 +38,17 @@
   /* ---------- Sound ---------- */
   const sfx = {
     on: store.get('sound') !== 0, ac: null,
-    unlock() { try { if (!this.ac) this.ac = new (window.AudioContext || window.webkitAudioContext)(); if (this.ac.state === 'suspended') this.ac.resume(); } catch (e) {} },
+    // Browsers keep sound off until the player taps or presses a key. iPhones and iPads only count the end of a tap
+    // (not the moment the finger lands), want one silent sound played inside that tap, and also stop the sound after
+    // a phone call or a trip to another app ("interrupted"). So this runs at every tap until the sound is running.
+    unlock() {
+      try {
+        if (!this.ac) this.ac = new (window.AudioContext || window.webkitAudioContext)();
+        if (this.ac.state === 'running') return;
+        const p = this.ac.resume(); if (p && p.catch) p.catch(() => {});
+        const s = this.ac.createBufferSource(); s.buffer = this.ac.createBuffer(1, 1, 22050); s.connect(this.ac.destination); s.start(0);
+      } catch (e) {}
+    },
     tone(f, d, type = 'square', vol = 0.05, to = 0) {
       if (!this.on || !this.ac) return;
       try {
@@ -62,6 +74,8 @@
   function cached(key, w, h, paint) {
     let layer = layers.get(key);
     if (!layer || layer.dpr !== dpr) {
+      // iPhones and iPads only free an old canvas's memory late, and stop drawing when too much is held, so give it back now.
+      if (layer) { layer.width = 0; layer.height = 0; }
       layer = document.createElement('canvas');
       layer.width = w * dpr; layer.height = h * dpr; layer.dpr = dpr;
       const g = layer.getContext('2d'); g.scale(dpr, dpr); paint(g);
@@ -93,12 +107,13 @@
   }
 
   /* ---------- Daily challenge ---------- */
-  // One game a day, the same for everyone, with its own top 10 that starts empty at midnight (UTC).
-  // While it is played, the game's random numbers come from the date, so everyone gets the same start.
-  // This list must match DAILY in leaderboard/worker.js.
-  const DAILY = ['snake', 'runner', 'breakout', 'memory', 'snapgrid', 'invaders', 'flappy', 'muncher', 'chase', 'ski'];
-  const today = () => new Date().toISOString().slice(0, 10);
-  const dailyGame = (day) => DAILY[Math.floor(Date.parse(day) / 864e5) % DAILY.length];
+  // The Daily Challenge is one Word Ladder puzzle a day (js/games/ladder.js), the same for everyone on the same date.
+  // The day is the player's own date, so a new ladder comes at their own midnight. It has no leaderboard.
+  // (Until December 2026 it was a different game every day, from a list in leaderboard/worker.js, with a top 10 for the day.
+  // The server still has that daily board, but the site no longer uses it.)
+  // While it is played, Math.random comes from the date, so a game that uses it starts the same way for everyone.
+  const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const dailyGame = () => 'ladder';
   const realRandom = Math.random;
   let daily = null; // The day of the challenge being played, or null in a normal game.
   function seedRandom(day) {
@@ -286,9 +301,10 @@
   shareBtn.addEventListener('click', async () => {
     const s = shareInfo; if (!s) return;
     const what = s.label.toLowerCase();
-    const text = s.day
+    const own = game && game.shareText ? game.shareText(s) : null;
+    const text = own || (s.day
       ? 'My ' + what + ' in today\'s jurtu.com Daily Challenge (' + s.title + '): ' + fmt(s.board, s.score) + '. Can you beat it?'
-      : 'My ' + what + ' in ' + s.title + ' on jurtu.com: ' + fmt(s.board, s.score) + '. Can you beat it?';
+      : 'My ' + what + ' in ' + s.title + ' on jurtu.com: ' + fmt(s.board, s.score) + '. Can you beat it?');
     const me = player.get() || {};
     // From a game's own page the link goes to that page; from the front page, to the front page.
     const page = PAGE ? ROOT + (s.day ? '' : 'games/' + s.id + '.html') : location.origin + location.pathname;
@@ -528,9 +544,10 @@
   const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
   const readJSON = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v === null || v === undefined ? d : v; } catch (e) { return d; } };
   const writeJSON = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
-  // Every best score a device can have: each game card, each Apex GP track and the Cube Rush levels.
+  // Every best score a device can have: each game card, each Apex GP track and the Rhythm Jumper levels.
   function scoreKeys() {
-    const keys = new Set(['cube-1', 'cube-2', 'cube-3']);
+    const keys = new Set();
+    for (let i = 1; i <= 15; i++) keys.add('rhythm-' + i);
     $c('.menu [data-best]').forEach((el) => keys.add(el.dataset.best));
     $c('.menu [data-boards]').forEach((el) => el.dataset.boards.split(',').forEach((b) => keys.add(b.split(':')[0])));
     return [...keys];
@@ -571,6 +588,8 @@
     [a.badges, b.badges].forEach((m) => { if (isObj(m)) for (const [k, v] of Object.entries(m)) { const t = num(v); if (t && (!out.badges[k] || t < out.badges[k])) out.badges[k] = t; } });
     const days = new Set([].concat(Array.isArray(a.dailyDays) ? a.dailyDays : [], Array.isArray(b.dailyDays) ? b.dailyDays : []).map(String));
     out.dailyDays = [...days].sort().slice(-400);
+    const ladder = new Set([].concat(Array.isArray(a.ladderDays) ? a.ladderDays : [], Array.isArray(b.ladderDays) ? b.ladderDays : []).map(String));
+    out.ladderDays = [...ladder].sort().slice(-400);
     return out;
   }
   const merge = (a, b, low) => ({
@@ -601,8 +620,8 @@
     if (!list.length) return;
     const left = [];
     for (const s of list) {
-      const daily = !!s.day && s.day === today(); // A Daily Challenge score from an earlier day goes on the game's own board.
-      const { error } = await api(daily ? '/api/daily' : '/api/scores', { game: s.game, name: me.name, pin: me.pin, score: s.score, day: daily ? s.day : undefined });
+      // A score from an old Daily Challenge (from before the daily became Word Ladder) goes on the game's own board.
+      const { error } = await api('/api/scores', { game: s.game, name: me.name, pin: me.pin, score: s.score });
       if (error === OFFLINE || /Slow down/.test(error || '')) left.push(s); // Try again next time. Anything else (a refused score) is dropped.
     }
     const added = outbox.load().filter((o) => !list.some((s) => s.game === o.game && s.day === o.day && s.score === o.score));
@@ -646,34 +665,36 @@
 
   /* ---------- Leaderboard page ---------- */
   const boards = $('#boards'), blist = $('#blist'), btabs = $('#btabs');
-  let tab = 'daily', boardAsk = 0; // tab: 'daily' (today's Daily Challenge) or a game, whose board is all time.
+  let tab = '', boardAsk = 0; // tab: a game (or an Apex GP track), whose board is all time. The first tab to start with.
   async function loadTab() {
     const ask = ++boardAsk;
-    const gid = tab === 'daily' ? dailyGame(today()) : tab;
+    const gid = tab;
     const sub = subBoards().find((b) => b.id === gid);
     const card = sub ? sub.card : catalog.querySelector('.menu [data-game="' + gid + '"]');
     const name = card ? card.querySelector('h2').textContent + (sub ? ': ' + sub.name : '') : '';
     boards.style.setProperty('--c', card ? card.style.getPropertyValue('--c') : 'var(--amber)');
     $$('#btabs button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tab === tab)));
-    const title = (tab === 'daily' ? 'Today\'s top 10 · ' : 'All-time top 10 · ') + name;
+    const title = 'All-time top 10 · ' + name;
     blist.textContent = ''; const h = document.createElement('h4'); h.textContent = title; const p = document.createElement('p'); p.textContent = 'Loading...'; blist.append(h, p);
-    const { data, error } = await api(boardUrl(gid, tab === 'daily'));
+    const { data, error } = await api(boardUrl(gid));
     if (ask !== boardAsk) return;
     if (error || !Array.isArray(data.scores)) paintOffline(blist, title); else paintBoard(blist, title, data, gid);
   }
   function openBoards(start) {
     if (!btabs.childElementCount) {
-      // A game with a board per track (Apex GP) gets a tab for each track instead of one.
-      const tabs = [['daily', 'TODAY']].concat([...$c('.menu [data-game]')].flatMap((c) => (c.dataset.boards
+      // A game with a board per track (Apex GP) gets a tab for each track instead of one. A game with no board (Word Ladder) gets none.
+      const tabs = [...$c('.menu [data-game]:not([data-noboard])')].flatMap((c) => (c.dataset.boards
         ? subBoards().filter((b) => b.card === c).map((b) => [b.id, c.querySelector('h2').textContent.toUpperCase() + ': ' + b.name.toUpperCase()])
-        : [[c.dataset.game, c.querySelector('h2').textContent.toUpperCase()]])));
+        : [[c.dataset.game, c.querySelector('h2').textContent.toUpperCase()]]));
       tabs.forEach(([t, label]) => {
         const b = document.createElement('button'); b.dataset.tab = t; b.textContent = label;
         b.addEventListener('click', () => { tab = t; loadTab(); });
         btabs.appendChild(b);
       });
     }
-    if (start && (start === 'daily' || subBoards().some((b) => b.id === start) || (catalog.querySelector('.menu [data-game="' + CSS.escape(start) + '"]') && !catalog.querySelector('.menu [data-game="' + CSS.escape(start) + '"]').dataset.boards))) tab = start;
+    const startCard = start && catalog.querySelector('.menu [data-game="' + CSS.escape(start) + '"]:not([data-noboard])');
+    if (start && (subBoards().some((b) => b.id === start) || (startCard && !startCard.dataset.boards))) tab = start;
+    if (!tab && btabs.firstElementChild) tab = btabs.firstElementChild.dataset.tab;
     home.hidden = true; screen.hidden = true; $('#profile').hidden = true; boards.hidden = false;
     window.scrollTo(0, 0);
     loadTab();
@@ -683,7 +704,7 @@
   }
   function closeBoards() { boardAsk++; boards.hidden = true; home.hidden = false; refreshMenu(); $('#lbopen').focus(); }
   if (boards) { // The leaderboard page is only on the front page.
-    $('#lbopen').addEventListener('click', () => openBoards('daily'));
+    $('#lbopen').addEventListener('click', () => openBoards());
     $('#bback').addEventListener('click', closeBoards);
   }
 
@@ -727,11 +748,13 @@
     bestEl.textContent = fmtBest(bid);
     const line = msg || (game.label + ': ' + fmt(bid, score) + '.');
     if (title) sfx.win(); else sfx.lose();
-    showOverlay(title || 'Game over', line, 'Play again', againWithAd,
+    // The Daily Word Ladder is one try a day: its game over goes back to the front page instead of playing again.
+    showOverlay(title || 'Game over', line, daily ? 'Done for today' : 'Play again', daily ? closeGame : againWithAd,
       none ? null : { id, board: bid, title: game.title, label: game.label, score, day: daily });
     if (better && prev !== null) newBest();
     else if (!title) shake(7, 380);
-    if (none) { board.hide(); paintOffline(board.el, 'No lap time to save'); board.el.querySelector('p').textContent = 'Drive a lap inside the track limits to get on the board.'; }
+    if (game.noBoard) board.hide();
+    else if (none) { board.hide(); paintOffline(board.el, 'No lap time to save'); board.el.querySelector('p').textContent = 'Drive a lap inside the track limits to get on the board.'; }
     else board.show(bid, game, score, daily);
     showNext();
     emit('over', { id, board: bid, score, prev, better: better && (score > 0 || !!game.lowerWins), lowerWins: !!game.lowerWins, daily, title: game.title, none });
@@ -789,6 +812,9 @@
     try { game = await load(gid); } catch (e) { game = null; setFull(false); alert('Sorry, that game could not load. Check your connection and try again.'); return; }
     if (id !== gid) return; // Another game was picked while this one was loading.
     showScreen(true);
+    // A history step for the open game, so the phone's back swipe (or Android's back button) closes the game
+    // and goes back to the games, instead of leaving the site.
+    if (!(history.state && history.state.arcadeGame)) { try { history.pushState({ arcadeGame: 1 }, ''); } catch (e) {} }
     screen.style.setProperty('--c', game.color);
     $('#gtitle').textContent = game.title + (daily ? ' · Daily' : ''); $('#slabel').textContent = game.label;
     $('#blabel').textContent = game.bestLabel || (game.lowerWins ? 'Fewest' : 'Best');
@@ -820,6 +846,7 @@
   // From the "Play next" row: the game screen stays open (and in full screen) and the new game starts.
   function switchGame(gid) { stopGame(); openGame(gid); }
   function closeGame() {
+    if (history.state && history.state.arcadeGame && !closingFromBack) { try { history.back(); } catch (e) {} } // Takes the game's history step away again.
     stopGame();
     setFull(false);
     showScreen(false);
@@ -837,30 +864,50 @@
     b.addEventListener('focus', warm, { once: true });
     b.addEventListener('touchstart', warm, { once: true, passive: true });
   });
-  $('#back').addEventListener('click', closeGame);
+  $('#back').addEventListener('click', () => closeGame());
+  let closingFromBack = false;
+  window.addEventListener('popstate', () => {
+    if (screen.hidden) return;
+    closingFromBack = true; try { closeGame(); } finally { closingFromBack = false; }
+  });
+  // While a game is open, a finger moving anywhere on the game screen never scrolls or drags the page
+  // (on iPhones a swipe that missed the game used to scroll the page or slide the whole screen away).
+  // At game over the screen can still scroll, to reach Play next and the top 10.
+  document.addEventListener('touchmove', (e) => { if (phase === 'play' && isFull() && !screen.hidden && e.cancelable) e.preventDefault(); }, { passive: false });
 
   /* ---------- Daily challenge box on the front page ---------- */
   const dailyBox = $('#daily');
   let dailyShown = '';
   function paintDaily() {
-    const day = today(), gid = dailyGame(day), card = catalog.querySelector('.menu [data-game="' + gid + '"]');
-    if (!card || !dailyBox) return; // The Daily Challenge box is only on the front page.
-    dailyBox.style.setProperty('--c', card.style.getPropertyValue('--c'));
+    const day = today(), gid = dailyGame(day);
+    if (!dailyBox) return; // The Daily Challenge box is only on the front page.
+    // Word Ladder is only the daily, not a game in the list, so it has no card: its name and picture are in the box itself.
+    dailyBox.style.setProperty('--c', 'var(--lime)');
     $('#dday').textContent = new Date(day + 'T12:00:00Z').toLocaleDateString('en', { month: 'short', day: 'numeric', timeZone: 'UTC' }).toUpperCase();
-    $('#dname').textContent = card.querySelector('h2').textContent;
-    const art = $('#dart'); art.textContent = ''; art.appendChild(card.querySelector('svg').cloneNode(true));
     dailyBox.hidden = false;
-    // Today's leader. Stays empty if the leaderboard can't be reached.
-    const lead = $('#dlead');
-    if (dailyShown !== day) lead.textContent = '';
+    // Today's two words and par come from the game file, and so does this device's result for today.
+    const words = $('#dwords'), lead = $('#dlead');
+    if (dailyShown !== day) { words.textContent = ''; lead.textContent = ''; }
     dailyShown = day;
-    fetch(API + '/api/daily').then((r) => (r.ok ? r.json() : null)).then((d) => {
-      if (!d || !Array.isArray(d.scores)) throw new Error('offline');
-      if (d.day !== day) return;
-      lead.textContent = d.scores.length ? 'Leader: ' + d.scores[0].name + ' with ' + d.scores[0].score : 'No scores yet today. Be the first!';
-    }).catch(() => { if (dailyShown === day) lead.textContent = OFFLINE; });
+    load(gid).then((g) => {
+      if (dailyShown !== day) return;
+      const p = g.daily(day), r = g.result(day);
+      words.textContent = p.start.toUpperCase() + ' TO ' + p.target.toUpperCase() + ' ';
+      const par = document.createElement('span'); par.className = 'dpar'; par.textContent = 'PAR ' + p.par; words.appendChild(par);
+      lead.textContent = !r ? 'Not climbed yet today.'
+        : r.ok ? 'You did it in ' + r.n + ' step' + (r.n === 1 ? '' : 's') + ' for ' + r.s.toLocaleString('en') + ' points. A new ladder comes at midnight.'
+          : 'You gave up today. A new ladder comes at midnight.';
+      $('#dplay').textContent = r ? '✓ DONE TODAY' : '▶ PLAY';
+      $('#dplay').disabled = !!r;
+    }).catch(() => { if (dailyShown === day) lead.textContent = 'Could not load today\'s ladder. Check your connection.'; });
   }
-  function openDaily() { setFull(true); const day = today(); openGame(dailyGame(day), day); }
+  // Today's ladder already played on this device (js/games/ladder.js saves each day's first result there).
+  const doneToday = (day) => { try { return !!(JSON.parse(localStorage.getItem('arcade:ladder-days') || '{}') || {})[day]; } catch (e) { return false; } };
+  function openDaily() {
+    const day = today();
+    if (doneToday(day)) { refreshMenu(); if (dailyBox) dailyBox.scrollIntoView({ block: 'center' }); return; } // One try a day.
+    setFull(true); openGame(dailyGame(day), day);
+  }
   if (dailyBox) $('#dplay').addEventListener('click', openDaily);
 
   /* ---------- Full screen ---------- */
@@ -902,8 +949,14 @@
     document.documentElement.classList.toggle('lock', on);
     fit();
   }
+  // iPhones and iPads never use the browser's full screen; there the game screen just fills the window, like on iPhone Safari.
+  // iPhones don't have it for web pages. iPads do, but there Safari puts its own ✕ over ◀ BACK, a swipe down leaves full
+  // screen (which closed the game in the middle of play), and quick taps in a game bring up Safari's "Typing in Full Screen"
+  // warning over the game. (An iPad says it is a Mac, so it is told apart by its touch screen.)
+  const APPLE_TOUCH = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   function askFull() {
     const root = document.documentElement, req = root.requestFullscreen || root.webkitRequestFullscreen;
+    if (APPLE_TOUCH) return;
     if (navigator.userActivation && !navigator.userActivation.isActive) return; // No tap yet, so the browser would say no.
     if (req && !fsEl()) { try { const p = req.call(root); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
   }
@@ -925,6 +978,19 @@
   document.addEventListener('fullscreenchange', onFsChange);
   document.addEventListener('webkitfullscreenchange', onFsChange);
   window.addEventListener('resize', fit);
+  // A phone turned sideways can tell the page its new size a moment after the resize, so the game is fitted again then.
+  window.addEventListener('orientationchange', () => setTimeout(fit, 400));
+
+  /* ---------- iPhones and iPads ---------- */
+  if (APPLE_TOUCH) {
+    // Safari zooms the whole page in when a box with small letters (the leaderboard name and PIN) is tapped, and stays
+    // zoomed in afterwards, so the game no longer fits. maximum-scale=1 stops only that zoom: iPhones and iPads still
+    // let people pinch to zoom on purpose (on the front page and the info pages).
+    const vp = document.querySelector('meta[name="viewport"]');
+    if (vp && !/maximum-scale/.test(vp.content)) vp.content += ', maximum-scale=1';
+    // While a game is open, a pinch (two fingers, like steering with both thumbs) must not zoom the page.
+    ['gesturestart', 'gesturechange'].forEach((t) => document.addEventListener(t, (e) => { if (isFull() && !screen.hidden) e.preventDefault(); }, { passive: false }));
+  }
 
   /* ---------- Input ---------- */
   const GAME_KEYS = ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
@@ -984,7 +1050,8 @@
   cv.addEventListener('pointerup', release);
   cv.addEventListener('pointercancel', release);
   // A game opened from a link starts without a click, so sound is switched on at the first touch or key.
-  ['pointerdown', 'keydown'].forEach((t) => document.addEventListener(t, () => sfx.unlock(), { capture: true }));
+  // The end of a tap (touchend, pointerup, click) is what counts on iPhones and iPads.
+  ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'].forEach((t) => document.addEventListener(t, () => sfx.unlock(), { capture: true, passive: true }));
   // A game opened from a link (like the Play button on a game's own page) can only fill the window at first,
   // because browsers allow real full screen only right after a tap. So the first tap or key in the game asks for it.
   ['pointerup', 'keydown'].forEach((t) => document.addEventListener(t, (e) => { if (e.key !== 'Escape' && isFull() && !(e.target.closest && e.target.closest('button'))) askFull(); }, { capture: true }));
@@ -1018,6 +1085,7 @@
     stat: (kind, n = 1) => emit('stat', { id, kind, n }),
     // For js/progress.js (streaks, badges, challenges).
     on, today, dailyGame, player,
+    daily: () => daily, // The day of the Daily Challenge being played, or null.
     current: () => (id && !screen.hidden ? { id, daily } : null),
     // Every game's card (the front page menu, or the hidden copy on a game page), and one game's card.
     cards: () => [...$c('.menu [data-game]')],
@@ -1068,7 +1136,8 @@
   refreshMenu();
   if (player.get()) sync();
   // Old links and bookmarks open a game on the front page as ?play=<game>. ?daily opens today's Daily Challenge.
-  const params = new URLSearchParams(location.search), startId = params.get('play');
+  const RETIRED = { cube: 'rhythm' }; // Old ?play= links of a game that was replaced open the game that took its place.
+  const params = new URLSearchParams(location.search), startId = RETIRED[params.get('play')] || params.get('play');
   if (PAGE) {
     // A game page starts its game right away when it was opened from Play next (#play) or a friend's challenge (?play=<game>).
     // Otherwise it waits for the Play button, so the page stays quick to load and easy to read.
@@ -1076,6 +1145,6 @@
     if (location.hash === '#play') history.replaceState(null, '', location.pathname + location.search); // So a copied address doesn't start the game.
     if (now && cardOf(PAGE)) { setFull(true); openGame(PAGE); }
   } else if (params.has('daily')) openDaily();
-  else if (params.has('board')) openBoards(params.get('board') || 'daily');
+  else if (params.has('board')) openBoards(params.get('board'));
   else if (startId && document.querySelector('[data-game="' + CSS.escape(startId) + '"]')) { setFull(true); openGame(startId); }
 })();
