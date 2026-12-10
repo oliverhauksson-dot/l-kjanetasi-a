@@ -255,3 +255,6 @@ html #cookie-pop h2 { font: 650 17px/1.3 var(--j-font); color: var(--j-text); te
 html #cookie-pop a { color: var(--j-accent-ink); }
 html #cookie-pop button { font: 500 14px/1 var(--j-font); border-radius: var(--j-r); padding: 13px 16px; border: 1px solid var(--j-border-2); color: var(--j-text); }
 html #cookie-pop button.yes { background: var(--j-accent); border-color: var(--j-accent); color: #fff; }
+
+/* The "Don't forget to sign in" box (js/arcade.js, styled in css/arcade.css) in the page's own font. */
+html .signin-pop .sbox { font-family: var(--j-font); }

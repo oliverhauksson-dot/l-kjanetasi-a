@@ -35,6 +35,7 @@
     gp:          { cats: ['Racing', 'Sports'], added: '2026-12-04' },
     pingpong:    { cats: ['Sports'], added: '2026-12-06' },
     territory:   { cats: ['Strategy', 'Action'], added: '2026-12-09' },
+    fliprider:   { cats: ['Action', 'Racing'], added: '2026-12-10' },
   };
 
   // The big card under the top of the front page. Change id to feature another game.

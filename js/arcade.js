@@ -4,7 +4,7 @@
    update(dt) + draw() for canvas games, or dom: true for games built from HTML (Memory).
    Optional input hooks: key(e, down), press(down), point({x, y}), swipe(dx, dy), tap(), stop().
    Optional flags: lowerWins (fewer is better), quietScore (no sound when the score goes up), typing (P doesn't pause),
-   noBoard (no leaderboard: Word Ladder; its card has data-noboard so the Leaderboard page has no tab for it),
+   noBoard (no leaderboard: Word Ladder, Territory.io; a card with data-noboard gets no tab on the Leaderboard page),
    shareText(s) (the "Challenge a friend" message, or null for the usual one),
    square (a dom game whose board is square, so it shrinks to fit a short full screen),
    boardId (a game with several leaderboards, like Apex GP with one per track: the board the next score goes on),
@@ -519,15 +519,82 @@
     const help = document.createElement('p'); help.className = 'whohelp';
     help.textContent = 'New name? Make up any 4-digit PIN and remember it. On another phone or computer, type the same name and PIN to get your scores and badges there too.';
     const form = nameForm('Save name', async (name, pin) => {
-      const { data, error } = await api('/api/name', { name, pin });
-      if (error) return error;
-      player.set(data.name, pin);
-      whoNote = data.created ? 'Name saved! Remember your PIN for your other devices.' : 'Welcome back, ' + data.name + '! Your scores and badges from your other devices are on their way.';
-      paintWho(); sync();
-      return null;
+      const { error } = await signIn(name, pin);
+      return error || null;
     });
     who.append(tag, form, help);
     emit('who', null);
+  }
+  // Signs in with a leaderboard name and PIN: a new name is claimed, a taken one needs its PIN (POST /api/name).
+  // Used by the box under the Daily Challenge and by the "Don't forget to sign in" popup.
+  async function signIn(name, pin) {
+    const { data, error } = await api('/api/name', { name, pin });
+    if (error) return { error };
+    player.set(data.name, pin);
+    whoNote = data.created ? 'Name saved! Remember your PIN for your other devices.' : 'Welcome back, ' + data.name + '! Your scores and badges from your other devices are on their way.';
+    paintWho(); sync();
+    return { data };
+  }
+
+  /* ---------- "Don't forget to sign in" popup ---------- */
+  // Opening the front page without a leaderboard name asks once per visit: sign in with a name and PIN, or play as a guest.
+  // It waits for the cookie box, and stays away from links straight into a game, a challenge, the Daily or a board.
+  const ASKED = 'arcade:signin-asked';
+  function askSignIn() {
+    if (player.get() || $('#signin-pop')) return;
+    try { if (sessionStorage.getItem(ASKED)) return; sessionStorage.setItem(ASKED, '1'); } catch (e) {}
+    const pop = document.createElement('div'); pop.id = 'signin-pop'; pop.className = 'signin-pop';
+    pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-modal', 'true'); pop.setAttribute('aria-labelledby', 'signin-title');
+    pop.innerHTML =
+      '<form class="sbox" novalidate>' +
+      '<div class="sicon" aria-hidden="true">👋</div>' +
+      '<h2 id="signin-title">Don’t forget to sign in</h2>' +
+      '<p class="slead">Save your scores, streak and badges on every device, and get your name on the leaderboard.</p>' +
+      '<label class="sfield"><span>Name</span><input name="name" maxlength="12" autocomplete="nickname" autocapitalize="characters" spellcheck="false" placeholder="e.g. OLIVER"></label>' +
+      '<label class="sfield"><span>4-digit PIN</span><input name="pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••"></label>' +
+      '<p class="smsg" aria-live="polite"></p>' +
+      '<button class="sgo" type="submit">Sign in</button>' +
+      '<p class="shelp">New here? Pick any name and make up a PIN. Already have a name? Type it with your PIN.</p>' +
+      '<div class="sor"><span>or</span></div>' +
+      '<button class="sguest" type="button">Just play as a guest</button>' +
+      '<p class="snote">As a guest, your scores are saved on this device only.</p>' +
+      '</form>';
+    const form = pop.querySelector('form'), name = form.elements.name, pin = form.elements.pin;
+    const msg = pop.querySelector('.smsg'), go = pop.querySelector('.sgo');
+    name.value = player.lastName();
+    const close = () => { pop.classList.add('out'); document.removeEventListener('keydown', esc); setTimeout(() => pop.remove(), 180); };
+    const esc = (e) => { if (e.key === 'Escape') close(); };
+    document.addEventListener('keydown', esc);
+    pop.querySelector('.sguest').addEventListener('click', close);
+    pop.addEventListener('click', (e) => { if (e.target === pop) close(); }); // A tap beside the box is "play as a guest" too.
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const n = cleanName(name.value), p = pin.value.trim();
+      if (!n) { msg.textContent = 'Type a name first (A-Z, 0-9).'; name.focus(); return; }
+      if (!/^[0-9]{4}$/.test(p)) { msg.textContent = 'The PIN is 4 digits, like 2580.'; pin.focus(); return; }
+      go.disabled = true; go.textContent = 'Signing in…'; msg.textContent = '';
+      const { data, error } = await signIn(n, p);
+      if (error) { msg.textContent = error; go.disabled = false; go.textContent = 'Sign in'; return; }
+      form.classList.add('done');
+      form.innerHTML = '<div class="sicon" aria-hidden="true">🎉</div><h2></h2><p class="slead"></p>';
+      form.querySelector('h2').textContent = (data.created ? 'Welcome, ' : 'Welcome back, ') + data.name + '!';
+      form.querySelector('.slead').textContent = data.created ? 'You’re signed in. Remember your PIN for your other devices.' : 'You’re signed in. Your scores and badges are on their way.';
+      setTimeout(close, 1800);
+    });
+    document.body.appendChild(pop);
+    (name.value ? pin : name).focus({ preventScroll: true });
+  }
+  function maybeAskSignIn() {
+    if (PAGE || !$('#home') || player.get()) return;
+    const q = new URLSearchParams(location.search);
+    if (['play', 'daily', 'board', 'beat', 'profile'].some((k) => q.has(k))) return;
+    // A first visit gets the cookie question first (js/consent.js); ask after it's answered.
+    const later = (ms) => setTimeout(() => { if (!home.hidden) askSignIn(); }, ms);
+    let answered = false; try { answered = !!localStorage.getItem('pa-cookies'); } catch (e) {}
+    if (answered) { later(700); return; }
+    document.addEventListener('pa-cookies', () => later(400), { once: true });
+    // Visitors in Europe may get Google's own cookie message instead, which doesn't tell us when it's done.
+    setTimeout(() => { if (!home.hidden && !$('#cookie-pop') && !$('.fc-consent-root')) askSignIn(); }, 5000);
   }
 
   /* ---------- Your scores on every device ---------- */
@@ -1160,4 +1227,5 @@
   } else if (params.has('daily')) openDaily();
   else if (params.has('board')) openBoards(params.get('board'));
   else if (startId && cardOf(startId)) { setFull(true); openGame(startId); }
+  else maybeAskSignIn();
 })();

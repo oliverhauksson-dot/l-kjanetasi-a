@@ -16,7 +16,7 @@
    cut its trail before it can close it, and the better ones see it coming sooner. Every 40 seconds the level goes up:
    one more bot joins and every bot gets a little smarter.
 
-   Points (the leaderboard): 1 for every square of land you capture and 100 for every player you knock out,
+   Points (the score; there is no top 10 for Territory.io, noBoard): 1 for every square of land you capture and 100 for every player you knock out,
    x2 on Normal and x3 on Hard. Coins: 1 for every 20 squares, 5 for a knock-out, coins you drive over on the map,
    and bonuses for 5, 10, 25 and 50% of the map. Coins unlock skins on the start screen.
    Coins, skins and the chosen level are saved in this browser (localStorage "territory:save").
@@ -810,7 +810,7 @@
 
   /* ---------- The game ---------- */
   const game = {
-    W, H, color: 'var(--cyan)', title: 'Territory.io', label: 'Points', quietScore: true,
+    W, H, color: 'var(--cyan)', title: 'Territory.io', label: 'Points', quietScore: true, noBoard: true,
     hint: TOUCH
       ? 'Drag to steer. Loop back to your land to capture. Keep your trail safe!'
       : '<kbd>←</kbd><kbd>↑</kbd><kbd>→</kbd><kbd>↓</kbd> or <kbd>WASD</kbd> to steer (or drag). Leave your land, loop back to capture it. <kbd>P</kbd> pause, <kbd>R</kbd> restart, <kbd>M</kbd> menu',
@@ -927,7 +927,7 @@
       world.waiting = false;
       r.final = r.rank;
     },
-    // The run is over: save coins and stats, then the game-over screen (with Play again and the top 10).
+    // The run is over: save coins and stats, then the game-over screen (with Play again; no top 10).
     finish(won) {
       if (this.phase === 'over') return;
       const r = this.run, all = r.alive;
