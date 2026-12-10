@@ -1,13 +1,17 @@
-/* jurtu.com front page: the hero pictures, featured game, game grid (categories, search, favourites), recently played
+/* jurtu.com front page: the neon sign at the top, featured game, game grid (categories, search, favourites), recently played
    and the top players box. Styles in css/home.css.
    Every game comes from its card in _includes/cards.html (name, description, leaderboard settings) plus its line in
    js/game-data.js (categories, picture, release day), so a new game shows up here by itself.
    Games open the same way as before: full screen on top of the front page (Arcade.play). Every game link is also a real
    link to the game's own page (games/<id>.html), for search engines and for opening a game in a new tab. */
 (() => {
-  /* ---------- The glowing jurtu.com at the top (js/neon-logo.js) ---------- */
-  // Started once the page is idle, so it never holds up the games. Without WebGL 2 the plain word in the box stays.
+  /* ---------- The top of the page: the glowing jurtu.com (js/neon-logo.js) and the spiral behind it (js/line-spiral.js) ---------- */
+  // Both start once the page is idle, so they never hold up the games. Without WebGL 2 the plain word stays on the dark
+  // sign. Phones draw both at 30 frames a second and the spiral at a lower resolution; with Data Saver on there is no
+  // spiral and the sign doesn't wander. Both stop while scrolled away or while a game is open.
   const neon = document.getElementById('neon');
+  const herobg = document.getElementById('herobg');
+  const hero = document.getElementById('top');
   if (neon && window.NeonLogo) {
     const start = () => {
       const phone = matchMedia('(pointer: coarse)').matches;
@@ -16,7 +20,7 @@
       try {
         logo = window.NeonLogo(neon, {
           text: 'jurtu.com',
-          fontFamily: '"Geist", ui-sans-serif, system-ui, sans-serif',
+          fontFamily: '"Archivo", ui-sans-serif, system-ui, sans-serif',
           fontWeight: 600,
           scale: innerWidth < 640 ? 0.92 : 0.8, // on a phone the word is as wide as it can be
           baseColor: '#A598FF', // jurtu violet, lit, where it isn't hot
@@ -29,6 +33,24 @@
         });
       } catch (e) { logo = null; }
       if (!logo) neon.classList.add('off');
+      // The spiral: a tunnel of light lines behind the sign, its centre behind the word.
+      if (!logo || !herobg || !hero || !hero.hasAttribute('data-spiral') || saver || !window.LineSpiral) return;
+      const box = hero.getBoundingClientRect(), word = neon.getBoundingClientRect();
+      let spiral = null;
+      try {
+        spiral = window.LineSpiral(herobg, {
+          colors: ['#efeaff', '#a598ff', '#6658d3', '#c45cf0', '#f080dc', '#72d8f7'],
+          colorSpread: 1.2, colorSpeed: 0.2,
+          lines: 6, layers: phone ? 2 : 3, twist: 0.8, speed: 0.6, spin: 0.12,
+          thickness: 1, warp: 0.45, streaks: 0.7, depth: 1, blur: 0.35, glow: 0.7, brightness: 0.75,
+          fade: 0.35,
+          centerX: 0.5,
+          centerY: box.height ? Math.min(0.6, Math.max(0.2, (word.top + word.height / 2 - box.top) / box.height)) : 0.4,
+          dpr: phone ? 1 : Math.min(window.devicePixelRatio || 1, 1.5),
+          fps: phone ? 30 : 0,
+        });
+      } catch (e) { spiral = null; }
+      if (spiral) requestAnimationFrame(() => herobg.classList.add('on'));
     };
     if ('requestIdleCallback' in window) requestIdleCallback(start, { timeout: 1200 });
     else setTimeout(start, 300);

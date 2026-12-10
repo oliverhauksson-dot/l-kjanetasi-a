@@ -12,7 +12,7 @@ const CORE = ['./', 'css/arcade.css', 'css/xmas.css', 'js/arcade.js', 'js/vendor
   'higher-or-lower-questions.txt', // The Higher or Lower cards (js/games/higherlower.js reads them).
   ...GAMES.map((g) => 'js/games/' + g + '.js')];
 // The light look of the front page: its styles, scripts, font and the game pictures.
-CORE.push('css/tokens.css', 'css/site.css', 'css/home.css', 'js/game-data.js', 'js/library.js', 'js/site.js', 'js/home.js', 'js/neon-logo.js', 'fonts/archivo-latin.woff2',
+CORE.push('css/tokens.css', 'css/site.css', 'css/home.css', 'js/game-data.js', 'js/library.js', 'js/site.js', 'js/home.js', 'js/neon-logo.js', 'js/line-spiral.js', 'fonts/archivo-latin.woff2',
   ...GAMES.filter((g) => g !== 'ladder').map((g) => 'images/thumbs/' + g + '.webp'), 'images/thumbs/gp-feature.webp');
 const HOME = new URL('./', self.location).href;
 

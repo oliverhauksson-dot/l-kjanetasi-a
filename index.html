@@ -282,6 +282,7 @@
 <script src="js/search.js?v={{ site.time | date: '%s' }}" defer></script>
 <script src="js/site.js?v={{ site.time | date: '%s' }}" defer></script>
 <script src="js/neon-logo.js?v={{ site.time | date: '%s' }}" defer></script>
+<script src="js/line-spiral.js?v={{ site.time | date: '%s' }}" defer></script>
 <script src="js/home.js?v={{ site.time | date: '%s' }}" defer></script>
 </head>
 <body>
@@ -328,7 +329,8 @@
 
 <main class="wrap" id="main">
   <div id="home">
-    <section class="hero" id="top" aria-labelledby="hero-h">
+    <section class="hero" id="top" aria-labelledby="hero-h" data-spiral>
+      <div class="hero-bg" id="herobg" aria-hidden="true"></div>
       <div class="mq-top">
         <div class="notes" id="notes"></div>
         <p class="mq-count"><b><span data-count>23</span> free games.</b> No download, no sign-up.</p>

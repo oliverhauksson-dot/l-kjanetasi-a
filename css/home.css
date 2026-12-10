@@ -23,6 +23,15 @@
   position: relative; margin: clamp(12px, 2.4vw, 28px) 0 clamp(48px, 7vw, 88px); padding: clamp(18px, 2.6vw, 30px) clamp(18px, 3.4vw, 44px) clamp(22px, 3vw, 36px);
   background: var(--j-night); color: #fff; border-radius: var(--j-r-xl); overflow: hidden; isolation: isolate;
 }
+/* The spiral of light lines behind the sign (js/line-spiral.js). It fades in once drawn; the bottom darkens again so the
+   heading and buttons stay easy to read. It never takes a tap: taps go to whatever is on top. */
+.hero-bg { position: absolute; inset: 0; z-index: -2; pointer-events: none; opacity: 0; transition: opacity 1.4s var(--j-ease); }
+.hero-bg.on { opacity: 1; }
+.hero-bg canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.hero-bg::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(to bottom, rgba(18, 14, 38, 0) 42%, rgba(18, 14, 38, .72) 74%, rgba(18, 14, 38, .9) 100%);
+}
 .mq-top { display: flex; align-items: center; gap: 12px 24px; min-height: 24px; font-size: 14px; color: rgba(255, 255, 255, .62); }
 .mq-count { margin: 0 0 0 auto; text-align: right; }
 .mq-count b { color: #fff; font-weight: 600; }
@@ -278,6 +287,7 @@
   .mq-top { min-height: 0; font-size: 13px; }
   .notes .note, .season { font-size: 13px; }
   .neon { margin-top: 6px; }
+  .hero-bg::after { background: linear-gradient(to bottom, rgba(18, 14, 38, 0) 24%, rgba(18, 14, 38, .78) 46%, rgba(18, 14, 38, .92) 70%); }
   .mq-side { gap: 16px; }
   .hero-lead { font-size: 15px; }
   .hero-cta { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
