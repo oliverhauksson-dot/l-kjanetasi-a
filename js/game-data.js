@@ -47,9 +47,6 @@
     tags: ['3D', 'Race friends live', 'Lap-time top 10'],
   };
 
-  // The six pictures next to the big title: games that look good small. Games without a picture are skipped.
-  const HERO = ['chase', 'ski', 'fishing', 'muncher', 'minigolf', 'stack'];
-
   const info = (id) => {
     const g = GAMES[id] || {};
     return {
@@ -60,5 +57,5 @@
     };
   };
 
-  window.Jurtu = Object.assign(window.Jurtu || {}, { CATEGORIES, GAMES, FEATURED, HERO, info });
+  window.Jurtu = Object.assign(window.Jurtu || {}, { CATEGORIES, GAMES, FEATURED, info });
 })();

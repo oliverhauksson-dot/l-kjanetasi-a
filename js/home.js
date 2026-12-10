@@ -19,8 +19,8 @@
           fontFamily: '"Geist", ui-sans-serif, system-ui, sans-serif',
           fontWeight: 600,
           scale: innerWidth < 640 ? 0.92 : 0.8, // on a phone the word is as wide as it can be
-          baseColor: '#6658D3', // jurtu purple where it isn't hot
-          colors: ['#ffd6f5', '#f28be0', '#b06cf0', '#8f84f0', '#6fd6f7', '#5aaef0', '#4b3fb0', '#15111f'],
+          baseColor: '#A598FF', // jurtu violet, lit, where it isn't hot
+          colors: ['#ffd1f3', '#f080dc', '#c45cf0', '#a6f3fa', '#72d8f7', '#5aaef0', '#3d3fbf', '#120e26'], // rim to core; the core is the marquee's own night colour
           heat: 0.5, radius: 1.5, softness: 0.18, swell: 0.1, speed: 2,
           idle: saver ? 'none' : 'drift',
           dpr: phone ? 1.5 : 2,
@@ -43,10 +43,7 @@
   const ICON = {
     play: '<svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M6 4.2v11.6a.8.8 0 0 0 1.2.7l9.3-5.8a.8.8 0 0 0 0-1.4L7.2 3.5A.8.8 0 0 0 6 4.2z"/></svg>',
     heart: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M10 16.5s-6.5-3.9-6.5-8.6A3.6 3.6 0 0 1 10 5.7a3.6 3.6 0 0 1 6.5 2.2c0 4.7-6.5 8.6-6.5 8.6z"/></svg>',
-    star: '<svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="m10 2.5 2.3 4.8 5.2.7-3.8 3.6.9 5.2L10 14.3l-4.6 2.5.9-5.2L2.5 8l5.2-.7z"/></svg>',
     search: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="9" r="5.5"/><path d="m13.2 13.2 3.3 3.3"/></svg>',
-    trophy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h8v6a4 4 0 0 1-8 0z"/><path d="M8 6H5v1.5A3.5 3.5 0 0 0 8.5 11M16 6h3v1.5a3.5 3.5 0 0 1-3.5 3.5M12 14v3M8.5 20h7l-.8-3h-5.4z"/></svg>',
-    flame: '<svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M10.6 2.2c.3 2.4-.8 3.8-2 5.1C7.3 8.7 6 10 6 12.2A4 4 0 0 0 10 16a4 4 0 0 0 4-3.9c0-1.5-.6-2.5-1.3-3.4.1 1.2-.4 2-1.2 2.3.6-2.6-.2-6.3-.9-8.8z"/></svg>',
   };
 
   /* ---------- The games ---------- */
@@ -71,11 +68,6 @@
   function popular() {
     const p = plays(), n = (g) => Number(p[g.id]) || 0;
     return games.slice().sort((a, b) => (b.isNew - a.isNew) || (n(b) - n(a)) || (a.i - b.i));
-  }
-  // The three most played games get a "Popular" mark (only once there are real play counts).
-  function hotSet() {
-    const p = plays(), n = (g) => Number(p[g.id]) || 0;
-    return new Set(games.filter((g) => !g.isNew && n(g) > 0).sort((a, b) => n(b) - n(a)).slice(0, 3).map((g) => g.id));
   }
   // A score the way the game shows it (lap times, places), with thousands written as 12,340.
   const show = (gid, v) => { const s = A.fmt(gid, v); return /^\d{4,}$/.test(s) ? Number(s).toLocaleString('en') : s; };
@@ -139,26 +131,6 @@
     J.lib.toggleFav(b.dataset.fav);
   });
 
-  /* ---------- Hero pictures ---------- */
-  function paintHero() {
-    const box = $('#heroart'); if (!box) return;
-    const F = (J.FEATURED || {}).id;
-    const pick = (J.HERO || []).map((id) => byId.get(id)).filter(Boolean).concat(popular().filter((g) => g.id !== F))
-      .filter((g, i, all) => g.thumb && all.indexOf(g) === i).slice(0, 6);
-    box.textContent = '';
-    if (pick.length < 6) { box.hidden = true; return; }
-    for (let c = 0; c < 3; c++) {
-      const col = el('div', 'col');
-      pick.slice(c * 2, c * 2 + 2).forEach((g) => {
-        const a = playLink(g, 'htile', 'Play ' + g.name); a.tabIndex = -1; a.dataset.place = 'hero';
-        const img = picture(g, '').firstChild; img.loading = 'eager';
-        a.append(img, el('span', '', g.name));
-        col.appendChild(a);
-      });
-      box.appendChild(col);
-    }
-  }
-
   /* ---------- Featured game ---------- */
   function paintFeatured() {
     const box = $('#featured'), F = J.FEATURED || {};
@@ -169,10 +141,10 @@
     const img = picture(g, '', g.id === F.id ? F.image : '').firstChild; img.loading = 'eager';
     pic.appendChild(img.tagName === 'IMG' ? img : picture(g, 'gthumb art'));
     const bodyEl = el('div', 'fbody');
-    const badge = el('span', 'pill'); badge.append(svg(ICON.star), 'Featured');
+    const badge = el('span', 'pill', 'Featured');
     const h = el('h2', '', g.name);
     const text = el('p', '', g.id === F.id && F.text ? F.text : g.desc);
-    bodyEl.append(badge, el('p', 'fcat', g.cats.join(' · ')), h, text);
+    bodyEl.append(badge, el('p', 'fcat', g.cats.join(', ')), h, text);
     if (g.id === F.id && Array.isArray(F.tags) && F.tags.length) {
       const tags = el('ul', 'ftags'); tags.setAttribute('aria-label', 'Highlights');
       F.tags.forEach((t) => tags.appendChild(el('li', '', t)));
@@ -207,7 +179,7 @@
   const state = { cat: 'all', q: '', more: false };
   const cats = $('#cats'), empty = $('#gempty'), more = $('#gmore'), box = $('#gsearch'), head = $('#games-h'), sub = $('#gsub');
   const cardEls = new Map();
-  function cardEl(g, hot) {
+  function cardEl(g) {
     let c = cardEls.get(g.id);
     if (!c) {
       c = el('article', 'gcard'); c.dataset.id = g.id;
@@ -221,7 +193,6 @@
     const badge = c.querySelector('.gbadge');
     badge.className = 'gbadge' + (g.isNew ? ' new' : ''); badge.textContent = '';
     if (g.isNew) badge.textContent = 'New';
-    else if (hot.has(g.id)) badge.append(svg(ICON.flame), 'Popular');
     badge.hidden = !badge.textContent;
     const best = bestText(g), bestEl = c.querySelector('.gbest');
     bestEl.textContent = ''; if (best) { bestEl.append('Best '); bestEl.appendChild(el('b', '', best)); }
@@ -265,10 +236,10 @@
     empty.appendChild(btn);
   }
   function paintGrid() {
-    const list = matching(state.cat), hot = hotSet();
+    const list = matching(state.cat);
     const short = state.cat === 'all' && !state.q.trim() && !state.more;
     const shown = short ? list.slice(0, limit()) : list;
-    grid.replaceChildren(...shown.map((g) => cardEl(g, hot)));
+    grid.replaceChildren(...shown.map((g) => cardEl(g)));
     more.hidden = !short || list.length <= shown.length;
     more.textContent = 'Show all ' + list.length + ' games';
     const name = state.cat === 'all' ? '' : state.cat === 'fav' ? 'Your favourites' : state.cat;
@@ -314,14 +285,15 @@
   }
   function row(rank, name, score, me) {
     const li = el('li', me ? 'me' : '');
-    li.append(el('span', 'rk', String(rank)), J.avatar ? J.avatar(name) : el('span'), el('span', 'nm', name), el('span', 'sc', score));
+    const ld = el('span', 'ld'); ld.setAttribute('aria-hidden', 'true');
+    li.append(el('span', 'rk', String(rank)), el('span', 'nm', name), ld, el('span', 'sc', score));
     return li;
   }
   async function loadLb() {
     const ask = ++lbAsk, gid = lbGame;
     lbList.textContent = ''; lbMe.hidden = true;
     if (!gid) { lbList.appendChild(el('li')).appendChild(el('span', 'msg', 'No leaderboards yet.')); return; }
-    for (let i = 0; i < 5; i++) { const li = el('li', 'skel'); li.setAttribute('aria-hidden', 'true'); li.append(el('span', 'rk', String(i + 1)), el('span', 'avatar'), el('span', 'sk'), el('span', 'sk')); li.lastChild.style.width = '44px'; lbList.appendChild(li); }
+    for (let i = 0; i < 5; i++) { const li = el('li', 'skel'); li.setAttribute('aria-hidden', 'true'); li.append(el('span', 'rk', String(i + 1)), el('span', 'sk'), el('span'), el('span', 'sk')); li.lastChild.style.width = '56px'; lbList.appendChild(li); }
     const { data, error } = await A.scores(gid);
     if (ask !== lbAsk) return;
     lbList.textContent = '';
@@ -378,7 +350,6 @@
     paintGrid(); paintLbTabs(); if (lbStarted) loadLb();
   });
 
-  paintHero();
   paintFeatured();
   paintRecent();
   paintLbTabs();

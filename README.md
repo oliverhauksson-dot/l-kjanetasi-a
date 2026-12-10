@@ -41,7 +41,7 @@ To try your changes first, run `python3 serve.py` and open Higher or Lower. On y
 Plain HTML, CSS and JavaScript. There is no build step: GitHub Pages serves these files as they are.
 
 - `index.html`: the home page (light look): top bar, hero, featured game, game grid, daily challenge, top players, footer, and the game screen.
-- `css/tokens.css`: the light look's colours, font (Geist), corners, shadows and spacing, in one place.
+- `css/tokens.css`: the light look's colours, font (Archivo), corners, shadows and spacing, in one place.
 - `css/site.css`: the parts every light page shares (top bar, phone bottom bar, footer, buttons) and the light version of the game screen, leaderboard and profile.
 - `css/home.css`: the home page's own sections.
 - `js/game-data.js`: the game registry: each game's categories, picture and release day, the featured game and the six pictures next to the title. A new game gets one line here.

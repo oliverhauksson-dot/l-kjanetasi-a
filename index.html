@@ -267,7 +267,7 @@
 }
 </script>
 {% include head-end.html %}
-<link rel="preload" href="fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/arcade.css?v={{ site.time | date: '%s' }}">
 <link rel="stylesheet" href="css/tokens.css?v={{ site.time | date: '%s' }}">
 <link rel="stylesheet" href="css/site.css?v={{ site.time | date: '%s' }}">
@@ -328,21 +328,24 @@
 
 <main class="wrap" id="main">
   <div id="home">
-    <div class="neon" id="neon" role="img" aria-label="jurtu.com"><span class="neon-word" aria-hidden="true">jurtu.com</span></div>
-    <section class="hero" id="top">
-      <div class="hero-copy">
-        <p class="hero-kicker"><span class="dot" aria-hidden="true"></span><span><span data-count>22</span> free games · no download, no sign-up</span></p>
-        <h1>A little fun goes a long way.</h1>
-        <p class="hero-lead">Discover free games, beat high scores and challenge your friends.</p>
-        <div class="hero-cta">
-          <a class="btn btn-primary" href="#games" data-go="games">Explore games <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h11M11 5.5 15.5 10 11 14.5"/></svg></a>
-          <button type="button" class="btn btn-secondary" data-go="boards">View leaderboard</button>
-        </div>
+    <section class="hero" id="top" aria-labelledby="hero-h">
+      <div class="mq-top">
         <div class="notes" id="notes"></div>
-        <p class="hero-install"><button class="textlink install" id="install" hidden>Add jurtu to your home screen</button></p>
-        <p class="itip" id="itip" hidden>On iPhone or iPad: tap the Share button at the bottom of Safari, then <b>Add to Home Screen</b>. jurtu.com then opens like an app.</p>
+        <p class="mq-count"><b><span data-count>23</span> free games.</b> No download, no sign-up.</p>
       </div>
-      <div class="hero-art" id="heroart" aria-hidden="true"></div>
+      <div class="neon" id="neon" role="img" aria-label="jurtu.com"><span class="neon-word" aria-hidden="true">jurtu.com</span></div>
+      <div class="mq-foot">
+        <h1 id="hero-h">A little fun goes a long way.</h1>
+        <div class="mq-side">
+          <p class="hero-lead">Discover free games, beat high scores and challenge your friends.</p>
+          <div class="hero-cta">
+            <a class="btn btn-primary" href="#games" data-go="games">Explore games</a>
+            <button type="button" class="btn btn-secondary" data-go="boards">View leaderboard</button>
+          </div>
+          <p class="hero-install"><button class="textlink install" id="install" hidden>Add jurtu to your home screen</button></p>
+          <p class="itip" id="itip" hidden>On iPhone or iPad: tap the Share button at the bottom of Safari, then <b>Add to Home Screen</b>. jurtu.com then opens like an app.</p>
+        </div>
+      </div>
     </section>
 
     <section class="recent" id="recent" aria-labelledby="recent-h" hidden>
