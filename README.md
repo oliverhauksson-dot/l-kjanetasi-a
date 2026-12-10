@@ -40,8 +40,14 @@ To try your changes first, run `python3 serve.py` and open Higher or Lower. On y
 
 Plain HTML, CSS and JavaScript. There is no build step: GitHub Pages serves these files as they are.
 
-- `index.html`: the home page with the game cards and the game screen.
-- `css/arcade.css`: styles for the home page and game screen. The colours (midnight blue, sapphire, ocean cyan, a little gold) are set at the top of this file.
+- `index.html`: the home page (light look): top bar, hero, featured game, game grid, daily challenge, top players, footer, and the game screen.
+- `css/tokens.css`: the light look's colours, font (Geist), corners, shadows and spacing, in one place.
+- `css/site.css`: the parts every light page shares (top bar, phone bottom bar, footer, buttons) and the light version of the game screen, leaderboard and profile.
+- `css/home.css`: the home page's own sections.
+- `js/game-data.js`: the game registry: each game's categories, picture and release day, the featured game and the six pictures next to the title. A new game gets one line here.
+- `js/home.js`: builds the home page from the game cards and the registry (grid, categories, search, favourites, recently played, top players). `js/site.js`: the top bar and bottom bar. `js/library.js`: favourites and recently played (saved in the browser). `js/search.js`: the game search.
+- `images/thumbs/<game>.webp`: the game pictures on the home page (640 x 480, real screenshots of each game).
+- `css/arcade.css`: styles for the game screen (and the dark look the other pages still use). The dark colours (midnight blue, sapphire, ocean cyan, a little gold) are set at the top of this file.
 - `js/arcade.js`: the shared part (menu, game screen, controls, sound, saved scores).
 - `js/progress.js`: daily streaks, badges, the My profile page, and "Challenge a friend" links. All saved in the player's own browser. To add a badge, add a line to `BADGES` in that file.
 - `higher-or-lower-questions.txt`: the cards for Higher or Lower (see above).

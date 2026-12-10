@@ -25,15 +25,17 @@
     fetch(API + '/api/plays', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ game: d.id }) }).catch(() => {});
   });
 
-  // The rest sorts the cards, so it is only for the front page.
+  // The rest is only for the front page. The light front page (#grid, js/home.js) sorts its own game grid with the same
+  // counts: it reads them from this browser, and hears about fresh ones through the "arcade:plays" event.
   const menu = document.getElementById('menu');
-  if (!menu) return;
+  if (!menu && !document.getElementById('grid')) return;
 
   // The order in index.html, used when two games have the same number of plays.
-  const cards = [...menu.querySelectorAll('.card[data-game]')];
+  const cards = menu ? [...menu.querySelectorAll('.card[data-game]')] : [];
   const first = new Map(cards.map((c, i) => [c, i]));
 
   function sort(plays) {
+    if (!menu) return;
     const day = today();
     const pinned = (c) => (c.dataset.new && c.dataset.new >= day ? 1 : 0);
     const n = (c) => Number(plays[c.dataset.game]) || 0;
@@ -52,6 +54,7 @@
     fetch(API + '/api/plays').then((r) => (r.ok ? r.json() : null)).then((d) => {
       if (!d || !d.plays) return;
       keep(KEY, { at: Date.now(), plays: d.plays });
+      document.dispatchEvent(new CustomEvent('arcade:plays', { detail: { plays: d.plays, first: !saved } }));
       const home = document.getElementById('home'), box = document.getElementById('gsearch');
       if (!saved && home && !home.hidden && !(box && box.value.trim())) sort(d.plays);
     }).catch(() => {});

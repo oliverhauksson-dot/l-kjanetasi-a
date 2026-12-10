@@ -205,11 +205,14 @@
   function paintHome() {
     if (!streakBtn) return; // A game's own page has no streak or badges buttons.
     const n = liveStreak();
-    streakBtn.textContent = n ? '🔥 ' + n + '-DAY STREAK' : '🔥 START A STREAK';
+    // The light front page has a small flame with the number in the top bar ([data-streak]); the old one had words.
+    const num = streakBtn.querySelector('[data-streak]');
+    if (num) num.textContent = n; else streakBtn.textContent = n ? '🔥 ' + n + '-DAY STREAK' : '🔥 START A STREAK';
     streakBtn.classList.toggle('cold', !n);
     streakBtn.title = !n ? 'Finish a game today to start a streak.'
       : P.streak.last === localDay() ? 'You played today. Come back tomorrow!' : 'Play a game today to keep your streak!';
-    profBtn.textContent = '🏅 MY BADGES ' + Object.keys(P.badges).filter((b) => badge(b)).length + '/' + BADGES.length;
+    if (num) streakBtn.setAttribute('aria-label', (n ? n + '-day streak. ' : 'No streak yet. ') + streakBtn.title);
+    if (!profBtn.querySelector('[data-who]')) profBtn.textContent = '🏅 MY BADGES ' + Object.keys(P.badges).filter((b) => badge(b)).length + '/' + BADGES.length;
   }
 
   /* ---------- My profile page ---------- */
@@ -217,7 +220,9 @@
   function stat(n, label) { const d = el('div', 'pstat'); d.append(el('b', '', String(n)), el('span', '', label)); return d; }
   function openProfile() {
     const me = A.player.get();
-    $('#pname').textContent = me ? 'Playing as ' + me.name : 'No leaderboard name yet. Pick one in the Daily Challenge box.';
+    // The light front page signs in right on this page (#who), which already says who is playing.
+    $('#pname').textContent = $('#profile #who') ? (me ? '' : 'Not signed in yet. Pick a leaderboard name and PIN to save your scores and badges on every device.')
+      : me ? 'Playing as ' + me.name : 'No leaderboard name yet. Pick one in the Daily Challenge box.';
     const n = liveStreak();
     const nudge = !P.total ? 'Finish any game to start your first streak.'
       : P.streak.last === localDay() ? 'You played today. Come back tomorrow to make it ' + (n + 1) + '!'
@@ -249,6 +254,7 @@
     window.scrollTo(0, 0);
   }
   function closeProfile() { prof.hidden = true; home.hidden = false; paintHome(); profBtn.focus(); }
+  A.openProfile = () => { if (prof) openProfile(); }; // For the top bar and the phone's bottom bar (js/site.js).
   if (prof) { // The profile page is only on the front page.
     streakBtn.addEventListener('click', openProfile);
     profBtn.addEventListener('click', openProfile);

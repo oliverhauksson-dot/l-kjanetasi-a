@@ -512,9 +512,10 @@
       change.addEventListener('click', () => { sync(me); player.forget(); whoNote = ''; paintWho(); });
       who.append(p, change);
       if (whoNote) { const n = document.createElement('p'); n.className = 'lbmsg'; n.textContent = whoNote; who.appendChild(n); }
+      emit('who', me); // The top bar shows the name (js/site.js).
       return;
     }
-    const tag = document.createElement('p'); tag.className = 'dtag'; tag.textContent = 'YOUR LEADERBOARD NAME';
+    const tag = document.createElement('p'); tag.className = 'dtag'; tag.textContent = 'Sign in with a leaderboard name';
     const help = document.createElement('p'); help.className = 'whohelp';
     help.textContent = 'New name? Make up any 4-digit PIN and remember it. On another phone or computer, type the same name and PIN to get your scores and badges there too.';
     const form = nameForm('Save name', async (name, pin) => {
@@ -526,6 +527,7 @@
       return null;
     });
     who.append(tag, form, help);
+    emit('who', null);
   }
 
   /* ---------- Your scores on every device ---------- */
@@ -684,8 +686,8 @@
     if (!btabs.childElementCount) {
       // A game with a board per track (Apex GP) gets a tab for each track instead of one. A game with no board (Word Ladder) gets none.
       const tabs = [...$c('.menu [data-game]:not([data-noboard])')].flatMap((c) => (c.dataset.boards
-        ? subBoards().filter((b) => b.card === c).map((b) => [b.id, c.querySelector('h2').textContent.toUpperCase() + ': ' + b.name.toUpperCase()])
-        : [[c.dataset.game, c.querySelector('h2').textContent.toUpperCase()]]));
+        ? subBoards().filter((b) => b.card === c).map((b) => [b.id, c.querySelector('h2').textContent + ': ' + b.name])
+        : [[c.dataset.game, c.querySelector('h2').textContent]]));
       tabs.forEach(([t, label]) => {
         const b = document.createElement('button'); b.dataset.tab = t; b.textContent = label;
         b.addEventListener('click', () => { tab = t; loadTab(); });
@@ -892,12 +894,17 @@
     load(gid).then((g) => {
       if (dailyShown !== day) return;
       const p = g.daily(day), r = g.result(day);
-      words.textContent = p.start.toUpperCase() + ' TO ' + p.target.toUpperCase() + ' ';
-      const par = document.createElement('span'); par.className = 'dpar'; par.textContent = 'PAR ' + p.par; words.appendChild(par);
+      // The two words as letter tiles (a screen reader hears "COLD to WARM, par 4").
+      words.textContent = '';
+      const word = (w, cls) => { const b = document.createElement('span'); b.className = 'dw' + cls; b.setAttribute('aria-label', w.toUpperCase()); [...w].forEach((ch) => { const i = document.createElement('i'); i.setAttribute('aria-hidden', 'true'); i.textContent = ch; b.appendChild(i); }); return b; };
+      const to = document.createElement('span'); to.className = 'darr'; to.innerHTML = '<span class="sr">to</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13M13 7l5 5-5 5"/></svg>';
+      const par = document.createElement('span'); par.className = 'dpar'; par.textContent = 'Par ' + p.par;
+      words.append(word(p.start, ''), to, word(p.target, ' to'), par);
       lead.textContent = !r ? 'Not climbed yet today.'
         : r.ok ? 'You did it in ' + r.n + ' step' + (r.n === 1 ? '' : 's') + ' for ' + r.s.toLocaleString('en') + ' points. A new ladder comes at midnight.'
           : 'You gave up today. A new ladder comes at midnight.';
-      $('#dplay').textContent = r ? '✓ DONE TODAY' : '▶ PLAY';
+      dailyBox.dataset.state = !r ? 'open' : r.ok ? 'won' : 'lost';
+      $('#dplay').textContent = r ? '✓ Done today' : 'Play now';
       $('#dplay').disabled = !!r;
     }).catch(() => { if (dailyShown === day) lead.textContent = 'Could not load today\'s ladder. Check your connection.'; });
   }
@@ -1094,6 +1101,12 @@
     // For games with a board per track: show the best score for that board at the top of the game screen.
     best: (bid) => { bestEl.textContent = fmtBest(bid); },
     fmt,
+    // For the front page (js/home.js, js/site.js): open a game full screen (call it straight from a tap, so the browser
+    // allows full screen), start downloading a game, open the leaderboard page, and get a game's all-time top 10.
+    play: (gid) => { setFull(true); openGame(gid); },
+    warm: (gid) => load(gid).catch(() => {}),
+    openBoards: (start) => { if (boards) openBoards(start); },
+    scores: (gid) => api(boardUrl(gid)),
   };
 
   /* ---------- Add to home screen ---------- */
@@ -1146,5 +1159,5 @@
     if (now && cardOf(PAGE)) { setFull(true); openGame(PAGE); }
   } else if (params.has('daily')) openDaily();
   else if (params.has('board')) openBoards(params.get('board'));
-  else if (startId && document.querySelector('[data-game="' + CSS.escape(startId) + '"]')) { setFull(true); openGame(startId); }
+  else if (startId && cardOf(startId)) { setFull(true); openGame(startId); }
 })();

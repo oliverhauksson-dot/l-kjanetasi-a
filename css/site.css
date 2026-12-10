@@ -1,0 +1,257 @@
+/* jurtu.com light look: the parts every page of the new design shares.
+   - the base (page colour, font, links, buttons),
+   - the top bar, the phone's bottom bar and the footer,
+   - the light version of the game screen, leaderboard and profile from css/arcade.css.
+   It is loaded after css/arcade.css and only changes how things look, never how they work.
+   Colours, corners and spacing come from css/tokens.css. The games keep their own arcade colours inside .stage. */
+
+/* ---------- The old names in css/arcade.css, pointed at the light colours ---------- */
+:root {
+  --bg: var(--j-bg); --panel: var(--j-surface); --line: var(--j-border); --ink: var(--j-text); --muted: var(--j-text-2);
+  --glass: var(--j-surface); --edge: var(--j-border); --on: #fff; --gold: var(--j-gold); --amber: var(--j-accent);
+  --display: var(--j-font); --body: var(--j-font);
+  color-scheme: light;
+}
+/* Inside the game screen the games keep their arcade letters, like before. */
+.stage { --display: "Press Start 2P", "Courier New", monospace; --body: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace; --glass: #211b31; --edge: #3a3052; --on: #15111f; --gold: #f3cf7c; }
+
+/* ---------- Base ---------- */
+html { background: var(--j-bg); scroll-padding-top: calc(var(--j-bar) + 16px); -webkit-text-size-adjust: 100%; }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+body {
+  margin: 0; padding: 0; min-height: 100vh; min-height: 100dvh;
+  background: var(--j-bg); color: var(--j-text);
+  font: 400 var(--j-fs)/1.55 var(--j-font);
+  -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility;
+}
+img, svg { max-width: 100%; }
+a { color: inherit; }
+:where(a, button, input, select, summary, [tabindex]):focus-visible { outline: none; box-shadow: var(--j-ring); border-radius: var(--j-r-sm); }
+.wrap { max-width: var(--j-max); margin: 0 auto; padding: 0 var(--j-pad); display: block; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.skip {
+  position: fixed; z-index: 100; left: 12px; top: -60px; padding: 10px 14px; border-radius: var(--j-r-sm);
+  background: var(--j-text); color: #fff; text-decoration: none; font-weight: 500; transition: top var(--j-fast);
+}
+.skip:focus { top: 12px; }
+
+/* ---------- Buttons ---------- */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px;
+  font: 500 15px/1 var(--j-font); letter-spacing: -.005em; text-decoration: none; white-space: nowrap;
+  border-radius: var(--j-r); border: 1px solid transparent; cursor: pointer;
+  transition: background-color var(--j-fast) var(--j-ease), border-color var(--j-fast) var(--j-ease), color var(--j-fast), transform var(--j-fast) var(--j-ease), box-shadow var(--j-fast);
+}
+.btn:active { transform: translateY(1px); }
+.btn svg { width: 18px; height: 18px; flex: none; }
+.btn-primary { background: var(--j-accent); color: #fff; box-shadow: 0 1px 2px rgba(48, 36, 140, .25), inset 0 1px 0 rgba(255, 255, 255, .12); }
+.btn-primary:hover { background: var(--j-accent-hover); }
+.btn-secondary { background: var(--j-surface); color: var(--j-text); border-color: var(--j-border); box-shadow: var(--j-sh-1); }
+.btn-secondary:hover { border-color: var(--j-border-2); background: #FCFCFB; }
+.btn-ghost { background: transparent; color: var(--j-text-2); min-height: 36px; padding: 0 10px; }
+.btn-ghost:hover { color: var(--j-text); background: var(--j-surface-2); }
+.btn:disabled { cursor: default; opacity: 1; background: var(--j-surface-2); color: var(--j-text-2); box-shadow: none; transform: none; }
+.textlink { color: var(--j-accent-ink); font-weight: 500; text-decoration: none; display: inline-flex; align-items: center; gap: 4px; background: none; border: 0; padding: 0; cursor: pointer; font: inherit; font-weight: 500; }
+.textlink:hover { color: var(--j-accent-hover); text-decoration: underline; text-underline-offset: 3px; }
+.eyebrow { font-size: var(--j-fs-xs); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--j-text-2); }
+
+/* ---------- Top bar ---------- */
+.topbar {
+  position: sticky; top: 0; z-index: 9;
+  background: rgba(247, 247, 245, .82); -webkit-backdrop-filter: saturate(1.4) blur(14px); backdrop-filter: saturate(1.4) blur(14px);
+  border-bottom: 1px solid transparent; transition: border-color var(--j-mid), background-color var(--j-mid);
+  padding-top: env(safe-area-inset-top);
+}
+.topbar.scrolled { border-bottom-color: var(--j-border); background: rgba(247, 247, 245, .9); }
+.bar { max-width: var(--j-max); margin: 0 auto; padding: 0 var(--j-pad); height: var(--j-bar); display: flex; align-items: center; gap: 28px; }
+.brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: var(--j-text); flex: none; }
+.brand .mark { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; background: var(--j-text); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08); }
+.brand .mark svg { width: 18px; height: 18px; display: block; }
+.brand .word { font-size: 20px; font-weight: 650; letter-spacing: -.035em; }
+.nav { display: flex; align-items: center; gap: 2px; }
+.nav a, .nav button {
+  font: 500 14px/1 var(--j-font); color: var(--j-text-2); text-decoration: none; background: none; border: 0; cursor: pointer;
+  padding: 10px 12px; border-radius: var(--j-r-sm); transition: color var(--j-fast), background-color var(--j-fast);
+}
+.nav a:hover, .nav button:hover { color: var(--j-text); background: rgba(23, 23, 23, .04); }
+.nav [aria-current="page"] { color: var(--j-text); }
+.bar-end { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.streak {
+  display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px 0 10px; cursor: pointer;
+  font: 600 14px/1 var(--j-font); font-variant-numeric: tabular-nums; color: var(--j-text);
+  background: var(--j-surface); border: 1px solid var(--j-border); border-radius: var(--j-r-pill); transition: border-color var(--j-fast);
+}
+.streak:hover { border-color: var(--j-border-2); }
+.streak.cold { color: var(--j-text-2); }
+.streak.cold span { filter: grayscale(1); opacity: .55; }
+.whobtn {
+  display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px; cursor: pointer;
+  font: 500 14px/1 var(--j-font); color: #fff; background: var(--j-text); border: 1px solid var(--j-text); border-radius: var(--j-r-pill);
+  transition: background-color var(--j-fast);
+}
+.whobtn:hover { background: #2a2a2a; }
+.whobtn .avatar { display: none; }
+.whobtn.in { background: var(--j-surface); color: var(--j-text); border-color: var(--j-border); padding: 0 12px 0 4px; }
+.whobtn.in:hover { border-color: var(--j-border-2); }
+.whobtn.in .avatar { display: grid; width: 28px; height: 28px; font-size: 11px; }
+.whobtn [data-who] { max-width: 12ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A round picture made from a player's initials (js/site.js picks the colour from the name). */
+.avatar {
+  display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%;
+  font: 600 12px/1 var(--j-font); letter-spacing: .02em; text-transform: uppercase;
+  background: hsl(var(--h, 250) 70% 94%); color: hsl(var(--h, 250) 45% 34%);
+}
+.menubtn { display: none; width: 40px; height: 40px; place-items: center; border-radius: var(--j-r-sm); border: 1px solid var(--j-border); background: var(--j-surface); color: var(--j-text); cursor: pointer; }
+.menubtn svg { width: 20px; height: 20px; }
+.mnav {
+  position: absolute; left: 0; right: 0; top: 100%; padding: 8px var(--j-pad) 16px;
+  background: var(--j-bg); border-bottom: 1px solid var(--j-border); box-shadow: 0 18px 30px -24px rgba(23, 23, 23, .35);
+  display: grid; gap: 2px;
+}
+.mnav a, .mnav button {
+  display: flex; align-items: center; min-height: 48px; padding: 0 12px; border-radius: var(--j-r-sm);
+  font: 500 16px/1 var(--j-font); color: var(--j-text); text-decoration: none; background: none; border: 0; text-align: left; cursor: pointer;
+}
+.mnav a:hover, .mnav button:hover { background: var(--j-surface-2); }
+.mnav hr { border: 0; border-top: 1px solid var(--j-border); margin: 6px 0; width: 100%; }
+
+/* ---------- Bottom bar (phones) ---------- */
+.tabbar { display: none; }
+@media (max-width: 760px) {
+  .nav, .whobtn { display: none; }
+  .menubtn { display: grid; }
+  .bar { gap: 12px; }
+  .tabbar {
+    position: fixed; z-index: 9; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(5, 1fr);
+    padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+    background: rgba(255, 255, 255, .92); -webkit-backdrop-filter: saturate(1.4) blur(14px); backdrop-filter: saturate(1.4) blur(14px);
+    border-top: 1px solid var(--j-border);
+  }
+  .tabbar a, .tabbar button {
+    display: grid; justify-items: center; align-content: center; gap: 4px; min-height: 50px; padding: 0; border: 0; background: none; cursor: pointer;
+    font: 500 11px/1 var(--j-font); color: var(--j-text-2); text-decoration: none; border-radius: var(--j-r-sm); -webkit-tap-highlight-color: transparent;
+  }
+  .tabbar svg { width: 22px; height: 22px; }
+  .tabbar [aria-current="page"] { color: var(--j-accent); }
+  body { padding-bottom: calc(var(--j-tabbar) + env(safe-area-inset-bottom)); }
+}
+
+/* While a game, the leaderboard or the profile is open, the page shows that instead of the front page (js/site.js sets data-view). */
+body[data-view="game"] .topbar, body[data-view="game"] .tabbar, body[data-view="game"] .site-foot { display: none; }
+body[data-view="game"] { padding-bottom: 0; }
+
+/* ---------- Footer ---------- */
+.site-foot { display: block; border-top: 1px solid var(--j-border); margin-top: var(--j-16); background: var(--j-surface); color: var(--j-text-2); font-size: 14px; }
+.site-foot .brand { color: var(--j-text); }
+.foot-in { max-width: var(--j-max); margin: 0 auto; padding: var(--j-12) var(--j-pad) var(--j-8); display: grid; gap: var(--j-10); grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 1fr)); }
+.foot-brand p { margin: 12px 0 0; color: var(--j-text-2); max-width: 34ch; font-size: 14px; }
+.foot-col h2 { margin: 0 0 12px; font-size: 13px; font-weight: 600; color: var(--j-text); }
+.foot-col ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.foot-col a, .foot-col button { color: var(--j-text-2); text-decoration: none; font: 400 14px/1.3 var(--j-font); background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
+.foot-col a:hover, .foot-col button:hover { color: var(--j-text); }
+.foot-base { max-width: calc(var(--j-max) - 2 * var(--j-pad)); width: calc(100% - 2 * var(--j-pad)); margin: 0 auto; padding: 20px 0 28px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; color: var(--j-text-2); font-size: 13px; border-top: 1px solid var(--j-border); }
+@media (max-width: 860px) { .foot-in { grid-template-columns: repeat(3, minmax(0, 1fr)); } .foot-brand { grid-column: 1 / -1; } }
+@media (max-width: 520px) { .foot-in { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--j-8); } }
+
+/* ---------- Pages inside the front page: leaderboard and profile ---------- */
+.boards, .profile { padding: var(--j-8) 0 0; gap: var(--j-5); }
+.boards .hud, .profile .hud { gap: 12px 16px; }
+.boards .hud h2, .profile .hud h2 { font: 650 var(--j-fs-xl)/1.15 var(--j-font); letter-spacing: -.03em; color: var(--j-text); }
+.back, .sound {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px;
+  font: 500 14px/1 var(--j-font); color: var(--j-text); background: var(--j-surface);
+  border: 1px solid var(--j-border); border-radius: var(--j-r); box-shadow: var(--j-sh-1); cursor: pointer;
+}
+.back:hover, .sound:hover { border-color: var(--j-border-2); background: #FCFCFB; }
+.sound[aria-pressed="false"] { color: var(--j-text-2); }
+.sound { display: inline-block; line-height: 38px; text-transform: lowercase; } /* js/arcade.js writes SOUND ON: shown as "Sound on". */
+.sound::first-letter { text-transform: uppercase; }
+.tabs { gap: 6px; }
+.tabs button {
+  font: 500 13px/1 var(--j-font); color: var(--j-text-2); background: var(--j-surface); border: 1px solid var(--j-border);
+  border-radius: var(--j-r-pill); padding: 9px 14px;
+}
+.tabs button:hover { border-color: var(--j-border-2); color: var(--j-text); }
+.tabs button[aria-pressed="true"] { background: var(--j-text); border-color: var(--j-text); color: #fff; }
+
+/* Top 10 boxes: under the game screen and on the leaderboard page. */
+.lb { background: var(--j-surface); border: 1px solid var(--j-border); border-radius: var(--j-r-lg); box-shadow: var(--j-sh-2); padding: 18px; gap: 12px; text-align: left; }
+.lb h4 { font: 600 13px/1.3 var(--j-font); color: var(--j-text); letter-spacing: 0; }
+.lb p { font-size: 14px; color: var(--j-text-2); }
+.lb p.lbme { color: var(--j-accent-ink); font-weight: 500; }
+.lb ol { display: grid; gap: 2px; }
+.lb li { padding: 9px 10px; border-radius: var(--j-r-sm); font-size: 15px; font-variant-numeric: tabular-nums; grid-template-columns: 3ch 1fr auto; }
+.lb li:nth-child(odd) { background: #FAFAF8; }
+.lb li span:first-child { color: var(--j-text-2); font-weight: 600; }
+.lb li span:nth-child(2) { font-weight: 500; }
+.lb li span:last-child { font-weight: 600; }
+.lb li.me { background: var(--j-accent-soft); color: var(--j-accent-ink); }
+.lb.wide { max-width: 640px; margin: 0; }
+.lbname input {
+  font: 500 16px/1 var(--j-font); text-transform: uppercase; color: var(--j-text); background: var(--j-surface);
+  border: 1px solid var(--j-border-2); border-radius: var(--j-r-sm); padding: 0 12px; height: 44px;
+}
+.lbname input::placeholder { color: var(--j-text-3); }
+.lbname input:focus-visible { outline: none; border-color: var(--j-accent); box-shadow: var(--j-ring); }
+.lbname button { font: 500 15px/1 var(--j-font); color: #fff; background: var(--j-accent); border-radius: var(--j-r-sm); padding: 0 16px; height: 44px; }
+.lbname button:hover { background: var(--j-accent-hover); }
+.lb p.lbmsg, .who p.lbmsg { color: var(--j-success); }
+
+/* My profile. */
+.profile h3 { font: 600 var(--j-fs-lg)/1.3 var(--j-font); letter-spacing: -.015em; color: var(--j-text); margin: var(--j-4) 0 0; }
+.pname { color: var(--j-text-2); font-size: var(--j-fs-md); margin: 0; }
+.pname:empty { display: none; }
+.pnudge { color: var(--j-text); margin: 0; }
+.pstat { background: var(--j-surface); border: 1px solid var(--j-border); border-radius: var(--j-r-lg); box-shadow: var(--j-sh-1); padding: 18px 12px; }
+.pstat b { font: 650 24px/1.1 var(--j-font); letter-spacing: -.02em; color: var(--j-text); }
+.pstat span { font-size: 13px; color: var(--j-text-2); }
+.pbadge { background: var(--j-surface); border: 1px dashed var(--j-border-2); border-radius: var(--j-r-lg); }
+.pbadge b { font: 600 14px/1.3 var(--j-font); color: var(--j-text-2); }
+.pbadge span { font-size: 13px; color: var(--j-text-3); }
+.pbadge em { color: var(--j-success); font-size: 12px; }
+.pbadge.got { border: 1px solid var(--j-border); box-shadow: var(--j-sh-1); background: var(--j-surface); }
+.pbadge.got b { color: var(--j-text); }
+.pbadge.got span { color: var(--j-text-2); }
+.pbest li { border-bottom: 1px solid var(--j-border); font-size: 15px; padding: 10px 4px; }
+.pbest li span:first-child { color: var(--j-text); font-weight: 500; }
+.pnote { color: var(--j-text-2); font-size: 13px; }
+/* The leaderboard name and PIN (sign in), at the top of My profile. */
+.who {
+  display: grid; gap: 12px; padding: 20px; margin: 0; border: 1px solid var(--j-border); border-radius: var(--j-r-lg);
+  background: var(--j-surface); box-shadow: var(--j-sh-1); max-width: 640px;
+}
+.who > p { font-size: 15px; margin: 0; }
+.who .dtag { font: 600 15px/1.3 var(--j-font); color: var(--j-text); letter-spacing: 0; margin: 0; }
+.who .whohelp { color: var(--j-text-2); font-size: 14px; }
+.who b { color: var(--j-accent-ink); }
+.who .lbform { max-width: 480px; }
+.link { font: 500 14px/1.3 var(--j-font); color: var(--j-accent-ink); justify-self: start; }
+
+/* ---------- The game screen ---------- */
+.game.full { background: var(--j-bg); }
+.game .hud { gap: 10px 14px; }
+.hud h2 { font: 650 18px/1.2 var(--j-font); letter-spacing: -.02em; color: var(--j-text); }
+.stat span { font: 500 11px/1 var(--j-font); letter-spacing: .06em; color: var(--j-text-2); }
+.stat b { font: 650 20px/1 var(--j-font); letter-spacing: -.02em; color: var(--j-text); }
+.stage { border: 3px solid #171717; border-radius: 14px; box-shadow: 0 1px 2px rgba(23, 23, 23, .06), 0 28px 60px -30px rgba(23, 23, 23, .45); }
+.hint { color: var(--j-text-2); font-size: 13px; }
+.hint kbd { font: 500 12px var(--j-font); color: var(--j-text); background: var(--j-surface); border: 1px solid var(--j-border-2); border-bottom-width: 2px; border-radius: 6px; padding: 1px 6px; }
+.next h4 { font: 600 13px/1 var(--j-font); color: var(--j-text); letter-spacing: 0; }
+.mini { background: var(--j-surface); border: 1px solid var(--j-border); border-radius: var(--j-r); font: 500 13px/1.3 var(--j-font); color: var(--j-text); box-shadow: var(--j-sh-1); }
+.mini:hover { border-color: var(--j-border-2); }
+.mini svg { background: #15111f; border-radius: 8px; }
+.chal { background: var(--j-accent-soft); border: 1px solid #DCD8F7; color: var(--j-accent-ink); border-radius: var(--j-r); }
+.chalres { color: var(--j-gold); }
+
+/* "Badge unlocked" and streak pop-ups (js/progress.js). */
+.toast { background: var(--j-surface); border: 1px solid var(--j-border); border-radius: var(--j-r-lg); box-shadow: 0 2px 4px rgba(23, 23, 23, .06), 0 20px 40px -18px rgba(23, 23, 23, .35); }
+.toast b { font: 600 14px/1.3 var(--j-font); color: var(--j-text); }
+.toast span { color: var(--j-text-2); font-size: 13px; }
+
+/* The cookie question (js/consent.js writes its own styles; these make it match the light look). */
+html #cookie-pop { background: rgba(23, 23, 23, .28); }
+html #cookie-pop .box { border: 1px solid var(--j-border); border-radius: var(--j-r-lg); box-shadow: var(--j-sh-3); padding: 22px; font: 15px/1.55 var(--j-font); }
+html #cookie-pop h2 { font: 650 17px/1.3 var(--j-font); color: var(--j-text); text-transform: none; }
+html #cookie-pop a { color: var(--j-accent-ink); }
+html #cookie-pop button { font: 500 14px/1 var(--j-font); border-radius: var(--j-r); padding: 13px 16px; border: 1px solid var(--j-border-2); color: var(--j-text); }
+html #cookie-pop button.yes { background: var(--j-accent); border-color: var(--j-accent); color: #fff; }
