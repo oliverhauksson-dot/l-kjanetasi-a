@@ -76,7 +76,7 @@
     ['skichal5', '🏔️', 'Park boss', 'Beat 5 park challenges in one run of Endless Ski.', () => !!P.flags.skichal5],
     ['terr10', '🗺️', 'Land grabber', 'Hold 10% of the map in Territory.io.', () => !!P.flags.terr10],
     ['terrko', '✂️', 'Trail cutter', 'Knock out 5 players in one game of Territory.io.', () => !!P.flags.terrko],
-    ['terrtop', '👑', 'Top of the map', 'Be #1 on the Territory.io leaderboard during a game.', () => !!P.flags.terrtop],
+    ['terrtop', '👑', 'Top of the map', 'Be #1 on the map ranking during a Territory.io game.', () => !!P.flags.terrtop],
     ['gppodium', '🏁', 'Podium', 'Finish in the top 3 of an Apex GP race.', () => !!P.flags.gppodium],
     ['gpwin', '🏆', 'Race winner', 'Win an Apex GP race.', () => !!P.flags.gpwin],
     ['gpnostop', '🛞', 'One stop hero', 'Win an Apex GP race with just one pit stop.', () => !!P.flags.gpnostop],
