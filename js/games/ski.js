@@ -4,7 +4,7 @@
    with the score and speed drawn on top, so it works with the shared game screen like every other game.
 
    The mountain is an endless valley: a wide snowy floor between steep rocky sides, with forest on the
-   lower slopes, and rollers and kickers that throw you into the air. It is built in 60 m long pieces
+   lower slopes, and a terrain park with kickers that throw you into the air. It is built in 60 m long pieces
    (chunks) that are made just ahead of you and thrown away behind you.
    Units are metres. d is how far down the mountain, x is left/right. In three.js, z = -d. */
 (() => {
@@ -21,49 +21,11 @@
   const FLOOR = 27;                // Half the width of the valley floor.
   const G = 24;                    // Gravity, a bit stronger than real so jumps feel snappy.
   const CYCLE = 1800;              // Metres from one morning to the next.
-  const RAMP_EVERY = 230;
   const RAILS = ['50-50', 'BOARDSLIDE', 'LIPSLIDE', 'NOSE PRESS', 'TAIL PRESS'], BOXES = ['BOX SLIDE', 'BOARDSLIDE', '50-50', 'NOSE PRESS'];
   const SIDEWAYS = ['BOARDSLIDE', 'LIPSLIDE', 'BOX SLIDE']; // Slides done with the skis across the rail.
-  /* PARK_ONLY: the whole run is one endless terrain park, built from sections one after another.
-     Set it to false to bring back the forest run, with a park every PARK_EVERY metres and the special
-     stretches (slalom, frozen lake, snowstorm, avalanche) in between. */
-  const PARK_ONLY = true;
-  const PARK_AT = PARK_ONLY ? 330 : 420, PARK_EVERY = 1150, PARK_LEN = 520; // In the park-only run, the ski jump comes first.
-  const inPark = (d) => d >= PARK_AT && (PARK_ONLY || (d - PARK_AT) % PARK_EVERY < PARK_LEN);
-  function parkMask(d) { // 1 in a park, 0 outside, fading in between. The park's snow is smoothed flat.
-    const k = d - PARK_AT, m = ((k % PARK_EVERY) + PARK_EVERY) % PARK_EVERY;
-    if (k < -40) return 0;
-    if (PARK_ONLY) return clamp(1 + k / 40, 0, 1);
-    if (m < PARK_LEN) return 1;
-    return clamp(1 - Math.min(m - PARK_LEN, PARK_EVERY - m) / 40, 0, 1);
-  }
-  /* Between two parks there is a stretch with something special going on: a slalom, a frozen lake,
-     a snowstorm or an avalanche. The order is shuffled every run. */
-  const ZONE_GAP = PARK_LEN + 90, ZONE_LEN = 380, ZONE_TYPES = ['slalom', 'lake', 'storm', 'avalanche'];
-  let ZONES = ZONE_TYPES.slice();
-  function zoneAt(d) { // { type, s (where it starts), k (which one) }, or null.
-    if (!ZONES.length) return null;
-    const k = Math.floor((d - PARK_AT) / PARK_EVERY);
-    if (k < 0) return null;
-    const s = PARK_AT + k * PARK_EVERY + ZONE_GAP;
-    return d >= s && d < s + ZONE_LEN ? { type: ZONES[k % ZONES.length], s, k } : null;
-  }
-  // How much a zone of this type there is at d: 1 inside, 0 outside, fading over `fade` metres at both ends.
-  function zoneMask(type, d, fade) {
-    if (!ZONES.length) return 0;
-    const k = Math.floor((d + fade - PARK_AT) / PARK_EVERY);
-    if (k < 0 || ZONES[k % ZONES.length] !== type) return 0;
-    const s = PARK_AT + k * PARK_EVERY + ZONE_GAP;
-    return clamp(Math.min(d - s + fade, s + ZONE_LEN + fade - d) / fade, 0, 1);
-  }
-  // The frozen lake: smooth ice across the valley floor, with a snowy shore.
-  const LAKE_W = FLOOR - 3;
-  function iceAt(x, d) {
-    const m = zoneMask('lake', d, 20);
-    if (!m) return 0;
-    return m * clamp((LAKE_W - Math.abs(x - center(d))) / 3, 0, 1);
-  }
-  const GATE_W = 2.6; // Half the width of a slalom gate.
+  /* The whole run is one endless terrain park, built from sections one after another. It starts after the ski jump. */
+  const PARK_AT = 330;
+  const inPark = (d) => d >= PARK_AT;
   const FENCE = FLOOR - 0.9;
   const LIFT_SPAN = 48;
   const MAX_FANS = 700; // Metres between chairlift towers. // The safety fence along both sides of the park.
@@ -177,12 +139,11 @@
     if (b - a < ri + ro) return;
     DROPS.push({ a, b, e, ri, ro, sum: last ? last.sum + last.e * dropIn(last, last.b) : 0 });
   }
-  const rollers = (d) => { if (PARK_ONLY) return 0; const e = Math.max(0, Math.sin(d / 330 + ph[2])); return e * e * 1.7 * Math.sin(d / 5.6 + ph[3]) * (1 - parkMask(d)); };
   function height(x, d) {
     const u = x - center(d), t = Math.max(0, Math.abs(u) - FLOOR);
     const side = t < 40 ? 0.02 * t * t : 32 + 1.6 * (t - 40); // The valley sides get steeper, then rise straight on.
-    const flat = (1 - 0.92 * iceAt(x, d)) * (1 - 0.85 * hillMask(d)); // The lake's ice is smooth: no rollers and no bumps. So is the landing hill.
-    return -SLOPE * d - dropAt(d) + hillDrop(d) + rollers(d) * flat + 0.0016 * u * u + side
+    const flat = 1 - 0.85 * hillMask(d); // The landing hill is smooth: no bumps.
+    return -SLOPE * d - dropAt(d) + hillDrop(d) + 0.0016 * u * u + side
       + (noise(x * 0.04, d * 0.04) * 1.4 + noise(x * 0.17, d * 0.17) * 0.3 + noise(x * 0.5, d * 0.35) * 0.06) * flat + t * 0.12 * noise(x * 0.02 + 40, d * 0.02);
   }
   function normalAt(x, d) {
@@ -257,9 +218,6 @@
     chal() { if (!this.ready()) return; const t = sfx.ac.currentTime; [659, 880, 1047, 1319, 1760].forEach((f, i) => this.note(f, i === 4 ? 0.3 : 0.1, 'square', 0.03, t + i * 0.08)); },
     clank() { this.note(1500, 0.09, 'square', 0.03, 0, 900); this.note(2300, 0.12, 'triangle', 0.03); },
     gate() { if (!this.ready()) return; const t = sfx.ac.currentTime; this.note(1047, 0.07, 'triangle', 0.05, t); this.note(1568, 0.14, 'triangle', 0.05, t + 0.06); },
-    miss() { this.note(330, 0.2, 'square', 0.03, 0, 220); },
-    rumble(vol) { this.note(45 + Math.random() * 10, 0.3, 'sawtooth', vol * 0.08); this.hiss(0.3, vol * 0.12, 'lowpass', 260); },
-    warn() { if (!this.ready()) return; const t = sfx.ac.currentTime; [0, 0.22, 0.44].forEach((k) => this.note(880, 0.14, 'square', 0.035, t + k)); },
   };
 
   /* ---------- 3D scene ---------- */
@@ -313,37 +271,6 @@
   // Like at(), but turned round all three axes and stretched.
   const atR = (x, y, z, rx, ry, rz, sx = 1, sy = 1, sz = 1) => new T.Matrix4().compose(new T.Vector3(x, y, z),
     new T.Quaternion().setFromEuler(new T.Euler(rx, ry, rz)), new T.Vector3(sx, sy, sz));
-  // A reindeer, facing +x: brown body, pale neck, long legs and a big pair of antlers.
-  function reindeerGeo() {
-    const box = (w, h, d) => new T.BoxGeometry(w, h, d), leg = new T.CylinderGeometry(0.05, 0.04, 0.85, 5), parts = [
-      { geo: box(1.25, 0.55, 0.5), m: at(0, 1.1, 0), color: '#6b4a32', vary: 0.1 },
-      { geo: box(0.5, 0.3, 0.42), m: at(-0.1, 0.9, 0), color: '#d9d0bf' },
-      { geo: box(0.32, 0.6, 0.32), m: atR(0.62, 1.45, 0, 0, 0, -0.5), color: '#e8e0d0' },
-      { geo: box(0.48, 0.24, 0.24), m: at(0.95, 1.72, 0), color: '#5c3f2b' },
-      { geo: box(0.1, 0.1, 0.1), m: at(1.2, 1.72, 0), color: '#1a1414' },
-      { geo: box(0.14, 0.16, 0.36), m: at(-0.66, 1.25, 0), color: '#efe9de' },
-    ];
-    for (const [lx, lz] of [[0.48, 0.17], [0.48, -0.17], [-0.48, 0.17], [-0.48, -0.17]]) parts.push({ geo: leg, m: at(lx, 0.43, lz), color: '#4a3324' });
-    const horn = new T.CylinderGeometry(0.03, 0.04, 1, 4);
-    for (const s of [-1, 1]) {
-      parts.push({ geo: horn, m: atR(0.82, 2.15, s * 0.22, s * 0.45, 0, 0.35), color: '#cbb894' });
-      parts.push({ geo: horn, m: atR(0.68, 2.45, s * 0.36, s * 0.2, 0, -0.9, 1, 0.55, 1), color: '#cbb894' });
-      parts.push({ geo: horn, m: atR(0.98, 2.4, s * 0.32, s * 0.6, 0, 0.9, 1, 0.45, 1), color: '#cbb894' });
-    }
-    return merged(parts);
-  }
-  // A white mountain hare, facing +x, with long ears.
-  function hareGeo() {
-    const ball = new T.SphereGeometry(1, 10, 8), parts = [
-      { geo: ball, m: atR(0, 0.3, 0, 0, 0, 0.2, 0.36, 0.26, 0.22), color: '#f4f6fb' },
-      { geo: ball, m: atR(0.32, 0.5, 0, 0, 0, 0, 0.15, 0.14, 0.13), color: '#f4f6fb' },
-      { geo: ball, m: atR(0.45, 0.5, 0, 0, 0, 0, 0.03, 0.03, 0.03), color: '#222' },
-      { geo: ball, m: atR(-0.36, 0.33, 0, 0, 0, 0, 0.08, 0.08, 0.08), color: '#ffffff' },
-    ];
-    for (const s of [-1, 1]) parts.push({ geo: ball, m: atR(0.25, 0.76, s * 0.06, s * 0.2, 0, -0.35, 0.05, 0.2, 0.04), color: '#e9ecf2' });
-    for (const s of [-1, 1]) parts.push({ geo: ball, m: atR(0.3, 0.86, s * 0.06, s * 0.2, 0, -0.35, 0.025, 0.06, 0.02), color: '#222' });
-    return merged(parts);
-  }
   function dotTexture() {
     const c = document.createElement('canvas'); c.width = c.height = 64;
     const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
@@ -665,7 +592,7 @@
     try { renderer = new T.WebGLRenderer({ canvas: glCanvas, antialias: true, powerPreference: 'high-performance' }); }
     catch (e) { failed = true; return; }
     vA = new T.Vector3(); vB = new T.Vector3();
-    STORM_DAY = new T.Color('#dde3ea'); STORM_NIGHT = new T.Color('#262d40'); LAMP_ON = new T.Color('#fff2c4'); TMP_C = new T.Color();
+    LAMP_ON = new T.Color('#fff2c4'); TMP_C = new T.Color();
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
     renderer.toneMapping = T.NeutralToneMapping;
     const scene = new T.Scene();
@@ -916,17 +843,6 @@
     ]), new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, side: T.DoubleSide }), 200);
     flags.setColorAt(0, new T.Color('#ffffff')); flags.count = 0; flags.frustumCulled = false; flags.castShadow = true; scene.add(flags);
 
-    // Animals that run across the run.
-    const animalMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
-    const deer = new T.InstancedMesh(reindeerGeo(), animalMat, 40), hares = new T.InstancedMesh(hareGeo(), animalMat, 40);
-    for (const m of [deer, hares]) { m.count = 0; m.frustumCulled = false; m.castShadow = true; scene.add(m); }
-    // Slalom gates: two poles with a flag between them, red and blue in turn.
-    const gateMats = ['#e8333a', '#2a63e8'].map((c) => new T.MeshStandardMaterial({ color: c, roughness: 0.5, side: T.DoubleSide }));
-    const poleGeo = new T.CylinderGeometry(0.035, 0.035, 1.9, 6), panelGeo = new T.PlaneGeometry(1, 0.55);
-    // The avalanche: a wall of rolling snow clouds right across the valley.
-    const avalanche = new T.InstancedMesh(new T.IcosahedronGeometry(1, 1),
-      new T.MeshStandardMaterial({ color: '#f3f6fb', roughness: 1, flatShading: true, transparent: true, opacity: 0.95 }), 90);
-    avalanche.count = 0; avalanche.frustumCulled = false; scene.add(avalanche);
     // The village: houses, glowing windows, coloured lights along the eaves, chimney smoke and snowmen.
     const box1 = new T.BoxGeometry(1, 1, 1), icicle = new T.ConeGeometry(0.06, 0.5, 4);
     const clock = new T.CylinderGeometry(0.75, 0.75, 0.08, 20).rotateX(Math.PI / 2), spire = new T.ConeGeometry(2.4, 5.2, 4);
@@ -952,7 +868,7 @@
     })).mat;
     for (const k of Object.keys(boards)) boards[k].draw();
 
-    S = { renderer, scene, camera, hemi, sun, lamp, sky, skyMat, stars, aurora, auroraMat, peaks, ranges, tiles, trees, forest, rocks, coins, flags, rampMat, railMat, legMat, bannerMat, bannerSide, banners, railMat2, tubeMat, handMat, fencePosts, fenceNet, lightPoles, lampMat, lamps, glow, towers, cables, chairs, boothGlow, boothGlow2, wallMat, crowdBody, crowdHead, speakers, feats: [], skier, blob, tracks, spray, sparks, flakes, deer, hares, gateMats, poleGeo, panelGeo, avalanche, box1, icicle, clock, spire, houseMat, winMat, bulbMat, smoke, snowmen, cableMat, iceMat, starMat, treeMat, sjBoard, distBoard: (t, c) => { const m = distBoard(t, c); boards[t].draw(); return m; }, sjMesh: null, built: '', sparkle, q: 2, lag: 1 / 60, watch: 0, last: null };
+    S = { renderer, scene, camera, hemi, sun, lamp, sky, skyMat, stars, aurora, auroraMat, peaks, ranges, tiles, trees, forest, rocks, coins, flags, rampMat, railMat, legMat, bannerMat, bannerSide, banners, railMat2, tubeMat, handMat, fencePosts, fenceNet, lightPoles, lampMat, lamps, glow, towers, cables, chairs, boothGlow, boothGlow2, wallMat, crowdBody, crowdHead, speakers, feats: [], skier, blob, tracks, spray, sparks, flakes, box1, icicle, clock, spire, houseMat, winMat, bulbMat, smoke, snowmen, cableMat, iceMat, starMat, treeMat, sjBoard, distBoard: (t, c) => { const m = distBoard(t, c); boards[t].draw(); return m; }, sjMesh: null, built: '', sparkle, q: 2, lag: 1 / 60, watch: 0, last: null };
     setQuality(lastQ);
   }
   /* Picture quality. 2 = everything (sharper shadows on a computer), 1 = a smaller picture with lighter shadows,
@@ -970,7 +886,6 @@
   function fillTile(tile, ch) {
     const g = tile.geometry, P = g.attributes.position.array, N = g.attributes.normal.array, C = g.attributes.color.array, U = g.attributes.aU.array;
     const snow = new T.Color('#f5f8fd'), blue = new T.Color('#d3def2'), rock = new T.Color('#545a6a'), rock2 = new T.Color('#7a8192'), c = new T.Color(), r = new T.Color();
-    const ice1 = new T.Color('#4f9fd4'), ice2 = new T.Color('#93cdeb');
     for (let j = 0; j < ND; j++) {
       const d = ch.d0 + (j * CL) / (ND - 1), cx = center(d);
       for (let i = 0; i < NU; i++) {
@@ -983,12 +898,6 @@
         const steep = clamp((0.42 - n[1]) / 0.15 + noise(x * 0.08, d * 0.08) * 0.35, 0, 1);
         c.copy(snow).lerp(blue, clamp(0.45 + noise(x * 0.03, d * 0.03) * 0.7 + noise(x * 0.3, d * 0.12) * 0.35, 0, 1) * 0.8);
         if (steep > 0) c.lerp(r.copy(rock2).lerp(rock, clamp(0.5 + noise(x * 0.2, d * 0.2), 0, 1)), steep);
-        // The frozen lake: blue ice with pale cracks and streaks.
-        const ice = iceAt(x, d);
-        if (ice > 0) {
-          const crack = Math.pow(1 - Math.abs(noise(x * 0.35, d * 0.35)), 12) + Math.pow(1 - Math.abs(noise(x * 0.11 + 9, d * 0.11)), 20);
-          c.lerp(r.copy(ice1).lerp(ice2, clamp(0.5 + noise(x * 0.06, d * 0.05) * 0.8, 0, 1)).lerp(snow, clamp(crack, 0, 0.7)), ice);
-        }
         C[k] = c.r; C[k + 1] = c.g; C[k + 2] = c.b;
       }
     }
@@ -1102,14 +1011,6 @@
       const bm = S.banners[f.text] || S.bannerMat;
       const banner = new T.Mesh(new T.BoxGeometry(xr - xl, 3, 0.3), [S.bannerSide, S.bannerSide, S.bannerSide, S.bannerSide, bm, S.bannerSide]);
       banner.position.set((xl + xr) / 2, top, -f.d); banner.castShadow = true; m.add(banner);
-    } else if (f.type === 'gate') {
-      m = new T.Group();
-      const mat = S.gateMats[f.c];
-      for (const s of [-1, 1]) {
-        const x = f.x + s * GATE_W, y = height(x, f.d);
-        const pole = new T.Mesh(S.poleGeo, mat); pole.position.set(x, y + 0.95, -f.d); pole.castShadow = true; m.add(pole);
-        const flag = new T.Mesh(S.panelGeo, mat); flag.scale.set(0.9, 1, 1); flag.position.set(x - s * 0.5, y + 1.55, -f.d); m.add(flag);
-      }
     } else if (f.type === 'booth') {
       // The DJ booth: a stage with a deck, the DJ, speaker stacks and glowing light bars.
       m = new T.Group();
@@ -1567,7 +1468,7 @@
     return t;
   }
 
-  let STORM_DAY = null, STORM_NIGHT = null, LAMP_ON = null, TMP_C = null;
+  let LAMP_ON = null, TMP_C = null;
   function dropMesh(m) { S.scene.remove(m); m.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); }
 
   /* ---------- The game ---------- */
@@ -1576,14 +1477,12 @@
     get H() { return H; },
     color: 'var(--violet)', title: 'Endless Ski', label: 'Score',
     quietScore: true, // The score goes up every metre, so coins and jumps get their own sounds instead.
-    intro: PARK_ONLY ? 'Pick skis or a snowboard and your outfit, start with a ski jump, then ski down an endless 3D terrain park. Grind rails, slide handrails down the street stairs, fly out of the halfpipe, ski over the village rooftops and hit the mega jump. Grab, spin and flip, land clean, and beat the park challenge in every section. Stay off the fence.'
-      : 'Ski down an endless 3D valley. Dodge the trees, rocks and reindeer, grab coins, fly off kickers, and survive slaloms, frozen lakes, snowstorms and avalanches.',
+    intro: 'Pick skis or a snowboard and your outfit, start with a ski jump, then ski down an endless 3D terrain park. Grind rails, slide handrails down the street stairs, fly out of the halfpipe, ski over the village rooftops and hit the mega jump. Grab, spin and flip, land clean, and beat the park challenge in every section. Stay off the fence.',
     hint: '<kbd>←</kbd> <kbd>→</kbd> to steer and spin. Hold <kbd>Space</kbd>, let go to jump. In the air: <kbd>W</kbd> <kbd>S</kbd> to flip, hold <kbd>1</kbd>-<kbd>9</kbd> or <kbd>E</kbd> to grab, <kbd>Z</kbd> for a shifty. On the snow: <kbd>W</kbd> tuck, <kbd>S</kbd> brake. <kbd>V</kbd> camera, <kbd>P</kbd> pause. Phone: hold a side to steer, swipe up and lift to jump, swipe in the air to flip, hold GRAB to grab, tap it for a shifty',
 
     reset() {
       locked = true; // Keep the screen shape until the game is closed.
       ph = ph.map(() => rand(0, 6.3)); SEED = (Math.random() * 1e9) | 0; DROPS = [];
-      ZONES = PARK_ONLY ? [] : ZONE_TYPES.slice().sort(() => Math.random() - 0.5);
       // The ski jump: its lip stands 4 m over the snow, and the in-run rises behind it.
       this.sj = { lipY: height(center(JUMP_LIP), JUMP_LIP) + 4, done: false, dist: null, mesh: null };
       this.jumpFlight = false;
@@ -1593,7 +1492,7 @@
       this.flip = 0; this.sw = false; this.airSw = false; this.ollie = false; this.fromRail = false; this.jumpCd = 0; this.jumpQ = 0; this.boost = 0; this.boostT = 0;
       this.swapT = 0; this.look = 0; this.up = this.down = false; this.flipTouch = 0;
       this.plan = []; this.planD = PARK_AT; this.order = []; this.sections = 0;
-      this.chunks = []; this.nextChunk = -CL; this.nextRamp = 150; this.grind = null; this.grindT = 0; this.wasPark = false; this.bump = 0;
+      this.chunks = []; this.nextChunk = -CL; this.grind = null; this.grindT = 0; this.wasPark = false; this.bump = 0;
       this.lastG = this.y;
       this.parts = []; this.sparks = []; this.pops = []; this.trail = []; this.trailD = -1;
       this.coins = 0; this.bonus = 0; this.score = 0; this.t = 0; this.crash = null; this.shake = 0; this.sndT = 0; this.km = 0;
@@ -1608,8 +1507,7 @@
       this.tucking = false; this.braking = false; this.brakeTouch = false; this.camMsg = 0;
       this.camK = clamp((Arcade.store && Arcade.store.get('ski-cam')) | 0, 0, CAMS.length - 1);
       this.wallR = null; this.line = 0; this.lineT = 0; this.bestLine = 0; this.parkStart = 0;
-      this.zoneK = -1; this.gateHit = 0; this.gateStreak = 0; this.gateN = 0; this.gateI = 0; this.ava = null;
-      this.storm = 0; this.wind = 0; this.windX = 0; this.fallT = 0; this.ice = 0;
+      this.fallT = 0;
       this.villages = []; this.marks = []; this.onRoof = null; this.roofFrom = null; this.roofRunV = null;
       this.fans(JUMP_LIP + 150, JUMP_LIP + 215, 3); // A crowd along the ski jump's outrun.
       this.gen();
@@ -1720,47 +1618,15 @@
       while (this.chunks.length && this.chunks[0].d0 + CL < this.d - 45) this.chunks.shift(); // Kept a while behind you, so long things (like the street stairs) stay whole.
     },
     makeChunk(d0) {
-      const ch = { d0, trees: [], forest: [], rocks: [], coins: [], feats: [], flags: [], gates: [], animals: [], crowd: [], speakers: [], booths: [], fence: [], lights: [], towers: [], snowmen: [], blocks: [] }, lv = level(d0);
+      const ch = { d0, trees: [], forest: [], rocks: [], coins: [], feats: [], flags: [], crowd: [], speakers: [], booths: [], fence: [], lights: [], towers: [], snowmen: [], blocks: [] };
       const put = (list, x, d, s) => list.push({ x, d, s, y: height(x, d), r: rand(0, 6.3), h: rand(0.9, 1.15) });
-      // No kickers on the ice or in the middle of a slalom.
-      const calm = (d) => { const z = zoneAt(d); return !z || (z.type !== 'lake' && z.type !== 'slalom'); };
-      // A kicker now and then between the parks.
-      if (!PARK_ONLY && d0 >= this.nextRamp && !inPark(d0 - 60) && !inPark(d0 + CL + 60)) {
-        const rd = d0 + rand(5, 40);
-        if (calm(rd - 20) && calm(rd + 70)) this.kicker(ch, rd, rand(-12, 12), 7, 1.9, 2, 'kick');
-        this.nextRamp = rd + RAMP_EVERY * rand(0.8, 1.3);
-      }
       this.park(ch, d0);
-      this.slalom(ch, d0);
-      const inLane = (x, d) => parkMask(d) > 0 || ch.feats.some((f) => Math.abs(x - f.x) < 7 && d > f.d - 8 && d < f.d + 55)
-        || (zoneMask('slalom', d, 25) > 0 && Math.abs(x - center(d)) < 16); // A clear run between the gates.
       // Thick forest up the valley sides.
       for (let k = 0; k < 560; k++) {
         const u = (Math.random() < 0.5 ? -1 : 1) * (FLOOR - 3 + Math.pow(Math.random(), 1.15) * 120), d = d0 + rand(0, CL), x = center(d) + u;
         if (inPark(d) && (Math.abs(u) < FLOOR + 7 || Math.abs(u + FLOOR + 15) < 5)) continue; // Room for the fans, the lights and the chairlift.
         if (normalAt(x, d)[1] > 0.45 && noise(x * 0.03, d * 0.03) > -0.45) put(ch.forest, x, d, rand(0.9, 2));
       }
-      // Trees and rocks to dodge on the valley floor, more and more of them the further you go.
-      if (d0 > 50 && !PARK_ONLY) {
-        const n = Math.floor(2 + lv * 9 + rand(0, 2.5));
-        for (let k = 0; k < n; k++) {
-          const d = d0 + rand(0, CL), x = center(d) + rand(-FLOOR + 2, FLOOR - 2);
-          if (inLane(x, d)) continue;
-          if (iceAt(x, d) > 0) { if (Math.random() < 0.45) put(ch.rocks, x, d, rand(0.8, 1.5)); continue; } // Only rocks stick out of the ice.
-          if (Math.random() < 0.7) { const m = 1 + ((Math.random() * 2.4) | 0); for (let q = 0; q < m; q++) put(ch.trees, x + rand(-2.2, 2.2), d + rand(-2.2, 2.2), rand(0.7, 1.25)); }
-          else put(ch.rocks, x, d, rand(0.8, 1.8));
-        }
-        if (Math.random() < 0.55) {
-          const ru = rand(-FLOOR + 4, FLOOR - 4), d = d0 + rand(0, CL - 30);
-          for (let q = 0; q < 7; q++) { const dd = d + q * 4, x = center(dd) + ru; if (!inLane(x, dd)) ch.coins.push({ x, d: dd, y: height(x, dd) + 0.9 }); }
-        }
-        // Coins in a wavy line across the ice: hard to follow when you slide.
-        if (zoneMask('lake', d0 + CL / 2, 0.01) > 0) {
-          const a = rand(0, 6.3);
-          for (let dd = d0 + 2; dd < d0 + CL; dd += 3.5) { const x = center(dd) + Math.sin(dd / 14 + a) * 14; if (iceAt(x, dd) > 0.5) ch.coins.push({ x, d: dd, y: height(x, dd) + 0.9 }); }
-        }
-      }
-      this.animals(ch, d0, lv);
       return ch;
     },
     // A kicker, with coins up in the air where the jump goes. Side hits (hips) throw you towards the middle.
@@ -1794,8 +1660,7 @@
        in a shuffled order, with the mega jump after every round of them. */
     park(ch, d0) {
       while (this.planD < d0 + CL + 80) {
-        if (!inPark(this.planD)) { this.planD = PARK_AT + Math.ceil((this.planD - PARK_AT) / PARK_EVERY) * PARK_EVERY; continue; }
-        if (!PARK_ONLY && this.planD > PARK_AT + Math.floor((this.planD - PARK_AT) / PARK_EVERY) * PARK_EVERY + PARK_LEN - 150) { this.planD += 50; continue; }
+        if (!inPark(this.planD)) { this.planD = PARK_AT; continue; }
         if (!this.order.length) this.order = this.sections++ === 0 ? ['street', 'pipe', 'rails', 'village', 'jumps', 'gap', 'walls', 'mega'] : ['rails', 'jumps', 'gap', 'walls', 'village', 'pipe', 'street'].sort(() => Math.random() - 0.5).concat('mega');
         const type = this.order.shift(), len = this['sec_' + type](this.planD), list = CHALLENGES[type];
         // Each section gets a park challenge, from where its sign stands to where it ends.
@@ -2106,29 +1971,6 @@
       for (let d = Math.ceil(d0 / 64) * 64; d < d0 + CL; d += 64) if (inPark(d)) { const s = (d / 64) % 2 ? 1 : -1, x = center(d) + s * (FLOOR + 3.2); ch.lights.push({ x, d, y: height(x, d), s }); }
       for (let d = Math.ceil(d0 / LIFT_SPAN) * LIFT_SPAN; d < d0 + CL; d += LIFT_SPAN) { const x = center(d) - (FLOOR + 15); ch.towers.push({ x, d, y: height(x, d) }); }
     },
-    // Slalom gates through the slalom stretch, left and right in turn. Ski between the poles.
-    slalom(ch, d0) {
-      const z = zoneAt(d0) || zoneAt(d0 + CL - 1);
-      if (!z || z.type !== 'slalom') return;
-      const n = Math.floor((ZONE_LEN - 40) / 24) + 1;
-      for (let i = 0; i < n; i++) {
-        const d = z.s + 20 + i * 24;
-        if (d < d0 || d >= d0 + CL) continue;
-        const g = { type: 'gate', x: center(d) + (i % 2 ? 1 : -1) * rand(3, 9), u: 0, d, len: 0, c: i % 2, i, n };
-        ch.feats.push(g); ch.gates.push(g);
-      }
-    },
-    // Now and then reindeer or hares wait at the edge of the forest, and run across when you come close.
-    animals(ch, d0, lv) {
-      if (d0 < 250 || PARK_ONLY || Math.random() > 0.28 + 0.2 * lv) return;
-      const d = d0 + rand(8, 50), z = zoneAt(d);
-      if (parkMask(d) > 0 || (z && z.type === 'slalom')) return;
-      const deer = Math.random() < 0.55, dir = Math.random() < 0.5 ? 1 : -1, n = deer ? 1 + ((Math.random() * 3) | 0) : 1 + ((Math.random() * 2) | 0);
-      for (let q = 0; q < n; q++) {
-        const dd = d + q * rand(1.5, 3.5), x = center(dd) - dir * (FLOOR - 1 + q * 2);
-        ch.animals.push({ deer, d: dd, x, y: height(x, dd), dir, speed: deer ? rand(6.5, 8.5) : rand(8, 11), run: false, ph: rand(0, 6.3), done: false });
-      }
-    },
     // The snow height under a point, kickers included.
     // The snow height under a point, kickers and roofs included.
     // The top of the ski jump's in-run.
@@ -2207,7 +2049,6 @@
         this.crash.t += dt; this.v *= Math.exp(-3 * dt); this.vx *= Math.exp(-3 * dt);
         this.d += this.v * dt; this.x += this.vx * dt;
         this.vy -= G * dt; this.y = Math.max(this.y + this.vy * dt, this.ground(this.x, this.d));
-        if (this.ava && !this.ava.out) this.ava.d += cruise(this.d) * dt; // It rolls on over you.
         this.moveBits(dt);
         if (this.crash.t > 1.4) {
           const msg = (this.crash.msg || 'You hit ' + this.crash.what) + ' after ' + this.crash.m + ' m';
@@ -2234,7 +2075,7 @@
       this.secUpdate();
       // A line: features one after another. It ends if you ride on the snow too long between them.
       if (this.line && !this.air && !this.grind && !this.wallR && (this.lineT -= dt) <= 0) this.endLine();
-      this.zones(dt);
+      this.fallT += dt;
       if (this.crash) return;
       this.bump = Math.max(0, (this.bump || 0) - dt);
       this.jumpCd = Math.max(0, this.jumpCd - dt); this.jumpQ = Math.max(0, this.jumpQ - dt);
@@ -2301,8 +2142,7 @@
           // In the ski jump's tracks: no steering, and you pick up speed fast.
           this.v += (JUMP_V - this.v) * Math.min(1, dt * 0.9); this.vx = 0;
         } else if (!this.air) {
-          // On ice you go a bit faster, and turning hardly bites, so you slide on sideways.
-          const want = Math.min(VMAX, cruise(this.d) * (wall > 0 ? 0.75 : 1) * (1 + 0.12 * this.ice) * (this.tucking ? TUCK : this.braking ? BRAKE : 1) + this.boost);
+          const want = Math.min(VMAX, cruise(this.d) * (wall > 0 ? 0.75 : 1) * (this.tucking ? TUCK : this.braking ? BRAKE : 1) + this.boost);
           this.v += (want - this.v) * Math.min(1, dt * (want > this.v ? 0.5 : 1.2));
           if (pipe) {
             // In the halfpipe: on a wall you are carried up it (or back down it); on the flat bottom you keep
@@ -2319,13 +2159,12 @@
           // In the air: hold left or right to spin, up (W) to front flip and down (S) to back flip.
           if (dir && this.airT > (this.ollie || this.fromRail ? 0.05 : 0.2)) this.spin += dir * SPIN_RATE * dt;
           if (pitch) this.flip += pitch * FLIP_RATE * dt;
-          this.vx += this.wind * 0.8 * dt; // The storm blows you sideways in the air too.
           this.edge *= Math.exp(-4 * dt); // The skis flatten out.
         }
 
         // The valley bends under you. You follow half of a bend by yourself and steer for the rest.
         const y0 = this.y;
-        this.d += this.v * dt; this.x += (this.vx + bend * this.v * 0.5 + (this.air || pipe ? 0 : this.wind)) * dt; // The storm pushes your skis sideways.
+        this.d += this.v * dt; this.x += (this.vx + bend * this.v * 0.5) * dt;
         if (inrun) this.x = center(this.d);
 
         // Stay on the snow, or fly when it drops away faster than gravity can pull you down.
@@ -2408,17 +2247,15 @@
       this.marks = this.marks.filter((m) => !m.done);
       // The safety fence along the edges of the park.
       if (inPark(this.d) && Math.abs(this.x - center(this.d)) > FENCE - 0.35) return this.hit('the safety fence');
-      if (this.critters(dt)) return;
-      this.gates();
 
       // Snow spray when carving hard or ploughing up the side, and a wall of it when you brake. It flies out of the turn.
       const carve = Math.abs(this.edge) * clamp(this.v / 20, 0.3, 1.3) + (this.braking ? 0.9 : 0);
-      if (!this.air && !this.grind && Math.random() < dt * (carve * 90 + wall * 6 + 6) * (1 - 0.8 * this.ice)) {
+      if (!this.air && !this.grind && Math.random() < dt * (carve * 90 + wall * 6 + 6)) {
         const s = -Math.sign(this.edge || this.vx || 1);
         this.parts.push({ x: this.x + rand(-0.2, 0.2), y: this.y + 0.05, d: this.d - 0.5, vx: s * rand(1, 5) * (0.5 + carve), vy: rand(1, 4) * (0.5 + carve), vd: this.v * rand(0.5, 0.85), life: rand(0.4, 0.9), max: 0.9, sz: rand(0.25, 0.45) * (0.7 + carve), grow: 1.6 });
       }
       // Fast on the snow: a thin cloud of powder kicked up behind the skis.
-      if (!this.air && !this.grind && this.v > 20 && Math.random() < dt * (this.v - 18) * 1.2 * (1 - 0.9 * this.ice)) {
+      if (!this.air && !this.grind && this.v > 20 && Math.random() < dt * (this.v - 18) * 1.2) {
         this.parts.push({ x: this.x + rand(-0.3, 0.3), y: this.y + 0.1, d: this.d - 0.8, vx: rand(-0.6, 0.6), vy: rand(0.4, 1.4), vd: this.v * rand(0.75, 0.92), life: rand(0.5, 0.9), max: 0.9, sz: rand(0.35, 0.6), grow: 2.2, a: 0.45 });
       }
       // Ski hiss and wind, louder the faster you go.
@@ -2426,9 +2263,8 @@
       if (this.sndT <= 0) {
         this.sndT = 0.1;
         if (this.grind) snd.hiss(0.18, 0.03, this.grind.type === 'rail' ? 'highpass' : 'bandpass', this.grind.type === 'rail' ? 3500 : 900);
-        else if (!this.air) snd.hiss(0.18, 0.006 + carve * 0.02, 'bandpass', 1800 + this.v * 30 + this.ice * 3000);
-        snd.hiss(0.18, 0.004 + this.v * 0.0005 + (this.air ? 0.01 : 0) + this.storm * 0.03, 'lowpass', 300 + this.v * 12 + this.storm * 500);
-        if (this.ava && !this.ava.out) snd.rumble(clamp(1 - (this.d - this.ava.d) / 70, 0.15, 1));
+        else if (!this.air) snd.hiss(0.18, 0.006 + carve * 0.02, 'bandpass', 1800 + this.v * 30);
+        snd.hiss(0.18, 0.004 + this.v * 0.0005 + (this.air ? 0.01 : 0), 'lowpass', 300 + this.v * 12);
       }
       // Tracks in the snow.
       if (this.d - this.trailD > 0.5) {
@@ -2449,83 +2285,16 @@
       this.moveBits(dt);
       this.gen();
     },
-    // The special stretches: say what is coming, and run the storm, the ice and the avalanche.
-    zones(dt) {
-      const z = zoneAt(this.d);
-      if (z && z.k !== this.zoneK) {
-        this.zoneK = z.k;
-        if (z.type === 'slalom') { this.pop('SLALOM', 'SKI THROUGH THE GATES', '#7fe3ff'); this.gateHit = this.gateStreak = 0; }
-        if (z.type === 'lake') this.pop('FROZEN LAKE', 'SLIPPERY ICE!', '#9fe0ff');
-        if (z.type === 'storm') this.pop('SNOWSTORM', 'WATCH THE WIND', '#ffffff');
-        if (z.type === 'avalanche') { this.pop('AVALANCHE!', 'SKI FOR YOUR LIFE', '#ff6b9a'); snd.warn(); this.ava = { d: this.d - 45, s: z.s, t: 0, out: false }; }
-      }
-      this.ice = this.air || this.grind ? 0 : iceAt(this.x, this.d);
-      // Storm: gusts that swing from side to side. The snow flies with them.
-      this.storm = zoneMask('storm', this.d, 40);
-      this.wind = this.storm * 6.5 * Math.sin(this.t * 0.45 + this.zoneK * 1.7);
-      this.windX += this.wind * dt * 3; this.fallT += dt * (1 + this.storm * 2.5);
-      // Avalanche: it chases you down the stretch and speeds up as it goes. Get to the end and it stops.
-      const a = this.ava;
-      if (a) {
-        a.t += dt;
-        if (!a.out) {
-          a.d += cruise(this.d) * (0.95 + 0.12 * Math.min(1, a.t / 12)) * dt;
-          const gap = this.d - a.d;
-          this.shake = Math.max(this.shake, 0.3 * clamp(1 - gap / 35, 0, 1));
-          if (Math.random() < dt * 30) this.parts.push({ x: this.x + rand(-14, 14), y: height(this.x, a.d) + rand(0, 4), d: a.d, vx: rand(-2, 2), vy: rand(0, 3), vd: this.v * rand(1.05, 1.3), life: rand(0.6, 1.2), max: 1.2 });
-          if (gap < 0.8) return this.hit('the avalanche', 'The avalanche caught you');
-          if (this.d > a.s + ZONE_LEN) {
-            a.out = true; const pts = 500 * this.mult; this.bonus += pts;
-            this.pop('ESCAPED!', '+' + pts, '#ffd75e'); snd.trick();
-          }
-        } else if (this.d - a.d > 200) this.ava = null;
-      }
-    },
-    // Reindeer and hares: they start to run when you come close. Hit a reindeer and you crash, but you can hop
-    // over a hare, or a reindeer if you jump high enough, for points. Returns true on a crash.
-    critters(dt) {
-      for (const ch of this.chunks) for (const a of ch.animals) {
-        if (!a.run && a.d - this.d < this.v * (Math.abs(this.x - a.x) / a.speed) * 1.05 + 5) a.run = true;
-        if (!a.run) continue;
-        if (Math.abs(a.x - center(a.d)) < FLOOR + 40) { a.x += a.dir * a.speed * dt; a.y = height(a.x, a.d); }
-        if (a.done || Math.abs(a.d - this.d) > (a.deer ? 0.9 : 0.5) || Math.abs(a.x - this.x) > (a.deer ? 1.0 : 0.55)) continue;
-        if (this.y - a.y > (a.deer ? 1.05 : 0.45)) {
-          a.done = true; const pts = (a.deer ? 400 : 150) * this.mult; this.bonus += pts;
-          this.pop(a.deer ? 'REINDEER LEAP' : 'HARE HOP', '+' + pts, '#ffd75e'); snd.trick();
-        } else if (a.deer && !this.grind) { this.hit('a reindeer'); return true; }
-        else a.done = true; // A hare ducks under your skis.
-      }
-      return false;
-    },
-    // Slalom gates: points for every gate you ski through, more for each one in a row. All of them is a perfect run.
-    gates() {
-      for (const ch of this.chunks) for (const g of ch.gates) {
-        if (g.done || this.d < g.d) continue;
-        g.done = true;
-        if (g.i === 0) { this.gateHit = 0; this.gateStreak = 0; }
-        this.gateN = g.n; this.gateI = g.i + 1;
-        if (Math.abs(this.x - g.x) < GATE_W) {
-          this.gateHit++; this.gateStreak++;
-          const pts = 40 * Math.min(this.gateStreak, 10); this.bonus += pts;
-          this.pop('GATE ' + (g.i + 1) + '/' + g.n, '+' + pts, '#7fe3ff'); snd.gate();
-        } else { this.gateStreak = 0; this.pop('MISSED GATE', g.i + 1 + '/' + g.n, '#ff6b9a'); snd.miss(); }
-        if (g.i === g.n - 1) {
-          if (this.gateHit === g.n) { this.bonus += 1000; this.pop('PERFECT SLALOM', '+1000', '#ffd75e'); snd.trick(); }
-          else this.pop('SLALOM DONE', this.gateHit + ' OF ' + g.n + ' GATES', '#7fe3ff');
-          this.gateN = 0;
-        }
-      }
-    },
     // Carving on the snow: edge and turn (see EDGE_RATE at the top). dir is how hard you steer, -1 to 1. Your speed stays the same.
     carve(dir, dt) {
-      const v = Math.max(this.v, 1), ice = this.ice, hm = Math.atan((5 + 0.3 * v) / v) * HEAD_MAX;
+      const v = Math.max(this.v, 1), hm = Math.atan((5 + 0.3 * v) / v) * HEAD_MAX;
       let h = Math.atan(this.vx / v);
       // The skis roll onto their edges, slower when you are fast.
       const er = EDGE_RATE * clamp(14 / v, 0.45, 1) * dt;
       this.edge += clamp(dir - this.edge, -er, er);
-      // More edge, tighter turn, as much as the snow can hold. On ice the edges hardly bite.
-      h += this.edge * Math.min(TURN_K * v + 0.3, GRIP / v) * (1 - 0.8 * ice) * dt;
-      if (Math.abs(dir) < 0.1) h -= h * Math.min(1, dt * FALL_LINE * (1 - 0.7 * ice)); // Flat skis drift back down the hill.
+      // More edge, tighter turn, as much as the snow can hold.
+      h += this.edge * Math.min(TURN_K * v + 0.3, GRIP / v) * dt;
+      if (Math.abs(dir) < 0.1) h -= h * Math.min(1, dt * FALL_LINE); // Flat skis drift back down the hill.
       this.vx = Math.tan(clamp(h, -hm, hm)) * v;
     },
     takeoff(ollie) {
@@ -2864,17 +2633,7 @@
       s.renderer.toneMappingExposure = num('exp');
       s.stars.material.opacity = night; s.auroraMat.uniforms.night.value = night; s.auroraMat.uniforms.time.value = this.t;
       s.lamp.intensity = Math.max(0, night - 0.4) * 25;
-      s.sparkle.value = s.q ? (1 - night * 0.7) * (1 - this.storm) : 0;
-      // A snowstorm greys out the sky, hides the sun and the stars, and the fog closes in.
-      const st = this.storm;
-      scene.fog.density = 0.0027 + st * 0.021;
-      if (st > 0) {
-        const grey = STORM_DAY.clone().lerp(STORM_NIGHT, night);
-        scene.fog.color.lerp(grey, st * 0.85); u.top.value.lerp(grey, st * 0.95); u.hor.value.lerp(grey, st * 0.9); u.cloudCol.value.lerp(grey, st);
-        u.sunCol.value.multiplyScalar(1 - st * 0.9); s.sun.intensity *= 1 - 0.6 * st;
-        s.stars.material.opacity *= 1 - st; s.auroraMat.uniforms.night.value *= 1 - st;
-      }
-
+      s.sparkle.value = s.q ? 1 - night * 0.7 : 0;
       // The ski jump: built at the start of a run, gone once it is far behind.
       if (this.sj && !s.sjMesh && this.d < JUMP_LIP + JUMP_HILL + 150) { s.sjMesh = skiJumpMesh(this); scene.add(s.sjMesh); s.sjBoard.draw(this.sj.dist); }
       else if (s.sjMesh && this.d > JUMP_LIP + JUMP_HILL + 150) { dropMesh(s.sjMesh); s.sjMesh = null; }
@@ -2920,18 +2679,6 @@
         s.coins.count = n; s.coins.instanceMatrix.needsUpdate = true;
       }
 
-      // Reindeer and hares, bouncing as they run.
-      {
-        const m = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), p = new T.Vector3(), one = new T.Vector3(1, 1, 1);
-        let nd = 0, nh = 0;
-        for (const ch of this.chunks) for (const a of ch.animals) {
-          const hop = a.run ? Math.abs(Math.sin(this.t * (a.deer ? 8 : 11) + a.ph)) * (a.deer ? 0.22 : 0.4) : 0;
-          p.set(a.x, a.y + hop, -a.d); q.setFromEuler(e.set(0, a.dir > 0 ? 0 : Math.PI, a.run ? Math.sin(this.t * 8 + a.ph) * 0.08 : 0));
-          if (a.deer && nd < 40) s.deer.setMatrixAt(nd++, m.compose(p, q, one));
-          else if (!a.deer && nh < 40) s.hares.setMatrixAt(nh++, m.compose(p, q, one));
-        }
-        s.deer.count = nd; s.hares.count = nh; s.deer.instanceMatrix.needsUpdate = s.hares.instanceMatrix.needsUpdate = true;
-      }
       // Chairs going round the chairlift, lamps that light up at night, and the DJ booth's lights.
       this.moveLift(s);
       s.lampMat.color.set('#6a6658').lerp(LAMP_ON, clamp(night * 1.3 - 0.2, 0, 1));
@@ -2981,27 +2728,6 @@
         s.crowdBody.instanceMatrix.needsUpdate = s.crowdHead.instanceMatrix.needsUpdate = s.speakers.instanceMatrix.needsUpdate = true;
         if (s.crowdBody.instanceColor) s.crowdBody.instanceColor.needsUpdate = true;
       }
-      // The avalanche: big clouds of snow tumbling over each other right across the valley.
-      {
-        const a = this.ava;
-        let n = a && !a.out ? 90 : 0;
-        if (n) {
-          const m = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), p = new T.Vector3(), sc = new T.Vector3(), cx = center(a.d);
-          let k = 0;
-          for (let i = 0; i < n; i++) {
-            const row = i % 3, x = cx + (hash(i, 7) * 2 - 1) * (FLOOR + 12), roll = this.t * (2 + hash(i, 8)) + i;
-            const d = a.d - row * 3.5 - hash(i, 9) * 2 + Math.sin(roll) * 0.8, r = (1.4 + hash(i, 10) * 1.6) * (1 + row * 0.25);
-            if (d < this.cam.d + r + 1) continue; // Nothing right in front of the camera, so it never fills the screen.
-            p.set(x, height(x, d) + r * 0.5 + row * 2 + Math.abs(Math.sin(roll * 0.7)) * 1.5, -d);
-            q.setFromEuler(e.set(roll * 0.3, roll * 0.2, 0));
-            s.avalanche.setMatrixAt(k++, m.compose(p, q, sc.set(r, r * 0.85, r)));
-          }
-          n = k;
-          s.avalanche.instanceMatrix.needsUpdate = true;
-        }
-        s.avalanche.count = n;
-      }
-
       // The skier.
       const sk = s.skier, heading = Math.atan2(this.vx, this.v);
       sk.root.position.set(this.x, this.y, -this.d);
@@ -3064,13 +2790,13 @@
         for (let j = 0; j < n; j++) {
           const fall = (this.fallT * (1.2 + hash(j, 4)) + hash(j, 5) * 30) % 30;
           const ahead = (((hash(j, 3) * 70 - this.d - this.t * 2) % 70) + 70) % 70;
-          P[j * 3] = c.x + ((((hash(j, 1) * 60 + this.windX * (0.7 + hash(j, 6) * 0.6)) % 60) + 60) % 60) - 30 + Math.sin(this.t * 0.7 + j) * 0.6;
+          P[j * 3] = c.x + (hash(j, 1) * 60) - 30 + Math.sin(this.t * 0.7 + j) * 0.6;
           P[j * 3 + 1] = c.y + hash(j, 2) * 30 + 7 - fall - ahead * SLOPE;
           P[j * 3 + 2] = -(c.d + ahead - 4);
         }
         s.flakes.geometry.attributes.position.needsUpdate = true;
-        s.flakes.material.opacity = 0.8 - night * 0.3 + st * 0.2;
-        s.flakes.material.size = 0.12 + st * 0.1;
+        s.flakes.material.opacity = 0.8 - night * 0.3;
+        s.flakes.material.size = 0.12;
       }
 
       // Camera, the sun's shadow box, and things that follow the camera.
@@ -3215,15 +2941,6 @@
         ctx.fillStyle = color; ctx.fillText(str, x, y);
       };
       if (!this.go) { this.drawGate(text); ctx.textBaseline = 'alphabetic'; return; }
-      // The avalanche close behind you: powder snow blowing up over the bottom of the screen.
-      if (this.ava && !this.ava.out) {
-        const k = clamp(1 - (this.d - this.ava.d) / 30, 0, 1);
-        if (k > 0) {
-          const g = ctx.createLinearGradient(0, H, 0, H * (1 - 0.75 * k));
-          g.addColorStop(0, 'rgba(244,247,252,' + (0.95 * k) + ')'); g.addColorStop(1, 'rgba(244,247,252,0)');
-          ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-        }
-      }
       // Score and coins top left, the trick multiplier top right, speed big at the bottom.
       text('SCORE', 14, 12, 7, '#f4f6fb', 'left');
       text(this.score.toLocaleString('en-US'), 14, 24, 16, '#ffffff', 'left');
@@ -3235,20 +2952,6 @@
       if (this.mult > 1) { ctx.fillStyle = 'rgba(255,215,94,0.9)'; ctx.fillRect(W - 14 - 46 * (this.multT / 7), 36, 46 * (this.multT / 7), 3); }
       if (this.sw && !this.crash) text('SWITCH', W - 14, 46, 8, '#7fe3ff', 'right');
       if (this.line >= 2 && !this.crash) text('LINE x' + this.line, W - 14, 60, 8, '#ffd75e', 'right');
-      // The special stretches: gates so far, the wind, or how close the avalanche is.
-      if (!this.crash) {
-        if (this.gateN) text('GATES ' + this.gateHit + '/' + this.gateI, 14, 70, 8, '#7fe3ff', 'left');
-        if (this.storm > 0.3) {
-          const k = Math.round(Math.abs(this.wind) / 2.2);
-          if (k) text('WIND ' + (this.wind > 0 ? '>'.repeat(k) : '<'.repeat(k)), 14, 70, 8, '#ffffff', 'left');
-        }
-        if (this.ava && !this.ava.out) {
-          const gap = Math.max(0, this.d - this.ava.d), w = 90 * clamp(gap / 60, 0, 1);
-          text('AVALANCHE ' + Math.round(gap) + ' M', 14, 70, 8, gap < 20 ? '#ff6b9a' : '#ffffff', 'left');
-          ctx.fillStyle = 'rgba(20,24,40,0.45)'; ctx.fillRect(14, 84, 90, 5);
-          ctx.fillStyle = gap < 20 ? '#ff6b9a' : '#ffd75e'; ctx.fillRect(14, 84, w, 5);
-        }
-      }
       // The park challenge of this section, and how far along it you are.
       const c = this.sec;
       if (c && !this.crash) {
