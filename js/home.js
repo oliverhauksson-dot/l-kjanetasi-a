@@ -5,6 +5,35 @@
    Games open the same way as before: full screen on top of the front page (Arcade.play). Every game link is also a real
    link to the game's own page (games/<id>.html), for search engines and for opening a game in a new tab. */
 (() => {
+  /* ---------- The glowing jurtu.com at the top (js/neon-logo.js) ---------- */
+  // Started once the page is idle, so it never holds up the games. Without WebGL 2 the plain word in the box stays.
+  const neon = document.getElementById('neon');
+  if (neon && window.NeonLogo) {
+    const start = () => {
+      const phone = matchMedia('(pointer: coarse)').matches;
+      const saver = !!(navigator.connection && navigator.connection.saveData);
+      let logo = null;
+      try {
+        logo = window.NeonLogo(neon, {
+          text: 'jurtu.com',
+          fontFamily: '"Geist", ui-sans-serif, system-ui, sans-serif',
+          fontWeight: 600,
+          scale: innerWidth < 640 ? 0.92 : 0.8, // on a phone the word is as wide as it can be
+          baseColor: '#6658D3', // jurtu purple where it isn't hot
+          colors: ['#ffd6f5', '#f28be0', '#b06cf0', '#8f84f0', '#6fd6f7', '#5aaef0', '#4b3fb0', '#15111f'],
+          heat: 0.5, radius: 1.5, softness: 0.18, swell: 0.1, speed: 2,
+          idle: saver ? 'none' : 'drift',
+          dpr: phone ? 1.5 : 2,
+          fps: phone ? 30 : 0,
+          onReady: () => neon.classList.add('on'),
+        });
+      } catch (e) { logo = null; }
+      if (!logo) neon.classList.add('off');
+    };
+    if ('requestIdleCallback' in window) requestIdleCallback(start, { timeout: 1200 });
+    else setTimeout(start, 300);
+  }
+
   const A = window.Arcade, J = window.Jurtu || {};
   const grid = document.getElementById('grid');
   if (!A || !grid || !J.info || !J.lib || !J.search) return;

@@ -14,6 +14,20 @@
 
 /* ---------- Hero ---------- */
 .hero { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, .92fr); gap: 56px; align-items: center; padding: 72px 0 64px; }
+
+/* The glowing jurtu.com over the hero (js/neon-logo.js draws it in a canvas; touch it, or tap it to light it up).
+   Until it's drawn, and on browsers without WebGL 2, the plain word below shows instead. */
+.neon {
+  position: relative; height: clamp(84px, 17vw, 190px); margin-top: clamp(8px, 3vw, 36px);
+  container-type: size; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+}
+.neon canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.neon-word {
+  position: absolute; inset: 0; display: grid; place-items: center; padding-bottom: 1.5cqh;
+  font: 600 min(62cqh, 17cqw)/1 var(--j-font); letter-spacing: -.035em; color: var(--j-accent); transition: opacity .6s var(--j-ease, ease);
+}
+.neon.on .neon-word { opacity: 0; }
+.neon + .hero { padding-top: 8px; }
 .hero-kicker {
   display: inline-flex; align-items: center; gap: 8px; margin: 0; padding: 6px 12px 6px 10px; border-radius: var(--j-r-pill);
   background: var(--j-surface); border: 1px solid var(--j-border); box-shadow: var(--j-sh-1);
