@@ -936,6 +936,7 @@
   const levelOpen = (i) => i === 0 || save.lv[i - 1].done || save.lv[i - 1].pdone;
   const needMet = (n) => (n === 'level10' ? save.lv[9].done : n === 'all' ? save.lv.every((l) => l.done) : n === 'combo50' ? save.combo >= 50 : false);
   const owns = (list, mine, i) => mine.includes(i) || (!!list[i].need && needMet(list[i].need));
+  const levelTotal = () => save.lv.reduce((t, l) => t + (l.done ? l.score : 0), 0);
   const bitCount = (n) => { let c = 0; while (n) { c += n & 1; n >>>= 1; } return c; };
   const TOUCH = typeof matchMedia === 'function' && (matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window);
 
@@ -1074,6 +1075,7 @@
       if (!cp) r.parts = [];
       r.pct = 0; r.dieX = null;
       setScore(0);
+      if (A.hideBoard && !cp) A.hideBoard(); // The Levels top 10 from the last level complete.
       A.best(r.kind === 'endless' ? 'rhythm' : 'rhythm-' + (r.li + 1));
       music.start(r.song, w, r.p.x, r.p.t);
     },
@@ -1088,6 +1090,7 @@
       music.stop();
       if (r && r.kind === 'endless' && r.state !== 'dead' && r.score > 0) save.ebest = Math.max(save.ebest, r.score);
       writeSave();
+      if (A.hideBoard && r && r.state === 'done') A.hideBoard();
       this.goMenu(toLevels && r && r.kind !== 'endless' ? 'levels' : 'menu');
     },
     togglePause() {
@@ -1338,6 +1341,9 @@
         this.storeBest(r.li, 100);
         A.stat('rjfirst');
         if (save.lv.every((l) => l.done)) A.stat('rjall');
+        // The Levels leaderboard: the best scores of every cleared level added up. Shown (and saved) under the game.
+        r.total = levelTotal();
+        if (A.showBoard) A.showBoard('rhythmlv', r.total);
       }
       const after = CHARS.map((c, i) => owns(CHARS, save.chars, i)).concat(TRAILS.map((t, i) => owns(TRAILS, save.trails, i)));
       after.forEach((v, i) => { if (v && !before[i]) r.unlocked.push(i < CHARS.length ? CHARS[i].name : TRAILS[i - CHARS.length].name + ' trail'); });
@@ -1710,8 +1716,10 @@
       const rows = r.kind === 'practice'
         ? [['ATTEMPTS', String(r.attempts)], ['CHECKPOINTS', w.cps.length + ''], ['', 'Now try it without checkpoints!']]
         : [['ATTEMPTS', String(r.attempts)], ['PERFECT JUMPS', r.perfects + ' / ' + w.cues.length], ['BEST COMBO', String(r.bestCombo)],
-          ['COINS', bitCount(L.coins) + ' / ' + w.coinCount + (r.newCoins ? '  (+' + r.newCoins + ')' : '')], ['SCORE', r.score.toLocaleString() + (r.score >= L.score ? '  BEST!' : '')]];
-      rows.forEach(([l, v], i) => { if (l) { txt(l, 200, 168 + i * 28, 9, rgba('#ffffff', 0.7), 'left'); txt(v, W - 200, 168 + i * 28, 10, '#ffffff', 'right'); } else txt(v, W / 2, 168 + i * 28, 9, '#7dff6b'); });
+          ['COINS', bitCount(L.coins) + ' / ' + w.coinCount + (r.newCoins ? '  (+' + r.newCoins + ')' : '')], ['SCORE', r.score.toLocaleString() + (r.score >= L.score ? '  BEST!' : '')],
+          ['LEVELS TOTAL', (r.total || 0).toLocaleString()]];
+      const gap = rows.length > 5 ? 25 : 28; // Six rows fit when they sit a little closer.
+      rows.forEach(([l, v], i) => { const y = 166 + i * gap; if (l) { txt(l, 200, y, 9, rgba(l === 'LEVELS TOTAL' ? GOLD : '#ffffff', l === 'LEVELS TOTAL' ? 1 : 0.7), 'left'); txt(v, W - 200, y, 10, l === 'LEVELS TOTAL' ? GOLD : '#ffffff', 'right'); } else txt(v, W / 2, y, 9, '#7dff6b'); });
       if (r.unlocked && r.unlocked.length) txt('UNLOCKED: ' + r.unlocked.join(', '), W / 2, 324, 8, GOLD);
       else if (r.nextOpened && r.li + 1 < LEVELS.length) txt('LEVEL ' + (r.li + 2) + ' IS OPEN', W / 2, 324, 8, '#7dff6b');
       ctx.restore();

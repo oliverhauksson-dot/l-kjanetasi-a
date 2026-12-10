@@ -125,3 +125,16 @@ This Worker code also accepts scores for **Higher or Lower** and **3D Pool**.
    Then https://pocketarcade.net/api/scores?game=higherlower should show `{"week":...}` and not "Unknown game".
 
 Until this is done the front page keeps its normal order, and the Higher or Lower and Pool boards say the score could not be saved.
+
+## Leaderboards for Word Ladder, Rhythm Jumper and Territory.io (one time, December 2026)
+
+This Worker code adds three boards: **Territory.io** (`territory`), **Rhythm Jumper** Endless (`rhythm`) and Levels
+(`rhythmlv`, the best scores of every cleared level added up), and a **Today's top 10** for each day's Daily Word Ladder
+(`/api/daily?day=...`). A Word Ladder day is the player's own date, and a name's first result of the day is the one that counts.
+
+1. In the Worker (`spring-morning-a0d9`), click **Edit code**, delete what's there, paste everything in `worker.js`, and click **Deploy**.
+   No SQL is needed.
+2. Test it: https://pocketarcade.net/api/scores?game=territory and https://pocketarcade.net/api/scores?game=rhythmlv
+   should show `{"week":...}` and not "Unknown game", and https://pocketarcade.net/api/daily should say `"game":"ladder"`.
+
+Until this is done those boards say "The leaderboard is offline right now".

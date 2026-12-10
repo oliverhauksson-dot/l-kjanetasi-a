@@ -5,7 +5,8 @@
    Points: 1,000 for a ladder in par (the fewest steps possible), 100 less for each extra step, 150 less for each hint,
    plus a time bonus of up to 500 (2 less every second). A solved ladder is worth at least 100. Giving up scores nothing.
    One try a day: the first result of a day's ladder is saved on the device, and js/arcade.js won't open that day's ladder again.
-   There is no leaderboard for Word Ladder (noBoard).
+   Each day's ladder has its own top 10 (Today's top 10, js/arcade.js + /api/daily in leaderboard/worker.js). The first
+   result of the day is the one that goes on it. A practice ladder (not the daily) has no leaderboard.
 
    The words come from SCOWL (lists of size 50 and below, no names), cross-checked with the MIT-licensed "word-list"
    package by Sindre Sorhus and the wordfreq word counts, so rare Scrabble words don't count. Rude words were taken out.
@@ -111,7 +112,8 @@
   const plural = (n, one) => n + ' ' + one + (n === 1 ? '' : 's');
 
   const ladder = {
-    W, H, color: 'var(--lime)', title: 'Word Ladder', label: 'Points', typing: true, quietScore: true, noBoard: true,
+    W, H, color: 'var(--lime)', title: 'Word Ladder', label: 'Points', typing: true, quietScore: true,
+    get noBoard() { return !this.day; }, // Only the Daily ladder has a leaderboard (today's top 10), not practice.
     hint: 'Type a word and press <kbd>Enter</kbd>, or tap the letters. <kbd>Space</kbd> for a hint, <kbd>Backspace</kbd> on an empty row to undo. <kbd>Esc</kbd> to leave',
     // For the front page's Daily Challenge box.
     daily: dailyPuzzle,

@@ -4,11 +4,13 @@
    update(dt) + draw() for canvas games, or dom: true for games built from HTML (Memory).
    Optional input hooks: key(e, down), press(down), point({x, y}), swipe(dx, dy), tap(), stop().
    Optional flags: lowerWins (fewer is better), quietScore (no sound when the score goes up), typing (P doesn't pause),
-   noBoard (no leaderboard: Word Ladder; its card has data-noboard so the Leaderboard page has no tab for it),
+   noBoard (no leaderboard at game over; a card with data-noboard gets no tab on the Leaderboard page),
    shareText(s) (the "Challenge a friend" message, or null for the usual one),
    square (a dom game whose board is square, so it shrinks to fit a short full screen),
    boardId (a game with several leaderboards, like Apex GP with one per track: the board the next score goes on),
    bestLabel (the word in front of the best score, instead of Best / Fewest).
+   Arcade.showBoard(bid, score) puts a score on a board without ending the game, with the top 10 under the game
+   (Rhythm Jumper's Levels board, at each level complete); Arcade.hideBoard() takes the box away again.
    A score of null at game over is not saved anywhere (Apex GP: a race with no clean lap).
    A card's data-fmt="time" (lap times in hundredths: 1:12.34) or "place" (P1) changes how its scores are shown;
    data-boards="gpharbour:Harbour City,..." lists a game's extra boards for the leaderboard page, and data-boardfmt their format. */
@@ -96,9 +98,9 @@
 
   /* ---------- Daily challenge ---------- */
   // The Daily Challenge is one Word Ladder puzzle a day (js/games/ladder.js), the same for everyone on the same date.
-  // The day is the player's own date, so a new ladder comes at their own midnight. It has no leaderboard.
-  // (Until December 2026 it was a different game every day, from a list in leaderboard/worker.js, with a top 10 for the day.
-  // The server still has that daily board, but the site no longer uses it.)
+  // The day is the player's own date, so a new ladder comes at their own midnight. Each day's ladder has its own top 10
+  // (GET /api/daily?day=... in leaderboard/worker.js): Today's top 10 at game over and on the Leaderboard page.
+  // (Until December 2026 it was a different game every day, from a list in leaderboard/worker.js.)
   // While it is played, Math.random comes from the date, so a game that uses it starts the same way for everyone.
   const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
   const dailyGame = () => 'ladder';
@@ -415,16 +417,18 @@
   }
   // A game's board is its all-time top 10 (each name's best score ever). day: that day's Daily Challenge board instead.
   // name: whose place to show (the name saved on this device if not given).
-  const boardUrl = (gid, day, name) => (day ? '/api/daily?' : '/api/scores?game=' + gid + '&all=1&') + 'name=' + encodeURIComponent(name || (player.get() || {}).name || '');
+  const boardUrl = (gid, day, name) => (day ? '/api/daily?day=' + day + '&' : '/api/scores?game=' + gid + '&all=1&') + 'name=' + encodeURIComponent(name || (player.get() || {}).name || '');
 
   // The box under the game screen at game over.
   const board = {
     el: $('#lb'), ask: 0,
     MIN: { memory: 8, minigolf: 9 }, // Scores below this can't go on the board.
     hide() { this.ask++; this.el.hidden = true; this.el.textContent = ''; },
-    title() { return this.day ? 'Today\'s top 10' : 'All-time top 10'; },
+    // A game with several boards (Apex GP tracks, Rhythm Jumper Endless and Levels) names the board: "All-time top 10 · Levels".
+    title() { return (this.day ? 'Today\'s top 10' : 'All-time top 10') + (this.label ? ' · ' + this.label : ''); },
     async show(gid, g, score, day) {
       const ask = ++this.ask;
+      this.label = day ? '' : (subBoards().find((b) => b.id === gid) || {}).name || '';
       this.day = day; // A Daily Challenge game goes on that day's board instead of the game's.
       this.g = g;
       const { data, error } = await api(boardUrl(gid, day));
@@ -608,8 +612,10 @@
     if (!list.length) return;
     const left = [];
     for (const s of list) {
-      // A score from an old Daily Challenge (from before the daily became Word Ladder) goes on the game's own board.
-      const { error } = await api('/api/scores', { game: s.game, name: me.name, pin: me.pin, score: s.score });
+      // A Daily Word Ladder goes on that day's board (refused once the day is over). A score from an old Daily Challenge
+      // (from before the daily became Word Ladder) goes on the game's own board.
+      const ladder = s.day && s.game === 'ladder';
+      const { error } = await api(ladder ? '/api/daily' : '/api/scores', { game: s.game, name: me.name, pin: me.pin, score: s.score, day: ladder ? s.day : undefined });
       if (error === OFFLINE || /Slow down/.test(error || '')) left.push(s); // Try again next time. Anything else (a refused score) is dropped.
     }
     const added = outbox.load().filter((o) => !list.some((s) => s.game === o.game && s.day === o.day && s.score === o.score));
@@ -653,27 +659,29 @@
 
   /* ---------- Leaderboard page ---------- */
   const boards = $('#boards'), blist = $('#blist'), btabs = $('#btabs');
-  let tab = '', boardAsk = 0; // tab: a game (or an Apex GP track), whose board is all time. The first tab to start with.
+  // tab: a game (or an Apex GP track), whose board is all time, or "ladder": today's Daily Word Ladder. The first tab to start with.
+  let tab = '', boardAsk = 0;
   async function loadTab() {
     const ask = ++boardAsk;
-    const gid = tab;
+    const gid = tab, day = gid === 'ladder' ? today() : null; // Word Ladder has no card: it is only the Daily Challenge.
     const sub = subBoards().find((b) => b.id === gid);
     const card = sub ? sub.card : catalog.querySelector('.menu [data-game="' + gid + '"]');
-    const name = card ? card.querySelector('h2').textContent + (sub ? ': ' + sub.name : '') : '';
-    boards.style.setProperty('--c', card ? card.style.getPropertyValue('--c') : 'var(--amber)');
+    const name = day ? 'Word Ladder' : card ? card.querySelector('h2').textContent + (sub ? ': ' + sub.name : '') : '';
+    boards.style.setProperty('--c', day ? 'var(--lime)' : card ? card.style.getPropertyValue('--c') : 'var(--amber)');
     $$('#btabs button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tab === tab)));
-    const title = 'All-time top 10 · ' + name;
+    const title = (day ? 'Today\'s top 10 · ' : 'All-time top 10 · ') + name;
     blist.textContent = ''; const h = document.createElement('h4'); h.textContent = title; const p = document.createElement('p'); p.textContent = 'Loading...'; blist.append(h, p);
-    const { data, error } = await api(boardUrl(gid));
+    const { data, error } = await api(boardUrl(gid, day));
     if (ask !== boardAsk) return;
     if (error || !Array.isArray(data.scores)) paintOffline(blist, title); else paintBoard(blist, title, data, gid);
   }
   function openBoards(start) {
     if (!btabs.childElementCount) {
-      // A game with a board per track (Apex GP) gets a tab for each track instead of one. A game with no board (Word Ladder) gets none.
-      const tabs = [...$c('.menu [data-game]:not([data-noboard])')].flatMap((c) => (c.dataset.boards
+      // A game with a board per track (Apex GP) gets a tab for each track instead of one. A game with no board gets none.
+      // The Daily Word Ladder (no card, it is only the daily) comes first, with today's board.
+      const tabs = [['ladder', 'WORD LADDER: TODAY']].concat([...$c('.menu [data-game]:not([data-noboard])')].flatMap((c) => (c.dataset.boards
         ? subBoards().filter((b) => b.card === c).map((b) => [b.id, c.querySelector('h2').textContent.toUpperCase() + ': ' + b.name.toUpperCase()])
-        : [[c.dataset.game, c.querySelector('h2').textContent.toUpperCase()]]));
+        : [[c.dataset.game, c.querySelector('h2').textContent.toUpperCase()]])));
       tabs.forEach(([t, label]) => {
         const b = document.createElement('button'); b.dataset.tab = t; b.textContent = label;
         b.addEventListener('click', () => { tab = t; loadTab(); });
@@ -681,7 +689,7 @@
       });
     }
     const startCard = start && catalog.querySelector('.menu [data-game="' + CSS.escape(start) + '"]:not([data-noboard])');
-    if (start && (subBoards().some((b) => b.id === start) || (startCard && !startCard.dataset.boards))) tab = start;
+    if (start && (start === 'ladder' || subBoards().some((b) => b.id === start) || (startCard && !startCard.dataset.boards))) tab = start;
     if (!tab && btabs.firstElementChild) tab = btabs.firstElementChild.dataset.tab;
     home.hidden = true; screen.hidden = true; $('#profile').hidden = true; boards.hidden = false;
     window.scrollTo(0, 0);
@@ -693,6 +701,7 @@
   function closeBoards() { boardAsk++; boards.hidden = true; home.hidden = false; refreshMenu(); $('#lbopen').focus(); }
   if (boards) { // The leaderboard page is only on the front page.
     $('#lbopen').addEventListener('click', () => openBoards());
+    if ($('#dtop')) $('#dtop').addEventListener('click', () => openBoards('ladder')); // Under the Daily Challenge: today's Word Ladder top 10.
     $('#bback').addEventListener('click', closeBoards);
   }
 
@@ -742,6 +751,7 @@
     if (better && prev !== null) newBest();
     else if (!title) shake(7, 380);
     if (game.noBoard) board.hide();
+    else if (none && daily) board.show(bid, game, null, daily); // Gave up on the Daily Word Ladder: today's top 10, nothing to save.
     else if (none) { board.hide(); paintOffline(board.el, 'No lap time to save'); board.el.querySelector('p').textContent = 'Drive a lap inside the track limits to get on the board.'; }
     else board.show(bid, game, score, daily);
     showNext();
@@ -1049,6 +1059,15 @@
     // For games with a board per track: show the best score for that board at the top of the game screen.
     best: (bid) => { bestEl.textContent = fmtBest(bid); },
     fmt,
+    // A score for a board while the game goes on (Rhythm Jumper: the Levels total at each level complete). Keeps it as this
+    // device's best for that board and shows the board's top 10 under the game, saving the score there if it beats the name's best.
+    showBoard(bid, score) {
+      if (!game || screen.hidden || !Number.isFinite(score)) return;
+      const prev = store.get(bid);
+      if (score > 0 && (prev === null || score > prev)) store.set(bid, score);
+      board.show(bid, game, score, null);
+    },
+    hideBoard: () => board.hide(),
   };
 
   /* ---------- Add to home screen ---------- */

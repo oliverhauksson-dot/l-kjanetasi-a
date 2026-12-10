@@ -6,9 +6,11 @@
    GET  /api/scores?game=snake&all=1[&name=BOB] -> { scores, total, me, all: true }   (all-time top 10, never resets)
    POST /api/scores { game, name, score }  -> { ok: true, scores, total, me }
    me is { rank, score } for that name's best score (also when it is outside the top 10), or null.
-   Daily Challenge (one game a day, with a board that starts empty at midnight UTC):
-   GET  /api/daily[?name=BOB]              -> { day, game, scores, total, me }   (today's board)
-   POST /api/daily { day, name, pin, score } -> { ok: true, day, game, scores, total, me }
+   Daily Challenge (one Word Ladder a day, with a top 10 for each day's ladder):
+   GET  /api/daily[?day=2026-12-10][&name=BOB] -> { day, game, scores, total, me }   (that day's board, today in UTC if no day)
+   POST /api/daily { game, day, name, pin, score } -> { ok: true, day, game, scores, total, me }
+   The day is the player's own date (the ladder changes at their midnight), so any day that is "today" somewhere on Earth
+   works. Word Ladder is one try a day: a name's first result for a day stands, a second one doesn't replace it.
    Names belong to one player. The first player to use a name claims it with a 4-digit PIN they pick; after that the name
    only works with that PIN (on any device). Two players can have the same PIN, since it always goes with the name.
    POST /api/name { name, pin }           -> { ok: true, name, created }   (claims a free name, or checks the PIN)
@@ -34,6 +36,8 @@ const GAMES = {
   muncher: { max: 200000 },
   blackjack: { min: 101, max: 100000 }, // Everyone starts with 100 coins.
   rhythm: { max: 2000000 }, // Rhythm Jumper Endless: 1 a beat, 50 a coin, 10-30 a jump times the combo (up to x8). At most about 20000 a minute.
+  rhythmlv: { max: 200000 }, // Rhythm Jumper Levels: the best scores of every cleared level added up. All 15 levels perfect is about 138000.
+  ladder: { max: 1500, dailyOnly: true }, // Word Ladder (the Daily Challenge, only on the daily board): 1000 for par plus a time bonus of up to 500.
   chase: { max: 60000 }, // 10 points a second plus coins and crashes, so about an hour of play.
   ski: { max: 10000000 }, // Ten million: long runs with big trick combos add up.
   tower: { max: 500000 }, // Monster coins plus 10 x wave for each wave survived. Wave 60 is about 100000.
@@ -53,11 +57,15 @@ const GAMES = {
   gpdunes: { min: 7500, max: 30000, lowerWins: true }, // Dune Lights: a perfect lap is about 1:30.
 };
 
-// The Daily Challenge game for a day (YYYY-MM-DD). This list must match DAILY in js/arcade.js.
+// The Daily Challenge game for a day (YYYY-MM-DD). From 1 December 2026 it is always Word Ladder (js/games/ladder.js).
+// Before that it was a different game every day, from this list, and those old boards keep their game.
 const DAILY = ['snake', 'runner', 'breakout', 'memory', 'snapgrid', 'invaders', 'flappy', 'muncher', 'chase', 'ski'];
-const dailyGame = (day) => DAILY[Math.floor(Date.parse(day) / 864e5) % DAILY.length];
+const LADDER_FROM = '2026-12-01';
+const dailyGame = (day) => (day >= LADDER_FROM ? 'ladder' : DAILY[Math.floor(Date.parse(day) / 864e5) % DAILY.length]);
 const dayOf = (ms) => new Date(ms).toISOString().slice(0, 10);
 const GRACE = 30 * 60 * 1000; // A game that ends just after midnight can still go on yesterday's board.
+// The days that are "today" somewhere right now: local time runs from 12 hours behind UTC to 14 hours ahead.
+const isToday = (day, now) => /^\d{4}-\d{2}-\d{2}$/.test(day) && day >= dayOf(now - 12 * 36e5 - GRACE) && day <= dayOf(now + 14 * 36e5);
 const KEEP_DAYS = 60; // Older Daily Challenge boards are deleted.
 // The start of the week (Monday 00:00 UTC) that a time falls in. 1 January 1970 was a Thursday, hence the + 3.
 const weekStart = (ms) => { const d = Math.floor(ms / 864e5); return (d - ((d + 3) % 7)) * 864e5; };
@@ -97,23 +105,26 @@ function cleanName(raw) {
 // A list is one board of scores: a game's own board for this week (table scores, by game) or one day's Daily Challenge
 // (table daily, by day). Only scores set at or after since count, so last week's scores drop off the game boards on Monday.
 const gameList = (game, now = Date.now()) => ({ table: 'scores', col: 'game', key: game, game, since: weekStart(now) });
-const dayList = (day) => ({ table: 'daily', col: 'day', key: day, game: dailyGame(day), since: 0 });
+const dayList = (day) => ({ table: 'daily', col: 'day', key: day, game: dailyGame(day), since: 0, sameGame: true });
 // Every name's best score ever in each game (table best), which the weekly reset never touches.
 const bestList = (game) => ({ table: 'best', col: 'game', key: game, game, since: 0 });
 
+// A daily board only counts rows of that day's game, in case an old copy of the site saved another game's score that day.
+const only = (l) => (l.sameGame ? ` AND game = '${l.game}'` : '');
+
 async function top(db, l) {
   const order = GAMES[l.game].lowerWins ? 'ASC' : 'DESC';
-  const { results } = await db.prepare(`SELECT name, score FROM ${l.table} WHERE ${l.col} = ? AND at >= ? ORDER BY score ${order}, at ASC LIMIT ?`).bind(l.key, l.since, TOP).all();
+  const { results } = await db.prepare(`SELECT name, score FROM ${l.table} WHERE ${l.col} = ? AND at >= ?${only(l)} ORDER BY score ${order}, at ASC LIMIT ?`).bind(l.key, l.since, TOP).all();
   return results;
 }
 
 // Where a name stands on a board: 1 + everyone with a better score (or the same score, set earlier).
 async function place(db, l, name) {
   if (!name) return null;
-  const row = await db.prepare(`SELECT score, at FROM ${l.table} WHERE ${l.col} = ? AND name = ? AND at >= ?`).bind(l.key, name, l.since).first();
+  const row = await db.prepare(`SELECT score, at FROM ${l.table} WHERE ${l.col} = ? AND name = ? AND at >= ?${only(l)}`).bind(l.key, name, l.since).first();
   if (!row) return null;
   const better = GAMES[l.game].lowerWins ? 'score < ?' : 'score > ?';
-  const { n } = await db.prepare(`SELECT COUNT(*) AS n FROM ${l.table} WHERE ${l.col} = ? AND at >= ? AND (${better} OR (score = ? AND at < ?))`)
+  const { n } = await db.prepare(`SELECT COUNT(*) AS n FROM ${l.table} WHERE ${l.col} = ? AND at >= ?${only(l)} AND (${better} OR (score = ? AND at < ?))`)
     .bind(l.key, l.since, row.score, row.score, row.at).first();
   return { rank: n + 1, score: row.score };
 }
@@ -121,7 +132,7 @@ async function place(db, l, name) {
 async function board(db, l, name) {
   const [scores, me, { n }] = await Promise.all([
     top(db, l), place(db, l, name),
-    db.prepare(`SELECT COUNT(*) AS n FROM ${l.table} WHERE ${l.col} = ? AND at >= ?`).bind(l.key, l.since).first(),
+    db.prepare(`SELECT COUNT(*) AS n FROM ${l.table} WHERE ${l.col} = ? AND at >= ?${only(l)}`).bind(l.key, l.since).first(),
   ]);
   return { scores, total: n, me };
 }
@@ -459,7 +470,8 @@ async function handle(request, env) {
   if (request.method === 'GET' && !isName && !isChat && !isProfile) {
     const name = cleanName(url.searchParams.get('name'));
     if (isDaily) {
-      const day = dayOf(Date.now());
+      const asked = url.searchParams.get('day') || '', now = Date.now();
+      const day = isToday(asked, now) ? asked : dayOf(now);
       return json(Object.assign({ day, game: dailyGame(day) }, await board(env.DB, dayList(day), name)));
     }
     const game = url.searchParams.get('game');
@@ -489,16 +501,17 @@ async function handle(request, env) {
   }
   let list = gameList(body.game, now);
   if (isDaily) {
-    // Only today's challenge, or yesterday's for a few minutes after midnight.
+    // Only a day that is today somewhere (the player's own date), or yesterday for a few minutes after their midnight.
     const day = String(body.day);
-    if (day !== dayOf(now) && day !== dayOf(now - GRACE)) return json({ error: 'That Daily Challenge is over.' }, 400);
+    if (!isToday(day, now)) return json({ error: 'That Daily Challenge is over.' }, 400);
     list = dayList(day);
-    if (body.game !== list.game) return json({ error: 'Invalid score' }, 400);
+    if ((body.game ?? list.game) !== list.game) return json({ error: 'Invalid score' }, 400);
+    body.game = list.game;
   }
   const rules = GAMES[body.game];
   const name = cleanName(body.name);
   const score = Number(body.score);
-  if (!rules || !name || !Number.isInteger(score) || score < (rules.min ?? 1) || score > rules.max) return json({ error: 'Invalid score' }, 400);
+  if (!rules || (rules.dailyOnly && !isDaily) || !name || !Number.isInteger(score) || score < (rules.min ?? 1) || score > rules.max) return json({ error: 'Invalid score' }, 400);
   const me = await login(env.DB, name, body.pin, who);
   if (me.error) return json({ error: me.error, taken: !!me.taken }, me.status);
 
@@ -511,9 +524,11 @@ async function handle(request, env) {
     env.DB.prepare('DELETE FROM hits WHERE at < ?').bind(now - WINDOW),
   ];
   if (isDaily) {
+    // Word Ladder is one try a day, so a name's first result stands (unless it is another game's, from an old copy of the site).
+    const replace = list.game === 'ladder' ? 'daily.game <> excluded.game' : better;
     steps.push(
       env.DB.prepare(`INSERT INTO daily (day, game, name, score, at) VALUES (?, ?, ?, ?, ?)
-        ON CONFLICT (day, name) DO UPDATE SET score = excluded.score, at = excluded.at WHERE ${better}`).bind(list.key, list.game, name, score, now),
+        ON CONFLICT (day, name) DO UPDATE SET game = excluded.game, score = excluded.score, at = excluded.at WHERE ${replace}`).bind(list.key, list.game, name, score, now),
       env.DB.prepare('DELETE FROM daily WHERE day < ?').bind(dayOf(now - KEEP_DAYS * 864e5)),
     );
   } else {
