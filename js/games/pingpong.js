@@ -53,8 +53,19 @@
     { id: 'pro', name: 'PROFESSIONAL', info: 'Fast spin, into the corners', color: '#c8452a', speed: 4.0, react: 0.1, pace: 0.92, spin: 1, wide: 1, smash: true, miss: 0.05, serves: 1, reach: 1.1, shot: 7, err: 1.2, mult: 3 },
   ];
   const store = { get() { try { return +localStorage.getItem('pp-level'); } catch (e) { return NaN; } }, set(i) { try { localStorage.setItem('pp-level', String(i)); } catch (e) { /* Private mode. */ } } };
-  // The level buttons on the start screen: [x, y, w, h] for each level.
-  const PICK = LEVELS.map((l, i) => [60, 236 + i * 70, W - 120, 58]);
+  /* ---------- The level dial ----------
+     The start screen picks the level with a round dial, ported from React Bits' CometDial (reactbits.dev, MIT + Commons Clause) to plain canvas: no React.
+     Drag the bead round the ring (or flick it) and it springs to the nearest level, with a comet trail while it moves.
+     Tap a level's name to jump there, arrows turn it, PLAY (or Space) starts. Numbers are in game pixels (400 x 640). */
+  const DIAL = { x: W / 2, y: 318, r: 104, sweep: 280, thick: 7, dead: 52, out: 165 };
+  DIAL.start = 90 + (360 - DIAL.sweep) / 2; DIAL.end = DIAL.start + DIAL.sweep; // Degrees, clockwise from 3 o'clock; the gap is at the bottom.
+  const PLAY_BTN = [110, 486, 180, 52];
+  const ACCENT = '#6658D3';
+  const DK = 24, V_FULL = 4, TAU_FOLLOW = 0.06, TAU_V = 0.05, DECEL = 0.99, STALE_MS = 80;
+  const SPRING = 375, CRIT = 2 * Math.sqrt(SPRING); // CometDial's speed 25.
+  const TAP_BOUNCE = 0.2, FLICK_BOUNCE = 0.1, V_FLICK = 2, COMET_REACH = 180, COMET_W = 15;
+  const reduceMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const inRect = (p, [x, y, w, h]) => p.x >= x && p.x <= x + w && p.y >= y && p.y <= y + h;
 
   // One small step of a flying ball. hit(kind, side) is told about every bounce: 'table', 'net' (into it), 'clip' (over the top), 'floor'.
   function stepBall(b, dt, hit) {
@@ -187,7 +198,7 @@
   /* ---------- The game ---------- */
   const game = {
     W, H, color: 'var(--cyan)', title: 'Ping Pong', label: 'Points', quietScore: true,
-    hint: 'Pick Chill, Moderate or Professional. Move the mouse or your finger left and right to get in line with the ball: your bat swings by itself. Off the side of the bat, the ball goes that way. To serve, tap or click: the ball goes up and your bat hits it by itself. Or <kbd>←</kbd><kbd>→</kbd> to move and <kbd>Space</kbd> to serve. First to 11, best of 3 games. <kbd>P</kbd> to pause',
+    hint: 'Turn the dial to Chill, Moderate or Professional and press Play. Move the mouse or your finger left and right to get in line with the ball: your bat swings by itself. Off the side of the bat, the ball goes that way. To serve, tap or click: the ball goes up and your bat hits it by itself. Or <kbd>←</kbd><kbd>→</kbd> to move and <kbd>Space</kbd> to serve. First to 11, best of 3 games. <kbd>P</kbd> to pause',
     reset() {
       this.t = 0; this.keys = {};
       this.score = { p: 0, c: 0 }; this.games = { p: 0, c: 0 }; this.gameNo = 0; this.pts = 0; setScore(0);
@@ -198,8 +209,9 @@
       this.cam = { x: 0, v: 0 };
       this.nextGame = false; this.ending = null;
       const saved = store.get();
-      this.pickIx = saved >= 0 && saved < LEVELS.length ? saved : 1; this.pickHover = -1; this.pickTap = false;
+      this.pickIx = saved >= 0 && saved < LEVELS.length ? saved : 1;
       this.L = LEVELS[this.pickIx];
+      this.dial = { r: this.pickIx, vel: 0, to: this.pickIx, c: CRIT, anim: false, grip: null, pending: false, playDown: false, hover: false, v: 0, rPrev: null, last: null };
       this.aimX = 0;
       this.newPoint();
       this.flash = null; this.msg = null;
@@ -210,7 +222,79 @@
       this.phase = 'play'; this.newPoint();
       this.say(this.L.name, 'First to 11, best of 3 games', { chill: '#7ee0a8', moderate: '#9db8ff', pro: '#ff9a7d' }[this.L.id], 2, true);
     },
-    pickAt(p) { return PICK.findIndex(([x, y, w, h]) => p.x >= x && p.x <= x + w && p.y >= y && p.y <= y + h); },
+    // The dial's value (0 to 2, not rounded) where the pointer is, as CometDial's angleAt: past either end of the ring it
+    // sticks to the end you were nearer, so dragging round the gap doesn't flip Chill to Professional.
+    dialAt(p) {
+      const g = this.dial.grip, gap = 360 - DIAL.sweep;
+      let rel = ((Math.atan2(p.y - DIAL.y, p.x - DIAL.x) * 180) / Math.PI - DIAL.start + 720) % 360;
+      if (rel > DIAL.sweep) rel = g && g.side ? (g.side === 'hi' ? DIAL.sweep : 0) : rel < DIAL.sweep + gap / 2 ? DIAL.sweep : 0;
+      else if (g) g.side = rel > DIAL.sweep / 2 ? 'hi' : 'lo';
+      return (rel / DIAL.sweep) * (LEVELS.length - 1);
+    },
+    // The level the dial points at changed (or the dial came to rest: done).
+    dialSet(v, done) {
+      const i = clamp(Math.round(v), 0, LEVELS.length - 1);
+      if (i !== this.pickIx) { this.pickIx = i; this.L = LEVELS[i]; Arcade.sfx.tone(520 + i * 260, 0.03, 'triangle', 0.05); }
+      if (done) store.set(i);
+    },
+    // Send the dial's reading to a level on a spring. bounce: 0 stops dead, more rings a little.
+    dialLaunch(to, bounce, vel) {
+      const D = this.dial;
+      D.to = to; if (vel !== undefined) D.vel = vel; D.c = CRIT * (1 - clamp(bounce, 0, 0.9));
+      if (reduceMotion()) { D.r = to; D.vel = 0; D.anim = false; } else D.anim = true;
+    },
+    dialPoint(p) {
+      const D = this.dial; D.last = p;
+      if (D.pending) { // The first point of a press: what was pressed?
+        D.pending = false;
+        if (inRect(p, PLAY_BTN)) { D.playDown = true; return; }
+        const d = Math.hypot(p.x - DIAL.x, p.y - DIAL.y);
+        if (d < DIAL.dead || d > DIAL.out) return;
+        D.grip = { at: null, hist: [], side: null, moved: false, x0: p.x, y0: p.y };
+        const at = this.dialAt(p);
+        D.grip.hist.push([performance.now(), at]);
+        this.dialSet(at, false); this.dialLaunch(clamp(Math.round(at), 0, LEVELS.length - 1), TAP_BOUNCE);
+        return;
+      }
+      const g = D.grip;
+      if (!g) { D.hover = inRect(p, PLAY_BTN); return; }
+      if (!g.moved) { if (Math.hypot(p.x - g.x0, p.y - g.y0) < 8) return; g.moved = true; D.anim = false; }
+      g.at = this.dialAt(p);
+      g.hist.push([performance.now(), g.at]); if (g.hist.length > 4) g.hist.shift();
+      this.dialSet(g.at, false);
+    },
+    dialUp() {
+      const D = this.dial, g = D.grip;
+      if (D.playDown) { D.playDown = false; if (!D.last || inRect(D.last, PLAY_BTN)) this.pick(this.pickIx); return; }
+      if (!g) return;
+      D.grip = null;
+      if (!g.moved) { this.dialSet(this.pickIx, true); return; }
+      // A flick carries on a little past where you let go, then lands on a level.
+      const h = g.hist, a = h[0], b = h[h.length - 1];
+      const stale = performance.now() - b[0] > STALE_MS;
+      const v = stale || h.length < 2 ? 0 : ((b[1] - a[1]) / Math.max(1, b[0] - a[0])) * 1000;
+      const n = LEVELS.length - 1;
+      const bounce = TAP_BOUNCE + (FLICK_BOUNCE - TAP_BOUNCE) * clamp(Math.abs(v) / n / V_FLICK, 0, 1);
+      const to = clamp(Math.round((g.at ?? this.pickIx) + v * (DECEL / (1 - DECEL)) / 1000), 0, n);
+      this.dialSet(to, true); this.dialLaunch(to, bounce, v);
+    },
+    dialTurn(step) { const to = clamp(this.pickIx + step, 0, LEVELS.length - 1); this.dialSet(to, true); this.dialLaunch(to, TAP_BOUNCE); },
+    dialStep(dt) {
+      const D = this.dial, g = D.grip, n = LEVELS.length - 1;
+      dt = Math.min(dt, 0.05);
+      if (g && g.moved && g.at != null) {
+        const was = D.r;
+        D.r = reduceMotion() ? g.at : D.r + (g.at - D.r) * (1 - Math.exp(-dt / TAU_FOLLOW));
+        D.vel = dt > 0 ? (D.r - was) / dt : 0;
+      } else if (D.anim) {
+        const steps = Math.ceil(dt / 0.004), h = dt / steps;
+        for (let i = 0; i < steps; i++) { D.vel += (-SPRING * (D.r - D.to) - D.c * D.vel) * h; D.r += D.vel * h; }
+        if (Math.abs(D.r - D.to) < 0.0005 && Math.abs(D.vel) < 0.005) { D.r = D.to; D.vel = 0; D.anim = false; }
+      }
+      const vRaw = D.rPrev == null || dt === 0 || reduceMotion() ? 0 : (D.r - D.rPrev) / dt / n;
+      D.rPrev = D.r;
+      D.v += (vRaw - D.v) * (1 - Math.exp(-dt / TAU_V)); // How fast the bead moves, smoothed: sets the comet's length.
+    },
     serverNow() {
       const n = this.score.p + this.score.c, first = this.gameNo % 2 ? other(this.first) : this.first;
       const turn = n < 20 ? Math.floor(n / 2) % 2 : n % 2;
@@ -260,11 +344,7 @@
 
     /* ---------- Input ---------- */
     point(p) {
-      if (this.phase === 'pick') {
-        this.pickHover = this.pickAt(p);
-        if (this.pickTap) { this.pickTap = false; if (this.pickHover >= 0) this.pick(this.pickHover); }
-        return;
-      }
+      if (this.phase === 'pick') { this.dialPoint(p); return; }
       const bat = this.bat;
       this.aimX = screenToX(p.x, bat.z, bat.y);
       if (!this.serving()) bat.tx = this.aimX; // While you serve the bat stays under the ball; the pointer aims the serve.
@@ -272,8 +352,8 @@
       if (bat.hist.length > 24) bat.hist.shift();
     },
     press(down) {
+      if (this.phase === 'pick') { if (down) this.dial.pending = true; else this.dialUp(); return; }
       if (!down) return;
-      if (this.phase === 'pick') { this.pickTap = true; return; }
       this.serveTap();
     },
     // A tap, a click or Space serves: the ball goes up and the bat hits it by itself. In a rally a tap does nothing.
@@ -285,11 +365,10 @@
       this.keys[e.code] = down;
       if (!down || e.repeat) return;
       if (this.phase === 'pick') {
-        if (e.code === 'ArrowUp' || e.code === 'ArrowLeft') this.pickIx = (this.pickIx + LEVELS.length - 1) % LEVELS.length;
-        if (e.code === 'ArrowDown' || e.code === 'ArrowRight') this.pickIx = (this.pickIx + 1) % LEVELS.length;
+        if (e.code === 'ArrowDown' || e.code === 'ArrowLeft') this.dialTurn(-1);
+        if (e.code === 'ArrowUp' || e.code === 'ArrowRight') this.dialTurn(1);
         if (/^Digit[123]$/.test(e.code)) this.pick(+e.code[5] - 1);
         else if (e.code === 'Space' || e.code === 'Enter') this.pick(this.pickIx);
-        this.pickHover = -1;
         return;
       }
       if (e.code === 'Space') this.serveTap();
@@ -306,7 +385,7 @@
     update(dt) {
       this.t += dt;
       const bat = this.bat, ai = this.ai;
-      if (this.phase === 'pick') return; // Waiting for a level.
+      if (this.phase === 'pick') { this.dialStep(dt); return; } // Waiting for a level.
       // Arrow keys move the bat left and right.
       const k = this.keys, kx = (k.ArrowRight || k.KeyD ? 1 : 0) - (k.ArrowLeft || k.KeyA ? 1 : 0);
       if (kx) { this.aimX = clamp(this.aimX + kx * 2.6 * dt, -(TW + 0.35), TW + 0.35); if (!this.serving()) bat.tx = this.aimX; }
@@ -740,25 +819,62 @@
       ctx.fillStyle = 'rgba(23,32,27,0.1)'; ctx.fillRect(x0 + 6, y0 + rh, w - 12, 1);
       ctx.textAlign = 'left'; ctx.font = font(6); ctx.fillStyle = this.L.color; ctx.fillText(this.L.name, x0 + 2, y0 + rh * 2 + 11);
     },
-    // The start screen: pick a level. Tap one, or arrows and Space (or 1, 2, 3).
+    // The start screen: pick a level on the dial, then PLAY.
     drawPick() {
-      ctx.fillStyle = 'rgba(243, 241, 234, 0.82)'; ctx.fillRect(0, 0, W, H);
+      const D = this.dial, n = LEVELS.length - 1, { x, y, r: R } = DIAL, rad = (d) => (d * Math.PI) / 180;
+      ctx.fillStyle = 'rgba(247, 247, 250, 0.9)'; ctx.fillRect(0, 0, W, H);
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.font = font(14); ctx.fillStyle = '#17201b'; ctx.fillText('PICK A LEVEL', W / 2, 186);
-      ctx.font = font(7); ctx.fillStyle = '#4a524d'; ctx.fillText('First to 11, best of 3 games', W / 2, 210);
-      const sel = this.pickHover >= 0 ? this.pickHover : this.pickIx;
+      ctx.font = font(14); ctx.fillStyle = '#17171c'; ctx.fillText('PICK A LEVEL', W / 2, 104);
+      ctx.font = font(7); ctx.fillStyle = '#6b6b78'; ctx.fillText('First to 11, best of 3 games', W / 2, 130);
+      const f = clamp(D.r / n, 0, 1), ang = DIAL.start + f * DIAL.sweep;
+      ctx.lineCap = 'round';
+      // The track, and a small dot for each level on it.
+      ctx.beginPath(); ctx.arc(x, y, R, rad(DIAL.start), rad(DIAL.end));
+      ctx.lineWidth = DIAL.thick; ctx.strokeStyle = 'rgba(23, 23, 28, 0.1)'; ctx.stroke();
       LEVELS.forEach((l, i) => {
-        const [x, y, w, h] = PICK[i], on = i === sel;
-        ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, 14) : ctx.rect(x, y, w, h);
-        ctx.fillStyle = on ? '#17201b' : '#ffffff'; ctx.fill();
-        if (!on) { ctx.lineWidth = 1; ctx.strokeStyle = '#d8d3c6'; ctx.stroke(); }
-        ctx.beginPath(); ctx.arc(x + 20, y + 21, 5, 0, Math.PI * 2); ctx.fillStyle = l.color; ctx.fill();
-        ctx.textAlign = 'left'; ctx.font = font(10); ctx.fillStyle = on ? '#ffffff' : '#17201b'; ctx.fillText(l.name, x + 34, y + 21);
-        ctx.font = font(6); ctx.fillStyle = on ? 'rgba(255,255,255,0.75)' : '#5c645f'; ctx.fillText(l.info.toUpperCase(), x + 34, y + 40);
-        ctx.textAlign = 'right'; ctx.font = font(7); ctx.fillStyle = on ? 'rgba(255,255,255,0.75)' : '#5c645f'; ctx.fillText('POINTS x' + l.mult, x + w - 14, y + 21);
+        const a = rad(DIAL.start + (i / n) * DIAL.sweep), on = i === this.pickIx;
+        const lx = x + Math.cos(a) * (R + 34), ly = y + Math.sin(a) * (R + 30) + (i === 1 ? 0 : 6);
+        ctx.font = font(7); ctx.fillStyle = on ? '#17171c' : '#9a9aa6';
+        ctx.fillText(l.id === 'pro' ? 'PRO' : l.name, lx, ly);
+        ctx.beginPath(); ctx.arc(x + Math.cos(a) * R, y + Math.sin(a) * R, 2, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(23, 23, 28, 0.28)'; ctx.fill();
       });
-      ctx.textAlign = 'center'; ctx.font = font(7); ctx.fillStyle = '#4a524d';
-      ctx.fillText(touchy ? 'Tap a level to start' : 'Click a level, or arrows and Space', W / 2, PICK[2][1] + 90);
+      // The lit part, from Chill up to the bead.
+      ctx.strokeStyle = ACCENT;
+      if (f > 0.0005) { ctx.globalAlpha = 0.75; ctx.beginPath(); ctx.arc(x, y, R, rad(DIAL.start), rad(ang)); ctx.stroke(); }
+      // The comet: a fading, thickening trail behind the bead, only while it moves.
+      const s = clamp(Math.abs(D.v) / V_FULL, 0, 1), dir = Math.sign(D.v) || 1, seg = (COMET_REACH * s) / DK;
+      ctx.lineCap = 'butt'; // Square ends, so the pieces of the trail join smoothly instead of stacking up at the joins.
+      if (seg >= 0.01) for (let j = 0; j < DK; j++) {
+        const a0 = clamp(dir > 0 ? ang - (j + 1) * seg : ang + j * seg, DIAL.start, DIAL.end);
+        const a1 = clamp(dir > 0 ? ang - j * seg : ang + (j + 1) * seg, DIAL.start, DIAL.end);
+        if (a1 - a0 < 0.01) continue;
+        const w = 1 - j / DK;
+        ctx.globalAlpha = w * s; ctx.lineWidth = DIAL.thick + COMET_W * w * s;
+        ctx.beginPath(); ctx.arc(x, y, R, rad(a0), rad(a1)); ctx.stroke();
+      }
+      ctx.globalAlpha = 1; ctx.lineCap = 'round';
+      // The bead.
+      const bx = x + Math.cos(rad(ang)) * R, by = y + Math.sin(rad(ang)) * R;
+      ctx.beginPath(); ctx.arc(bx, by, DIAL.thick * 1.8 + (D.grip ? 2 : 0), 0, Math.PI * 2); ctx.fillStyle = ACCENT; ctx.fill();
+      ctx.beginPath(); ctx.arc(bx, by, DIAL.thick * 0.6, 0, Math.PI * 2); ctx.fillStyle = '#ffffff'; ctx.fill();
+      // The reading in the middle: the level the bead is nearest to now.
+      const L = LEVELS[clamp(Math.round(D.r), 0, n)];
+      ctx.beginPath(); ctx.arc(x, y - 34, 5, 0, Math.PI * 2); ctx.fillStyle = L.color; ctx.fill();
+      ctx.font = font(L.name.length > 9 ? 11 : 14); ctx.fillStyle = '#17171c'; ctx.fillText(L.name, x, y);
+      ctx.font = font(7); ctx.fillStyle = '#6b6b78'; ctx.fillText('POINTS x' + L.mult, x, y + 30);
+      ctx.font = font(6); ctx.fillText(L.info.toUpperCase(), W / 2, 456);
+      // PLAY
+      const [px, py, pw, ph] = PLAY_BTN, down = D.playDown;
+      ctx.save(); ctx.translate(px + pw / 2, py + ph / 2); if (down) ctx.scale(0.96, 0.96);
+      ctx.shadowColor = 'rgba(102, 88, 211, 0.35)'; ctx.shadowBlur = down ? 6 : 16; ctx.shadowOffsetY = down ? 2 : 6;
+      ctx.beginPath(); ctx.roundRect ? ctx.roundRect(-pw / 2, -ph / 2, pw, ph, ph / 2) : ctx.rect(-pw / 2, -ph / 2, pw, ph);
+      ctx.fillStyle = D.hover || down ? '#5747c9' : ACCENT; ctx.fill();
+      ctx.shadowColor = 'transparent'; ctx.font = font(12); ctx.fillStyle = '#ffffff'; ctx.fillText('PLAY', 0, 1);
+      ctx.restore();
+      ctx.font = font(7); ctx.fillStyle = '#6b6b78';
+      ctx.fillText(touchy ? 'Turn the dial, then tap Play' : 'Drag the dial or use the arrows', W / 2, 572);
+      ctx.lineCap = 'butt';
     },
     drawMsg() {
       const m = this.msg;
