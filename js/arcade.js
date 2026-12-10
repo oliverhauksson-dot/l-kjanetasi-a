@@ -4,7 +4,7 @@
    update(dt) + draw() for canvas games, or dom: true for games built from HTML (Memory).
    Optional input hooks: key(e, down), press(down), point({x, y}), swipe(dx, dy), tap(), stop().
    Optional flags: lowerWins (fewer is better), quietScore (no sound when the score goes up), typing (P doesn't pause),
-   noBoard (no leaderboard: Word Ladder; its card has data-noboard so the Leaderboard page has no tab for it),
+   noBoard (no leaderboard: Word Ladder, Territory.io; a card with data-noboard gets no tab on the Leaderboard page),
    shareText(s) (the "Challenge a friend" message, or null for the usual one),
    square (a dom game whose board is square, so it shrinks to fit a short full screen),
    boardId (a game with several leaderboards, like Apex GP with one per track: the board the next score goes on),
