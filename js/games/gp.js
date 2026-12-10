@@ -1512,7 +1512,27 @@
       game.tiltSteer = clamp(v / 22, -1, 1);
     });
   }
-  if (game.tilt && TOUCH) listenTilt();
+  if (game.tilt && TOUCH) {
+    // iPhones and iPads forget the "motion and orientation" yes each time the page is closed, and only ask again from a tap.
+    // Without that the car got no tilt at all (and TILT hides the ◀ ▶ buttons). So the first tap in Apex GP asks again;
+    // a "no" switches back to the buttons.
+    const D = window.DeviceOrientationEvent;
+    if (D && typeof D.requestPermission === 'function' && typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      let asking = false;
+      const done = () => ['pointerup', 'click'].forEach((t) => document.removeEventListener(t, ask, true));
+      const ask = () => {
+        const c = Arcade.current && Arcade.current();
+        if (asking || !c || c.id !== 'gp') return;
+        if (!game.tilt) { done(); return; }
+        asking = true;
+        D.requestPermission().then((r) => {
+          asking = false; done();
+          if (r === 'granted') listenTilt(); else { game.tilt = false; store.set('gptilt', 0); }
+        }, () => { asking = false; }); // Not counted as a tap: try again at the next one.
+      };
+      ['pointerup', 'click'].forEach((t) => document.addEventListener(t, ask, true));
+    } else listenTilt();
+  }
 
   /* ---------- Engine sound ----------
      Two oscillators through a filter, pitched by the revs. Silent whenever the game isn't being played. */
