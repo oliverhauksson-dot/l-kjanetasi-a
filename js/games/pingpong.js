@@ -57,14 +57,19 @@
      The start screen picks the level with a round dial, ported from React Bits' CometDial (reactbits.dev, MIT + Commons Clause) to plain canvas: no React.
      Drag the bead round the ring (or flick it) and it springs to the nearest level, with a comet trail while it moves.
      Tap a level's name to jump there, arrows turn it, PLAY (or Space) starts. Numbers are in game pixels (400 x 640). */
-  const DIAL = { x: W / 2, y: 318, r: 104, sweep: 280, thick: 7, dead: 52, out: 165 };
+  const DIAL = { x: W / 2, y: 300, r: 100, sweep: 320, thick: 6.25, dead: 55, out: 165 }; // CometDial at size 250: ring radius 80 of 100.
   DIAL.start = 90 + (360 - DIAL.sweep) / 2; DIAL.end = DIAL.start + DIAL.sweep; // Degrees, clockwise from 3 o'clock; the gap is at the bottom.
-  const PLAY_BTN = [110, 486, 180, 52];
-  const ACCENT = '#6658D3';
-  const DK = 24, V_FULL = 4, TAU_FOLLOW = 0.06, TAU_V = 0.05, DECEL = 0.99, STALE_MS = 80;
+  const PLAY_BTN = [120, 468, 160, 48];
+  const DIAL_BG = '#120f17', DIAL_EDGE = '#2f293a', DIAL_ACCENT = '#f5f5f5', DIAL_INK = '#fdfdfd'; // As on reactbits.dev.
+  const DK = 12, V_FULL = 4, TAU_FOLLOW = 0.06, TAU_V = 0.05, DECEL = 0.99, STALE_MS = 80;
   const SPRING = 375, CRIT = 2 * Math.sqrt(SPRING); // CometDial's speed 25.
   const TAP_BOUNCE = 0.2, FLICK_BOUNCE = 0.1, V_FLICK = 2, COMET_REACH = 180, COMET_W = 15;
   const reduceMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // The dial's words are in Geist (fonts/geist-500.woff2, Latin only, SIL Open Font License), loaded only when Ping Pong opens.
+  const GEIST = (px) => '500 ' + px + 'px Geist, Inter, system-ui, sans-serif';
+  if (typeof FontFace === 'function' && typeof document !== 'undefined' && document.fonts) {
+    new FontFace('Geist', 'url(' + new URL('../../fonts/geist-500.woff2', here).href + ')', { weight: '500' }).load().then((f) => document.fonts.add(f), () => {});
+  }
   const inRect = (p, [x, y, w, h]) => p.x >= x && p.x <= x + w && p.y >= y && p.y <= y + h;
 
   // One small step of a flying ball. hit(kind, side) is told about every bounce: 'table', 'net' (into it), 'clip' (over the top), 'floor'.
@@ -819,32 +824,28 @@
       ctx.fillStyle = 'rgba(23,32,27,0.1)'; ctx.fillRect(x0 + 6, y0 + rh, w - 12, 1);
       ctx.textAlign = 'left'; ctx.font = font(6); ctx.fillStyle = this.L.color; ctx.fillText(this.L.name, x0 + 2, y0 + rh * 2 + 11);
     },
-    // The start screen: pick a level on the dial, then PLAY.
+    // The start screen: pick a level on the dial, then Play. Looks just like CometDial's demo on reactbits.dev.
     drawPick() {
       const D = this.dial, n = LEVELS.length - 1, { x, y, r: R } = DIAL, rad = (d) => (d * Math.PI) / 180;
-      ctx.fillStyle = 'rgba(247, 247, 250, 0.9)'; ctx.fillRect(0, 0, W, H);
+      const text = (str, px, tx, ty, alpha = 1, color = DIAL_INK) => {
+        ctx.font = GEIST(px); ctx.globalAlpha = alpha; ctx.fillStyle = color;
+        if ('letterSpacing' in ctx) ctx.letterSpacing = px >= 24 ? -px * 0.04 + 'px' : '0px';
+        ctx.fillText(str, tx, ty); ctx.globalAlpha = 1;
+      };
+      ctx.fillStyle = DIAL_BG; ctx.globalAlpha = 0.96; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1;
+      ctx.strokeStyle = DIAL_EDGE; ctx.lineWidth = 2; ctx.strokeRect(1, 1, W - 2, H - 2);
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.font = font(14); ctx.fillStyle = '#17171c'; ctx.fillText('PICK A LEVEL', W / 2, 104);
-      ctx.font = font(7); ctx.fillStyle = '#6b6b78'; ctx.fillText('First to 11, best of 3 games', W / 2, 130);
+      text('Pick a level', 26, W / 2, 112);
+      text('First to 11, best of 3 games', 14, W / 2, 144, 0.5);
       const f = clamp(D.r / n, 0, 1), ang = DIAL.start + f * DIAL.sweep;
-      ctx.lineCap = 'round';
-      // The track, and a small dot for each level on it.
-      ctx.beginPath(); ctx.arc(x, y, R, rad(DIAL.start), rad(DIAL.end));
-      ctx.lineWidth = DIAL.thick; ctx.strokeStyle = 'rgba(23, 23, 28, 0.1)'; ctx.stroke();
-      LEVELS.forEach((l, i) => {
-        const a = rad(DIAL.start + (i / n) * DIAL.sweep), on = i === this.pickIx;
-        const lx = x + Math.cos(a) * (R + 34), ly = y + Math.sin(a) * (R + 30) + (i === 1 ? 0 : 6);
-        ctx.font = font(7); ctx.fillStyle = on ? '#17171c' : '#9a9aa6';
-        ctx.fillText(l.id === 'pro' ? 'PRO' : l.name, lx, ly);
-        ctx.beginPath(); ctx.arc(x + Math.cos(a) * R, y + Math.sin(a) * R, 2, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(23, 23, 28, 0.28)'; ctx.fill();
-      });
-      // The lit part, from Chill up to the bead.
-      ctx.strokeStyle = ACCENT;
-      if (f > 0.0005) { ctx.globalAlpha = 0.75; ctx.beginPath(); ctx.arc(x, y, R, rad(DIAL.start), rad(ang)); ctx.stroke(); }
+      ctx.lineCap = 'round'; ctx.lineWidth = DIAL.thick;
+      // The track, then the lit part from Chill up to the bead.
+      ctx.globalAlpha = 0.24; ctx.strokeStyle = DIAL_INK;
+      ctx.beginPath(); ctx.arc(x, y, R, rad(DIAL.start), rad(DIAL.end)); ctx.stroke();
+      ctx.strokeStyle = DIAL_ACCENT;
+      if (f > 0.0005) { ctx.globalAlpha = 0.7; ctx.beginPath(); ctx.arc(x, y, R, rad(DIAL.start), rad(ang)); ctx.stroke(); }
       // The comet: a fading, thickening trail behind the bead, only while it moves.
       const s = clamp(Math.abs(D.v) / V_FULL, 0, 1), dir = Math.sign(D.v) || 1, seg = (COMET_REACH * s) / DK;
-      ctx.lineCap = 'butt'; // Square ends, so the pieces of the trail join smoothly instead of stacking up at the joins.
       if (seg >= 0.01) for (let j = 0; j < DK; j++) {
         const a0 = clamp(dir > 0 ? ang - (j + 1) * seg : ang + j * seg, DIAL.start, DIAL.end);
         const a1 = clamp(dir > 0 ? ang - j * seg : ang + (j + 1) * seg, DIAL.start, DIAL.end);
@@ -853,27 +854,25 @@
         ctx.globalAlpha = w * s; ctx.lineWidth = DIAL.thick + COMET_W * w * s;
         ctx.beginPath(); ctx.arc(x, y, R, rad(a0), rad(a1)); ctx.stroke();
       }
-      ctx.globalAlpha = 1; ctx.lineCap = 'round';
+      ctx.globalAlpha = 1;
       // The bead.
-      const bx = x + Math.cos(rad(ang)) * R, by = y + Math.sin(rad(ang)) * R;
-      ctx.beginPath(); ctx.arc(bx, by, DIAL.thick * 1.8 + (D.grip ? 2 : 0), 0, Math.PI * 2); ctx.fillStyle = ACCENT; ctx.fill();
-      ctx.beginPath(); ctx.arc(bx, by, DIAL.thick * 0.6, 0, Math.PI * 2); ctx.fillStyle = '#ffffff'; ctx.fill();
+      ctx.beginPath(); ctx.arc(x + Math.cos(rad(ang)) * R, y + Math.sin(rad(ang)) * R, DIAL.thick * 1.8, 0, Math.PI * 2);
+      ctx.fillStyle = DIAL_ACCENT; ctx.fill();
       // The reading in the middle: the level the bead is nearest to now.
       const L = LEVELS[clamp(Math.round(D.r), 0, n)];
-      ctx.beginPath(); ctx.arc(x, y - 34, 5, 0, Math.PI * 2); ctx.fillStyle = L.color; ctx.fill();
-      ctx.font = font(L.name.length > 9 ? 11 : 14); ctx.fillStyle = '#17171c'; ctx.fillText(L.name, x, y);
-      ctx.font = font(7); ctx.fillStyle = '#6b6b78'; ctx.fillText('POINTS x' + L.mult, x, y + 30);
-      ctx.font = font(6); ctx.fillText(L.info.toUpperCase(), W / 2, 456);
-      // PLAY
+      const name = L.id === 'pro' ? 'Pro' : L.name[0] + L.name.slice(1).toLowerCase();
+      ctx.font = GEIST(40); const nw = ctx.measureText(name).width; // 40 like the demo's figure, smaller if the name won't fit the ring.
+      text(name, nw > 136 ? Math.floor((40 * 136) / nw) : 40, x, y + 2);
+      text('Points x' + L.mult + '  \u00b7  ' + L.info, 14, W / 2, 428, 0.5);
+      // Play
       const [px, py, pw, ph] = PLAY_BTN, down = D.playDown;
       ctx.save(); ctx.translate(px + pw / 2, py + ph / 2); if (down) ctx.scale(0.96, 0.96);
-      ctx.shadowColor = 'rgba(102, 88, 211, 0.35)'; ctx.shadowBlur = down ? 6 : 16; ctx.shadowOffsetY = down ? 2 : 6;
       ctx.beginPath(); ctx.roundRect ? ctx.roundRect(-pw / 2, -ph / 2, pw, ph, ph / 2) : ctx.rect(-pw / 2, -ph / 2, pw, ph);
-      ctx.fillStyle = D.hover || down ? '#5747c9' : ACCENT; ctx.fill();
-      ctx.shadowColor = 'transparent'; ctx.font = font(12); ctx.fillStyle = '#ffffff'; ctx.fillText('PLAY', 0, 1);
+      ctx.fillStyle = DIAL_ACCENT; ctx.globalAlpha = D.hover || down ? 0.86 : 1; ctx.fill(); ctx.globalAlpha = 1;
+      text('Play', 18, 0, 1, 1, DIAL_BG);
       ctx.restore();
-      ctx.font = font(7); ctx.fillStyle = '#6b6b78';
-      ctx.fillText(touchy ? 'Turn the dial, then tap Play' : 'Drag the dial or use the arrows', W / 2, 572);
+      text(touchy ? 'Turn the dial: Chill, Moderate or Pro' : 'Drag the dial or use the arrows', 13, W / 2, 556, 0.4);
+      if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
       ctx.lineCap = 'butt';
     },
     drawMsg() {
