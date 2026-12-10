@@ -356,7 +356,8 @@
       if (this.net) this.leave(true);
       setScore('-:--.--');
     },
-    stop() { engineSound(0); this.leave(true); },
+    // Closing the game also gives the 3D picture's memory back (see Arcade.free3d). draw() builds it again next time.
+    stop() { engineSound(0); this.leave(true); if (R) { lastQ = R.q; if (S) disposeScene(); if (Arcade.free3d) Arcade.free3d(R); R = null; } },
 
     /* ---------- Starting a race ---------- */
     begin() {
@@ -1558,12 +1559,12 @@
   /* =====================================================================
      The 3D world. Built once per track (the first time it is shown), and thrown away when another track is picked.
      ===================================================================== */
-  let R = null, S = null;
+  let R = null, S = null, lastQ = 2; // lastQ: the picture quality this phone ended up at, kept for the next time the game is opened.
   function initRenderer() {
     try { R = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }); } catch (e) { failed = true; R = null; return; }
     R.setPixelRatio(1); R.outputColorSpace = T.SRGBColorSpace;
     R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap;
-    R.q = 2; R.lag = 1 / 60; R.watch = 0; // Quality: 2 = everything, 1 = no shadows and a smaller picture, 0 = smallest, less scenery.
+    R.q = lastQ; R.lag = 1 / 60; R.watch = 0; // Quality: 2 = everything, 1 = no shadows and a smaller picture, 0 = smallest, less scenery.
   }
   const rnd = (a, b) => a + Math.random() * (b - a);
   function canvasTex(w, h, paint, repeat) {

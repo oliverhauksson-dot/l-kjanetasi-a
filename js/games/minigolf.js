@@ -545,6 +545,8 @@
     W, H, color: 'var(--lime)', title: 'Minigolf', label: 'Shots', lowerWins: true, quietScore: true,
     intro: 'Pull back and let go to putt. Play 9 holes against 3 bots in as few shots as you can.',
     hint: 'Pull back anywhere and let go to putt; slide sideways to aim. Or <kbd>←</kbd><kbd>→</kbd> aim, <kbd>↑</kbd><kbd>↓</kbd> power, <kbd>Space</kbd> putt, <kbd>C</kbd> view the hole. <kbd>P</kbd> to pause',
+    // Closing the game gives the 3D picture's memory back (see Arcade.free3d). draw() builds it again next time.
+    stop() { if (G) { lastQ = G.q; if (Arcade.free3d) Arcade.free3d(G.r); G = null; } },
     reset() {
       this.holes = makeHoles();
       const names = NAMES.slice().sort(() => Math.random() - 0.5).slice(0, 3);
@@ -1330,7 +1332,7 @@
   };
 
   /* ---------- 3D ---------- */
-  let G = null;
+  let G = null, lastQ = 2; // lastQ: the picture quality this phone ended up at, kept for the next time the game is opened.
   // The colours of the sky islands: by day, and for Christmas at dusk with snow.
   const LOOK = XMAS
     ? { zenith: '#0a1034', horizon: '#7d5b98', below: '#262d5c', fog: '#3d3a72', glow: ['#ff9c86', 0.08, 0.55, 300],
@@ -1421,7 +1423,7 @@
     try { G = { r: new T.WebGLRenderer({ antialias: true }) }; } catch (e) { failed = true; G = null; return; }
     const r = G.r;
     r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap; r.setPixelRatio(1);
-    G.q = 2; G.lag = 0; G.watch = 0; // Quality: 2 = everything, 1 = no far islands or clouds, 0 = no shadows either.
+    G.q = lastQ; G.lag = 0; G.watch = 0; // Quality: 2 = everything, 1 = no far islands or clouds, 0 = no shadows either.
     G.scene = new T.Scene(); G.scene.fog = new T.Fog(LOOK.fog, 80, 300);
     G.cam = new T.PerspectiveCamera(55, W / H, 0.3, 900);
     G.scene.add(new T.HemisphereLight(LOOK.hemi[0], LOOK.hemi[1], LOOK.hemi[2]));

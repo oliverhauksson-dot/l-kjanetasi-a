@@ -263,8 +263,8 @@
   };
 
   /* ---------- 3D scene ---------- */
-  let S = null; // Everything three.js, made once when the library has loaded.
-  const glCanvas = document.createElement('canvas');
+  let S = null; // Everything three.js, made when the game is opened and given back when it is closed (see stop()).
+  let glCanvas = document.createElement('canvas'), lastQ = 2; // lastQ: the picture quality this phone ended up at.
   const SHADER_END = '#include <tonemapping_fragment>\n#include <colorspace_fragment>\n';
 
   // Several shapes, each with its own colour, glued into one shape so a whole tree is drawn in one go.
@@ -953,7 +953,7 @@
     for (const k of Object.keys(boards)) boards[k].draw();
 
     S = { renderer, scene, camera, hemi, sun, lamp, sky, skyMat, stars, aurora, auroraMat, peaks, ranges, tiles, trees, forest, rocks, coins, flags, rampMat, railMat, legMat, bannerMat, bannerSide, banners, railMat2, tubeMat, handMat, fencePosts, fenceNet, lightPoles, lampMat, lamps, glow, towers, cables, chairs, boothGlow, boothGlow2, wallMat, crowdBody, crowdHead, speakers, feats: [], skier, blob, tracks, spray, sparks, flakes, deer, hares, gateMats, poleGeo, panelGeo, avalanche, box1, icicle, clock, spire, houseMat, winMat, bulbMat, smoke, snowmen, cableMat, iceMat, starMat, treeMat, sjBoard, distBoard: (t, c) => { const m = distBoard(t, c); boards[t].draw(); return m; }, sjMesh: null, built: '', sparkle, q: 2, lag: 1 / 60, watch: 0, last: null };
-    setQuality(2);
+    setQuality(lastQ);
   }
   /* Picture quality. 2 = everything (sharper shadows on a computer), 1 = a smaller picture with lighter shadows,
      0 = also no shadows and no sparkle. A phone that can't keep up steps down by itself. */
@@ -1616,7 +1616,8 @@
       if (S) { S.tiles.forEach((t) => { t.chunk = null; t.visible = false; }); S.feats.forEach(dropMesh); S.feats = []; S.built = ''; if (S.sjMesh) { dropMesh(S.sjMesh); S.sjMesh = null; } }
     },
 
-    stop() { locked = false; },
+    // Closing the game gives the 3D picture's memory back (see Arcade.free3d). draw() builds it again next time, on a new canvas.
+    stop() { locked = false; if (S) { lastQ = S.q; if (Arcade.free3d) Arcade.free3d(S.renderer); S = null; glCanvas = document.createElement('canvas'); } },
 
     key(e, down) {
       if (e.code === 'KeyV' && down && !e.repeat) { this.nextCam(); return; }

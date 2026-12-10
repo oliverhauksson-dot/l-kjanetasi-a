@@ -343,7 +343,7 @@
   }
 
   /* ---------- Leaderboard ---------- */
-  // Top 10 for every game and for today's Daily Challenge. The scores are kept by the Cloudflare Worker in
+  // The all-time top 10 for every game. The scores are kept by the Cloudflare Worker in
   // leaderboard/worker.js. If it can't be reached (or you run the site on your own computer), the boxes say it is offline.
   // Every name belongs to one player: the first player to use it claims it with a 4-digit PIN. The name and PIN are kept
   // on this device, so scores save by themselves; on another device the player types the same name and PIN.
@@ -425,46 +425,45 @@
     const p = document.createElement('p'); p.textContent = OFFLINE;
     el.append(h, p);
   }
-  // A game's board is its all-time top 10 (each name's best score ever). day: that day's Daily Challenge board instead.
+  // A game's board is its all-time top 10 (each name's best score ever).
   // name: whose place to show (the name saved on this device if not given).
-  const boardUrl = (gid, day, name) => (day ? '/api/daily?' : '/api/scores?game=' + gid + '&all=1&') + 'name=' + encodeURIComponent(name || (player.get() || {}).name || '');
+  const boardUrl = (gid, name) => '/api/scores?game=' + gid + '&all=1&name=' + encodeURIComponent(name || (player.get() || {}).name || '');
 
   // The box under the game screen at game over.
   const board = {
     el: $('#lb'), ask: 0,
     MIN: { memory: 8, minigolf: 9 }, // Scores below this can't go on the board.
     hide() { this.ask++; this.el.hidden = true; this.el.textContent = ''; },
-    title() { return this.day ? 'Today\'s top 10' : 'All-time top 10'; },
-    async show(gid, g, score, day) {
+    title: 'All-time top 10',
+    async show(gid, g, score) {
       const ask = ++this.ask;
-      this.day = day; // A Daily Challenge game goes on that day's board instead of the game's.
       this.g = g;
-      const { data, error } = await api(boardUrl(gid, day));
+      const { data, error } = await api(boardUrl(gid));
       if (ask !== this.ask) return;
-      if (error || !Array.isArray(data.scores) || (day && (data.day !== day || data.game !== gid))) {
-        paintOffline(this.el, this.title());
-        if (error === OFFLINE && this.later(gid, g, score, day)) this.el.querySelector('p').textContent = LATER;
+      if (error || !Array.isArray(data.scores)) {
+        paintOffline(this.el, this.title);
+        if (error === OFFLINE && this.later(gid, g, score)) this.el.querySelector('p').textContent = LATER;
         return;
       }
       // Every real score can be saved, so everyone gets a place. Only save when it beats the name's best ever.
       const beats = (best) => (g.lowerWins ? score < best : score > best);
       const fits = score >= (this.MIN[gid] ?? 1) && (!data.me || beats(data.me.score));
-      paintBoard(this.el, this.title(), data, gid);
+      paintBoard(this.el, this.title, data, gid);
       if (!fits) return;
       const me = player.get();
       if (me) this.autoSave(gid, score, me, ask); else this.askName(gid, score, ask);
     },
     async save(gid, score, name, pin) {
-      const r = await api(this.day ? '/api/daily' : '/api/scores', { game: gid, name, pin, score, day: this.day });
-      if (this.day || r.error) return r;
-      // The server answers with the game's weekly board, which the site no longer shows, so ask for the all-time one.
-      const all = await api(boardUrl(gid, false, name));
+      const r = await api('/api/scores', { game: gid, name, pin, score });
+      if (r.error || r.data.all) return r; // all: the answer is already the all-time board.
+      // An older copy of the server answers with a weekly board, which the site no longer shows, so ask for the all-time one.
+      const all = await api(boardUrl(gid, name));
       return !all.error && Array.isArray(all.data.scores) ? all : r;
     },
     // No internet at game over: with a name on this device, the score waits in the outbox and is sent at the next sync.
-    later(gid, g, score, day) {
+    later(gid, g, score) {
       if (!player.get() || score < (this.MIN[gid] ?? 1)) return false;
-      outbox.add({ game: gid, score, day: day || null, lower: !!g.lowerWins });
+      outbox.add({ game: gid, score, lower: !!g.lowerWins });
       return true;
     },
     // Signed in on this device: the score saves by itself.
@@ -473,10 +472,10 @@
       this.el.insertBefore(msg, this.el.querySelector('ol'));
       const { data, error, taken } = await this.save(gid, score, me.name, me.pin);
       if (ask !== this.ask) return;
-      if (!error) { paintBoard(this.el, this.title(), data, gid); emit('saved', { id: gid, me: data.me }); return; }
+      if (!error) { paintBoard(this.el, this.title, data, gid); emit('saved', { id: gid, me: data.me }); return; }
       msg.remove();
       if (taken) { player.forget(); paintWho(); this.askName(gid, score, ask, 'The PIN saved on this device is wrong. Type it again.'); return; }
-      const p = document.createElement('p'); p.className = 'lbmsg'; p.textContent = error === OFFLINE && this.later(gid, this.g, score, this.day) ? LATER : error;
+      const p = document.createElement('p'); p.className = 'lbmsg'; p.textContent = error === OFFLINE && this.later(gid, this.g, score) ? LATER : error;
       this.el.insertBefore(p, this.el.querySelector('ol'));
     },
     askName(gid, score, ask, note) {
@@ -487,7 +486,7 @@
         if (ask !== this.ask) return null;
         if (error) return error;
         player.set(name, pin); paintWho(); sync();
-        paintBoard(this.el, this.title(), data, gid);
+        paintBoard(this.el, this.title, data, gid);
         emit('saved', { id: gid, me: data.me });
         return null;
       });
@@ -677,7 +676,7 @@
     load() { const l = readJSON('arcade:outbox', []); return Array.isArray(l) ? l : []; },
     // Keeps only the best waiting score for each board, and at most 30.
     add(s) {
-      const list = this.load(), same = list.find((o) => o.game === s.game && o.day === s.day);
+      const list = this.load(), same = list.find((o) => o.game === s.game);
       if (same && (s.lower ? same.score <= s.score : same.score >= s.score)) return;
       writeJSON('arcade:outbox', list.filter((o) => o !== same).concat([s]).slice(-30));
     },
@@ -691,7 +690,7 @@
       const { error } = await api('/api/scores', { game: s.game, name: me.name, pin: me.pin, score: s.score });
       if (error === OFFLINE || /Slow down/.test(error || '')) left.push(s); // Try again next time. Anything else (a refused score) is dropped.
     }
-    const added = outbox.load().filter((o) => !list.some((s) => s.game === o.game && s.day === o.day && s.score === o.score));
+    const added = outbox.load().filter((o) => !list.some((s) => s.game === o.game && s.score === o.score));
     writeJSON('arcade:outbox', left.concat(added).slice(-30));
   }
   async function syncOnce(me) {
@@ -782,12 +781,41 @@
   function loop(t) {
     let dt = Math.max(0, Math.min((t - last) / 1000, 1 / 30)); last = t; // The first frame's time can be a hair before last.
     clock += dt * 1000;
-    while (running && dt > 1e-6) { const s = Math.min(dt, STEP); game.update(s); dt -= s; }
-    if (playGroup) playGroup.update(clock);
-    paint();
+    try {
+      while (running && dt > 1e-6) { const s = Math.min(dt, STEP); game.update(s); dt -= s; }
+      if (playGroup) playGroup.update(clock);
+      paint();
+    } catch (e) { crashed(e); return; }
     if (running) raf = requestAnimationFrame(loop);
   }
   function paint() { game.draw(); drawPops(); drawBanner(); }
+
+  /* ---------- When a game breaks ---------- */
+  // A bug in a game used to freeze the picture with no way on. Now the game stops and a box offers Restart
+  // (the back button still works too). The error is also counted in the visitor stats (js/stats.js, event "game_error"),
+  // so a game that breaks on players' phones gets noticed. At most 5 are sent per visit, each one once.
+  const reported = new Set();
+  function report(err, fatal) {
+    const text = String((err && err.message) || err || 'Unknown error').slice(0, 100);
+    if (reported.has(text) || reported.size >= 5) return;
+    reported.add(text);
+    // The first line of the stack that names a file: "ski.js:1234".
+    const at = (String((err && err.stack) || '').match(/([\w-]+\.js)[^:\n]*:(\d+)/) || []).slice(1, 3).join(':');
+    if (window.track) window.track('game_error', { game_name: id || 'none', message: text, at, fatal: fatal ? 1 : 0 });
+  }
+  function crashed(err) {
+    console.error(err);
+    report(err, true);
+    running = false; cancelAnimationFrame(raf);
+    try { letGo(); } catch (e) {}
+    phase = 'crashed';
+    showOverlay('Oops!', 'Something went wrong in this game. Your best scores are safe. Tap Restart, or go back and pick another game.', 'Restart', startGame);
+  }
+  // Errors outside the game loop (a key or tap handler, something a game waits for) don't stop the game, but are counted too.
+  // Only the site's own files: ads and browser add-ons are none of our business.
+  const ours = (v) => String(v || '').includes(location.host);
+  window.addEventListener('error', (e) => { if (ours(e.filename)) report(e.error || e.message, false); });
+  window.addEventListener('unhandledrejection', (e) => { if (e.reason && ours(e.reason.stack)) report(e.reason, false); });
   function play() {
     sfx.unlock();
     if (phase !== 'paused' && window.track) window.track('game_start', { game_name: id });
@@ -798,7 +826,10 @@
     running = true; last = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(loop);
   }
   function fresh() { clearPlayFx(); if (daily) seedRandom(daily); setScore(0); game.reset(); } // A daily game starts the same way every time.
-  function startGame() { fresh(); if (!game.dom) game.draw(); play(); }
+  function startGame() {
+    try { fresh(); if (!game.dom) game.draw(); } catch (e) { crashed(e); return; }
+    play();
+  }
   function pause() {
     if (phase !== 'play' || game.dom) return;
     letGo();
@@ -822,7 +853,7 @@
     else if (!title) shake(7, 380);
     if (game.noBoard) board.hide();
     else if (none) { board.hide(); paintOffline(board.el, 'No lap time to save'); board.el.querySelector('p').textContent = 'Drive a lap inside the track limits to get on the board.'; }
-    else board.show(bid, game, score, daily);
+    else board.show(bid, game, score);
     showNext();
     emit('over', { id, board: bid, score, prev, better: better && (score > 0 || !!game.lowerWins), lowerWins: !!game.lowerWins, daily, title: game.title, none });
   }
@@ -893,9 +924,7 @@
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       stage.style.maxWidth = game.W + 'px';
     }
-    fresh();
-    fit();
-    if (!game.dom) game.draw();
+    try { fresh(); fit(); if (!game.dom) game.draw(); } catch (e) { crashed(e); return; }
     window.scrollTo(0, 0);
     emit('open', { id: gid, daily, title: game.title, label: game.label, lowerWins: !!game.lowerWins });
     // Picking a game starts it right away, with no extra Start button. Only if the cookie box is still open (a first visit
@@ -1008,7 +1037,7 @@
     if (Math.abs(d - dpr) > 0.05) {
       dpr = d; cv.width = Math.round(game.W * dpr); cv.height = Math.round(game.H * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      paint();
+      if (phase !== 'idle' && phase !== 'crashed') paint(); // Not a game that was just closed: a 3D game would build its whole scene again.
     }
   }
   function paintFull() {
@@ -1148,6 +1177,10 @@
     seeded, withRandom,
     playing: () => phase === 'play',
     register(gid, g) { GAMES[gid] = g; },
+    // For 3D games: gives the graphics memory back when the game is closed. A game calls it from stop() with its three.js
+    // renderer and forgets its scene, so the next time it is opened it builds a new one. Without this every 3D game
+    // that was played stays in the phone's graphics memory until the page is closed.
+    free3d(r) { try { r.dispose(); r.forceContextLoss(); r.domElement.width = r.domElement.height = 0; } catch (e) {} },
     // For badges: a game reports something that happened, like Arcade.stat('ace') for a hole in one.
     stat: (kind, n = 1) => emit('stat', { id, kind, n }),
     // For js/progress.js (streaks, badges, challenges).
