@@ -76,7 +76,7 @@
     ['skichal5', '🏔️', 'Park boss', 'Beat 5 park challenges in one run of Endless Ski.', () => !!P.flags.skichal5],
     ['terr10', '🗺️', 'Land grabber', 'Hold 10% of the map in Territory.io.', () => !!P.flags.terr10],
     ['terrko', '✂️', 'Trail cutter', 'Knock out 5 players in one game of Territory.io.', () => !!P.flags.terrko],
-    ['terrtop', '👑', 'Top of the map', 'Be #1 on the Territory.io leaderboard during a game.', () => !!P.flags.terrtop],
+    ['terrtop', '👑', 'Top of the map', 'Be #1 on the map ranking during a Territory.io game.', () => !!P.flags.terrtop],
     ['riderflip2', '🤸', 'Double flip', 'Land a double flip in Flip Rider.', () => !!P.flags.riderflip2],
     ['riderdone', '🏍️', 'Stunt rider', 'Finish all 20 levels of Flip Rider.', () => !!P.flags.riderdone],
     ['ridergold', '🥇', 'Gold rider', 'Win a gold medal on every level of Flip Rider.', () => !!P.flags.ridergold],
