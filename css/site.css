@@ -63,6 +63,19 @@ a { color: inherit; }
   padding-top: env(safe-area-inset-top);
 }
 .topbar.scrolled { border-bottom-color: var(--j-border); background: rgba(255, 255, 255, .92); }
+/* Over the spiral at the top of the front page (js/home.js sets .over), the bar is see-through with light words. */
+html { overflow-x: clip; }
+.topbar.over, .topbar.over.scrolled { background: transparent; border-bottom-color: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.topbar.over.scrolled { background: rgba(6, 5, 12, .42); border-bottom-color: rgba(255, 255, 255, .08); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+.topbar.over .brand { color: #fff; }
+.topbar.over .brand .mark { background: rgba(255, 255, 255, .1); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .16); }
+.topbar.over .nav a, .topbar.over .nav button { color: rgba(255, 255, 255, .7); }
+.topbar.over .nav a:hover, .topbar.over .nav button:hover, .topbar.over .nav [aria-current="page"] { color: #fff; }
+.topbar.over .streak, .topbar.over .menubtn, .topbar.over .whobtn.in { color: #fff; background: rgba(255, 255, 255, .06); border-color: rgba(255, 255, 255, .2); }
+.topbar.over .streak:hover, .topbar.over .whobtn.in:hover { border-color: rgba(255, 255, 255, .5); }
+.topbar.over .streak.cold { color: rgba(255, 255, 255, .75); }
+.topbar.over .whobtn { color: #0B0A12; background: #fff; border-color: #fff; }
+.topbar.over .whobtn:hover { background: #E7E4FF; }
 .bar { max-width: var(--j-max); margin: 0 auto; padding: 0 var(--j-pad); height: var(--j-bar); display: flex; align-items: center; gap: 28px; }
 .brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: var(--j-text); flex: none; }
 .brand .mark { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: var(--j-night); }

@@ -5,10 +5,10 @@
    Games open the same way as before: full screen on top of the front page (Arcade.play). Every game link is also a real
    link to the game's own page (games/<id>.html), for search engines and for opening a game in a new tab. */
 (() => {
-  /* ---------- The top of the page: the glowing jurtu.com (js/neon-logo.js) and the spiral behind it (js/line-spiral.js) ---------- */
+  /* ---------- The first screen: the spiral of light (js/line-spiral.js) and the glowing jurtu.com on it (js/neon-logo.js) ---------- */
   // Both start once the page is idle, so they never hold up the games. Without WebGL 2 the plain word stays on the dark
-  // sign. Phones draw both at 30 frames a second and the spiral at a lower resolution; with Data Saver on there is no
-  // spiral and the sign doesn't wander. Both stop while scrolled away or while a game is open.
+  // screen. Phones draw both at 30 frames a second and the spiral at a lower resolution; with Data Saver on there is no
+  // spiral and the word doesn't wander. Both stop while scrolled away or while a game is open.
   const neon = document.getElementById('neon');
   const herobg = document.getElementById('herobg');
   const hero = document.getElementById('top');
@@ -33,27 +33,42 @@
         });
       } catch (e) { logo = null; }
       if (!logo) neon.classList.add('off');
-      // The spiral: a tunnel of light lines behind the sign, its centre behind the word.
+      // The spiral: a tunnel of light lines filling the first screen, with the settings of the React Bits example,
+      // its centre behind the word.
       if (!logo || !herobg || !hero || !hero.hasAttribute('data-spiral') || saver || !window.LineSpiral) return;
       const box = hero.getBoundingClientRect(), word = neon.getBoundingClientRect();
       let spiral = null;
       try {
         spiral = window.LineSpiral(herobg, {
-          colors: ['#efeaff', '#a598ff', '#6658d3', '#c45cf0', '#f080dc', '#72d8f7'],
-          colorSpread: 1.2, colorSpeed: 0.2,
-          lines: 6, layers: phone ? 2 : 3, twist: 0.8, speed: 0.6, spin: 0.12,
-          thickness: 1, warp: 0.45, streaks: 0.7, depth: 1, blur: 0.35, glow: 0.7, brightness: 0.75,
-          fade: 0.35,
-          centerX: 0.5,
-          centerY: box.height ? Math.min(0.6, Math.max(0.2, (word.top + word.height / 2 - box.top) / box.height)) : 0.4,
+          colors: ['#f2f5ff', '#7fb2ff', '#2f6bff'],
+          lines: 5, layers: 3, twist: 1, speed: 1, spin: 0.2, streaks: 0.6, glow: 0.6,
+          mouseInteraction: true, clickBurst: true,
+          centerY: box.height ? Math.min(0.6, Math.max(0.25, (word.top + word.height / 2 - box.top) / box.height)) : 0.45,
           dpr: phone ? 1 : Math.min(window.devicePixelRatio || 1, 1.5),
           fps: phone ? 30 : 0,
+          maxPixels: phone ? 700000 : 2400000,
         });
       } catch (e) { spiral = null; }
       if (spiral) requestAnimationFrame(() => herobg.classList.add('on'));
     };
     if ('requestIdleCallback' in window) requestIdleCallback(start, { timeout: 1200 });
     else setTimeout(start, 300);
+  }
+
+  // While the top bar is over the dark first screen, it turns see-through with light words (css/site.css .topbar.over).
+  const topbar = document.getElementById('topbar');
+  if (hero && topbar) {
+    let ticking = false;
+    const paintBar = () => {
+      ticking = false;
+      const shown = hero.offsetParent !== null;
+      topbar.classList.toggle('over', shown && hero.getBoundingClientRect().bottom > topbar.offsetHeight);
+    };
+    const later = () => { if (!ticking) { ticking = true; requestAnimationFrame(paintBar); } };
+    addEventListener('scroll', later, { passive: true });
+    addEventListener('resize', later, { passive: true });
+    new MutationObserver(later).observe(document.getElementById('main') || document.body, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
+    paintBar();
   }
 
   const A = window.Arcade, J = window.Jurtu || {};

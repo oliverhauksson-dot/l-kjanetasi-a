@@ -18,34 +18,44 @@
 .pill { display: inline-block; font-size: 14px; font-weight: 500; color: var(--j-text-2); }
 .pill svg { display: none; }
 
-/* ---------- The marquee: the neon sign, the line under it and the two ways in ---------- */
+/* ---------- The first screen: the spiral of light (js/line-spiral.js) fills the whole screen, under the top bar, with the
+   neon jurtu.com, the heading and the two ways in centred on top, the way React Bits shows its backgrounds. ---------- */
 .hero {
-  position: relative; margin: clamp(12px, 2.4vw, 28px) 0 clamp(48px, 7vw, 88px); padding: clamp(18px, 2.6vw, 30px) clamp(18px, 3.4vw, 44px) clamp(22px, 3vw, 36px);
-  background: var(--j-night); color: #fff; border-radius: var(--j-r-xl); overflow: hidden; isolation: isolate;
+  --sp-bg: #06050C;
+  position: relative; isolation: isolate; overflow: hidden; display: grid; align-content: center;
+  margin: calc(-1 * (var(--j-bar) + 1px + env(safe-area-inset-top))) calc(50% - 50vw) clamp(48px, 7vw, 88px); /* up under the top bar (its height plus its 1px line), out to both edges of the screen */
+  min-height: 100svh; padding: calc(var(--j-bar) + env(safe-area-inset-top) + 24px) var(--j-pad) 64px;
+  background: radial-gradient(60% 46% at 50% 44%, #131A3A, rgba(19, 26, 58, 0) 100%) var(--sp-bg); color: #fff; text-align: center;
 }
-/* The spiral of light lines behind the sign (js/line-spiral.js). It fades in once drawn; the bottom darkens again so the
-   heading and buttons stay easy to read. It never takes a tap: taps go to whatever is on top. */
+/* The spiral. It fades in once drawn, and never takes a tap: taps go to whatever is on top. */
 .hero-bg { position: absolute; inset: 0; z-index: -2; pointer-events: none; opacity: 0; transition: opacity 1.4s var(--j-ease); }
 .hero-bg.on { opacity: 1; }
 .hero-bg canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+/* A soft shade behind the words, so they read well over the brightest lines, and a darker bottom edge into the page. */
 .hero-bg::after {
   content: ""; position: absolute; inset: 0;
-  background: linear-gradient(to bottom, rgba(18, 14, 38, 0) 42%, rgba(18, 14, 38, .72) 74%, rgba(18, 14, 38, .9) 100%);
+  background:
+    radial-gradient(46% 34% at 50% 60%, rgba(6, 5, 12, .62), rgba(6, 5, 12, 0) 100%),
+    linear-gradient(to bottom, rgba(6, 5, 12, .6), rgba(6, 5, 12, 0) 15%, rgba(6, 5, 12, 0) 82%, rgba(6, 5, 12, .7));
 }
-.mq-top { display: flex; align-items: center; gap: 12px 24px; min-height: 24px; font-size: 14px; color: rgba(255, 255, 255, .62); }
-.mq-count { margin: 0 0 0 auto; text-align: right; }
-.mq-count b { color: #fff; font-weight: 600; }
+.hero-in { width: 100%; max-width: 1080px; margin: 0 auto; display: grid; justify-items: center; }
+.hero-pill {
+  margin: 0; display: inline-flex; align-items: center; min-height: 34px; padding: 0 16px; border-radius: 999px; font-size: 14px;
+  color: rgba(255, 255, 255, .72); background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .14);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+}
+.hero-pill b { color: #fff; font-weight: 600; margin-right: .3em; }
 
 /* The glowing jurtu.com (js/neon-logo.js draws it in a canvas: touch it, or tap it to light it up).
    Until it's drawn, and on browsers without WebGL 2, the plain word below shows instead. */
 .neon {
-  position: relative; height: clamp(92px, 17vw, 214px); margin: clamp(4px, 1.2vw, 16px) 0 clamp(10px, 2vw, 26px);
+  position: relative; width: 100%; height: clamp(92px, 17vw, 214px); margin: clamp(10px, 2vw, 22px) 0 clamp(6px, 1.4vw, 16px);
   container-type: size; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
 }
 /* The light a neon sign throws on the wall behind it. */
 .neon::before {
   content: ""; position: absolute; z-index: -1; inset: -30% 8%; pointer-events: none;
-  background: radial-gradient(50% 48% at 50% 52%, rgba(123, 104, 255, .26), rgba(123, 104, 255, 0) 72%);
+  background: radial-gradient(50% 48% at 50% 52%, rgba(123, 104, 255, .22), rgba(123, 104, 255, 0) 72%);
 }
 .neon canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 .neon-word {
@@ -54,28 +64,23 @@
 }
 .neon.on .neon-word { opacity: 0; }
 
-.mq-foot {
-  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: end; gap: 20px 48px;
-  padding-top: clamp(18px, 2.4vw, 28px); border-top: 1px solid rgba(255, 255, 255, .1);
-}
-.hero h1 { margin: 0; font-size: var(--j-fs-hero); font-stretch: var(--j-wide); font-weight: 800; line-height: 1.02; letter-spacing: -.015em; max-width: 14ch; text-wrap: balance; }
-.mq-side { display: grid; gap: 18px; justify-items: start; }
-.hero-lead { margin: 0; font-size: var(--j-fs-md); line-height: 1.5; color: rgba(255, 255, 255, .78); max-width: 40ch; }
-.hero-cta { display: flex; flex-wrap: wrap; gap: 10px; }
-.hero-cta .btn { min-height: 48px; padding: 0 22px; font-size: 16px; }
-.hero .btn-primary { background: #fff; color: var(--j-night); }
-.hero .btn-primary:hover { background: #E9E6FF; }
-.hero .btn-secondary { background: transparent; color: #fff; border-color: rgba(255, 255, 255, .26); }
-.hero .btn-secondary:hover { background: rgba(255, 255, 255, .06); border-color: rgba(255, 255, 255, .5); }
-.hero-install { margin: 0; }
+.hero h1 { margin: 0; font-size: clamp(30px, 4vw, 52px); font-stretch: var(--j-wide); font-weight: 800; line-height: 1.02; letter-spacing: -.015em; max-width: 18ch; text-wrap: balance; }
+.hero-lead { margin: 16px 0 0; font-size: var(--j-fs-md); line-height: 1.5; color: rgba(255, 255, 255, .74); max-width: 40ch; text-wrap: balance; }
+.hero-cta { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 30px; }
+.hero-cta .btn { min-height: 50px; padding: 0 26px; font-size: 16px; border-radius: 999px; }
+.hero .btn-primary { background: #fff; color: #0B0A12; border-color: #fff; }
+.hero .btn-primary:hover { background: #E7E4FF; border-color: #E7E4FF; }
+.hero .btn-secondary { background: rgba(255, 255, 255, .06); color: #fff; border-color: rgba(255, 255, 255, .2); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.hero .btn-secondary:hover { background: rgba(255, 255, 255, .12); border-color: rgba(255, 255, 255, .42); }
+.hero-install { margin: 18px 0 0; }
 .hero-install:has(#install[hidden]) { display: none; }
 .hero .textlink { color: rgba(255, 255, 255, .82); font-size: 14px; text-decoration: underline; text-decoration-color: rgba(255, 255, 255, .3); text-underline-offset: 3px; }
 .hero .textlink:hover { color: #fff; text-decoration-color: currentColor; }
-.itip { margin: 0; color: rgba(255, 255, 255, .66) !important; font-size: 14px; max-width: 46ch; }
+.itip { margin: 12px 0 0; color: rgba(255, 255, 255, .66) !important; font-size: 14px; max-width: 46ch; }
 .itip b { color: #fff; }
 
 /* Countdowns (js/countdowns.js) and the Christmas countdown (js/season.js), as a quiet line in the marquee's corner. */
-.notes { display: flex; flex-wrap: wrap; gap: 6px 20px; }
+.notes { position: absolute; left: 0; right: 0; bottom: 22px; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 20px; padding: 0 var(--j-pad); }
 .notes:empty { display: none; }
 .notes .note, .season { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-size: 14px; color: rgba(255, 255, 255, .62); }
 .notes .note b, .season .sicon { font-weight: 400; font-size: 14px; }
@@ -273,8 +278,6 @@
   .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 900px) {
-  .mq-foot { grid-template-columns: 1fr; }
-  .hero h1 { max-width: 18ch; }
   .fcard { grid-template-columns: 1fr; }
   .chgrid { grid-template-columns: 1fr; }
   .info { grid-template-columns: 1fr; }
@@ -282,15 +285,13 @@
 
 /* ---------- Phones ---------- */
 @media (max-width: 640px) {
-  .hero { border-radius: 18px; }
-  .mq-count { display: none; }
-  .mq-top { min-height: 0; font-size: 13px; }
   .notes .note, .season { font-size: 13px; }
-  .neon { margin-top: 6px; }
-  .hero-bg::after { background: linear-gradient(to bottom, rgba(18, 14, 38, 0) 24%, rgba(18, 14, 38, .78) 46%, rgba(18, 14, 38, .92) 70%); }
-  .mq-side { gap: 16px; }
+  .hero { min-height: calc(100svh - var(--j-tabbar) - env(safe-area-inset-bottom) + 2px); padding-bottom: 56px; }
+  .hero-pill { font-size: 13px; min-height: 30px; padding: 0 12px; }
+  .hero-bg::after { background: radial-gradient(70% 36% at 50% 58%, rgba(6, 5, 12, .66), rgba(6, 5, 12, 0) 100%), linear-gradient(to bottom, rgba(6, 5, 12, .6), rgba(6, 5, 12, 0) 12%, rgba(6, 5, 12, 0) 80%, rgba(6, 5, 12, .7)); }
   .hero-lead { font-size: 15px; }
-  .hero-cta { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .hero-lead { margin-top: 12px; }
+  .hero-cta { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 24px; }
   .hero-cta .btn { padding: 0 12px; font-size: 15px; }
   .shead { margin-bottom: 18px; }
   .gsearch { width: 100%; }
@@ -319,4 +320,11 @@
   .friend { align-items: flex-start; }
   .info { padding-top: 40px; }
 }
-@media (max-width: 380px) { .gbody p { display: none; } }
+@media (max-width: 380px) {
+  .gbody p { display: none; }
+  .fcta { gap: 8px; }
+  .fcta .btn { font-size: 15px; white-space: nowrap; }
+  .fcta .btn-primary { padding: 0 12px; }
+  .fcta .btn-secondary { padding: 0 12px; }
+  .hero-cta .btn { font-size: 14px; padding: 0 8px; }
+}

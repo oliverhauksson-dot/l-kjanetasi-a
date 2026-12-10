@@ -7,7 +7,8 @@
    tunnel's centre can be moved (centerX, centerY); the mouse is only followed over the box; the wave of light comes on a
    click or tap, not when a finger lands to scroll the page; it never draws while scrolled away, while the page is
    hidden or while the box has no size (a game is open); "reduce motion" switches on and off live (then it draws one
-   still picture).
+   still picture); the picture has a size limit (maxPixels), and on a device that can't keep up it draws at a lower
+   resolution by itself (adaptive).
 
    Use:  const bg = LineSpiral(element, { colors: [...], ... });   // null when the browser has no WebGL 2
          bg.destroy();
@@ -66,6 +67,8 @@
     centerY: 0.5,            // ...and of its height, from the top
     dpr: 0,                  // highest pixel ratio to draw at (0: the screen's, at most 2)
     fps: 0,                  // frame rate cap (0: none)
+    maxPixels: 0,            // most pixels to draw (0: no limit); a bigger box is drawn softer instead of slower
+    adaptive: true,          // too slow on this device? draw at a lower resolution
   };
 
   const VERTEX = `#version 300 es
@@ -395,6 +398,8 @@ void main() {
       centerY: clamp(num(o.centerY, 0.5), 0, 1),
       dpr: num(o.dpr, 0),
       fps: num(o.fps, 0),
+      maxPixels: Math.max(0, num(o.maxPixels, 0)),
+      adaptive: o.adaptive !== false,
     };
 
     const canvas = document.createElement('canvas');
@@ -457,6 +462,10 @@ void main() {
     let visible = true;
     let alive = true;
     let lost = false;
+    let quality = 1; // Goes down to 0.7, then 0.5, on a device that draws too slowly.
+    let stamp = 0;
+    let slowSum = 0;
+    let slowCount = 0;
 
     const toRgb = (value) => {
       if (!probeContext || !value) return [1, 1, 1];
@@ -654,7 +663,9 @@ void main() {
       const height = Math.max(1, container.clientHeight);
       const base = Math.min(s.dpr || window.devicePixelRatio || 1, 2);
       const longest = Math.max(width, height) * base;
-      const ratio = longest > MAX_RENDER_DIM ? (base * MAX_RENDER_DIM) / longest : base;
+      let ratio = longest > MAX_RENDER_DIM ? (base * MAX_RENDER_DIM) / longest : base;
+      if (s.maxPixels && width * height * ratio * ratio > s.maxPixels) ratio = Math.sqrt(s.maxPixels / (width * height));
+      ratio *= quality;
       const pixelWidth = Math.max(1, Math.round(width * ratio));
       const pixelHeight = Math.max(1, Math.round(height * ratio));
       if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
@@ -694,6 +705,17 @@ void main() {
       const dt = last ? Math.min(0.05, (now - last) / 1000) : 0;
       last = now;
       const moving = !s.paused && !reduce;
+      // Slower than about 22 frames a second for a while: draw fewer pixels.
+      if (s.adaptive && moving && quality > 0.5 && state.frame > 20) {
+        const gap = now - stamp;
+        if (stamp && gap < 400) { slowSum += gap; slowCount += 1; }
+        if (slowCount >= 45) {
+          const slow = slowSum / slowCount > 45;
+          slowSum = 0; slowCount = 0;
+          if (slow) { quality = quality > 0.75 ? 0.7 : 0.5; resize(); }
+        }
+      }
+      stamp = now;
       const { pointer, look, cursor, trail, drag } = state;
       if (moving) {
         state.clock += dt;
