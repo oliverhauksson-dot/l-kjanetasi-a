@@ -4,18 +4,23 @@
    It always asks the network first, so updates show up right away. The saved copy is only used when offline.
    It also tells the browser not to trust its own 10-minute copy of a file, but to ask GitHub whether the file changed
    (a quick "no" when it hasn't). So a new version of the site shows up on the very next visit.
-   three.js (for the 3D games) is big, so it is only saved once one of those games has been played.
+   A first visit should be light, so the big files are not saved for everyone, only for those who use them:
+   - three.js (for the 3D games) is saved once one of those games has been played, and the 3D games' own code with it.
+   - The Higher or Lower cards (higher-or-lower-questions.txt, over 1 MB) are saved once that game has been opened.
+   Everything else (the front page and the other games) is saved at the first visit, as before.
    Change CACHE (v1 -> v2) only if you want every phone to throw away its saved copy.
    The two --- lines at the very top tell GitHub Pages to fill in the list of games from _data/games.json. */
 const CACHE = 'arcade-v1';
 const GAMES = [{% for g in site.data.games %}'{{ g.id }}', {% endfor %}'ladder']; // From _data/games.json. Word Ladder is only the Daily Challenge, so it is not in that list.
+// The 3D games: the ones with "three": true in _data/games.json. Offline they are no use without three.js, so their code is saved with it.
+const GAMES3D = [{% for g in site.data.games %}{% if g.three %}'{{ g.id }}', {% endif %}{% endfor %}];
+const THREE = new URL('js/vendor/three.module.min.js', self.location).href;
 const CORE = ['./', 'css/arcade.css', 'css/xmas.css', 'js/arcade.js', 'js/vendor/tween.umd.min.js', 'js/consent.js', 'js/stats.js', 'js/season.js', 'js/countdowns.js', 'js/search.js', 'js/progress.js', 'js/popular.js', 'fonts/fonts.css',
   'fonts/press-start-2p.woff2', 'fonts/ibm-plex-mono-400.woff2', 'fonts/ibm-plex-mono-600.woff2',
   'manifest.webmanifest', 'icons/icon-192.png',
-  'higher-or-lower-questions.txt', // The Higher or Lower cards (js/games/higherlower.js reads them).
-  ...GAMES.map((g) => 'js/games/' + g + '.js')];
+  ...GAMES.filter((g) => !GAMES3D.includes(g)).map((g) => 'js/games/' + g + '.js')];
 // The spiral behind the front page and the glowing jurtu.com (js/glow.js).
-CORE.push('js/line-spiral.js', 'js/neon-logo.js', 'js/glow.js', 'fonts/archivo-latin.woff2');
+CORE.push('js/line-spiral.js', 'js/neon-logo.js', 'js/glow.js', 'fonts/archivo-logo.woff2');
 // The site's letters (fonts/fonts.css).
 CORE.push('fonts/archivo-wide-700.woff2');
 // The random game button, the thumbs up and the moving previews on the front page (the preview clips themselves are not saved).
@@ -26,9 +31,50 @@ const HOME = new URL('./', self.location).href;
 
 self.addEventListener('install', (e) => {
   self.skipWaiting();
-  // One missing file must not stop the rest from being saved.
-  e.waitUntil(caches.open(CACHE).then((c) => Promise.all(CORE.map((u) => c.add(u).catch(() => {})))));
+  e.waitUntil(saveCore());
 });
+
+// The pages ask for their styles and code with ?v=<number> at the end. The number is new every time the site is published,
+// and version.json holds it. Files are asked for by that very same name here, so the browser hands over the copy it has
+// just downloaded for the page, instead of downloading every file a second time.
+async function version() {
+  try { const { v } = await (await fetch('version.json', { cache: 'no-store' })).json(); return /^\d+$/.test(v) ? '?v=' + v : ''; } catch (e) { return ''; }
+}
+
+// Saves one file, under its plain name (without ?v=...), so there is one copy per file.
+// Everything in css/ and js/ is asked for with ?v=, as the pages do; only js/vendor/ and the fonts are not.
+async function save(c, u, v) {
+  try {
+    const key = new URL(u, self.location).href;
+    const res = await fetch(key + (/^(css|js)\//.test(u) && !u.startsWith('js/vendor/') ? v : ''));
+    if (res.status === 200 && res.type === 'basic') await c.put(key, res);
+  } catch (e) { /* One missing file must not stop the rest from being saved. */ }
+}
+
+const code3d = () => GAMES3D.map((g) => 'js/games/' + g + '.js');
+
+async function saveCore() {
+  const c = await caches.open(CACHE), v = await version();
+  // Someone who has played a 3D game (three.js is saved) gets the 3D games' code kept up to date as well.
+  const list = (await c.match(THREE)) ? CORE.concat(code3d()) : CORE;
+  await Promise.all(list.map((u) => save(c, u, v)));
+}
+
+// three.js has just been saved: a 3D game is being played. The other 3D games' code is saved too (the ones not saved yet),
+// so from then on every 3D game works offline, not only the one that was opened.
+async function saveGames3d() {
+  const c = await caches.open(CACHE), missing = [];
+  for (const u of code3d()) if (!(await c.match(new URL(u, self.location).href))) missing.push(u);
+  if (!missing.length) return;
+  const v = await version();
+  await Promise.all(missing.map((u) => save(c, u, v)));
+}
+
+// Keeps this script running until a background job is done (the browser may stop it sooner otherwise).
+function finish(e, job) {
+  job = job.catch(() => {});
+  try { e.waitUntil(job); } catch (err) { /* An old browser that only takes this at the very start: the job still runs. */ }
+}
 
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys()
@@ -50,9 +96,29 @@ self.addEventListener('fetch', (e) => {
     ? new Request(req.url, { cache: 'no-cache', credentials: 'include', redirect: 'manual' })
     : new Request(req, { cache: 'no-cache' });
   e.respondWith(fetch(fresh).then((res) => {
-    if (res.status === 200 && res.type === 'basic') { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(key, copy)); }
+    if (res.status === 200 && res.type === 'basic') {
+      const copy = res.clone(), saved = caches.open(CACHE).then((c) => c.put(key, copy));
+      if (key === THREE) finish(e, saved.then(saveGames3d));
+    }
     return res;
   }).catch(() => caches.match(key).then((hit) => hit || (req.mode === 'navigate' ? offlinePage(url) : Response.error()))));
+});
+
+// On someone's very first visit this script is switched on a few seconds in. The page then sends the list of files it
+// had downloaded before that (js/arcade.js does it): a game opened right away, the Higher or Lower cards, three.js.
+// They are saved from the copy the browser already has (force-cache), so nothing is downloaded again.
+self.addEventListener('message', (e) => {
+  const list = e.data && Array.isArray(e.data.loaded) ? e.data.loaded.slice(0, 300) : [];
+  finish(e, caches.open(CACHE).then((c) => Promise.all(list.map(async (name) => {
+    try {
+      const url = new URL(name), key = url.origin + url.pathname;
+      if (url.origin !== self.location.origin || url.pathname.startsWith('/api/') || url.pathname.includes('/previews/')) return;
+      if (await c.match(key)) return;
+      const res = await fetch(url.href, { cache: 'force-cache' });
+      if (res.status === 200 && res.type === 'basic') await c.put(key, res);
+      if (key === THREE) await saveGames3d();
+    } catch (err) { /* A file that can't be saved now is saved the next time it is used. */ }
+  }))));
 });
 
 // Offline, and this page was never opened before, so there is no saved copy of it. A game's own page (games/<id>.html)
