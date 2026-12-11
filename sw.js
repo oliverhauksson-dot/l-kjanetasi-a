@@ -20,6 +20,8 @@ CORE.push('js/line-spiral.js', 'js/neon-logo.js', 'js/glow.js', 'fonts/archivo-l
 CORE.push('fonts/archivo-wide-700.woff2');
 // The random game button, the thumbs up and the moving previews on the front page (the preview clips themselves are not saved).
 CORE.push('js/random.js', 'js/likes.js', 'js/previews.js');
+// Jurtu TV on the front page, and its demo runs. (Players' own runs come from the leaderboard server, so they need internet.)
+CORE.push('js/tv.js', 'tv/demo.json');
 const HOME = new URL('./', self.location).href;
 
 self.addEventListener('install', (e) => {

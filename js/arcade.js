@@ -8,7 +8,10 @@
    shareText(s) (the "Challenge a friend" message, or null for the usual one),
    square (a dom game whose board is square, so it shrinks to fit a short full screen),
    boardId (a game with several leaderboards, like Apex GP with one per track: the board the next score goes on),
-   bestLabel (the word in front of the best score, instead of Best / Fewest).
+   bestLabel (the word in front of the best score, instead of Best / Fewest),
+   tape (a number: runs of this game can be recorded for Jurtu TV, see "Jurtu TV: recording a run" below; raise the
+   number whenever the game's rules or speeds change, so older recordings are no longer played), tvH (how much of the
+   game's height Jurtu TV shows, for a game with buttons under the board).
    A score of null at game over is not saved anywhere (Apex GP: a race with no clean lap).
    noScore ([title, text] shown instead of the top 10 when a game ends with no score to save).
    A card's data-fmt="time" (lap times in hundredths: 1:12.34), "place" (P1) or "ms" (203 ms) changes how its scores are shown;
@@ -785,15 +788,79 @@
   const STEP = 1 / 120;
   function loop(t) {
     let dt = Math.max(0, Math.min((t - last) / 1000, 1 / 30)); last = t; // The first frame's time can be a hair before last.
+    // A recorded run notes how long every frame took, as a whole number of TICKs, and plays with exactly that.
+    if (tape) { const q = Math.round(dt * TICK); tape.f.push(q); dt = q / TICK; }
     clock += dt * 1000;
     try {
-      while (running && dt > 1e-6) { const s = Math.min(dt, STEP); game.update(s); dt -= s; }
-      if (playGroup) playGroup.update(clock);
+      inGame++;
+      try {
+        while (running && dt > 1e-6) { const s = Math.min(dt, STEP); game.update(s); dt -= s; }
+        if (playGroup) playGroup.update(clock);
+      } finally { inGame--; }
+      frameAt = performance.now();
       paint();
     } catch (e) { crashed(e); return; }
     if (running) raf = requestAnimationFrame(loop);
   }
   function paint() { game.draw(); drawPops(); drawBanner(); }
+
+  /* ---------- Jurtu TV: recording a run ----------
+     The TV on the front page (js/tv.js) plays the day's best runs back. A run is not saved as video but as what the
+     player did: the number the game's dice started from, how long every frame took, and every key, tap and drag with
+     the frame it came before. Playing those back through the game's own code gives the same run again, move for move,
+     in a few kilobytes. For that to work, a recorded game may only depend on three things, and the shell hands it all
+     three: Math.random (while the game's own code runs it comes from the run's own dice, so nothing else on the page
+     can use up a number), the frame times (rounded to a TICK), and its input (everything goes through feed()).
+     Only games that say so are recorded (tape: 1 in the game's file), never the Daily Challenge.
+     When a run ends, js/tv.js checks it by playing it back, and sends it in if it is one of the day's best. */
+  const TICK = 5000; // Frame times are kept in 5000ths of a second (0.2 ms).
+  let touch = false; try { touch = matchMedia('(pointer: coarse)').matches; } catch (e) {} // A phone or tablet: fingers, not a mouse.
+  let tape = null; // The run being recorded, or null.
+  let inGame = 0; // Above 0 while the game's own code is running (its reset, update, or a key or tap going in).
+  let frameAt = 0; // When the last frame was worked out, for Arcade.lag().
+  let handling = null; // The key, tap or drag the game is handling right now.
+  function tapeStart() {
+    tape = null;
+    if (!game.tape || game.dom || daily || !TW) return;
+    const seed = Math.floor(realRandom() * 4294967296) >>> 0, dice = seeded(seed);
+    tape = { g: id, gv: game.tape, seed, coarse: touch, calm: calm(), f: [], e: [] };
+    Math.random = () => (inGame ? dice() : realRandom());
+  }
+  function tapeEnd(score) {
+    const t = tape; tape = null;
+    if (!t || score === null || !Number.isInteger(score)) return;
+    t.score = score; t.lower = !!game.lowerWins;
+    // js/tv.js does the rest. The front page already has it; a game's own page gets it now.
+    const go = () => { if (window.JurtuTV) window.JurtuTV.ended(t); };
+    if (window.JurtuTV) { go(); return; }
+    const s = document.createElement('script'); s.src = ROOT + 'js/tv.js' + VERSION; s.onload = go;
+    document.head.appendChild(s);
+  }
+  // Every key, tap and drag goes to the game through here, so a recorded run can note it.
+  // kind: 'key' (event, down), 'press' (down, event), 'point' ({ x, y }), 'swipe' (dx, dy) or 'tap'.
+  function feed(kind, a, b) {
+    const h = { lag: -1 };
+    if (tape) {
+      // Positions are rounded to a 16th of a game pixel and swipes to a quarter, and the game gets the rounded ones.
+      if (kind === 'point') a = { x: Math.round(a.x * 16) / 16, y: Math.round(a.y * 16) / 16 };
+      else if (kind === 'swipe') { a = Math.round(a * 4) / 4; b = Math.round(b * 4) / 4; }
+      h.at = tape.f.length; h.kind = kind;
+      if (kind === 'key') { h.code = String(a.code); h.down = !!b; h.repeat = !!a.repeat; }
+      else if (kind === 'press') h.down = !!a;
+      else if (kind === 'point') { h.x = a.x * 16; h.y = a.y * 16; }
+      else if (kind === 'swipe') { h.x = a * 4; h.y = b * 4; }
+      tape.e.push(h);
+    }
+    const was = handling; handling = h; inGame++;
+    try { game[kind](a, b); } finally { inGame--; handling = was; }
+  }
+  // For a game that wants to know how long after the last frame a tap or key came (Stack Tower drops the block where it
+  // is at the moment of the tap): the seconds since that frame, in steps of a 10000th. 0 when no tap or key is being handled.
+  function lag() {
+    const h = handling; if (!h) return 0;
+    if (h.lag < 0) h.lag = Math.max(0, Math.min(Math.round((performance.now() - frameAt) * 10), 600000));
+    return h.lag / 10000;
+  }
 
   /* ---------- When a game breaks ---------- */
   // A bug in a game used to freeze the picture with no way on. Now the game stops and a box offers Restart
@@ -812,6 +879,7 @@
     console.error(err);
     report(err, true);
     running = false; cancelAnimationFrame(raf);
+    tape = null;
     try { letGo(); } catch (e) {}
     phase = 'crashed';
     showOverlay('Oops!', 'Something went wrong in this game. Your best scores are safe. Tap Restart, or go back and pick another game.', 'Restart', startGame);
@@ -828,9 +896,13 @@
     screen.scrollTop = 0; // Back up to the game, if the game over screen was scrolled down to the top 10.
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     if (game.dom) return;
-    running = true; last = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(loop);
+    running = true; last = frameAt = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(loop);
   }
-  function fresh() { clearPlayFx(); if (daily) seedRandom(daily); setScore(0); game.reset(); } // A daily game starts the same way every time.
+  function fresh() { // A daily game starts the same way every time.
+    clearPlayFx(); if (daily) seedRandom(daily); setScore(0);
+    tapeStart();
+    inGame++; try { game.reset(); } finally { inGame--; }
+  }
   function startGame() {
     try { fresh(); if (!game.dom) game.draw(); } catch (e) { crashed(e); return; }
     play();
@@ -861,6 +933,7 @@
     else board.show(bid, game, score);
     showNext();
     emit('over', { id, board: bid, score, prev, better: better && (score > 0 || !!game.lowerWins), lowerWins: !!game.lowerWins, daily, title: game.title, none });
+    tapeEnd(none ? null : score);
   }
 
   // Google's game ads (AdSense H5 Games Ads): "Play again" may show one full-screen ad before the next game starts,
@@ -940,6 +1013,7 @@
   function stopGame() {
     running = false; cancelAnimationFrame(raf); phase = 'idle';
     if (game && game.stop) game.stop();
+    tape = null;
     daily = null; Math.random = realRandom;
     board.hide(); next.hidden = true;
     stopTween(shakeTw); cv.style.transform = ''; $('#mem').style.transform = ''; clearPlayFx();
@@ -1103,21 +1177,21 @@
     if (phase === 'play') {
       if (e.code === 'KeyP' && !game.typing) { pause(); return; } // In a typing game (Word Guesser) P is a letter.
       if (GAME_KEYS.includes(e.code) && !game.dom) e.preventDefault();
-      if (game.key) { held.set(e.code, e.key); game.key(e, true); }
+      if (game.key) { held.set(e.code, e.key); feed('key', e, true); }
     } else if (!ov.hidden && !onButton && (e.code === 'Space' || e.code === 'Enter')) {
       e.preventDefault(); if (!e.repeat && ovAction) ovAction();
     } else if (e.code === 'KeyP' && phase === 'paused') play();
   });
-  document.addEventListener('keyup', (e) => { held.delete(e.code); if (phase === 'play' && game && game.key) game.key(e, false); });
+  document.addEventListener('keyup', (e) => { held.delete(e.code); if (phase === 'play' && game && game.key) feed('key', e, false); });
   // Keys and fingers that are down when the game pauses (or the window loses focus) never send their "up" to the game,
   // so the game would keep steering, holding or dragging after it resumes. Let go of them all here.
   const held = new Map();
   let fingerDown = false;
   function letGo() {
     if (!game) return;
-    if (game.key) held.forEach((key, code) => game.key({ code, key, repeat: false, preventDefault() {} }, false));
+    if (game.key) held.forEach((key, code) => feed('key', { code, key, repeat: false, preventDefault() {} }, false));
     held.clear();
-    if (fingerDown && game.press) game.press(false);
+    if (fingerDown && game.press) feed('press', false);
     fingerDown = false; swipeStart = null;
   }
   window.addEventListener('blur', () => { if (phase === 'play') letGo(); });
@@ -1130,23 +1204,23 @@
     // Keep getting this finger's events even if it slides off the game screen, so a held jump or drag always ends.
     try { cv.setPointerCapture(e.pointerId); } catch (err) {}
     fingerDown = true;
-    if (game.press) game.press(true, e); // e: for a game that times the tap itself (Start Lights).
-    if (game.point) game.point(toGame(e));
+    if (game.press) feed('press', true, e); // e: for a game that times the tap itself (Start Lights).
+    if (game.point) feed('point', toGame(e));
     if (game.swipe || game.tap) swipeStart = { x: e.clientX, y: e.clientY, moved: false };
   });
   cv.addEventListener('pointermove', (e) => {
     if (phase !== 'play') return;
-    if (game.point) game.point(toGame(e));
+    if (game.point) feed('point', toGame(e));
     if (swipeStart) {
       const dx = e.clientX - swipeStart.x, dy = e.clientY - swipeStart.y;
-      if (Math.max(Math.abs(dx), Math.abs(dy)) > 24) { if (game.swipe) game.swipe(dx, dy); swipeStart = { x: e.clientX, y: e.clientY, moved: true }; }
+      if (Math.max(Math.abs(dx), Math.abs(dy)) > 24) { if (game.swipe) feed('swipe', dx, dy); swipeStart = { x: e.clientX, y: e.clientY, moved: true }; }
     }
   });
   const release = () => {
     const was = fingerDown; fingerDown = false;
-    if (phase === 'play' && game && game.tap && swipeStart && !swipeStart.moved) game.tap();
+    if (phase === 'play' && game && game.tap && swipeStart && !swipeStart.moved) feed('tap');
     swipeStart = null;
-    if (was && phase === 'play' && game && game.press) game.press(false);
+    if (was && phase === 'play' && game && game.press) feed('press', false);
   };
   cv.addEventListener('pointerup', release);
   cv.addEventListener('pointercancel', release);
@@ -1179,7 +1253,7 @@
   window.Arcade = {
     ctx, C, $, rand, clamp, font, shuffle, cached, store, sfx, setScore, over,
     tween, pop, shake, calm, banner: showBanner, // Smooth animation: see "Smooth animation" above.
-    seeded, withRandom,
+    seeded, withRandom, lag, touch,
     playing: () => phase === 'play',
     register(gid, g) { GAMES[gid] = g; },
     // For 3D games: gives the graphics memory back when the game is closed. A game calls it from stop() with its three.js

@@ -6,7 +6,8 @@
   const CHAMP = 'ÓH er heimsmeistari í Snake'; // Icelandic: "ÓH is the world champion in Snake".
   // Phones and tablets get four arrow buttons under the board, because a swipe on a small board is easy to miss
   // (and a swipe from the left edge of an iPhone goes back a page instead). Swiping on the board still works too.
-  const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+  // Arcade.touch says whether this is a touch screen (and, for a run played back on Jurtu TV, whether the run's was).
+  const TOUCH = Arcade.touch;
   const PAD = TOUCH ? 172 : 0;
   const BW = 76, BH = 52, CX = 220, TOP = 446;
   const BUTTONS = [
@@ -17,6 +18,7 @@
   ];
   const snake = {
     W: 440, H: 440 + PAD, color: 'var(--lime)', title: 'Snake', label: 'Score',
+    tape: 1, tvH: 440, // Runs can be recorded for Jurtu TV (see js/arcade.js), which shows the board without the arrow buttons.
     intro: 'Eat the fruit to grow. Hitting a wall or yourself ends the run.',
     hint: '<kbd>←</kbd><kbd>↑</kbd><kbd>→</kbd><kbd>↓</kbd> or <kbd>WASD</kbd> to steer, swipe on the board or tap the arrows on a phone, <kbd>P</kbd> to pause',
     reset() {

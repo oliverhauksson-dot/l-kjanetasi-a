@@ -115,6 +115,7 @@
     setTimeout(() => { t.classList.remove('in'); setTimeout(() => t.remove(), 400); }, 3600 + toastBox.childElementCount * 400);
   }
   const flush = () => { const w = waiting; waiting = []; w.forEach((m, i) => setTimeout(() => toast(...m), i * 350)); };
+  A.toast = toast; // For js/tv.js: "You are on Jurtu TV!".
   const announce = (list) => list.forEach((bid) => { const b = badge(bid); toast(b[1], 'Badge unlocked: ' + b[2], b[3]); });
 
   /* ---------- A friend's challenge ---------- */
