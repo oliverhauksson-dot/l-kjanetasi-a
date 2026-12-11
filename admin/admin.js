@@ -53,9 +53,8 @@
   /* ---------- Talking to the server ---------- */
   let key = ''; // The password that was typed. Only here, in memory: never in localStorage, sessionStorage or a cookie.
   const remember = (k) => { key = k; };
-  // Answers with the server's data, or throws { kind, text }: wrong (password), wait (too many tries), place (the home
-  // lock is on and this is another internet connection), setup (no password has been set in Cloudflare), old (the
-  // server has no admin part yet), offline, error.
+  // Answers with the server's data, or throws { kind, text }: wrong (password), wait (too many tries), setup (no password
+  // has been set in Cloudflare), old (the server has no admin part yet), offline, error.
   async function call(act, more) {
     let res;
     try {
@@ -67,9 +66,8 @@
     let data = null;
     try { data = await res.json(); } catch (e) {}
     if (res.ok && data && data.ok) return data;
-    let kind = { 403: 'wrong', 429: 'wait', 503: 'setup', 404: 'old', 405: 'old', 501: 'old' }[res.status] || 'error';
-    if (res.status === 403 && data && data.place === false) kind = 'place'; // The home lock: not the owner's internet connection.
-    throw { kind, text: data && data.error, ip: data && data.ip };
+    const kind = { 403: 'wrong', 429: 'wait', 503: 'setup', 404: 'old', 405: 'old', 501: 'old' }[res.status] || 'error';
+    throw { kind, text: data && data.error };
   }
   const SAY = {
     wrong: 'Wrong password.',
@@ -78,16 +76,14 @@
     error: 'The server could not answer. Try again in a moment.',
     setup: 'No admin password has been set yet.',
     old: 'The leaderboard server is still running older code, so there is nothing to open yet.',
-    place: 'This page only opens from your home internet.',
   };
 
   /* ---------- The door ---------- */
   let S = null; // The server's last answer to "see": everything the page shows.
-  const SHUT = ['wrong', 'wait', 'place']; // Answers that close an open page again.
-  function doorHelp(kind, ip) {
+  function doorHelp(kind) {
     const box = $('doorhelp');
     box.textContent = '';
-    box.hidden = kind !== 'setup' && kind !== 'old' && kind !== 'place';
+    box.hidden = kind !== 'setup' && kind !== 'old';
     if (kind === 'setup') {
       box.append(el('p', '', 'Do this once in Cloudflare:'));
       const ol = el('ol');
@@ -108,14 +104,6 @@
       });
       box.append(ol, make, out);
     }
-    if (kind === 'place') {
-      box.append(el('p', '', 'The home lock is on, and this is a different internet connection (phone data, school, a friend\'s wifi, or your home got a new address).'));
-      if (ip) {
-        const p = el('p', '', 'Your address right now: ');
-        p.append(el('b', 'addr', ip));
-        box.append(p, el('p', '', 'If this is your home: in Cloudflare, open the Worker spring-morning-a0d9 > Settings > Variables and Secrets, edit ADMIN_IP, put this address in and press Deploy.'));
-      }
-    }
     if (kind === 'old') {
       box.append(el('p', '', 'The admin page needs the newest leaderboard/worker.js running in Cloudflare. Do the one-time "Connect" step, or paste worker.js into the Worker and press Deploy. The steps are in leaderboard/README.md.'));
     }
@@ -133,7 +121,7 @@
     } catch (e) {
       remember('');
       say.textContent = SAY[e.kind] || SAY.error;
-      doorHelp(e.kind, e.ip);
+      doorHelp(e.kind);
       if (typed !== undefined) $('key').select();
     }
     btn.disabled = false;
@@ -190,7 +178,7 @@
       paint();
       if (done) done(r);
     } catch (e) {
-      if (SHUT.includes(e.kind)) lock(SAY[e.kind]);
+      if (e.kind === 'wrong' || e.kind === 'wait') lock(SAY[e.kind]);
       else toast(e.text || SAY[e.kind] || SAY.error);
     }
     busy = false; document.body.classList.remove('busy');
@@ -452,7 +440,7 @@
         li.append(main, el('span', 'when muted', ago(at, S.now)), removeBtn(game, name, score));
         ul.append(li);
       });
-    } catch (e) { if (SHUT.includes(e.kind)) lock(SAY[e.kind]); else toast(SAY[e.kind] || SAY.error); }
+    } catch (e) { if (e.kind === 'wrong' || e.kind === 'wait') lock(SAY[e.kind]); else toast(SAY[e.kind] || SAY.error); }
   }
   function pickBoard(game) {
     if ([...$('boardgame').options].some((o) => o.value === game)) $('boardgame').value = game;
@@ -482,7 +470,7 @@
     whoName = name;
     let r;
     try { r = await call('name', { name }); } catch (e) {
-      if (SHUT.includes(e.kind)) lock(SAY[e.kind]); else toast(e.text || SAY[e.kind] || SAY.error);
+      if (e.kind === 'wrong' || e.kind === 'wait') lock(SAY[e.kind]); else toast(e.text || SAY[e.kind] || SAY.error);
       return;
     }
     if (whoName !== name) return;
@@ -522,7 +510,7 @@
       say.textContent = r.names.length ? (r.names.length === 1 ? '' : r.names.length + (r.more ? ' or more' : '') + ' names. Pick one:') : 'No name has "' + q.toUpperCase() + '" in it.';
       for (const n of r.names) box.append(nameBtn(n));
       if (r.names.length === 1) showWho(r.names[0]); else { $('who').hidden = true; whoName = ''; }
-    } catch (err) { if (SHUT.includes(err.kind)) lock(SAY[err.kind]); else toast(err.text || SAY[err.kind] || SAY.error); }
+    } catch (err) { if (err.kind === 'wrong' || err.kind === 'wait') lock(SAY[err.kind]); else toast(err.text || SAY[err.kind] || SAY.error); }
   });
   $('banform').addEventListener('submit', (e) => {
     e.preventDefault();
@@ -576,14 +564,6 @@
     const banner = $('banner');
     banner.hidden = !(S.v < V);
     if (S.v < V) banner.textContent = 'The leaderboard server is running older code than this page, so some parts may be empty. It updates when leaderboard/worker.js is deployed in Cloudflare.';
-    // The home lock (ADMIN_IP in Cloudflare): says whether it is on, and what to type to turn it on from here.
-    const home = S.home || {}, lockNote = $('homelock'), line = $('homeline');
-    lockNote.textContent = ''; line.textContent = '';
-    lockNote.hidden = !!home.locked || !home.ip;
-    if (!lockNote.hidden) {
-      lockNote.append(el('b', '', 'The home lock is off. '), 'Right now the password opens this page from anywhere. To let it open only from the internet connection you are on now: in Cloudflare, add a second secret to the Worker, name ADMIN_IP, value ', el('b', 'addr', home.ip), ', and press Deploy. Do it at home, on your home wifi.');
-    }
-    if (home.locked) line.append('🔒 The home lock is on: this page only opens from your home internet. Your address now: ', el('b', 'addr', home.ip));
     // The game picker of the chart keeps its choice when the numbers are loaded again.
     const pick = $('chartgame'), was = pick.value;
     pick.textContent = '';
@@ -600,7 +580,7 @@
   $('refresh').addEventListener('click', async () => {
     $('state').textContent = 'Loading…';
     try { S = await call('see'); paint(); } catch (e) {
-      if (SHUT.includes(e.kind)) lock(SAY[e.kind]); else $('state').textContent = SAY[e.kind] || SAY.error;
+      if (e.kind === 'wrong' || e.kind === 'wait') lock(SAY[e.kind]); else $('state').textContent = SAY[e.kind] || SAY.error;
     }
   });
 

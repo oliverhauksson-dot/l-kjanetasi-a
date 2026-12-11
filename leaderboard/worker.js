@@ -410,11 +410,6 @@ async function oops(request, env) {
    THE PASSWORD IS NOT IN THIS FILE, and must never be: this file is public on GitHub. It is a secret kept in Cloudflare
    (Worker > Settings > Variables and Secrets > Add > type Secret, name ADMIN_KEY), which this code reads as env.ADMIN_KEY.
    Until that secret exists (12 letters or more), every request here is refused, so nothing is open by accident.
-   THE HOME LOCK: a second secret, ADMIN_IP, holds the internet address (or addresses, with commas between) the admin page
-   may be used from, like the owner's home. When it is set, a request from anywhere else is refused before the password
-   is even looked at, and without touching the database, so nobody outside can guess or get the owner shut out.
-   The address is not in this file either: it is the owner's own, and this file is public. See place() below for
-   what an address looks like here. Without ADMIN_IP the password alone decides.
    Wrong passwords are counted like wrong PINs (table tries, under the name *admin, which no player can have):
    ADMIN_TRIES in 15 minutes from one visitor and ADMIN_ALL_TRIES in 15 minutes from everyone, then the door stays shut
    (also for the right password) until those 15 minutes have passed.
@@ -437,19 +432,6 @@ async function oops(request, env) {
    Tables bin, oops and oopsed are made here the first time they are needed. */
 const ADMIN_V = 1; // The admin page shows a note when this number is lower than the one it was written for.
 const ADMIN_MIN = 12; // The shortest password that is accepted as ADMIN_KEY.
-
-// An internet address the way the home lock compares it. An old-style address (IPv4) stays as it is: 85.220.1.2.
-// A new-style one (IPv6) is cut to its first half, 2a01:4f8:1:2::/64: that half is the home's connection, while the
-// second half is the device and changes often, so the whole home is let in and nobody else.
-function place(ip) {
-  ip = String(ip ?? '').trim().toLowerCase().split('%')[0].split('/')[0];
-  if (!ip.includes(':')) return ip;
-  if (ip.includes('.')) return ip.slice(ip.lastIndexOf(':') + 1); // An old-style address wrapped in a new-style one.
-  const [head, tail] = ip.split('::');
-  const a = head ? head.split(':') : [], b = tail ? tail.split(':') : [];
-  const all = tail === undefined ? a : [...a, ...Array(Math.max(0, 8 - a.length - b.length)).fill('0'), ...b];
-  return all.slice(0, 4).map((h) => h.replace(/^0+(?=.)/, '')).join(':') + '::/64';
-}
 const ADMIN_TRIES = 3; // Wrong passwords one visitor can send in ADMIN_WINDOW...
 const ADMIN_ALL_TRIES = 15; // ...and everyone together.
 const ADMIN_WINDOW = 15 * 60 * 1000; // 15 minutes.
@@ -500,7 +482,7 @@ function toBin(db, name, game, now) {
   ];
 }
 
-async function adminSee(db, home) {
+async function adminSee(db) {
   const now = Date.now(), today = dayOf(now), start = Date.parse(today), month = dayOf(now - 29 * 864e5);
   // One trip to the database for the whole page.
   const [plays, seen, thumbs, tops, newest, scores, people, banned, crashes, bin] = await db.batch([
@@ -533,7 +515,7 @@ async function adminSee(db, home) {
   const count = (day) => (seen.results.find((r) => r.day === day) || { n: 0 }).n;
   const list = plays.results.filter((r) => GAMES[r.game]);
   return json({
-    ok: true, v: ADMIN_V, now, home,
+    ok: true, v: ADMIN_V, now,
     today: {
       day: today, players: count(today), was: count(dayOf(now - 864e5)),
       plays: list.reduce((n, r) => n + (r.day === today ? r.n : 0), 0),
@@ -567,11 +549,6 @@ async function admin(request, env) {
   if (!SITES.includes(request.headers.get('origin'))) return json({ error: 'Forbidden' }, 403);
   const secret = typeof env.ADMIN_KEY === 'string' ? env.ADMIN_KEY.trim() : ''; // A space pasted in by accident must not lock the owner out.
   if (secret.length < ADMIN_MIN) return json({ error: 'No admin password is set.' }, 503);
-  // The home lock. here is the caller's own address, so telling it to them gives nothing away, and it lets the owner
-  // see what to put in ADMIN_IP when their home's address has changed.
-  const here = place(request.headers.get('cf-connecting-ip'));
-  const homes = (typeof env.ADMIN_IP === 'string' ? env.ADMIN_IP : '').split(/[\s,;]+/).filter(Boolean).map(place);
-  if (homes.length && !homes.includes(here)) return json({ error: 'The admin page only opens from the owner\'s home internet.', place: false, ip: here }, 403);
   let body;
   try { body = await request.json(); } catch (e) { return json({ error: 'Bad request' }, 400); }
   if (!body || typeof body !== 'object') return json({ error: 'Bad request' }, 400);
@@ -588,7 +565,7 @@ async function admin(request, env) {
   await makeAdminTables(db);
 
   const act = body.act;
-  if (act === 'see') return adminSee(db, { ip: here, locked: homes.length > 0 });
+  if (act === 'see') return adminSee(db);
   if (act === 'clear') {
     await db.prepare('DELETE FROM oops').run();
     return json({ ok: true });
