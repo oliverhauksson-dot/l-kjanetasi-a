@@ -17,10 +17,6 @@
    POST /api/likes { game, dev, on }      -> { ok: true, on }   (dev: the device's own random id; on: false takes the like back)
    A player's scores and badges on every device (see "Profiles" further down):
    POST /api/profile { name, pin[, data] } -> { ok: true, name, data, best, lower }   (needs the name's PIN) */
-/* Two more addresses have their own part near the end of this file:
-   POST /api/oops  { game, text }         -> { ok: true }   (a game crashed on a player's device, see "Crashes")
-   POST /api/admin { key, act, ... }      -> { ok: true, ... }   (the owner's admin page, see "Admin". key is the admin
-                                             password, which is a secret in Cloudflare and never in this file) */
 
 // The best score a very good player can really reach in each game (for Memory, the fewest moves).
 // Anything outside is refused, so a faked "Snake: 400" can't take the top spot. Raise a number if real players hit it.
@@ -290,6 +286,78 @@ async function profile(db, body, who) {
   for (const r of results) if (GAMES[r.game]) best[r.game] = r.score;
   const lower = Object.keys(GAMES).filter((g) => GAMES[g].lowerWins);
   return json({ ok: true, name, data, best, lower });
+}
+
+export default {
+  // Lets jurtu.com read the answers, even though the Worker lives on pocketarcade.net.
+  async fetch(request, env) {
+    const origin = request.headers.get('origin');
+    const cors = SITES.includes(origin)
+      ? { 'access-control-allow-origin': origin, 'access-control-allow-methods': 'GET, POST', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '86400', vary: 'Origin' }
+      : { vary: 'Origin' };
+    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+    // Two addresses have their own part at the end of this file: POST /api/oops (a game crashed, see "Crashes") and
+    // POST /api/admin (the owner's admin page, see "Admin"). Everything else is in handle() below.
+    const path = new URL(request.url).pathname;
+    const res = await (path === '/api/admin' ? admin(request, env) : path === '/api/oops' ? oops(request, env) : handle(request, env));
+    for (const [k, v] of Object.entries(cors)) res.headers.set(k, v);
+    return res;
+  },
+};
+
+async function handle(request, env) {
+  const url = new URL(request.url);
+  const isName = url.pathname === '/api/name';
+  const isPlays = url.pathname === '/api/plays';
+  const isProfile = url.pathname === '/api/profile';
+  const isLikes = url.pathname === '/api/likes';
+  if (url.pathname !== '/api/scores' && !isName && !isPlays && !isProfile && !isLikes) return json({ error: 'Not found' }, 404);
+  if (isPlays && request.method === 'GET') return getPlays(env.DB);
+
+  if (request.method === 'GET' && !isName && !isProfile && !isLikes) {
+    const game = url.searchParams.get('game');
+    if (!GAMES[game]) return json({ error: 'Unknown game' }, 400);
+    return json(Object.assign({ all: true }, await board(env.DB, game, cleanName(url.searchParams.get('name')))));
+  }
+
+  if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
+  // Scores only come from the site itself. (A determined cheater can fake this; it stops casual abuse.)
+  if (!SITES.includes(request.headers.get('origin'))) return json({ error: 'Forbidden' }, 403);
+
+  let body;
+  try { body = await request.json(); } catch (e) { return json({ error: 'Bad request' }, 400); }
+  if (!body || typeof body !== 'object') return json({ error: 'Bad request' }, 400);
+  const now = Date.now();
+  const who = await visitor(request);
+  if (isPlays) return addPlay(env.DB, body.game, who);
+  if (isLikes) return setLike(env.DB, body, who);
+  if (isProfile) return profile(env.DB, body, who);
+  if (isName) {
+    const name = cleanName(body.name);
+    if (!name) return json({ error: 'Type a name first (A-Z, 0-9).' }, 400);
+    const r = await login(env.DB, name, body.pin, who);
+    if (r.error) return json({ error: r.error, taken: !!r.taken }, r.status);
+    return json({ ok: true, name, created: r.created });
+  }
+  const rules = GAMES[body.game];
+  const name = cleanName(body.name);
+  const score = Number(body.score);
+  if (!rules || !name || !Number.isInteger(score) || score < (rules.min ?? 1) || score > rules.max) return json({ error: 'Invalid score' }, 400);
+  const me = await login(env.DB, name, body.pin, who);
+  if (me.error) return json({ error: me.error, taken: !!me.taken }, me.status);
+
+  const { n } = await env.DB.prepare('SELECT COUNT(*) AS n FROM hits WHERE who = ? AND at > ?').bind(who, now - WINDOW).first();
+  if (n >= LIMIT) return json({ error: 'Slow down! Try again in a few minutes.' }, 429);
+
+  // The score is kept only when it beats that name's best.
+  const beats = rules.lowerWins ? 'excluded.score < best.score' : 'excluded.score > best.score';
+  await env.DB.batch([
+    env.DB.prepare('INSERT INTO hits (who, at) VALUES (?, ?)').bind(who, now),
+    env.DB.prepare('DELETE FROM hits WHERE at < ?').bind(now - WINDOW),
+    env.DB.prepare(`INSERT INTO best (game, name, score, at) VALUES (?, ?, ?, ?)
+      ON CONFLICT (game, name) DO UPDATE SET score = excluded.score, at = excluded.at WHERE ${beats}`).bind(body.game, name, score, now),
+  ]);
+  return json(Object.assign({ ok: true, all: true }, await board(env.DB, body.game, name)));
 }
 
 /* ---------- Crashes ----------
@@ -564,75 +632,4 @@ async function admin(request, env) {
     return json({ ok: true, name, n: done.meta.changes });
   }
   return json({ error: 'Bad request' }, 400);
-}
-
-export default {
-  // Lets jurtu.com read the answers, even though the Worker lives on pocketarcade.net.
-  async fetch(request, env) {
-    const origin = request.headers.get('origin');
-    const cors = SITES.includes(origin)
-      ? { 'access-control-allow-origin': origin, 'access-control-allow-methods': 'GET, POST', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '86400', vary: 'Origin' }
-      : { vary: 'Origin' };
-    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
-    // The admin page and the crash counter have their own parts further up; everything else is in handle() below.
-    const path = new URL(request.url).pathname;
-    const res = await (path === '/api/admin' ? admin(request, env) : path === '/api/oops' ? oops(request, env) : handle(request, env));
-    for (const [k, v] of Object.entries(cors)) res.headers.set(k, v);
-    return res;
-  },
-};
-
-async function handle(request, env) {
-  const url = new URL(request.url);
-  const isName = url.pathname === '/api/name';
-  const isPlays = url.pathname === '/api/plays';
-  const isProfile = url.pathname === '/api/profile';
-  const isLikes = url.pathname === '/api/likes';
-  if (url.pathname !== '/api/scores' && !isName && !isPlays && !isProfile && !isLikes) return json({ error: 'Not found' }, 404);
-  if (isPlays && request.method === 'GET') return getPlays(env.DB);
-
-  if (request.method === 'GET' && !isName && !isProfile && !isLikes) {
-    const game = url.searchParams.get('game');
-    if (!GAMES[game]) return json({ error: 'Unknown game' }, 400);
-    return json(Object.assign({ all: true }, await board(env.DB, game, cleanName(url.searchParams.get('name')))));
-  }
-
-  if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
-  // Scores only come from the site itself. (A determined cheater can fake this; it stops casual abuse.)
-  if (!SITES.includes(request.headers.get('origin'))) return json({ error: 'Forbidden' }, 403);
-
-  let body;
-  try { body = await request.json(); } catch (e) { return json({ error: 'Bad request' }, 400); }
-  if (!body || typeof body !== 'object') return json({ error: 'Bad request' }, 400);
-  const now = Date.now();
-  const who = await visitor(request);
-  if (isPlays) return addPlay(env.DB, body.game, who);
-  if (isLikes) return setLike(env.DB, body, who);
-  if (isProfile) return profile(env.DB, body, who);
-  if (isName) {
-    const name = cleanName(body.name);
-    if (!name) return json({ error: 'Type a name first (A-Z, 0-9).' }, 400);
-    const r = await login(env.DB, name, body.pin, who);
-    if (r.error) return json({ error: r.error, taken: !!r.taken }, r.status);
-    return json({ ok: true, name, created: r.created });
-  }
-  const rules = GAMES[body.game];
-  const name = cleanName(body.name);
-  const score = Number(body.score);
-  if (!rules || !name || !Number.isInteger(score) || score < (rules.min ?? 1) || score > rules.max) return json({ error: 'Invalid score' }, 400);
-  const me = await login(env.DB, name, body.pin, who);
-  if (me.error) return json({ error: me.error, taken: !!me.taken }, me.status);
-
-  const { n } = await env.DB.prepare('SELECT COUNT(*) AS n FROM hits WHERE who = ? AND at > ?').bind(who, now - WINDOW).first();
-  if (n >= LIMIT) return json({ error: 'Slow down! Try again in a few minutes.' }, 429);
-
-  // The score is kept only when it beats that name's best.
-  const beats = rules.lowerWins ? 'excluded.score < best.score' : 'excluded.score > best.score';
-  await env.DB.batch([
-    env.DB.prepare('INSERT INTO hits (who, at) VALUES (?, ?)').bind(who, now),
-    env.DB.prepare('DELETE FROM hits WHERE at < ?').bind(now - WINDOW),
-    env.DB.prepare(`INSERT INTO best (game, name, score, at) VALUES (?, ?, ?, ?)
-      ON CONFLICT (game, name) DO UPDATE SET score = excluded.score, at = excluded.at WHERE ${beats}`).bind(body.game, name, score, now),
-  ]);
-  return json(Object.assign({ ok: true, all: true }, await board(env.DB, body.game, name)));
 }
