@@ -25,6 +25,8 @@
   const rand = (a, b) => a + Math.random() * (b - a);
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const font = (px) => px + 'px "Press Start 2P", monospace';
+  // The pages themselves no longer use the pixel letters, so nothing else loads them: fetch them here for the games.
+  if (document.fonts && document.fonts.load) document.fonts.load(font(10)).catch(() => {});
   const shuffle = (list) => {
     for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
     return list;
@@ -754,6 +756,7 @@
         : [[c.dataset.game, c.querySelector('h2').textContent.toUpperCase()]]));
       tabs.forEach(([t, label]) => {
         const b = document.createElement('button'); b.dataset.tab = t; b.textContent = label;
+        b.style.setProperty('--n', label.length); // How many letters: css/arcade.css gives the tab the width that many pixel letters took.
         b.addEventListener('click', () => { tab = t; loadTab(); });
         btabs.appendChild(b);
       });

@@ -274,12 +274,17 @@
 <script src="js/countdowns.js?v={{ site.time | date: '%s' }}" defer></script>
 <script src="js/popular.js?v={{ site.time | date: '%s' }}" defer></script>
 <script src="js/search.js?v={{ site.time | date: '%s' }}" defer></script>
+<script src="js/line-spiral.js?v={{ site.time | date: '%s' }}" defer></script>
+<script src="js/neon-logo.js?v={{ site.time | date: '%s' }}" defer></script>
+<script src="js/glow.js?v={{ site.time | date: '%s' }}" defer></script>
 </head>
 <body>
+<!-- The spiral of light behind the page: js/glow.js draws it here. Take this line out to switch it off. -->
+<div class="spiral" id="spiral" aria-hidden="true"></div>
 <main class="wrap">
   <div id="home">
     <header class="marquee" id="top">
-      <h1>jurtu.com <span class="tagline">Free online games, no download</span></h1>
+      <h1><span class="neon" id="neon">jurtu.com</span> <span class="tagline">Free online games, no download</span></h1>
       <div class="notes" id="notes"></div>
       <p>Pick a cabinet. Save your score to see your place, and make the top 10 to get your name on the leaderboard.</p>
       <div class="hbtns">
@@ -339,6 +344,17 @@
       <p>Yes. Tap Add to home screen on the front page (on iPhone: the Share button, then Add to Home Screen). It then opens like an app, and the games you have played work offline too.</p>
       <h3>Which games can I play?</h3>
       <p>Snake, Ski Runner, Breakout, Memory, Pong, Snap Grid, Invaders, Sleigh Ride, Maze Muncher, Rhythm Jumper, Police Chase, Endless Ski, Tower Defense, Fishing, Stack Tower, Minigolf, Word Guesser, Higher or Lower and Pool.</p>
+    </section>
+
+    <!-- The quiz with friends has its own page (utlendingaleikurinn/). It is not one of the cabinets above: no leaderboard. -->
+    <section class="party" id="party">
+      <div class="pico" aria-hidden="true">🌍</div>
+      <div>
+        <p class="dtag">QUIZ WITH FRIENDS · UP TO 8 PLAYERS</p>
+        <h2>Útlendinga&shy;leikurinn</h2>
+        <p>Make a room and share the 4-letter code. Every question is a random surprise, everyone types an answer to it, and the rarer your answer, the more points you get. No leaderboard, just you and your friends.</p>
+      </div>
+      <a class="pplay" href="utlendingaleikurinn/">▶ PLAY</a>
     </section>
 
     <footer class="site-foot" id="foot">

@@ -1,6 +1,7 @@
 /* Ping Pong 3D. Loaded on demand by js/arcade.js the first time the game is opened.
    Real table tennis against the computer, drawn in 3D with three.js (js/vendor, only downloaded for the 3D games), seen from high up
-   so you see the whole table. Three levels: Chill, Moderate and Professional (see LEVELS). First to 11 (win by 2), best of 3 games.
+   so you see the whole table. Difficulty 0 to 100% on a dial (see levelAt): a little harder every 10%. First to 11 (win by 2),
+   best of 3 games.
    Serve changes every 2 points, every point at 10-10.
 
    The ball physics are worked out here, not by three.js, in metres and seconds, at real size and speed:
@@ -14,7 +15,7 @@
    backspin drops into the net.
    To serve: tap, click or press Space. The ball goes up and your bat hits it by itself on the way down.
    Points for the leaderboard: 1 for every point you win, 10 for every game you win, 40 more for winning the match,
-   all times 1 on Chill, 2 on Moderate and 3 on Professional. */
+   all times 1 at 0%, up to 3 at 100% (1 + difficulty / 50). */
 (() => {
   const { ctx, C, clamp, font, setScore, over } = Arcade;
 
@@ -43,7 +44,7 @@
   const AI_ACC = 90; // How quickly the computer's bat speeds up and slows down (m/s²): smooth, but still quick.
   // The camera: high up behind your end, so the whole table and both bats are in view.
   const CAM = { p: [0, TY + 2.3, TL + 2.2], l: [0, TY - 0.2, 0.2], fov: 48 };
-  // The three levels. speed and react: how fast the computer gets to the ball (m/s) and reads your shot (s). pace and spin: how hard
+  // Three tuned levels: 0%, 50% and 100% on the dial play exactly like these (see levelAt). speed and react: how fast the computer gets to the ball (m/s) and reads your shot (s). pace and spin: how hard
   // it hits. wide: how far it aims for the corners (0 = straight at you). miss: how often it makes a mistake. serves: which serves
   // it uses. reach: how forgiving your bat is. shot: how hard you hit. err: how often your own shots go wrong (see playerHit).
   // mult: leaderboard points times this.
@@ -52,9 +53,50 @@
     { id: 'moderate', name: 'MODERATE', info: 'Some pace and some corners', color: '#2d52c9', speed: 3.2, react: 0.16, pace: 0.78, spin: 0.65, wide: 0.55, smash: true, miss: 0.1, serves: 0.65, reach: 1.3, shot: 6, err: 1.1, mult: 2 },
     { id: 'pro', name: 'PROFESSIONAL', info: 'Fast spin, into the corners', color: '#c8452a', speed: 4.0, react: 0.1, pace: 0.92, spin: 1, wide: 1, smash: true, miss: 0.05, serves: 1, reach: 1.1, shot: 7, err: 1.2, mult: 3 },
   ];
-  const store = { get() { try { return +localStorage.getItem('pp-level'); } catch (e) { return NaN; } }, set(i) { try { localStorage.setItem('pp-level', String(i)); } catch (e) { /* Private mode. */ } } };
-  // The level buttons on the start screen: [x, y, w, h] for each level.
-  const PICK = LEVELS.map((l, i) => [60, 236 + i * 70, W - 120, 58]);
+  // The difficulty for a dial number (0 to 100). It goes up in steps of 10, rounded to the nearest: 64 plays as 60, 65 as 70.
+  // 0 plays like Chill, 50 like Moderate, 100 like Professional, and each step in between is part way between the two either side.
+  function levelAt(n) {
+    const d = clamp(Math.round(n / 10) * 10, 0, 100);
+    const [a, b, k] = d <= 50 ? [LEVELS[0], LEVELS[1], d / 50] : [LEVELS[1], LEVELS[2], (d - 50) / 50];
+    const L = { d, name: d + '%', color: LEVELS[d < 35 ? 0 : d < 75 ? 1 : 2].color, sayColor: ['#7ee0a8', '#9db8ff', '#ff9a7d'][d < 35 ? 0 : d < 75 ? 1 : 2] };
+    for (const p of ['speed', 'react', 'pace', 'spin', 'wide', 'miss', 'serves', 'reach', 'shot', 'err', 'mult']) L[p] = lerp(a[p], b[p], k);
+    L.gentle = clamp(1 - d / 50, 0, 1); // How many of its shots and serves are Chill's soft ones (all at 0%, none from 50%).
+    L.smash = clamp(d / 50, 0, 1); // How often it smashes a high ball when it can.
+    return L;
+  }
+  // The dial number you set (0 to 100), kept on this device. Players from before the dial had a level (0, 1, 2): that's 0, 50 or 100.
+  const store = {
+    get() {
+      try {
+        const n = localStorage.getItem('pp-dial');
+        if (n !== null && n !== '' && +n >= 0 && +n <= 100) return Math.round(+n);
+        const old = localStorage.getItem('pp-level');
+        if (old === '0' || old === '1' || old === '2') return +old * 50;
+      } catch (e) { /* Private mode. */ }
+      return 50;
+    },
+    set(n) { try { localStorage.setItem('pp-dial', String(n)); } catch (e) { /* Private mode. */ } },
+  };
+  /* ---------- The difficulty dial ----------
+     The start screen sets the difficulty with a round dial from 0 to 100%, ported from React Bits' CometDial
+     (reactbits.dev, MIT + Commons Clause) to plain canvas: no React. It looks like the demo there.
+     Drag the bead round the ring (or flick it, it carries on a bit), with a comet trail while it moves. Arrows turn it by 1
+     (Shift by 10), Play (or Space) starts. Sizes are in game pixels (400 x 640). */
+  const DIAL = { x: W / 2, y: 300, r: 100, sweep: 320, thick: 6.25, dead: 55, out: 165 }; // CometDial at size 250: ring radius 80 of 100.
+  DIAL.start = 90 + (360 - DIAL.sweep) / 2; DIAL.end = DIAL.start + DIAL.sweep; // Degrees, clockwise from 3 o'clock; the gap is at the bottom.
+  const PLAY_BTN = [120, 468, 160, 48];
+  const DIAL_BG = '#120f17', DIAL_EDGE = '#2f293a', DIAL_ACCENT = '#f5f5f5', DIAL_INK = '#fdfdfd'; // As on reactbits.dev.
+  const DMIN = 0, DMAX = 100, DRANGE = DMAX - DMIN;
+  const DK = 12, V_FULL = 4, TAU_FOLLOW = 0.06, TAU_V = 0.05, DECEL = 0.99, STALE_MS = 80;
+  const SPRING = 375, CRIT = 2 * Math.sqrt(SPRING); // CometDial's speed 25.
+  const TAP_BOUNCE = 0.2, FLICK_BOUNCE = 0.1, V_FLICK = 2, COMET_REACH = 180, COMET_W = 15;
+  const reduceMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // The dial's words are in Geist (fonts/geist-500.woff2, Latin only, SIL Open Font License), loaded only when Ping Pong opens.
+  const GEIST = (px) => '500 ' + px + 'px Geist, Inter, system-ui, sans-serif';
+  if (typeof FontFace === 'function' && typeof document !== 'undefined' && document.fonts) {
+    new FontFace('Geist', 'url(' + new URL('../../fonts/geist-500.woff2', here).href + ')', { weight: '500' }).load().then((f) => document.fonts.add(f), () => {});
+  }
+  const inRect = (p, [x, y, w, h]) => p.x >= x && p.x <= x + w && p.y >= y && p.y <= y + h;
 
   // One small step of a flying ball. hit(kind, side) is told about every bounce: 'table', 'net' (into it), 'clip' (over the top), 'floor'.
   function stepBall(b, dt, hit) {
@@ -187,7 +229,7 @@
   /* ---------- The game ---------- */
   const game = {
     W, H, color: 'var(--cyan)', title: 'Ping Pong', label: 'Points', quietScore: true,
-    hint: 'Pick Chill, Moderate or Professional. Move the mouse or your finger left and right to get in line with the ball: your bat swings by itself. Off the side of the bat, the ball goes that way. To serve, tap or click: the ball goes up and your bat hits it by itself. Or <kbd>←</kbd><kbd>→</kbd> to move and <kbd>Space</kbd> to serve. First to 11, best of 3 games. <kbd>P</kbd> to pause',
+    hint: 'Turn the dial from 0% (easiest) to 100% (hardest) and press Play. Move the mouse or your finger left and right to get in line with the ball: your bat swings by itself. Off the side of the bat, the ball goes that way. To serve, tap or click: the ball goes up and your bat hits it by itself. Or <kbd>←</kbd><kbd>→</kbd> to move and <kbd>Space</kbd> to serve. First to 11, best of 3 games. <kbd>P</kbd> to pause',
     // Closing the game gives the 3D picture's memory back (see Arcade.free3d). draw() builds it again next time.
     stop() { if (G) { lastQ = G.q; if (Arcade.free3d) Arcade.free3d(G.r); G = null; } },
     reset() {
@@ -199,20 +241,96 @@
       this.ball = { x: 0, y: TY + 0.1, z: TL + 0.3, vx: 0, vy: 0, vz: 0, wx: 0, wy: 0, wz: 0, held: true };
       this.cam = { x: 0, v: 0 };
       this.nextGame = false; this.ending = null;
-      const saved = store.get();
-      this.pickIx = saved >= 0 && saved < LEVELS.length ? saved : 1; this.pickHover = -1; this.pickTap = false;
-      this.L = LEVELS[this.pickIx];
+      this.dialN = store.get(); // The number on the dial.
+      this.L = levelAt(this.dialN);
+      this.dial = { r: this.dialN, vel: 0, to: this.dialN, c: CRIT, anim: false, grip: null, pending: false, playDown: false, hover: false, v: 0, rPrev: null, last: null };
       this.aimX = 0;
       this.newPoint();
       this.flash = null; this.msg = null;
-      this.phase = 'pick'; // First pick a level (see pick and drawPick).
+      this.phase = 'pick'; // First set the difficulty (see pick and drawPick).
     },
-    pick(i) {
-      this.pickIx = i; this.L = LEVELS[i]; store.set(i);
+    pick() {
+      this.L = levelAt(this.dialN); store.set(this.dialN);
       this.phase = 'play'; this.newPoint();
-      this.say(this.L.name, 'First to 11, best of 3 games', { chill: '#7ee0a8', moderate: '#9db8ff', pro: '#ff9a7d' }[this.L.id], 2, true);
+      this.say(this.L.name, 'First to 11, best of 3 games', this.L.sayColor, 2, true);
     },
-    pickAt(p) { return PICK.findIndex(([x, y, w, h]) => p.x >= x && p.x <= x + w && p.y >= y && p.y <= y + h); },
+    // The dial's value (0 to 100, not rounded) where the pointer is, as CometDial's angleAt: past either end of the ring it
+    // sticks to the end you were nearer, so dragging round the gap doesn't flip 0 to 100.
+    dialAt(p) {
+      const g = this.dial.grip, gap = 360 - DIAL.sweep;
+      let rel = ((Math.atan2(p.y - DIAL.y, p.x - DIAL.x) * 180) / Math.PI - DIAL.start + 720) % 360;
+      if (rel > DIAL.sweep) rel = g && g.side ? (g.side === 'hi' ? DIAL.sweep : 0) : rel < DIAL.sweep + gap / 2 ? DIAL.sweep : 0;
+      else if (g) g.side = rel > DIAL.sweep / 2 ? 'hi' : 'lo';
+      return DMIN + (rel / DIAL.sweep) * DRANGE;
+    },
+    // The number on the dial changed (or the dial came to rest: done). A soft tick each time it crosses into a new step of 10.
+    dialSet(v, done) {
+      const n = clamp(Math.round(v), DMIN, DMAX);
+      if (n !== this.dialN) {
+        const L = levelAt(n);
+        if (L.d !== this.L.d) Arcade.sfx.tone(420 + L.d * 6, 0.025, 'triangle', 0.04);
+        this.dialN = n; this.L = L;
+      }
+      if (done) store.set(n);
+    },
+    // Send the dial's reading to a level on a spring. bounce: 0 stops dead, more rings a little.
+    dialLaunch(to, bounce, vel) {
+      const D = this.dial;
+      D.to = to; if (vel !== undefined) D.vel = vel; D.c = CRIT * (1 - clamp(bounce, 0, 0.9));
+      if (reduceMotion()) { D.r = to; D.vel = 0; D.anim = false; } else D.anim = true;
+    },
+    dialPoint(p) {
+      const D = this.dial; D.last = p;
+      if (D.pending) { // The first point of a press: what was pressed?
+        D.pending = false;
+        if (inRect(p, PLAY_BTN)) { D.playDown = true; return; }
+        const d = Math.hypot(p.x - DIAL.x, p.y - DIAL.y);
+        if (d < DIAL.dead || d > DIAL.out) return;
+        D.grip = { at: null, hist: [], side: null, moved: false, x0: p.x, y0: p.y };
+        const at = this.dialAt(p);
+        D.grip.hist.push([performance.now(), at]);
+        this.dialSet(at, false); this.dialLaunch(clamp(Math.round(at), DMIN, DMAX), TAP_BOUNCE);
+        return;
+      }
+      const g = D.grip;
+      if (!g) { D.hover = inRect(p, PLAY_BTN); return; }
+      if (!g.moved) { if (Math.hypot(p.x - g.x0, p.y - g.y0) < 8) return; g.moved = true; D.anim = false; }
+      g.at = this.dialAt(p);
+      g.hist.push([performance.now(), g.at]); if (g.hist.length > 4) g.hist.shift();
+      this.dialSet(g.at, false);
+    },
+    dialUp() {
+      const D = this.dial, g = D.grip;
+      if (D.playDown) { D.playDown = false; if (!D.last || inRect(D.last, PLAY_BTN)) this.pick(); return; }
+      if (!g) return;
+      D.grip = null;
+      if (!g.moved) { this.dialSet(this.dialN, true); return; }
+      // A flick carries on a little past where you let go.
+      const h = g.hist, a = h[0], b = h[h.length - 1];
+      const stale = performance.now() - b[0] > STALE_MS;
+      const v = stale || h.length < 2 ? 0 : ((b[1] - a[1]) / Math.max(1, b[0] - a[0])) * 1000;
+      const bounce = TAP_BOUNCE + (FLICK_BOUNCE - TAP_BOUNCE) * clamp(Math.abs(v) / DRANGE / V_FLICK, 0, 1);
+      const to = clamp(Math.round((g.at ?? this.dialN) + v * (DECEL / (1 - DECEL)) / 1000), DMIN, DMAX);
+      this.dialSet(to, true); this.dialLaunch(to, bounce, v);
+    },
+    // A key: the reading jumps straight there, as in CometDial.
+    dialTurn(to) { to = clamp(Math.round(to), DMIN, DMAX); this.dialSet(to, true); Object.assign(this.dial, { r: to, to, vel: 0, anim: false }); },
+    dialStep(dt) {
+      const D = this.dial, g = D.grip;
+      dt = Math.min(dt, 0.05);
+      if (g && g.moved && g.at != null) {
+        const was = D.r;
+        D.r = reduceMotion() ? g.at : D.r + (g.at - D.r) * (1 - Math.exp(-dt / TAU_FOLLOW));
+        D.vel = dt > 0 ? (D.r - was) / dt : 0;
+      } else if (D.anim) {
+        const steps = Math.ceil(dt / 0.004), h = dt / steps;
+        for (let i = 0; i < steps; i++) { D.vel += (-SPRING * (D.r - D.to) - D.c * D.vel) * h; D.r += D.vel * h; }
+        if (Math.abs(D.r - D.to) < 0.02 && Math.abs(D.vel) < 0.2) { D.r = D.to; D.vel = 0; D.anim = false; }
+      }
+      const vRaw = D.rPrev == null || dt === 0 || reduceMotion() ? 0 : (D.r - D.rPrev) / dt / DRANGE;
+      D.rPrev = D.r;
+      D.v += (vRaw - D.v) * (1 - Math.exp(-dt / TAU_V)); // How fast the bead moves, smoothed: sets the comet's length.
+    },
     serverNow() {
       const n = this.score.p + this.score.c, first = this.gameNo % 2 ? other(this.first) : this.first;
       const turn = n < 20 ? Math.floor(n / 2) % 2 : n % 2;
@@ -262,11 +380,7 @@
 
     /* ---------- Input ---------- */
     point(p) {
-      if (this.phase === 'pick') {
-        this.pickHover = this.pickAt(p);
-        if (this.pickTap) { this.pickTap = false; if (this.pickHover >= 0) this.pick(this.pickHover); }
-        return;
-      }
+      if (this.phase === 'pick') { this.dialPoint(p); return; }
       const bat = this.bat;
       this.aimX = screenToX(p.x, bat.z, bat.y);
       if (!this.serving()) bat.tx = this.aimX; // While you serve the bat stays under the ball; the pointer aims the serve.
@@ -274,8 +388,8 @@
       if (bat.hist.length > 24) bat.hist.shift();
     },
     press(down) {
+      if (this.phase === 'pick') { if (down) this.dial.pending = true; else this.dialUp(); return; }
       if (!down) return;
-      if (this.phase === 'pick') { this.pickTap = true; return; }
       this.serveTap();
     },
     // A tap, a click or Space serves: the ball goes up and the bat hits it by itself. In a rally a tap does nothing.
@@ -285,15 +399,19 @@
     },
     key(e, down) {
       this.keys[e.code] = down;
-      if (!down || e.repeat) return;
-      if (this.phase === 'pick') {
-        if (e.code === 'ArrowUp' || e.code === 'ArrowLeft') this.pickIx = (this.pickIx + LEVELS.length - 1) % LEVELS.length;
-        if (e.code === 'ArrowDown' || e.code === 'ArrowRight') this.pickIx = (this.pickIx + 1) % LEVELS.length;
-        if (/^Digit[123]$/.test(e.code)) this.pick(+e.code[5] - 1);
-        else if (e.code === 'Space' || e.code === 'Enter') this.pick(this.pickIx);
-        this.pickHover = -1;
+      if (!down) return;
+      if (this.phase === 'pick') { // Arrows turn the dial (held down, they keep turning it).
+        const n = this.dialN, big = e.shiftKey ? 10 : 1;
+        if (e.code === 'ArrowDown' || e.code === 'ArrowLeft') this.dialTurn(n - big);
+        else if (e.code === 'ArrowUp' || e.code === 'ArrowRight') this.dialTurn(n + big);
+        else if (/^(PageDown|PageUp|Home|End)$/.test(e.code)) { // These would scroll the page too.
+          if (e.preventDefault) e.preventDefault();
+          this.dialTurn(e.code === 'Home' ? DMIN : e.code === 'End' ? DMAX : n + (e.code === 'PageUp' ? 10 : -10));
+        }
+        else if ((e.code === 'Space' || e.code === 'Enter') && !e.repeat) this.pick();
         return;
       }
+      if (e.repeat) return;
       if (e.code === 'Space') this.serveTap();
     },
     // How fast the bat moves now (m/s), from the last few pointer positions.
@@ -308,7 +426,7 @@
     update(dt) {
       this.t += dt;
       const bat = this.bat, ai = this.ai;
-      if (this.phase === 'pick') return; // Waiting for a level.
+      if (this.phase === 'pick') { this.dialStep(dt); return; } // Waiting for a level.
       // Arrow keys move the bat left and right.
       const k = this.keys, kx = (k.ArrowRight || k.KeyD ? 1 : 0) - (k.ArrowLeft || k.KeyA ? 1 : 0);
       if (kx) { this.aimX = clamp(this.aimX + kx * 2.6 * dt, -(TW + 0.35), TW + 0.35); if (!this.serving()) bat.tx = this.aimX; }
@@ -428,7 +546,7 @@
         const risk = (0.03 + 0.06 * offN * offN + clamp((vin - 8) * 0.012, 0, 0.08) + clamp((spin - 200) / 4000, 0, 0.06)) * L.err;
         if (Math.random() < risk) s.vy += (Math.random() < 0.5 ? -1 : 1) * (0.7 + Math.random() * 0.5); // Into the net or long.
       }
-      if (kind !== 'serve' && L.id !== 'chill' && Math.abs(offN) > 0.92) { // Off the very edge of the bat.
+      if (kind !== 'serve' && Math.abs(offN) > 0.92 && Math.random() >= L.gentle) { // Off the very edge of the bat (not at 0%).
         s.vy += gauss() * 0.8; s.vx += gauss() * 1.0; s.vz *= 0.8;
         this.flash = { text: 'OFF THE EDGE OF THE BAT!', color: '#c8452a', t: 0.8 };
       }
@@ -504,18 +622,19 @@
       const h = b.y - TY, tIn = -b.wx;
       const st = clamp((Math.hypot(ai.x - ai.tx, ai.z - ai.tz) - 0.04) / 0.15 + (ai.plan && ai.plan.late ? 0.5 : 0), 0, 1); // How stretched it is: 0 = in place.
       const L = this.L, away = pl.x > 0.12 ? -1 : pl.x < -0.12 ? 1 : (Math.random() < 0.5 ? -1 : 1);
-      // Where it aims: into the corner away from you on Professional, closer to your bat on the easier levels.
+      // Where it aims: into the corner away from you at 100%, closer to your bat when it's easier.
       const wide = lerp(clamp(pl.x, -0.5, 0.5) * 0.8, (0.42 + Math.random() * 0.2) * away, L.wide);
       let speed, top, depth, tx, type;
-      if (L.id === 'chill') { type = 'drive'; speed = 6.5 + Math.random() * 1.5; top = 120; depth = 0.85 + Math.random() * 0.2; tx = wide; }
-      else if (h > 0.3 && st < 0.5 && L.smash) { type = 'smash'; speed = 14.5 + Math.random() * 2.5; top = 150; depth = 0.9 + Math.random() * 0.2; tx = wide; }
+      const soft = Math.random() < L.gentle; // Chill's soft shot: always at 0%, less and less up to 50%.
+      if (soft) { type = 'drive'; speed = 6.5 + Math.random() * 1.5; top = 120; depth = 0.85 + Math.random() * 0.2; tx = wide; }
+      else if (h > 0.3 && st < 0.5 && Math.random() < L.smash) { type = 'smash'; speed = 14.5 + Math.random() * 2.5; top = 150; depth = 0.9 + Math.random() * 0.2; tx = wide; }
       else if (tIn < -100 && b.z > -TL - 0.1) {
         if (Math.random() < 0.6) { type = 'push'; speed = 3.8 + Math.random() * 1.2; top = -(180 + Math.random() * 120); depth = Math.random() < 0.5 ? 0.45 : 1.15; tx = wide * 0.9; }
         else { type = 'flick'; speed = 8.5; top = 220; depth = 1.1; tx = wide; }
       } else if (tIn < -100) { type = 'loop'; speed = 8.5 + Math.random() * 1.5; top = 380 + Math.random() * 120; depth = 1.1 + Math.random() * 0.15; tx = wide; }
       else { type = 'drive'; speed = 9.5 + Math.random() * 3; top = 220 + Math.random() * 180; depth = 0.9 + Math.random() * 0.22; tx = Math.random() < 0.2 ? clamp(pl.x, -0.5, 0.5) : wide; }
       if (st > 0.5) speed *= 0.8;
-      speed *= L.id === 'chill' ? 1 : L.pace; top *= L.spin;
+      speed *= soft ? 1 : L.pace; top *= L.spin;
       // A good player knows when a shot is too risky from here: it tries its shot, then slower ones and ones with more or less spin,
       // and plays the first that lands safely (well over the net, inside the lines).
       const sideSpin = gauss() * 60, pos = { x: b.x, y: b.y, z: b.z };
@@ -539,7 +658,7 @@
       const b = this.ball, ai = this.ai, L = this.L, side = Math.random() < 0.5 ? -1 : 1, q = Math.random() * L.serves;
       let s;
       const pos = { x: b.x, y: b.y, z: b.z };
-      if (L.id === 'chill') s = serveAim(pos, 1, side * 0.15, 1.0, 4.2, 60, 0); // A gentle serve down the middle.
+      if (Math.random() < L.gentle) s = serveAim(pos, 1, side * 0.15, 1.0, 4.2, 60, 0); // A gentle serve down the middle.
       else if (q < 0.4) s = serveAim(pos, 1, side * (0.15 + Math.random() * 0.35), 0.45, 2.8, -260, gauss() * 60); // Short backspin.
       else if (q < 0.65) s = serveAim(pos, 1, side * (0.5 + Math.random() * 0.15), TL - 0.15, 8, 260, gauss() * 50); // Long and fast.
       else if (q < 0.85) s = serveAim(pos, 1, side * (0.3 + Math.random() * 0.3), 0.7 + Math.random() * 0.5, 4, 40, side * 260); // Side spin.
@@ -587,7 +706,7 @@
       const win = other(loser), sc = this.score;
       sc[win]++;
       this.phase = 'point'; this.wait = 1.5;
-      if (win === 'p') { this.pts += this.L.mult; setScore(this.pts); this.sound('win'); } else this.sound('lose');
+      if (win === 'p') { this.pts += this.L.mult; setScore(Math.round(this.pts)); this.sound('win'); } else this.sound('lose');
       if (win === 'p' && this.rally.shots >= 12) Arcade.stat('pprally');
       const done = sc[win] >= 11 && sc[win] - sc[loser] >= 2;
       const line = sc.p + ' - ' + sc.c;
@@ -596,13 +715,14 @@
         return;
       }
       this.games[win]++;
-      if (win === 'p') { this.pts += 10 * this.L.mult; setScore(this.pts); if (this.L.id !== 'chill') Arcade.stat('ppgame'); }
+      if (win === 'p') { this.pts += 10 * this.L.mult; setScore(Math.round(this.pts)); if (this.L.d >= 50) Arcade.stat('ppgame'); } // Badges: 50% or harder.
       if (this.games[win] >= 2) {
         const youWon = win === 'p';
-        if (youWon) { this.pts += 40 * this.L.mult; setScore(this.pts); if (this.L.id !== 'chill') Arcade.stat('ppwin'); }
+        if (youWon) { this.pts += 40 * this.L.mult; setScore(Math.round(this.pts)); if (this.L.d >= 50) Arcade.stat('ppwin'); }
         this.phase = 'end'; this.wait = 2.4;
         const gl = this.games.p + '-' + this.games.c;
         this.say(youWon ? 'YOU WIN!' : 'CPU WINS', 'Games ' + gl + '. Last game ' + line, youWon ? '#ffd56b' : '#ff6b9a', 2.4, true);
+        this.pts = Math.round(this.pts);
         this.ending = { score: this.pts, title: youWon ? 'You beat the computer!' : null, msg: youWon ? 'You won the match ' + gl + '! Points: ' + this.pts + '.' : 'The computer won ' + gl + '. Points: ' + this.pts + '.' };
         return;
       }
@@ -742,25 +862,60 @@
       ctx.fillStyle = 'rgba(23,32,27,0.1)'; ctx.fillRect(x0 + 6, y0 + rh, w - 12, 1);
       ctx.textAlign = 'left'; ctx.font = font(6); ctx.fillStyle = this.L.color; ctx.fillText(this.L.name, x0 + 2, y0 + rh * 2 + 11);
     },
-    // The start screen: pick a level. Tap one, or arrows and Space (or 1, 2, 3).
+    // The start screen: set the difficulty on the dial, then Play. Looks just like CometDial's demo on reactbits.dev.
     drawPick() {
-      ctx.fillStyle = 'rgba(243, 241, 234, 0.82)'; ctx.fillRect(0, 0, W, H);
+      const D = this.dial, { x, y, r: R } = DIAL, rad = (d) => (d * Math.PI) / 180;
+      const text = (str, px, tx, ty, alpha = 1, color = DIAL_INK) => {
+        ctx.font = GEIST(px); ctx.globalAlpha = alpha; ctx.fillStyle = color;
+        if ('letterSpacing' in ctx) ctx.letterSpacing = px >= 24 ? -px * 0.04 + 'px' : '0px';
+        ctx.fillText(str, tx, ty); ctx.globalAlpha = 1;
+      };
+      ctx.fillStyle = DIAL_BG; ctx.globalAlpha = 0.96; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1;
+      ctx.strokeStyle = DIAL_EDGE; ctx.lineWidth = 2; ctx.strokeRect(1, 1, W - 2, H - 2);
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.font = font(14); ctx.fillStyle = '#17201b'; ctx.fillText('PICK A LEVEL', W / 2, 186);
-      ctx.font = font(7); ctx.fillStyle = '#4a524d'; ctx.fillText('First to 11, best of 3 games', W / 2, 210);
-      const sel = this.pickHover >= 0 ? this.pickHover : this.pickIx;
-      LEVELS.forEach((l, i) => {
-        const [x, y, w, h] = PICK[i], on = i === sel;
-        ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, 14) : ctx.rect(x, y, w, h);
-        ctx.fillStyle = on ? '#17201b' : '#ffffff'; ctx.fill();
-        if (!on) { ctx.lineWidth = 1; ctx.strokeStyle = '#d8d3c6'; ctx.stroke(); }
-        ctx.beginPath(); ctx.arc(x + 20, y + 21, 5, 0, Math.PI * 2); ctx.fillStyle = l.color; ctx.fill();
-        ctx.textAlign = 'left'; ctx.font = font(10); ctx.fillStyle = on ? '#ffffff' : '#17201b'; ctx.fillText(l.name, x + 34, y + 21);
-        ctx.font = font(6); ctx.fillStyle = on ? 'rgba(255,255,255,0.75)' : '#5c645f'; ctx.fillText(l.info.toUpperCase(), x + 34, y + 40);
-        ctx.textAlign = 'right'; ctx.font = font(7); ctx.fillStyle = on ? 'rgba(255,255,255,0.75)' : '#5c645f'; ctx.fillText('POINTS x' + l.mult, x + w - 14, y + 21);
-      });
-      ctx.textAlign = 'center'; ctx.font = font(7); ctx.fillStyle = '#4a524d';
-      ctx.fillText(touchy ? 'Tap a level to start' : 'Click a level, or arrows and Space', W / 2, PICK[2][1] + 90);
+      text('Difficulty', 26, W / 2, 112);
+      text('First to 11, best of 3 games', 14, W / 2, 144, 0.5);
+      const f = clamp((D.r - DMIN) / DRANGE, 0, 1), ang = DIAL.start + f * DIAL.sweep;
+      ctx.lineCap = 'round'; ctx.lineWidth = DIAL.thick;
+      // The track, then the lit part from 0 up to the bead.
+      ctx.globalAlpha = 0.24; ctx.strokeStyle = DIAL_INK;
+      ctx.beginPath(); ctx.arc(x, y, R, rad(DIAL.start), rad(DIAL.end)); ctx.stroke();
+      ctx.strokeStyle = DIAL_ACCENT;
+      if (f > 0.0005) { ctx.globalAlpha = 0.7; ctx.beginPath(); ctx.arc(x, y, R, rad(DIAL.start), rad(ang)); ctx.stroke(); }
+      // The comet: a fading, thickening trail behind the bead, only while it moves.
+      const s = clamp(Math.abs(D.v) / V_FULL, 0, 1), dir = Math.sign(D.v) || 1, seg = (COMET_REACH * s) / DK;
+      if (seg >= 0.01) for (let j = 0; j < DK; j++) {
+        const a0 = clamp(dir > 0 ? ang - (j + 1) * seg : ang + j * seg, DIAL.start, DIAL.end);
+        const a1 = clamp(dir > 0 ? ang - j * seg : ang + (j + 1) * seg, DIAL.start, DIAL.end);
+        if (a1 - a0 < 0.01) continue;
+        const w = 1 - j / DK;
+        ctx.globalAlpha = w * s; ctx.lineWidth = DIAL.thick + COMET_W * w * s;
+        ctx.beginPath(); ctx.arc(x, y, R, rad(a0), rad(a1)); ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+      // The bead.
+      ctx.beginPath(); ctx.arc(x + Math.cos(rad(ang)) * R, y + Math.sin(rad(ang)) * R, DIAL.thick * 1.8, 0, Math.PI * 2);
+      ctx.fillStyle = DIAL_ACCENT; ctx.fill();
+      // The reading in the middle, like the demo: the number, and a small %.
+      const shown = String(Math.round(clamp(D.r, DMIN, DMAX)));
+      ctx.font = GEIST(40); if ('letterSpacing' in ctx) ctx.letterSpacing = '-1.6px';
+      const fw = ctx.measureText(shown).width, uw = (ctx.font = GEIST(20), ctx.measureText('%').width), gap = 2.4;
+      ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; // Number and % on one baseline, the pair centred in the ring.
+      text(shown, 40, x - (fw + gap + uw) / 2, y + 14);
+      text('%', 20, x - (fw + gap + uw) / 2 + fw + gap, y + 14, 0.5);
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      const L = this.L, m = Math.round(L.mult * 10) / 10;
+      text('Plays as ' + L.d + '%  \u00b7  Points x' + m, 14, W / 2, 428, 0.5);
+      // Play
+      const [px, py, pw, ph] = PLAY_BTN, down = D.playDown;
+      ctx.save(); ctx.translate(px + pw / 2, py + ph / 2); if (down) ctx.scale(0.96, 0.96);
+      ctx.beginPath(); ctx.roundRect ? ctx.roundRect(-pw / 2, -ph / 2, pw, ph, ph / 2) : ctx.rect(-pw / 2, -ph / 2, pw, ph);
+      ctx.fillStyle = DIAL_ACCENT; ctx.globalAlpha = D.hover || down ? 0.86 : 1; ctx.fill(); ctx.globalAlpha = 1;
+      text('Play', 18, 0, 1, 1, DIAL_BG);
+      ctx.restore();
+      text('0% is the easiest, 100% the hardest', 13, W / 2, 556, 0.4);
+      if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+      ctx.lineCap = 'butt';
     },
     drawMsg() {
       const m = this.msg;
@@ -920,7 +1075,7 @@
     setQuality(Math.min(lastQ, phone ? 1 : 2));
   }
 
-  game._t = { stepBall, bounce, trial, aim, serveAim, screenToX, LEVELS, TY, TL, TW, NET_H, R };
+  game._t = { stepBall, bounce, trial, aim, serveAim, screenToX, LEVELS, levelAt, TY, TL, TW, NET_H, R };
   Object.defineProperty(game, '_G', { get: () => G });
   if (typeof location !== 'undefined' && /[?&]pptest\b/.test(location.search)) window.PP = game;
   Arcade.register('pingpong', game);
