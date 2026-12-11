@@ -47,6 +47,7 @@ jurtu.com can be added to a phone's home screen and then opens like an app. The 
 - [About jurtu.com](https://jurtu.com/about.html)
 - [Privacy policy](https://jurtu.com/privacy.html)
 - [What's new](https://jurtu.com/whats-new.html): every update to the site, newest first
+- [Útlendingaleikurinn](https://jurtu.com/utlendingaleikurinn/): a live quiz for up to 8 friends in a room with a 4-letter code. Everyone types an answer to the same open question, and rarer answers score more. No leaderboard.
 - [Higher or Lower quiz archive](https://jurtu.com/quiz/): every quiz with its answers, plus fact sheets
 - [Contact](https://jurtu.com/contact.html)
 - [Terms of use](https://jurtu.com/terms.html)

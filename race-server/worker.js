@@ -28,8 +28,12 @@
      {t:'end', results}                        the race is over (everyone finished, or time ran out)
      {t:'error', msg}                          then the line closes (msg 'taken' means: that code is in use, pick another) */
 import { DurableObject } from 'cloudflare:workers';
+// The live quiz rooms of Útlendingaleikurinn (jurtu.com/utlendingaleikurinn) live in the same Worker: see quiz.js.
+export { QuizRoom } from './quiz.js';
 
 const SITES = ['https://jurtu.com', 'https://www.jurtu.com', 'https://pocketarcade.net'];
+// Only when testing on a computer (`npx wrangler dev --var DEV:1`): pages served from localhost may connect too.
+const allowed = (origin, env) => SITES.includes(origin) || (!!env.DEV && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin || ''));
 const CODE = /^[BCDFGHJKLMNPQRSTVWXZ]{4}$/;
 const MAX = 8; // Players in a room (the grid has 8 places).
 const TRACKS = 3; // Harbour City, Pine Valley, Dune Lights.
@@ -55,16 +59,18 @@ export default {
     const url = new URL(request.url);
     if (url.pathname === '/api/race/ping') {
       const origin = request.headers.get('origin');
-      const headers = SITES.includes(origin) ? { 'access-control-allow-origin': origin, vary: 'Origin' } : { vary: 'Origin' };
+      const headers = allowed(origin, env) ? { 'access-control-allow-origin': origin, vary: 'Origin' } : { vary: 'Origin' };
       return Response.json({ ok: true }, { headers });
     }
-    const m = url.pathname.match(/^\/api\/race\/([A-Za-z]{4})$/);
+    // /api/race/<CODE> is an Apex GP room, /api/race/quiz/<CODE> an Útlendingaleikurinn quiz room.
+    const m = url.pathname.match(/^\/api\/race\/(quiz\/)?([A-Za-z]{4})$/);
     if (!m) return new Response('Not found', { status: 404 });
-    if ((request.headers.get('upgrade') || '').toLowerCase() !== 'websocket') return new Response('This address is for Apex GP rooms.', { status: 426 });
-    if (!SITES.includes(request.headers.get('origin'))) return new Response('Forbidden', { status: 403 });
-    const code = m[1].toUpperCase();
+    if ((request.headers.get('upgrade') || '').toLowerCase() !== 'websocket') return new Response('This address is for game rooms.', { status: 426 });
+    if (!allowed(request.headers.get('origin'), env)) return new Response('Forbidden', { status: 403 });
+    const code = m[2].toUpperCase();
     if (!CODE.test(code)) return new Response('Bad code', { status: 400 });
-    return env.ROOMS.get(env.ROOMS.idFromName(code)).fetch(request);
+    const rooms = m[1] ? env.QUIZ : env.ROOMS;
+    return rooms.get(rooms.idFromName(code)).fetch(request);
   },
 };
 

@@ -37,7 +37,7 @@
       "#cookie-pop button:focus-visible{outline:3px solid var(--cyan,#5ce1e6);outline-offset:2px}";
     document.head.appendChild(css);
 
-    var root = location.pathname.indexOf("/games/") !== -1 ? "../" : "./";
+    var root = /\/(games|quiz|utlendingaleikurinn)\//.test(location.pathname) ? "../" : "./"; // Pages one folder down.
     var pop = document.createElement("div");
     pop.id = "cookie-pop";
     pop.setAttribute("role", "dialog");
