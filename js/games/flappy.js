@@ -3,9 +3,8 @@
    The rules are the same as the old Flappy: tap to fly up, pass the gaps, a hit ends the flight.
    Only the look changed: Santa's sleigh over a snowy night town, chimneys from below and icicles from above. */
 (() => {
-  const { ctx, C, rand, clamp, sfx, setScore, over, tween, pop, cached, font } = Arcade;
+  const { ctx, C, rand, clamp, sfx, setScore, over, tween, pop, cached } = Arcade;
 
-  const CHAMP = ['Tedda er heimsmeistari', 'í Sleigh Ride']; // Icelandic: "Tedda is the world champion in Sleigh Ride".
   const RED = '#e2384d', DARK_RED = '#9e1f33', GOLD = '#f3cf7c', SNOW = '#f4f8ff', BRICK = '#a8473a', BRICK_D = '#7c3027';
   // A bell instead of a flap.
   // Looks-only random numbers, so snow and sparkles never change the pipes of a Daily Challenge.
@@ -148,7 +147,6 @@
       const { W, H } = this;
       ctx.drawImage(this.sky(), 0, 0, W, H);
       this.town();
-      this.drawChamp();
       for (const p of this.pipes) {
         this.icicles(p.x, p.gy);
         const top = p.gy + this.GAP;
@@ -176,21 +174,6 @@
       ctx.fillStyle = SNOW;
       for (const f of this.flakes) { ctx.globalAlpha = 0.75; ctx.fillRect(f.x, f.y, f.r, f.r); }
       ctx.globalAlpha = 1;
-    },
-    // The champion's line, with a small crown above it. The ride starts at once, with no waiting screen, so the line
-    // is written in the sky behind the icicles, the chimneys and the sleigh, where it never hides the ride. Looks only.
-    drawChamp() {
-      const mx = this.W / 2, y = 42;
-      ctx.save();
-      ctx.fillStyle = C.bg; ctx.fillRect(mx - 17, y - 39, 34, 22);
-      ctx.fillStyle = C.amber;
-      // The crown: a base, three points and two steps. The pieces overlap, so no hairline shows between them.
-      ctx.fillRect(mx - 14, y - 28, 28, 8);
-      for (const x of [-14, -2, 10]) ctx.fillRect(mx + x, y - 36, 4, 12);
-      ctx.fillRect(mx - 12, y - 32, 6, 8); ctx.fillRect(mx + 6, y - 32, 6, 8);
-      ctx.font = font(12); ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = C.bg;
-      CHAMP.forEach((line, i) => { ctx.strokeText(line, mx, y + i * 20); ctx.fillText(line, mx, y + i * 20); });
-      ctx.restore();
     },
   };
 
