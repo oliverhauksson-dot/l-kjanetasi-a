@@ -1,0 +1,1 @@
+{% for g in site.data.games %}{% unless forloop.first %}{% if forloop.last %} and {% endif %}{% unless forloop.last %}, {% endunless %}{% endunless %}{{ g.name }}{% endfor %}
