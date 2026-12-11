@@ -64,9 +64,26 @@ because the code is public on GitHub. It is a secret kept in Cloudflare.
    (The password box on jurtu.com/admin/ has a "Make me a strong password" button once the Worker is updated.)
 4. Press **Deploy**. Then open jurtu.com/admin/ and type the same password.
 
+**The home lock (one time, optional but safer):** the page can be told to open only from your home internet. Then the
+password alone is not enough: someone who learns it still can't get in from anywhere else.
+
+1. At home, on your home wifi, open jurtu.com/admin/ with your password. A yellow note shows your address, like `85.220.1.2`.
+2. In Cloudflare, in the same place as the password, press **Add**. Type: **Secret**. Variable name: `ADMIN_IP`.
+   Value: that address. Press **Deploy**.
+
+- The page then does not open on phone data, at school or at a friend's house. That is the point of it.
+- A home's address can change (after a router restart, or when the internet company changes it). Then the password box
+  says "This page only opens from your home internet" and shows the address you are on now: put that one in `ADMIN_IP`.
+- Several addresses are fine, with commas between: `85.220.1.2, 2a01:4f8:1:2::/64`. If the page shows a different
+  address on another day while you are at home, add that one too (many homes have an old-style and a new-style address).
+- To turn the lock off, delete `ADMIN_IP`.
+- Guesses from outside the home are refused before the password is looked at and are not counted, so nobody outside
+  can use up the 3 tries and shut you out.
+- The address is not in any file here, for the same reason as the password: it is yours, and the code is public.
+
 Good to know:
 
-- Never put `ADMIN_KEY` in `wrangler.toml` or anywhere else in the repository. A secret set in Cloudflare stays there
+- Never put `ADMIN_KEY` or `ADMIN_IP` in `wrangler.toml` or anywhere else in the repository. A secret set in Cloudflare stays there
   when the Worker updates, as long as no file here uses the same name.
 - To change the password, do the steps again with a new value. Pages that are open lock themselves.
 - Without the secret, or with one shorter than 12 letters, the admin part refuses everyone.
