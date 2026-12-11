@@ -402,10 +402,10 @@
         const n = this.dialN, big = e.shiftKey ? 10 : 1;
         if (e.code === 'ArrowDown' || e.code === 'ArrowLeft') this.dialTurn(n - big);
         else if (e.code === 'ArrowUp' || e.code === 'ArrowRight') this.dialTurn(n + big);
-        else if (e.code === 'PageDown') this.dialTurn(n - 10);
-        else if (e.code === 'PageUp') this.dialTurn(n + 10);
-        else if (e.code === 'Home') this.dialTurn(DMIN);
-        else if (e.code === 'End') this.dialTurn(DMAX);
+        else if (/^(PageDown|PageUp|Home|End)$/.test(e.code)) { // These would scroll the page too.
+          if (e.preventDefault) e.preventDefault();
+          this.dialTurn(e.code === 'Home' ? DMIN : e.code === 'End' ? DMAX : n + (e.code === 'PageUp' ? 10 : -10));
+        }
         else if ((e.code === 'Space' || e.code === 'Enter') && !e.repeat) this.pick();
         return;
       }
@@ -875,7 +875,7 @@
       text('First to 11, best of 3 games', 14, W / 2, 144, 0.5);
       const f = clamp((D.r - DMIN) / DRANGE, 0, 1), ang = DIAL.start + f * DIAL.sweep;
       ctx.lineCap = 'round'; ctx.lineWidth = DIAL.thick;
-      // The track, then the lit part from Chill up to the bead.
+      // The track, then the lit part from 0 up to the bead.
       ctx.globalAlpha = 0.24; ctx.strokeStyle = DIAL_INK;
       ctx.beginPath(); ctx.arc(x, y, R, rad(DIAL.start), rad(DIAL.end)); ctx.stroke();
       ctx.strokeStyle = DIAL_ACCENT;
