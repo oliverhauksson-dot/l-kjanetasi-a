@@ -51,7 +51,9 @@
   if (!saved || !(Date.now() - saved.at < FRESH)) {
     fetch(API + '/api/plays').then((r) => (r.ok ? r.json() : null)).then((d) => {
       if (!d || !d.plays) return;
-      keep(KEY, { at: Date.now(), plays: d.plays });
+      // The same answer says which games are liked most (see js/likes.js, which listens for 'arcade-plays').
+      keep(KEY, { at: Date.now(), plays: d.plays, liked: d.liked, likes: d.likes });
+      document.dispatchEvent(new CustomEvent('arcade-plays', { detail: d }));
       const home = document.getElementById('home'), box = document.getElementById('gsearch');
       if (!saved && home && !home.hidden && !(box && box.value.trim())) sort(d.plays);
     }).catch(() => {});

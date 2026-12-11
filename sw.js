@@ -18,6 +18,8 @@ const CORE = ['./', 'css/arcade.css', 'css/xmas.css', 'js/arcade.js', 'js/vendor
 CORE.push('js/line-spiral.js', 'js/neon-logo.js', 'js/glow.js', 'fonts/archivo-latin.woff2');
 // The site's letters (fonts/fonts.css).
 CORE.push('fonts/archivo-wide-700.woff2');
+// The random game button, the thumbs up and the moving previews on the front page (the preview clips themselves are not saved).
+CORE.push('js/random.js', 'js/likes.js', 'js/previews.js');
 const HOME = new URL('./', self.location).href;
 
 self.addEventListener('install', (e) => {
@@ -36,6 +38,9 @@ self.addEventListener('fetch', (e) => {
   const req = e.request, url = new URL(req.url);
   // Only the site's own files. Ads, stats and the leaderboard (/api/) always go straight to the internet.
   if (req.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
+  // The moving previews of the game cards (previews/*.mp4) are left to the browser too: video is asked for in pieces,
+  // and megabytes of clips have no place in the offline copy. Offline, a card simply has no preview.
+  if (url.pathname.includes('/previews/')) return;
   const key = url.origin + url.pathname; // Saved without ?v=..., so one copy per file.
   // A page (navigate) is asked again by its address, because a page request can't be copied with new settings.
   // redirect: 'manual' lets the browser follow redirects (like /games to /games/) the normal way.

@@ -12,6 +12,9 @@
    Which games are played most (the front page puts those first):
    GET  /api/plays                        -> { days: 30, plays: { ski: 120, snake: 80, ... } }   (the last 30 days)
    POST /api/plays { game }               -> { ok: true }   (counts one play; one per visitor per game per day)
+   Thumbs up (see "Likes" further down). The answer to GET /api/plays also carries them, so the front page asks once:
+   liked: the games with at least one like, most liked first; likes: { game: number }, only for games with 100 or more.
+   POST /api/likes { game, dev, on }      -> { ok: true, on }   (dev: the device's own random id; on: false takes the like back)
    A player's scores and badges on every device (see "Profiles" further down):
    POST /api/profile { name, pin[, data] } -> { ok: true, name, data, best, lower }   (needs the name's PIN) */
 
@@ -153,12 +156,21 @@ async function makePlayTables(db) {
 }
 async function getPlays(db) {
   await makePlayTables(db);
+  await makeLikeTables(db);
   const since = dayOf(Date.now() - (PLAY_DAYS - 1) * 864e5);
-  const { results } = await db.prepare('SELECT game, SUM(n) AS n FROM plays WHERE day >= ? GROUP BY game').bind(since).all();
+  // One trip to the database for both lists.
+  const [played, thumbs] = await db.batch([
+    db.prepare('SELECT game, SUM(n) AS n FROM plays WHERE day >= ? GROUP BY game').bind(since),
+    db.prepare('SELECT game, n FROM liked WHERE n > 0'),
+  ]);
   const plays = {};
-  for (const r of results) if (GAMES[r.game]) plays[r.game] = r.n;
+  for (const r of played.results) if (GAMES[r.game]) plays[r.game] = r.n;
+  // Most liked first. With the same number of likes, the game that is played more goes first.
+  const rows = thumbs.results.filter((r) => GAMES[r.game]).sort((a, b) => b.n - a.n || (plays[b.game] || 0) - (plays[a.game] || 0) || (a.game < b.game ? -1 : 1));
+  const likes = {};
+  for (const r of rows) if (r.n >= SHOW_LIKES) likes[r.game] = r.n; // A smaller number never leaves the server.
   // Browsers and Cloudflare may keep this answer for 10 minutes, so a busy front page doesn't ask the database every time.
-  return new Response(JSON.stringify({ days: PLAY_DAYS, plays }), {
+  return new Response(JSON.stringify({ days: PLAY_DAYS, plays, liked: rows.map((r) => r.game), likes }), {
     headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=600' },
   });
 }
@@ -175,6 +187,63 @@ async function addPlay(db, game, who) {
     ]);
   }
   return json({ ok: true });
+}
+
+/* ---------- Likes ----------
+   A thumbs up for a game. The front page shows a "Most liked" row, and the number of likes only once a game has 100.
+   - One like per device for each game. The device makes up a random id once and sends it with the like. Only a scrambled
+     copy of it is kept, mixed with the game's id, so the table can't tell which games one device liked.
+   - Table likes has one row per like. Table liked keeps the number for each game, so reading it costs a handful of rows
+     however many likes there are (the free plan counts every row read).
+   - Against cheating: likes only come from the site itself (checked for every POST). One internet address can add at
+     most LIKES_A_DAY new likes to one game in a day, and send at most LIKE_ACTS likes and take-backs in a day (table
+     likehits counts them), so nobody can use up the database's free writes by tapping the thumb forever. A whole school
+     shares one address, so the numbers are not tiny; a like that is refused is sent again by the website another day.
+   The three tables are made here the first time they are needed, like the plays tables. */
+const SHOW_LIKES = 100; // The number of likes is a secret until a game has this many.
+const LIKES_A_DAY = 40; // New likes for one game from one internet address in one day.
+const LIKE_ACTS = 200; // Likes and take-backs from one internet address in one day, over all games.
+const DEV = /^[A-Za-z0-9-]{16,64}$/;
+let likeTables = false;
+async function makeLikeTables(db) {
+  if (likeTables) return;
+  await db.batch([
+    db.prepare('CREATE TABLE IF NOT EXISTS likes (game TEXT NOT NULL, dev TEXT NOT NULL, who TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (game, dev))'),
+    db.prepare('CREATE INDEX IF NOT EXISTS likes_by_who ON likes (who, game)'),
+    db.prepare('CREATE TABLE IF NOT EXISTS liked (game TEXT PRIMARY KEY, n INTEGER NOT NULL)'),
+    db.prepare('CREATE TABLE IF NOT EXISTS likehits (who TEXT PRIMARY KEY, day TEXT NOT NULL, n INTEGER NOT NULL)'),
+    db.prepare('CREATE INDEX IF NOT EXISTS likehits_by_day ON likehits (day)'),
+  ]);
+  likeTables = true;
+}
+async function setLike(db, body, who) {
+  const game = body.game, on = body.on !== false;
+  if (!GAMES[game] || !DEV.test(String(body.dev ?? ''))) return json({ error: 'Bad request' }, 400);
+  await makeLikeTables(db);
+  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('like|' + game + '|' + body.dev));
+  const dev = [...new Uint8Array(bytes)].slice(0, 16).map((b) => b.toString(16).padStart(2, '0')).join('');
+  // who is a scrambled copy of the internet address that changes every day, so both numbers are today's.
+  const [acts, same] = await db.batch([
+    db.prepare('SELECT n FROM likehits WHERE who = ?').bind(who),
+    db.prepare('SELECT COUNT(*) AS n FROM likes WHERE who = ? AND game = ?').bind(who, game),
+  ]);
+  if ((acts.results[0] ? acts.results[0].n : 0) >= LIKE_ACTS || (on && same.results[0].n >= LIKES_A_DAY)) {
+    return json({ error: 'Too many likes from here today. Yours is kept on your device and sent again later.' }, 429);
+  }
+  const now = Date.now(), day = dayOf(now);
+  const done = on
+    ? await db.prepare('INSERT INTO likes (game, dev, who, at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING').bind(game, dev, who, now).run()
+    : await db.prepare('DELETE FROM likes WHERE game = ? AND dev = ?').bind(game, dev).run();
+  // Only a like that really changed something moves the game's number (and counts against today's LIKE_ACTS).
+  if (done.meta.changes) {
+    await db.batch([
+      on ? db.prepare('INSERT INTO liked (game, n) VALUES (?, 1) ON CONFLICT (game) DO UPDATE SET n = n + 1').bind(game)
+        : db.prepare('UPDATE liked SET n = MAX(0, n - 1) WHERE game = ?').bind(game),
+      db.prepare('INSERT INTO likehits (who, day, n) VALUES (?, ?, 1) ON CONFLICT (who) DO UPDATE SET n = n + 1').bind(who, day),
+      db.prepare('DELETE FROM likehits WHERE day < ?').bind(day),
+    ]);
+  }
+  return json({ ok: true, on });
 }
 
 /* ---------- Profiles ----------
@@ -235,10 +304,11 @@ async function handle(request, env) {
   const isName = url.pathname === '/api/name';
   const isPlays = url.pathname === '/api/plays';
   const isProfile = url.pathname === '/api/profile';
-  if (url.pathname !== '/api/scores' && !isName && !isPlays && !isProfile) return json({ error: 'Not found' }, 404);
+  const isLikes = url.pathname === '/api/likes';
+  if (url.pathname !== '/api/scores' && !isName && !isPlays && !isProfile && !isLikes) return json({ error: 'Not found' }, 404);
   if (isPlays && request.method === 'GET') return getPlays(env.DB);
 
-  if (request.method === 'GET' && !isName && !isProfile) {
+  if (request.method === 'GET' && !isName && !isProfile && !isLikes) {
     const game = url.searchParams.get('game');
     if (!GAMES[game]) return json({ error: 'Unknown game' }, 400);
     return json(Object.assign({ all: true }, await board(env.DB, game, cleanName(url.searchParams.get('name')))));
@@ -254,6 +324,7 @@ async function handle(request, env) {
   const now = Date.now();
   const who = await visitor(request);
   if (isPlays) return addPlay(env.DB, body.game, who);
+  if (isLikes) return setLike(env.DB, body, who);
   if (isProfile) return profile(env.DB, body, who);
   if (isName) {
     const name = cleanName(body.name);

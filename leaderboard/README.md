@@ -8,7 +8,8 @@ It is two pieces, both free:
   and in Cloudflare it is called `spring-morning-a0d9`.
 
 What it keeps: every game's all-time top 10, the names and their PINs (only a scrambled copy of each PIN), how often
-each game is played (the front page puts the most played first), and each player's scores and badges for their other devices.
+each game is played (the front page puts the most played first), each player's scores and badges for their other devices,
+and the thumbs up each game got (the "Most liked" row on the front page).
 
 The site itself lives on **jurtu.com** (its DNS is at Wix), while the Worker stays on `pocketarcade.net/api/*` (that DNS is on Cloudflare).
 On jurtu.com the games call `https://pocketarcade.net/api/...` directly; the Worker's CORS headers allow that. So:
@@ -86,6 +87,21 @@ To block a word in names, add it to `LONG` (blocked anywhere in a name) or `SHOR
 
 Nobody can use someone else's name without its PIN, and one visitor gets only 10 wrong PINs an hour (one name gets 50 from everyone), so guessing a PIN takes days.
 There are no real accounts, so a determined cheater can still send a fake score. The Worker refuses scores higher than a very good player can reach (each game has a maximum at the top of `worker.js`; raise one if real players hit it), names with rude words, scores sent from other websites, and more than 20 scores from one visitor in 10 minutes. That stops almost everyone.
+
+## Likes (thumbs up)
+
+Every game card has a thumbs up. One device can like a game once and take the like back. The front page shows the four
+most liked games in a "Most liked" row, once four games have at least one like. **The number of likes is only shown
+once a game has 100**: below that the Worker does not send the number at all (`SHOW_LIKES` in `worker.js`), so nobody
+can read it out of the page either.
+
+Likes are not tied to a name, so they can be faked a little. To keep it honest enough: likes only count from the site
+itself, one internet address can add at most 40 likes to one game a day (a whole school shares one address, so the
+limit is not 1), and at most 200 likes and take-backs a day in total. A like that is refused stays on the player's
+device and is sent again later.
+
+To look at the numbers: `SELECT * FROM liked ORDER BY n DESC;` in the D1 console.
+To wipe one game's likes: `DELETE FROM likes WHERE game = 'snake'; DELETE FROM liked WHERE game = 'snake';`
 
 ## A new game
 

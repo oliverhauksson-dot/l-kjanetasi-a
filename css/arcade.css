@@ -581,3 +581,102 @@ html #cookie-pop h2 { color: var(--ink); }
 html:root .marquee h1.lit { background: none; filter: none; }
 .marquee h1.lit .neon-box { opacity: 1; }
 .marquee h1.lit .tagline { filter: drop-shadow(0 3px 0 rgba(20, 62, 170, .95)) drop-shadow(0 0 22px rgba(56, 217, 238, .32)); }
+
+/* ---------- Random game, thumbs up, Most liked and moving previews ----------
+   Four extras added on top of the page as it was. Nothing that was already there is moved or resized:
+   the new button lies in the free end of the search box, the thumb and the preview lie on top of a card, and the
+   "Most liked" row is a new row of its own between the Daily Challenge and the games. */
+
+/* Random game (js/random.js): a button in the right end of the search box. The box keeps its size; only the text
+   typed in it stops before the button. */
+.gsearch .rnd {
+  position: absolute; right: 6px; top: 6px; bottom: 6px; font: 10px/1 var(--display); color: var(--ink); white-space: nowrap;
+  background: rgba(127, 178, 255, .14); border: 1px solid rgba(127, 178, 255, .7); border-radius: 8px; padding: 0 12px;
+  cursor: pointer; transition: background .2s, border-color .2s;
+}
+.gsearch .rnd:hover { background: rgba(127, 178, 255, .26); border-color: var(--cyan); }
+.gsearch .rnd:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
+#gsearch { padding-right: 152px; }
+/* A narrow phone: just RANDOM, so "Search games..." still fits beside it. */
+@media (max-width: 420px) { .gsearch .rnd span { display: none; } #gsearch { padding-right: 108px; } }
+
+/* The thumbs up in the top right corner of a game card (js/likes.js). The round button is 32px; the box around it
+   is 44px so a finger hits it easily. The game's name never reaches this corner (its padding-right keeps it clear). */
+.card .like {
+  position: absolute; top: 4px; right: 4px; z-index: 3; min-width: 44px; height: 44px; padding: 6px;
+  display: flex; align-items: center; justify-content: flex-end; cursor: pointer; border-radius: 22px;
+  -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none;
+}
+.like svg, .likebtn svg, .liked h2 svg, .liked em svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.card .like svg {
+  width: 32px; height: 32px; padding: 7px; border-radius: 50%; color: var(--ice);
+  background: rgba(5, 6, 14, .55); box-shadow: 0 0 0 1px var(--edge);
+  transition: background .2s, box-shadow .2s, color .2s, transform .15s;
+}
+.card .like:hover svg { color: #fff; box-shadow: 0 0 0 1px var(--ink); }
+.card .like:active svg { transform: scale(.9); }
+.card .like.on svg { color: var(--on); fill: var(--on); stroke: var(--on); background: var(--ink); box-shadow: 0 0 0 1px var(--ink), 0 0 16px rgba(127, 178, 255, .65); }
+.card .like:focus-visible { outline: 3px solid var(--amber); outline-offset: -4px; }
+/* The number of likes, left of the thumb: only once a game has 100. */
+.card .like b {
+  order: -1; margin-right: 6px; padding: 5px 8px; border-radius: 10px; font: 600 12px/1 var(--body); color: var(--ink);
+  background: rgba(5, 6, 14, .6); box-shadow: 0 0 0 1px var(--edge); font-variant-numeric: tabular-nums;
+}
+.card .like.tight b { display: none; } /* A long game name on a narrow phone: no room for the number. */
+.like.pop svg { animation: likepop .45s cubic-bezier(.2, .9, .3, 1.4); }
+@keyframes likepop { 0% { transform: scale(.7); } 55% { transform: scale(1.28) rotate(-10deg); } 100% { transform: none; } }
+html.xmas .card::after { right: 50px; top: 18px; } /* The Christmas snowflake moves over to make room for the thumb. */
+
+/* "Like this game" under the game at game over, above Play next. */
+.likebtn {
+  order: -1; justify-self: center; display: inline-flex; align-items: center; gap: 9px;
+  font: 10px/1 var(--display); color: var(--ink); background: rgba(11, 16, 38, .75);
+  border: 1px solid var(--edge); border-radius: 8px; padding: 9px 14px; cursor: pointer;
+  transition: border-color .2s, background .2s, color .2s;
+}
+.likebtn svg { width: 16px; height: 16px; stroke-width: 2; }
+.likebtn:hover { border-color: var(--cyan); }
+.likebtn.on { color: var(--on); background: var(--ink); border-color: var(--ink); }
+.likebtn.on svg { fill: currentColor; }
+.likebtn b { font: 600 12px/1 var(--body); font-variant-numeric: tabular-nums; }
+.likebtn:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
+
+/* The "Most liked" row on the front page: four small tiles, two by two on a phone. */
+.liked { display: grid; gap: 12px; }
+.searching .liked { display: none; }
+.liked h2 {
+  display: flex; align-items: center; gap: 8px; margin: 0; font: 11px/1 var(--display); letter-spacing: 1px; color: var(--ice);
+  text-shadow: 0 0 4px var(--bg), 0 0 10px var(--bg), 0 0 22px rgba(5, 6, 14, .85);
+}
+.liked h2 svg { width: 15px; height: 15px; stroke-width: 2; }
+.liked > div { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.liked .mini {
+  grid-template-columns: 44px minmax(0, 1fr); justify-items: start; align-items: center; gap: 12px;
+  padding: 10px 12px; text-align: left; font: 10px/1.4 var(--display);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .07);
+  transition: border-color .2s, transform .2s cubic-bezier(.2, .7, .3, 1);
+}
+.liked .mini:hover { transform: translateY(-2px); }
+.liked .mini svg { width: 44px; height: 44px; border-radius: 8px; box-shadow: 0 0 0 1px var(--edge); }
+.liked .mini span { display: grid; gap: 5px; min-width: 0; }
+.liked .mini i { font-style: normal; overflow-wrap: anywhere; }
+.liked .mini em { display: inline-flex; align-items: center; gap: 5px; font: 600 12px/1 var(--body); color: var(--muted); font-style: normal; font-variant-numeric: tabular-nums; }
+.liked .mini em svg { width: 13px; height: 13px; background: none; border-radius: 0; box-shadow: none; stroke-width: 2; }
+@media (max-width: 700px) { .liked > div { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (prefers-reduced-motion: reduce) { .liked .mini { transition: none; } .liked .mini:hover { transform: none; } }
+
+/* The moving preview (js/previews.js): a short clip that covers the card while the mouse rests on it or a finger
+   holds it. It is laid on top of the card, so the card underneath keeps its size and everything in it stays put. */
+.card { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; } /* Holding a finger on a card doesn't select its words. */
+.card .pv {
+  position: absolute; inset: 0; z-index: 2; overflow: hidden; border-radius: 13px; background: var(--bg);
+  opacity: 0; transition: opacity .25s; pointer-events: none;
+}
+.card.previewing .pv { opacity: 1; }
+.card .pv video { display: block; width: 100%; height: 100%; object-fit: cover; }
+.card .pv::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(5, 6, 14, .35), transparent 30%, transparent 52%, rgba(5, 6, 14, .9)); }
+.card .pvcap { position: absolute; z-index: 1; left: 18px; right: 18px; bottom: 14px; display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; }
+.card .pvcap b { font: 14px/1.3 var(--display); color: var(--ink); text-shadow: 0 1px 8px rgba(5, 6, 14, .9); }
+.card .pvcap i { flex: none; font: 9px/1 var(--display); font-style: normal; color: var(--on); background: var(--ink); border-radius: 6px; padding: 7px 9px; }
+html.xmas .card::before { z-index: 4; } /* The Christmas snow stays on top of the clip. */
+

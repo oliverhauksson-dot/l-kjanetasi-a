@@ -142,6 +142,9 @@
 <script src="js/countdowns.js?v={{ site.time | date: '%s' }}" defer></script>
 <script src="js/popular.js?v={{ site.time | date: '%s' }}" defer></script>
 <script src="js/search.js?v={{ site.time | date: '%s' }}" defer></script>
+<script src="js/random.js?v={{ site.time | date: '%s' }}" defer></script>
+<script src="js/previews.js?v={{ site.time | date: '%s' }}" defer></script>
+<script src="js/likes.js?v={{ site.time | date: '%s' }}" defer></script>
 <script src="js/line-spiral.js?v={{ site.time | date: '%s' }}" defer></script>
 <script src="js/neon-logo.js?v={{ site.time | date: '%s' }}" defer></script>
 <script src="js/glow.js?v={{ site.time | date: '%s' }}" defer></script>
@@ -167,6 +170,7 @@
     <div class="gsearch" role="search">
       <label for="gsearch" class="sr">Search games</label>
       <input type="search" id="gsearch" placeholder="Search games…" autocomplete="off" spellcheck="false" enterkeyhint="go">
+      <button class="rnd" id="random" type="button" title="Open a random game">🎲 RANDOM<span> GAME</span></button>
     </div>
     <p class="gnone" id="gnone" hidden>No games match "<b></b>".</p>
 
@@ -183,7 +187,14 @@
       <div class="who" id="who"></div>
     </section>
 
-    <section class="menu" id="menu">
+    <!-- The most liked games (js/likes.js fills it in). It stays hidden until four games have a like. -->
+    <section class="liked" id="liked" aria-labelledby="likedh" hidden>
+      <h2 id="likedh"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.2 10.4v9.4H4.4a1.3 1.3 0 0 1-1.3-1.3v-6.8a1.3 1.3 0 0 1 1.3-1.3h2.8Zm0 0 3.5-6.6c.2-.4.6-.6 1-.6 1.3 0 2.4 1.1 2.4 2.4v3.3h4.6c1.4 0 2.4 1.3 2.1 2.6l-1.4 6.4a2.3 2.3 0 0 1-2.2 1.9h-10"/></svg> MOST LIKED</h2>
+      <div></div>
+    </section>
+
+    <!-- data-previews: the games that have a moving preview (previews/<id>.mp4), from _data/games.json. See js/previews.js. -->
+    <section class="menu" id="menu" data-previews="{% for g in site.data.games %}{% if g.preview %}{{ g.id }} {% endif %}{% endfor %}">
 {% include cards.html %}
     </section>
 
