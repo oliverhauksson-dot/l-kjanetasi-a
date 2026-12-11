@@ -41,7 +41,8 @@ To try your changes first, run `python3 serve.py` and open Higher or Lower. On y
 Plain HTML, CSS and JavaScript. There is no build step: GitHub Pages serves these files as they are.
 
 - `index.html`: the home page with the game cards and the game screen.
-- `css/arcade.css`: styles for the home page and game screen. The colours (midnight blue, sapphire, ocean cyan, a little gold) are set at the top of this file.
+- `css/arcade.css`: styles for the home page and game screen. The colours (near-black, white and the spiral's blues) are set at the top of this file. Titles, buttons and labels use the Archivo Wide font, small text uses IBM Plex Mono. The block "Same spots as with the pixel letters" keeps every button, tab and box exactly where it was when the site used pixel letters: change it only together with a measurement against the old layout.
+- `js/line-spiral.js`, `js/neon-logo.js`, `js/glow.js`: the moving spiral behind the front page and the glowing "jurtu.com" title. The first two draw them (WebGL 2, ported from React Bits, licence note at the top of each file), `js/glow.js` starts them and holds the settings (colours, speed, phone limits). The spiral never takes clicks, stops while a game or the sign-in box is open, is a still picture with "reduce motion", and is left out with Data Saver or without WebGL 2. Without WebGL 2 the title is plain text.
 - `js/arcade.js`: the shared part (menu, game screen, controls, sound, saved scores).
 - `js/progress.js`: daily streaks, badges, the My profile page, and "Challenge a friend" links. All saved in the player's own browser. To add a badge, add a line to `BADGES` in that file.
 - `higher-or-lower-questions.txt`: the cards for Higher or Lower (see above).
@@ -49,7 +50,7 @@ Plain HTML, CSS and JavaScript. There is no build step: GitHub Pages serves thes
 - `js/vendor/three.module.min.js`: three.js, the 3D engine Police Chase, Endless Ski, Minigolf and Pool use (MIT license, see `three-LICENSE.txt`). Only downloaded when one of those games is opened.
 - `js/countdowns.js`: the countdown badges under the title on the front page (none right now; there is an example in the file). Each one goes away by itself a few days after its date. If a date moves, change it at the top of that file.
 - `js/season.js`, `css/xmas.css`: the Christmas decorations (northern lights, snow, fairy lights, Santa's sleigh, tree, a live countdown to Christmas Eve, snowy hills). They turn on by themselves from 14 November to 6 January. Add `?xmas` to the address to see them on any other day.
-- `fonts/`: the two fonts, served from this site.
+- `fonts/`: the fonts, served from this site. Archivo Wide (titles, buttons, labels; sized in `fonts/fonts.css` to take the same room as the pixel letters did), Archivo (only the glowing title), IBM Plex Mono (small text) and Press Start 2P (the pixel letters inside the games).
 - `sw.js`, `manifest.webmanifest`, `icons/`: what makes "Add to home screen" and offline play work.
 - `version.json`: changes every time the site is published. A page that was left open checks it when someone comes back, and reloads to the new version (only on the front page).
 - `utlendingaleikurinn/`: Útlendingaleikurinn, the quiz for up to 8 friends at jurtu.com/utlendingaleikurinn, linked from the box at the bottom of the front page. It is not one of the game cards and has no leaderboard. `game.js` is the game, `questions.js` the 80 questions and their answer lists (how to add one is at the top of that file), `style.css` its look. Its live rooms run on the race server: see `race-server/README.md`.
