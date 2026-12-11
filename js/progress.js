@@ -82,6 +82,8 @@
     ['ridergold', '🥇', 'Gold rider', 'Win a gold medal on every level of Flip Rider.', () => !!P.flags.ridergold],
     ['riderbike', '🔧', 'New wheels', 'Buy a new bike in the Flip Rider garage.', () => !!P.flags.riderbike],
     ['ridersecret', '💎', 'Secret route', 'Find a secret gem in Flip Rider.', () => !!P.flags.ridersecret],
+    ['lightspro', '🚦', 'Pro driver', 'Average under 230 ms in a Start Lights race.', () => !!P.flags.lightspro],
+    ['lightsfast', '⚡', 'Lightning start', 'Average under 180 ms in a Start Lights race.', () => !!P.flags.lightsfast],
     ['gppodium', '🏁', 'Podium', 'Finish in the top 3 of an Apex GP race.', () => !!P.flags.gppodium],
     ['gpwin', '🏆', 'Race winner', 'Win an Apex GP race.', () => !!P.flags.gpwin],
     ['gpnostop', '🛞', 'One stop hero', 'Win an Apex GP race with just one pit stop.', () => !!P.flags.gpnostop],

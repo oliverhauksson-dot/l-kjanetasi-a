@@ -2,7 +2,7 @@
    Each game lives in js/games/<id>.js and is only downloaded the first time it is opened.
    A game file calls Arcade.register(id, game) with an object that has reset() and either
    update(dt) + draw() for canvas games, or dom: true for games built from HTML (Memory).
-   Optional input hooks: key(e, down), press(down), point({x, y}), swipe(dx, dy), tap(), stop().
+   Optional input hooks: key(e, down), press(down, e), point({x, y}), swipe(dx, dy), tap(), stop().
    Optional flags: lowerWins (fewer is better), quietScore (no sound when the score goes up), typing (P doesn't pause),
    noBoard (no leaderboard: Word Ladder, Territory.io; a card with data-noboard gets no tab on the Leaderboard page),
    shareText(s) (the "Challenge a friend" message, or null for the usual one),
@@ -10,7 +10,8 @@
    boardId (a game with several leaderboards, like Apex GP with one per track: the board the next score goes on),
    bestLabel (the word in front of the best score, instead of Best / Fewest).
    A score of null at game over is not saved anywhere (Apex GP: a race with no clean lap).
-   A card's data-fmt="time" (lap times in hundredths: 1:12.34) or "place" (P1) changes how its scores are shown;
+   noScore ([title, text] shown instead of the top 10 when a game ends with no score to save).
+   A card's data-fmt="time" (lap times in hundredths: 1:12.34), "place" (P1) or "ms" (203 ms) changes how its scores are shown;
    data-boards="gpharbour:Harbour City,..." lists a game's extra boards for the leaderboard page, and data-boardfmt their format. */
 (() => {
   const $ = (s) => document.querySelector(s);
@@ -257,6 +258,7 @@
   const FMT = {
     time: (v) => { const cs = Math.max(0, Math.round(v)), m = Math.floor(cs / 6000); return m + ':' + String(Math.floor(cs / 100) % 60).padStart(2, '0') + '.' + String(cs % 100).padStart(2, '0'); },
     place: (v) => 'P' + v,
+    ms: (v) => v + ' ms',
   };
   function fmtKind(gid) {
     const card = catalog.querySelector('.menu [data-game="' + gid + '"]');
@@ -855,7 +857,7 @@
     if (better && prev !== null) newBest();
     else if (!title) shake(7, 380);
     if (game.noBoard) board.hide();
-    else if (none) { board.hide(); paintOffline(board.el, 'No lap time to save'); board.el.querySelector('p').textContent = 'Drive a lap inside the track limits to get on the board.'; }
+    else if (none) { const why = game.noScore || ['No lap time to save', 'Drive a lap inside the track limits to get on the board.']; board.hide(); paintOffline(board.el, why[0]); board.el.querySelector('p').textContent = why[1]; }
     else board.show(bid, game, score);
     showNext();
     emit('over', { id, board: bid, score, prev, better: better && (score > 0 || !!game.lowerWins), lowerWins: !!game.lowerWins, daily, title: game.title, none });
@@ -1128,7 +1130,7 @@
     // Keep getting this finger's events even if it slides off the game screen, so a held jump or drag always ends.
     try { cv.setPointerCapture(e.pointerId); } catch (err) {}
     fingerDown = true;
-    if (game.press) game.press(true);
+    if (game.press) game.press(true, e); // e: for a game that times the tap itself (Start Lights).
     if (game.point) game.point(toGame(e));
     if (game.swipe || game.tap) swipeStart = { x: e.clientX, y: e.clientY, moved: false };
   });
