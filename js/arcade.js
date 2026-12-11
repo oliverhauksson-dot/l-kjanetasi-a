@@ -242,6 +242,7 @@
 
   /* ---------- Hooks ---------- */
   // js/progress.js (streaks, badges, challenges) listens here: 'open', 'over', 'saved', 'shared', 'stat', 'home'.
+  // js/crown.js (the world champion's crown) listens to 'board': a fresh answer from a game's leaderboard.
   const hooks = {};
   const on = (type, fn) => { (hooks[type] = hooks[type] || []).push(fn); };
   const emit = (type, detail) => { (hooks[type] || []).forEach((fn) => { try { fn(detail); } catch (e) { console.error(e); } }); };
@@ -432,6 +433,9 @@
   // A game's board is its all-time top 10 (each name's best score ever).
   // name: whose place to show (the name saved on this device if not given).
   const boardUrl = (gid, name) => '/api/scores?game=' + gid + '&all=1&name=' + encodeURIComponent(name || (player.get() || {}).name || '');
+  // Every fresh answer from a board is passed on to whoever listens with Arcade.on('board'): js/crown.js keeps track of
+  // a game's champion with it. saved: it is the answer to a score that was just saved.
+  const told = (gid, data, saved) => emit('board', { id: gid, scores: data.scores, me: data.me || null, lost: data.lost || null, saved: !!saved });
 
   // The box under the game screen at game over.
   const board = {
@@ -452,7 +456,7 @@
       // Every real score can be saved, so everyone gets a place. Only save when it beats the name's best ever.
       const beats = (best) => (g.lowerWins ? score < best : score > best);
       const fits = score >= (this.MIN[gid] ?? 1) && (!data.me || beats(data.me.score));
-      paintBoard(this.el, this.title, data, gid);
+      paintBoard(this.el, this.title, data, gid); told(gid, data);
       if (!fits) return;
       const me = player.get();
       if (me) this.autoSave(gid, score, me, ask); else this.askName(gid, score, ask);
@@ -476,7 +480,7 @@
       this.el.insertBefore(msg, this.el.querySelector('ol'));
       const { data, error, taken } = await this.save(gid, score, me.name, me.pin);
       if (ask !== this.ask) return;
-      if (!error) { paintBoard(this.el, this.title, data, gid); emit('saved', { id: gid, me: data.me }); return; }
+      if (!error) { paintBoard(this.el, this.title, data, gid); told(gid, data, true); emit('saved', { id: gid, me: data.me }); return; }
       msg.remove();
       if (taken) { player.forget(); paintWho(); this.askName(gid, score, ask, 'The PIN saved on this device is wrong. Type it again.'); return; }
       const p = document.createElement('p'); p.className = 'lbmsg'; p.textContent = error === OFFLINE && this.later(gid, this.g, score) ? LATER : error;
@@ -490,7 +494,7 @@
         if (ask !== this.ask) return null;
         if (error) return error;
         player.set(name, pin); paintWho(); sync();
-        paintBoard(this.el, this.title, data, gid);
+        paintBoard(this.el, this.title, data, gid); told(gid, data, true);
         emit('saved', { id: gid, me: data.me });
         return null;
       });
@@ -748,7 +752,7 @@
     blist.textContent = ''; const h = document.createElement('h4'); h.textContent = title; const p = document.createElement('p'); p.textContent = 'Loading...'; blist.append(h, p);
     const { data, error } = await api(boardUrl(gid));
     if (ask !== boardAsk) return;
-    if (error || !Array.isArray(data.scores)) paintOffline(blist, title); else paintBoard(blist, title, data, gid);
+    if (error || !Array.isArray(data.scores)) paintOffline(blist, title); else { paintBoard(blist, title, data, gid); told(gid, data); }
   }
   function openBoards(start) {
     if (!btabs.childElementCount) {
@@ -1195,6 +1199,9 @@
     // Every game's card (the front page menu, or the hidden copy on a game page), and one game's card.
     cards: () => [...$c('.menu [data-game]')],
     card: cardOf,
+    // For js/crown.js: asks the leaderboard for a game's top 10 (with the place of the name on this device). The answer
+    // also goes to everyone listening to 'board'. Resolves to the answer, or null when the leaderboard can't be reached.
+    scores: async (gid) => { const { data, error } = await api(boardUrl(gid)); if (error || !data || !Array.isArray(data.scores)) return null; told(gid, data); return data; },
     root: ROOT, // The site's top folder, for files a game reads (like the Higher or Lower questions).
     // For games with a board per track: show the best score for that board at the top of the game screen.
     best: (bid) => { bestEl.textContent = fmtBest(bid); },

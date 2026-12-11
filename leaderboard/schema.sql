@@ -84,3 +84,15 @@ CREATE TABLE IF NOT EXISTS likehits (
   n INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS likehits_by_day ON likehits (day);
+
+-- Every time Snake's crown changed hands: name took it with score, from was (who had was_score), at that time.
+-- Only the last 20 changes of a game are kept. worker.js makes this table by itself too (see "Crowns" there).
+CREATE TABLE IF NOT EXISTS crowns (
+  game TEXT NOT NULL,
+  at INTEGER NOT NULL,
+  name TEXT NOT NULL,
+  score INTEGER NOT NULL,
+  was TEXT NOT NULL,
+  was_score INTEGER NOT NULL,
+  PRIMARY KEY (game, at)
+);
