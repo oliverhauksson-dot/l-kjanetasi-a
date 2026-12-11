@@ -233,6 +233,9 @@ html.lock, html.lock body { overflow: hidden; }
 .lbname button:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
 .lbname button:disabled { opacity: .6; cursor: default; }
 .lbname input.pin { flex: 0 0 9em; width: 9em; /* 9 letters wide, as with the pixel letters */ letter-spacing: 2px; }
+/* Every PIN box (here and in the sign-in popup) is a plain box that shows dots, not a password box: see nameForm in js/arcade.js. */
+input.pin { -webkit-text-security: disc; }
+input.pin::placeholder { -webkit-text-security: none; }
 .lbform { display: grid; gap: 6px; }
 .lb p.lbmsg, .who p.lbmsg { color: var(--gold); }
 .lbmsg:empty { display: none; }

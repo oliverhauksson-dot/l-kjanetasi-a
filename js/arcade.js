@@ -384,8 +384,11 @@
     const name = document.createElement('input');
     name.maxLength = 12; name.placeholder = 'NAME'; name.autocomplete = 'nickname'; name.setAttribute('aria-label', 'Your name for the leaderboard');
     name.value = player.lastName();
+    // The PIN box is a plain box drawn as dots (input.pin in css/arcade.css), not a password box. A browser saves what is
+    // typed in a password box and can warn later, with jurtu.com's name, that this "password" is weak or was found in a data breach.
     const pin = document.createElement('input');
-    pin.className = 'pin'; pin.type = 'password'; pin.inputMode = 'numeric'; pin.maxLength = 4; pin.placeholder = 'PIN'; pin.autocomplete = 'off';
+    pin.className = 'pin'; pin.inputMode = 'numeric'; pin.pattern = '[0-9]*'; pin.maxLength = 4; pin.placeholder = 'PIN'; pin.autocomplete = 'off';
+    pin.spellcheck = false; pin.setAttribute('autocapitalize', 'off'); pin.setAttribute('autocorrect', 'off');
     pin.setAttribute('aria-label', 'Your 4-digit PIN');
     const send = document.createElement('button'); send.textContent = button;
     const msg = document.createElement('p'); msg.className = 'lbmsg'; msg.setAttribute('aria-live', 'polite');
@@ -552,7 +555,7 @@
       '<h2 id="signin-title">Don’t forget to sign in</h2>' +
       '<p class="slead">Save your scores, streak and badges on every device, and get your name on the leaderboard.</p>' +
       '<label class="sfield"><span>Name</span><input name="name" maxlength="12" autocomplete="nickname" autocapitalize="characters" spellcheck="false" placeholder="e.g. OLIVER"></label>' +
-      '<label class="sfield"><span>4-digit PIN</span><input name="pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••"></label>' +
+      '<label class="sfield"><span>4-digit PIN</span><input class="pin" name="pin" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="••••"></label>' +
       '<p class="smsg" aria-live="polite"></p>' +
       '<button class="sgo" type="submit">Sign in</button>' +
       '<p class="shelp">New here? Pick any name and make up a PIN. Already have a name? Type it with your PIN.</p>' +
