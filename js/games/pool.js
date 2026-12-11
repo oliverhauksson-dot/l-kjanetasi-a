@@ -533,6 +533,8 @@
   const game = {
     W, H, color: 'var(--lime)', title: 'Pool', label: 'Points', quietScore: true,
     hint: 'Drag on the table to aim, then pull the power bar down and let go. The cue ball button adds spin. Or <kbd>←</kbd><kbd>→</kbd> aim (<kbd>Shift</kbd> for fine), hold <kbd>Space</kbd> for power, <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> spin, <kbd>V</kbd> view. Camera: drag up or down to tilt, <kbd>+</kbd><kbd>−</kbd> or the mouse wheel to zoom, <kbd>Q</kbd><kbd>E</kbd> to tilt. <kbd>P</kbd> to pause',
+    // Closing the game gives the 3D picture's memory back (see Arcade.free3d). draw() builds it again next time.
+    stop() { if (G) { lastQ = G.q; if (Arcade.free3d) Arcade.free3d(G.r); G = null; } },
     reset() {
       this.t = 0; this.keys = {}; this.drag = null; this.spinOpen = false; this.ask = false; this.fast = false;
       this.view = this.view || '3d'; this.cam = null; this.lookYaw = 0;
@@ -1289,7 +1291,7 @@
   }
 
   /* ---------- The 3D room ---------- */
-  let G = null;
+  let G = null, lastQ = 2; // lastQ: the picture quality this phone ended up at, kept for the next time the game is opened.
   const CUE_LEN = 1.45;
   function canvasTex(w, h, paint, rx = 1, ry = rx) {
     const c = document.createElement('canvas'); c.width = w; c.height = h; paint(c.getContext('2d'), w, h);
@@ -1545,7 +1547,7 @@
     /* The cue */
     const cue = G.cue = new T.Mesh(new T.CylinderGeometry(0.0062, 0.0145, CUE_LEN, 16, 1), new T.MeshStandardMaterial({ map: cueTex, roughness: 0.35, envMapIntensity: 0.9 }));
     S.add(cue);
-    quality(2);
+    quality(lastQ);
   }
   // A cue's look along its length: blue tip, white ferrule, light maple shaft, a brass joint, a dark wrapped butt.
   function makeCueTex() {

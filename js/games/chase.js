@@ -133,7 +133,7 @@
 
   /* ---------- The 3D scene ----------
      Built once, the first time the game is drawn after three.js has loaded, and reused for every game. */
-  let G = null;
+  let G = null, lastQ = 2; // lastQ: the picture quality this phone ended up at, kept for the next time the game is opened.
   function canvas(w, h, paint) {
     const c = document.createElement('canvas'); c.width = w; c.height = h;
     paint(c.getContext('2d'));
@@ -330,6 +330,7 @@
     G.puffs = [];
     for (let k = 0; k < 70; k++) { const p = new T.Mesh(ico, new T.MeshLambertMaterial({ color: '#ffffff', transparent: true, flatShading: true, depthWrite: false })); p.visible = false; scene.add(p); G.puffs.push(p); }
     G.v = new T.Vector3();
+    if (lastQ < 2) quality(lastQ);
   }
   // A low-poly car, pointing along +x.
   function car(color, police) {
@@ -363,6 +364,8 @@
     intro: "Don't let the police catch you! Drive round the city, grab coins and speed boosts, and make the police crash into each other. They catch you 3 times and it's over.",
     hint: '<kbd>←</kbd><kbd>↑</kbd><kbd>→</kbd><kbd>↓</kbd> or <kbd>WASD</kbd> to drive, drag anywhere on a phone, <kbd>P</kbd> to pause',
 
+    // Closing the game gives the 3D picture's memory back (see Arcade.free3d). draw() builds it again next time.
+    stop() { if (G) { lastQ = G.q; if (Arcade.free3d) Arcade.free3d(G.r); G = null; } },
     reset() {
       this.t = 0; this.clock = 0; this.bonus = 0; this.score = 0; this.lives = LIVES;
       const sx = ROAD + 3 * PITCH - ROAD / 2, sy = ROAD + 3 * PITCH - ROAD / 2; // The middle crossing of the city.

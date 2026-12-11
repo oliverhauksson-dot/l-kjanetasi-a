@@ -1,0 +1,20 @@
+# The leaderboard Worker (see README.md). Cloudflare reads this file when it builds the Worker from GitHub,
+# so a change to worker.js goes live by itself when it is merged. Nothing is pasted by hand anymore.
+
+# name must match the Worker's name in the Cloudflare dashboard, or the build stops without changing anything.
+name = "spring-morning-a0d9"
+main = "worker.js"
+compatibility_date = "2025-11-01"
+workers_dev = true
+
+# The games call https://pocketarcade.net/api/... . Apex GP's race rooms (pocketarcade.net/api/race*, see race-server/)
+# have a more exact route of their own, so those addresses go there and everything else under /api/ comes here.
+routes = [{ pattern = "pocketarcade.net/api/*", zone_name = "pocketarcade.net" }]
+
+# The database with the scores. worker.js reads it as env.DB.
+# database_id: copy it from Cloudflare > Storage & Databases > D1 SQL Database > arcade-scores (README.md, step 1).
+# Until the real ID is here the build stops with an error and the live leaderboard stays exactly as it is.
+[[d1_databases]]
+binding = "DB"
+database_name = "arcade-scores"
+database_id = "PASTE-THE-DATABASE-ID-HERE"

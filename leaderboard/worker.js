@@ -1,19 +1,14 @@
 /* jurtu.com leaderboard: a Cloudflare Worker that keeps the top scores for every game in a D1 database.
    It runs on pocketarcade.net/api/* (that domain's DNS is on Cloudflare). The site itself lives on jurtu.com,
    so the games call https://pocketarcade.net/api/... from there, and the CORS headers below allow that.
-   GET  /api/scores?game=snake[&name=BOB] -> { scores: [{ name, score }, ...], total, me, week }   (this week's top 10)
-   Every game's board starts empty each Monday at midnight UTC. week is the day (YYYY-MM-DD) the current week began.
-   GET  /api/scores?game=snake&all=1[&name=BOB] -> { scores, total, me, all: true }   (all-time top 10, never resets)
-   POST /api/scores { game, name, score }  -> { ok: true, scores, total, me }
+   Every board is all time: each name's best score ever in that game. It never resets.
+   GET  /api/scores?game=snake[&name=BOB]  -> { scores: [{ name, score }, ...], total, me, all: true }   (the top 10)
+   POST /api/scores { game, name, pin, score } -> { ok: true, scores, total, me, all: true }
    me is { rank, score } for that name's best score (also when it is outside the top 10), or null.
-   Daily Challenge (one game a day, with a board that starts empty at midnight UTC):
-   GET  /api/daily[?name=BOB]              -> { day, game, scores, total, me }   (today's board)
-   POST /api/daily { day, name, pin, score } -> { ok: true, day, game, scores, total, me }
    Names belong to one player. The first player to use a name claims it with a 4-digit PIN they pick; after that the name
    only works with that PIN (on any device). Two players can have the same PIN, since it always goes with the name.
    POST /api/name { name, pin }           -> { ok: true, name, created }   (claims a free name, or checks the PIN)
    Scores also need the name's PIN, and a free name is claimed by its first score.
-   POST /api/chat { action, name, pin, ... } -> chats with friends (see "Chat" further down).
    Which games are played most (the front page puts those first):
    GET  /api/plays                        -> { days: 30, plays: { ski: 120, snake: 80, ... } }   (the last 30 days)
    POST /api/plays { game }               -> { ok: true }   (counts one play; one per visitor per game per day)
@@ -32,7 +27,6 @@ const GAMES = {
   invaders: { max: 50000 }, // 810 points per wave, so about 60 waves.
   flappy: { max: 1000 }, // Sleigh Ride (it was called Flappy, so it keeps the old id and scores).
   muncher: { max: 200000 },
-  blackjack: { min: 101, max: 100000 }, // Everyone starts with 100 coins.
   rhythm: { max: 2000000 }, // Rhythm Jumper Endless: 1 a beat, 50 a coin, 10-30 a jump times the combo (up to x8). At most about 20000 a minute.
   chase: { max: 60000 }, // 10 points a second plus coins and crashes, so about an hour of play.
   ski: { max: 10000000 }, // Ten million: long runs with big trick combos add up.
@@ -54,15 +48,6 @@ const GAMES = {
   gpvalley: { min: 6800, max: 30000, lowerWins: true }, // Pine Valley: a perfect lap is about 1:22.
   gpdunes: { min: 7500, max: 30000, lowerWins: true }, // Dune Lights: a perfect lap is about 1:30.
 };
-
-// The Daily Challenge game for a day (YYYY-MM-DD). This list must match DAILY in js/arcade.js.
-const DAILY = ['snake', 'runner', 'breakout', 'memory', 'snapgrid', 'invaders', 'flappy', 'muncher', 'chase', 'ski'];
-const dailyGame = (day) => DAILY[Math.floor(Date.parse(day) / 864e5) % DAILY.length];
-const dayOf = (ms) => new Date(ms).toISOString().slice(0, 10);
-const GRACE = 30 * 60 * 1000; // A game that ends just after midnight can still go on yesterday's board.
-const KEEP_DAYS = 60; // Older Daily Challenge boards are deleted.
-// The start of the week (Monday 00:00 UTC) that a time falls in. 1 January 1970 was a Thursday, hence the + 3.
-const weekStart = (ms) => { const d = Math.floor(ms / 864e5); return (d - ((d + 3) % 7)) * 864e5; };
 
 // Names that are refused. Checked after removing spaces, dashes and look-alike digits (5H1T -> SHIT).
 // LONG words are blocked anywhere in a name; SHORT ones only as the whole name, so a name like CLASS still works.
@@ -96,36 +81,24 @@ function cleanName(raw) {
   return name.length ? name : null;
 }
 
-// A list is one board of scores: a game's own board for this week (table scores, by game) or one day's Daily Challenge
-// (table daily, by day). Only scores set at or after since count, so last week's scores drop off the game boards on Monday.
-const gameList = (game, now = Date.now()) => ({ table: 'scores', col: 'game', key: game, game, since: weekStart(now) });
-const dayList = (day) => ({ table: 'daily', col: 'day', key: day, game: dailyGame(day), since: 0 });
-// Every name's best score ever in each game (table best), which the weekly reset never touches.
-const bestList = (game) => ({ table: 'best', col: 'game', key: game, game, since: 0 });
+const dayOf = (ms) => new Date(ms).toISOString().slice(0, 10);
 
-async function top(db, l) {
-  const order = GAMES[l.game].lowerWins ? 'ASC' : 'DESC';
-  const { results } = await db.prepare(`SELECT name, score FROM ${l.table} WHERE ${l.col} = ? AND at >= ? ORDER BY score ${order}, at ASC LIMIT ?`).bind(l.key, l.since, TOP).all();
-  return results;
-}
-
-// Where a name stands on a board: 1 + everyone with a better score (or the same score, set earlier).
-async function place(db, l, name) {
-  if (!name) return null;
-  const row = await db.prepare(`SELECT score, at FROM ${l.table} WHERE ${l.col} = ? AND name = ? AND at >= ?`).bind(l.key, name, l.since).first();
-  if (!row) return null;
-  const better = GAMES[l.game].lowerWins ? 'score < ?' : 'score > ?';
-  const { n } = await db.prepare(`SELECT COUNT(*) AS n FROM ${l.table} WHERE ${l.col} = ? AND at >= ? AND (${better} OR (score = ? AND at < ?))`)
-    .bind(l.key, l.since, row.score, row.score, row.at).first();
-  return { rank: n + 1, score: row.score };
-}
-
-async function board(db, l, name) {
-  const [scores, me, { n }] = await Promise.all([
-    top(db, l), place(db, l, name),
-    db.prepare(`SELECT COUNT(*) AS n FROM ${l.table} WHERE ${l.col} = ? AND at >= ?`).bind(l.key, l.since).first(),
+// A game's board: every name's best score ever in that game (table best), the top 10 of it, and where one name stands:
+// 1 + everyone with a better score (or the same score, set earlier).
+async function board(db, game, name) {
+  const low = GAMES[game].lowerWins;
+  const [top, mine, { n }] = await Promise.all([
+    db.prepare(`SELECT name, score FROM best WHERE game = ? ORDER BY score ${low ? 'ASC' : 'DESC'}, at ASC LIMIT ?`).bind(game, TOP).all(),
+    name ? db.prepare('SELECT score, at FROM best WHERE game = ? AND name = ?').bind(game, name).first() : null,
+    db.prepare('SELECT COUNT(*) AS n FROM best WHERE game = ?').bind(game).first(),
   ]);
-  return { scores, total: n, me };
+  let me = null;
+  if (mine) {
+    const ahead = await db.prepare(`SELECT COUNT(*) AS n FROM best WHERE game = ? AND (score ${low ? '<' : '>'} ? OR (score = ? AND at < ?))`)
+      .bind(game, mine.score, mine.score, mine.at).first();
+    me = { rank: ahead.n + 1, score: mine.score };
+  }
+  return { scores: top.results, total: n, me };
 }
 
 async function visitor(request) {
@@ -163,195 +136,6 @@ async function login(db, name, pin, who) {
   return { error: 'That name is taken. Type its PIN, or pick another name.', status: 403, taken: true };
 }
 
-/* ---------- Chat ----------
-   A player makes a chat and gets a 6-letter code. Friends join with the code, at most 20 people in one chat.
-   Everything goes through POST /api/chat { action, name, pin, ... } and needs the name's PIN, so only people
-   in a chat can read it. Actions:
-     list                       -> { chats: [{ code, title, owner, people }], blocked: [names] }
-     create { title }           -> { ok, code }
-     join { code }              -> { ok, code }
-     leave { code }             -> { ok }
-     read { code, after }       -> { chat: { code, title, owner, people: [names] }, messages: [{ id, name, text, at }] }
-     send { code, text, after } -> same as read, with the new message in it
-     remove { code, who }       -> { ok }   (only the person who made the chat)
-     block { who } / unblock { who } -> { ok, blocked }
-     report { code, id }        -> { ok }   (the message is copied to the reports table for you to read)
-   Messages from someone you blocked are hidden from you. Messages are deleted after 7 days. */
-const CHAT_MAX = 20; // People in one chat.
-const CHATS_EACH = 20; // Chats one player can be in.
-const MADE_EACH = 5; // Chats one player can make.
-const TEXT_MAX = 150; // Letters in one message.
-const SENDS = 15; // Messages one player can send...
-const SEND_WINDOW = 60 * 1000; // ...in one minute.
-const KEEP_CHAT = 7 * 864e5; // Messages are deleted after 7 days.
-const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // No 0/O or 1/I, so codes are easy to read out loud.
-const CODE = /^[A-HJ-NP-Z2-9]{6}$/;
-// In chat, short words are only blocked as whole words, and a few that are fine to say are allowed (SEX is "six" in Icelandic).
-const CHAT_SHORT = SHORT.filter((w) => !['GAY', 'HOMO', 'JEW', 'POO', 'POOP', 'SEX'].includes(w));
-// Normal words that happen to have a blocked word inside them, like THORA (Þóra) or FAGNA.
-const FINE = /THORA|FAGN|FAGUR|FAGR|PEACOCK|HANCOCK|SCUNTHORPE|DICKENS/g;
-
-// Why a message can't be sent, or null when it's fine.
-function badText(text) {
-  if (/https?:|www\.|\.(com|net|org|is|io|gg|co|me|app|xyz|tk|ly|tv|be)\b/i.test(text)) return 'Links are not allowed in chat.';
-  if (/[^\s@]+@[^\s@]+\.[a-z]/i.test(text)) return 'Don\'t share email addresses in chat.';
-  if (/(\d[\s.-]*){7,}/.test(text)) return 'Don\'t share phone numbers in chat.';
-  const flat = text.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[ðÐ]/g, 'd').replace(/[þÞ]/g, 'th').replace(/[æÆ]/g, 'ae')
-    .toUpperCase().replace(/0/g, 'O').replace(/1/g, 'I').replace(/3/g, 'E').replace(/4/g, 'A').replace(/5/g, 'S').replace(/7/g, 'T').replace(/8/g, 'B').replace(/\$/g, 'S').replace(/@/g, 'A');
-  const words = flat.split(/[^A-Z*]+/).map((w) => w.replace(/\*/g, '')).filter(Boolean);
-  const joined = flat.replace(/[^A-Z]/g, ''); // Catches spaced out words like "F U C K".
-  if (words.some((w) => CHAT_SHORT.includes(w) || CHAT_SHORT.includes(w.replace(/S$/, '')) || LONG.some((l) => w.replace(FINE, '').includes(l)))) return 'That message has a word that isn\'t allowed.';
-  if (/(^|[^A-Z])([A-Z][^A-Z]){3,}/.test(flat + ' ') && LONG.some((l) => joined.includes(l))) return 'That message has a word that isn\'t allowed.';
-  return null;
-}
-
-function newCode() {
-  const bytes = crypto.getRandomValues(new Uint8Array(6));
-  return [...bytes].map((b) => LETTERS[b % LETTERS.length]).join('');
-}
-
-async function chatInfo(db, code) {
-  const room = await db.prepare('SELECT code, title, owner FROM rooms WHERE code = ?').bind(code).first();
-  if (!room) return null;
-  const { results } = await db.prepare('SELECT name FROM members WHERE code = ? ORDER BY at').bind(code).all();
-  return { code: room.code, title: room.title, owner: room.owner, people: results.map((r) => r.name) };
-}
-
-async function readChat(db, code, name, after) {
-  const chat = await chatInfo(db, code);
-  const from = Number.isInteger(after) && after > 0 ? after : 0;
-  const q = 'SELECT id, name, text, at FROM messages WHERE code = ? AND id > ? AND name NOT IN (SELECT blocked FROM blocks WHERE name = ?) ORDER BY id DESC LIMIT 60';
-  const { results } = await db.prepare(q).bind(code, from, name).all();
-  return { chat, messages: results.reverse() };
-}
-
-async function chat(db, body, who) {
-  const name = cleanName(body.name);
-  if (!name) return json({ error: 'Pick a name first.' }, 400);
-  const me = await login(db, name, body.pin, who);
-  if (me.error) return json({ error: me.error, taken: !!me.taken }, me.status);
-  const now = Date.now();
-  const code = String(body.code ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-  const inChat = async () => code && !!(await db.prepare('SELECT 1 AS y FROM members WHERE code = ? AND name = ?').bind(code, name).first());
-  const notIn = () => json({ error: 'You are not in that chat anymore.', gone: true }, 403);
-
-  switch (body.action) {
-    case 'list': {
-      const { results } = await db.prepare(`SELECT r.code, r.title, r.owner, (SELECT COUNT(*) FROM members m2 WHERE m2.code = r.code) AS people,
-        (SELECT MAX(id) FROM messages g WHERE g.code = r.code) AS last
-        FROM members m JOIN rooms r ON r.code = m.code WHERE m.name = ? ORDER BY m.at`).bind(name).all();
-      const blocked = await db.prepare('SELECT blocked FROM blocks WHERE name = ? ORDER BY blocked').bind(name).all();
-      return json({ chats: results, blocked: blocked.results.map((r) => r.blocked) });
-    }
-    case 'create': {
-      const title = String(body.title ?? '').replace(/[\u0000-\u001f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 24);
-      if (!title) return json({ error: 'Give the chat a name.' }, 400);
-      if (badText(title)) return json({ error: 'Please pick a different chat name.' }, 400);
-      const [made, mine] = await Promise.all([
-        db.prepare('SELECT COUNT(*) AS n FROM rooms WHERE owner = ?').bind(name).first(),
-        db.prepare('SELECT COUNT(*) AS n FROM members WHERE name = ?').bind(name).first(),
-      ]);
-      if (made.n >= MADE_EACH) return json({ error: 'You can make ' + MADE_EACH + ' chats. Leave one first.' }, 400);
-      if (mine.n >= CHATS_EACH) return json({ error: 'You are in ' + CHATS_EACH + ' chats already. Leave one first.' }, 400);
-      for (let i = 0; i < 5; i++) {
-        const c = newCode();
-        if (rude(c)) continue;
-        const r = await db.prepare('INSERT INTO rooms (code, title, owner, at) VALUES (?, ?, ?, ?) ON CONFLICT (code) DO NOTHING').bind(c, title, name, now).run();
-        if (!r.meta.changes) continue;
-        await db.prepare('INSERT INTO members (code, name, at) VALUES (?, ?, ?)').bind(c, name, now).run();
-        return json({ ok: true, code: c });
-      }
-      return json({ error: 'Could not make the chat. Try again.' }, 500);
-    }
-    case 'join': {
-      if (!CODE.test(code)) return json({ error: 'A chat code is 6 letters and numbers, like K7P2QX.' }, 400);
-      const room = await db.prepare('SELECT code FROM rooms WHERE code = ?').bind(code).first();
-      if (!room) {
-        // Wrong codes count like wrong PINs, so nobody can guess their way into a chat.
-        await db.prepare('INSERT INTO tries (who, name, at) VALUES (?, ?, ?)').bind(who, '#chat', now).run();
-        return json({ error: 'No chat has that code. Check it and try again.' }, 404);
-      }
-      if (await inChat()) return json({ ok: true, code });
-      const [kicked, people, mine] = await Promise.all([
-        db.prepare('SELECT 1 AS y FROM kicked WHERE code = ? AND name = ?').bind(code, name).first(),
-        db.prepare('SELECT COUNT(*) AS n FROM members WHERE code = ?').bind(code).first(),
-        db.prepare('SELECT COUNT(*) AS n FROM members WHERE name = ?').bind(name).first(),
-      ]);
-      if (kicked) return json({ error: 'You were removed from that chat, so you can\'t join it again.' }, 403);
-      if (people.n >= CHAT_MAX) return json({ error: 'That chat is full (' + CHAT_MAX + ' people).' }, 400);
-      if (mine.n >= CHATS_EACH) return json({ error: 'You are in ' + CHATS_EACH + ' chats already. Leave one first.' }, 400);
-      await db.prepare('INSERT INTO members (code, name, at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING').bind(code, name, now).run();
-      return json({ ok: true, code });
-    }
-    case 'leave': {
-      const room = await db.prepare('SELECT owner FROM rooms WHERE code = ?').bind(code).first();
-      await db.prepare('DELETE FROM members WHERE code = ? AND name = ?').bind(code, name).run();
-      if (room) {
-        const next = await db.prepare('SELECT name FROM members WHERE code = ? ORDER BY at LIMIT 1').bind(code).first();
-        if (!next) {
-          // The last person left: the chat and its messages are deleted.
-          await db.batch([
-            db.prepare('DELETE FROM rooms WHERE code = ?').bind(code),
-            db.prepare('DELETE FROM messages WHERE code = ?').bind(code),
-            db.prepare('DELETE FROM kicked WHERE code = ?').bind(code),
-          ]);
-        } else if (room.owner === name) {
-          await db.prepare('UPDATE rooms SET owner = ? WHERE code = ?').bind(next.name, code).run(); // The next person in charge.
-        }
-      }
-      return json({ ok: true });
-    }
-    case 'read': {
-      if (!(await inChat())) return notIn();
-      return json(await readChat(db, code, name, Number(body.after)));
-    }
-    case 'send': {
-      if (!(await inChat())) return notIn();
-      const text = String(body.text ?? '').replace(/[\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim();
-      if (!text) return json({ error: 'Type a message first.' }, 400);
-      if (text.length > TEXT_MAX) return json({ error: 'Messages can be ' + TEXT_MAX + ' letters at most.' }, 400);
-      const bad = badText(text);
-      if (bad) return json({ error: bad }, 400);
-      const { n } = await db.prepare('SELECT COUNT(*) AS n FROM messages WHERE name = ? AND at > ?').bind(name, now - SEND_WINDOW).first();
-      if (n >= SENDS) return json({ error: 'Slow down! Wait a minute before sending more.' }, 429);
-      await db.batch([
-        db.prepare('INSERT INTO messages (code, name, text, at) VALUES (?, ?, ?, ?)').bind(code, name, text, now),
-        db.prepare('DELETE FROM messages WHERE at < ?').bind(now - KEEP_CHAT),
-      ]);
-      return json(Object.assign({ ok: true }, await readChat(db, code, name, Number(body.after))));
-    }
-    case 'remove': {
-      const who2 = cleanName(body.who);
-      const room = await db.prepare('SELECT owner FROM rooms WHERE code = ?').bind(code).first();
-      if (!room || room.owner !== name) return json({ error: 'Only the person who made the chat can remove people.' }, 403);
-      if (!who2 || who2 === name) return json({ error: 'Pick someone to remove.' }, 400);
-      await db.batch([
-        db.prepare('DELETE FROM members WHERE code = ? AND name = ?').bind(code, who2),
-        db.prepare('INSERT INTO kicked (code, name) VALUES (?, ?) ON CONFLICT DO NOTHING').bind(code, who2),
-      ]);
-      return json({ ok: true });
-    }
-    case 'block':
-    case 'unblock': {
-      const who2 = cleanName(body.who);
-      if (!who2 || who2 === name) return json({ error: 'Pick someone to block.' }, 400);
-      if (body.action === 'block') await db.prepare('INSERT INTO blocks (name, blocked) VALUES (?, ?) ON CONFLICT DO NOTHING').bind(name, who2).run();
-      else await db.prepare('DELETE FROM blocks WHERE name = ? AND blocked = ?').bind(name, who2).run();
-      const { results } = await db.prepare('SELECT blocked FROM blocks WHERE name = ? ORDER BY blocked').bind(name).all();
-      return json({ ok: true, blocked: results.map((r) => r.blocked) });
-    }
-    case 'report': {
-      if (!(await inChat())) return notIn();
-      const msg = await db.prepare('SELECT id, name, text FROM messages WHERE id = ? AND code = ?').bind(Number(body.id), code).first();
-      if (!msg) return json({ error: 'That message is gone.' }, 404);
-      await db.prepare('INSERT INTO reports (code, message, author, text, reporter, at) VALUES (?, ?, ?, ?, ?, ?)').bind(code, msg.id, msg.name, msg.text, name, now).run();
-      return json({ ok: true });
-    }
-    default:
-      return json({ error: 'Bad request' }, 400);
-  }
-}
-
 /* ---------- Plays ----------
    Counts how often each game is opened, so the front page can show the most played games first.
    A visitor counts once per game per day (the visitor hash changes every day anyway), so reloading can't push a game up.
@@ -379,7 +163,7 @@ async function getPlays(db) {
   });
 }
 async function addPlay(db, game, who) {
-  if (!GAMES[game] || game === 'blackjack') return json({ error: 'Unknown game' }, 400);
+  if (!GAMES[game]) return json({ error: 'Unknown game' }, 400);
   await makePlayTables(db);
   const now = Date.now(), day = dayOf(now);
   const first = await db.prepare('INSERT INTO played (who, game, day) VALUES (?, ?, ?) ON CONFLICT DO NOTHING').bind(who, game, day).run();
@@ -426,10 +210,8 @@ async function profile(db, body, who) {
     try { data = row ? JSON.parse(row.data) : null; } catch (e) { data = null; }
   }
   const best = {};
-  try {
-    const { results } = await db.prepare('SELECT game, score FROM best WHERE name = ?').bind(name).all();
-    for (const r of results) if (GAMES[r.game]) best[r.game] = r.score;
-  } catch (e) { /* The best table isn't there yet. */ }
+  const { results } = await db.prepare('SELECT game, score FROM best WHERE name = ?').bind(name).all();
+  for (const r of results) if (GAMES[r.game]) best[r.game] = r.score;
   const lower = Object.keys(GAMES).filter((g) => GAMES[g].lowerWins);
   return json({ ok: true, name, data, best, lower });
 }
@@ -450,25 +232,16 @@ export default {
 
 async function handle(request, env) {
   const url = new URL(request.url);
-  const isDaily = url.pathname === '/api/daily';
   const isName = url.pathname === '/api/name';
-  const isChat = url.pathname === '/api/chat';
   const isPlays = url.pathname === '/api/plays';
   const isProfile = url.pathname === '/api/profile';
-  if (url.pathname !== '/api/scores' && !isDaily && !isName && !isChat && !isPlays && !isProfile) return json({ error: 'Not found' }, 404);
+  if (url.pathname !== '/api/scores' && !isName && !isPlays && !isProfile) return json({ error: 'Not found' }, 404);
   if (isPlays && request.method === 'GET') return getPlays(env.DB);
 
-  if (request.method === 'GET' && !isName && !isChat && !isProfile) {
-    const name = cleanName(url.searchParams.get('name'));
-    if (isDaily) {
-      const day = dayOf(Date.now());
-      return json(Object.assign({ day, game: dailyGame(day) }, await board(env.DB, dayList(day), name)));
-    }
+  if (request.method === 'GET' && !isName && !isProfile) {
     const game = url.searchParams.get('game');
     if (!GAMES[game]) return json({ error: 'Unknown game' }, 400);
-    if (url.searchParams.get('all')) return json(Object.assign({ all: true }, await board(env.DB, bestList(game), name)));
-    const list = gameList(game);
-    return json(Object.assign({ week: dayOf(list.since) }, await board(env.DB, list, name)));
+    return json(Object.assign({ all: true }, await board(env.DB, game, cleanName(url.searchParams.get('name')))));
   }
 
   if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
@@ -477,25 +250,17 @@ async function handle(request, env) {
 
   let body;
   try { body = await request.json(); } catch (e) { return json({ error: 'Bad request' }, 400); }
+  if (!body || typeof body !== 'object') return json({ error: 'Bad request' }, 400);
   const now = Date.now();
   const who = await visitor(request);
-  if (isChat) return chat(env.DB, body, who);
   if (isPlays) return addPlay(env.DB, body.game, who);
-  if (isProfile) return profile(env.DB, body || {}, who);
+  if (isProfile) return profile(env.DB, body, who);
   if (isName) {
     const name = cleanName(body.name);
     if (!name) return json({ error: 'Type a name first (A-Z, 0-9).' }, 400);
     const r = await login(env.DB, name, body.pin, who);
     if (r.error) return json({ error: r.error, taken: !!r.taken }, r.status);
     return json({ ok: true, name, created: r.created });
-  }
-  let list = gameList(body.game, now);
-  if (isDaily) {
-    // Only today's challenge, or yesterday's for a few minutes after midnight.
-    const day = String(body.day);
-    if (day !== dayOf(now) && day !== dayOf(now - GRACE)) return json({ error: 'That Daily Challenge is over.' }, 400);
-    list = dayList(day);
-    if (body.game !== list.game) return json({ error: 'Invalid score' }, 400);
   }
   const rules = GAMES[body.game];
   const name = cleanName(body.name);
@@ -507,33 +272,13 @@ async function handle(request, env) {
   const { n } = await env.DB.prepare('SELECT COUNT(*) AS n FROM hits WHERE who = ? AND at > ?').bind(who, now - WINDOW).first();
   if (n >= LIMIT) return json({ error: 'Slow down! Try again in a few minutes.' }, 429);
 
-  const better = rules.lowerWins ? `excluded.score < ${list.table}.score` : `excluded.score > ${list.table}.score`;
-  const steps = [
+  // The score is kept only when it beats that name's best.
+  const beats = rules.lowerWins ? 'excluded.score < best.score' : 'excluded.score > best.score';
+  await env.DB.batch([
     env.DB.prepare('INSERT INTO hits (who, at) VALUES (?, ?)').bind(who, now),
     env.DB.prepare('DELETE FROM hits WHERE at < ?').bind(now - WINDOW),
-  ];
-  if (isDaily) {
-    steps.push(
-      env.DB.prepare(`INSERT INTO daily (day, game, name, score, at) VALUES (?, ?, ?, ?, ?)
-        ON CONFLICT (day, name) DO UPDATE SET score = excluded.score, at = excluded.at WHERE ${better}`).bind(list.key, list.game, name, score, now),
-      env.DB.prepare('DELETE FROM daily WHERE day < ?').bind(dayOf(now - KEEP_DAYS * 864e5)),
-    );
-  } else {
-    steps.push(env.DB.prepare(`INSERT INTO scores (game, name, score, at) VALUES (?, ?, ?, ?)
-      ON CONFLICT (game, name) DO UPDATE SET score = excluded.score, at = excluded.at WHERE ${better} OR scores.at < ?`)
-      .bind(body.game, name, score, now, list.since)); // A score from last week is always replaced.
-  }
-  await env.DB.batch(steps);
-  if (!isDaily) {
-    // The all-time board. Saved on its own, so a missing best table (schema.sql not run yet) can't stop the weekly score.
-    const beats = rules.lowerWins ? 'excluded.score < best.score' : 'excluded.score > best.score';
-    try {
-      await env.DB.prepare(`INSERT INTO best (game, name, score, at) VALUES (?, ?, ?, ?)
-        ON CONFLICT (game, name) DO UPDATE SET score = excluded.score, at = excluded.at WHERE ${beats}`)
-        .bind(body.game, name, score, now).run();
-    } catch (e) { /* The best table isn't there yet. */ }
-  }
-
-  const extra = isDaily ? { ok: true, day: list.key, game: list.game } : { ok: true };
-  return json(Object.assign(extra, await board(env.DB, list, name)));
+    env.DB.prepare(`INSERT INTO best (game, name, score, at) VALUES (?, ?, ?, ?)
+      ON CONFLICT (game, name) DO UPDATE SET score = excluded.score, at = excluded.at WHERE ${beats}`).bind(body.game, name, score, now),
+  ]);
+  return json(Object.assign({ ok: true, all: true }, await board(env.DB, body.game, name)));
 }

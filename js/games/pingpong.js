@@ -230,6 +230,8 @@
   const game = {
     W, H, color: 'var(--cyan)', title: 'Ping Pong', label: 'Points', quietScore: true,
     hint: 'Turn the dial from 0% (easiest) to 100% (hardest) and press Play. Move the mouse or your finger left and right to get in line with the ball: your bat swings by itself. Off the side of the bat, the ball goes that way. To serve, tap or click: the ball goes up and your bat hits it by itself. Or <kbd>←</kbd><kbd>→</kbd> to move and <kbd>Space</kbd> to serve. First to 11, best of 3 games. <kbd>P</kbd> to pause',
+    // Closing the game gives the 3D picture's memory back (see Arcade.free3d). draw() builds it again next time.
+    stop() { if (G) { lastQ = G.q; if (Arcade.free3d) Arcade.free3d(G.r); G = null; } },
     reset() {
       this.t = 0; this.keys = {};
       this.score = { p: 0, c: 0 }; this.games = { p: 0, c: 0 }; this.gameNo = 0; this.pts = 0; setScore(0);
@@ -937,7 +939,7 @@
   };
 
   /* ---------- 3D ---------- */
-  let G = null;
+  let G = null, lastQ = 2; // lastQ: the picture quality this phone ended up at, kept for the next time the game is opened.
   function canvasTex(w, h, paint) {
     const c = document.createElement('canvas'); c.width = w; c.height = h; paint(c.getContext('2d'), w, h);
     const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t;
@@ -1070,7 +1072,7 @@
     G.aibat = makeBat(false); S.add(G.aibat); // The computer shows you its black side: you play red, it plays black.
     G.p = { tilt: -0.55, yaw: 0, back: 0 }; // How your bat is turned (see place3d).
     for (const o of [G.bat, G.aibat]) o.traverse((m) => { if (m.isMesh) m.castShadow = true; });
-    setQuality(phone ? 1 : 2);
+    setQuality(Math.min(lastQ, phone ? 1 : 2));
   }
 
   game._t = { stepBall, bounce, trial, aim, serveAim, screenToX, LEVELS, levelAt, TY, TL, TW, NET_H, R };
