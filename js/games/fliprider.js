@@ -1217,7 +1217,9 @@
       this.ts += ((focus ? 0.45 : 1) - this.ts) * Math.min(1, rdt * (this.phase === 'done' ? 1.2 : focus ? 8 : 3));
       const dt = rdt * this.ts;
       const inp = this.readInput();
-      if (this.phase === 'ride' && !this.going && (inp.gas || inp.brake || inp.lean)) this.going = true;
+      // The clock starts on the first press of anything, the ability too (a nitro boost used to ride with the clock
+      // stopped at 0), and in any case as soon as the bike moves.
+      if (this.phase === 'ride' && !this.going && (inp.gas || inp.brake || inp.lean || inp.ability || (this.bike && Math.hypot(this.bike.B.vx, this.bike.B.vy) > 60))) this.going = true;
       // The special ability: on the press, if it has charged up.
       if (inp.ability && !ab.was && this.phase === 'ride' && !this.crashed) this.useAbility();
       ab.was = !!inp.ability;
