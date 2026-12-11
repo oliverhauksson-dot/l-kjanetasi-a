@@ -1,0 +1,37 @@
+---
+---
+<!doctype html>
+<html lang="en">
+<head>
+{% include head-top.html %}
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Útlendingaleikurinn: Quiz Game With Friends, Up to 8 Players | jurtu.com</title>
+<meta name="description" content="Útlendingaleikurinn is a free quiz game for up to 8 friends. Make a room, share the code, vote on a topic and type an answer: the rarer your answer, the more points.">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta property="og:site_name" content="jurtu.com">
+<meta property="og:title" content="Útlendingaleikurinn: Quiz Game With Friends | jurtu.com">
+<meta property="og:description" content="A free quiz game for up to 8 friends. Make a room, share the code, vote on a topic and type an answer: the rarer your answer, the more points.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://jurtu.com/utlendingaleikurinn/">
+<meta property="og:image" content="https://jurtu.com/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://jurtu.com/utlendingaleikurinn/">
+{% include head-end.html root="../" %}
+<link rel="stylesheet" href="style.css?v={{ site.time | date: '%s' }}">
+<script src="game.js?v={{ site.time | date: '%s' }}" defer></script>
+</head>
+<body>
+<!-- Útlendingaleikurinn, the quiz with friends. The game (game.js) draws everything inside the stage, and writes
+     short status text ("Room BKDF · 3 players") in the bar. It has no leaderboard and is not one of the arcade's cabinets. -->
+<header class="bar">
+  <a href="../">← jurtu.com</a>
+  <h1>Útlendingaleikurinn</h1>
+  <span id="hud"></span>
+</header>
+<main id="stage">
+  <noscript><p>Útlendingaleikurinn is a quiz game for up to 8 friends. It needs JavaScript to run: turn it on in your browser and load the page again.</p></noscript>
+</main>
+</body>
+</html>

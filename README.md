@@ -52,6 +52,7 @@ Plain HTML, CSS and JavaScript. There is no build step: GitHub Pages serves thes
 - `fonts/`: the two fonts, served from this site.
 - `sw.js`, `manifest.webmanifest`, `icons/`: what makes "Add to home screen" and offline play work.
 - `version.json`: changes every time the site is published. A page that was left open checks it when someone comes back, and reloads to the new version (only on the front page).
+- `utlendingaleikurinn/`: Útlendingaleikurinn, the quiz for up to 8 friends at jurtu.com/utlendingaleikurinn, linked from the box at the bottom of the front page. It is not one of the game cards and has no leaderboard. `game.js` is the game, `questions.js` the 80 questions and their answer lists (how to add one is at the top of that file), `style.css` its look. Its live rooms run on the race server: see `race-server/README.md`.
 - `leaderboard/`: the small Cloudflare server that keeps the leaderboard scores. See `leaderboard/README.md` for how to set it up.
 - `games/*.html`, `about.html`, `privacy.html`: the "how to play" and info pages, styled by `page.css`. Each game page also plays its game: two shared lines pull in `_includes/game-head.html` (the game code) and `_includes/game-screen.html` (the game screen, the same as on the front page).
 - `_includes/cards.html`: the game cards, shared by the front page and the game pages. A new game gets its card here.
