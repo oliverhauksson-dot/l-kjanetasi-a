@@ -9,7 +9,8 @@ It is two pieces, both free:
 
 What it keeps: every game's all-time top 10, the names and their PINs (only a scrambled copy of each PIN), how often
 each game is played (the front page puts the most played first), each player's scores and badges for their other devices,
-and the thumbs up each game got (the "Most liked" row on the front page).
+and the thumbs up each game got (the "Most liked" row on the front page). It also hands out the newest records for the
+strip of moving text along the bottom of the front page (see "The record strip" below).
 
 The site itself lives on **jurtu.com** (its DNS is at Wix), while the Worker stays on `pocketarcade.net/api/*` (that DNS is on Cloudflare).
 On jurtu.com the games call `https://pocketarcade.net/api/...` directly; the Worker's CORS headers allow that. So:
@@ -102,6 +103,20 @@ device and is sent again later.
 
 To look at the numbers: `SELECT * FROM liked ORDER BY n DESC;` in the D1 console.
 To wipe one game's likes: `DELETE FROM likes WHERE game = 'snake'; DELETE FROM liked WHERE game = 'snake';`
+
+## The record strip (news)
+
+The band of moving text along the bottom of the front page ("OLIVER just set a new Snake record") asks the Worker at
+`pocketarcade.net/api/news`. Nothing extra is saved for it: the Worker reads every board's top 10 with the time each
+score was set, and sends the 16 newest plus every board's number 1. So only names that are on a top 10 anyway are sent,
+and a name taken off a board (see "Removing a bad name") is gone from the strip within a minute or two.
+
+A game with no leaderboard on the site must not show there: give its line in `GAMES` `noBoard: true` (Territory.io has it).
+
+**Until the Worker is updated** (pasted by hand, or by itself after "Make it update by itself"), the old Worker answers
+"Not found" for `/api/news`. The strip then still works, in a simpler way: it reads a few boards and shows who holds the
+records, without "just" or "5 min ago", and its label says RECORDS instead of LIVE. To test: open
+https://pocketarcade.net/api/news. A new Worker answers with `{"now":...,"news":[...`.
 
 ## A new game
 

@@ -15,6 +15,8 @@
    Thumbs up (see "Likes" further down). The answer to GET /api/plays also carries them, so the front page asks once:
    liked: the games with at least one like, most liked first; likes: { game: number }, only for games with 100 or more.
    POST /api/likes { game, dev, on }      -> { ok: true, on }   (dev: the device's own random id; on: false takes the like back)
+   The newest records, for the strip of moving text along the bottom of the front page (see "News" further down):
+   GET  /api/news                         -> { now, news: [{ game, name, score, rank, at }, ...] }
    A player's scores and badges on every device (see "Profiles" further down):
    POST /api/profile { name, pin[, data] } -> { ok: true, name, data, best, lower }   (needs the name's PIN) */
 
@@ -41,7 +43,7 @@ const GAMES = {
   higherlower: { max: 1000 }, // Higher or Lower: right guesses in a row.
   pool: { max: 100000 }, // 3D Pool: points for balls potted plus a win bonus, against the computer.
   pingpong: { max: 1000 }, // Ping Pong: 1 a point won, 10 a game won, 40 for winning the match (best of 3).
-  territory: { max: 1000000 }, // Territory.io: 1 a square of land captured and 100 a knock-out, x2 on Normal and x3 on Hard. Endless, so the cap is generous.
+  territory: { max: 1000000, noBoard: true }, // Territory.io: 1 a square of land captured and 100 a knock-out, x2 on Normal and x3 on Hard. Endless, so the cap is generous. noBoard: the site shows no leaderboard for it, so it is never in the news either.
   fliprider: { max: 40000 }, // Flip Rider: the total of the best points on its 20 levels, at most 2000 a level.
   lights: { min: 100, max: 1000, lowerWins: true }, // Start Lights: the average of 5 reaction times in milliseconds. Under 100 is a jump start in the game, 1000 its slowest time.
   gp: { max: 0 }, // Apex GP has no board of its own (max 0 refuses every score), only one per track below. This line lets its plays be counted.
@@ -246,6 +248,36 @@ async function setLike(db, body, who) {
   return json({ ok: true, on });
 }
 
+/* ---------- News ----------
+   The newest records, for the strip of moving text along the bottom of the front page (js/ticker.js): "OLIVER just set
+   a new Snake record". Nothing new is saved for it. Table best already holds each name's best score in every game and
+   when it was set (at), so the news is read straight from the boards:
+   - every board's top 10, each with its place (rank) and when the score was set;
+   - of all those, the NEWS newest are sent, plus every board's number 1 (the record holder), however old.
+   So only names that are on a top 10 anyway are ever sent. Games without a board (noBoard, or max 0) are left out.
+   It is one question to the database that reads at most 10 rows per board, whatever the number of players.
+   now is the server's clock, so the website can say "5 min ago" without trusting the clock of the phone. */
+const NEWS = 16; // The newest top 10 scores that are sent (the record holders come on top of that).
+async function getNews(db) {
+  const ids = Object.keys(GAMES).filter((g) => GAMES[g].max > 0 && !GAMES[g].noBoard && /^[a-z]+$/.test(g));
+  // One SELECT per board, glued together with UNION ALL. The ids come from GAMES above (letters only), never from a visitor.
+  const sql = ids.map((g) => `SELECT * FROM (SELECT game, name, score, at FROM best WHERE game = '${g}' ORDER BY score ${GAMES[g].lowerWins ? 'ASC' : 'DESC'}, at ASC LIMIT ${TOP})`).join(' UNION ALL ');
+  const { results } = await db.prepare(sql).all();
+  const all = [];
+  for (const g of ids) {
+    const low = GAMES[g].lowerWins;
+    results.filter((r) => r.game === g)
+      .sort((a, b) => (low ? a.score - b.score : b.score - a.score) || a.at - b.at)
+      .forEach((r, i) => all.push({ game: g, name: r.name, score: r.score, rank: i + 1, at: r.at }));
+  }
+  all.sort((a, b) => b.at - a.at);
+  const news = all.filter((r, i) => i < NEWS || r.rank === 1);
+  // Browsers may keep this answer for 20 seconds, so reloading the front page over and over doesn't ask the database every time.
+  return new Response(JSON.stringify({ now: Date.now(), news }), {
+    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=20' },
+  });
+}
+
 /* ---------- Profiles ----------
    Lets a player's best scores, streak, badges and Fishing book follow their name and PIN to every phone and computer.
    The website keeps them on each device (localStorage) and merges them with this copy: on page load, after typing the
@@ -305,8 +337,10 @@ async function handle(request, env) {
   const isPlays = url.pathname === '/api/plays';
   const isProfile = url.pathname === '/api/profile';
   const isLikes = url.pathname === '/api/likes';
-  if (url.pathname !== '/api/scores' && !isName && !isPlays && !isProfile && !isLikes) return json({ error: 'Not found' }, 404);
+  const isNews = url.pathname === '/api/news';
+  if (url.pathname !== '/api/scores' && !isName && !isPlays && !isProfile && !isLikes && !isNews) return json({ error: 'Not found' }, 404);
   if (isPlays && request.method === 'GET') return getPlays(env.DB);
+  if (isNews) return request.method === 'GET' ? getNews(env.DB) : json({ error: 'Method not allowed' }, 405);
 
   if (request.method === 'GET' && !isName && !isProfile && !isLikes) {
     const game = url.searchParams.get('game');

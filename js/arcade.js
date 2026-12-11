@@ -1199,6 +1199,8 @@
     // For games with a board per track: show the best score for that board at the top of the game screen.
     best: (bid) => { bestEl.textContent = fmtBest(bid); },
     fmt,
+    // For js/ticker.js: opens the Leaderboard page on one board (a game, or an Apex GP track). Front page only.
+    boards: (bid) => { if (boards) openBoards(bid); },
   };
 
   /* ---------- Add to home screen ---------- */
