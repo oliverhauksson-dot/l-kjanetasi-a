@@ -18,7 +18,9 @@
    The newest records, for the strip of moving text along the bottom of the front page (see "News" further down):
    GET  /api/news                         -> { now, news: [{ game, name, score, rank, at }, ...] }
    A player's scores and badges on every device (see "Profiles" further down):
-   POST /api/profile { name, pin[, data] } -> { ok: true, name, data, best, lower }   (needs the name's PIN) */
+   POST /api/profile { name, pin[, data] } -> { ok: true, name, data, best, lower }   (needs the name's PIN)
+   The crown (see "Crowns" further down): the number 1 of Snake is its world champion. The answers to /api/scores for
+   Snake also carry lost: { at } when that name was number 1 and someone took the crown from them. */
 
 // The best score a very good player can really reach in each game (for Memory, the fewest moves).
 // Anything outside is refused, so a faked "Snake: 400" can't take the top spot. Raise a number if real players hit it.
@@ -53,6 +55,9 @@ const GAMES = {
   gpvalley: { min: 6800, max: 30000, lowerWins: true }, // Pine Valley: a perfect lap is about 1:22.
   gpdunes: { min: 7500, max: 30000, lowerWins: true }, // Dune Lights: a perfect lap is about 1:30.
 };
+// Every object in JavaScript also answers to names like "constructor" and "toString". Without this line GAMES['constructor']
+// counted as a game, and a score sent for it by hand was saved. Now only the names listed above are games.
+Object.setPrototypeOf(GAMES, null);
 
 // Names that are refused. Checked after removing spaces, dashes and look-alike digits (5H1T -> SHIT).
 // LONG words are blocked anywhere in a name; SHORT ones only as the whole name, so a name like CLASS still works.
@@ -317,6 +322,57 @@ async function profile(db, body, who) {
   return json({ ok: true, name, data, best, lower });
 }
 
+/* ---------- Crowns ----------
+   The number 1 of a game's board is that game's world champion: the game shows "OLIVER er heimsmeistari í Snake" with
+   a crown (js/crown.js on the website). Only the games in CROWNS have one. For now that is Snake.
+   Who wears the crown needs nothing saved: it is simply the top of the board. What is saved here is every time the
+   crown changes hands (table crowns: who took it, with what score, from whom), so that
+   - the old champion can be told "You lost your crown" the next time they open the site, on any phone or computer
+     (the lost: { at } in the answers to /api/scores), and
+   - the record strip and Jurtu TV can tell about it later ("TEDDA just took the Snake crown from OLIVER!").
+   A champion who beats their own record keeps the crown: nothing changes hands, so nothing is saved.
+   Only the last CROWN_KEEP changes of a game are kept. The table is made here the first time it is needed.
+   Nothing in here can stop a score from being saved: if the crown part fails, the board is answered without it. */
+const CROWNS = ['snake'];
+const CROWN_KEEP = 20; // Crown changes remembered for each game.
+let crownTable = false;
+async function makeCrownTable(db) {
+  if (crownTable) return;
+  await db.prepare('CREATE TABLE IF NOT EXISTS crowns (game TEXT NOT NULL, at INTEGER NOT NULL, name TEXT NOT NULL, score INTEGER NOT NULL, was TEXT NOT NULL, was_score INTEGER NOT NULL, PRIMARY KEY (game, at))').run();
+  crownTable = true;
+}
+// Who wears a game's crown right now: { name, score }, or null for an empty board or a game without a crown.
+async function champion(db, game) {
+  if (!CROWNS.includes(game)) return null;
+  try {
+    return await db.prepare(`SELECT name, score FROM best WHERE game = ? ORDER BY score ${GAMES[game].lowerWins ? 'ASC' : 'DESC'}, at ASC LIMIT 1`).bind(game).first();
+  } catch (e) { return null; }
+}
+// Adds the crown part to a board's answer (out) for the player called name.
+// before: who wore the crown just before name's score was saved (only after a POST).
+async function crowned(db, game, name, out, before) {
+  if (!CROWNS.includes(game)) return out;
+  try {
+    const top = out.scores[0];
+    const took = !!top && !!before && top.name === name && before.name !== name; // This score took the crown from someone else.
+    const other = !!top && !!name && top.name !== name; // name is not the champion: did they lose the crown?
+    if (!took && !other) return out;
+    await makeCrownTable(db);
+    if (took) {
+      await db.batch([
+        db.prepare('INSERT OR REPLACE INTO crowns (game, at, name, score, was, was_score) VALUES (?, ?, ?, ?, ?, ?)').bind(game, Date.now(), name, top.score, before.name, before.score),
+        db.prepare('DELETE FROM crowns WHERE game = ? AND at NOT IN (SELECT at FROM crowns WHERE game = ? ORDER BY at DESC LIMIT ?)').bind(game, game, CROWN_KEEP),
+      ]);
+    }
+    // The newest time they lost it counts. (Once they win it back they are number 1 again and this is skipped.)
+    if (other) {
+      const row = await db.prepare('SELECT at FROM crowns WHERE game = ? AND was = ? ORDER BY at DESC LIMIT 1').bind(game, name).first();
+      if (row) out.lost = { at: row.at };
+    }
+  } catch (e) { /* The board itself is fine: answer without the crown part. */ }
+  return out;
+}
+
 export default {
   // Lets jurtu.com read the answers, even though the Worker lives on pocketarcade.net.
   async fetch(request, env) {
@@ -325,7 +381,10 @@ export default {
       ? { 'access-control-allow-origin': origin, 'access-control-allow-methods': 'GET, POST', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '86400', vary: 'Origin' }
       : { vary: 'Origin' };
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
-    const res = await handle(request, env);
+    // Two addresses have their own part at the end of this file: POST /api/oops (a game crashed, see "Crashes") and
+    // POST /api/admin (the owner's admin page, see "Admin"). Everything else is in handle() below.
+    const path = new URL(request.url).pathname;
+    const res = await (path === '/api/admin' ? admin(request, env) : path === '/api/oops' ? oops(request, env) : handle(request, env));
     for (const [k, v] of Object.entries(cors)) res.headers.set(k, v);
     return res;
   },
@@ -345,7 +404,8 @@ async function handle(request, env) {
   if (request.method === 'GET' && !isName && !isProfile && !isLikes) {
     const game = url.searchParams.get('game');
     if (!GAMES[game]) return json({ error: 'Unknown game' }, 400);
-    return json(Object.assign({ all: true }, await board(env.DB, game, cleanName(url.searchParams.get('name')))));
+    const asker = cleanName(url.searchParams.get('name'));
+    return json(await crowned(env.DB, game, asker, Object.assign({ all: true }, await board(env.DB, game, asker))));
   }
 
   if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
@@ -377,6 +437,7 @@ async function handle(request, env) {
   const { n } = await env.DB.prepare('SELECT COUNT(*) AS n FROM hits WHERE who = ? AND at > ?').bind(who, now - WINDOW).first();
   if (n >= LIMIT) return json({ error: 'Slow down! Try again in a few minutes.' }, 429);
 
+  const before = await champion(env.DB, body.game); // Who wears the crown now, to see if this score takes it ("Crowns" above).
   // The score is kept only when it beats that name's best.
   const beats = rules.lowerWins ? 'excluded.score < best.score' : 'excluded.score > best.score';
   await env.DB.batch([
@@ -385,5 +446,281 @@ async function handle(request, env) {
     env.DB.prepare(`INSERT INTO best (game, name, score, at) VALUES (?, ?, ?, ?)
       ON CONFLICT (game, name) DO UPDATE SET score = excluded.score, at = excluded.at WHERE ${beats}`).bind(body.game, name, score, now),
   ]);
-  return json(Object.assign({ ok: true, all: true }, await board(env.DB, body.game, name)));
+  return json(await crowned(env.DB, body.game, name, Object.assign({ ok: true, all: true }, await board(env.DB, body.game, name)), before));
+}
+
+/* ---------- Crashes ----------
+   When a game stops with an error, the player sees "Oops!" with a Restart button (js/arcade.js), and the website tells
+   this server which game it was and what the error said. The admin page lists them, so a game that breaks on players'
+   phones gets noticed.
+   POST /api/oops { game, text }          -> { ok: true }
+   A visitor counts once per game per day (the same scrambled internet address as for plays, it changes every day), so
+   the number says how many players a crash hit, and nobody can fill the database by sending the same crash forever.
+   Nothing about the player is kept with it. The counts are deleted after 30 days.
+   The two tables are made here the first time they are needed. */
+const OOPS_TEXT = 160; // Letters kept of one error message.
+const OOPS_DAYS = 30;
+let oopsTables = false;
+async function makeOopsTables(db) {
+  if (oopsTables) return;
+  await db.batch([
+    db.prepare('CREATE TABLE IF NOT EXISTS oops (game TEXT NOT NULL, text TEXT NOT NULL, day TEXT NOT NULL, n INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (game, text, day))'),
+    db.prepare('CREATE TABLE IF NOT EXISTS oopsed (who TEXT NOT NULL, game TEXT NOT NULL, day TEXT NOT NULL, PRIMARY KEY (who, game, day))'),
+  ]);
+  oopsTables = true;
+}
+async function oops(request, env) {
+  if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
+  if (!SITES.includes(request.headers.get('origin'))) return json({ error: 'Forbidden' }, 403);
+  let body;
+  try { body = await request.json(); } catch (e) { return json({ error: 'Bad request' }, 400); }
+  if (!body || typeof body !== 'object') return json({ error: 'Bad request' }, 400);
+  // 'ladder' is the Daily Challenge's Word Ladder (not in GAMES). Anything else that is not a game is filed under 'other'.
+  const game = GAMES[body.game] || body.game === 'ladder' ? body.game : 'other';
+  const text = String(body.text ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, OOPS_TEXT);
+  if (!text) return json({ error: 'Bad request' }, 400);
+  const db = env.DB, now = Date.now(), day = dayOf(now);
+  await makeOopsTables(db);
+  const first = await db.prepare('INSERT INTO oopsed (who, game, day) VALUES (?, ?, ?) ON CONFLICT DO NOTHING').bind(await visitor(request), game, day).run();
+  if (first.meta.changes) {
+    await db.batch([
+      db.prepare('INSERT INTO oops (game, text, day, n, at) VALUES (?, ?, ?, 1, ?) ON CONFLICT (game, text, day) DO UPDATE SET n = n + 1, at = excluded.at').bind(game, text, day, now),
+      db.prepare('DELETE FROM oopsed WHERE day < ?').bind(day),
+      db.prepare('DELETE FROM oops WHERE day < ?').bind(dayOf(now - OOPS_DAYS * 864e5)),
+    ]);
+  }
+  return json({ ok: true });
+}
+
+/* ---------- Admin ----------
+   For the admin page (admin/ on the site, jurtu.com/admin/): the site's numbers, and tidying the leaderboards.
+   Everything goes through one address, and every request must carry the admin password:
+   POST /api/admin { key, act, ... }      -> { ok: true, ... }
+   THE PASSWORD IS NOT IN THIS FILE, and must never be: this file is public on GitHub. It is a secret kept in Cloudflare
+   (Worker > Settings > Variables and Secrets > Add > type Secret, name ADMIN_KEY), which this code reads as env.ADMIN_KEY.
+   Until that secret exists (12 letters or more), every request here is refused, so nothing is open by accident.
+   Wrong passwords are counted like wrong PINs (table tries, under the name *admin, which no player can have):
+   ADMIN_TRIES in 15 minutes from one visitor and ADMIN_ALL_TRIES in 15 minutes from everyone, then the door stays shut
+   (also for the right password) until those 15 minutes have passed.
+   key is checked on every request; there is no "logged in" state on the server, and the page keeps it only in memory.
+   What act can be:
+     see                     everything the page shows first: plays, players today, likes, every board's size and record,
+                             the newest scores, crashes, removed scores, banned names
+     board   { game }        every name on one board (up to BOARD_ROWS), best first
+     find    { q }           names with q in them
+     name    { name }        one name: when it was taken, whether it is banned, its score and place on every board
+     remove  { game, name }  takes one score off a board. It goes to table bin, so it can be put back for BIN_DAYS days
+     wipe    { name }        takes a name off every board (also to the bin)
+     restore { game, name }  puts a removed score back, unless the name has set a better one since
+     ban     { name }        takes the name off every board and locks it: its PIN is replaced by the word in BANNED,
+                             which no PIN can ever match, so nobody can use the name again
+     unban   { name }        frees a banned name: the next player to use it picks a new PIN
+     pin     { name }        forgets a name's PIN (someone forgot theirs). The scores stay. The next player to type the
+                             name picks a new PIN, so tell the player to do it right away
+     clear                   empties the crash list
+   Tables bin, oops and oopsed are made here the first time they are needed. */
+const ADMIN_V = 1; // The admin page shows a note when this number is lower than the one it was written for.
+const ADMIN_MIN = 12; // The shortest password that is accepted as ADMIN_KEY.
+const ADMIN_TRIES = 3; // Wrong passwords one visitor can send in ADMIN_WINDOW...
+const ADMIN_ALL_TRIES = 15; // ...and everyone together.
+const ADMIN_WINDOW = 15 * 60 * 1000; // 15 minutes.
+const ADMIN_NAME = '*admin'; // Wrong passwords are filed under this name in table tries. A player's name can't have a * in it.
+const BANNED = 'banned'; // What a banned name has in place of its PIN's hash. A real hash is 64 letters and digits.
+const BIN_DAYS = 30; // How long a removed score can be put back.
+const NEWEST = 40; // The newest scores the page gets.
+const BOARD_ROWS = 500;
+const NEAR = 0.9; // A score this close to the game's maximum (or minimum) gets a mark on the admin page.
+
+// Compares the typed password with the secret without giving away, through timing, how much of it was right.
+async function sameSecret(a, b) {
+  const enc = new TextEncoder();
+  const [x, y] = await Promise.all([crypto.subtle.digest('SHA-256', enc.encode(a)), crypto.subtle.digest('SHA-256', enc.encode(b))]);
+  const p = new Uint8Array(x), q = new Uint8Array(y);
+  let diff = 0;
+  for (let i = 0; i < p.length; i++) diff |= p[i] ^ q[i];
+  return diff === 0;
+}
+let adminTables = false;
+async function makeAdminTables(db) {
+  if (adminTables) return;
+  await makePlayTables(db);
+  await makeLikeTables(db);
+  await makeOopsTables(db);
+  await db.batch([
+    db.prepare('CREATE TABLE IF NOT EXISTS bin (game TEXT NOT NULL, name TEXT NOT NULL, score INTEGER NOT NULL, at INTEGER NOT NULL, gone INTEGER NOT NULL, PRIMARY KEY (game, name))'),
+    db.prepare('CREATE TABLE IF NOT EXISTS profiles (name TEXT PRIMARY KEY, data TEXT NOT NULL, at INTEGER NOT NULL)'),
+  ]);
+  adminTables = true;
+}
+const hasBoard = (game) => GAMES[game].max > 0 && !GAMES[game].noBoard;
+// Is this score suspiciously good? Within a tenth of the best the server accepts at all for that game.
+function near(game, score) {
+  const r = GAMES[game];
+  if (!r) return false;
+  return r.lowerWins ? r.min !== undefined && score <= r.min / NEAR : score >= r.max * NEAR;
+}
+// Moves scores from the boards to the bin: one name's score in one game, or (without game) on every board.
+// A name's older removed score in the same game is replaced. Removed scores older than BIN_DAYS are deleted for good.
+function toBin(db, name, game, now) {
+  const where = game ? 'game = ? AND name = ?' : 'name = ?', args = game ? [game, name] : [name];
+  return [
+    db.prepare(`INSERT INTO bin (game, name, score, at, gone) SELECT game, name, score, at, ? FROM best WHERE ${where}
+      ON CONFLICT (game, name) DO UPDATE SET score = excluded.score, at = excluded.at, gone = excluded.gone`).bind(now, ...args),
+    db.prepare(`DELETE FROM best WHERE ${where}`).bind(...args),
+    db.prepare('DELETE FROM bin WHERE gone < ?').bind(now - BIN_DAYS * 864e5),
+  ];
+}
+
+async function adminSee(db) {
+  const now = Date.now(), today = dayOf(now), start = Date.parse(today), month = dayOf(now - 29 * 864e5);
+  // One trip to the database for the whole page.
+  const [plays, seen, thumbs, tops, newest, scores, people, banned, crashes, bin] = await db.batch([
+    db.prepare('SELECT game, day, n FROM plays WHERE day >= ? ORDER BY day').bind(month),
+    db.prepare('SELECT day, COUNT(DISTINCT who) AS n FROM played WHERE day >= ? GROUP BY day').bind(dayOf(now - 864e5)),
+    db.prepare('SELECT game, n FROM liked WHERE n > 0'),
+    // Every board's size, with its highest and its lowest score (which of the two is the record depends on the game).
+    db.prepare(`SELECT game, name, score, hi, lo, n FROM (SELECT game, name, score,
+      ROW_NUMBER() OVER (PARTITION BY game ORDER BY score DESC, at ASC) AS hi,
+      ROW_NUMBER() OVER (PARTITION BY game ORDER BY score ASC, at ASC) AS lo,
+      COUNT(*) OVER (PARTITION BY game) AS n FROM best) WHERE hi = 1 OR lo = 1`),
+    db.prepare('SELECT game, name, score, at FROM best ORDER BY at DESC LIMIT ?').bind(NEWEST),
+    db.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(at >= ?), 0) AS fresh FROM best').bind(start),
+    db.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(at >= ?), 0) AS fresh FROM players WHERE pin != ?').bind(start, BANNED),
+    db.prepare('SELECT name, at FROM players WHERE pin = ? ORDER BY at DESC LIMIT 200').bind(BANNED),
+    db.prepare(`SELECT game, text, SUM(n) AS n, SUM(CASE WHEN day >= ? THEN n ELSE 0 END) AS week, MAX(at) AS last
+      FROM oops WHERE day >= ? GROUP BY game, text ORDER BY last DESC LIMIT 100`).bind(dayOf(now - 6 * 864e5), month),
+    db.prepare('SELECT game, name, score, at, gone FROM bin WHERE gone >= ? ORDER BY gone DESC LIMIT 200').bind(now - BIN_DAYS * 864e5),
+  ]);
+  const boards = {};
+  for (const g in GAMES) boards[g] = { n: 0, top: null, low: !!GAMES[g].lowerWins, off: !hasBoard(g) };
+  for (const r of tops.results) {
+    const b = boards[r.game];
+    if (!b) continue;
+    b.n = r.n;
+    if ((b.low ? r.lo : r.hi) === 1) b.top = [r.name, r.score];
+  }
+  const likes = {};
+  for (const r of thumbs.results) if (GAMES[r.game]) likes[r.game] = r.n;
+  const count = (day) => (seen.results.find((r) => r.day === day) || { n: 0 }).n;
+  const list = plays.results.filter((r) => GAMES[r.game]);
+  return json({
+    ok: true, v: ADMIN_V, now,
+    today: {
+      day: today, players: count(today), was: count(dayOf(now - 864e5)),
+      plays: list.reduce((n, r) => n + (r.day === today ? r.n : 0), 0),
+      names: people.results[0].fresh, scores: scores.results[0].fresh,
+    },
+    names: people.results[0].n, scores: scores.results[0].n,
+    plays: list.map((r) => [r.game, r.day, r.n]),
+    boards, likes,
+    newest: newest.results.filter((r) => GAMES[r.game]).map((r) => ({ game: r.game, name: r.name, score: r.score, at: r.at, near: near(r.game, r.score) })),
+    crashes: crashes.results, bin: bin.results.filter((r) => GAMES[r.game]), banned: banned.results,
+  });
+}
+async function adminName(db, name) {
+  const [who, scores, saved] = await db.batch([
+    db.prepare('SELECT pin, at FROM players WHERE name = ?').bind(name),
+    db.prepare('SELECT game, score, at FROM best WHERE name = ?').bind(name),
+    db.prepare('SELECT at FROM profiles WHERE name = ?').bind(name),
+  ]);
+  const rows = scores.results.filter((r) => GAMES[r.game]);
+  // The name's place on each board: 1 + everyone with a better score (or the same score, set earlier).
+  const ahead = rows.length ? await db.batch(rows.map((r) => db.prepare(`SELECT COUNT(*) AS n FROM best WHERE game = ? AND (score ${GAMES[r.game].lowerWins ? '<' : '>'} ? OR (score = ? AND at < ?))`)
+    .bind(r.game, r.score, r.score, r.at))) : [];
+  const me = who.results[0];
+  return json({
+    ok: true, name, made: me ? me.at : null, banned: !!me && me.pin === BANNED, saved: !!saved.results[0],
+    scores: rows.map((r, i) => ({ game: r.game, score: r.score, at: r.at, rank: ahead[i].results[0].n + 1 })).sort((a, b) => a.rank - b.rank || b.at - a.at),
+  });
+}
+async function admin(request, env) {
+  if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
+  if (!SITES.includes(request.headers.get('origin'))) return json({ error: 'Forbidden' }, 403);
+  const secret = typeof env.ADMIN_KEY === 'string' ? env.ADMIN_KEY.trim() : ''; // A space pasted in by accident must not lock the owner out.
+  if (secret.length < ADMIN_MIN) return json({ error: 'No admin password is set.' }, 503);
+  let body;
+  try { body = await request.json(); } catch (e) { return json({ error: 'Bad request' }, 400); }
+  if (!body || typeof body !== 'object') return json({ error: 'Bad request' }, 400);
+  const db = env.DB, now = Date.now(), who = await visitor(request);
+  const tried = await db.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(who = ?), 0) AS mine FROM tries WHERE name = ? AND at > ?').bind(who, ADMIN_NAME, now - ADMIN_WINDOW).first();
+  if (tried.mine >= ADMIN_TRIES || tried.n >= ADMIN_ALL_TRIES) return json({ error: 'Too many wrong passwords. Try again in 15 minutes.' }, 429);
+  if (typeof body.key !== 'string' || !(await sameSecret(body.key.trim(), secret))) {
+    await db.batch([
+      db.prepare('INSERT INTO tries (who, name, at) VALUES (?, ?, ?)').bind(who, ADMIN_NAME, now),
+      db.prepare('DELETE FROM tries WHERE at < ?').bind(now - TRY_WINDOW),
+    ]);
+    return json({ error: 'Wrong password.' }, 403);
+  }
+  await makeAdminTables(db);
+
+  const act = body.act;
+  if (act === 'see') return adminSee(db);
+  if (act === 'clear') {
+    await db.prepare('DELETE FROM oops').run();
+    return json({ ok: true });
+  }
+  if (act === 'board') {
+    if (!GAMES[body.game]) return json({ error: 'Unknown game' }, 400);
+    const [rows, total] = await db.batch([
+      db.prepare(`SELECT name, score, at FROM best WHERE game = ? ORDER BY score ${GAMES[body.game].lowerWins ? 'ASC' : 'DESC'}, at ASC LIMIT ?`).bind(body.game, BOARD_ROWS),
+      db.prepare('SELECT COUNT(*) AS n FROM best WHERE game = ?').bind(body.game),
+    ]);
+    return json({ ok: true, total: total.results[0].n, rows: rows.results.map((r) => [r.name, r.score, r.at]) });
+  }
+  if (act === 'find') {
+    const q = cleanName(body.q);
+    if (!q) return json({ ok: true, names: [], more: false });
+    // _ can be part of a name, but in LIKE it stands for any letter, so it is escaped.
+    const like = '%' + q.replace(/[\\%_]/g, '\\$&') + '%';
+    const { results } = await db.prepare("SELECT name FROM players WHERE name LIKE ? ESCAPE '\\' UNION SELECT name FROM best WHERE name LIKE ? ESCAPE '\\' ORDER BY name LIMIT 31").bind(like, like).all();
+    return json({ ok: true, names: results.slice(0, 30).map((r) => r.name), more: results.length > 30 });
+  }
+
+  // Everything below is about one name.
+  const name = cleanName(body.name);
+  if (!name) return json({ error: 'Type a name first (A-Z, 0-9).' }, 400);
+  if (act === 'name') return adminName(db, name);
+  if (act === 'remove') {
+    if (!GAMES[body.game]) return json({ error: 'Unknown game' }, 400);
+    const done = await db.batch(toBin(db, name, body.game, now));
+    return json({ ok: true, n: done[1].meta.changes });
+  }
+  if (act === 'wipe') {
+    const done = await db.batch(toBin(db, name, null, now));
+    return json({ ok: true, n: done[1].meta.changes });
+  }
+  if (act === 'restore') {
+    const rules = GAMES[body.game];
+    if (!rules) return json({ error: 'Unknown game' }, 400);
+    const [gone, me] = await db.batch([
+      db.prepare('SELECT score FROM bin WHERE game = ? AND name = ?').bind(body.game, name),
+      db.prepare('SELECT pin FROM players WHERE name = ?').bind(name),
+    ]);
+    if (!gone.results[0]) return json({ error: 'That score is not among the removed ones anymore.' }, 400);
+    if (me.results[0] && me.results[0].pin === BANNED) return json({ error: name + ' is banned. Lift the ban first.' }, 400);
+    // Back on the board, unless the name has set a better score in the meantime: then that one stays.
+    const beats = rules.lowerWins ? 'excluded.score < best.score' : 'excluded.score > best.score';
+    const done = await db.batch([
+      db.prepare(`INSERT INTO best (game, name, score, at) SELECT game, name, score, at FROM bin WHERE game = ? AND name = ?
+        ON CONFLICT (game, name) DO UPDATE SET score = excluded.score, at = excluded.at WHERE ${beats}`).bind(body.game, name),
+      db.prepare('DELETE FROM bin WHERE game = ? AND name = ?').bind(body.game, name),
+    ]);
+    return json({ ok: true, kept: !done[0].meta.changes });
+  }
+  if (act === 'ban') {
+    const done = await db.batch([
+      db.prepare('INSERT INTO players (name, pin, at) VALUES (?, ?, ?) ON CONFLICT (name) DO UPDATE SET pin = excluded.pin, at = excluded.at').bind(name, BANNED, now),
+      ...toBin(db, name, null, now),
+    ]);
+    return json({ ok: true, name, n: done[2].meta.changes });
+  }
+  if (act === 'unban') {
+    const done = await db.prepare('DELETE FROM players WHERE name = ? AND pin = ?').bind(name, BANNED).run();
+    return json({ ok: true, name, n: done.meta.changes });
+  }
+  if (act === 'pin') {
+    const done = await db.prepare('DELETE FROM players WHERE name = ? AND pin != ?').bind(name, BANNED).run();
+    return json({ ok: true, name, n: done.meta.changes });
+  }
+  return json({ error: 'Bad request' }, 400);
 }

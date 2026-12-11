@@ -22,6 +22,8 @@ CORE.push('fonts/archivo-wide-700.woff2');
 CORE.push('js/random.js', 'js/likes.js', 'js/previews.js');
 // The strip with the newest records along the bottom of the front page (the records themselves always come from the internet).
 CORE.push('js/ticker.js');
+// The world champion's crown in Snake (who wears it always comes from the internet; offline the last name heard of is shown).
+CORE.push('js/crown.js');
 const HOME = new URL('./', self.location).href;
 
 self.addEventListener('install', (e) => {

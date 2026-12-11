@@ -61,6 +61,33 @@ CREATE TABLE IF NOT EXISTS profiles (
   at INTEGER NOT NULL
 );
 
+-- Scores the owner removed on the admin page (POST /api/admin). They can be put back for 30 days, then they are deleted.
+-- worker.js makes this table and the next two by itself too.
+CREATE TABLE IF NOT EXISTS bin (
+  game TEXT NOT NULL,
+  name TEXT NOT NULL,
+  score INTEGER NOT NULL,
+  at INTEGER NOT NULL,
+  gone INTEGER NOT NULL,
+  PRIMARY KEY (game, name)
+);
+-- Games that stopped with an error on a player's device (POST /api/oops): how many players each error hit, per day.
+CREATE TABLE IF NOT EXISTS oops (
+  game TEXT NOT NULL,
+  text TEXT NOT NULL,
+  day TEXT NOT NULL,
+  n INTEGER NOT NULL,
+  at INTEGER NOT NULL,
+  PRIMARY KEY (game, text, day)
+);
+-- Who already reported a crash in a game today (the same hashed visitor as in played), so one visitor counts once.
+CREATE TABLE IF NOT EXISTS oopsed (
+  who TEXT NOT NULL,
+  game TEXT NOT NULL,
+  day TEXT NOT NULL,
+  PRIMARY KEY (who, game, day)
+);
+
 -- Thumbs up (POST /api/likes). worker.js makes these three tables by itself too.
 -- One row per like. dev is a scrambled copy of the device's own random id (different for every game), who is the same
 -- hashed visitor as in played.
@@ -84,3 +111,15 @@ CREATE TABLE IF NOT EXISTS likehits (
   n INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS likehits_by_day ON likehits (day);
+
+-- Every time Snake's crown changed hands: name took it with score, from was (who had was_score), at that time.
+-- Only the last 20 changes of a game are kept. worker.js makes this table by itself too (see "Crowns" there).
+CREATE TABLE IF NOT EXISTS crowns (
+  game TEXT NOT NULL,
+  at INTEGER NOT NULL,
+  name TEXT NOT NULL,
+  score INTEGER NOT NULL,
+  was TEXT NOT NULL,
+  was_score INTEGER NOT NULL,
+  PRIMARY KEY (game, at)
+);
