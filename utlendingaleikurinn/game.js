@@ -14,7 +14,8 @@
   /* ---------- 1. Engine ---------- */
   const TIER_PTS = [0, 10, 25, 50, 100];
   const ONLY = 25; // An answer nobody else in the room gave.
-  const TIERS = ['', 'Common', 'Good one', 'Rare', 'Super rare!'];
+  // How deep an answer sinks when the answers show. The rarest land on the bottom, at Útlendingastofnun.
+  const TIERS = ['Still at the top', 'Common', 'Good one', 'Rare', 'Útlendingastofnun'];
 
   // Two answers are the same if they match after this: small letters, Icelandic letters and accents made plain,
   // "the" / "a" in front dropped, and no spaces, dashes or dots.
@@ -250,7 +251,7 @@
       const note = el('p', 'msg', msg || '');
       const how = el('ol', 'utl-how');
       ['Everyone gets the same question, like "Name a dog breed".', 'Type one right answer before the time runs out.',
-        'Answers everyone thinks of get 10 points. The rarest ones get 100.', 'Nobody else in the room said it? +25 more.']
+        'Then the answers sink: the ones everyone thinks of stop near the top for 10 points. The rarest sink all the way down to Útlendingastofnun for 100.', 'Nobody else in the room said it? +25 more.']
         .forEach((t) => how.appendChild(el('li', null, t)));
       const card = el('div', 'utl-card');
       card.append(el('h3', null, 'Play with friends (up to 8)'), who, btn('Make a room', '', () => { if (named()) open(newCode(), true, 0); }),
@@ -417,18 +418,34 @@
       hudLine();
       const box = screen('reveal');
       box.append(el('p', 'utl-small', 'Question ' + (m.i + 1) + ': ' + q.q));
-      const rows = el('ul', 'utl-res');
+      // The sea: one zone per depth, the shallowest on top. Each answer is put in the zone it belongs to, and then
+      // sinks there from the surface (see sink below), so the layout is plain page layout and nothing can overlap.
+      const sea = el('div', 'utl-sea');
       const names = Object.keys(m.scores);
       names.sort((a, b) => ((m.res[b] || {}).pts || 0) - ((m.res[a] || {}).pts || 0));
-      names.forEach((n) => {
-        const x = m.res[n], a = x && x.a ? P.byKey[x.a] : null;
-        const li = el('li', 'utl-row t' + (x && x.a ? x.tier : 0) + (n === S.name ? ' me' : ''));
-        li.append(el('span', 'who', n), el('span', 'ans', a ? a.name : x && x.a ? x.a : (x ? 'gave up' : 'no answer')));
-        if (x && x.a) li.append(el('span', 'stamp', TIERS[x.tier]), el('span', 'pts', '+' + (x.pts - (x.only ? ONLY : 0)) + (x.only ? ' +' + ONLY + ' only you!' : '')));
-        else li.append(el('span', 'stamp', ''), el('span', 'pts', '0'));
-        rows.appendChild(li);
-      });
-      box.appendChild(rows);
+      const tierOf = (n) => { const x = m.res[n]; return x && x.a ? x.tier : 0; };
+      const rows = [];
+      for (let t = names.some((n) => tierOf(n) === 0) ? 0 : 1; t <= 4; t++) {
+        const zone = el('div', 'utl-zone z' + t);
+        const depth = el('p', 'utl-depth'); depth.append(el('span', null, TIERS[t]), el('span', null, TIER_PTS[t] + ' pts'));
+        zone.appendChild(depth);
+        names.filter((n) => tierOf(n) === t).forEach((n) => {
+          const x = m.res[n], a = x && x.a ? P.byKey[x.a] : null;
+          const row = el('div', 'utl-row t' + t + (n === S.name ? ' me' : ''));
+          row.append(el('span', 'who', n), el('span', 'ans', a ? a.name : x && x.a ? x.a : (x ? 'gave up' : 'no answer')),
+            el('span', 'pts', t ? '+' + (x.pts - (x.only ? ONLY : 0)) + (x.only ? ' +' + ONLY + ' only you!' : '') : '0'));
+          zone.appendChild(row); rows.push(row);
+        });
+        sea.appendChild(zone);
+      }
+      for (let k = 0; k < 7; k++) { // A few bubbles, each with its own place, size and speed.
+        const b = el('i', 'utl-bub');
+        b.style.left = (6 + Math.random() * 88) + '%'; b.style.width = b.style.height = (4 + Math.random() * 7) + 'px';
+        b.style.animationDuration = (5 + Math.random() * 5) + 's'; b.style.animationDelay = (-Math.random() * 8) + 's';
+        sea.appendChild(b);
+      }
+      box.appendChild(sea);
+      const landed = sink(sea, rows);
       // Rare answers nobody said (to learn something), and the most common answers.
       const said = new Set(Object.values(m.res).map((x) => x.a));
       const rare = shuffle(P.answers.filter((a) => a.tier === 4 && !said.has(a.key))).slice(0, 3);
@@ -438,7 +455,11 @@
       Object.keys(m.scores).sort((a, b) => m.scores[b] - m.scores[a]).forEach((n) => {
         const li = el('li', n === S.name ? 'me' : ''); li.append(el('span', null, n), el('b', null, m.scores[n] + ' pts')); total.appendChild(li);
       });
-      if (!S.solo) box.append(el('h3', null, 'Score'), total);
+      if (!S.solo) {
+        const score = el('div', 'utl-score'); score.append(el('h3', null, 'Score'), total); box.appendChild(score);
+        // The new score shows when the last answer has landed, so it doesn't give the ending away.
+        if (landed && score.animate) score.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: landed, fill: 'backwards' });
+      }
       const foot = el('div', 'utl-row2');
       const count = el('span', 'utl-note', '');
       foot.appendChild(count);
@@ -450,6 +471,28 @@
         count.textContent = (m.last ? 'The winner in ' : 'Next question in ') + Math.ceil(Math.max(0, until - performance.now()) / 1000) + '...';
         return true;
       });
+    }
+
+    // Lets every answer sink from the surface down to its place: the deeper, the longer it takes. An answer on the
+    // bottom (the rarest) flashes gold when it lands. Gives back how long the whole thing takes (0: no movement, for
+    // players who asked their device for less motion).
+    function sink(sea, rows) {
+      if (!sea.animate || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return 0;
+      const top = sea.getBoundingClientRect().top + 6;
+      let end = 0;
+      rows.forEach((row, k) => {
+        const dy = Math.max(0, row.getBoundingClientRect().top - top);
+        const ms = Math.min(3000, 600 + dy * 4), wait = k * 110, lean = k % 2 ? 1 : -1;
+        row.animate([
+          { transform: 'translate(0, ' + -dy + 'px) rotate(' + lean * 3 + 'deg)' },
+          { transform: 'translate(' + lean * 7 + 'px, ' + -dy * 0.45 + 'px) rotate(' + -lean * 2 + 'deg)', offset: 0.55 },
+          { transform: 'none' },
+        ], { duration: ms, delay: wait, easing: 'cubic-bezier(.3, .2, .3, 1)', fill: 'backwards' });
+        row.querySelector('.pts').animate([{ opacity: 0, transform: 'scale(.5)' }, { opacity: 1, transform: 'none' }], { duration: 280, delay: wait + ms, fill: 'backwards' });
+        if (row.classList.contains('t4')) row.animate([{ boxShadow: '0 0 0 0 rgba(243, 207, 124, .95)' }, { boxShadow: '0 0 0 16px rgba(243, 207, 124, 0)' }], { duration: 650, delay: wait + ms, iterations: 2 });
+        end = Math.max(end, wait + ms);
+      });
+      return end;
     }
 
     /* The podium */

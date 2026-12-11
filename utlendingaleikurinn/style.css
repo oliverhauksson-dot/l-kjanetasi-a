@@ -86,20 +86,25 @@ noscript p { text-align: center; padding: 30px 16px; }
 .utl-got { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
 .utl-got li { font-size: 12px; font-weight: 600; border: 1px dashed var(--muted); border-radius: 999px; padding: 2px 10px; color: var(--muted); }
 .utl-got li.done { border: 1px solid var(--green); color: var(--green); }
-.utl-res { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.utl-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "who pts" "ans stamp"; gap: 2px 10px; background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 9px 12px; }
+/* The answers sink in a sea: the surface on top, Útlendingastofnun on the bottom. One zone per depth, darker as it goes down. */
+.utl-sea { position: relative; overflow: hidden; border: 1px solid var(--edge); border-radius: 14px; background: linear-gradient(180deg, #2f86e0 0, #1d5cc0 14%, #123a8f 40%, #0a2160 68%, #040d2e 100%); box-shadow: inset 0 3px 0 rgba(255, 255, 255, .35); }
+.utl-zone { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; align-content: start; min-height: 62px; padding: 28px 10px 10px; border-top: 1px dashed rgba(255, 255, 255, .28); }
+.utl-zone:first-child { border-top: 0; }
+.utl-depth { position: absolute; inset: 8px 12px auto 12px; margin: 0; display: flex; justify-content: space-between; gap: 10px; font: 600 11px/1 var(--body); letter-spacing: 1.5px; text-transform: uppercase; color: rgba(255, 255, 255, .8); }
+.utl-zone.z4 { min-height: 86px; padding-bottom: 22px; }
+.utl-zone.z4 .utl-depth { color: var(--gold); }
+.utl-zone.z4::after { content: ""; position: absolute; inset: auto 0 0 0; height: 10px; background: linear-gradient(180deg, #b89a52, #6d5a2c); } /* The sea floor. */
+.utl-row { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "who pts" "ans ans"; gap: 2px 10px; background: rgba(6, 16, 46, .82); border: 1px solid rgba(255, 255, 255, .3); border-radius: 12px; padding: 8px 12px; }
 .utl-row.me { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
 .utl-row .who { grid-area: who; font-weight: 600; font-size: 12px; color: var(--muted); }
 .utl-row .ans { grid-area: ans; font: 600 19px/1.25 var(--body); color: #fff; word-break: break-word; }
 .utl-row .pts { grid-area: pts; font-weight: 600; font-size: 13px; text-align: right; color: var(--cyan); }
-.utl-row .stamp { grid-area: stamp; align-self: center; justify-self: end; font: 9px/1 var(--display); text-transform: uppercase; padding: 6px 7px; border: 2px solid currentColor; border-radius: 6px; transform: rotate(-4deg); }
-.utl-row.t0 .ans { color: var(--muted); font-size: 15px; }
-.utl-row.t1 .stamp { color: var(--muted); }
-.utl-row.t2 .stamp { color: var(--cyan); }
-.utl-row.t3 .stamp { color: var(--green); }
-.utl-row.t4 { background: #2a2a45; }
-.utl-row.t4 .stamp { color: var(--gold); animation: utlstamp .5s ease-out; }
-@keyframes utlstamp { from { transform: scale(2.2) rotate(-12deg); opacity: 0; } }
+.utl-row.t0 { background: rgba(6, 16, 46, .55); }
+.utl-row.t0 .ans { color: var(--ice); font-size: 15px; }
+.utl-row.t4 { background: rgba(58, 46, 12, .9); border-color: var(--gold); }
+.utl-row.t4 .ans, .utl-row.t4 .pts { color: var(--gold); }
+.utl-bub { position: absolute; bottom: -14px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .5); opacity: .5; pointer-events: none; animation: utlbub 7s linear infinite; }
+@keyframes utlbub { to { transform: translateY(-900px); opacity: 0; } }
 .utl-missed { margin: 0; border: 1px dashed var(--cyan); border-radius: 12px; padding: 10px 12px; font-weight: 600; font-size: 14px; }
 .utl-total { margin: 0; padding: 0 0 0 24px; display: grid; gap: 2px; }
 .utl-total li { padding: 3px 6px; border-radius: 6px; }
@@ -118,4 +123,4 @@ noscript p { text-align: center; padding: 30px 16px; }
 .utl-podium .p2 i { height: 76px; background: #c3d3ee; }
 .utl-podium .p3 i { height: 50px; background: #d99a6c; }
 .utl-podium .me strong { color: var(--gold); }
-@media (prefers-reduced-motion: reduce) { .utl-globe, .utl-row.t4 .stamp, .utl-answer.shake { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .utl-globe, .utl-answer.shake { animation: none; } .utl-bub { display: none; } }
