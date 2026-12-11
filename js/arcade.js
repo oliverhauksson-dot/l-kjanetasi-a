@@ -811,6 +811,9 @@
     // The first line of the stack that names a file: "ski.js:1234".
     const at = (String((err && err.stack) || '').match(/([\w-]+\.js)[^:\n]*:(\d+)/) || []).slice(1, 3).join(':');
     if (window.track) window.track('game_error', { game_name: id || 'none', message: text, at, fatal: fatal ? 1 : 0 });
+    // A game that really stopped (the "Oops!" box) is also told to our own server, so the admin page can list it
+    // (leaderboard/worker.js, "Crashes"): the game and the error text, nothing about the player. It counts once per game per day.
+    if (fatal) fetch(API + '/api/oops', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ game: id || '', text: text + (at ? ' (' + at + ')' : '') }) }).catch(() => {});
   }
   function crashed(err) {
     console.error(err);

@@ -1,0 +1,167 @@
+---
+---
+<!doctype html>
+<html lang="en">
+<head>
+<!-- The admin page: jurtu.com/admin/ . Only for the site's owner.
+     Everyone can open this file (the site's code is public), but it is an empty shell: every number and every button
+     goes through the leaderboard server (leaderboard/worker.js, POST /api/admin), and that only answers with the
+     password. The password is NOT in any file here: it is a secret kept in Cloudflare (see leaderboard/README.md).
+     No ads, no visitor stats and no other outside scripts are loaded on this page, and the password is never saved in
+     the browser, so nothing else can see it.
+     Search engines are told to keep it out (noindex), and no page links to it. -->
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://pocketarcade.net; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<title>Admin · jurtu.com</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%2305060e'/%3E%3Crect x='3' y='7' width='10' height='6' rx='1' fill='%237fb2ff'/%3E%3Cpath d='M5 7V5a3 3 0 0 1 6 0v2' fill='none' stroke='%237fb2ff' stroke-width='1.6'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#05060e">
+<link rel="stylesheet" href="/fonts/fonts.css">
+<link rel="stylesheet" href="admin.css?v={{ site.time | date: '%s' }}">
+</head>
+<body>
+
+<!-- The door: shown until the server has accepted the password. -->
+<main class="door" id="door">
+  <form class="lock" id="lock" autocomplete="off">
+    <h1>jurtu admin</h1>
+    <p class="muted">Only for the owner of jurtu.com. Type the admin password.</p>
+    <label for="key">Password</label>
+    <input id="key" name="key" type="password" autocomplete="current-password" autocapitalize="off" spellcheck="false" required>
+    <button class="btn main" type="submit" id="open">Open</button>
+    <p class="say" id="doorsay" role="status" aria-live="polite"></p>
+    <!-- Filled in when the server says no password has been set yet, or when it is still running older code. -->
+    <div class="help" id="doorhelp" hidden></div>
+    <a class="quiet" href="/">◀ Back to the games</a>
+  </form>
+</main>
+
+<div class="app" id="app" hidden>
+  <header class="top">
+    <h1>jurtu admin</h1>
+    <p class="state" id="state" role="status" aria-live="polite"></p>
+    <div class="topbtns">
+      <button class="btn" type="button" id="refresh">Refresh</button>
+      <button class="btn" type="button" id="lockup">Lock</button>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="Admin pages">
+    <button role="tab" type="button" id="tab-overview" aria-controls="overview" aria-selected="true">Overview</button>
+    <button role="tab" type="button" id="tab-scores" aria-controls="scores" aria-selected="false">Scores</button>
+    <button role="tab" type="button" id="tab-names" aria-controls="names" aria-selected="false">Names</button>
+    <button role="tab" type="button" id="tab-crashes" aria-controls="crashes" aria-selected="false">Crashes <b class="count" id="crashcount" hidden></b></button>
+  </nav>
+
+  <p class="banner" id="banner" hidden></p>
+
+  <!-- Overview: how the site is doing. -->
+  <section class="page" id="overview" role="tabpanel" aria-labelledby="tab-overview">
+    <div class="tiles" id="tiles"></div>
+
+    <section class="panel">
+      <div class="phead">
+        <h2>Games started per day</h2>
+        <div class="pbtns">
+          <label class="vh" for="chartgame">Which game</label>
+          <select id="chartgame"></select>
+          <button class="btn small" type="button" id="charttable" aria-pressed="false">Table</button>
+        </div>
+      </div>
+      <p class="muted small">The last 30 days. One visitor counts once per game per day.</p>
+      <div class="chart" id="chart"></div>
+      <div class="scroll" id="charttab" hidden></div>
+    </section>
+
+    <section class="panel">
+      <div class="phead"><h2>Every game</h2></div>
+      <p class="muted small">Tap a heading to sort. Tap a game to open its leaderboard. Likes are the real numbers: visitors only see them from 100.</p>
+      <div class="scroll"><table class="grid" id="games"></table></div>
+    </section>
+
+    <p class="links muted small">More numbers elsewhere:
+      <a href="https://analytics.google.com/" rel="noopener noreferrer" target="_blank">Google Analytics (visitors, countries)</a>
+      <a href="https://adsense.google.com/" rel="noopener noreferrer" target="_blank">AdSense</a>
+      <a href="https://dash.cloudflare.com/" rel="noopener noreferrer" target="_blank">Cloudflare</a>
+      <a href="https://github.com/oliverhauksson-dot/l-kjanetasi-a/pulls" rel="noopener noreferrer" target="_blank">GitHub</a>
+    </p>
+  </section>
+
+  <!-- Scores: look through the boards and take out scores that are cheated. -->
+  <section class="page" id="scores" role="tabpanel" aria-labelledby="tab-scores" hidden>
+    <div class="two">
+      <section class="panel">
+        <div class="phead"><h2>Newest scores</h2></div>
+        <p class="muted small">The latest personal bests on every board. <span class="flag">!</span> marks a score close to the most the server allows: worth a look.</p>
+        <ul class="rows" id="newest"></ul>
+      </section>
+
+      <section class="panel">
+        <div class="phead">
+          <h2>A whole board</h2>
+          <div class="pbtns">
+            <label class="vh" for="boardgame">Which board</label>
+            <select id="boardgame"></select>
+          </div>
+        </div>
+        <p class="muted small" id="boardsay">Every name on the board, not only the top 10.</p>
+        <ul class="rows" id="board"></ul>
+      </section>
+    </div>
+
+    <section class="panel">
+      <div class="phead"><h2>Removed scores</h2></div>
+      <p class="muted small">A removed score waits here for 30 days, so a mistake can be put back. After that it is gone for good.</p>
+      <ul class="rows" id="bin"></ul>
+    </section>
+  </section>
+
+  <!-- Names: one player's scores, their PIN, and names that are banned. -->
+  <section class="page" id="names" role="tabpanel" aria-labelledby="tab-names" hidden>
+    <div class="two">
+      <section class="panel">
+        <div class="phead"><h2>Find a name</h2></div>
+        <form class="find" id="find" autocomplete="off">
+          <label class="vh" for="q">Name</label>
+          <input id="q" type="search" maxlength="12" placeholder="Type a name, like OLIVER" autocapitalize="characters" spellcheck="false">
+          <button class="btn" type="submit">Find</button>
+        </form>
+        <p class="muted small" id="findsay"></p>
+        <div class="chips" id="found"></div>
+        <div class="who" id="who" hidden></div>
+      </section>
+
+      <section class="panel">
+        <div class="phead"><h2>Banned names</h2></div>
+        <p class="muted small">A banned name is off every board and nobody can use it again, with any PIN.</p>
+        <form class="find" id="banform" autocomplete="off">
+          <label class="vh" for="banname">Name to ban</label>
+          <input id="banname" type="text" maxlength="12" placeholder="Name to ban" autocapitalize="characters" spellcheck="false">
+          <button class="btn" type="submit">Ban</button>
+        </form>
+        <ul class="rows" id="banned"></ul>
+      </section>
+    </div>
+  </section>
+
+  <!-- Crashes: games that stopped with an error on someone's device. -->
+  <section class="page" id="crashes" role="tabpanel" aria-labelledby="tab-crashes" hidden>
+    <section class="panel">
+      <div class="phead">
+        <h2>Games that crashed</h2>
+        <div class="pbtns"><button class="btn small" type="button" id="clearcrashes">Clear the list</button></div>
+      </div>
+      <p class="muted small">When a game stops with an error, the player sees "Oops!" with a Restart button, and the error is counted here. The last 30 days.</p>
+      <div class="scroll"><table class="grid" id="crashlist"></table></div>
+    </section>
+  </section>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+</div>
+
+<script src="games.js?v={{ site.time | date: '%s' }}"></script>
+<script src="admin.js?v={{ site.time | date: '%s' }}"></script>
+</body>
+</html>
