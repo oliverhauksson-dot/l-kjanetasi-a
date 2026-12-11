@@ -1,0 +1,126 @@
+/* Útlendingaleikurinn (jurtu.com/utlendingaleikurinn): the quiz with friends. The same midnight-blue look as the rest
+   of jurtu.com (the colours are page.css's). index.html has a bar on top and the game (game.js) draws in the stage. */
+:root { --bg: #060b1f; --panel: #0e1c48; --ink: #eef5ff; --muted: #9fb2da; --cyan: #38d9ee; --ice: #d5e6ff; --gold: #f3cf7c; --green: #5fe08a; --red: #ff7d8a; --on: #06102e; --edge: rgba(126, 170, 255, .3); --display: "Press Start 2P", "Courier New", monospace; --body: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace; color-scheme: dark; }
+* { box-sizing: border-box; }
+html { background: var(--bg); }
+body {
+  position: relative; margin: 0; min-height: 100vh; min-height: 100dvh; color: var(--ink); font: 15px/1.6 var(--body);
+  background: radial-gradient(1100px 520px at 50% -160px, rgba(40, 96, 230, .42), transparent 70%) no-repeat, radial-gradient(700px 420px at 108% 260px, rgba(56, 217, 238, .10), transparent 70%) no-repeat;
+}
+.bar { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: rgba(6, 11, 31, .92); border-bottom: 1px solid var(--edge); }
+.bar a { font: 10px/1 var(--display); color: var(--ink); text-decoration: none; background: rgba(14, 28, 72, .75); border: 1px solid var(--edge); border-radius: 8px; padding: 11px 13px; white-space: nowrap; }
+.bar a:hover { border-color: var(--cyan); }
+.bar h1 { font: 600 15px/1.2 var(--body); margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar span { margin-left: auto; font-weight: 600; font-size: 13px; color: var(--gold); white-space: nowrap; }
+#stage { position: relative; z-index: 1; } /* Above the Christmas hills (js/season.js). */
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+input { font: 600 17px/1.2 var(--body); color: var(--ink); background: var(--bg); border: 1px solid var(--edge); border-radius: 8px; padding: 12px; text-transform: uppercase; width: 100%; }
+input::placeholder { color: #6f82ad; }
+input:focus { outline: 2px solid var(--cyan); outline-offset: 1px; }
+.btn { font: 12px/1.2 var(--display); color: var(--on); background: var(--cyan); border: 0; border-radius: 8px; padding: 16px 18px; cursor: pointer; transition: transform .1s, filter .15s; }
+.btn:hover { filter: brightness(1.08); }
+.btn:active { transform: translateY(1px); }
+.btn.blue { background: var(--ice); } .btn.green { background: var(--green); }
+.btn:focus-visible, .link:focus-visible, .utl-seg button:focus-visible, .bar a:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.msg { color: var(--red); font-weight: 600; margin: 0; text-align: center; }
+.link { background: none; border: 0; padding: 0; font: inherit; text-decoration: underline; cursor: pointer; }
+noscript p { text-align: center; padding: 30px 16px; }
+
+/* The game. One column, at most 560 wide, the same on a phone and a computer. */
+.utl { padding: 22px 16px 56px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-content: start; justify-items: center; user-select: text; -webkit-user-select: text; }
+.utl > * { width: min(560px, 100%); }
+.utl .msg:empty { display: none; }
+.utl h2 { font: 600 26px/1.2 var(--body); margin: 0; text-align: center; }
+.utl h3 { font: 600 17px/1.3 var(--body); color: var(--ice); margin: 4px 0 0; }
+.utl .btn { justify-self: stretch; }
+.utl > .btn { justify-self: center; }
+.utl .btn.big { font-size: 14px; padding: 19px 22px; }
+.utl .row { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+.utl .row .btn { justify-self: auto; }
+.utl-note { margin: 0; text-align: center; color: var(--muted); font-weight: 600; }
+.utl-small { margin: 0; color: var(--muted); font-weight: 600; font-size: 14px; }
+.utl-title { display: grid; justify-items: center; text-align: center; }
+.utl-title h2 { font: 600 clamp(22px, 7.2vw, 40px)/1.15 var(--body); color: var(--cyan); margin-top: 10px; hyphens: manual; filter: drop-shadow(0 3px 0 rgba(20, 62, 170, .95)); } /* Not the pixel font: its Ú is as small as a small letter. */
+.utl-title p { margin: 8px 0 0; font-weight: 600; color: var(--gold); }
+.utl-globe { width: 92px; height: 92px; animation: utlfloat 3s ease-in-out infinite; }
+@keyframes utlfloat { 50% { transform: translateY(-4px) rotate(4deg); } }
+.utl-card { background: var(--panel); border: 1px solid var(--edge); border-radius: 14px; padding: 16px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.utl-card h3 { margin: 0; }
+.utl-or { margin: 0; text-align: center; color: var(--muted); font-size: 14px; }
+.utl-join { display: flex; gap: 10px; }
+.utl-join input { flex: 1; min-width: 0; text-align: center; letter-spacing: 6px; font-size: 20px; }
+.utl-join .btn { justify-self: auto; }
+.utl-how { margin: 0; padding-left: 22px; color: var(--muted); font-size: 15px; display: grid; gap: 4px; }
+.utl-code { display: grid; justify-items: center; text-align: center; gap: 4px; background: var(--gold); color: var(--on); border-radius: 14px; padding: 14px 12px; }
+.utl-code small { font: 10px/1 var(--display); text-transform: uppercase; letter-spacing: 1px; }
+.utl-code strong { font: 600 52px/1.05 var(--body); letter-spacing: 10px; margin-right: -10px; }
+.utl-code span { font-size: 13px; font-weight: 600; }
+.utl-players { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.utl-players li { background: var(--panel); border: 1px solid var(--edge); border-radius: 999px; padding: 5px 12px; font-weight: 600; }
+.utl-players li.me { border-color: var(--gold); color: var(--gold); }
+.utl-players b { color: var(--gold); font-size: 13px; }
+.utl-mix { margin: 0; border: 1px dashed var(--edge); border-radius: 12px; padding: 10px 12px; font-size: 14px; color: var(--ice); }
+.utl-seg { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.utl-seg span { font-weight: 600; min-width: 7.5em; }
+.utl-seg button { font: 600 15px/1 var(--body); min-width: 52px; padding: 11px 12px; border: 1px solid var(--edge); border-radius: 8px; background: var(--panel); color: var(--ink); cursor: pointer; }
+.utl-seg button.on { background: var(--ice); border-color: var(--ice); color: var(--on); }
+.utl-seg button:disabled { cursor: default; opacity: .6; }
+.utl-seg button.on:disabled { opacity: 1; }
+.utl-qhead { display: flex; align-items: center; gap: 10px; font-weight: 600; color: var(--muted); }
+.utl-chip { background: var(--panel); border: 1px solid var(--edge); border-radius: 999px; padding: 3px 10px; color: var(--ink); font-size: 13px; }
+.utl-secs { margin-left: auto; font: 18px/1 var(--display); color: var(--ink); }
+.utl-time { height: 10px; border-radius: 99px; background: var(--panel); box-shadow: 0 0 0 1px var(--edge); overflow: hidden; }
+.utl-time i { display: block; height: 100%; width: 100%; background: var(--green); }
+.utl-time i.hurry { background: var(--red); }
+.utl-ask { font-size: clamp(22px, 6.4vw, 30px) !important; text-align: left !important; color: #fff; overflow-wrap: anywhere; }
+.utl-answer { display: flex; gap: 10px; }
+.utl-answer input { flex: 1; min-width: 0; font-size: 18px; text-transform: none; }
+.utl-answer input:disabled { opacity: .6; }
+.utl-answer .btn { justify-self: auto; }
+.utl-answer.shake { animation: utlshake .3s; }
+@keyframes utlshake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+.utl-fb { margin: 0; font-weight: 600; min-height: 1.7em; }
+.utl-fb.bad { color: var(--red); }
+.utl-fb.ok { color: var(--green); }
+.utl .link { text-align: left; color: var(--muted); font-size: 14px; }
+.utl-got { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.utl-got li { font-size: 12px; font-weight: 600; border: 1px dashed var(--muted); border-radius: 999px; padding: 2px 10px; color: var(--muted); }
+.utl-got li.done { border: 1px solid var(--green); color: var(--green); }
+/* The answers sink in a sea: the surface on top, Útlendingastofnun on the bottom. One zone per depth, darker as it goes down. */
+.utl-sea { position: relative; overflow: hidden; border: 1px solid var(--edge); border-radius: 14px; background: linear-gradient(180deg, #2f86e0 0, #1d5cc0 14%, #123a8f 40%, #0a2160 68%, #040d2e 100%); box-shadow: inset 0 3px 0 rgba(255, 255, 255, .35); }
+.utl-zone { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; align-content: start; min-height: 62px; padding: 28px 10px 10px; border-top: 1px dashed rgba(255, 255, 255, .28); }
+.utl-zone:first-child { border-top: 0; }
+.utl-depth { position: absolute; inset: 8px 12px auto 12px; margin: 0; display: flex; justify-content: space-between; gap: 10px; font: 600 11px/1 var(--body); letter-spacing: 1.5px; text-transform: uppercase; color: rgba(255, 255, 255, .8); }
+.utl-zone.z4 { min-height: 86px; padding-bottom: 22px; }
+.utl-zone.z4 .utl-depth { color: var(--gold); }
+.utl-zone.z4::after { content: ""; position: absolute; inset: auto 0 0 0; height: 10px; background: linear-gradient(180deg, #b89a52, #6d5a2c); } /* The sea floor. */
+.utl-row { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "who pts" "ans ans"; gap: 2px 10px; background: rgba(6, 16, 46, .82); border: 1px solid rgba(255, 255, 255, .3); border-radius: 12px; padding: 8px 12px; }
+.utl-row.me { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
+.utl-row .who { grid-area: who; font-weight: 600; font-size: 12px; color: var(--muted); }
+.utl-row .ans { grid-area: ans; font: 600 19px/1.25 var(--body); color: #fff; word-break: break-word; }
+.utl-row .pts { grid-area: pts; font-weight: 600; font-size: 13px; text-align: right; color: var(--cyan); }
+.utl-row.t0 { background: rgba(6, 16, 46, .55); }
+.utl-row.t0 .ans { color: var(--ice); font-size: 15px; }
+.utl-row.t4 { background: rgba(58, 46, 12, .9); border-color: var(--gold); }
+.utl-row.t4 .ans, .utl-row.t4 .pts { color: var(--gold); }
+.utl-bub { position: absolute; bottom: -14px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .5); opacity: .5; pointer-events: none; animation: utlbub 7s linear infinite; }
+@keyframes utlbub { to { transform: translateY(-900px); opacity: 0; } }
+.utl-missed { margin: 0; border: 1px dashed var(--cyan); border-radius: 12px; padding: 10px 12px; font-weight: 600; font-size: 14px; }
+.utl-total { margin: 0; padding: 0 0 0 24px; display: grid; gap: 2px; }
+.utl-total li { padding: 3px 6px; border-radius: 6px; }
+.utl-total li span { font-weight: 600; }
+.utl-total li b { float: right; }
+.utl-total li.me { background: var(--gold); color: var(--on); }
+.utl-row2 { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.utl-row2 .btn { justify-self: auto; }
+.utl-big { font: 34px/1.2 var(--display); color: var(--cyan); text-align: center; }
+.utl-podium { display: flex; justify-content: center; align-items: flex-end; gap: 10px; }
+.utl-podium > div { flex: 1; min-width: 0; max-width: 150px; display: grid; justify-items: center; text-align: center; gap: 2px; font-weight: 600; font-size: 14px; }
+.utl-podium strong { font: 600 16px/1.2 var(--body); color: #fff; word-break: break-word; }
+.utl-podium .medal { font-size: 34px; line-height: 1; }
+.utl-podium i { display: block; width: 100%; border-radius: 10px 10px 0 0; background: var(--cyan); }
+.utl-podium .p1 i { height: 110px; background: var(--gold); }
+.utl-podium .p2 i { height: 76px; background: #c3d3ee; }
+.utl-podium .p3 i { height: 50px; background: #d99a6c; }
+.utl-podium .me strong { color: var(--gold); }
+@media (prefers-reduced-motion: reduce) { .utl-globe, .utl-answer.shake { animation: none; } .utl-bub { display: none; } }

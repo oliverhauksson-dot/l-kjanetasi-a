@@ -14,7 +14,17 @@ routes = [{ pattern = "pocketarcade.net/api/race*", zone_name = "pocketarcade.ne
 name = "ROOMS"
 class_name = "RaceRoom"
 
+# One Útlendingaleikurinn quiz room per code (jurtu.com/utlendingaleikurinn): the QuizRoom class in quiz.js.
+[[durable_objects.bindings]]
+name = "QUIZ"
+class_name = "QuizRoom"
+
 # Makes the RaceRoom class the first time the Worker is built. Never change or remove this entry.
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["RaceRoom"]
+
+# Makes the QuizRoom class (Útlendingaleikurinn quiz rooms). Never change or remove this entry either.
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["QuizRoom"]

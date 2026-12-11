@@ -10,6 +10,16 @@ this Worker straight from this folder on GitHub, and nothing needs to be install
 
 Until this is set up, the game still works. Only FRIENDS says "Can't reach the race server".
 
+The same Worker also runs the quiz rooms of **Útlendingaleikurinn** (jurtu.com/utlendingaleikurinn): `quiz.js`, at
+`wss://pocketarcade.net/api/race/quiz/<CODE>`. They need no extra setup: Cloudflare builds them together with the race
+rooms when `main` changes (the `v2` migration in `wrangler.toml` makes their room class the first time). A quiz room
+holds up to 8 players, keeps nothing after it empties, and has no leaderboard. One 7-question game of 8 players uses
+roughly 150 of the 100,000 free Durable Object requests a day.
+
+To try the quiz rooms on a computer: `npx wrangler dev --var DEV:1` in this folder, `python3 serve.py` in the
+repository, then open `http://localhost:8000/utlendingaleikurinn/?utlserver=ws://127.0.0.1:8787` (a browser with the page's
+connect rules relaxed, as the live page only talks to `wss://pocketarcade.net`).
+
 ## Set it up (one time, in the Cloudflare dashboard)
 
 1. Merge the pull request, so this folder is on `main`.

@@ -11,6 +11,10 @@ const CORE = ['./', 'css/arcade.css', 'css/xmas.css', 'js/arcade.js', 'js/vendor
   'manifest.webmanifest', 'icons/icon-192.png',
   'higher-or-lower-questions.txt', // The Higher or Lower cards (js/games/higherlower.js reads them).
   ...GAMES.map((g) => 'js/games/' + g + '.js')];
+// The spiral behind the front page and the glowing jurtu.com (js/glow.js).
+CORE.push('js/line-spiral.js', 'js/neon-logo.js', 'js/glow.js', 'fonts/archivo-latin.woff2');
+// The site's letters (fonts/fonts.css).
+CORE.push('fonts/archivo-wide-700.woff2');
 const HOME = new URL('./', self.location).href;
 
 self.addEventListener('install', (e) => {
