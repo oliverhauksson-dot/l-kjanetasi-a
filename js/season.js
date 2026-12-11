@@ -9,37 +9,6 @@
   const ask = new URLSearchParams(location.search).get('xmas');
   const inSeason = (month === 10 && day >= 14) || month === 11 || (month === 0 && day <= 6);
   if (ask === 'off' || (ask === null && !inSeason)) return;
-  if (document.documentElement.classList.contains('v2')) { lite(); return; }
-
-  /* The light front page (index.html, css/home.css) only gets the countdown, as a small badge under the title.
-     The snow, lights, sleigh and the rest were made for the dark look, so they stay on the other pages for now. */
-  function lite() {
-    const row = document.getElementById('notes');
-    if (!row) return;
-    const p = document.createElement('p');
-    p.className = 'season';
-    p.innerHTML = '<span class="sicon" aria-hidden="true">🎄</span><span><strong></strong> <span class="sw"></span> <time></time></span>';
-    const icon = p.querySelector('.sicon'), name = p.querySelector('strong'), word = p.querySelector('.sw'), time = p.querySelector('time');
-    const pad = (n) => String(n).padStart(2, '0');
-    function tick() {
-      const t = new Date(), y = t.getMonth() === 0 ? t.getFullYear() - 1 : t.getFullYear();
-      const eve = new Date(y, 11, 24, 18), newYear = new Date(y + 1, 0, 1);
-      let target = null, label;
-      if (t < eve) { target = eve; label = 'Christmas Eve'; }
-      else if (t < new Date(y, 11, 27)) label = 'Merry Christmas from jurtu.com';
-      else if (t < newYear) { target = newYear; label = 'New Year'; }
-      else label = 'Happy New Year from jurtu.com';
-      icon.textContent = label.indexOf('New Year') >= 0 ? '🎆' : '🎄';
-      name.textContent = label; word.textContent = target ? 'in' : '';
-      if (!target) { time.textContent = ''; return; }
-      const left = Math.max(0, Math.floor((target - t) / 1000)), d = Math.floor(left / 86400);
-      time.textContent = (d ? d + (d === 1 ? ' day, ' : ' days, ') : '') + pad(Math.floor(left / 3600) % 24) + ':' + pad(Math.floor(left / 60) % 60) + ':' + pad(left % 60);
-      time.dateTime = target.toISOString();
-    }
-    tick();
-    setInterval(() => { if (!document.hidden) tick(); }, 1000);
-    row.prepend(p);
-  }
 
   const el = (tag, cls, html) => {
     const e = document.createElement(tag);

@@ -1,7 +1,6 @@
 Press Start 2P: Copyright 2012 The Press Start 2P Project Authors (cody@zone38.net).
 IBM Plex Mono: Copyright © 2017 IBM Corp.
 Lilita One (used by Flip Rider): Copyright (c) 2011 Juan Montoreano (juan@remolacha.biz), with Reserved Font Names "Lilita One".
-Archivo (the light look): Copyright 2020 The Archivo Project Authors (https://github.com/Omnibus-Type/Archivo).
 
-All four fonts are licensed under the SIL Open Font License, Version 1.1:
+All three fonts are licensed under the SIL Open Font License, Version 1.1:
 https://openfontlicense.org/open-font-license-official-text/
