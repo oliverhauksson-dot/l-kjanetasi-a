@@ -21,7 +21,7 @@ input:focus { outline: 2px solid var(--cyan); outline-offset: 1px; }
 .btn:hover { filter: brightness(1.08); }
 .btn:active { transform: translateY(1px); }
 .btn.blue { background: var(--ice); } .btn.green { background: var(--green); }
-.btn:focus-visible, .link:focus-visible, .utl-topic:focus-visible, .utl-seg button:focus-visible, .bar a:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.btn:focus-visible, .link:focus-visible, .utl-seg button:focus-visible, .bar a:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 .msg { color: var(--red); font-weight: 600; margin: 0; text-align: center; }
 .link { background: none; border: 0; padding: 0; font: inherit; text-decoration: underline; cursor: pointer; }
 noscript p { text-align: center; padding: 30px 16px; }
@@ -59,13 +59,7 @@ noscript p { text-align: center; padding: 30px 16px; }
 .utl-players li { background: var(--panel); border: 1px solid var(--edge); border-radius: 999px; padding: 5px 12px; font-weight: 600; }
 .utl-players li.me { border-color: var(--gold); color: var(--gold); }
 .utl-players b { color: var(--gold); font-size: 13px; }
-.utl-topics { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; }
-.utl-topic { font: 600 14px/1.25 var(--body); color: var(--ink); background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 10px 6px; cursor: pointer; display: grid; justify-items: center; gap: 2px; transition: border-color .15s; }
-.utl-topic:hover { border-color: var(--cyan); }
-.utl-topic .ico { font-size: 28px; line-height: 1.1; }
-.utl-topic small { font-size: 11px; color: var(--cyan); word-break: break-word; }
-.utl-topic.on { background: var(--cyan); border-color: var(--cyan); color: var(--on); }
-.utl-topic.on small { color: var(--on); }
+.utl-mix { margin: 0; border: 1px dashed var(--edge); border-radius: 12px; padding: 10px 12px; font-size: 14px; color: var(--ice); }
 .utl-seg { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .utl-seg span { font-weight: 600; min-width: 7.5em; }
 .utl-seg button { font: 600 15px/1 var(--body); min-width: 52px; padding: 11px 12px; border: 1px solid var(--edge); border-radius: 8px; background: var(--panel); color: var(--ink); cursor: pointer; }

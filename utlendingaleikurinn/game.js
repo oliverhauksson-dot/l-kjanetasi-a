@@ -129,30 +129,15 @@
     return bankPromise;
   }
 
-  // The host's phone picks the questions: from the topic (or all of them for Mixed), not ones played lately.
-  function pickQuestions(bank, topic, n) {
+  // The host's phone picks the questions: a random draw from all of them, any topic, with the ones this phone
+  // played lately at the back of the line so they don't come up again soon.
+  function pickQuestions(bank, n) {
     const recent = store.get('recent', []);
-    const pool = shuffle(bank.QS.filter((q) => topic === 'mix' || q.topic === topic));
-    pool.sort((a, b) => recent.includes(a.id) - recent.includes(b.id));
-    let out = pool.slice(0, n);
-    if (topic === 'mix') { // A good spread: no topic twice in a row if it can be helped.
-      const by = {};
-      pool.forEach((q) => (by[q.topic] = by[q.topic] || []).push(q));
-      out = [];
-      const topics = shuffle(Object.keys(by));
-      for (let i = 0; out.length < n && i < 50; i++) { const t = topics[i % topics.length]; if (by[t].length) out.push(by[t].shift()); }
-    }
-    if (out.length < n) out = out.concat(shuffle(bank.QS.filter((q) => !out.includes(q))).slice(0, n - out.length));
+    const pool = shuffle(bank.QS.slice());
+    pool.sort((a, b) => recent.includes(a.id) - recent.includes(b.id)); // A stable sort: each half stays shuffled.
+    const out = shuffle(pool.slice(0, n));
     store.set('recent', out.map((q) => q.id).concat(recent).slice(0, 45));
     return out.map((q) => q.id);
-  }
-  // The topic with the most votes wins (a draw is decided at random). No votes: Mixed.
-  function winningTopic(votes) {
-    const count = {};
-    Object.values(votes || {}).forEach((t) => (count[t] = (count[t] || 0) + 1));
-    const top = Math.max(0, ...Object.values(count));
-    const best = Object.keys(count).filter((t) => count[t] === top);
-    return best.length ? best[Math.floor(Math.random() * best.length)] : 'mix';
   }
 
   /* ---------- 2. Rooms ----------
@@ -173,9 +158,9 @@
 
   // Playing alone: a pretend room on this phone that works like the server (no "only you" bonus with one player).
   function soloRoom(name, onmsg) {
-    const r = { code: '', host: 1, phase: 'lobby', n: 7, secs: 30, votes: {}, topic: 'mix', qs: [], i: -1, scores: {}, best: null };
+    const r = { code: '', host: 1, phase: 'lobby', n: 7, secs: 30, qs: [], i: -1, scores: {}, best: null };
     let timer = null, ans = null, ends = 0;
-    const room = () => ({ t: 'room', code: '', host: 1, phase: r.phase, n: r.n, secs: r.secs, votes: r.votes, topic: r.topic, i: r.i, qs: r.qs, players: [{ id: 1, name, slot: 0 }], scores: r.scores, got: ans ? [name] : [], left: r.phase === 'q' ? Math.max(0, ends - Date.now()) : 0 });
+    const room = () => ({ t: 'room', code: '', host: 1, phase: r.phase, n: r.n, secs: r.secs, i: r.i, qs: r.qs, players: [{ id: 1, name, slot: 0 }], scores: r.scores, got: ans ? [name] : [], left: r.phase === 'q' ? Math.max(0, ends - Date.now()) : 0 });
     const later = (fn, ms) => { clearTimeout(timer); timer = setTimeout(fn, ms); };
     const emit = (m) => setTimeout(() => onmsg(m), 0);
     const ask = (i) => { r.phase = 'q'; r.i = i; ans = null; ends = Date.now() + r.secs * 1000; later(reveal, r.secs * 1000 + 300); emit(room()); emit({ t: 'q', i, id: r.qs[i], secs: r.secs, left: r.secs * 1000 }); };
@@ -197,9 +182,8 @@
     emit({ t: 'hi', you: 1, name }); emit(room());
     return {
       send(m) {
-        if (m.t === 'vote' && r.phase === 'lobby') { r.votes = { [name]: m.topic }; emit(room()); }
-        else if (m.t === 'set' && r.phase === 'lobby') { if ([5, 7, 10].includes(m.n)) r.n = m.n; if ([20, 30, 45].includes(m.secs)) r.secs = m.secs; emit(room()); }
-        else if (m.t === 'start' && r.phase === 'lobby') { r.topic = m.topic; r.qs = m.qs; r.scores = { [name]: 0 }; r.best = null; ask(0); }
+        if (m.t === 'set' && r.phase === 'lobby') { if ([5, 7, 10].includes(m.n)) r.n = m.n; if ([20, 30, 45].includes(m.secs)) r.secs = m.secs; emit(room()); }
+        else if (m.t === 'start' && r.phase === 'lobby') { r.qs = m.qs; r.scores = { [name]: 0 }; r.best = null; ask(0); }
         else if (m.t === 'ans' && r.phase === 'q' && m.i === r.i && !ans) { ans = { a: m.a, tier: m.tier }; emit({ t: 'got', who: [name] }); later(reveal, 400); }
         else if (m.t === 'next' && r.phase === 'reveal') after();
         else if (m.t === 'again' && r.phase === 'end') { r.phase = 'lobby'; r.i = -1; r.qs = []; emit(room()); }
@@ -224,7 +208,7 @@
     stage.textContent = ''; stage.appendChild(root);
     const btn = (text, cls, fn) => { const b = el('button', 'btn ' + (cls || ''), text); b.type = 'button'; b.addEventListener('click', fn); return b; };
     // Clears the screen for a new view, which starts at the top of the page. The same view drawn again (the lobby
-    // after a vote) stays where the player had scrolled to.
+    // after a new player joins) stays where the player had scrolled to.
     const screen = (name) => {
       if (S.shown !== name) window.scrollTo(0, 0);
       S.shown = name; root.textContent = ''; root.className = 'utl utl-' + name;
@@ -319,7 +303,7 @@
     }
     function waitScreen(text) { screen('wait').append(el('p', 'utl-note', text), btn('Leave the room', 'blue', () => menu())); }
 
-    /* Lobby: topic votes, settings, start */
+    /* Lobby: who is here, settings, start */
     function lobby() {
       const r = S.room;
       S.q = null;
@@ -337,19 +321,8 @@
         });
         box.append(el('h3', null, 'Players (' + r.players.length + '/8)'), ps);
       }
-      box.appendChild(el('h3', null, S.solo ? 'Pick a topic' : 'Vote for a topic'));
-      const grid = el('div', 'utl-topics');
-      const mine = r.votes[S.name];
-      S.bank.TOPICS.forEach((t) => {
-        const b = el('button', 'utl-topic' + (mine === t.id ? ' on' : ''));
-        b.type = 'button';
-        b.append(el('span', 'ico', t.ico), el('span', null, t.name));
-        const who = Object.keys(r.votes).filter((n) => r.votes[n] === t.id);
-        if (!S.solo && who.length) b.appendChild(el('small', null, who.join(', ')));
-        b.addEventListener('click', () => send({ t: 'vote', topic: t.id }));
-        grid.appendChild(b);
-      });
-      box.appendChild(grid);
+      // No topic to pick: every game is a random mix of all the questions.
+      box.appendChild(el('p', 'utl-mix', '🎲 Every question is a surprise: geography, animals, sport, food, movies and games, music and Iceland, all mixed.'));
       const host = isHost();
       const seg = (label, opts, cur, fn) => {
         const row = el('div', 'utl-seg'); row.appendChild(el('span', null, label));
@@ -360,8 +333,7 @@
         seg('Seconds each', [20, 30, 45], r.secs, (secs) => send({ t: 'set', n: r.n, secs })));
       if (host) {
         box.appendChild(btn(S.solo ? 'Start' : 'Start the game', 'big', () => {
-          const topic = winningTopic(S.room.votes);
-          send({ t: 'start', topic, qs: pickQuestions(S.bank, topic, S.room.n) });
+          send({ t: 'start', qs: pickQuestions(S.bank, S.room.n) });
         }));
         if (!S.solo && r.players.length < 2) box.appendChild(el('p', 'utl-note', 'Waiting for friends... You can also start alone.'));
       } else {

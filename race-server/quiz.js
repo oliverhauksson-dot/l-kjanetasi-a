@@ -4,8 +4,8 @@
 
    How a game goes:
    - One player makes a room and gets a 4-letter code. Friends type the code and land in the lobby.
-   - In the lobby everyone votes for a topic, and the host (the first player) sets how many questions and how many
-     seconds each. The host presses Start: the host's phone picks the questions for the winning topic and sends them.
+   - In the lobby the host (the first player) sets how many questions and how many seconds each, and presses Start:
+     the host's phone picks the questions at random from all of them and sends them. There is no topic to choose.
    - Each question is open ("Name a country that ends in -ia"). Phones check the typed answer against the question's
      list (in utlendingaleikurinn/questions.js) and send only a valid answer's key and how rare it is (tier 1-4).
    - When everyone has answered, or the time is up, the room shows all answers. Rarer answers score more, and an answer
@@ -15,9 +15,8 @@
 
    Address: wss://pocketarcade.net/api/race/quiz/<CODE>?name=<NAME>[&make=1]   (make=1 makes the room)
    Messages from a player (JSON text):
-     {t:'vote', topic}         my topic vote (lobby)
      {t:'set', n, secs}        the host sets the number of questions (5, 7, 10) and seconds (20, 30, 45) (lobby)
-     {t:'start', topic, qs}    the host starts: the topic and the question ids, n of them (lobby)
+     {t:'start', qs}           the host starts: the question ids, n of them (lobby)
      {t:'ans', i, a, tier}     my answer to question i: its key and tier (1-4). a: '' means I give up on this one.
      {t:'next'}                the host skips the wait after an answer reveal
      {t:'again'}               the host goes back to the lobby after the podium
@@ -33,7 +32,6 @@
 import { DurableObject } from 'cloudflare:workers';
 
 const MAX = 8; // Players in a room.
-const TOPICS = ['mix', 'geo', 'animals', 'sport', 'food', 'screen', 'music', 'iceland'];
 const COUNTS = [5, 7, 10];
 const SECONDS = [20, 30, 45];
 const TIER_PTS = [0, 10, 25, 50, 100]; // Tier 1 = the answer everyone thinks of ... tier 4 = the rarest.
@@ -73,10 +71,8 @@ export class QuizRoom extends DurableObject {
   playing(except) { const r = this.room; return this.players(except).filter((p) => r.scores[p.name] !== undefined); }
   roomMsg(except) {
     const r = this.room, players = this.players(except);
-    const votes = {};
-    for (const p of players) if (r.votes[p.name]) votes[p.name] = r.votes[p.name];
     return {
-      t: 'room', code: r.code, host: r.host, phase: r.phase, n: r.n, secs: r.secs, votes, topic: r.topic, i: r.i,
+      t: 'room', code: r.code, host: r.host, phase: r.phase, n: r.n, secs: r.secs, i: r.i,
       qs: r.phase === 'lobby' ? [] : r.qs, players: players.map((p) => ({ id: p.id, name: p.name, slot: p.slot })),
       scores: r.scores, got: Object.keys(r.answers || {}), left: r.phase === 'q' ? Math.max(0, r.ends - Date.now()) : 0,
     };
@@ -99,7 +95,7 @@ export class QuizRoom extends DurableObject {
     if (!make && !others.length) return refuse('No room with that code. Check the letters.');
     if (others.length >= MAX) return refuse('That room is full (' + MAX + ' players).');
     if (make || !this.room) {
-      this.room = { code, host: 0, next: 1, phase: 'lobby', n: 7, secs: 30, votes: {}, topic: '', qs: [], i: -1, ends: 0, answers: {}, scores: {}, best: null };
+      this.room = { code, host: 0, next: 1, phase: 'lobby', n: 7, secs: 30, qs: [], i: -1, ends: 0, answers: {}, scores: {}, best: null };
       await this.ctx.storage.deleteAlarm();
     }
     const r = this.room;
@@ -129,15 +125,13 @@ export class QuizRoom extends DurableObject {
     if (!m || typeof m !== 'object') return;
     const host = me.id === r.host;
 
-    if (m.t === 'vote' && r.phase === 'lobby' && TOPICS.includes(m.topic)) {
-      r.votes[me.name] = m.topic; this.save(); this.all(this.roomMsg());
-    } else if (m.t === 'set' && host && r.phase === 'lobby') {
+    if (m.t === 'set' && host && r.phase === 'lobby') {
       if (COUNTS.includes(m.n)) r.n = m.n;
       if (SECONDS.includes(m.secs)) r.secs = m.secs;
       this.save(); this.all(this.roomMsg());
     } else if (m.t === 'start' && host && r.phase === 'lobby') {
-      if (!TOPICS.includes(m.topic) || !Array.isArray(m.qs) || m.qs.length !== r.n || !m.qs.every((q) => typeof q === 'string' && ID.test(q))) return;
-      r.topic = m.topic; r.qs = m.qs; r.scores = {}; r.best = null;
+      if (!Array.isArray(m.qs) || m.qs.length !== r.n || !m.qs.every((q) => typeof q === 'string' && ID.test(q))) return;
+      r.qs = m.qs; r.scores = {}; r.best = null;
       for (const p of this.players()) r.scores[p.name] = 0;
       await this.ask(0);
     } else if (m.t === 'ans' && r.phase === 'q' && m.i === r.i && r.scores[me.name] !== undefined && !r.answers[me.name]) {
@@ -219,7 +213,6 @@ export class QuizRoom extends DurableObject {
     const rest = this.players(ws);
     if (!rest.length) { this.room = null; await this.ctx.storage.deleteAlarm(); await this.ctx.storage.deleteAll(); return; }
     if (r.host === me.id) r.host = rest[0].id;
-    if (r.phase === 'lobby') delete r.votes[me.name];
     this.save();
     this.all(this.roomMsg(ws), ws);
     await this.checkAll(ws);

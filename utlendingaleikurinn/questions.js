@@ -10,10 +10,10 @@
    "no:" lines are answers we DON'T accept, with a short note shown to the player ("Pterodactyl>Not a dinosaur!").
    "strip:" removes a word from the start or end of what is typed, like "sea" in "Red Sea".
    To add a question: copy one, give it a new id (letters, digits and "-", at most 24) and a topic from TOPICS.
+   Players don't choose a topic: a game is a random draw from all the questions. The topic only shows as a small label.
    Keep them kinda hard: few tier 1 answers, and a long tail of rare ones. */
 (() => {
   const TOPICS = [
-    { id: 'mix', name: 'Mixed', ico: '🎲' },
     { id: 'geo', name: 'Geography', ico: '🌍' },
     { id: 'animals', name: 'Animals', ico: '🦊' },
     { id: 'sport', name: 'Sport', ico: '⚽' },
