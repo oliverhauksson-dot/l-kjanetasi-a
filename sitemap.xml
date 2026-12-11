@@ -6,7 +6,7 @@
   <url><loc>https://jurtu.com/games/</loc><lastmod>2026-12-06</lastmod></url>
 {% for g in site.data.games %}  <url><loc>https://jurtu.com/games/{{ g.id }}.html</loc><lastmod>{{ g.updated }}</lastmod><image:image><image:loc>https://jurtu.com/images/games/{{ g.id }}.jpg</image:loc></image:image></url>
 {% endfor %}  <url><loc>https://jurtu.com/about.html</loc><lastmod>2026-12-04</lastmod></url>
-  <url><loc>https://jurtu.com/privacy.html</loc><lastmod>2026-12-04</lastmod></url>
+  <url><loc>https://jurtu.com/privacy.html</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jurtu.com/whats-new.html</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jurtu.com/contact.html</loc><lastmod>2026-12-01</lastmod></url>
   <url><loc>https://jurtu.com/terms.html</loc><lastmod>2026-12-01</lastmod></url>
