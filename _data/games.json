@@ -20,7 +20,7 @@
   {"id": "pool", "name": "Pool", "updated": "2026-12-06", "preview": true},
   {"id": "gp", "name": "Apex GP", "updated": "2026-12-07", "preview": true},
   {"id": "pingpong", "name": "Ping Pong", "updated": "2026-12-06", "preview": true},
-  {"id": "territory", "name": "Territory.io", "updated": "2026-12-09", "preview": true},
+  {"id": "territory", "name": "Territory.io", "updated": "2026-12-11", "preview": true},
   {"id": "fliprider", "name": "Flip Rider", "updated": "2026-12-10", "preview": true},
   {"id": "lights", "name": "Start Lights", "updated": "2026-12-11", "preview": true}
 ]
