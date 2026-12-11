@@ -692,7 +692,7 @@ html.xmas .card::before { z-index: 4; } /* The Christmas snow stays on top of th
 }
 .searching .tv { display: none; } /* While you search, the results move up to right under the box. */
 .tvtag { grid-area: tag; font: 10px/1.4 var(--display); color: var(--muted); margin: 0 0 8px; letter-spacing: 1px; }
-.tvset { grid-area: set; display: grid; gap: 10px; align-content: start; min-width: 0; }
+.tvset { grid-area: set; display: grid; gap: 12px; align-content: start; min-width: 0; }
 /* The screen: always the same shape. A game of another shape sits in the middle, with its own colours glowing around it. */
 .tvscreen {
   position: relative; display: grid; place-items: center; aspect-ratio: 4 / 3; overflow: hidden; border-radius: 10px; background: #02030a;
@@ -708,14 +708,12 @@ html.xmas .card::before { z-index: 4; } /* The Christmas snow stays on top of th
 .tvsnow { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; opacity: 0; transition: opacity .16s; }
 .tv.tuning .tvsnow { opacity: 1; }
 .tv.still .tvsnow { opacity: 0; } /* "Reduce motion": no snow, the screen waits dark for a press on a channel. */
-.tvbadge, .tvchan {
-  position: absolute; z-index: 2; top: 10px; margin: 0; display: flex; align-items: center; gap: 7px;
-  font: 9px/1 var(--display); letter-spacing: .5px; color: var(--ink);
-  background: rgba(5, 6, 14, .72); border: 1px solid var(--edge); border-radius: 6px; padding: 6px 8px;
-}
-.tvbadge { left: 10px; }
-.tvchan { right: 10px; color: var(--ice); }
-.tvchan:empty { display: none; }
+/* Under the screen, like the strip of lights on a TV set: what is on (REPLAY, or FAST while a long run is shown
+   quickly), a thin line that fills as the run goes, and the channel. They sit here so they never cover the game. */
+.tvstrip { display: flex; align-items: center; gap: 10px; }
+.tvbadge, .tvchan { margin: 0; display: flex; align-items: center; gap: 7px; font: 9px/1 var(--display); letter-spacing: .5px; color: var(--ink); white-space: nowrap; }
+.tvbadge { min-width: 76px; } /* room for "FAST ×12", so the line beside it keeps its length */
+.tvchan { min-width: 34px; justify-content: flex-end; color: var(--ice); }
 .tvbadge i { width: 7px; height: 7px; border-radius: 50%; background: #ff4d5e; box-shadow: 0 0 8px rgba(255, 77, 94, .9); animation: tvdot 1.6s ease-in-out infinite; }
 .tvbadge.fast i { background: var(--gold); box-shadow: 0 0 8px rgba(243, 207, 124, .9); animation: none; }
 .tv.tuning .tvbadge { visibility: hidden; }
@@ -727,8 +725,7 @@ html.xmas .card::before { z-index: 4; } /* The Christmas snow stays on top of th
 .tvend span { font: 11px/1 var(--display); letter-spacing: 2px; color: var(--ice); }
 .tvend b { font: 34px/1 var(--display); color: #fff; font-variant-numeric: tabular-nums; text-shadow: 0 0 24px rgba(127, 178, 255, .8); }
 @keyframes tvin { from { opacity: 0; } }
-/* How far the run is: a thin line under the screen. */
-.tvbar { height: 3px; border-radius: 2px; background: rgba(160, 190, 255, .16); overflow: hidden; }
+.tvbar { flex: 1; height: 3px; border-radius: 2px; background: rgba(160, 190, 255, .16); overflow: hidden; }
 .tvbar i { display: block; height: 100%; background: var(--ink); transform: scaleX(0); transform-origin: 0 50%; }
 .tvinfo { grid-area: info; display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
 .tv h2 { font: 20px/1.25 var(--display); color: var(--ink); margin: 0 0 10px; }
@@ -736,6 +733,7 @@ html.xmas .card::before { z-index: 4; } /* The Christmas snow stays on top of th
 .tvwho b { font: 13px/1.5 var(--display); letter-spacing: 1px; color: var(--gold); overflow-wrap: anywhere; }
 .tv.demo .tvwho b { color: var(--ice); }
 .tvwho span { color: var(--muted); font-size: 13px; line-height: 1.5; }
+.tvwho b, .tvwho span { min-height: 1.5em; } /* The lines keep their room when they are empty (between channels), so nothing under the box moves. */
 .tvscore { margin: 14px 0 0; display: flex; align-items: baseline; gap: 10px; }
 .tvscore span { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
 .tvscore b { font: 30px/1 var(--display); color: var(--ink); font-variant-numeric: tabular-nums; }
@@ -758,7 +756,10 @@ html.xmas .card::before { z-index: 4; } /* The Christmas snow stays on top of th
 .tvplay:active { transform: translateY(1px); }
 .tvplay:disabled { cursor: default; filter: saturate(.4) brightness(.8); transform: none; box-shadow: none; }
 .tvplay:focus-visible, .tvchs button:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
-@media (max-width: 800px) { .tvset { align-self: center; } } /* the screen is the shorter of the two here */
+@media (max-width: 800px) {
+  .tvset { align-self: center; } /* the screen is the shorter of the two here */
+  .tvwho span { min-height: 3em; } /* room for two lines, for the same reason */
+}
 /* A phone: the name of the box, the screen, then the words in two columns and the channels as number keys beside Play. */
 @media (max-width: 600px) {
   .tv { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; grid-template-areas: "tag" "set" "info"; padding: 16px 18px 18px; }
@@ -774,6 +775,12 @@ html.xmas .card::before { z-index: 4; } /* The Christmas snow stays on top of th
   .tvchs button { width: 42px; height: 44px; padding: 0; justify-content: center; }
   .tvchs button i { width: 22px; height: 22px; font-size: 13px; }
   .tvchs button span, .tvplay span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* still read out by a screen reader */
-  .tvplay { flex: 1; min-width: 0; margin: 0; padding: 0 10px; }
+  .tvplay { flex: 1; min-width: 0; margin: 0; padding: 0 10px; position: relative; overflow: hidden; }
+}
+@media (max-width: 370px) { /* the narrowest phones: slimmer number keys, so PLAY still fits beside them */
+  .tvbtns { gap: 8px; }
+  .tvchs { gap: 6px; }
+  .tvchs button { width: 36px; }
+  .tvplay { padding: 0 6px; }
 }
 @media (prefers-reduced-motion: reduce) { .tvbadge i, .tvend { animation: none; } .tvplay { transition: none; } .tvplay:hover { transform: none; } }
