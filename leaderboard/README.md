@@ -25,13 +25,12 @@ Until this is done, a change to `worker.js` only goes live when someone pastes t
 a new game's scores did not save until it was done. After these steps, merging a pull request is enough,
 the same way the race server in `race-server/` already works.
 
-1. **Find the database ID.** In Cloudflare, go to **Storage & Databases > D1 SQL Database** and open `arcade-scores`.
-   Copy the **Database ID** (a long code like `1a2b3c4d-5e6f-...`).
-2. **Put it in `wrangler.toml`** in this folder, in place of `PASTE-THE-DATABASE-ID-HERE`, and commit.
-   (Or send the ID to Claude and ask for it to be put in.) The ID is not a password: it is fine for it to be on GitHub.
-3. **Check the Worker's name.** In **Workers & Pages**, the leaderboard Worker should be called `spring-morning-a0d9`.
+The database's ID is already in `wrangler.toml` in this folder (`database_id`). If the database is ever made again,
+put the new ID there: Cloudflare shows it under **Storage & Databases > D1 SQL Database >** `arcade-scores`.
+
+1. **Check the Worker's name.** In **Workers & Pages**, the leaderboard Worker should be called `spring-morning-a0d9`.
    If it has another name, change `name` in `wrangler.toml` to that name.
-4. **Connect it to GitHub.** Open the Worker, go to **Settings > Builds** and press **Connect**. Pick the repository
+2. **Connect it to GitHub.** Open the Worker, go to **Settings > Builds** and press **Connect**. Pick the repository
    `oliverhauksson-dot/l-kjanetasi-a` and fill in:
    - **Production branch:** `main`
    - **Root directory:** `leaderboard`
@@ -39,12 +38,12 @@ the same way the race server in `race-server/` already works.
    - **Deploy command:** `npx wrangler deploy` (it is usually filled in already)
    - If there is a switch for builds on other branches (non-production branches), turn it **off**. Otherwise every
      pull request shows a red "Workers Builds" check that has nothing to do with the pull request.
-5. **Start the first build.** Press **Deploy** there, or merge any pull request. Wait until the build says it is done.
-6. **Test it.** Open https://pocketarcade.net/api/scores?game=snake. You should see the top 10, starting with `{"all":true,"scores":[...`.
+3. **Start the first build.** Press **Deploy** there, or merge any pull request. Wait until the build says it is done.
+4. **Test it.** Open https://pocketarcade.net/api/scores?game=snake. You should see the top 10, starting with `{"all":true,"scores":[...`.
    Then play a game on jurtu.com and check that your score is saved.
 
 If a build fails, nothing changes: the Worker keeps running the code it had. The build's log says what was wrong
-(most often the name in step 3 or the ID in step 2).
+(most often the name in step 1).
 
 ## Set it up from nothing
 

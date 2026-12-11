@@ -12,9 +12,9 @@ workers_dev = true
 routes = [{ pattern = "pocketarcade.net/api/*", zone_name = "pocketarcade.net" }]
 
 # The database with the scores. worker.js reads it as env.DB.
-# database_id: copy it from Cloudflare > Storage & Databases > D1 SQL Database > arcade-scores (README.md, step 1).
-# Until the real ID is here the build stops with an error and the live leaderboard stays exactly as it is.
+# database_id is the Database ID shown in Cloudflare > Storage & Databases > D1 SQL Database > arcade-scores.
+# It is not a password: it only says which database, and is fine to have on GitHub.
 [[d1_databases]]
 binding = "DB"
 database_name = "arcade-scores"
-database_id = "PASTE-THE-DATABASE-ID-HERE"
+database_id = "e182c816-d8e7-4fc8-9d47-177a68c74460"
