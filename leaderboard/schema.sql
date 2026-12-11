@@ -60,3 +60,27 @@ CREATE TABLE IF NOT EXISTS profiles (
   data TEXT NOT NULL,
   at INTEGER NOT NULL
 );
+
+-- Thumbs up (POST /api/likes). worker.js makes these three tables by itself too.
+-- One row per like. dev is a scrambled copy of the device's own random id (different for every game), who is the same
+-- hashed visitor as in played.
+CREATE TABLE IF NOT EXISTS likes (
+  game TEXT NOT NULL,
+  dev TEXT NOT NULL,
+  who TEXT NOT NULL,
+  at INTEGER NOT NULL,
+  PRIMARY KEY (game, dev)
+);
+CREATE INDEX IF NOT EXISTS likes_by_who ON likes (who, game);
+-- The number of likes for each game, kept up to date with every like, so reading it is cheap.
+CREATE TABLE IF NOT EXISTS liked (
+  game TEXT PRIMARY KEY,
+  n INTEGER NOT NULL
+);
+-- How many likes and take-backs a visitor sent today, to stop one visitor flooding the database.
+CREATE TABLE IF NOT EXISTS likehits (
+  who TEXT PRIMARY KEY,
+  day TEXT NOT NULL,
+  n INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS likehits_by_day ON likehits (day);
