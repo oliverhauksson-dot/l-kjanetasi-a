@@ -757,6 +757,7 @@
         : [[c.dataset.game, c.querySelector('h2').textContent.toUpperCase()]]));
       tabs.forEach(([t, label]) => {
         const b = document.createElement('button'); b.dataset.tab = t; b.textContent = label;
+        b.style.setProperty('--n', label.length); // How many letters: css/arcade.css gives the tab the width that many pixel letters took.
         b.addEventListener('click', () => { tab = t; loadTab(); });
         btabs.appendChild(b);
       });

@@ -19,7 +19,7 @@
   --glass: linear-gradient(155deg, rgba(47, 107, 255, .20), rgba(11, 14, 28, .84) 58%);
   --edge: rgba(160, 190, 255, .24);
   --display: "Archivo Wide", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
-  --body: "Archivo Text", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --body: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -52,7 +52,7 @@ header.marquee { position: relative; display: grid; gap: 12px; text-align: left;
   filter: drop-shadow(0 3px 0 rgba(20, 62, 170, .95)) drop-shadow(0 0 22px rgba(127, 178, 255, .32));
   text-wrap: balance;
 }
-.marquee p { margin: 0; color: var(--muted); max-width: 36em; }
+.marquee p { margin: 0; color: var(--muted); max-width: 60ch; }
 /* Countdown badges under the title (GTA 6, and Christmas in December). js/countdowns.js and js/season.js fill this row. */
 .notes { display: flex; flex-wrap: wrap; gap: 8px; margin: 2px 0; }
 .notes:empty { display: none; }
@@ -139,7 +139,7 @@ header.marquee { position: relative; display: grid; gap: 12px; text-align: left;
 .about { display: grid; gap: 10px; padding-top: 22px; border-top: 1px solid rgba(126, 170, 255, .2); }
 .about h2 { font: 13px/1.4 var(--display); color: var(--cyan); margin: 0 0 2px; letter-spacing: .5px; }
 .about h3 { font: 15px/1.4 var(--body); font-weight: 600; color: var(--ice); margin: 6px 0 -4px; }
-.about p { margin: 0; max-width: 40.8em; color: var(--ink); }
+.about p { margin: 0; max-width: 68ch; color: var(--ink); }
 .site-foot { display: flex; flex-wrap: wrap; gap: 8px 20px; color: var(--muted); font-size: 13px; }
 .site-foot a, .about a { color: var(--cyan); text-underline-offset: 3px; }
 .site-foot a:hover, .about a:hover { color: #fff; }
@@ -164,7 +164,7 @@ header.marquee { position: relative; display: grid; gap: 12px; text-align: left;
 /* A phone turned sideways: the buttons, name and scores stay on one line, so the game gets the height. */
 @media (max-height: 520px) and (orientation: landscape) {
   .game.full .hud { flex-wrap: nowrap; gap: 8px 12px; }
-  .game.full .hud .back, .game.full .hud .sound { padding: 8px 10px; font-size: 9px; white-space: nowrap; }
+  .game.full .hud .back, .game.full .hud .sound { padding: 8px 10px; --back-pad: 10px; font-size: 9px; white-space: nowrap; }
   .game.full .hud h2 { font-size: 11px; flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .game.full .hud .stat { flex: none; }
   .game.full .hud .stat span { font-size: 9px; letter-spacing: 0; white-space: nowrap; }
@@ -193,7 +193,7 @@ html.lock, html.lock body { overflow: hidden; }
   gap: 14px; padding: 20px; text-align: center; background: rgba(13, 10, 21, 0.82);
 }
 .ov h3 { font: 18px/1.4 var(--display); margin: 0; color: var(--c); }
-.ov p { margin: 0; max-width: 24em; font-size: 14px; }
+.ov p { margin: 0; max-width: 40ch; font-size: 14px; }
 .ov > * { transform: translateY(var(--ovy, 0px)); } /* Slides the words up as the box appears. */
 .ov .newbest { display: inline-block; color: var(--amber); font-weight: 600; }
 .ov button {
@@ -215,7 +215,7 @@ html.lock, html.lock body { overflow: hidden; }
 .lb p { color: var(--muted); font-size: 13px; margin: 0; }
 .lb ol { list-style: none; margin: 0; padding: 0; text-align: left; max-height: 260px; overflow-y: auto; position: relative; }
 .lb p.lbme { color: var(--c); }
-.lb li { display: grid; grid-template-columns: 2.1em 1fr auto; gap: 8px; padding: 3px 8px; border-radius: 6px; }
+.lb li { display: grid; grid-template-columns: 3.5ch 1fr auto; gap: 8px; padding: 3px 8px; border-radius: 6px; }
 .lb li:nth-child(-n+3) span:first-child { color: var(--gold); }
 .lb li.me { background: var(--c); color: var(--on); }
 .lb li.me span:first-child { color: inherit; }
@@ -232,7 +232,7 @@ html.lock, html.lock body { overflow: hidden; }
 }
 .lbname button:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
 .lbname button:disabled { opacity: .6; cursor: default; }
-.lbname input.pin { flex: 0 0 5.4em; width: 5.4em; letter-spacing: 2px; }
+.lbname input.pin { flex: 0 0 9em; width: 9em; /* 9 letters wide, as with the pixel letters */ letter-spacing: 2px; }
 .lbform { display: grid; gap: 6px; }
 .lb p.lbmsg, .who p.lbmsg { color: var(--gold); }
 .lbmsg:empty { display: none; }
@@ -309,7 +309,7 @@ html.lock, html.lock body { overflow: hidden; }
 .hlb:active, .hlb.picked { transform: translateY(2px); box-shadow: 0 2px 0 rgba(0, 0, 0, .45); }
 .hlb.picked { outline: 3px solid var(--ink); outline-offset: 2px; }
 .hlb:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
-.hlmsg { margin: auto; text-align: center; color: var(--muted); max-width: 20.4em; }
+.hlmsg { margin: auto; text-align: center; color: var(--muted); max-width: 34ch; }
 .hlwarn { display: grid; gap: 4px; font-size: 12px; color: var(--amber); border: 1px dashed var(--amber); border-radius: 6px; padding: 10px; }
 
 /* Daily Challenge box on the front page. */
@@ -456,7 +456,7 @@ html.lock, html.lock body { overflow: hidden; }
 .pbadge.got b { color: var(--gold); }
 .pbadge.got span { color: var(--ink); }
 .pbest { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 18px; }
-.pbest li { display: grid; grid-template-columns: 1fr auto 2.4em; gap: 10px; padding: 6px 10px; border-bottom: 1px solid rgba(126, 170, 255, .14); font-size: 14px; }
+.pbest li { display: grid; grid-template-columns: 1fr auto 4ch; gap: 10px; padding: 6px 10px; border-bottom: 1px solid rgba(126, 170, 255, .14); font-size: 14px; }
 .pbest li span:first-child { color: var(--c); }
 .pbest li b { font-variant-numeric: tabular-nums; }
 .pbest .plays { color: var(--muted); text-align: right; font-size: 12px; }
@@ -482,7 +482,7 @@ html.lock, html.lock body { overflow: hidden; }
   display: grid; gap: 12px; padding: 28px 24px 22px; margin: 0;
   background: #0b0e1c; color: var(--s-ink); border-radius: 16px; text-align: center;
   box-shadow: 0 0 0 1px rgba(160, 190, 255, .18), 0 30px 70px -10px rgba(0, 0, 0, .85);
-  font: 15px/1.5 var(--body);
+  font: 15px/1.5 Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   animation: spop .26s cubic-bezier(.2, .9, .3, 1.2);
 }
 .signin-pop .sicon {
@@ -528,17 +528,54 @@ html.lock, html.lock body { overflow: hidden; }
 }
 @media (prefers-reduced-motion: reduce) { .signin-pop, .signin-pop .sbox { animation: none; } }
 
+/* The cookie box (js/consent.js draws it): its main button and heading in the spiral's white too. */
+html #cookie-pop button.yes { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+html #cookie-pop h2 { color: var(--ink); }
+
+/* ---------- Same spots as with the pixel letters ----------
+   Titles, buttons and labels used to be in pixel letters, where every letter is exactly as wide as the font size. The
+   clean letters (Archivo Wide, fonts/fonts.css) are narrower, by a different amount for every word. These rules give
+   the pieces whose size decides where other things go the room they had before, so nothing around them moves:
+   - a button keeps the width its pixel label had (min-width),
+   - a line that used to wrap on a narrow phone still wraps at the same screen width (padding-right or wider spaces take
+     up the room the wider pixel letters needed; the share is how much narrower that text is now). */
+#lbopen { min-width: 160.5px; letter-spacing: -.05em; }
+#streak, #profopen { min-width: 190.5px; }
+#dplay, .pplay { min-width: 107.2px; }
+.lbname input { height: 36px; }
+.lbname button { min-width: 116px; }
+.marquee h1 .tagline { width: 31.2em; max-width: 100%; padding-right: 20.5%; } /* 30 letters at 1.04em each */
+.daily > div:not(.who) > .dtag { word-spacing: .73em; } /* these two lines have many spaces, and a pixel space was a whole letter wide */
+.party .dtag { word-spacing: .62em; }
+.daily .dwords { padding-right: 6%; }
+.daily h2, .card h2 { padding-right: 16%; }
+/* The back buttons, and the titles beside them on the leaderboard and badges pages. */
+.back { min-width: calc(10.6em + 2 * var(--back-pad, 13px) + 2px); letter-spacing: -.07em; } /* "◀ FRONTPAGE": 10.6 letters, its padding and its border */
+.boards .hud h2 { min-width: 11em; } .profile .hud h2 { min-width: 9em; }
+/* The sound button: "SOUND ON" is 8 letters, "SOUND OFF" 9. */
+.sound { letter-spacing: -.08em; min-width: calc(9em + 2 * var(--back-pad, 13px) + 2px); }
+.sound[aria-pressed="true"] { min-width: calc(8em + 2 * var(--back-pad, 13px) + 2px); }
+/* A leaderboard tab is as wide as its name was in pixel letters: --n is the number of letters (js/arcade.js sets it). */
+.tabs button { width: calc(var(--n) * 1em + 24.02px); padding-inline: 0; white-space: nowrap; letter-spacing: -.03em; }
+/* Badge names: the two longest still take two lines. */
+.pbadge b { display: block; padding-inline: 9%; }
+
 /* ---------- The spiral of light behind the front page, and the glowing jurtu.com (js/glow.js) ----------
    Both are extras on top of the page as it was: without them (no WebGL 2) nothing here changes how the page looks. */
 /* The spiral: one layer the size of the window, behind everything. It never takes a click or tap. */
 .spiral { position: fixed; left: 0; top: 0; width: 100%; height: 100vh; height: 100lvh; z-index: -1; pointer-events: none; overflow: hidden; }
 .spiral canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; opacity: 0; transition: opacity 1.4s ease; }
-.spiral.on canvas { opacity: .5; } /* how strong the spiral is: 0 is off, 1 is full brightness */
+.spiral.on canvas { opacity: .45; } /* how strong the spiral is: 0 is off, 1 is full brightness */
 .spiral.off { display: none; } /* a game is open */
-/* The glowing jurtu.com is drawn in a box around the pixel title, which stays in the page (invisible) and keeps its
-   size, so nothing under it moves. The box is bigger than the word to leave room for the glow. */
-.neon { position: relative; display: inline-block; }
-.neon-box { position: absolute; left: 56%; top: 50%; width: 160%; height: 360%; transform: translate(-50%, -58%); opacity: 0; transition: opacity .4s ease; }
+/* Words that sit straight on the page (not in a box) get a soft dark halo, so a bright line of the spiral passing
+   behind them never makes them hard to read. On the plain dark page the halo can't be seen. */
+.marquee > p, .about, .site-foot, .gnone, .boards .hud h2, .profile .hud h2, .profile > p, .profile h3 {
+  text-shadow: 0 0 4px var(--bg), 0 0 10px var(--bg), 0 0 22px rgba(5, 6, 14, .85);
+}
+/* The glowing jurtu.com is drawn in a box around the plain title, which stays in the page (invisible) and keeps the
+   size the pixel title had, so nothing under it moves. The box is bigger than the word to leave room for the glow. */
+.neon { position: relative; display: inline-block; width: 9em; } /* nine pixel letters wide, as the title was */
+.neon-box { position: absolute; left: 56%; top: 50%; width: 160%; height: 360%; transform: translate(-50%, -61%); opacity: 0; transition: opacity .4s ease; }
 .neon-box canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 /* Once the glowing word is drawn (h1.lit), the pixel word makes way. The small line under it keeps its own shadow. */
 html:root .marquee h1.lit { background: none; filter: none; }
