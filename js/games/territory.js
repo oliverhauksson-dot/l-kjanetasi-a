@@ -7,6 +7,7 @@
    - Get back onto your own land and the trail, and everything it closed in, becomes your land.
      Land that belonged to someone else is taken from them.
    - If anyone touches your trail before you are home, you are out. Your own trail counts too.
+     A trail can be cut wherever it lies: in the open, on someone else's land, or on the land of the player who cuts it.
      Your land is safe ground: on it you have no trail, so nobody can hurt you there.
    - Someone who loses all their land is out as well.
 
@@ -223,14 +224,14 @@
   /* ---------- Rules ---------- */
   // A player reached the middle of cell x, y.
   function enter(p) {
-    const i = idx(p.x, p.y);
-    if (owner[i] === p.id) {
+    const i = idx(p.x, p.y), home = owner[i] === p.id, t = trail[i];
+    if (!home && t === p.id) { knockOut(p, p, 'self'); return; }
+    // Touching someone's trail knocks them out wherever the trail lies: in the open, on their land or on p's own land.
+    if (t && t !== p.id && P[t] && P[t].alive) knockOut(P[t], p, 'cut');
+    if (home) {
       p.exit = i;
       if (p.trail.length) capture(p);
     } else {
-      const t = trail[i];
-      if (t === p.id) { knockOut(p, p, 'self'); return; }
-      if (t && P[t] && P[t].alive) knockOut(P[t], p, 'cut');
       trail[i] = p.id; p.trail.push(i);
     }
     if (p === human) pickupCoin(i);
