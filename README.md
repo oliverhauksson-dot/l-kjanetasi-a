@@ -57,3 +57,14 @@ Plain HTML, CSS and JavaScript. There is no build step: GitHub Pages serves thes
 - `leaderboard/`: the small Cloudflare server that keeps the leaderboard scores. See `leaderboard/README.md` for how to set it up, and how to make it update by itself when a pull request is merged.
 - `games/*.html`, `about.html`, `privacy.html`: the "how to play" and info pages, styled by `page.css`. Each game page also plays its game: two shared lines pull in `_includes/game-head.html` (the game code) and `_includes/game-screen.html` (the game screen, the same as on the front page).
 - `_includes/cards.html`: the game cards, shared by the front page and the game pages. A new game gets its card here.
+- `_data/games.json`: the one list of games (id, name, and the date its page last changed, for the sitemap). The number of games on every page, the "More games" links on each game page, the "How to play" links on the front page, `sitemap.xml`, the list in `sw.js` and the list in `llms.txt` are all filled in from it when the site is published, so none of them is typed by hand. `_includes/game-links.html` is the row of links.
+
+### Adding a game
+
+1. Add one line for it to `_data/games.json`.
+2. Add its card to `_includes/cards.html`.
+3. Make its page `games/<id>.html` (copy another game's page) and its code `js/games/<id>.js`, and a picture `images/games/<id>.jpg`.
+4. Add one line for it to `GAMES` at the top of `leaderboard/worker.js`.
+5. Write a few words about it in `about.html`, `games/index.html`, `llms.txt` and `whats-new.html`.
+
+Everything else (the count, the links, the sitemap, offline play) follows by itself.

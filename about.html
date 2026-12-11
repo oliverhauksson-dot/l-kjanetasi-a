@@ -6,13 +6,13 @@
 {% include head-top.html %}
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>About jurtu.com: Free Browser Games, No Download</title>
-<meta name="description" content="What jurtu.com is: 24 free arcade, puzzle and 3D games like Snake, Endless Ski, Minigolf and Pool that you play in your browser, with no download.">
+<meta name="description" content="What jurtu.com is: {{ site.data.games | size }} free arcade, puzzle and 3D games like Snake, Endless Ski, Minigolf and Pool that you play in your browser, with no download.">
 <meta name="robots" content="index, follow, max-image-preview:large">
 {% include head-end.html %}
 <link rel="stylesheet" href="page.css?v={{ site.time | date: '%s' }}">
 <meta property="og:site_name" content="jurtu.com">
 <meta property="og:title" content="About jurtu.com: Free Browser Games, No Download">
-<meta property="og:description" content="What jurtu.com is: 24 free arcade, puzzle and 3D games like Snake, Endless Ski, Minigolf and Pool that you play in your browser, with no download.">
+<meta property="og:description" content="What jurtu.com is: {{ site.data.games | size }} free arcade, puzzle and 3D games like Snake, Endless Ski, Minigolf and Pool that you play in your browser, with no download.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://jurtu.com/about.html">
 <meta property="og:image" content="https://jurtu.com/og-image.png">
@@ -45,7 +45,7 @@
 <main>
 <a class="back" href="./">◀ PLAY GAMES</a>
 <h1>About jurtu.com</h1>
-<p>jurtu.com is a small website with 24 retro-style games that run right in your browser. They are free to play, need no download or account, and work on phones, tablets and computers.</p>
+<p>jurtu.com is a small website with {{ site.data.games | size }} retro-style games that run right in your browser. They are free to play, need no download or account, and work on phones, tablets and computers.</p>
 <h2>Who makes jurtu.com</h2>
 <p>jurtu.com is an independent website, made and looked after by one independent game maker. It started on 10 October 2026 with 8 small games and has grown to 20, including 3D games like Endless Ski, Minigolf, Pool, Apex GP and Police Chase. There is no big company behind it, just someone who wants to make fun, quick games that anyone can play for free.</p>
 <h2>What makes it different</h2>

@@ -5,12 +5,12 @@
 <head>
 {% include head-top.html %}
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Free Online Games, No Download: 24 Arcade Games | jurtu.com</title>
-<meta name="description" content="Play 24 free games in your browser on phone or computer: Snake, Endless Ski, 3D Minigolf, 3D Pool, 3D racing and more. No download, no sign-up. Beat the top 10!">
+<title>Free Online Games, No Download: {{ site.data.games | size }} Arcade Games | jurtu.com</title>
+<meta name="description" content="Play {{ site.data.games | size }} free games in your browser on phone or computer: Snake, Endless Ski, 3D Minigolf, 3D Pool, 3D racing and more. No download, no sign-up. Beat the top 10!">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <meta property="og:site_name" content="jurtu.com">
-<meta property="og:title" content="Free Online Games, No Download: 24 Arcade Games | jurtu.com">
-<meta property="og:description" content="Play 24 free games in your browser on phone or computer: Snake, Endless Ski, 3D Minigolf, 3D Pool, 3D racing and more. No download, no sign-up. Beat the top 10!">
+<meta property="og:title" content="Free Online Games, No Download: {{ site.data.games | size }} Arcade Games | jurtu.com">
+<meta property="og:description" content="Play {{ site.data.games | size }} free games in your browser on phone or computer: Snake, Endless Ski, 3D Minigolf, 3D Pool, 3D racing and more. No download, no sign-up. Beat the top 10!">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://jurtu.com/">
 <meta property="og:image" content="https://jurtu.com/og-image.png">
@@ -28,7 +28,7 @@
       "name": "jurtu.com",
       "url": "https://jurtu.com/",
       "inLanguage": "en",
-      "description": "Play 24 free games in your browser on phone or computer: Snake, Endless Ski, 3D Minigolf, 3D Pool, 3D racing and more. No download, no sign-up. Beat the top 10!",
+      "description": "Play {{ site.data.games | size }} free games in your browser on phone or computer: Snake, Endless Ski, 3D Minigolf, 3D Pool, 3D racing and more. No download, no sign-up. Beat the top 10!",
       "alternateName": [
         "jurtu",
         "Jurtu Games"
@@ -52,152 +52,14 @@
     {
       "@type": "ItemList",
       "name": "Games on jurtu.com",
-      "numberOfItems": 24,
-      "itemListElement": [
+      "numberOfItems": {{ site.data.games | size }},
+      "itemListElement": [{% for g in site.data.games %}
         {
           "@type": "ListItem",
-          "position": 1,
-          "url": "https://jurtu.com/games/snake.html",
-          "name": "Snake"
-        },
-        {
-          "@type": "ListItem",
-          "position": 2,
-          "url": "https://jurtu.com/games/runner.html",
-          "name": "Ski Runner"
-        },
-        {
-          "@type": "ListItem",
-          "position": 3,
-          "url": "https://jurtu.com/games/breakout.html",
-          "name": "Breakout"
-        },
-        {
-          "@type": "ListItem",
-          "position": 4,
-          "url": "https://jurtu.com/games/memory.html",
-          "name": "Memory"
-        },
-        {
-          "@type": "ListItem",
-          "position": 5,
-          "url": "https://jurtu.com/games/pong.html",
-          "name": "Pong"
-        },
-        {
-          "@type": "ListItem",
-          "position": 6,
-          "url": "https://jurtu.com/games/snapgrid.html",
-          "name": "Snap Grid"
-        },
-        {
-          "@type": "ListItem",
-          "position": 7,
-          "url": "https://jurtu.com/games/invaders.html",
-          "name": "Invaders"
-        },
-        {
-          "@type": "ListItem",
-          "position": 8,
-          "url": "https://jurtu.com/games/flappy.html",
-          "name": "Sleigh Ride"
-        },
-        {
-          "@type": "ListItem",
-          "position": 9,
-          "url": "https://jurtu.com/games/muncher.html",
-          "name": "Maze Muncher"
-        },
-        {
-          "@type": "ListItem",
-          "position": 10,
-          "url": "https://jurtu.com/games/rhythm.html",
-          "name": "Rhythm Jumper"
-        },
-        {
-          "@type": "ListItem",
-          "position": 11,
-          "url": "https://jurtu.com/games/chase.html",
-          "name": "Police Chase"
-        },
-        {
-          "@type": "ListItem",
-          "position": 12,
-          "url": "https://jurtu.com/games/ski.html",
-          "name": "Endless Ski"
-        },
-        {
-          "@type": "ListItem",
-          "position": 13,
-          "url": "https://jurtu.com/games/tower.html",
-          "name": "Tower Defense"
-        },
-        {
-          "@type": "ListItem",
-          "position": 14,
-          "url": "https://jurtu.com/games/fishing.html",
-          "name": "Fishing"
-        },
-        {
-          "@type": "ListItem",
-          "position": 15,
-          "url": "https://jurtu.com/games/stack.html",
-          "name": "Stack Tower"
-        },
-        {
-          "@type": "ListItem",
-          "position": 16,
-          "url": "https://jurtu.com/games/minigolf.html",
-          "name": "Minigolf"
-        },
-        {
-          "@type": "ListItem",
-          "position": 17,
-          "url": "https://jurtu.com/games/words.html",
-          "name": "Word Guesser"
-        },
-        {
-          "@type": "ListItem",
-          "position": 18,
-          "url": "https://jurtu.com/games/higherlower.html",
-          "name": "Higher or Lower"
-        },
-        {
-          "@type": "ListItem",
-          "position": 19,
-          "url": "https://jurtu.com/games/pool.html",
-          "name": "Pool"
-        },
-        {
-          "@type": "ListItem",
-          "position": 20,
-          "url": "https://jurtu.com/games/gp.html",
-          "name": "Apex GP"
-        },
-        {
-          "@type": "ListItem",
-          "position": 21,
-          "url": "https://jurtu.com/games/pingpong.html",
-          "name": "Ping Pong"
-        },
-        {
-          "@type": "ListItem",
-          "position": 22,
-          "url": "https://jurtu.com/games/territory.html",
-          "name": "Territory.io"
-        },
-        {
-          "@type": "ListItem",
-          "position": 23,
-          "url": "https://jurtu.com/games/fliprider.html",
-          "name": "Flip Rider"
-        },
-        {
-          "@type": "ListItem",
-          "position": 24,
-          "url": "https://jurtu.com/games/lights.html",
-          "name": "Start Lights"
-        }
+          "position": {{ forloop.index }},
+          "url": "https://jurtu.com/games/{{ g.id }}.html",
+          "name": "{{ g.name }}"
+        }{% unless forloop.last %},{% endunless %}{% endfor %}
       ]
     },
     {
@@ -208,7 +70,7 @@
           "name": "Are the games on jurtu.com free?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Yes. All 24 games are free to play, with no download, no account and no in-game purchases."
+            "text": "Yes. All {{ site.data.games | size }} games are free to play, with no download, no account and no in-game purchases."
           }
         },
         {
@@ -327,15 +189,15 @@
 
     <section class="about" id="about">
       <h2>About jurtu.com</h2>
-      <p>jurtu.com is a collection of 24 classic-style games you can play for free in your browser, on a phone or a computer. There is nothing to download and no account to make. Your best score for each game is saved on your own device, and with a leaderboard name and PIN it follows you to your other devices.</p>
+      <p>jurtu.com is a collection of {{ site.data.games | size }} classic-style games you can play for free in your browser, on a phone or a computer. There is nothing to download and no account to make. Your best score for each game is saved on your own device, and with a leaderboard name and PIN it follows you to your other devices.</p>
       <p>New to a game? Open it and the start screen tells you the controls. On a phone you can swipe, tap and drag; on a computer use the arrow keys, Space and the mouse.</p>
-      <p class="game-links">How to play: <a href="games/snake.html">Snake</a> · <a href="games/runner.html">Ski Runner</a> · <a href="games/breakout.html">Breakout</a> · <a href="games/memory.html">Memory</a> · <a href="games/pong.html">Pong</a> · <a href="games/snapgrid.html">Snap Grid</a> · <a href="games/invaders.html">Invaders</a> · <a href="games/flappy.html">Sleigh Ride</a> · <a href="games/muncher.html">Maze Muncher</a> · <a href="games/rhythm.html">Rhythm Jumper</a> · <a href="games/chase.html">Police Chase</a> · <a href="games/ski.html">Endless Ski</a> · <a href="games/tower.html">Tower Defense</a> · <a href="games/fishing.html">Fishing</a> · <a href="games/stack.html">Stack Tower</a> · <a href="games/minigolf.html">Minigolf</a> · <a href="games/words.html">Word Guesser</a> · <a href="games/higherlower.html">Higher or Lower</a> · <a href="games/pool.html">Pool</a> · <a href="games/gp.html">Apex GP</a> · <a href="games/pingpong.html">Ping Pong</a> · <a href="games/territory.html">Territory.io</a> · <a href="games/fliprider.html">Flip Rider</a> · <a href="games/lights.html">Start Lights</a></p>
+      <p class="game-links">How to play: {% include game-links.html path="games/" %}</p>
     </section>
 
     <section class="about" id="faq">
       <h2>Questions</h2>
       <h3>Are the games on jurtu.com free?</h3>
-      <p>Yes. All 24 games are free to play, with no download, no account and no in-game purchases.</p>
+      <p>Yes. All {{ site.data.games | size }} games are free to play, with no download, no account and no in-game purchases.</p>
       <h3>Do the games work on phones?</h3>
       <p>Yes. Every game works on phones and tablets with touch controls (tap, swipe and drag), and on computers with the keyboard and mouse.</p>
       <h3>Where are my scores saved?</h3>
