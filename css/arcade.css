@@ -499,3 +499,20 @@ html.lock, html.lock body { overflow: hidden; }
   .signin-pop h2 { font-size: 20px; }
 }
 @media (prefers-reduced-motion: reduce) { .signin-pop, .signin-pop .sbox { animation: none; } }
+
+/* ---------- The spiral of light behind the front page, and the glowing jurtu.com (js/glow.js) ----------
+   Both are extras on top of the page as it was: without them (no WebGL 2) nothing here changes how the page looks. */
+/* The spiral: one layer the size of the window, behind everything. It never takes a click or tap. */
+.spiral { position: fixed; left: 0; top: 0; width: 100%; height: 100vh; height: 100lvh; z-index: -1; pointer-events: none; overflow: hidden; }
+.spiral canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; opacity: 0; transition: opacity 1.4s ease; }
+.spiral.on canvas { opacity: .5; } /* how strong the spiral is: 0 is off, 1 is full brightness */
+.spiral.off { display: none; } /* a game is open */
+/* The glowing jurtu.com is drawn in a box around the pixel title, which stays in the page (invisible) and keeps its
+   size, so nothing under it moves. The box is bigger than the word to leave room for the glow. */
+.neon { position: relative; display: inline-block; }
+.neon-box { position: absolute; left: 56%; top: 50%; width: 160%; height: 360%; transform: translate(-50%, -58%); opacity: 0; transition: opacity .4s ease; }
+.neon-box canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+/* Once the glowing word is drawn (h1.lit), the pixel word makes way. The small line under it keeps its own shadow. */
+html:root .marquee h1.lit { background: none; filter: none; }
+.marquee h1.lit .neon-box { opacity: 1; }
+.marquee h1.lit .tagline { filter: drop-shadow(0 3px 0 rgba(20, 62, 170, .95)) drop-shadow(0 0 22px rgba(56, 217, 238, .32)); }
