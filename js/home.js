@@ -1,20 +1,23 @@
-/* jurtu.com front page: the neon sign at the top, featured game, game grid (categories, search, favourites), recently played
+/* jurtu.com front page: the spiral behind the page, the neon jurtu.com, featured game, game grid (categories, search, favourites), recently played
    and the top players box. Styles in css/home.css.
    Every game comes from its card in _includes/cards.html (name, description, leaderboard settings) plus its line in
    js/game-data.js (categories, picture, release day), so a new game shows up here by itself.
    Games open the same way as before: full screen on top of the front page (Arcade.play). Every game link is also a real
    link to the game's own page (games/<id>.html), for search engines and for opening a game in a new tab. */
 (() => {
-  /* ---------- The first screen: the spiral of light (js/line-spiral.js) and the glowing jurtu.com on it (js/neon-logo.js) ---------- */
-  // Both start once the page is idle, so they never hold up the games. Without WebGL 2 the plain word stays on the dark
-  // screen. Phones draw both at 30 frames a second and the spiral at a lower resolution; with Data Saver on there is no
-  // spiral and the word doesn't wander. Both stop while scrolled away or while a game is open.
+  /* ---------- The spiral of light behind the whole page (js/line-spiral.js) and the glowing jurtu.com on the first screen (js/neon-logo.js) ---------- */
+  // Both start once the page is idle, so they never hold up the games. Without WebGL 2 the plain word and a soft blue
+  // glow show instead. Phones draw both at 30 frames a second and the spiral at a lower resolution; with Data Saver on
+  // there is no spiral and the word doesn't wander. The spiral stops while a game is open (css/site.css hides it), the
+  // word while it is scrolled away.
   const neon = document.getElementById('neon');
-  const herobg = document.getElementById('herobg');
+  const wave = document.getElementById('wave');
   const hero = document.getElementById('top');
+  const homeEl = document.getElementById('home');
+  const phone = matchMedia('(pointer: coarse)').matches;
+  let spiral = null;
   if (neon && window.NeonLogo) {
     const start = () => {
-      const phone = matchMedia('(pointer: coarse)').matches;
       const saver = !!(navigator.connection && navigator.connection.saveData);
       let logo = null;
       try {
@@ -24,7 +27,7 @@
           fontWeight: 600,
           scale: innerWidth < 640 ? 0.92 : 0.8, // on a phone the word is as wide as it can be
           baseColor: '#A598FF', // jurtu violet, lit, where it isn't hot
-          colors: ['#ffd1f3', '#f080dc', '#c45cf0', '#a6f3fa', '#72d8f7', '#5aaef0', '#3d3fbf', '#120e26'], // rim to core; the core is the marquee's own night colour
+          colors: ['#ffd1f3', '#f080dc', '#c45cf0', '#a6f3fa', '#72d8f7', '#5aaef0', '#3d3fbf', '#120e26'], // rim to core
           heat: 0.5, radius: 1.5, softness: 0.18, swell: 0.1, speed: 2,
           idle: saver ? 'none' : 'drift',
           dpr: phone ? 1.5 : 2,
@@ -33,42 +36,65 @@
         });
       } catch (e) { logo = null; }
       if (!logo) neon.classList.add('off');
-      // The spiral: a tunnel of light lines filling the first screen, with the settings of the React Bits example,
-      // its centre behind the word.
-      if (!logo || !herobg || !hero || !hero.hasAttribute('data-spiral') || saver || !window.LineSpiral) return;
-      const box = hero.getBoundingClientRect(), word = neon.getBoundingClientRect();
-      let spiral = null;
+      // The spiral: a tunnel of light lines with the settings of the React Bits example, its centre behind the word.
+      if (!logo || !wave || !hero || !wave.hasAttribute('data-spiral') || saver || !window.LineSpiral) return;
       try {
-        spiral = window.LineSpiral(herobg, {
+        spiral = window.LineSpiral(wave, {
           colors: ['#f2f5ff', '#7fb2ff', '#2f6bff'],
           lines: 5, layers: 3, twist: 1, speed: 1, spin: 0.2, streaks: 0.6, glow: 0.6,
           mouseInteraction: true, clickBurst: true,
-          centerY: box.height ? Math.min(0.6, Math.max(0.25, (word.top + word.height / 2 - box.top) / box.height)) : 0.45,
+          centerY: waveCentre() || 0.42,
           dpr: phone ? 1 : Math.min(window.devicePixelRatio || 1, 1.5),
           fps: phone ? 30 : 0,
           maxPixels: phone ? 700000 : 2400000,
         });
       } catch (e) { spiral = null; }
-      if (spiral) requestAnimationFrame(() => herobg.classList.add('on'));
+      if (spiral) requestAnimationFrame(() => { wave.classList.add('on'); paintWave(); });
     };
     if ('requestIdleCallback' in window) requestIdleCallback(start, { timeout: 1200 });
     else setTimeout(start, 300);
   }
 
-  // While the top bar is over the dark first screen, it turns see-through with light words (css/site.css .topbar.over).
-  const topbar = document.getElementById('topbar');
-  if (hero && topbar) {
-    let ticking = false;
-    const paintBar = () => {
-      ticking = false;
-      const shown = hero.offsetParent !== null;
-      topbar.classList.toggle('over', shown && hero.getBoundingClientRect().bottom > topbar.offsetHeight);
-    };
-    const later = () => { if (!ticking) { ticking = true; requestAnimationFrame(paintBar); } };
+  // Where the middle of the spiral goes: behind the glowing word, as a share of the window's height. While a game or
+  // another view covers the first screen there is nothing to measure (0), and the spiral keeps the place it has.
+  function waveCentre() {
+    if (!neon || !hero || !wave || !neon.offsetHeight) return 0;
+    const top = hero.getBoundingClientRect().top, word = neon.getBoundingClientRect();
+    const middle = (word.top - top + word.height / 2) / (wave.clientHeight || window.innerHeight);
+    return Math.min(0.6, Math.max(0.25, middle || 0.42));
+  }
+
+  // The shade over the spiral: none on the first screen, then it comes in as the games scroll up, so the words on top
+  // stay easy to read (css/site.css .wave, --wave-dim). On the leaderboard and profile it is always on. Behind the shade
+  // the spiral is only a backdrop, so it is drawn a little less often and less sharp there, which saves battery.
+  let waveTick = false, waveLow = null, waveStill = null, waveSized = false;
+  function paintWave() {
+    waveTick = false;
+    if (!wave || !hero) return;
+    const onHome = homeEl && !homeEl.hidden;
+    const h = hero.offsetHeight || window.innerHeight;
+    const t = onHome ? Math.min(1, Math.max(0, (window.scrollY - h * 0.12) / (h * 0.62))) : 1;
+    wave.style.setProperty('--wave-dim', (t * (onHome ? 0.66 : 0.7)).toFixed(3));
+    if (!spiral) return;
+    // After the window changed size (a phone turned on its side), the middle goes behind the word again.
+    if (!waveSized) { const centre = waveCentre(); if (centre) { waveSized = true; spiral.set({ centerY: centre }); } }
+    // Two marks instead of one, so a page that rests near the mark doesn't switch back and forth.
+    const low = waveLow ? t > 0.45 : t > 0.7;
+    if (low !== waveLow) {
+      waveLow = low;
+      spiral.set(low ? { fps: phone ? 24 : 30, scale: phone ? 0.75 : 0.8 } : { fps: phone ? 30 : 0, scale: 1 });
+    }
+    // The sign-in box blurs the page behind it: a spiral that stands still is blurred once, not on every frame.
+    const still = !!document.getElementById('signin-pop');
+    if (still !== waveStill) { waveStill = still; spiral.set({ paused: still }); }
+  }
+  if (wave && hero) {
+    const later = () => { if (!waveTick) { waveTick = true; requestAnimationFrame(paintWave); } };
     addEventListener('scroll', later, { passive: true });
-    addEventListener('resize', later, { passive: true });
+    addEventListener('resize', () => { waveSized = false; later(); }, { passive: true });
     new MutationObserver(later).observe(document.getElementById('main') || document.body, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
-    paintBar();
+    new MutationObserver(later).observe(document.body, { childList: true }); // the sign-in box comes and goes
+    paintWave();
   }
 
   const A = window.Arcade, J = window.Jurtu || {};

@@ -1,27 +1,32 @@
-/* jurtu.com design tokens: the colours, font, corners, lines and spacing of the light look.
-   The idea: one lit arcade marquee at the top (the neon jurtu.com on a night-violet panel), and everything else quiet,
-   ink on white paper, held together by thin lines and type instead of boxes and shadows.
+/* jurtu.com design tokens: the colours, font, corners, lines and spacing of the look.
+   The idea: the whole site sits on a night sky with the spiral of light moving behind it (js/line-spiral.js), and takes
+   its colours from the spiral: its white, its light blue and its deep blue. Words and pictures sit on dark glass that
+   lets a little of the spiral through.
    Every new style uses these names instead of raw values, so the look can be tuned here in one place.
    The games themselves keep their own arcade colours (see .stage in css/arcade.css). */
 :root {
   /* Colours */
-  --j-bg: #FFFFFF;          /* paper: the page */
-  --j-surface: #FFFFFF;     /* panels sit on the same paper, set apart by a line */
-  --j-surface-2: #F4F3F7;   /* quiet fills: behind pictures while they load, pressed rows, inputs */
-  --j-text: #16131F;        /* ink: text and the main buttons (a violet black, from the same family as the marquee) */
-  --j-text-2: #625E70;      /* graphite: secondary text */
-  --j-text-3: #9C98A8;      /* hints, placeholders */
-  --j-border: #E7E5EC;      /* hairlines */
-  --j-border-2: #D3D0DB;    /* a line that needs to show a little more (inputs, hover) */
-  --j-night: #120E26;       /* the marquee panel behind the neon */
-  --j-night-2: #1C1638;     /* its lines and raised bits */
-  --j-accent: #6658D3;      /* jurtu violet: the neon, the selected tab, favourites and keyboard focus */
-  --j-accent-hover: #5546C2;
-  --j-accent-soft: #EFEDFB; /* a light violet wash behind "you" on a top 10 */
-  --j-accent-ink: #4B3FB0;  /* violet text on paper */
-  --j-success: #16834A;
-  --j-success-soft: #E8F4ED;
-  --j-gold: #A86F12;        /* rank 1 on a top 10 */
+  --j-bg: #05060E;                      /* night: the page, behind the spiral */
+  --j-surface: rgba(11, 14, 28, .74);   /* dark glass: panels and cards, the spiral shows through a little */
+  --j-surface-2: rgba(160, 190, 255, .08); /* quiet fills: behind pictures while they load, pressed rows */
+  --j-solid: #0B0E1C;                   /* the same glass, not see-through: menus and pop-ups */
+  --j-text: #F2F5FF;                    /* the spiral's white: text */
+  --j-text-2: #A6AFCB;                  /* secondary text */
+  --j-text-3: #7F89A8;                  /* hints, placeholders */
+  --j-border: rgba(160, 190, 255, .14); /* hairlines */
+  --j-border-2: rgba(160, 190, 255, .3); /* a line that needs to show a little more (inputs, hover) */
+  --j-night: #0C1024;                   /* behind a game's drawing when it has no picture */
+  --j-accent: #7FB2FF;                  /* the spiral's light blue: the selected tab, favourites, keyboard focus */
+  --j-accent-hover: #A8CBFF;
+  --j-accent-soft: rgba(47, 107, 255, .22); /* a blue wash behind "you" on a top 10 */
+  --j-accent-ink: #9CC4FF;              /* blue text on the night */
+  --j-blue: #2F6BFF;                    /* the spiral's deep blue */
+  --j-primary: #F2F5FF;                 /* the main buttons: the spiral's white */
+  --j-primary-hover: #FFFFFF;
+  --j-on-primary: #05060E;              /* words on a main button */
+  --j-success: #62D9A4;
+  --j-success-soft: rgba(98, 217, 164, .14);
+  --j-gold: #F3CF7C;                    /* rank 1 on a top 10 */
 
   /* Type: Archivo, one family. Normal width for reading, expanded (font-stretch 125%) for the big headings. */
   --j-font: "Archivo", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -34,8 +39,8 @@
   --j-r-sm: 8px; --j-r: 10px; --j-r-lg: 14px; --j-r-xl: 24px; --j-r-pill: 999px;
   --j-sh-1: none;
   --j-sh-2: none;
-  --j-sh-3: 0 1px 2px rgba(22, 19, 31, .06), 0 18px 40px -20px rgba(22, 19, 31, .28); /* menus, pop-ups */
-  --j-ring: 0 0 0 3px rgba(102, 88, 211, .32); /* keyboard focus */
+  --j-sh-3: 0 0 0 1px rgba(160, 190, 255, .1), 0 30px 70px -20px rgba(0, 0, 0, .85); /* menus, pop-ups */
+  --j-ring: 0 0 0 3px rgba(127, 178, 255, .5); /* keyboard focus */
 
   /* Spacing (4 px steps) and layout */
   --j-1: 4px; --j-2: 8px; --j-3: 12px; --j-4: 16px; --j-5: 20px; --j-6: 24px; --j-8: 32px; --j-10: 40px; --j-12: 48px; --j-16: 64px; --j-20: 80px;

@@ -11,6 +11,7 @@
    resolution by itself (adaptive).
 
    Use:  const bg = LineSpiral(element, { colors: [...], ... });   // null when the browser has no WebGL 2
+         bg.set({ fps: 24, scale: 0.75 });   // change fps, scale, paused, centerX or centerY while it runs
          bg.destroy();
    Options and what they do are in DEFAULTS below.
 
@@ -68,6 +69,7 @@
     dpr: 0,                  // highest pixel ratio to draw at (0: the screen's, at most 2)
     fps: 0,                  // frame rate cap (0: none)
     maxPixels: 0,            // most pixels to draw (0: no limit); a bigger box is drawn softer instead of slower
+    scale: 1,                // draws at this share of the resolution (0.25 to 1), for when it is only a dim backdrop
     adaptive: true,          // too slow on this device? draw at a lower resolution
   };
 
@@ -399,6 +401,7 @@ void main() {
       dpr: num(o.dpr, 0),
       fps: num(o.fps, 0),
       maxPixels: Math.max(0, num(o.maxPixels, 0)),
+      scale: clamp(num(o.scale, 1), 0.25, 1),
       adaptive: o.adaptive !== false,
     };
 
@@ -441,7 +444,7 @@ void main() {
     const probeContext = probe.getContext('2d', { willReadFrequently: true });
     const motion = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : null;
     let reduce = !!(motion && motion.matches);
-    const frameGap = s.fps > 0 ? 1000 / s.fps - 2 : 0;
+    let frameGap = s.fps > 0 ? 1000 / s.fps - 2 : 0;
     const colorData = new Float32Array(MAX_COLORS * 3);
     const pulseData = new Float32Array(MAX_PULSES * 4);
     const state = {
@@ -665,7 +668,7 @@ void main() {
       const longest = Math.max(width, height) * base;
       let ratio = longest > MAX_RENDER_DIM ? (base * MAX_RENDER_DIM) / longest : base;
       if (s.maxPixels && width * height * ratio * ratio > s.maxPixels) ratio = Math.sqrt(s.maxPixels / (width * height));
-      ratio *= quality;
+      ratio *= quality * s.scale;
       const pixelWidth = Math.max(1, Math.round(width * ratio));
       const pixelHeight = Math.max(1, Math.round(height * ratio));
       if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
@@ -841,11 +844,12 @@ void main() {
       raf = 0;
     };
 
-    // The graphics card was reset (it happens on phones): start again with a fresh canvas.
+    // The graphics card was reset (it happens on phones): start again with a fresh canvas, as it was set last.
     let restarted = null;
+    const changed = {};
     const onRestored = () => {
       destroy();
-      restarted = LineSpiral(container, options);
+      restarted = LineSpiral(container, Object.assign({}, options, changed));
     };
 
     const resizeObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(resize) : null;
@@ -900,7 +904,22 @@ void main() {
       canvas.remove();
     }
 
-    return { destroy, canvas };
+    // Change the frame-rate cap (fps), the resolution (scale), the centre of the tunnel or paused while it runs.
+    function set(next) {
+      if (!alive || !next) { if (restarted && next) restarted.set(next); return; }
+      ['fps', 'paused', 'centerX', 'centerY', 'scale'].forEach((key) => { if (next[key] != null) changed[key] = next[key]; });
+      if (next.fps != null) { s.fps = Math.max(0, num(next.fps, 0)); frameGap = s.fps > 0 ? 1000 / s.fps - 2 : 0; }
+      if (next.paused != null) { s.paused = !!next.paused; last = 0; }
+      if (next.centerX != null) s.centerX = clamp(num(next.centerX, 0.5), 0, 1);
+      if (next.centerY != null) s.centerY = clamp(num(next.centerY, 0.5), 0, 1);
+      if (next.scale != null) {
+        const scale = clamp(num(next.scale, 1), 0.25, 1);
+        if (scale !== s.scale) { s.scale = scale; resize(); }
+      }
+      wake();
+    }
+
+    return { destroy, set, canvas };
   }
 
   window.LineSpiral = LineSpiral;

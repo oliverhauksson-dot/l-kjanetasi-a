@@ -286,6 +286,8 @@
 <script src="js/home.js?v={{ site.time | date: '%s' }}" defer></script>
 </head>
 <body>
+<!-- The spiral of light behind the whole page (js/line-spiral.js, started by js/home.js; styles in css/site.css). -->
+<div class="wave" id="wave" aria-hidden="true" data-spiral></div>
 <a class="skip" href="#games">Skip to the games</a>
 <header class="topbar" id="topbar">
   <div class="bar">
@@ -329,8 +331,7 @@
 
 <main class="wrap" id="main">
   <div id="home">
-    <section class="hero" id="top" aria-labelledby="hero-h" data-spiral>
-      <div class="hero-bg" id="herobg" aria-hidden="true"></div>
+    <section class="hero" id="top" aria-labelledby="hero-h">
       <div class="hero-in">
         <p class="hero-pill"><b><span data-count>23</span> free games.</b> No download, no sign-up.</p>
         <div class="neon" id="neon" role="img" aria-label="jurtu.com"><span class="neon-word" aria-hidden="true">jurtu.com</span></div>

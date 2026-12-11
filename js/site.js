@@ -1,4 +1,4 @@
-/* jurtu.com top bar, phone bottom bar and footer (the light look; styles in css/site.css).
+/* jurtu.com top bar, phone bottom bar and footer (styles in css/site.css).
    - Links and buttons with data-go="home | games | challenges | boards | profile" go there from anywhere on the front page.
    - The page in view (front page, leaderboard, profile or a game) is kept in <body data-view="...">, so the bars can
      mark where you are, and hide while a game is open.

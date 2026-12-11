@@ -1,22 +1,23 @@
 /* jurtu.com home page and game screen.
    Layout: a cabinet marquee over a two-column grid of game cards; each game opens in one framed screen with a HUD bar above it.
-   Look: a midnight-blue night with sapphire glass cards and ocean cyan titles. Single dark look on purpose.
+   Look: a night sky in the colours of the spiral on the front page (js/line-spiral.js): near-black, with its white,
+   light blue and deep blue. Single dark look on purpose.
    The Christmas decorations are not in this file: see css/xmas.css and js/season.js. */
 :root {
-  --bg: #060b1f;
-  --panel: #0e1c48;
-  --line: #27407f;
-  --ink: #eef5ff;
-  --muted: #9fb2da;
+  --bg: #05060e;
+  --panel: #0b1026;
+  --line: #263563;
+  --ink: #f2f5ff;
+  --muted: #a6afcb;
   --sapphire: #6f9dff;
-  --cyan: #38d9ee;
-  --ice: #d5e6ff;
+  --cyan: #7fb2ff; /* The spiral's light blue. The older name is still used below. */
+  --ice: #dce6ff;
   --gold: #f3cf7c;
   --amber: var(--gold); /* The highlight colour. The older name is still used below and in the cookie popup. */
   --pink: #ff6b9a; --lime: #b8e65c; --violet: #a78bfa; /* Only the games use these three now. */
-  --on: #06102e; /* Text on top of a bright button. */
-  --glass: linear-gradient(155deg, rgba(38, 88, 205, .30), rgba(13, 28, 76, .80) 58%);
-  --edge: rgba(126, 170, 255, .26);
+  --on: #05060e; /* Text on top of a bright button. */
+  --glass: linear-gradient(155deg, rgba(47, 107, 255, .20), rgba(11, 14, 28, .84) 58%);
+  --edge: rgba(160, 190, 255, .24);
   --display: "Press Start 2P", "Courier New", monospace;
   --body: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
   color-scheme: dark;
@@ -29,9 +30,9 @@ body {
   margin: 0;
   min-height: 100vh; min-height: 100dvh;
   background:
-    radial-gradient(1100px 520px at 50% -160px, rgba(40, 96, 230, .42), transparent 70%) no-repeat,
-    radial-gradient(700px 420px at 108% 260px, rgba(56, 217, 238, .10), transparent 70%) no-repeat,
-    radial-gradient(700px 420px at -8% 680px, rgba(56, 217, 238, .07), transparent 70%) no-repeat;
+    radial-gradient(1100px 520px at 50% -160px, rgba(47, 107, 255, .30), transparent 70%) no-repeat,
+    radial-gradient(700px 420px at 108% 260px, rgba(127, 178, 255, .10), transparent 70%) no-repeat,
+    radial-gradient(700px 420px at -8% 680px, rgba(127, 178, 255, .07), transparent 70%) no-repeat;
   color: var(--ink);
   font: 15px/1.6 var(--body);
   padding-inline: 16px;
@@ -48,7 +49,7 @@ header.marquee { position: relative; display: grid; gap: 12px; text-align: left;
   /* One gradient per line of text, so the title looks the same when it wraps on a phone. */
   background: linear-gradient(180deg, #fff 12%, var(--ice) 40%, var(--cyan) 88%) 0 0 / 100% 1.25em repeat-y;
   -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
-  filter: drop-shadow(0 3px 0 rgba(20, 62, 170, .95)) drop-shadow(0 0 22px rgba(56, 217, 238, .32));
+  filter: drop-shadow(0 3px 0 rgba(20, 62, 170, .95)) drop-shadow(0 0 22px rgba(127, 178, 255, .32));
   text-wrap: balance;
 }
 .marquee p { margin: 0; color: var(--muted); max-width: 60ch; }
@@ -58,10 +59,10 @@ header.marquee { position: relative; display: grid; gap: 12px; text-align: left;
 .marquee p.note {
   display: inline-flex; align-items: center; gap: 9px; max-width: 100%;
   margin: 0; padding: 6px 14px 6px 11px; font-size: 13px; line-height: 1.5; color: var(--ice);
-  background: rgba(56, 217, 238, .07); border: 1px solid rgba(56, 217, 238, .45); border-radius: 18px;
+  background: rgba(127, 178, 255, .07); border: 1px solid rgba(127, 178, 255, .45); border-radius: 18px;
 }
 .note b { font-weight: 400; font-size: 15px; line-height: 1; }
-.note.gta b { color: var(--cyan); text-shadow: 0 0 10px rgba(56, 217, 238, .8); }
+.note.gta b { color: var(--cyan); text-shadow: 0 0 10px rgba(127, 178, 255, .8); }
 .note.gta strong { color: #fff; font-weight: 600; }
 
 .menu { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 18px; }
@@ -118,18 +119,18 @@ header.marquee { position: relative; display: grid; gap: 12px; text-align: left;
   transition: border-color .2s, box-shadow .2s;
 }
 #gsearch::placeholder { color: var(--muted); }
-#gsearch:focus { outline: none; border-color: var(--cyan); box-shadow: 0 0 0 3px rgba(56, 217, 238, .25); }
+#gsearch:focus { outline: none; border-color: var(--cyan); box-shadow: 0 0 0 3px rgba(127, 178, 255, .25); }
 .gnone { margin: 0; color: var(--muted); text-align: center; }
 .gnone b { color: var(--ink); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 .game { display: grid; gap: 14px; }
 .sound, .back {
-  font: 10px/1 var(--display); color: var(--ink); background: rgba(14, 28, 72, .75);
+  font: 10px/1 var(--display); color: var(--ink); background: rgba(11, 16, 38, .75);
   border: 1px solid var(--edge); border-radius: 8px; padding: 11px 13px; cursor: pointer;
   transition: border-color .2s, background .2s;
 }
-.sound:hover, .back:hover { border-color: var(--cyan); background: rgba(56, 217, 238, .08); }
+.sound:hover, .back:hover { border-color: var(--cyan); background: rgba(127, 178, 255, .08); }
 .sound:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
 .about { display: grid; gap: 10px; padding-top: 22px; border-top: 1px solid rgba(126, 170, 255, .2); }
 .about h2 { font: 13px/1.4 var(--display); color: var(--cyan); margin: 0 0 2px; letter-spacing: .5px; }
@@ -177,7 +178,7 @@ html.lock, html.lock body { overflow: hidden; }
   color: var(--ink);
   position: relative; width: 100%; margin: 0 auto;
   border: 3px solid var(--c); border-radius: 6px; overflow: hidden;
-  background: #0d0a15; box-shadow: 0 0 0 6px #0e1c48, 0 26px 60px -34px color-mix(in srgb, var(--c) 70%, transparent);
+  background: #0d0a15; box-shadow: 0 0 0 6px #0b1026, 0 26px 60px -34px color-mix(in srgb, var(--c) 70%, transparent);
 }
 .stage canvas { display: block; width: 100%; height: auto; touch-action: none; }
 .hint { margin: 0; color: var(--muted); font-size: 13px; text-align: center; }
@@ -217,7 +218,7 @@ html.lock, html.lock body { overflow: hidden; }
 .lbname { display: flex; gap: 8px; }
 .lbname input {
   flex: 1; width: 0; min-width: 0; font: 12px/1 var(--display); text-transform: uppercase; color: var(--ink);
-  background: rgba(6, 11, 31, .6); border: 1px solid var(--edge); border-radius: 8px; padding: 11px 9px;
+  background: rgba(5, 6, 14, .6); border: 1px solid var(--edge); border-radius: 8px; padding: 11px 9px;
 }
 .lbname input::placeholder { color: #6f83b3; }
 .lbname input:focus-visible { outline: 3px solid var(--amber); outline-offset: 1px; }
@@ -236,7 +237,7 @@ html.lock, html.lock body { overflow: hidden; }
 .boards { --c: var(--gold); display: grid; gap: 16px; }
 .tabs { display: flex; flex-wrap: wrap; gap: 8px; }
 .tabs button {
-  font: 9px/1 var(--display); color: var(--ink); background: rgba(14, 28, 72, .75); border: 1px solid var(--edge);
+  font: 9px/1 var(--display); color: var(--ink); background: rgba(11, 16, 38, .75); border: 1px solid var(--edge);
   border-radius: 8px; padding: 10px 11px; cursor: pointer; transition: border-color .2s;
 }
 .tabs button:hover { border-color: var(--cyan); }
@@ -356,11 +357,11 @@ html.lock, html.lock body { overflow: hidden; }
 
 /* Add to home screen button and the iPhone tip under it. */
 .install {
-  justify-self: start; font: 10px/1 var(--display); color: var(--cyan); background: rgba(6, 11, 31, .35);
-  border: 1px solid rgba(56, 217, 238, .7); border-radius: 8px; padding: 11px 13px; cursor: pointer;
+  justify-self: start; font: 10px/1 var(--display); color: var(--cyan); background: rgba(5, 6, 14, .35);
+  border: 1px solid rgba(127, 178, 255, .7); border-radius: 8px; padding: 11px 13px; cursor: pointer;
   transition: background .2s, border-color .2s;
 }
-.install:hover { background: rgba(56, 217, 238, .1); border-color: var(--cyan); }
+.install:hover { background: rgba(127, 178, 255, .1); border-color: var(--cyan); }
 .itip { color: var(--ink) !important; font-size: 13px; }
 
 /* "Play next" row under the game screen at game over. */
@@ -386,7 +387,7 @@ html.lock, html.lock body { overflow: hidden; }
 .toasts { position: fixed; z-index: 50; top: 14px; left: 50%; transform: translateX(-50%); display: grid; gap: 8px; width: min(360px, calc(100vw - 24px)); pointer-events: none; }
 .toast {
   display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: center; padding: 12px 14px;
-  background: linear-gradient(155deg, #1a3a8f, #0e1c48 70%); border: 1px solid var(--gold); border-radius: 12px;
+  background: linear-gradient(155deg, #17307a, #0b1026 70%); border: 1px solid var(--gold); border-radius: 12px;
   box-shadow: 0 14px 30px -12px rgba(0, 0, 0, .9), 0 0 24px -8px rgba(243, 207, 124, .5);
   opacity: 0; transform: translateY(-16px) scale(.96); transition: opacity .35s, transform .35s cubic-bezier(.2, .9, .3, 1.3);
 }
@@ -417,7 +418,7 @@ html.lock, html.lock body { overflow: hidden; }
 .pbadges { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
 .pbadge {
   display: grid; justify-items: center; align-content: start; gap: 6px; padding: 14px 10px; text-align: center;
-  background: rgba(14, 28, 72, .45); border: 1px dashed var(--edge); border-radius: 12px;
+  background: rgba(11, 16, 38, .45); border: 1px dashed var(--edge); border-radius: 12px;
 }
 .pbadge .ticon { font-size: 30px; filter: grayscale(1) brightness(.6); opacity: .55; }
 .pbadge b { font: 9px/1.4 var(--display); color: var(--muted); }
@@ -441,25 +442,25 @@ html.lock, html.lock body { overflow: hidden; }
 }
 
 /* "Don't forget to sign in" popup (js/arcade.js, askSignIn). Opens on the front page for visitors without a leaderboard name.
-   Drawn in the new light look: white card, ink #171717, purple #6658D3, Inter, soft 16px corners. */
+   Drawn in the site's colours: a dark panel, the spiral's white for the main button, its light blue for focus. */
 .signin-pop {
-  --s-ink: #171717; --s-muted: #6b6b6b; --s-line: #e6e6e2; --s-soft: #f7f7f5; --s-accent: #6658d3; --s-accent-hi: #5747c7;
+  --s-ink: #f2f5ff; --s-muted: #a6afcb; --s-line: rgba(160, 190, 255, .24); --s-soft: rgba(5, 6, 14, .6); --s-accent: #f2f5ff; --s-accent-hi: #fff;
   position: fixed; inset: 0; z-index: 2147483000; display: grid; place-items: center; padding: 16px;
-  background: rgba(10, 12, 24, .55); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  background: rgba(2, 3, 8, .62); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
   animation: sfade .2s ease-out;
 }
 .signin-pop.out { opacity: 0; transition: opacity .18s; }
 .signin-pop .sbox {
   width: 100%; max-width: 400px; max-height: calc(100dvh - 32px); overflow-y: auto;
   display: grid; gap: 12px; padding: 28px 24px 22px; margin: 0;
-  background: #fff; color: var(--s-ink); border-radius: 16px; text-align: center;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, .28), 0 2px 6px rgba(0, 0, 0, .08);
+  background: #0b0e1c; color: var(--s-ink); border-radius: 16px; text-align: center;
+  box-shadow: 0 0 0 1px rgba(160, 190, 255, .18), 0 30px 70px -10px rgba(0, 0, 0, .85);
   font: 15px/1.5 Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   animation: spop .26s cubic-bezier(.2, .9, .3, 1.2);
 }
 .signin-pop .sicon {
   justify-self: center; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%;
-  background: #efedfb; font-size: 26px; line-height: 1;
+  background: rgba(47, 107, 255, .24); font-size: 26px; line-height: 1;
 }
 .signin-pop h2 { margin: 0; font-family: inherit; font-weight: 700; font-size: 22px; line-height: 1.25; letter-spacing: -.01em; color: var(--s-ink); }
 .signin-pop p { margin: 0; }
@@ -472,24 +473,24 @@ html.lock, html.lock body { overflow: hidden; }
 }
 .signin-pop input[name="name"] { text-transform: uppercase; }
 .signin-pop input[name="pin"] { letter-spacing: 6px; }
-.signin-pop input::placeholder { color: #a3a3a0; text-transform: none; letter-spacing: normal; }
-.signin-pop input:focus { outline: none; border-color: var(--s-accent); background: #fff; box-shadow: 0 0 0 3px rgba(102, 88, 211, .18); }
-.signin-pop .smsg { color: #c2410c; font-size: 13px; text-align: left; }
+.signin-pop input::placeholder { color: #7f89a8; text-transform: none; letter-spacing: normal; }
+.signin-pop input:focus { outline: none; border-color: #7fb2ff; background: rgba(5, 6, 14, .85); box-shadow: 0 0 0 3px rgba(127, 178, 255, .3); }
+.signin-pop .smsg { color: #ffa27a; font-size: 13px; text-align: left; }
 .signin-pop .smsg:empty { display: none; }
 .signin-pop button {
   width: 100%; font-family: inherit; font-weight: 600; font-size: 16px; line-height: 1; border-radius: 12px; padding: 15px 16px; cursor: pointer;
   transition: background .15s, border-color .15s, transform .1s;
 }
 .signin-pop button:active { transform: translateY(1px); }
-.signin-pop button:focus-visible { outline: 3px solid rgba(102, 88, 211, .45); outline-offset: 2px; }
-.signin-pop .sgo { margin-top: 4px; background: var(--s-accent); color: #fff; border: 0; box-shadow: 0 6px 16px rgba(102, 88, 211, .3); }
-.signin-pop .sgo:hover { background: var(--s-accent-hi); }
+.signin-pop button:focus-visible { outline: 3px solid rgba(127, 178, 255, .6); outline-offset: 2px; }
+.signin-pop .sgo { margin-top: 4px; background: var(--s-accent); color: #05060e; border: 0; }
+.signin-pop .sgo:hover { background: var(--s-accent-hi); box-shadow: 0 0 0 4px rgba(127, 178, 255, .22); }
 .signin-pop .sgo:disabled { opacity: .7; cursor: default; }
 .signin-pop .shelp { color: var(--s-muted); font-size: 13px; }
-.signin-pop .sor { display: flex; align-items: center; gap: 12px; color: #a3a3a0; font-size: 13px; }
+.signin-pop .sor { display: flex; align-items: center; gap: 12px; color: #7f89a8; font-size: 13px; }
 .signin-pop .sor::before, .signin-pop .sor::after { content: ""; flex: 1; height: 1px; background: var(--s-line); }
-.signin-pop .sguest { background: #fff; color: var(--s-ink); border: 1px solid #d9d9d4; }
-.signin-pop .sguest:hover { background: var(--s-soft); border-color: #c8c8c2; }
+.signin-pop .sguest { background: rgba(160, 190, 255, .07); color: var(--s-ink); border: 1px solid rgba(160, 190, 255, .3); }
+.signin-pop .sguest:hover { background: rgba(160, 190, 255, .14); border-color: rgba(190, 212, 255, .6); }
 .signin-pop .snote { color: var(--s-muted); font-size: 12px; }
 .signin-pop .done { padding-block: 34px 30px; }
 @keyframes sfade { from { opacity: 0; } }

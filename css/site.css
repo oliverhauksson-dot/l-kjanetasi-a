@@ -1,29 +1,31 @@
-/* jurtu.com light look: the parts every page of the new design shares.
-   - the base (page colour, font, links, buttons),
+/* jurtu.com look: the parts every view of the front page shares.
+   - the base (night page, the spiral behind everything, font, links, buttons),
    - the top bar, the phone's bottom bar and the footer,
-   - the light version of the game screen, leaderboard and profile from css/arcade.css.
+   - the game screen, leaderboard and profile from css/arcade.css in the same colours.
    It is loaded after css/arcade.css and only changes how things look, never how they work.
    Colours, corners and spacing come from css/tokens.css. The games keep their own arcade colours inside .stage. */
 
-/* ---------- The old names in css/arcade.css, pointed at the light colours ---------- */
+/* ---------- The old names in css/arcade.css, pointed at the new colours ---------- */
 :root {
-  --bg: var(--j-bg); --panel: var(--j-surface); --line: var(--j-border); --ink: var(--j-text); --muted: var(--j-text-2);
-  --glass: var(--j-surface); --edge: var(--j-border); --on: #fff; --gold: var(--j-gold); --amber: var(--j-accent);
+  --bg: var(--j-bg); --panel: var(--j-solid); --line: var(--j-border-2); --ink: var(--j-text); --muted: var(--j-text-2);
+  --glass: var(--j-surface); --edge: var(--j-border); --on: var(--j-on-primary); --gold: var(--j-gold); --amber: var(--j-accent);
+  --cyan: var(--j-accent); --ice: var(--j-text);
   --display: var(--j-font); --body: var(--j-font);
-  color-scheme: light;
+  color-scheme: dark;
 }
 /* Inside the game screen the games keep their arcade letters, like before. */
 .stage { --display: "Press Start 2P", "Courier New", monospace; --body: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace; --glass: #211b31; --edge: #3a3052; --on: #15111f; --gold: #f3cf7c; }
 
 /* ---------- Base ---------- */
-html { background: var(--j-bg); scroll-padding-top: calc(var(--j-bar) + 16px); -webkit-text-size-adjust: 100%; }
+html { background: var(--j-bg); scroll-padding-top: calc(var(--j-bar) + 16px); -webkit-text-size-adjust: 100%; overflow-x: clip; }
 @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
 body {
   margin: 0; padding: 0; min-height: 100vh; min-height: 100dvh;
-  background: var(--j-bg); color: var(--j-text);
+  background: none; color: var(--j-text); /* no colour of its own: the spiral behind the page shows through */
   font: 400 var(--j-fs)/1.55 var(--j-font);
   -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility;
 }
+::selection { background: rgba(47, 107, 255, .55); color: #fff; }
 img, svg { max-width: 100%; }
 a { color: inherit; }
 :where(a, button, input, select, summary, [tabindex]):focus-visible { outline: none; box-shadow: var(--j-ring); border-radius: var(--j-r-sm); }
@@ -31,9 +33,30 @@ a { color: inherit; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .skip {
   position: fixed; z-index: 100; left: 12px; top: -60px; padding: 10px 14px; border-radius: var(--j-r-sm);
-  background: var(--j-text); color: #fff; text-decoration: none; font-weight: 500; transition: top var(--j-fast);
+  background: var(--j-primary); color: var(--j-on-primary); text-decoration: none; font-weight: 500; transition: top var(--j-fast);
 }
 .skip:focus { top: 12px; }
+
+/* ---------- The spiral of light behind the whole page (js/line-spiral.js, started by js/home.js) ----------
+   It stays put while the page scrolls over it, and follows the mouse everywhere. It never takes a tap.
+   --wave-dim (set by js/home.js) lays a shade over it: none on the first screen, more behind the games and the words,
+   so they stay easy to read. Before it is drawn, with Data Saver on and without WebGL 2, the soft blue glow shows instead.
+   Its height is the tall version of the screen, so it doesn't resize when a phone's address bar slides away. */
+.wave {
+  position: fixed; left: 0; top: 0; width: 100%; height: 100vh; height: 100lvh; z-index: -1; pointer-events: none; overflow: hidden;
+  background: radial-gradient(64% 46% at 50% 42%, #101A40, rgba(16, 26, 64, 0) 100%) var(--j-bg);
+}
+.wave canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; opacity: 0; transition: opacity 1.4s var(--j-ease); }
+.wave.on canvas { opacity: 1; }
+.wave::after { content: ""; position: absolute; inset: 0; background: var(--j-bg); opacity: var(--wave-dim, 0); transition: opacity .25s linear; }
+body[data-view="game"] .wave { display: none; } /* While a game is open it is gone, and stops drawing. */
+/* Words that sit straight on the spiral, not on a panel, carry a soft dark halo: a line of light that passes behind
+   them is dimmed right there, so they never wash out. */
+.shead h2, .shead p, .chip, .boards .hud h2, .profile .hud h2, .pname, .pnudge, .pnote, .profile h3, .hero-lead, .notes .note, .season,
+.gbody, .fbody, .rcard, .friend, .info, .gempty {
+  text-shadow: 0 0 4px var(--j-bg), 0 0 10px var(--j-bg), 0 0 22px rgba(5, 6, 14, .85);
+}
+.btn, .fav { text-shadow: none; }
 
 /* ---------- Buttons ---------- */
 .btn {
@@ -44,10 +67,10 @@ a { color: inherit; }
 }
 .btn:active { transform: translateY(1px); }
 .btn svg { width: 18px; height: 18px; flex: none; }
-.btn-primary { background: var(--j-text); color: #fff; }
-.btn-primary:hover { background: #2B2638; }
-.btn-secondary { background: var(--j-surface); color: var(--j-text); border-color: var(--j-border-2); }
-.btn-secondary:hover { border-color: var(--j-text); }
+.btn-primary { background: var(--j-primary); color: var(--j-on-primary); }
+.btn-primary:hover { background: var(--j-primary-hover); box-shadow: 0 0 0 4px rgba(127, 178, 255, .22); }
+.btn-secondary { background: rgba(160, 190, 255, .07); color: var(--j-text); border-color: var(--j-border-2); }
+.btn-secondary:hover { background: rgba(160, 190, 255, .14); border-color: rgba(190, 212, 255, .6); }
 .btn-ghost { background: transparent; color: var(--j-text-2); min-height: 36px; padding: 0 10px; }
 .btn-ghost:hover { color: var(--j-text); background: var(--j-surface-2); }
 .btn:disabled { cursor: default; opacity: 1; background: var(--j-surface-2); color: var(--j-text-2); box-shadow: none; transform: none; }
@@ -55,30 +78,16 @@ a { color: inherit; }
 .textlink:hover { color: var(--j-accent-ink); text-decoration: underline; text-underline-offset: 3px; }
 .eyebrow { font-size: var(--j-fs-xs); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--j-text-2); }
 
-/* ---------- Top bar ---------- */
+/* ---------- Top bar: see-through at the top of the page, dark glass once the page has moved under it ---------- */
 .topbar {
   position: sticky; top: 0; z-index: 9;
-  background: rgba(255, 255, 255, .86); -webkit-backdrop-filter: saturate(1.4) blur(14px); backdrop-filter: saturate(1.4) blur(14px);
-  border-bottom: 1px solid transparent; transition: border-color var(--j-mid), background-color var(--j-mid);
+  background: transparent; border-bottom: 1px solid transparent; transition: border-color var(--j-mid), background-color var(--j-mid);
   padding-top: env(safe-area-inset-top);
 }
-.topbar.scrolled { border-bottom-color: var(--j-border); background: rgba(255, 255, 255, .92); }
-/* Over the spiral at the top of the front page (js/home.js sets .over), the bar is see-through with light words. */
-html { overflow-x: clip; }
-.topbar.over, .topbar.over.scrolled { background: transparent; border-bottom-color: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
-.topbar.over.scrolled { background: rgba(6, 5, 12, .42); border-bottom-color: rgba(255, 255, 255, .08); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
-.topbar.over .brand { color: #fff; }
-.topbar.over .brand .mark { background: rgba(255, 255, 255, .1); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .16); }
-.topbar.over .nav a, .topbar.over .nav button { color: rgba(255, 255, 255, .7); }
-.topbar.over .nav a:hover, .topbar.over .nav button:hover, .topbar.over .nav [aria-current="page"] { color: #fff; }
-.topbar.over .streak, .topbar.over .menubtn, .topbar.over .whobtn.in { color: #fff; background: rgba(255, 255, 255, .06); border-color: rgba(255, 255, 255, .2); }
-.topbar.over .streak:hover, .topbar.over .whobtn.in:hover { border-color: rgba(255, 255, 255, .5); }
-.topbar.over .streak.cold { color: rgba(255, 255, 255, .75); }
-.topbar.over .whobtn { color: #0B0A12; background: #fff; border-color: #fff; }
-.topbar.over .whobtn:hover { background: #E7E4FF; }
+.topbar.scrolled { border-bottom-color: var(--j-border); background: rgba(5, 6, 14, .8); -webkit-backdrop-filter: saturate(1.3) blur(18px); backdrop-filter: saturate(1.3) blur(18px); }
 .bar { max-width: var(--j-max); margin: 0 auto; padding: 0 var(--j-pad); height: var(--j-bar); display: flex; align-items: center; gap: 28px; }
 .brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: var(--j-text); flex: none; }
-.brand .mark { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: var(--j-night); }
+.brand .mark { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: rgba(160, 190, 255, .1); box-shadow: inset 0 0 0 1px var(--j-border-2); }
 .brand .mark svg { width: 18px; height: 18px; display: block; }
 .brand .word { font-size: 20px; font-weight: 800; font-stretch: var(--j-wide); letter-spacing: -.01em; }
 .nav { display: flex; align-items: center; gap: 2px; }
@@ -87,38 +96,38 @@ html { overflow-x: clip; }
   padding: 10px 11px; border-radius: var(--j-r-sm); transition: color var(--j-fast);
 }
 .nav a:hover, .nav button:hover { color: var(--j-text); }
-.nav [aria-current="page"] { color: var(--j-text); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 8px; }
+.nav [aria-current="page"] { color: var(--j-text); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 8px; text-decoration-color: var(--j-accent); }
 .bar-end { margin-left: auto; display: flex; align-items: center; gap: 8px; }
 .streak {
   display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px 0 10px; cursor: pointer;
   font: 600 14px/1 var(--j-font); font-variant-numeric: tabular-nums; color: var(--j-text);
-  background: var(--j-surface); border: 1px solid var(--j-border-2); border-radius: var(--j-r); transition: border-color var(--j-fast);
+  background: rgba(160, 190, 255, .07); border: 1px solid var(--j-border-2); border-radius: var(--j-r); transition: border-color var(--j-fast);
 }
-.streak:hover { border-color: var(--j-text); }
+.streak:hover { border-color: rgba(190, 212, 255, .6); }
 .streak.cold { color: var(--j-text-2); }
 .streak.cold span { filter: grayscale(1); opacity: .55; }
 .whobtn {
   display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px; cursor: pointer;
-  font: 600 14px/1 var(--j-font); color: #fff; background: var(--j-text); border: 1px solid var(--j-text); border-radius: var(--j-r);
-  transition: background-color var(--j-fast);
+  font: 600 14px/1 var(--j-font); color: var(--j-on-primary); background: var(--j-primary); border: 1px solid var(--j-primary); border-radius: var(--j-r);
+  transition: background-color var(--j-fast), border-color var(--j-fast);
 }
-.whobtn:hover { background: #2B2638; }
+.whobtn:hover { background: var(--j-primary-hover); }
 .whobtn .avatar { display: none; }
-.whobtn.in { background: var(--j-surface); color: var(--j-text); border-color: var(--j-border-2); padding: 0 12px 0 4px; }
-.whobtn.in:hover { border-color: var(--j-text); }
+.whobtn.in { background: rgba(160, 190, 255, .07); color: var(--j-text); border-color: var(--j-border-2); padding: 0 12px 0 4px; }
+.whobtn.in:hover { background: rgba(160, 190, 255, .07); border-color: rgba(190, 212, 255, .6); }
 .whobtn.in .avatar { display: grid; width: 28px; height: 28px; font-size: 11px; }
 .whobtn [data-who] { max-width: 12ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* A round picture made from a player's initials (js/site.js picks the colour from the name). */
 .avatar {
   display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%;
   font: 600 12px/1 var(--j-font); letter-spacing: .02em; text-transform: uppercase;
-  background: hsl(var(--h, 250) 70% 94%); color: hsl(var(--h, 250) 45% 34%);
+  background: hsl(var(--h, 220) 55% 24%); color: hsl(var(--h, 220) 95% 88%);
 }
-.menubtn { display: none; width: 40px; height: 40px; place-items: center; border-radius: var(--j-r-sm); border: 1px solid var(--j-border); background: var(--j-surface); color: var(--j-text); cursor: pointer; }
+.menubtn { display: none; width: 40px; height: 40px; place-items: center; border-radius: var(--j-r-sm); border: 1px solid var(--j-border-2); background: rgba(160, 190, 255, .07); color: var(--j-text); cursor: pointer; }
 .menubtn svg { width: 20px; height: 20px; }
 .mnav {
   position: absolute; left: 0; right: 0; top: 100%; padding: 8px var(--j-pad) 16px;
-  background: var(--j-bg); border-bottom: 1px solid var(--j-border); box-shadow: 0 18px 30px -24px rgba(23, 23, 23, .35);
+  background: var(--j-solid); border-bottom: 1px solid var(--j-border); box-shadow: 0 30px 50px -20px rgba(0, 0, 0, .8);
   display: grid; gap: 2px;
 }
 .mnav a, .mnav button {
@@ -134,11 +143,12 @@ html { overflow-x: clip; }
   .nav, .whobtn { display: none; }
   .menubtn { display: grid; }
   .bar { gap: 12px; }
+  /* No blur behind the bars on a phone: the spiral moves behind them, and blurring it on every frame costs battery. */
+  .topbar.scrolled { background: rgba(5, 6, 14, .94); -webkit-backdrop-filter: none; backdrop-filter: none; }
   .tabbar {
     position: fixed; z-index: 9; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(5, 1fr);
     padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
-    background: rgba(255, 255, 255, .92); -webkit-backdrop-filter: saturate(1.4) blur(14px); backdrop-filter: saturate(1.4) blur(14px);
-    border-top: 1px solid var(--j-border);
+    background: rgba(5, 6, 14, .96); border-top: 1px solid var(--j-border);
   }
   .tabbar a, .tabbar button {
     display: grid; justify-items: center; align-content: center; gap: 4px; min-height: 50px; padding: 0; border: 0; background: none; cursor: pointer;
@@ -155,7 +165,7 @@ body[data-view="game"] .topbar, body[data-view="game"] .tabbar, body[data-view="
 body[data-view="game"] { padding-bottom: 0; }
 
 /* ---------- Footer ---------- */
-.site-foot { display: block; border-top: 1px solid var(--j-border); margin-top: var(--j-16); background: var(--j-surface); color: var(--j-text-2); font-size: 14px; }
+.site-foot { display: block; border-top: 1px solid var(--j-border); margin-top: var(--j-16); background: rgba(5, 6, 14, .84); color: var(--j-text-2); font-size: 14px; }
 .site-foot .brand { color: var(--j-text); }
 .foot-in { max-width: var(--j-max); margin: 0 auto; padding: var(--j-12) var(--j-pad) var(--j-8); display: grid; gap: var(--j-10); grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 1fr)); }
 .foot-brand p { margin: 12px 0 0; color: var(--j-text-2); max-width: 34ch; font-size: 14px; }
@@ -173,20 +183,20 @@ body[data-view="game"] { padding-bottom: 0; }
 .boards .hud h2, .profile .hud h2 { font: 800 var(--j-fs-xl)/1.1 var(--j-font); font-stretch: var(--j-wide); letter-spacing: -.012em; color: var(--j-text); }
 .back, .sound {
   display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px;
-  font: 500 14px/1 var(--j-font); color: var(--j-text); background: var(--j-surface);
+  font: 500 14px/1 var(--j-font); color: var(--j-text); background: rgba(160, 190, 255, .07);
   border: 1px solid var(--j-border-2); border-radius: var(--j-r); cursor: pointer;
 }
-.back:hover, .sound:hover { border-color: var(--j-text); }
+.back:hover, .sound:hover { border-color: rgba(190, 212, 255, .6); background: rgba(160, 190, 255, .14); }
 .sound[aria-pressed="false"] { color: var(--j-text-2); }
 .sound { display: inline-block; line-height: 38px; text-transform: lowercase; } /* js/arcade.js writes SOUND ON: shown as "Sound on". */
 .sound::first-letter { text-transform: uppercase; }
 .tabs { gap: 6px; }
 .tabs button {
-  font: 500 14px/1 var(--j-font); color: var(--j-text-2); background: var(--j-surface); border: 1px solid var(--j-border-2);
+  font: 500 14px/1 var(--j-font); color: var(--j-text-2); background: var(--j-surface); border: 1px solid var(--j-border);
   border-radius: var(--j-r-sm); padding: 10px 14px;
 }
-.tabs button:hover { border-color: var(--j-text); color: var(--j-text); }
-.tabs button[aria-pressed="true"] { background: var(--j-text); border-color: var(--j-text); color: #fff; }
+.tabs button:hover { border-color: rgba(190, 212, 255, .6); color: var(--j-text); }
+.tabs button[aria-pressed="true"] { background: var(--j-primary); border-color: var(--j-primary); color: var(--j-on-primary); }
 
 /* Top 10 boxes: under the game screen and on the leaderboard page. */
 .lb { background: var(--j-surface); border: 1px solid var(--j-border); border-radius: var(--j-r-lg); box-shadow: var(--j-sh-2); padding: 18px; gap: 12px; text-align: left; }
@@ -200,16 +210,16 @@ body[data-view="game"] { padding-bottom: 0; }
 .lb li span:first-child { color: var(--j-text-2); font-weight: 600; }
 .lb li span:nth-child(2) { font-weight: 500; }
 .lb li span:last-child { font-weight: 600; }
-.lb li.me { background: var(--j-accent-soft); color: var(--j-accent-ink); }
+.lb li.me { background: var(--j-accent-soft); color: var(--j-text); }
 .lb.wide { max-width: 640px; margin: 0; }
 .lbname input {
-  font: 500 16px/1 var(--j-font); text-transform: uppercase; color: var(--j-text); background: var(--j-surface);
+  font: 500 16px/1 var(--j-font); text-transform: uppercase; color: var(--j-text); background: rgba(5, 6, 14, .6);
   border: 1px solid var(--j-border-2); border-radius: var(--j-r-sm); padding: 0 12px; height: 44px;
 }
 .lbname input::placeholder { color: var(--j-text-3); }
 .lbname input:focus-visible { outline: none; border-color: var(--j-accent); box-shadow: var(--j-ring); }
-.lbname button { font: 600 15px/1 var(--j-font); color: #fff; background: var(--j-text); border-radius: var(--j-r-sm); padding: 0 16px; height: 44px; }
-.lbname button:hover { background: #2B2638; }
+.lbname button { font: 600 15px/1 var(--j-font); color: var(--j-on-primary); background: var(--j-primary); border-radius: var(--j-r-sm); padding: 0 16px; height: 44px; }
+.lbname button:hover { background: var(--j-primary-hover); }
 .lb p.lbmsg, .who p.lbmsg { color: var(--j-success); }
 
 /* My profile. */
@@ -220,11 +230,11 @@ body[data-view="game"] { padding-bottom: 0; }
 .pstat { background: var(--j-surface); border: 1px solid var(--j-border); border-radius: var(--j-r-lg); box-shadow: var(--j-sh-1); padding: 18px 12px; }
 .pstat b { font: 650 24px/1.1 var(--j-font); letter-spacing: -.02em; color: var(--j-text); }
 .pstat span { font-size: 13px; color: var(--j-text-2); }
-.pbadge { background: var(--j-surface); border: 1px dashed var(--j-border-2); border-radius: var(--j-r-lg); }
+.pbadge { background: rgba(11, 14, 28, .5); border: 1px dashed var(--j-border-2); border-radius: var(--j-r-lg); }
 .pbadge b { font: 600 14px/1.3 var(--j-font); color: var(--j-text-2); }
 .pbadge span { font-size: 13px; color: var(--j-text-3); }
 .pbadge em { color: var(--j-success); font-size: 12px; }
-.pbadge.got { border: 1px solid var(--j-border); box-shadow: var(--j-sh-1); background: var(--j-surface); }
+.pbadge.got { border: 1px solid var(--j-border-2); box-shadow: var(--j-sh-1); background: var(--j-surface); }
 .pbadge.got b { color: var(--j-text); }
 .pbadge.got span { color: var(--j-text-2); }
 .pbest li { border-bottom: 1px solid var(--j-border); font-size: 15px; padding: 10px 4px; }
@@ -248,29 +258,28 @@ body[data-view="game"] { padding-bottom: 0; }
 .hud h2 { font: 800 19px/1.2 var(--j-font); font-stretch: var(--j-wide); letter-spacing: -.01em; color: var(--j-text); }
 .stat span { font: 500 11px/1 var(--j-font); letter-spacing: .06em; color: var(--j-text-2); }
 .stat b { font: 650 20px/1 var(--j-font); letter-spacing: -.02em; color: var(--j-text); }
-.stage { border: 3px solid var(--j-night); border-radius: 14px; box-shadow: 0 28px 60px -34px rgba(18, 14, 38, .55); }
+.stage { border: 3px solid rgba(160, 190, 255, .26); border-radius: 14px; box-shadow: 0 30px 70px -34px rgba(47, 107, 255, .55); }
 .hint { color: var(--j-text-2); font-size: 13px; }
-.hint kbd { font: 500 12px var(--j-font); color: var(--j-text); background: var(--j-surface); border: 1px solid var(--j-border-2); border-bottom-width: 2px; border-radius: 6px; padding: 1px 6px; }
+.hint kbd { font: 500 12px var(--j-font); color: var(--j-text); background: var(--j-surface-2); border: 1px solid var(--j-border-2); border-bottom-width: 2px; border-radius: 6px; padding: 1px 6px; }
 .next h4 { font: 600 13px/1 var(--j-font); color: var(--j-text); letter-spacing: 0; }
 .mini { background: var(--j-surface); border: 1px solid var(--j-border); border-radius: var(--j-r); font: 500 13px/1.3 var(--j-font); color: var(--j-text); box-shadow: var(--j-sh-1); }
 .mini:hover { border-color: var(--j-border-2); }
 .mini svg { background: #15111f; border-radius: 8px; }
-.chal { background: var(--j-accent-soft); border: 1px solid #DCD8F7; color: var(--j-accent-ink); border-radius: var(--j-r); }
+.chal { background: var(--j-accent-soft); border: 1px solid var(--j-border-2); color: var(--j-text); border-radius: var(--j-r); }
 .chalres { color: var(--j-gold); }
 
 /* "Badge unlocked" and streak pop-ups (js/progress.js). */
-.toast { background: var(--j-surface); border: 1px solid var(--j-border); border-radius: var(--j-r-lg); box-shadow: 0 2px 4px rgba(23, 23, 23, .06), 0 20px 40px -18px rgba(23, 23, 23, .35); }
+.toast { background: var(--j-solid); border: 1px solid var(--j-border-2); border-radius: var(--j-r-lg); box-shadow: var(--j-sh-3); }
 .toast b { font: 600 14px/1.3 var(--j-font); color: var(--j-text); }
 .toast span { color: var(--j-text-2); font-size: 13px; }
 
-/* The cookie question (js/consent.js writes its own styles; these make it match the light look). */
-html #cookie-pop { background: rgba(23, 23, 23, .28); }
-html #cookie-pop .box { border: 1px solid var(--j-border); border-radius: var(--j-r-lg); box-shadow: var(--j-sh-3); padding: 22px; font: 15px/1.55 var(--j-font); }
+/* The cookie question (js/consent.js writes its own styles; these make it match the look). */
+html #cookie-pop { background: rgba(2, 3, 8, .6); }
+html #cookie-pop .box { background: var(--j-solid); color: var(--j-text); border: 1px solid var(--j-border-2); border-radius: var(--j-r-lg); box-shadow: var(--j-sh-3); padding: 22px; font: 15px/1.55 var(--j-font); }
 html #cookie-pop h2 { font: 650 17px/1.3 var(--j-font); color: var(--j-text); text-transform: none; }
 html #cookie-pop a { color: var(--j-accent-ink); }
 html #cookie-pop button { font: 500 14px/1 var(--j-font); border-radius: var(--j-r); padding: 13px 16px; border: 1px solid var(--j-border-2); color: var(--j-text); }
-html #cookie-pop button.yes { background: var(--j-text); border-color: var(--j-text); color: #fff; }
+html #cookie-pop button.yes { background: var(--j-primary); border-color: var(--j-primary); color: var(--j-on-primary); }
 
 /* The "Don't forget to sign in" box (js/arcade.js, styled in css/arcade.css) in the page's own font. */
 html .signin-pop .sbox { font-family: var(--j-font); }
-html .signin-pop { --s-accent: #16131F; --s-accent-hi: #2B2638; }
