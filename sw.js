@@ -20,6 +20,8 @@ CORE.push('js/line-spiral.js', 'js/neon-logo.js', 'js/glow.js', 'fonts/archivo-l
 CORE.push('fonts/archivo-wide-700.woff2');
 // The random game button, the thumbs up and the moving previews on the front page (the preview clips themselves are not saved).
 CORE.push('js/random.js', 'js/likes.js', 'js/previews.js');
+// The world champion's crown in Snake (who wears it always comes from the internet; offline the last name heard of is shown).
+CORE.push('js/crown.js');
 const HOME = new URL('./', self.location).href;
 
 self.addEventListener('install', (e) => {

@@ -16,7 +16,9 @@
    liked: the games with at least one like, most liked first; likes: { game: number }, only for games with 100 or more.
    POST /api/likes { game, dev, on }      -> { ok: true, on }   (dev: the device's own random id; on: false takes the like back)
    A player's scores and badges on every device (see "Profiles" further down):
-   POST /api/profile { name, pin[, data] } -> { ok: true, name, data, best, lower }   (needs the name's PIN) */
+   POST /api/profile { name, pin[, data] } -> { ok: true, name, data, best, lower }   (needs the name's PIN)
+   The crown (see "Crowns" further down): the number 1 of Snake is its world champion. The answers to /api/scores for
+   Snake also carry lost: { at } when that name was number 1 and someone took the crown from them. */
 
 // The best score a very good player can really reach in each game (for Memory, the fewest moves).
 // Anything outside is refused, so a faked "Snake: 400" can't take the top spot. Raise a number if real players hit it.
@@ -288,6 +290,57 @@ async function profile(db, body, who) {
   return json({ ok: true, name, data, best, lower });
 }
 
+/* ---------- Crowns ----------
+   The number 1 of a game's board is that game's world champion: the game shows "OLIVER er heimsmeistari í Snake" with
+   a crown (js/crown.js on the website). Only the games in CROWNS have one. For now that is Snake.
+   Who wears the crown needs nothing saved: it is simply the top of the board. What is saved here is every time the
+   crown changes hands (table crowns: who took it, with what score, from whom), so that
+   - the old champion can be told "You lost your crown" the next time they open the site, on any phone or computer
+     (the lost: { at } in the answers to /api/scores), and
+   - the record strip and Jurtu TV can tell about it later ("TEDDA just took the Snake crown from OLIVER!").
+   A champion who beats their own record keeps the crown: nothing changes hands, so nothing is saved.
+   Only the last CROWN_KEEP changes of a game are kept. The table is made here the first time it is needed.
+   Nothing in here can stop a score from being saved: if the crown part fails, the board is answered without it. */
+const CROWNS = ['snake'];
+const CROWN_KEEP = 20; // Crown changes remembered for each game.
+let crownTable = false;
+async function makeCrownTable(db) {
+  if (crownTable) return;
+  await db.prepare('CREATE TABLE IF NOT EXISTS crowns (game TEXT NOT NULL, at INTEGER NOT NULL, name TEXT NOT NULL, score INTEGER NOT NULL, was TEXT NOT NULL, was_score INTEGER NOT NULL, PRIMARY KEY (game, at))').run();
+  crownTable = true;
+}
+// Who wears a game's crown right now: { name, score }, or null for an empty board or a game without a crown.
+async function champion(db, game) {
+  if (!CROWNS.includes(game)) return null;
+  try {
+    return await db.prepare(`SELECT name, score FROM best WHERE game = ? ORDER BY score ${GAMES[game].lowerWins ? 'ASC' : 'DESC'}, at ASC LIMIT 1`).bind(game).first();
+  } catch (e) { return null; }
+}
+// Adds the crown part to a board's answer (out) for the player called name.
+// before: who wore the crown just before name's score was saved (only after a POST).
+async function crowned(db, game, name, out, before) {
+  if (!CROWNS.includes(game)) return out;
+  try {
+    const top = out.scores[0];
+    const took = !!top && !!before && top.name === name && before.name !== name; // This score took the crown from someone else.
+    const other = !!top && !!name && top.name !== name; // name is not the champion: did they lose the crown?
+    if (!took && !other) return out;
+    await makeCrownTable(db);
+    if (took) {
+      await db.batch([
+        db.prepare('INSERT OR REPLACE INTO crowns (game, at, name, score, was, was_score) VALUES (?, ?, ?, ?, ?, ?)').bind(game, Date.now(), name, top.score, before.name, before.score),
+        db.prepare('DELETE FROM crowns WHERE game = ? AND at NOT IN (SELECT at FROM crowns WHERE game = ? ORDER BY at DESC LIMIT ?)').bind(game, game, CROWN_KEEP),
+      ]);
+    }
+    // The newest time they lost it counts. (Once they win it back they are number 1 again and this is skipped.)
+    if (other) {
+      const row = await db.prepare('SELECT at FROM crowns WHERE game = ? AND was = ? ORDER BY at DESC LIMIT 1').bind(game, name).first();
+      if (row) out.lost = { at: row.at };
+    }
+  } catch (e) { /* The board itself is fine: answer without the crown part. */ }
+  return out;
+}
+
 export default {
   // Lets jurtu.com read the answers, even though the Worker lives on pocketarcade.net.
   async fetch(request, env) {
@@ -317,7 +370,8 @@ async function handle(request, env) {
   if (request.method === 'GET' && !isName && !isProfile && !isLikes) {
     const game = url.searchParams.get('game');
     if (!GAMES[game]) return json({ error: 'Unknown game' }, 400);
-    return json(Object.assign({ all: true }, await board(env.DB, game, cleanName(url.searchParams.get('name')))));
+    const asker = cleanName(url.searchParams.get('name'));
+    return json(await crowned(env.DB, game, asker, Object.assign({ all: true }, await board(env.DB, game, asker))));
   }
 
   if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
@@ -349,6 +403,7 @@ async function handle(request, env) {
   const { n } = await env.DB.prepare('SELECT COUNT(*) AS n FROM hits WHERE who = ? AND at > ?').bind(who, now - WINDOW).first();
   if (n >= LIMIT) return json({ error: 'Slow down! Try again in a few minutes.' }, 429);
 
+  const before = await champion(env.DB, body.game); // Who wears the crown now, to see if this score takes it ("Crowns" above).
   // The score is kept only when it beats that name's best.
   const beats = rules.lowerWins ? 'excluded.score < best.score' : 'excluded.score > best.score';
   await env.DB.batch([
@@ -357,7 +412,7 @@ async function handle(request, env) {
     env.DB.prepare(`INSERT INTO best (game, name, score, at) VALUES (?, ?, ?, ?)
       ON CONFLICT (game, name) DO UPDATE SET score = excluded.score, at = excluded.at WHERE ${beats}`).bind(body.game, name, score, now),
   ]);
-  return json(Object.assign({ ok: true, all: true }, await board(env.DB, body.game, name)));
+  return json(await crowned(env.DB, body.game, name, Object.assign({ ok: true, all: true }, await board(env.DB, body.game, name)), before));
 }
 
 /* ---------- Crashes ----------

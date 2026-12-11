@@ -9,7 +9,7 @@ It is two pieces, both free:
 
 What it keeps: every game's all-time top 10, the names and their PINs (only a scrambled copy of each PIN), how often
 each game is played (the front page puts the most played first), each player's scores and badges for their other devices,
-and the thumbs up each game got (the "Most liked" row on the front page).
+the thumbs up each game got (the "Most liked" row on the front page), and the last 20 times Snake's crown changed hands.
 
 The site itself lives on **jurtu.com** (its DNS is at Wix), while the Worker stays on `pocketarcade.net/api/*` (that DNS is on Cloudflare).
 On jurtu.com the games call `https://pocketarcade.net/api/...` directly; the Worker's CORS headers allow that. So:
@@ -117,6 +117,7 @@ DELETE FROM best WHERE game = 'snake' AND name = 'BADNAME';
 ```
 
 To take the name off every board: `DELETE FROM best WHERE name = 'BADNAME';`
+If the name ever was number 1 in Snake, also run `DELETE FROM crowns WHERE name = 'BADNAME' OR was = 'BADNAME';` (see "The crown" below).
 To also free up the name for someone else: `DELETE FROM players WHERE name = 'BADNAME';`
 To block a word in names, add it to `LONG` (blocked anywhere in a name) or `SHORT` (blocked only as the whole name) at the top of `worker.js`.
 
@@ -139,6 +140,22 @@ device and is sent again later.
 
 To look at the numbers: `SELECT * FROM liked ORDER BY n DESC;` in the D1 console.
 To wipe one game's likes: `DELETE FROM likes WHERE game = 'snake'; DELETE FROM liked WHERE game = 'snake';`
+
+## The crown (Snake's world champion)
+
+The number 1 of Snake's top 10 is its world champion: the game shows "OLIVER er heimsmeistari í Snake" with a small
+crown. That needs nothing from this server but the top 10 itself, so it works with any version of `worker.js`.
+
+What this version adds: every time the crown changes hands it is written down (table `crowns`: who took it, with
+what score, from whom and when; only the last 20 changes are kept). With that, the old champion gets the
+"You lost your crown" box on every phone and computer where they use their name, not only on the one that saw them
+as champion. A champion who beats their own record keeps the crown, so nothing is written down then.
+
+The Worker makes the table by itself the first time it is needed. If anything goes wrong with it, the score is
+still saved and the top 10 still answered, just without the crown part.
+
+To look at it: `SELECT * FROM crowns ORDER BY at DESC;` in the D1 console.
+To give another game a crown: add its id to `CROWNS` in `worker.js` and to `GAMES` in `js/crown.js`.
 
 ## A new game
 
