@@ -70,8 +70,8 @@ Good to know:
   when the Worker updates, as long as no file here uses the same name.
 - To change the password, do the steps again with a new value. Pages that are open lock themselves.
 - Without the secret, or with one shorter than 12 letters, the admin part refuses everyone.
-- Wrong passwords: 8 an hour from one visitor, 60 an hour from everyone together, then nobody gets in until the hour
-  has passed (also not with the right password). So nobody can guess it by trying.
+- Wrong passwords: 3 in 15 minutes from one visitor, 15 in 15 minutes from everyone together, then nobody gets in
+  until the 15 minutes have passed (also not with the right password). So nobody can guess it by trying.
 - The page never saves the password in the browser. Closing or reloading the page, or **Lock**, forgets it, and it
   asks again. Let your browser's or phone's password manager remember it for you.
 - **Remove** takes a score off a board. It waits under "Removed scores" for 30 days and can be put back with one tap.

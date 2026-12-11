@@ -411,7 +411,8 @@ async function oops(request, env) {
    (Worker > Settings > Variables and Secrets > Add > type Secret, name ADMIN_KEY), which this code reads as env.ADMIN_KEY.
    Until that secret exists (12 letters or more), every request here is refused, so nothing is open by accident.
    Wrong passwords are counted like wrong PINs (table tries, under the name *admin, which no player can have):
-   ADMIN_TRIES an hour from one visitor and ADMIN_ALL_TRIES an hour from everyone, then the door stays shut for the hour.
+   ADMIN_TRIES in 15 minutes from one visitor and ADMIN_ALL_TRIES in 15 minutes from everyone, then the door stays shut
+   (also for the right password) until those 15 minutes have passed.
    key is checked on every request; there is no "logged in" state on the server, and the page keeps it only in memory.
    What act can be:
      see                     everything the page shows first: plays, players today, likes, every board's size and record,
@@ -431,8 +432,9 @@ async function oops(request, env) {
    Tables bin, oops and oopsed are made here the first time they are needed. */
 const ADMIN_V = 1; // The admin page shows a note when this number is lower than the one it was written for.
 const ADMIN_MIN = 12; // The shortest password that is accepted as ADMIN_KEY.
-const ADMIN_TRIES = 8; // Wrong passwords one visitor can send in an hour...
-const ADMIN_ALL_TRIES = 60; // ...and everyone together.
+const ADMIN_TRIES = 3; // Wrong passwords one visitor can send in ADMIN_WINDOW...
+const ADMIN_ALL_TRIES = 15; // ...and everyone together.
+const ADMIN_WINDOW = 15 * 60 * 1000; // 15 minutes.
 const ADMIN_NAME = '*admin'; // Wrong passwords are filed under this name in table tries. A player's name can't have a * in it.
 const BANNED = 'banned'; // What a banned name has in place of its PIN's hash. A real hash is 64 letters and digits.
 const BIN_DAYS = 30; // How long a removed score can be put back.
@@ -551,8 +553,8 @@ async function admin(request, env) {
   try { body = await request.json(); } catch (e) { return json({ error: 'Bad request' }, 400); }
   if (!body || typeof body !== 'object') return json({ error: 'Bad request' }, 400);
   const db = env.DB, now = Date.now(), who = await visitor(request);
-  const tried = await db.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(who = ?), 0) AS mine FROM tries WHERE name = ? AND at > ?').bind(who, ADMIN_NAME, now - TRY_WINDOW).first();
-  if (tried.mine >= ADMIN_TRIES || tried.n >= ADMIN_ALL_TRIES) return json({ error: 'Too many wrong passwords. Try again in an hour.' }, 429);
+  const tried = await db.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(who = ?), 0) AS mine FROM tries WHERE name = ? AND at > ?').bind(who, ADMIN_NAME, now - ADMIN_WINDOW).first();
+  if (tried.mine >= ADMIN_TRIES || tried.n >= ADMIN_ALL_TRIES) return json({ error: 'Too many wrong passwords. Try again in 15 minutes.' }, 429);
   if (typeof body.key !== 'string' || !(await sameSecret(body.key.trim(), secret))) {
     await db.batch([
       db.prepare('INSERT INTO tries (who, name, at) VALUES (?, ?, ?)').bind(who, ADMIN_NAME, now),

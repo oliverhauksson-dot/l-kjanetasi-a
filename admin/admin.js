@@ -71,7 +71,7 @@
   }
   const SAY = {
     wrong: 'Wrong password.',
-    wait: 'Too many wrong tries. Try again in an hour.',
+    wait: 'Too many wrong tries. Try again in 15 minutes.',
     offline: 'Could not reach the server. Check the internet and try again.',
     error: 'The server could not answer. Try again in a moment.',
     setup: 'No admin password has been set yet.',
