@@ -400,7 +400,6 @@
       if (this.net) this.netTick(dt);
       // In a friends race the cars keep going on the results screen, so the others still see your car.
       if (MENUS.has(this.phase) || this.phase === 'over' || (this.phase === 'results' && !(this.net && this.me))) return;
-      const tr = this.tr;
       if (this.phase === 'grid') {
         if (this.net) this.netStep(dt);
         // The start lights: one more red light every 0.9 s, then all go out after a short random wait.
@@ -500,7 +499,7 @@
 
     /* ---------- Your car ---------- */
     drive(c, dt) {
-      const tr = this.tr, N = tr.N;
+      const tr = this.tr;
       let steerIn = 0, gas = 0, brake = 0;
       const autoNow = this.auto || this.phase === 'done' || this.phase === 'results' || c.pit;
       if (autoNow) { const a = this.pilot(c); steerIn = a.steer; gas = a.gas; brake = a.brake; }
@@ -1075,7 +1074,7 @@
       ctx.fillStyle = '#060b1f'; ctx.fillRect(0, 0, W, H);
       ctx.fillStyle = C.ink; ctx.font = font(12); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText(text, W / 2, H / 2);
-      if (bad) { ctx.font = font(8); ctx.fillStyle = C.muted; ctx.fillText('Check your connection and try again', W / 2, H / 2 + 24); }
+      if (bad) { ctx.font = font(8); ctx.fillStyle = C.muted; ctx.fillText(T ? 'This device can\'t show 3D games' : 'Check your connection and try again', W / 2, H / 2 + 24); }
     },
     // Menu background: a slow flight round the chosen track.
     menuCam() {
@@ -2097,7 +2096,7 @@
   }
   // The garages along the pit lane, one for each team in its colour.
   function garages(tr, X) {
-    const teams = TEAMS.concat([ME]), g = [];
+    const teams = TEAMS.concat([ME]);
     const door = canvasTex(128, 64, (c, w, h) => { c.fillStyle = '#d8dce3'; c.fillRect(0, 0, w, h); c.fillStyle = '#1d2027'; c.fillRect(10, 18, w - 20, h - 18); c.fillStyle = 'rgba(255,255,255,0.25)'; for (let y = 22; y < h; y += 6) c.fillRect(10, y, w - 20, 1); });
     const doorM = new T.MeshLambertMaterial({ map: door }), wallM = new T.MeshLambertMaterial({ color: '#e7eaf0' }), glass = new T.MeshPhongMaterial({ color: '#2d4f73', shininess: 80 });
     const parts = [];
@@ -2301,7 +2300,6 @@
     const pos = [], col = [];
     const add = (x, y, z, k) => { pos.push(x, y, z); const c = cols[k % cols.length]; col.push(c.r, c.g, c.b); };
     // Along the start gantry and the tops of the grandstands.
-    const g0 = at(tr, 0, 0);
     for (let k = 0; k <= 40; k++) { const d = -tr.hw - 2 + (tr.hw * 2 + 4) * k / 40, p = at(tr, -0.6, d); add(p.x, 7.75, p.z, k); }
     for (const st of S.stands || []) { st.g.updateMatrixWorld(); for (let k = 0; k <= 30; k++) { const v = new T.Vector3(-st.len / 2 + st.len * k / 30, st.hgt + 4.3, st.depth / 2 + 2); v.applyMatrix4(st.g.matrixWorld); add(v.x, v.y, v.z, k); } }
     const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(new Float32Array(pos), 3)); geo.setAttribute('color', new T.BufferAttribute(new Float32Array(col), 3));
@@ -2323,7 +2321,7 @@
 
   /* ---------- Every frame: put the cars where the race says, then draw ---------- */
   function syncCars(gm) {
-    const tr = gm.tr, me = gm.me;
+    const me = gm.me;
     S.cars.forEach((o) => { o.g.visible = false; });
     gm.cars.forEach((c) => {
       if (c.left || c.stale) return; // A friend who left (or whose phone went quiet).

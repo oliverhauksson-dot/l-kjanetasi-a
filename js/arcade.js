@@ -954,10 +954,12 @@
     board.hide(); next.hidden = true;
     stopTween(shakeTw); cv.style.transform = ''; $('#mem').style.transform = ''; clearPlayFx();
   }
+  let ownBacks = 0; // Steps back in the browser's history that closeGame asked for and that have not happened yet.
   // From the "Play next" row: the game screen stays open (and in full screen) and the new game starts.
   function switchGame(gid) { stopGame(); openGame(gid); }
   function closeGame() {
-    if (history.state && history.state.arcadeGame && !closingFromBack) { try { history.back(); } catch (e) {} } // Takes the game's history step away again.
+    // Takes the game's history step away again. The browser does that a moment later, so it is counted until it has happened.
+    if (history.state && history.state.arcadeGame && !closingFromBack && !ownBacks) { try { history.back(); ownBacks++; } catch (e) {} }
     stopGame();
     setFull(false);
     showScreen(false);
@@ -978,7 +980,18 @@
   $('#back').addEventListener('click', () => closeGame());
   let closingFromBack = false;
   window.addEventListener('popstate', () => {
-    if (screen.hidden) return;
+    if (ownBacks) {
+      // The step back that closeGame asked for has arrived: it is not the player's back button. If the player already
+      // opened another game in the meantime, that game stays open and gets a history step of its own.
+      ownBacks--;
+      if (!screen.hidden && !(history.state && history.state.arcadeGame)) { try { history.pushState({ arcadeGame: 1 }, ''); } catch (e) {} }
+      return;
+    }
+    if (screen.hidden) {
+      // The browser's Forward button, back onto the step of a game that is already closed: step off it again.
+      if (history.state && history.state.arcadeGame) { try { history.back(); ownBacks++; } catch (e) {} }
+      return;
+    }
     closingFromBack = true; try { closeGame(); } finally { closingFromBack = false; }
   });
   // While a game is open, a finger moving anywhere on the game screen never scrolls or drags the page
@@ -1079,13 +1092,20 @@
       if (on) askFull();
       else if (fsEl()) {
         const exit = document.exitFullscreen || document.webkitExitFullscreen;
-        const p = exit.call(document); if (p && p.catch) p.catch(() => {});
+        ownExit = true; // The site itself is leaving full screen (a game was closed), not the player with Esc.
+        const p = exit.call(document); if (p && p.catch) p.catch(() => { ownExit = false; }); // Refused: no full screen event will come.
       }
     } catch (e) {}
   }
   // Games always play in full screen. In real full screen the browser keeps the Esc key for itself, so the page
   // never sees it. Leaving full screen that way (Esc, or the phone's own gesture) closes the game and goes back to the front page.
-  const onFsChange = () => { if (!fsEl() && isFull()) { if (!screen.hidden) closeGame(); else { screen.classList.remove('full'); paintFull(); } } else fit(); };
+  // When the site itself left full screen (closeGame), nothing is closed: if the player already opened another game in the
+  // meantime, that game stays open and full screen is asked for again.
+  let ownExit = false;
+  const onFsChange = () => {
+    if (!fsEl() && ownExit) { ownExit = false; if (!screen.hidden && isFull()) askFull(); fit(); return; }
+    if (!fsEl() && isFull()) { if (!screen.hidden) closeGame(); else { screen.classList.remove('full'); paintFull(); } } else fit();
+  };
   document.addEventListener('fullscreenchange', onFsChange);
   document.addEventListener('webkitfullscreenchange', onFsChange);
   window.addEventListener('resize', fit);
