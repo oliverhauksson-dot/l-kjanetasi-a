@@ -1,11 +1,14 @@
+---
+---
 /* jurtu.com offline copy: lets the site open from the home screen and play without internet.
    It always asks the network first, so updates show up right away. The saved copy is only used when offline.
    It also tells the browser not to trust its own 10-minute copy of a file, but to ask GitHub whether the file changed
    (a quick "no" when it hasn't). So a new version of the site shows up on the very next visit.
    three.js (for the 3D games) is big, so it is only saved once one of those games has been played.
-   Change CACHE (v1 -> v2) only if you want every phone to throw away its saved copy. */
+   Change CACHE (v1 -> v2) only if you want every phone to throw away its saved copy.
+   The two --- lines at the very top tell GitHub Pages to fill in the list of games from _data/games.json. */
 const CACHE = 'arcade-v1';
-const GAMES = ['snake', 'runner', 'breakout', 'memory', 'pong', 'snapgrid', 'invaders', 'flappy', 'muncher', 'rhythm', 'chase', 'ski', 'tower', 'fishing', 'stack', 'minigolf', 'words', 'higherlower', 'pool', 'gp', 'pingpong', 'territory', 'ladder', 'fliprider', 'lights'];
+const GAMES = [{% for g in site.data.games %}'{{ g.id }}', {% endfor %}'ladder']; // From _data/games.json. Word Ladder is only the Daily Challenge, so it is not in that list.
 const CORE = ['./', 'css/arcade.css', 'css/xmas.css', 'js/arcade.js', 'js/vendor/tween.umd.min.js', 'js/consent.js', 'js/stats.js', 'js/season.js', 'js/countdowns.js', 'js/search.js', 'js/progress.js', 'js/popular.js', 'fonts/fonts.css',
   'fonts/press-start-2p.woff2', 'fonts/ibm-plex-mono-400.woff2', 'fonts/ibm-plex-mono-600.woff2',
   'manifest.webmanifest', 'icons/icon-192.png',

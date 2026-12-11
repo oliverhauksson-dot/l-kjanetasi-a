@@ -1,0 +1,1 @@
+{% assign dot = "" %}{% for g in site.data.games %}{% unless g.id == include.skip %}{{ dot }}<a href="{{ include.path }}{{ g.id }}.html">{{ g.name }}</a>{% assign dot = " · " %}{% endunless %}{% endfor %}

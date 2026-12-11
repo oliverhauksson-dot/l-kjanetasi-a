@@ -1,6 +1,8 @@
+---
+---
 # jurtu.com
 
-> jurtu.com (https://jurtu.com) is a free website with 24 retro-style games that run in the browser on phones, tablets and computers. No download, no account and no in-game purchases. Best scores are saved only in the player's own browser.
+> jurtu.com (https://jurtu.com) is a free website with {{ site.data.games | size }} retro-style games that run in the browser on phones, tablets and computers. No download, no account and no in-game purchases. Best scores are saved only in the player's own browser.
 
 ## Games
 
@@ -33,7 +35,7 @@
 
 Every game can be played on its own page, `https://jurtu.com/games/<game>.html`, which also has its how-to-play guide and FAQ. Press Play there to start it.
 
-Open `https://jurtu.com/?play=<game>` to start a game right away, where `<game>` is one of: snake, runner, breakout, memory, pong, snapgrid, invaders, flappy, muncher, rhythm, chase, ski, tower, fishing, stack, minigolf, words, higherlower, pool, gp, pingpong, territory, fliprider, lights. (Sleigh Ride uses the id flappy.)
+Open `https://jurtu.com/?play=<game>` to start a game right away, where `<game>` is one of: {% for g in site.data.games %}{{ g.id }}{% unless forloop.last %}, {% endunless %}{% endfor %}. (Sleigh Ride uses the id flappy.)
 
 ## Daily Challenge
 
