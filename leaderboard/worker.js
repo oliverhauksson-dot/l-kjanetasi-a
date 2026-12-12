@@ -19,27 +19,31 @@
    GET  /api/news                         -> { now, news: [{ game, name, score, rank, at }, ...], crowns: [{ game, name, score, at, from }] }
    A player's scores and badges on every device (see "Profiles" further down):
    POST /api/profile { name, pin[, data] } -> { ok: true, name, data, best, lower }   (needs the name's PIN)
+   Jurtu TV, the screen on the front page that plays the best runs of the day back (see "Jurtu TV" further down).
+   The answer to GET /api/plays also carries tv: the runs there are, [{ game, day, name, score, at }, ...].
+   GET  /api/tv?game=snake&day=2026-12-11&name=BOB -> { game, day, name, score, at, tape }   (one recorded run)
+   POST /api/tv { game, name, pin, score, tape }   -> { ok: true, on, day, top }   (on: it is now one of the day's best)
    The crown (see "Crowns" further down): the number 1 of Snake is its world champion. The answers to /api/scores for
    Snake also carry lost: { at } when that name was number 1 and someone took the crown from them. */
 
 // The best score a very good player can really reach in each game (for Memory, the fewest moves).
 // Anything outside is refused, so a faked "Snake: 400" can't take the top spot. Raise a number if real players hit it.
 const GAMES = {
-  snake: { max: 397 }, // The 20x20 board is full at 397 fruit.
+  snake: { max: 397, tv: true }, // The 20x20 board is full at 397 fruit. tv: its runs can be on Jurtu TV (see "Jurtu TV" below).
   runner: { max: 30000 }, // About 6 minutes at top speed.
   breakout: { max: 50000 }, // 400 x level points per board, so about 15 boards.
   memory: { min: 8, max: 999, lowerWins: true }, // 8 moves is a perfect game.
   pong: { max: 200 },
   snapgrid: { max: 1000000 },
-  invaders: { max: 50000 }, // 810 points per wave, so about 60 waves.
-  flappy: { max: 1000 }, // Sleigh Ride (it was called Flappy, so it keeps the old id and scores).
+  invaders: { max: 50000, tv: true }, // 810 points per wave, so about 60 waves.
+  flappy: { max: 1000, tv: true }, // Sleigh Ride (it was called Flappy, so it keeps the old id and scores).
   muncher: { max: 200000 },
   rhythm: { max: 2000000 }, // Rhythm Jumper Endless: 1 a beat, 50 a coin, 10-30 a jump times the combo (up to x8). At most about 20000 a minute.
   chase: { max: 60000 }, // 10 points a second plus coins and crashes, so about an hour of play.
   ski: { max: 10000000 }, // Ten million: long runs with big trick combos add up.
   tower: { max: 500000 }, // Monster coins plus 10 x wave for each wave survived. Wave 60 is about 100000.
   fishing: { max: 20000 }, // One 60-second round. A Lake Shark is about 1500 at most.
-  stack: { max: 5000 }, // Stack Tower, in blocks.
+  stack: { max: 5000, tv: true }, // Stack Tower, in blocks.
   minigolf: { min: 9, max: 63, lowerWins: true }, // Shots for 9 holes: 9 is all holes in one, 7 a hole is the most.
   words: { max: 100000 }, // Word Guesser: 10 to 60 points a word.
   higherlower: { max: 1000 }, // Higher or Lower: right guesses in a row.
@@ -164,11 +168,13 @@ async function makePlayTables(db) {
 async function getPlays(db) {
   await makePlayTables(db);
   await makeLikeTables(db);
+  await makeTvTable(db);
   const since = dayOf(Date.now() - (PLAY_DAYS - 1) * 864e5);
-  // One trip to the database for both lists.
-  const [played, thumbs] = await db.batch([
+  // One trip to the database for all three lists.
+  const [played, thumbs, taped] = await db.batch([
     db.prepare('SELECT game, SUM(n) AS n FROM plays WHERE day >= ? GROUP BY game').bind(since),
     db.prepare('SELECT game, n FROM liked WHERE n > 0'),
+    db.prepare('SELECT game, day, name, score, at FROM tapes WHERE day >= ?').bind(dayOf(Date.now() - (TV_DAYS - 1) * 864e5)),
   ]);
   const plays = {};
   for (const r of played.results) if (GAMES[r.game]) plays[r.game] = r.n;
@@ -177,7 +183,7 @@ async function getPlays(db) {
   const likes = {};
   for (const r of rows) if (r.n >= SHOW_LIKES) likes[r.game] = r.n; // A smaller number never leaves the server.
   // Browsers and Cloudflare may keep this answer for 10 minutes, so a busy front page doesn't ask the database every time.
-  return new Response(JSON.stringify({ days: PLAY_DAYS, plays, liked: rows.map((r) => r.game), likes }), {
+  return new Response(JSON.stringify({ days: PLAY_DAYS, plays, liked: rows.map((r) => r.game), likes, tv: tvList(taped.results) }), {
     headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=600' },
   });
 }
@@ -335,6 +341,95 @@ async function profile(db, body, who) {
   return json({ ok: true, name, data, best, lower });
 }
 
+/* ---------- Jurtu TV ----------
+   The screen on the front page (js/tv.js) plays the best runs of the day back. A run is saved as a "tape": not video,
+   but the keys and taps of the player and how long every frame took, a few thousand letters. The website plays a tape
+   back through the game's own code and only shows it if it ends with the score it claims. So a made-up score is never
+   shown, and this server doesn't have to understand tapes: it keeps them and hands them out.
+   - Only for the games marked tv: true in GAMES, and only with a leaderboard name and its PIN.
+   - Table tapes keeps one tape per name per game per day (that name's best run of the day), for at most TV_KEEP names
+     per game per day: the best ones. Days older than TV_DAYS are deleted as new tapes come in, so the table stays small.
+   - The front page gets the list of runs with GET /api/plays, and one tape when its channel comes on.
+   Both tables are made here the first time they are needed, so no SQL has to be run in the D1 Console for this.
+   To take a run off the TV: DELETE FROM tapes WHERE game = 'snake' AND name = 'BADNAME'; in the D1 Console. */
+const TV_KEEP = 3; // Runs kept per game per day. The second and third are shown if the best can't be played on a device.
+const TV_DAYS = 7; // A game nobody has played today shows its newest day, up to a week back.
+const TAPE_MAX = 120000; // Letters in one tape. Two minutes of Snake is 1,500 to 9,000, so this is a run of half an hour.
+const TV_LIMIT = 30; // Tapes one visitor can get onto the TV in 10 minutes.
+let tvTable = false;
+async function makeTvTable(db) {
+  if (tvTable) return;
+  await db.batch([
+    db.prepare('CREATE TABLE IF NOT EXISTS tapes (game TEXT NOT NULL, day TEXT NOT NULL, name TEXT NOT NULL, score INTEGER NOT NULL, at INTEGER NOT NULL, tape TEXT NOT NULL, PRIMARY KEY (game, day, name))'),
+    db.prepare('CREATE TABLE IF NOT EXISTS tapehits (who TEXT NOT NULL, at INTEGER NOT NULL)'),
+  ]);
+  tvTable = true;
+}
+const tvOrder = (game) => (GAMES[game].lowerWins ? 'ASC' : 'DESC');
+// For the front page: each game's newest day, best run first.
+function tvList(rows) {
+  const games = {};
+  for (const r of rows) {
+    if (!GAMES[r.game] || !GAMES[r.game].tv) continue;
+    const g = games[r.game];
+    if (!g || r.day > g[0].day) games[r.game] = [r]; else if (r.day === g[0].day) g.push(r);
+  }
+  return Object.keys(games).flatMap((game) => {
+    const low = GAMES[game].lowerWins;
+    return games[game].sort((a, b) => (low ? a.score - b.score : b.score - a.score) || a.at - b.at).slice(0, TV_KEEP);
+  });
+}
+async function getTape(db, url) {
+  const game = url.searchParams.get('game'), day = url.searchParams.get('day') || '', name = cleanName(url.searchParams.get('name'));
+  if (!GAMES[game] || !GAMES[game].tv || !/^\d{4}-\d\d-\d\d$/.test(day) || !name) return json({ error: 'Bad request' }, 400);
+  await makeTvTable(db);
+  const row = await db.prepare('SELECT score, at, tape FROM tapes WHERE game = ? AND day = ? AND name = ?').bind(game, day, name).first();
+  if (!row) return json({ error: 'Not found' }, 404);
+  let tape = null;
+  try { tape = JSON.parse(row.tape); } catch (e) { return json({ error: 'Not found' }, 404); }
+  // The website asks for a run with its score in the address, so a browser may keep this answer for an hour.
+  return new Response(JSON.stringify({ game, day, name, score: row.score, at: row.at, tape }), {
+    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=3600' },
+  });
+}
+async function addTape(db, body, who) {
+  const rules = GAMES[body.game], name = cleanName(body.name), score = Number(body.score), tape = body.tape;
+  if (!rules || !rules.tv || !name || !Number.isInteger(score) || score < (rules.min ?? 1) || score > rules.max) return json({ error: 'Invalid run' }, 400);
+  // What can be checked here: it is a tape of this game with this score, of a sane length. Whether the run is real is
+  // checked by every browser that plays it.
+  if (!tape || typeof tape !== 'object' || Array.isArray(tape) || tape.v !== 1 || tape.g !== body.game || tape.score !== score
+    || !Number.isInteger(tape.n) || tape.n < 30 || typeof tape.f !== 'string' || typeof tape.e !== 'string') return json({ error: 'Invalid run' }, 400);
+  const text = JSON.stringify(tape);
+  if (text.length > TAPE_MAX) return json({ error: 'That run is too long for the TV.' }, 413);
+  const me = await login(db, name, body.pin, who);
+  if (me.error) return json({ error: me.error, taken: !!me.taken }, me.status);
+  await makeTvTable(db);
+  const now = Date.now(), day = dayOf(now), game = body.game;
+  const best = `SELECT name, score, at FROM tapes WHERE game = ? AND day = ? ORDER BY score ${tvOrder(game)}, at ASC LIMIT ${TV_KEEP}`;
+  const [hits, mine, top] = await db.batch([
+    db.prepare('SELECT COUNT(*) AS n FROM tapehits WHERE who = ? AND at > ?').bind(who, now - WINDOW),
+    db.prepare('SELECT score FROM tapes WHERE game = ? AND day = ? AND name = ?').bind(game, day, name),
+    db.prepare(best).bind(game, day),
+  ]);
+  if (hits.results[0].n >= TV_LIMIT) return json({ error: 'Slow down! Try again in a few minutes.' }, 429);
+  const beats = (a, b) => (rules.lowerWins ? a < b : a > b);
+  const own = mine.results[0], rows = top.results;
+  // Kept if it beats this name's own run of today, or (for a name with no run today) there is room or it beats the last one kept.
+  const on = own ? beats(score, own.score) : rows.length < TV_KEEP || beats(score, rows[rows.length - 1].score);
+  if (!on) return json({ ok: true, on, day, top: rows });
+  const done = await db.batch([
+    db.prepare('INSERT INTO tapehits (who, at) VALUES (?, ?)').bind(who, now),
+    db.prepare('DELETE FROM tapehits WHERE at < ?').bind(now - WINDOW),
+    db.prepare(`INSERT INTO tapes (game, day, name, score, at, tape) VALUES (?, ?, ?, ?, ?, ?)
+      ON CONFLICT (game, day, name) DO UPDATE SET score = excluded.score, at = excluded.at, tape = excluded.tape`).bind(game, day, name, score, now, text),
+    db.prepare(`DELETE FROM tapes WHERE game = ? AND day = ? AND name NOT IN
+      (SELECT name FROM tapes WHERE game = ? AND day = ? ORDER BY score ${tvOrder(game)}, at ASC LIMIT ${TV_KEEP})`).bind(game, day, game, day),
+    db.prepare('DELETE FROM tapes WHERE day < ?').bind(dayOf(now - (TV_DAYS - 1) * 864e5)),
+    db.prepare(best).bind(game, day),
+  ]);
+  return json({ ok: true, on, day, top: done[5].results });
+}
+
 /* ---------- Crowns ----------
    The number 1 of a game's board is that game's world champion: the game shows "OLIVER er heimsmeistari í Snake" with
    a crown (js/crown.js on the website). Only the games in CROWNS have one. For now that is Snake.
@@ -410,9 +505,11 @@ async function handle(request, env) {
   const isPlays = url.pathname === '/api/plays';
   const isProfile = url.pathname === '/api/profile';
   const isLikes = url.pathname === '/api/likes';
+  const isTv = url.pathname === '/api/tv';
   const isNews = url.pathname === '/api/news';
-  if (url.pathname !== '/api/scores' && !isName && !isPlays && !isProfile && !isLikes && !isNews) return json({ error: 'Not found' }, 404);
+  if (url.pathname !== '/api/scores' && !isName && !isPlays && !isProfile && !isLikes && !isTv && !isNews) return json({ error: 'Not found' }, 404);
   if (isPlays && request.method === 'GET') return getPlays(env.DB);
+  if (isTv && request.method === 'GET') return getTape(env.DB, url);
   if (isNews) return request.method === 'GET' ? getNews(env.DB) : json({ error: 'Method not allowed' }, 405);
 
   if (request.method === 'GET' && !isName && !isProfile && !isLikes) {
@@ -433,6 +530,7 @@ async function handle(request, env) {
   const who = await visitor(request);
   if (isPlays) return addPlay(env.DB, body.game, who);
   if (isLikes) return setLike(env.DB, body, who);
+  if (isTv) return addTape(env.DB, body, who);
   if (isProfile) return profile(env.DB, body, who);
   if (isName) {
     const name = cleanName(body.name);
