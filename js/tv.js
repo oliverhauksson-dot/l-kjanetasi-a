@@ -16,6 +16,8 @@
    server has nothing at all (or can't be reached), a demo run by JURTU BOT from tv/demo.json, so the TV always has
    something on. The list of runs comes with the play counts that js/popular.js already asks for (GET /api/plays),
    so the front page makes no extra request; a run itself is fetched when its channel comes on (GET /api/tv).
+   A game with a crown (Snake, see js/crown.js) has one more run: the one that won the crown. It takes turns with the
+   best run of the day on that game's channel, for as long as the one who won it is number 1 ("The crown's run").
    A new game on TV: see "Jurtu TV" in README.md. */
 (() => {
   const A = window.Arcade, TW = window.TWEEN || null;
@@ -298,6 +300,28 @@
   if (saved && Array.isArray(saved.tv)) rows = saved.tv;
   const mine = () => { const m = load('arcade:tv-mine'); return m && typeof m === 'object' && !Array.isArray(m) ? m : {}; };
   const idOf = (c) => [c.game, c.day, c.name, c.score].join('|');
+
+  /* ---------- The crown's run ----------
+     crowns: what the server has, [{ game, name, score, at, was }]: the run that won a game's crown, listed while the
+     one who won it is still number 1 (was: whom they took it from, '' when that name is off the top 10).
+     "arcade:tv-crown" is this device's own note: js/crown.js writes it the moment its player takes a crown, and the run
+     itself is in "arcade:tv-mine". So the player sees their crown run on TV at once, although the server's list is
+     up to 10 minutes old and may still name the champion before them. The note goes when the board says someone else
+     is number 1, or when the server lists a newer crown run of that game. */
+  let crowns = saved && Array.isArray(saved.tvcrown) ? saved.tvcrown : [];
+  const short = (v) => (typeof v === 'string' ? v.slice(0, 12) : '');
+  function crownRun(gid) {
+    const r = crowns.find((x) => x && x.game === gid && typeof x.name === 'string' && x.name && Number.isInteger(x.score));
+    const notes = load('arcade:tv-crown'), note = notes && typeof notes === 'object' ? notes[gid] : null, own = mine()[gid], me = A.player.get();
+    if (note && own && own.tape && me && own.name === me.name && own.name === note.name && own.score === note.score) {
+      const top = typeof A.champ === 'function' ? A.champ(gid) : null;
+      const newer = r && Number(r.at) > note.at && !(r.name === note.name && r.score === note.score);
+      if (!newer && !(top && top.name !== note.name)) return Object.assign({}, own, { from: 'mine', crown: true, was: short(note.was) });
+      delete notes[gid]; keep('arcade:tv-crown', notes);
+    }
+    return r ? { from: 'crown', crown: true, game: gid, day: 'crown', name: short(r.name), score: r.score, at: Number(r.at) || 0, was: short(r.was) } : null;
+  }
+  const crownTurn = {}; // game -> the crown's run was the last one shown, so the best run of the day is next.
   const beats = (a, b) => a > b; // Every game on TV counts up. A game where fewer is better needs this and the server's ORDER BY turned round.
   function known(c, ok) {
     const m = load('arcade:tv-ok') || {};
@@ -363,14 +387,22 @@
     }
     const newest = list.reduce((d, r) => (r.day > d ? r.day : d), '');
     const out = list.filter((r) => r.day === newest).sort((a, b) => (beats(a.score, b.score) ? -1 : beats(b.score, a.score) ? 1 : (a.at || 0) - (b.at || 0)));
+    // The crown's run. When it is one of the day's runs anyway, that one gets the crown. Otherwise the two take turns.
+    const k = crownRun(gid);
+    if (k) {
+      const same = out.findIndex((r) => r.name === k.name && r.score === k.score);
+      if (same >= 0) out[same] = Object.assign({}, out[same], { crown: true, was: k.was });
+      else if (crownTurn[gid]) out.push(k); else out.unshift(k);
+    }
     if (demos && demos[gid]) out.push({ from: 'demo', game: gid, day: 'demo', name: 'JURTU BOT', score: demos[gid].score, tape: demos[gid] });
     return out;
   }
   async function tapeOf(c) {
     try {
       if (c.tape) return await unpack(c.tape);
-      const r = await fetch(API + '/api/tv?game=' + c.game + '&day=' + c.day + '&name=' + encodeURIComponent(c.name) + '&s=' + c.score);
+      const r = await fetch(API + '/api/tv?game=' + c.game + (c.from === 'crown' ? '&crown=1' : '&day=' + c.day + '&name=' + encodeURIComponent(c.name)) + '&s=' + c.score);
       const d = r.ok ? await r.json() : null;
+      if (c.from === 'crown' && d && (d.name !== c.name || d.score !== c.score)) return null; // The crown has changed hands since the list was made.
       return d && d.tape && d.tape.g === c.game ? await unpack(d.tape) : null;
     } catch (e) { return null; }
   }
@@ -406,6 +438,7 @@
   /* The words beside the picture. */
   const chRow = el('tvchs'), playBtn = el('tvplay');
   const when = (c) => {
+    if (c.crown) return c.was ? 'The run that took the crown from ' + c.was : 'The run that won the crown';
     if (c.from === 'demo') return 'Demo run. Play with a name to get on TV.';
     const days = Math.round((Date.parse(utcDay()) - Date.parse(c.day)) / 864e5);
     return days <= 0 ? 'The best run today' : days === 1 ? 'The best run yesterday' : 'The best run ' + days + ' days ago';
@@ -427,13 +460,14 @@
   function paintInfo() {
     const c = now;
     el('tvgame').textContent = c ? titleOf(c.game) : watching ? 'Tuning in…' : 'Jurtu TV';
-    el('tvname').textContent = c ? c.name : '';
+    el('tvname').textContent = c ? (c.crown ? '👑 ' : '') + c.name : '';
     el('tvwhen').textContent = c ? when(c) : watching ? '' : 'Press a channel to watch the best run of the day.';
     el('tvlabel').textContent = c && S ? S.game.label : 'Score';
     el('tvchan').textContent = ch >= 0 ? 'CH ' + (ch + 1) : '';
     playBtn.disabled = !c; playBtn.textContent = '▶ PLAY';
     if (c) { const t = document.createElement('span'); t.textContent = ' ' + titleOf(c.game).toUpperCase(); playBtn.appendChild(t); } // The name is left out on a phone.
     sect.classList.toggle('demo', !!c && c.from === 'demo');
+    sect.classList.toggle('crown', !!c && !!c.crown);
     paintChips();
   }
   let shownScore = -1, shownFill = -1, shownBadge = '';
@@ -483,6 +517,7 @@
   }
   function show(c, tape, copy) {
     S = copy; T = tape; now = c;
+    crownTurn[c.game] = !!c.crown;
     P = player(S, T);
     fit();
     try { P.start(); paint(S); } catch (e) { known(c, false); tune(ch + 1); return; }
@@ -497,7 +532,7 @@
   function finish() {
     state = 'end'; endAt = performance.now() + 2800;
     const e = el('tvend');
-    e.textContent = ''; const a = document.createElement('span'); a.textContent = 'GAME OVER'; const b = document.createElement('b'); b.textContent = A.fmt(now.game, T.score);
+    e.textContent = ''; const a = document.createElement('span'); a.textContent = now.crown ? '👑 NEW CHAMPION' : 'GAME OVER'; const b = document.createElement('b'); b.textContent = A.fmt(now.game, T.score);
     e.append(a, b); e.hidden = false;
   }
 
@@ -539,7 +574,11 @@
   new MutationObserver(kick).observe(document.body, { childList: true }); // The sign-in box opening or closing.
   if ('ResizeObserver' in window) new ResizeObserver(() => { fit(); if (S && P && state !== 'tuning') { try { paint(S); } catch (e) {} } }).observe(screenBox);
   // A fresh list of runs from the server, or a run of this device's own that just went on TV.
-  document.addEventListener('arcade-plays', (e) => { if (e.detail && Array.isArray(e.detail.tv)) { rows = e.detail.tv; chans = CHANNELS.filter((g) => A.card(g)); paintChips(); } });
+  document.addEventListener('arcade-plays', (e) => {
+    if (!e.detail || !Array.isArray(e.detail.tv)) return;
+    rows = e.detail.tv; crowns = Array.isArray(e.detail.tvcrown) ? e.detail.tvcrown : [];
+    chans = CHANNELS.filter((g) => A.card(g)); paintChips();
+  });
   document.addEventListener('jurtu-tv', () => { chans = CHANNELS.filter((g) => A.card(g)); paintChips(); });
   paintInfo();
   if (!watching) {

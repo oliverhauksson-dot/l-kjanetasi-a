@@ -91,6 +91,10 @@ the score it claims is never shown, so a made-up score cannot get on TV.
 Only players with a leaderboard name get on TV. The server keeps the three best runs per game per day for a week
 (`leaderboard/README.md`). Until someone has played, the TV shows the demo runs in `tv/demo.json` (played by a bot).
 
+A game with a crown (Snake, `js/crown.js`) has one more run on its channel: the run that won the crown, with a crown
+by the name and "The run that took the crown from OLIVER". The server keeps it for as long as the one who won it is
+number 1, and it takes turns with the best run of the day ("The crown's run" in `js/tv.js` and `leaderboard/worker.js`).
+
 **Putting another game on TV.** A game can be on TV when playing the same tape twice always gives the same game:
 
 1. Everything that changes the game happens in `reset`, `update`, the input functions (`key`, `press`, `point`, `swipe`,

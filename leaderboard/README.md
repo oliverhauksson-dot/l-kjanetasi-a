@@ -119,7 +119,7 @@ DELETE FROM best WHERE game = 'snake' AND name = 'BADNAME';
 ```
 
 To take the name off every board: `DELETE FROM best WHERE name = 'BADNAME';`
-If the name ever was number 1 in Snake, also run `DELETE FROM crowns WHERE name = 'BADNAME' OR was = 'BADNAME';` (see "The crown" below).
+If the name ever was number 1 in Snake, also run `DELETE FROM crowns WHERE name = 'BADNAME' OR was = 'BADNAME';` and `DELETE FROM crowntapes WHERE name = 'BADNAME' OR was = 'BADNAME';` (see "The crown" below).
 To also free up the name for someone else: `DELETE FROM players WHERE name = 'BADNAME';`
 To block a word in names, add it to `LONG` (blocked anywhere in a name) or `SHORT` (blocked only as the whole name) at the top of `worker.js`.
 
@@ -159,8 +159,17 @@ the game's own code (`js/tv.js`), so what you see is the real run.
   is take one of a day's three places with a tape that nobody gets to see.
 - Before anyone has played today, the TV shows the newest day there is, and before that the demo runs in `tv/demo.json`.
 
-To see what is on: `SELECT game, day, name, score FROM tapes ORDER BY day DESC, game, score DESC;` in the D1 console.
-To take a run off: `DELETE FROM tapes WHERE game = 'snake' AND name = 'BADNAME';`
+**The crown's run.** The run that won Snake's crown (see "The crown" below) is kept apart from the day's runs, in
+table `crowntapes` (one row per game), so it does not go after a week. The TV shows it with a crown and "The run that
+took the crown from OLIVER" for as long as the one who won it is number 1. The score and the run reach the Worker
+apart, so the copy is made when the second of the two arrives. When the crown changes hands the old row goes at once;
+if the new champion's run never arrives, the TV has no crown run until the next change. A champion who beats their
+own record keeps the crown, and the TV keeps the run that won it. The Worker makes the table by itself.
+
+To see what is on: `SELECT game, day, name, score FROM tapes ORDER BY day DESC, game, score DESC;` in the D1 console,
+and `SELECT game, name, score, was FROM crowntapes;` for the crown's run.
+To take a run off: `DELETE FROM tapes WHERE game = 'snake' AND name = 'BADNAME';` and, if it is the crown's run,
+`DELETE FROM crowntapes WHERE name = 'BADNAME';`
 
 ## The record strip (news)
 

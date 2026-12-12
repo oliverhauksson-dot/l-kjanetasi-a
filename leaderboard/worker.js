@@ -23,6 +23,9 @@
    The answer to GET /api/plays also carries tv: the runs there are, [{ game, day, name, score, at }, ...].
    GET  /api/tv?game=snake&day=2026-12-11&name=BOB -> { game, day, name, score, at, tape }   (one recorded run)
    POST /api/tv { game, name, pin, score, tape }   -> { ok: true, on, day, top }   (on: it is now one of the day's best)
+   The run that won Snake's crown is kept apart, for as long as that champion is number 1 ("The crown's run" further
+   down): GET /api/plays also carries tvcrown: [{ game, name, score, at, was }], and
+   GET  /api/tv?game=snake&crown=1                 -> { game, day: 'crown', name, score, at, tape }
    The crown (see "Crowns" further down): the number 1 of Snake is its world champion. The answers to /api/scores for
    Snake also carry lost: { at } when that name was number 1 and someone took the crown from them. */
 
@@ -185,7 +188,7 @@ async function getPlays(db) {
   const likes = {};
   for (const r of rows) if (r.n >= SHOW_LIKES) likes[r.game] = r.n; // A smaller number never leaves the server.
   // Browsers and Cloudflare may keep this answer for 10 minutes, so a busy front page doesn't ask the database every time.
-  return new Response(JSON.stringify({ days: PLAY_DAYS, plays, liked: rows.map((r) => r.game), likes, tv: tvList(taped.results) }), {
+  return new Response(JSON.stringify({ days: PLAY_DAYS, plays, liked: rows.map((r) => r.game), likes, tv: tvList(taped.results), tvcrown: await tvCrownList(db) }), {
     headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=600' },
   });
 }
@@ -352,8 +355,9 @@ async function profile(db, body, who) {
    - Table tapes keeps one tape per name per game per day (that name's best run of the day), for at most TV_KEEP names
      per game per day: the best ones. Days older than TV_DAYS are deleted as new tapes come in, so the table stays small.
    - The front page gets the list of runs with GET /api/plays, and one tape when its channel comes on.
-   Both tables are made here the first time they are needed, so no SQL has to be run in the D1 Console for this.
-   To take a run off the TV: DELETE FROM tapes WHERE game = 'snake' AND name = 'BADNAME'; in the D1 Console. */
+   The tables are made here the first time they are needed, so no SQL has to be run in the D1 Console for this.
+   To take a run off the TV: DELETE FROM tapes WHERE game = 'snake' AND name = 'BADNAME'; in the D1 Console
+   (and DELETE FROM crowntapes WHERE name = 'BADNAME'; if it is the run that won a crown, see "The crown's run"). */
 const TV_KEEP = 3; // Runs kept per game per day. The second and third are shown if the best can't be played on a device.
 const TV_DAYS = 7; // A game nobody has played today shows its newest day, up to a week back.
 const TAPE_MAX = 120000; // Letters in one tape. Two minutes of Snake is 1,500 to 9,000, so this is a run of half an hour.
@@ -364,6 +368,7 @@ async function makeTvTable(db) {
   await db.batch([
     db.prepare('CREATE TABLE IF NOT EXISTS tapes (game TEXT NOT NULL, day TEXT NOT NULL, name TEXT NOT NULL, score INTEGER NOT NULL, at INTEGER NOT NULL, tape TEXT NOT NULL, PRIMARY KEY (game, day, name))'),
     db.prepare('CREATE TABLE IF NOT EXISTS tapehits (who TEXT NOT NULL, at INTEGER NOT NULL)'),
+    db.prepare('CREATE TABLE IF NOT EXISTS crowntapes (game TEXT PRIMARY KEY, name TEXT NOT NULL, score INTEGER NOT NULL, at INTEGER NOT NULL, was TEXT NOT NULL, tape TEXT NOT NULL)'),
   ]);
   tvTable = true;
 }
@@ -382,10 +387,20 @@ function tvList(rows) {
   });
 }
 async function getTape(db, url) {
-  const game = url.searchParams.get('game'), day = url.searchParams.get('day') || '', name = cleanName(url.searchParams.get('name'));
-  if (!GAMES[game] || !GAMES[game].tv || !/^\d{4}-\d\d-\d\d$/.test(day) || !name) return json({ error: 'Bad request' }, 400);
+  const game = url.searchParams.get('game'), crown = !!url.searchParams.get('crown');
+  let day = url.searchParams.get('day') || '', name = cleanName(url.searchParams.get('name'));
+  if (!GAMES[game] || !GAMES[game].tv || (!crown && (!/^\d{4}-\d\d-\d\d$/.test(day) || !name))) return json({ error: 'Bad request' }, 400);
   await makeTvTable(db);
-  const row = await db.prepare('SELECT score, at, tape FROM tapes WHERE game = ? AND day = ? AND name = ?').bind(game, day, name).first();
+  let row = null;
+  if (crown) {
+    // The run that won the crown: only handed out while the one who won it is still number 1.
+    try {
+      const top = await champion(db, game);
+      row = top ? await db.prepare('SELECT name, score, at, tape FROM crowntapes WHERE game = ?').bind(game).first() : null;
+      if (row && row.name !== top.name) row = null;
+    } catch (e) { row = null; }
+    if (row) { day = 'crown'; name = row.name; }
+  } else row = await db.prepare('SELECT score, at, tape FROM tapes WHERE game = ? AND day = ? AND name = ?').bind(game, day, name).first();
   if (!row) return json({ error: 'Not found' }, 404);
   let tape = null;
   try { tape = JSON.parse(row.tape); } catch (e) { return json({ error: 'Not found' }, 404); }
@@ -429,7 +444,54 @@ async function addTape(db, body, who) {
     db.prepare('DELETE FROM tapes WHERE day < ?').bind(dayOf(now - (TV_DAYS - 1) * 864e5)),
     db.prepare(best).bind(game, day),
   ]);
+  await keepCrownTape(db, game, name, score); // Was this the run that just won the crown? ("The crown's run" below.)
   return json({ ok: true, on, day, top: done[5].results });
+}
+
+/* ---------- The crown's run ----------
+   Jurtu TV also shows the run that won a game's crown (see "Crowns" below), not only the best runs of the day:
+   "The run that took the crown from OLIVER". The day's runs are deleted after a week, so that one run is copied to a
+   table of its own (crowntapes, one row per game) and stays for as long as the one who won it is number 1.
+   - The score and the run arrive apart (POST /api/scores, then POST /api/tv a moment later, or the other way round),
+     so this is tried from both: whichever comes second finds the other and makes the copy.
+   - It is only copied when the run has exactly the score that took the crown. A champion who beats their own record
+     later keeps the crown, and the TV keeps showing the run that won it.
+   - When the crown changes hands the old row goes at once. If the new champion's run never arrives (no run is
+     recorded on some devices), the TV simply has no crown run until the next change.
+   - GET /api/plays lists it (tvcrown) only while its name is number 1, and names the old champion (was) only while
+     that name is on the top 10. So nothing is shown that the board doesn't show: a name taken off the board is gone
+     from here too.
+   Nothing in here can stop a score or a run from being saved. */
+async function keepCrownTape(db, game, name, score, changed) {
+  if (!CROWNS.includes(game) || !GAMES[game].tv) return;
+  try {
+    await makeTvTable(db);
+    if (changed) await db.prepare('DELETE FROM crowntapes WHERE game = ?').bind(game).run(); // A new champion: the old crown run is history.
+    const c = await db.prepare('SELECT at, name, score, was FROM crowns WHERE game = ? ORDER BY at DESC LIMIT 1').bind(game).first();
+    if (!c || c.name !== name || c.score !== score) return;
+    const run = await db.prepare('SELECT tape FROM tapes WHERE game = ? AND name = ? AND score = ? ORDER BY day DESC LIMIT 1').bind(game, name, score).first();
+    if (!run) return;
+    await db.prepare('INSERT OR REPLACE INTO crowntapes (game, name, score, at, was, tape) VALUES (?, ?, ?, ?, ?, ?)').bind(game, name, score, c.at, c.was, run.tape).run();
+  } catch (e) { /* No crown has changed hands yet, or a table can't be read: no crown run, nothing else is touched. */ }
+}
+// For the front page (GET /api/plays): the crown runs that can be shown, [{ game, name, score, at, was }].
+async function tvCrownList(db) {
+  const out = [];
+  try {
+    const games = CROWNS.filter((g) => GAMES[g] && GAMES[g].tv);
+    if (!games.length) return out;
+    // One trip to the database: the crown runs, and the top 10 names of each game with a crown.
+    const [runs, ...tops] = await db.batch([
+      db.prepare('SELECT game, name, score, at, was FROM crowntapes'),
+      ...games.map((g) => db.prepare(`SELECT name FROM best WHERE game = ? ORDER BY score ${GAMES[g].lowerWins ? 'ASC' : 'DESC'}, at ASC LIMIT ${TOP}`).bind(g)),
+    ]);
+    for (const r of runs.results) {
+      const i = games.indexOf(r.game), names = i < 0 ? [] : tops[i].results.map((x) => x.name);
+      if (names[0] !== r.name) continue; // Not the champion any more, or taken off the board.
+      out.push({ game: r.game, name: r.name, score: r.score, at: r.at, was: names.includes(r.was) ? r.was : '' });
+    }
+  } catch (e) { /* The play counts, likes and the day's runs go out without it. */ }
+  return out;
 }
 
 /* ---------- Crowns ----------
@@ -440,7 +502,7 @@ async function addTape(db, body, who) {
    - the old champion can be told "You lost your crown" the next time they open the site, on any phone or computer
      (the lost: { at } in the answers to /api/scores), and
    - the record strip can tell about it ("TEDDA just took the Snake crown from OLIVER": the crowns in the answer of
-     /api/news, see "News" above), and Jurtu TV later.
+     /api/news, see "News" above), and Jurtu TV can show the run that won it ("The crown's run" above).
    A champion who beats their own record keeps the crown: nothing changes hands, so nothing is saved.
    Only the last CROWN_KEEP changes of a game are kept. The table is made here the first time it is needed.
    Nothing in here can stop a score from being saved: if the crown part fails, the board is answered without it. */
@@ -474,6 +536,7 @@ async function crowned(db, game, name, out, before) {
         db.prepare('INSERT OR REPLACE INTO crowns (game, at, name, score, was, was_score) VALUES (?, ?, ?, ?, ?, ?)').bind(game, Date.now(), name, top.score, before.name, before.score),
         db.prepare('DELETE FROM crowns WHERE game = ? AND at NOT IN (SELECT at FROM crowns WHERE game = ? ORDER BY at DESC LIMIT ?)').bind(game, game, CROWN_KEEP),
       ]);
+      await keepCrownTape(db, game, name, top.score, true); // Jurtu TV keeps the run that won it ("The crown's run" above).
     }
     // The newest time they lost it counts. (Once they win it back they are number 1 again and this is skipped.)
     if (other) {
