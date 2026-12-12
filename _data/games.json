@@ -22,5 +22,6 @@
   {"id": "pingpong", "name": "Ping Pong", "updated": "2026-12-06", "preview": true},
   {"id": "territory", "name": "Territory.io", "updated": "2026-12-11", "preview": true},
   {"id": "fliprider", "name": "Flip Rider", "updated": "2026-12-10", "preview": true},
-  {"id": "lights", "name": "Start Lights", "updated": "2026-12-11", "preview": true}
+  {"id": "lights", "name": "Start Lights", "updated": "2026-12-11", "preview": true},
+  {"id": "slice", "name": "Smoothie Slice", "updated": "2026-12-12", "preview": true}
 ]

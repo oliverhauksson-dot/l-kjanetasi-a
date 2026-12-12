@@ -84,6 +84,9 @@
     ['ridersecret', '💎', 'Secret route', 'Find a secret gem in Flip Rider.', () => !!P.flags.ridersecret],
     ['lightspro', '🚦', 'Pro driver', 'Average under 230 ms in a Start Lights race.', () => !!P.flags.lightspro],
     ['lightsfast', '⚡', 'Lightning start', 'Average under 180 ms in a Start Lights race.', () => !!P.flags.lightsfast],
+    ['sliceblast', '🥤', 'Blender Blast', 'Fill the smoothie cup in Smoothie Slice.', () => !!P.flags.sliceblast],
+    ['slicecombo', '🍉', 'Fruit salad', 'Slice 10 fruit in one swipe in Smoothie Slice.', () => !!P.flags.slicecombo],
+    ['slice100', '🍓', 'Juice master', 'Score 100 in Smoothie Slice Classic.', () => !!P.flags.slice100],
     ['gppodium', '🏁', 'Podium', 'Finish in the top 3 of an Apex GP race.', () => !!P.flags.gppodium],
     ['gpwin', '🏆', 'Race winner', 'Win an Apex GP race.', () => !!P.flags.gpwin],
     ['gpnostop', '🛞', 'One stop hero', 'Win an Apex GP race with just one pit stop.', () => !!P.flags.gpnostop],
@@ -134,6 +137,8 @@
   const forThis = (d) => chal && d && d.id === chal.gid && (d.daily || null) === chal.day && (!d.board || d.board === chal.board);
   const show = (v) => (A.fmt ? A.fmt(chal.board, v) : String(v));
   const timed = () => card(chal.gid) && card(chal.gid).dataset.boardfmt === 'time';
+  // What a game's extra board is called on its card: "60-Second Rush" for slicerush.
+  const boardName = () => { const c = card(chal.gid), b = ((c && c.dataset.boards) || '').split(',').map((x) => x.split(':')).find((x) => x[0] === chal.board); return b ? b[1] : chal.board; };
   function paintChal(d) {
     chalBox.hidden = !forThis(d);
     if (chalBox.hidden) return;
@@ -141,7 +146,7 @@
     const what = (d.label || 'score').toLowerCase();
     chalBox.append(el('span', 'ticon', chal.won ? '🏆' : '⚔️'), el('span', '', chal.won
       ? 'You beat ' + chal.from + '! Send them a challenge back.'
-      : 'Challenge: beat ' + chal.from + '\'s ' + what + ' of ' + show(chal.score) + (chal.board !== chal.gid ? ' (' + chal.board.replace(/^gp/, '') + ' track)' : '') + (timed() ? '' : d.lowerWins ? ' (fewer is better)' : '') + '.'));
+      : 'Challenge: beat ' + chal.from + '\'s ' + what + ' of ' + show(chal.score) + (chal.board !== chal.gid ? ' (' + (timed() ? chal.board.replace(/^gp/, '') + ' track' : boardName()) + ')' : '') + (timed() ? '' : d.lowerWins ? ' (fewer is better)' : '') + '.'));
   }
 
   /* ---------- What happens in the games ---------- */
