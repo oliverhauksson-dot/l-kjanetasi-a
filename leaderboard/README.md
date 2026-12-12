@@ -167,6 +167,12 @@ what score, from whom and when; only the last 20 changes are kept). With that, t
 "You lost your crown" box on every phone and computer where they use their name, not only on the one that saw them
 as champion. A champion who beats their own record keeps the crown, so nothing is written down then.
 
+The record strip tells about it too: the answer of `/api/news` carries `crowns`, whom the champion took the crown
+from, and the strip then says "TEDDA just took the Snake crown from OLIVER with 61" instead of "set a new Snake
+record". It is only sent while that is still the news: the champion is still number 1 with the score that took the
+crown (after a week the strip says "holds the Snake record" again), and the old champion is still on the top 10,
+so the strip never shows a name the board doesn't.
+
 The Worker makes the table by itself the first time it is needed. If anything goes wrong with it, the score is
 still saved and the top 10 still answered, just without the crown part.
 
