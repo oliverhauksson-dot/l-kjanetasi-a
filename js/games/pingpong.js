@@ -229,6 +229,7 @@
   /* ---------- The game ---------- */
   const game = {
     W, H, color: 'var(--cyan)', title: 'Ping Pong', label: 'Points', quietScore: true,
+    ownQuality: 1, lowest: false, // The shell leaves the picture quality to this game (see setQuality()); lowest: it can't go lighter.
     hint: 'Turn the dial from 0% (easiest) to 100% (hardest) and press Play. Move the mouse or your finger left and right to get in line with the ball: your bat swings by itself. Off the side of the bat, the ball goes that way. To serve, tap or click: the ball goes up and your bat hits it by itself. Or <kbd>←</kbd><kbd>→</kbd> to move and <kbd>Space</kbd> to serve. First to 11, best of 3 games. <kbd>P</kbd> to pause',
     // Closing the game gives the 3D picture's memory back (see Arcade.free3d). draw() builds it again next time.
     stop() { if (G) { lastQ = G.q; if (Arcade.free3d) Arcade.free3d(G.r); G = null; } },
@@ -755,11 +756,13 @@
       const cw = Math.min(ctx.canvas.width, QUAL[G.q].px), ch = Math.round(cw * H / W);
       if (G.cw !== cw) { G.cw = cw; G.r.setSize(cw, ch, false); }
       // Running slowly (under about 40 frames a second for a few seconds)? Step the picture quality down.
-      const now = performance.now(), fdt = G.lastT ? now - G.lastT : 16; G.lastT = now;
-      if (fdt < 150 && this.phase === 'play') {
+      // A frame that took longer than 0.15 s counts as 0.15 s (it used to be left out, so the slowest computers never
+      // stepped down). Only a real break, like a visit to another tab, is left out.
+      const now = performance.now(), gap = G.lastT ? now - G.lastT : 16, fdt = Math.min(gap, 150); G.lastT = now;
+      if (gap < 1500 && this.phase === 'play') {
         G.ft += (fdt - G.ft) * 0.05;
         G.slow = G.ft > 25 ? G.slow + fdt / 1000 : Math.max(0, G.slow - fdt / 1000);
-        if (G.slow > 3 && G.q > 0) { setQuality(G.q - 1); G.slow = 0; G.ft = 16; }
+        if (G.slow > 3 && G.q > -1) { setQuality(G.q - 1); if (Arcade.gfx) Arcade.gfx.keep('pingpong', G.q); G.slow = 0; G.ft = 16; }
       }
       this.place3d();
       const cam = G.cam;
@@ -938,16 +941,17 @@
   };
 
   /* ---------- 3D ---------- */
-  let G = null, lastQ = 2; // lastQ: the picture quality this phone ended up at, kept for the next time the game is opened.
+  let G = null, lastQ = null; // lastQ: the picture quality this phone ended up at, kept for the next time the game is opened.
   function canvasTex(w, h, paint) {
     const c = document.createElement('canvas'); c.width = w; c.height = h; paint(c.getContext('2d'), w, h);
     const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t;
   }
   // Picture quality. Phones start one step down, and it steps down by itself if the game runs slowly.
   // px: the most pixels across the 3D picture, shadow: shadow detail (0 = no shadows).
-  const QUAL = [{ px: 440, shadow: 0 }, { px: 560, shadow: 1024 }, { px: 760, shadow: 2048 }];
+  // -1 is the extra-low step: a small picture with no smooth edges. The slowest computers start there (see Arcade.gfx).
+  const QUAL = { '-1': { px: 300, shadow: 0 }, 0: { px: 440, shadow: 0 }, 1: { px: 560, shadow: 1024 }, 2: { px: 760, shadow: 2048 } };
   function setQuality(q) {
-    G.q = q;
+    G.q = q; game.lowest = q <= -1;
     const k = G.key, n = QUAL[q].shadow, was = k.castShadow;
     k.castShadow = n > 0; G.r.shadowMap.enabled = n > 0;
     if (n) k.shadow.mapSize.set(n, n);
@@ -956,7 +960,8 @@
     if (was !== n > 0) G.scene.traverse((o) => { if (o.material) [].concat(o.material).forEach((m) => { m.needsUpdate = true; }); });
   }
   function setup() {
-    try { G = { r: new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }) }; } catch (e) { failed = true; G = null; return; }
+    if (lastQ === null) lastQ = Arcade.gfx ? Arcade.gfx.start('pingpong', 2, -1) : 2;
+    try { G = { r: new T.WebGLRenderer({ antialias: lastQ >= 0, powerPreference: 'high-performance' }) }; } catch (e) { failed = true; G = null; return; }
     const r = G.r, phone = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
     r.setPixelRatio(1); r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.15;
     r.shadowMap.enabled = true; r.shadowMap.type = phone ? T.PCFShadowMap : T.PCFSoftShadowMap;

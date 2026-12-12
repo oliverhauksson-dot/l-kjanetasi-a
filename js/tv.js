@@ -561,9 +561,10 @@
     P = player(S, T);
     fit();
     try { P.start(); paint(S); } catch (e) { known(c, false); tune(ch + 1); return; }
-    // A long run is shown fast up to its last 18 seconds, in 2.5 to 6 seconds.
+    // A long run is shown fast up to its last 18 seconds, in 2.5 to 6 seconds. Snake never goes faster than 10 times:
+    // any faster and the snake's turns can't be followed, so a very long Snake run just takes a little longer.
     const lead = T.total - 18;
-    if (T.total > 30) { lapseTo = lead; speed = lead / Math.max(2.5, Math.min(6, lead / 12)); } else { lapseTo = 0; speed = 1; }
+    if (T.total > 30) { lapseTo = lead; speed = lead / Math.max(2.5, Math.min(6, lead / 12)); if (c.game === 'snake') speed = Math.min(speed, 10); } else { lapseTo = 0; speed = 1; }
     want = 0; state = 'play';
     sect.classList.remove('tuning');
     shownScore = -1; shownFill = -1; shownBadge = '';

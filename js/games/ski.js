@@ -222,7 +222,7 @@
 
   /* ---------- 3D scene ---------- */
   let S = null; // Everything three.js, made when the game is opened and given back when it is closed (see stop()).
-  let glCanvas = document.createElement('canvas'), lastQ = 2; // lastQ: the picture quality this phone ended up at.
+  let glCanvas = document.createElement('canvas'), lastQ = null; // lastQ: the picture quality this phone ended up at.
   const SHADER_END = '#include <tonemapping_fragment>\n#include <colorspace_fragment>\n';
 
   // Several shapes, each with its own colour, glued into one shape so a whole tree is drawn in one go.
@@ -589,7 +589,8 @@
 
   function initScene() {
     let renderer;
-    try { renderer = new T.WebGLRenderer({ canvas: glCanvas, antialias: true, powerPreference: 'high-performance' }); }
+    if (lastQ === null) lastQ = Arcade.gfx ? Arcade.gfx.start('ski', 2, -1) : 2;
+    try { renderer = new T.WebGLRenderer({ canvas: glCanvas, antialias: lastQ >= 0, powerPreference: 'high-performance' }); }
     catch (e) { failed = true; return; }
     vA = new T.Vector3(); vB = new T.Vector3();
     LAMP_ON = new T.Color('#fff2c4'); TMP_C = new T.Color();
@@ -737,7 +738,8 @@
     const treeMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
     const trees = new T.InstancedMesh(pineGeo(6, 10), treeMat, 1200);
     // The forest on the valley sides: lots of lighter trees that don't cast shadows, so phones keep up.
-    const forest = new T.InstancedMesh(pineGeo(5, 6), treeMat, 7000);
+    // (At the extra-low quality the forest's trees are simpler shapes: a third of the triangles.)
+    const forest = new T.InstancedMesh(lastQ < 0 ? pineGeo(3, 4) : pineGeo(5, 6), treeMat, 7000);
     forest.count = 0; forest.frustumCulled = false; scene.add(forest);
     const rocks = new T.InstancedMesh(rockGeo(), new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true }), 400);
     const coins = new T.InstancedMesh(new T.CylinderGeometry(0.42, 0.42, 0.08, 20).rotateX(Math.PI / 2),
@@ -871,14 +873,28 @@
     S = { renderer, scene, camera, hemi, sun, lamp, sky, skyMat, stars, aurora, auroraMat, peaks, ranges, tiles, trees, forest, rocks, coins, flags, rampMat, railMat, legMat, bannerMat, bannerSide, banners, railMat2, tubeMat, handMat, fencePosts, fenceNet, lightPoles, lampMat, lamps, glow, towers, cables, chairs, boothGlow, boothGlow2, wallMat, crowdBody, crowdHead, speakers, feats: [], skier, blob, tracks, spray, sparks, flakes, box1, icicle, clock, spire, houseMat, winMat, bulbMat, smoke, snowmen, cableMat, iceMat, starMat, treeMat, sjBoard, distBoard: (t, c) => { const m = distBoard(t, c); boards[t].draw(); return m; }, sjMesh: null, built: '', sparkle, q: 2, lag: 1 / 60, watch: 0, last: null };
     setQuality(lastQ);
   }
+  // Before the 3D picture is given back, every shape, material and texture of the scene is let go too.
+  function forgetScene() {
+    try {
+      S.scene.traverse((o) => {
+        if (o.geometry) o.geometry.dispose();
+        if (o.material) for (const m of [].concat(o.material)) { for (const k in m) { const v = m[k]; if (v && v.isTexture) v.dispose(); } m.dispose(); }
+      });
+      if (S.sun.shadow.map) S.sun.shadow.map.dispose();
+      S.renderer.renderLists.dispose();
+    } catch (e) {}
+  }
   /* Picture quality. 2 = everything (sharper shadows on a computer), 1 = a smaller picture with lighter shadows,
-     0 = also no shadows and no sparkle. A phone that can't keep up steps down by itself. */
+     0 = also no shadows and no sparkle, -1 = a much smaller picture with no smooth edges, for a computer whose browser
+     has no usable graphics chip (it starts there, see Arcade.gfx). A phone that can't keep up steps down by itself. */
   function setQuality(q) {
     const s = S, sh = s.sun.shadow, size = q === 2 && !coarse ? 2048 : 1024;
     s.q = q; s.watch = 0; s.lag = 1 / 60;
     if (sh.mapSize.x !== size) { sh.mapSize.set(size, size); if (sh.map) { sh.map.dispose(); sh.map = null; } }
     s.sun.castShadow = q >= 1;
-    s.pixels = q === 2 ? 1e6 : q === 1 ? 6e5 : 4.2e5;
+    s.pixels = q === 2 ? 1e6 : q === 1 ? 6e5 : q === 0 ? 4.2e5 : 1.4e5;
+    s.crowdBody.visible = s.crowdHead.visible = q >= 0; // The extra-low quality has no crowd by the park.
+    ski.lowest = q <= -1;
   }
   const TRACK = 90;
 
@@ -1476,6 +1492,7 @@
     get W() { if (!locked) { const wide = window.innerWidth > window.innerHeight; W = wide ? 640 : 450; H = wide ? 360 : 600; } return W; },
     get H() { return H; },
     color: 'var(--violet)', title: 'Endless Ski', label: 'Score',
+    ownQuality: 1, lowest: false, // The shell leaves the picture quality to this game (see setQuality()); lowest: it can't go lighter.
     quietScore: true, // The score goes up every metre, so coins and jumps get their own sounds instead.
     intro: 'Pick skis or a snowboard and your outfit, start with a ski jump, then ski down an endless 3D terrain park. Grind rails, slide handrails down the street stairs, fly out of the halfpipe, ski over the village rooftops and hit the mega jump. Grab, spin and flip, land clean, and beat the park challenge in every section. Stay off the fence.',
     hint: '<kbd>←</kbd> <kbd>→</kbd> to steer and spin. Hold <kbd>Space</kbd>, let go to jump. In the air: <kbd>W</kbd> <kbd>S</kbd> to flip, hold <kbd>1</kbd>-<kbd>9</kbd> or <kbd>E</kbd> to grab, <kbd>Z</kbd> for a shifty. On the snow: <kbd>W</kbd> tuck, <kbd>S</kbd> brake. <kbd>V</kbd> camera, <kbd>P</kbd> pause. Phone: hold a side to steer, swipe up and lift to jump, swipe in the air to flip, hold GRAB to grab, tap it for a shifty',
@@ -1515,7 +1532,7 @@
     },
 
     // Closing the game gives the 3D picture's memory back (see Arcade.free3d). draw() builds it again next time, on a new canvas.
-    stop() { locked = false; if (S) { lastQ = S.q; if (Arcade.free3d) Arcade.free3d(S.renderer); S = null; glCanvas = document.createElement('canvas'); } },
+    stop() { locked = false; if (S) { lastQ = S.q; forgetScene(); if (Arcade.free3d) Arcade.free3d(S.renderer); S = null; glCanvas = document.createElement('canvas'); } },
 
     key(e, down) {
       if (e.code === 'KeyV' && down && !e.repeat) { this.nextCam(); return; }
@@ -2612,7 +2629,7 @@
       // Match the game screen's size, but stay under about a million pixels so phones keep up.
       // A phone that can't keep up (under about 38 frames a second for 3 seconds) gets a lighter picture.
       const now = (document.timeline && document.timeline.currentTime) || performance.now(), fdt = Math.min(0.1, (now - (s.last || now)) / 1000); s.last = now;
-      if (fdt > 0 && this.go) { s.watch += fdt; s.lag = s.lag * 0.97 + fdt * 0.03; if (s.watch > 3 && s.lag > 1 / 38 && s.q > 0) setQuality(s.q - 1); }
+      if (fdt > 0 && this.go) { s.watch += fdt; s.lag = s.lag * 0.97 + fdt * 0.03; if (s.watch > 3 && s.lag > 1 / 38 && s.q > -1) { setQuality(s.q - 1); if (Arcade.gfx) Arcade.gfx.keep('ski', s.q); } }
       const cw = ctx.canvas.width, chh = ctx.canvas.height, k = Math.min(1, Math.sqrt(s.pixels / (cw * chh)));
       const rw = Math.round(cw * k), rh = Math.round(chh * k);
       if (glCanvas.width !== rw || glCanvas.height !== rh) s.renderer.setSize(rw, rh, false);
@@ -2633,7 +2650,7 @@
       s.renderer.toneMappingExposure = num('exp');
       s.stars.material.opacity = night; s.auroraMat.uniforms.night.value = night; s.auroraMat.uniforms.time.value = this.t;
       s.lamp.intensity = Math.max(0, night - 0.4) * 25;
-      s.sparkle.value = s.q ? 1 - night * 0.7 : 0;
+      s.sparkle.value = s.q > 0 ? 1 - night * 0.7 : 0;
       // The ski jump: built at the start of a run, gone once it is far behind.
       if (this.sj && !s.sjMesh && this.d < JUMP_LIP + JUMP_HILL + 150) { s.sjMesh = skiJumpMesh(this); scene.add(s.sjMesh); s.sjBoard.draw(this.sj.dist); }
       else if (s.sjMesh && this.d > JUMP_LIP + JUMP_HILL + 150) { dropMesh(s.sjMesh); s.sjMesh = null; }
@@ -2644,13 +2661,17 @@
         const t = s.tiles.find((q) => !q.chunk); if (t) fillTile(t, ch);
       }
       // Trees, rocks and kickers only change when the chunks do.
-      const key = this.chunks.map((c) => c.d0).join(',');
+      const key = this.chunks.map((c) => c.d0).join(',') + (s.q < 0 ? '|thin' : '');
       if (key !== s.built) {
         s.built = key;
         const m = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), p = new T.Vector3(), sc = new T.Vector3();
         let n = 0, r = 0, f = 0;
         for (const ch of this.chunks) {
-          for (const o of ch.forest) { if (f >= 7000) break; q.setFromEuler(e.set(0, o.r, 0)); p.set(o.x, o.y - 0.2, -o.d); sc.set(o.s, o.s * o.h, o.s); s.forest.setMatrixAt(f++, m.compose(p, q, sc)); }
+          // At the extra-low quality only one forest tree in four is drawn beyond about 150 m. They are all drawn again
+          // (this runs each time a new stretch comes into view) well before you can reach them.
+          const thin = s.q < 0 && ch.d0 - this.d > 150;
+          let skip = 0;
+          for (const o of ch.forest) { if (f >= 7000) break; if (thin && skip++ % 4) continue; q.setFromEuler(e.set(0, o.r, 0)); p.set(o.x, o.y - 0.2, -o.d); sc.set(o.s, o.s * o.h, o.s); s.forest.setMatrixAt(f++, m.compose(p, q, sc)); }
           for (const o of ch.trees) { if (n >= 1200) break; q.setFromEuler(e.set(0, o.r, 0)); p.set(o.x, o.y - 0.15, -o.d); sc.set(o.s, o.s * o.h, o.s); s.trees.setMatrixAt(n++, m.compose(p, q, sc)); }
           for (const o of ch.rocks) { if (r >= 400) break; q.setFromEuler(e.set(0, o.r, 0)); p.set(o.x, o.y - 0.1, -o.d); sc.set(o.s, o.s, o.s); s.rocks.setMatrixAt(r++, m.compose(p, q, sc)); }
         }
