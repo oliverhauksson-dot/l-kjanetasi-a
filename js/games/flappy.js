@@ -14,6 +14,7 @@
 
   const flappy = {
     W: 360, H: 480, BX: 90, GAP: 140, color: 'var(--gold)', title: 'Sleigh Ride', label: 'Chimneys',
+    tape: 1, // Runs can be recorded for Jurtu TV (see js/arcade.js). Raise the number when the rules or speeds change.
     intro: 'Tap to fly Santa\'s sleigh up and steer between the chimneys and the icicles. A bump or the snow ends the ride.',
     hint: '<kbd>Space</kbd> <kbd>↑</kbd>, click or tap to fly up. <kbd>P</kbd> to pause',
     reset() {
