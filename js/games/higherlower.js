@@ -26,24 +26,34 @@
     text.split(/\r?\n/).forEach((raw, i) => {
       const line = raw.trim(), n = i + 1;
       if (!line || line.startsWith('#')) return;
-      const head = line.match(/^(TITLE|TOPIC|UNIT|GAP|POPULAR)\s*:\s*(.*)$/i);
+      const head = line.match(/^(TITLE|TOPIC|UNIT|GAP|POPULAR|PHOTOS)\s*:\s*(.*)$/i);
       if (head) {
         const kind = head[1].toUpperCase(), value = head[2].trim();
         if (kind === 'TITLE') title = value;
-        else if (kind === 'TOPIC') { const [emoji, name] = splitEmoji(value); topic = { emoji: emoji || '❓', name: name || 'Quiz', unit: '', gap: 0, popular: false, cards: [] }; topics.push(topic); }
+        else if (kind === 'TOPIC') { const [emoji, name] = splitEmoji(value); topic = { emoji: emoji || '❓', name: name || 'Quiz', unit: '', gap: 0, times: 0, popular: false, wide: false, cards: [] }; topics.push(topic); }
         else if (!topic) skipped.push([n, raw, kind + ' must come after a TOPIC line']);
         else if (kind === 'UNIT') topic.unit = value;
         else if (kind === 'POPULAR') {
           if (/^(yes|no)$/i.test(value)) topic.popular = /^yes$/i.test(value);
           else skipped.push([n, raw, 'POPULAR must be yes or no']);
         }
-        else if (toNumber(value) > 0) topic.gap = toNumber(value);
-        else skipped.push([n, raw, 'GAP needs a number, like GAP: 8']);
+        else if (kind === 'PHOTOS') {
+          if (/^(wide|square)$/i.test(value)) topic.wide = /^wide$/i.test(value);
+          else skipped.push([n, raw, 'PHOTOS must be wide or square']);
+        }
+        // GAP: x4 is a gap in times (at most 4 times bigger or smaller). GAP: 8 is a gap in plain numbers.
+        else if (/^x\s*\d/i.test(value) && toNumber(value.slice(1)) > 1) { topic.times = toNumber(value.slice(1)); topic.gap = 0; }
+        else if (toNumber(value) > 0) { topic.gap = toNumber(value); topic.times = 0; }
+        else skipped.push([n, raw, 'GAP needs a number, like GAP: 8 or GAP: x4']);
         return;
       }
-      // After the number, optional parts split by | : a photo and the photo's credit.
+      // After the number, optional parts split by | : a photo, the photo's credit, and the word bonus.
       // The photo is a Wikimedia Commons file name (File:Lionel Messi 20180626.jpg) or a link that starts with https://
-      const [body, photoPart = '', credit = ''] = line.split('|').map((x) => x.trim());
+      // A bonus card skips the GAP rule: it can come up next to any card.
+      const parts = line.split('|').map((x) => x.trim());
+      const bonus = parts.length > 1 && /^bonus$/i.test(parts[parts.length - 1]);
+      if (bonus) parts.pop();
+      const [body, photoPart = '', credit = ''] = parts;
       const photo = /^file:/i.test(photoPart) ? photoPart.replace(/^file:\s*/i, 'File:') : /^https:\/\/\S+$/.test(photoPart) ? photoPart : '';
       if (photoPart && !photo) skipped.push([n, raw, 'the photo must be File:name.jpg from Wikimedia Commons, or a link that starts with https:// (the card is still used, without the photo)']);
       const eq = body.lastIndexOf('=');
@@ -54,8 +64,9 @@
       if (!Number.isFinite(value)) { skipped.push([n, raw, 'the number after = is not a number']); return; }
       // Words in brackets at the end, like "L. Messi (FC Barcelona)", show as a small line under the name.
       const m = name.match(/^(.+?)\s*\(([^()]*)\)$/);
-      topic.cards.push({ rank: topic.cards.length, name, short: m ? m[1] : name, note: m ? m[2] : '', value, emoji: emoji || topic.emoji, photo, credit, topic });
+      topic.cards.push({ rank: topic.cards.length, name, short: m ? m[1] : name, note: m ? m[2] : '', value, emoji: emoji || topic.emoji, photo, credit, bonus, topic });
     });
+    topics.forEach((t) => { t.big = t.cards.some((c) => Math.abs(c.value) >= 100000); });
     const usable = topics.filter((t) => t.cards.length >= 2);
     topics.filter((t) => t.cards.length < 2).forEach((t) => skipped.push([0, 'TOPIC: ' + t.name, 'a topic needs at least 2 cards']));
     return { title, topics: usable, skipped };
@@ -73,15 +84,29 @@
     .catch(() => { quizError = 'The questions could not load. Check your connection and try again.'; });
 
   // A Commons file name becomes a 250 pixel wide picture, and its credit links to the file's page on Commons.
+  // A wide photo on a sharp screen (most phones) asks for 500 pixels, so it does not look blurry.
   const commons = (photo) => encodeURIComponent(photo.slice(5).trim().replace(/ /g, '_'));
-  const photoUrl = (photo) => (photo.startsWith('File:') ? 'https://commons.wikimedia.org/wiki/Special:FilePath/' + commons(photo) + '?width=250' : photo);
+  const photoUrl = (photo, wide) => (photo.startsWith('File:')
+    ? 'https://commons.wikimedia.org/wiki/Special:FilePath/' + commons(photo) + '?width=' + (wide && devicePixelRatio > 1.3 ? 500 : 250) : photo);
+  // Is card c near enough to card not? GAP: 8 is at most 8 apart, GAP: x4 is at most 4 times bigger or smaller.
+  // A bonus card is always near enough.
+  function near(t, c, not) {
+    if (c.bonus || not.bonus) return true;
+    if (t.gap && Math.abs(c.value - not.value) > t.gap) return false;
+    if (t.times) {
+      const lo = Math.min(c.value, not.value), hi = Math.max(c.value, not.value);
+      if (lo <= 0 || hi / lo > t.times) return false;
+    }
+    return true;
+  }
   // A Wikimedia Commons photo link (upload.wikimedia.org/.../File.jpg/250px-File.jpg) also points its credit at the photo's page there.
   function sourcePage(url) {
     if (url.startsWith('File:')) return 'https://commons.wikimedia.org/wiki/File:' + commons(url);
     const m = url.match(/^https:\/\/(?:upload|thumb)\.wikimedia\.org\/wikipedia\/commons\/(?:thumb\/)?[0-9a-f]\/[0-9a-f]{2}\/([^/?]+)/);
     return m ? 'https://commons.wikimedia.org/wiki/File:' + m[1] : url;
   }
-  const fmt = (v) => (Math.abs(v) >= 10000 ? v.toLocaleString('en', { maximumFractionDigits: 2 }) : String(Math.round(v * 100) / 100));
+  // 12,345 gets a comma, 1969 does not (it may be a year). In a topic with big numbers (city populations) 2,484 gets one too.
+  const fmt = (v, t) => (Math.abs(v) >= (t && t.big ? 1000 : 10000) ? v.toLocaleString('en', { maximumFractionDigits: 2 }) : String(Math.round(v * 100) / 100));
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 
   const game = {
@@ -129,19 +154,20 @@
       return this.decks.get(t);
     },
     // Takes a card from the topic to go next to not. Null if there is none left.
-    // It prefers a card with a different number, and if the topic has a GAP, the number is at most GAP away from not's.
+    // It prefers a card with a different number, and if the topic has a GAP, the number is at most GAP away from not's
+    // (see near() above).
     // With POPULAR: yes, cards near the top of the topic are much more likely to be picked.
     draw(t, not) {
       const d = this.deck(t);
       if (t.popular) return this.drawPopular(t, d, not);
       if (!not) return d.pop() || null;
-      const fits = (c) => c !== not && c.name !== not.name && (!t.gap || Math.abs(c.value - not.value) <= t.gap);
+      const fits = (c) => c !== not && c.name !== not.name && near(t, c, not);
       let i = d.findIndex((c) => fits(c) && c.value !== not.value);
       if (i < 0) i = d.findIndex(fits);
       return i < 0 ? null : d.splice(i, 1)[0];
     },
     drawPopular(t, d, not) {
-      const fits = (c) => !not || (c !== not && c.name !== not.name && (!t.gap || Math.abs(c.value - not.value) <= t.gap));
+      const fits = (c) => !not || (c !== not && c.name !== not.name && near(t, c, not));
       // A card's weight is (its place in the list + 20) to the power -1.5, so the first 100 cards of a big list come up about 2 times in 3.
       // In a small topic (20 cards) the first card is only about 3 times as likely as the last.
       const pick = (ok) => {
@@ -169,12 +195,12 @@
       return pool[pool.length - 1];
     },
     card(c, shown) {
-      const b = el('div', 'hlc');
-      b.style.setProperty('--len', Math.max(fmt(c.value).length, 4)); // Long numbers get a smaller font, so they fit the card.
+      const b = el('div', c.photo && c.topic.wide ? 'hlc wide' : 'hlc');
+      b.style.setProperty('--len', Math.max(fmt(c.value, c.topic).length, 4)); // Long numbers get a smaller font, so they fit the card.
       const name = el('b', 'hln', c.short);
       if (c.note) name.append(el('small', '', c.note));
       b.append(c.photo ? this.photo(c) : el('span', 'hle', c.emoji), name);
-      const num = el('span', 'hlv', shown ? fmt(c.value) : '?');
+      const num = el('span', 'hlv', shown ? fmt(c.value, c.topic) : '?');
       b.append(num, el('span', 'hlu', c.topic.unit || ' '));
       b.num = num;
       if (c.photo && c.credit) {
@@ -188,7 +214,7 @@
     photo(c) {
       const img = el('img', 'hlimg'); img.alt = ''; img.decoding = 'async'; img.referrerPolicy = 'no-referrer';
       img.onerror = () => { img.closest('.hlc')?.querySelector('.hlcred')?.remove(); img.replaceWith(el('span', 'hle', c.emoji)); };
-      img.src = photoUrl(c.photo);
+      img.src = photoUrl(c.photo, c.topic.wide);
       return img;
     },
     // A new topic: both cards change.
@@ -232,7 +258,7 @@
         if (!right) {
           sfx.hit(); // The game over screen shakes and plays the lose sound.
           const unit = this.right.topic.unit ? ' ' + this.right.topic.unit : '';
-          this.later(() => over(this.score, this.left.short + ': ' + fmt(a) + unit + '. ' + this.right.short + ': ' + fmt(b) + unit + '. ' +
+          this.later(() => over(this.score, this.left.short + ': ' + fmt(a, this.left.topic) + unit + '. ' + this.right.short + ': ' + fmt(b, this.right.topic) + unit + '. ' +
             this.score + ' right in a row.'), 900);
           return;
         }
@@ -249,7 +275,7 @@
       const step = (t) => {
         const k = ms ? Math.min(1, (t - t0) / ms) : 1, e = 1 - Math.pow(1 - k, 3);
         const v = value * e, shown = Number.isInteger(value) ? Math.round(v) : v;
-        node.textContent = fmt(k >= 1 ? value : shown);
+        node.textContent = fmt(k >= 1 ? value : shown, this.right.topic);
         if (t - lastTick > 70 && k < 1) { lastTick = t; sfx.tone(500 + 500 * e, 0.03, 'square', 0.025); }
         if (k < 1) this.raf = requestAnimationFrame(step); else done();
       };
