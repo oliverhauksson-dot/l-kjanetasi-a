@@ -16,7 +16,7 @@
   {"id": "stack", "name": "Stack Tower", "updated": "2026-12-08", "preview": true},
   {"id": "minigolf", "name": "Minigolf", "updated": "2026-12-06", "preview": true},
   {"id": "words", "name": "Word Guesser", "updated": "2026-12-06", "preview": true},
-  {"id": "higherlower", "name": "Higher or Lower", "updated": "2026-12-06", "preview": true},
+  {"id": "higherlower", "name": "Higher or Lower", "updated": "2026-12-12", "preview": true},
   {"id": "pool", "name": "Pool", "updated": "2026-12-06", "preview": true},
   {"id": "gp", "name": "Apex GP", "updated": "2026-12-07", "preview": true},
   {"id": "pingpong", "name": "Ping Pong", "updated": "2026-12-06", "preview": true},

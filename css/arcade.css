@@ -282,6 +282,9 @@ input.pin::placeholder { -webkit-text-security: none; }
 .hlc.bad { border: 2px solid var(--pink); background: #3a1a2a; }
 .hle { font-size: 46px; line-height: 1; }
 .hlimg { width: 92px; height: 92px; object-fit: cover; object-position: 50% 20%; border-radius: 10px; background: var(--line); }
+/* PHOTOS: wide in the questions file (places, not faces): the photo is as wide as the card. */
+.hlc.wide { padding-top: 10px; }
+.hlc.wide .hlimg { width: min(100%, 260px); height: auto; aspect-ratio: 3 / 2; object-position: 50% 50%; }
 .hlcred { font-size: 9px; line-height: 1.3; color: var(--muted); text-decoration: none; opacity: .8; overflow-wrap: anywhere; }
 .hlcred:hover { text-decoration: underline; }
 .hln { font: 600 15px/1.3 var(--body); min-height: 2.6em; display: grid; place-content: center; overflow-wrap: anywhere; }
@@ -304,6 +307,8 @@ input.pin::placeholder { -webkit-text-security: none; }
   .hlc { min-height: 0; padding: 6px; gap: 2px; }
   .hle { font-size: 26px; }
   .hlimg { width: 52px; height: 52px; }
+  .hlc.wide { padding-top: 6px; }
+  .hlc.wide .hlimg { width: auto; height: 70px; }
   .hln { min-height: 0; font-size: 13px; line-height: 1.2; }
   .hlu { font-size: 11px; }
   .hlask { font-size: 13px; }

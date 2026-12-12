@@ -5,12 +5,12 @@
 <head>
 {% include head-top.html %}
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Higher or Lower: Free Quiz Game, New Every Week | jurtu.com</title>
-<meta name="description" content="Is the next number higher or lower? Get as many right in a row as you can. New questions every week. Free on phone or computer, no download.">
+<title>Higher or Lower: Free City Population Quiz Game | jurtu.com</title>
+<meta name="description" content="Which city has more people? Guess higher or lower for 10,000 cities, each with a photo. Free on phone or computer, no download.">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <meta property="og:site_name" content="jurtu.com">
-<meta property="og:title" content="Higher or Lower: Free Quiz Game, New Every Week | jurtu.com">
-<meta property="og:description" content="Is the next number higher or lower? Get as many right in a row as you can. New questions every week. Free on phone or computer, no download.">
+<meta property="og:title" content="Higher or Lower: Free City Population Quiz Game | jurtu.com">
+<meta property="og:description" content="Which city has more people? Guess higher or lower for 10,000 cities, each with a photo. Free on phone or computer, no download.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://jurtu.com/games/higherlower.html">
 <meta property="og:image" content="https://jurtu.com/images/games/higherlower.jpg">
@@ -28,7 +28,7 @@
     "@type": "VideoGame",
     "name": "Higher or Lower",
     "url": "https://jurtu.com/games/higherlower.html",
-    "description": "Is the next number higher or lower? Two cards from the same topic: guess if the hidden number is higher or lower. Get as many right in a row as you can.",
+    "description": "Which city has more people? Two city cards with photos: guess if the hidden population is higher or lower. Get as many right in a row as you can.",
     "genre": [
       "Quiz",
       "Trivia"
@@ -44,7 +44,7 @@
       "@type": "QuantitativeValue",
       "value": 1
     },
-    "keywords": "Higher or Lower, higher or lower game, quiz, trivia, guess the number, which is bigger, free, browser game, no download, play online, play on phone, no sign-up",
+    "keywords": "Higher or Lower, higher or lower game, city population quiz, which city is bigger, geography quiz, trivia, free, browser game, no download, play online, play on phone, no sign-up",
     "offers": {
       "@type": "Offer",
       "price": "0",
@@ -124,10 +124,18 @@
       },
       {
         "@type": "Question",
-        "name": "Do the questions change?",
+        "name": "Which cities are in the game?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "Yes. New questions come every week. Within one run, a card is not shown twice until every card has been used."
+          "text": "The 10,000 biggest cities in the world that have a free photo, from Shanghai with almost 25 million people down to cities of about 60,000. Within one run, a city is not shown twice."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Where do the numbers come from?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "From GeoNames, a free list of the world's places. The number is for the city itself, not the suburbs and towns around it."
         }
       }
     ]
@@ -139,11 +147,11 @@
 <main>
 <a class="back" href="../">◀ ALL GAMES</a>
 <h1>Higher or Lower</h1>
-<p>Is the next number higher or lower? Two cards from the same topic, one number to guess. Get as many right in a row as you can. Free to play in your browser, with no download and no account.</p>
+<p>Which city has more people? Two cities, two photos, one number to guess. Get as many right in a row as you can. Free to play in your browser, with no download and no account.</p>
 <button class="play" type="button" data-game="higherlower">▶ PLAY HIGHER OR LOWER</button>
 <button class="shot" type="button" data-game="higherlower" aria-label="Play Higher or Lower"><img src="../images/games/higherlower.jpg" alt="Higher or Lower game screen on jurtu.com" width="1200" height="630" decoding="async"></button>
 <h2>About Higher or Lower</h2>
-<p>Higher or Lower is a quick quiz game. The left card shows something and its number, like the population of Iceland or the top speed of a cheetah. The right card shows something else from the same topic, with its number hidden. Guess if the hidden number is higher or lower. Get it right and the card slides over, and a new one comes in. Topics change every few guesses, and new questions come every week.</p>
+<p>Higher or Lower is a quick quiz game about the cities of the world. The left card shows a city, a photo of it and how many people live there. The right card shows another city, with its number hidden. Guess if more people or fewer people live there. Get it right and the card slides over, and a new city comes in. There are 10,000 cities in the game, so no two runs are the same.</p>
 <ul>
   <li>Free to play, with no download and no account.</li>
   <li>Works on phones, tablets and computers.</li>
@@ -151,14 +159,16 @@
 </ul>
 <h2>Tips</h2>
 <ul>
-  <li>Think about how big the left number is. Very big numbers are usually followed by smaller ones, and very small ones by bigger ones.</li>
-  <li>Both cards are always from the same topic, so compare like with like.</li>
+  <li>The capital is not always the biggest city. Canberra is much smaller than Sydney, Ankara is smaller than Istanbul, and Washington is far smaller than New York City.</li>
+  <li>Cities in China and India are often bigger than you think. More than 60 cities in China have more people than Paris.</li>
+  <li>The number is for the city itself, not the suburbs around it. That is why Paris has about 2 million people here, and not 11 million.</li>
+  <li>The next city is never more than 4 times bigger or 4 times smaller than the one before.</li>
   <li>There is no timer. Take your time.</li>
 </ul>
 <h2>How to play</h2>
 <ul>
-  <li>Read the two cards. The left one shows its number.</li>
-  <li>Tap HIGHER if you think the right card's number is bigger, or LOWER if it is smaller.</li>
+  <li>Look at the two cities. The left one shows how many people live there.</li>
+  <li>Tap HIGHER if you think more people live in the right city, or LOWER if you think fewer do.</li>
   <li>Each right guess is 1 point. One wrong guess and the run is over.</li>
   <li>If both numbers are the same, both answers are right.</li>
 </ul>
@@ -169,25 +179,30 @@
 <p>You get 1 point for every right guess in a row. One wrong guess ends the run.</p>
 <h3>What if both numbers are the same?</h3>
 <p>Then both HIGHER and LOWER are right.</p>
-<h3>Do the questions change?</h3>
-<p>Yes. New questions come every week. Within one run, a card is not shown twice until every card has been used.</p>
+<h3>Which cities are in the game?</h3>
+<p>The 10,000 biggest cities in the world that have a free photo, from Shanghai with almost 25 million people down to cities of about 60,000. Within one run, a city is not shown twice.</p>
+<h3>Where do the numbers come from?</h3>
+<p>From GeoNames, a free list of the world's places. The number is for the city itself, not the suburbs and towns around it.</p>
 <h2>Higher or Lower strategy guide</h2>
-<p>Higher or Lower is a mix of knowledge and good guessing. You don't need to know the exact numbers, only which one is bigger.</p>
+<p>Higher or Lower is a mix of knowledge and good guessing. You don't need to know the exact numbers, only which city is bigger.</p>
 <h3>Think about the middle</h3>
-<p>Every topic has a range, from the smallest to the biggest card. When the left card is near the top of that range, the next one is probably lower. Near the bottom, it is probably higher.</p>
-<h3>Look for clues in the names</h3>
-<p>The small line under a name often helps. A football player at a big club usually has a higher rating than one at a small club, and an animal's size often tells you something about its weight or speed.</p>
-<h3>Learn this week's topic</h3>
-<p>The questions change every week. Play a few runs early in the week and you will start to remember the numbers.</p>
-<h2>Past weeks</h2>
-<p>Every old quiz is saved, with all the answers. See the <a href="../quiz/">Higher or Lower archive</a>.</p>
+<p>Most cities in the game are small. About 7 in 10 have fewer than 200,000 people, and only about 560 have more than a million. So when the left city has a few million people, the next one is probably lower. When it has under 100,000, the next one is probably higher.</p>
+<h3>Famous does not mean big</h3>
+<p>Some cities everyone knows are smaller than you would guess. Geneva has about 200,000 people, Miami about 490,000 and Lisbon about 520,000. And some cities you may never have heard of are huge: Dongguan in China has more than 9 million.</p>
+<h3>Look for clues in the photo and the country</h3>
+<p>A skyline full of towers usually means a big city. The small line under the name shows the country. A city you don't know in a country with very many people, like China, India, Brazil or Nigeria, is often bigger than a well-known city in a small country.</p>
+<h3>Remember what you have seen</h3>
+<p>Famous cities come up more often than less known ones. Play a few runs and you will start to remember that London has about 9 million people and Amsterdam about 740,000. The <a href="../quiz/city-populations.html">city populations fact sheet</a> lists the biggest and the most famous cities with their numbers.</p>
+<h2>Old quizzes</h2>
+<p>Before the cities, the quiz was about FIFA 19 player ratings. Every old quiz is saved, with its answers. See the <a href="../quiz/">Higher or Lower archive</a>.</p>
 <h2>Good to know</h2>
 <ul>
-  <li>Some topics have a gap rule, so the next number is never too far from the one before. Those questions are close and hard.</li>
-  <li>Famous cards come up more often than less known ones in some topics.</li>
-  <li>Photos on the cards are free photos from Wikimedia Commons, and the photographer is named under each one.</li>
+  <li>Famous cities come up more often than less known ones.</li>
+  <li>Photos on the cards are free photos from Wikimedia Commons, and the photographer is named under each one. Tap the name to see the photo's page.</li>
+  <li>The populations are from <a href="https://www.geonames.org/" rel="noopener">GeoNames</a> (licence CC BY 4.0).</li>
+  <li>One small town is hidden in the game as a bonus card: Álftanes in Iceland, with about 2,500 people. It is far smaller than every other card.</li>
 </ul>
-<p class="muted">Guide checked against the game on 30 November 2026.</p>
+<p class="muted">Guide checked against the game on 12 December 2026.</p>
 <h2>More games</h2>
 <p>{% include game-links.html skip="higherlower" %}</p>
 <p class="muted"><a href="../about.html">About</a> · <a href="../whats-new.html">What's new</a> · <a href="../quiz/">Quiz archive</a> · <a href="../contact.html">Contact</a> · <a href="../terms.html">Terms</a> · <a href="../privacy.html">Privacy policy</a></p>
