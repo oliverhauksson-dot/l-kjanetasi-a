@@ -16,7 +16,7 @@
    liked: the games with at least one like, most liked first; likes: { game: number }, only for games with 100 or more.
    POST /api/likes { game, dev, on }      -> { ok: true, on }   (dev: the device's own random id; on: false takes the like back)
    The newest records, for the strip of moving text along the bottom of the front page (see "News" further down):
-   GET  /api/news                         -> { now, news: [{ game, name, score, rank, at }, ...] }
+   GET  /api/news                         -> { now, news: [{ game, name, score, rank, at }, ...], crowns: [{ game, name, score, at, from }] }
    A player's scores and badges on every device (see "Profiles" further down):
    POST /api/profile { name, pin[, data] } -> { ok: true, name, data, best, lower }   (needs the name's PIN)
    Jurtu TV, the screen on the front page that plays the best runs of the day back (see "Jurtu TV" further down).
@@ -267,7 +267,11 @@ async function setLike(db, body, who) {
    - of all those, the NEWS newest are sent, plus every board's number 1 (the record holder), however old.
    So only names that are on a top 10 anyway are ever sent. Games without a board (noBoard, or max 0) are left out.
    It is one question to the database that reads at most 10 rows per board, whatever the number of players.
-   now is the server's clock, so the website can say "5 min ago" without trusting the clock of the phone. */
+   now is the server's clock, so the website can say "5 min ago" without trusting the clock of the phone.
+   crowns tells whom a game's champion took the crown from ("Crowns" further down), so the strip can say "TEDDA just
+   took the Snake crown from OLIVER" instead of "set a new Snake record". It is only sent while it is still the news:
+   the champion is still number 1 with the very score that took the crown, and the old champion is still on the
+   top 10 (so no name is sent here that the board doesn't show anyway). */
 const NEWS = 16; // The newest top 10 scores that are sent (the record holders come on top of that).
 async function getNews(db) {
   const ids = Object.keys(GAMES).filter((g) => GAMES[g].max > 0 && !GAMES[g].noBoard && /^[a-z]+$/.test(g));
@@ -283,8 +287,17 @@ async function getNews(db) {
   }
   all.sort((a, b) => b.at - a.at);
   const news = all.filter((r, i) => i < NEWS || r.rank === 1);
+  const crowns = [];
+  for (const g of CROWNS) {
+    try {
+      const top = all.find((r) => r.game === g && r.rank === 1);
+      if (!top) continue;
+      const c = await db.prepare('SELECT at, name, score, was FROM crowns WHERE game = ? ORDER BY at DESC LIMIT 1').bind(g).first();
+      if (c && c.name === top.name && c.score === top.score && c.was !== c.name && all.some((r) => r.game === g && r.name === c.was)) crowns.push({ game: g, name: c.name, score: c.score, at: c.at, from: c.was });
+    } catch (e) { /* No crown has changed hands yet (the table isn't there), or it can't be read: the news goes out without. */ }
+  }
   // Browsers may keep this answer for 20 seconds, so reloading the front page over and over doesn't ask the database every time.
-  return new Response(JSON.stringify({ now: Date.now(), news }), {
+  return new Response(JSON.stringify({ now: Date.now(), news, crowns }), {
     headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=20' },
   });
 }
@@ -424,7 +437,8 @@ async function addTape(db, body, who) {
    crown changes hands (table crowns: who took it, with what score, from whom), so that
    - the old champion can be told "You lost your crown" the next time they open the site, on any phone or computer
      (the lost: { at } in the answers to /api/scores), and
-   - the record strip and Jurtu TV can tell about it later ("TEDDA just took the Snake crown from OLIVER!").
+   - the record strip can tell about it ("TEDDA just took the Snake crown from OLIVER": the crowns in the answer of
+     /api/news, see "News" above), and Jurtu TV later.
    A champion who beats their own record keeps the crown: nothing changes hands, so nothing is saved.
    Only the last CROWN_KEEP changes of a game are kept. The table is made here the first time it is needed.
    Nothing in here can stop a score from being saved: if the crown part fails, the board is answered without it. */
