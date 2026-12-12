@@ -52,6 +52,8 @@ const GAMES = {
   territory: { max: 1000000, noBoard: true }, // Territory.io: 1 a square of land captured and 100 a knock-out, x2 on Normal and x3 on Hard. Endless, so the cap is generous. noBoard: the site shows no leaderboard for it, so it is never in the news either.
   fliprider: { max: 40000 }, // Flip Rider: the total of the best points on its 20 levels, at most 2000 a level.
   lights: { min: 100, max: 1000, lowerWins: true }, // Start Lights: the average of 5 reaction times in milliseconds. Under 100 is a jump start in the game, 1000 its slowest time.
+  slice: { max: 30000 }, // Smoothie Slice, Classic: 1 a fruit, as many again for a combo, 10 for a golden apple, all doubled in a Blender Blast. A bot that never misses gets about 1,500 in 5 minutes.
+  slicerush: { max: 1500 }, // Smoothie Slice, 60-Second Rush: with every fruit sliced and all of them in combos, a round is about 750.
   gp: { max: 0 }, // Apex GP has no board of its own (max 0 refuses every score), only one per track below. This line lets its plays be counted.
   // Apex GP: the fastest lap on each track, in hundredths of a second (6812 = 1:08.12). Lower is better.
   // The min is well below the best lap the game allows, so only made-up times are refused.

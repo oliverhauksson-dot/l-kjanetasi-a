@@ -24,7 +24,7 @@
   /* ---------- Words and numbers ---------- */
   const NAMES = Object.fromEntries(window.ADMIN_GAMES || []);
   // Boards that are not a game of their own in the site's list.
-  Object.assign(NAMES, { gpharbour: 'Apex GP · Harbour City', gpvalley: 'Apex GP · Pine Valley', gpdunes: 'Apex GP · Dune Lights', ladder: 'Word Ladder', other: 'Not in a game' });
+  Object.assign(NAMES, { gpharbour: 'Apex GP · Harbour City', gpvalley: 'Apex GP · Pine Valley', gpdunes: 'Apex GP · Dune Lights', slicerush: 'Smoothie Slice · 60-Second Rush', ladder: 'Word Ladder', other: 'Not in a game' });
   const gname = (id) => NAMES[id] || id;
   const num = (n) => Number(n || 0).toLocaleString('en-US');
   const DAY = 864e5;

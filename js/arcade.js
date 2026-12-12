@@ -1368,7 +1368,7 @@
     if (location.hash === '#play') history.replaceState(null, '', location.pathname + location.search); // So a copied address doesn't start the game.
     if (now && cardOf(PAGE)) { setFull(true); openGame(PAGE); }
   } else if (params.has('daily')) openDaily();
-  else if (params.has('board')) openBoards(params.get('board'));
+  else if (params.has('board') && !params.has('beat')) openBoards(params.get('board')); // With beat= it is a friend's challenge on that board (Apex GP track, Smoothie Slice mode): the game opens.
   else if (startId && document.querySelector('[data-game="' + CSS.escape(startId) + '"]')) { setFull(true); openGame(startId); }
   else maybeAskSignIn();
 })();
