@@ -2216,13 +2216,6 @@
   }
   function arrowHead(x, y, a, s) { ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * s, y + Math.sin(a) * s); ctx.lineTo(x + Math.cos(a + 2.4) * s, y + Math.sin(a + 2.4) * s); ctx.lineTo(x + Math.cos(a - 2.4) * s, y + Math.sin(a - 2.4) * s); ctx.closePath(); ctx.fill(); }
   function tileRect(i) { const c = i % 5, r = Math.floor(i / 5), w = 140, h = 64, gx = 10; return { x: W / 2 - (5 * w + 4 * gx) / 2 + c * (w + gx), y: 52 + r * (h + 8), w, h }; }
-  function drawStar(x, y, r, on) {
-    ctx.beginPath();
-    for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
-    ctx.closePath();
-    if (on) { ctx.fillStyle = '#ffd56b'; ctx.fill(); ctx.strokeStyle = '#b8741a'; ctx.lineWidth = 1; ctx.stroke(); }
-    else { ctx.fillStyle = 'rgba(255,255,255,0.16)'; ctx.fill(); }
-  }
   function drawLock(x, y) {
     ctx.strokeStyle = '#8a80a8'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(x, y - 6, 9, Math.PI, 0); ctx.stroke();
     ctx.fillStyle = '#8a80a8'; roundRect(x - 13, y - 6, 26, 22, 4); ctx.fill();

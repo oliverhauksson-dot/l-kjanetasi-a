@@ -965,7 +965,7 @@
         ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
         ctx.fillStyle = C.ink; ctx.font = font(12); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillText(failed ? "3D DIDN'T LOAD" : 'SETTING UP THE TABLE...', W / 2, H / 2);
-        if (failed) { ctx.font = font(8); ctx.fillStyle = C.muted; ctx.fillText('Check your connection and try again', W / 2, H / 2 + 24); }
+        if (failed) { ctx.font = font(8); ctx.fillStyle = C.muted; ctx.fillText(T ? 'This device can\'t show 3D games' : 'Check your connection and try again', W / 2, H / 2 + 24); }
         ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
         return;
       }

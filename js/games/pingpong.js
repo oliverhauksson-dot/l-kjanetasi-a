@@ -100,7 +100,7 @@
 
   // One small step of a flying ball. hit(kind, side) is told about every bounce: 'table', 'net' (into it), 'clip' (over the top), 'floor'.
   function stepBall(b, dt, hit) {
-    const px = b.x, py = b.y, pz = b.z;
+    const py = b.y, pz = b.z;
     const sp = Math.hypot(b.vx, b.vy, b.vz);
     const ax = -KD * sp * b.vx + KM * (b.wy * b.vz - b.wz * b.vy);
     const ay = -GRAV - KD * sp * b.vy + KM * (b.wz * b.vx - b.wx * b.vz);
@@ -518,12 +518,11 @@
 
     // Your shot. See the top of the file.
     playerHit(kind) {
-      const b = this.ball, bat = this.bat, r = this.rally, L = this.L;
+      const b = this.ball, bat = this.bat, L = this.L;
       // The swing is done for you. Where the ball meets the bat aims it (-1 = the left edge, 1 = the right edge).
       const offN = clamp((b.x - bat.x) / (REACH * L.reach), -1, 1);
       const fwd = kind === 'serve' ? 6.5 : L.shot;
       const lat = kind === 'serve' ? clamp((this.aimX - b.x) * 3, -4, 4) : offN * 2;
-      const off = offN * 0.6;
       const pos = { x: b.x, y: b.y, z: b.z };
       let s;
       if (kind === 'serve') {
@@ -749,7 +748,7 @@
         ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
         ctx.fillStyle = C.ink; ctx.font = font(12); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillText(failed ? "3D DIDN'T LOAD" : 'SETTING UP THE TABLE...', W / 2, H / 2);
-        if (failed) { ctx.font = font(8); ctx.fillStyle = C.muted; ctx.fillText('Check your connection and try again', W / 2, H / 2 + 24); }
+        if (failed) { ctx.font = font(8); ctx.fillStyle = C.muted; ctx.fillText(T ? 'This device can\'t show 3D games' : 'Check your connection and try again', W / 2, H / 2 + 24); }
         ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
         return;
       }
@@ -770,7 +769,7 @@
       this.hud();
     },
     place3d() {
-      const b = this.ball, bat = this.bat, ai = this.ai;
+      const b = this.ball, bat = this.bat;
       G.ball.position.set(b.x, b.y, b.z);
       // The ball turns with its spin (much slower than real, so you can see it).
       const wl = Math.hypot(b.wx, b.wy, b.wz), gdt = clamp(this.t - (G.lt ?? this.t), 0, 0.05); G.lt = this.t;

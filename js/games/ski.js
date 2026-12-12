@@ -2589,7 +2589,7 @@
     /* ----- Drawing ----- */
     draw() {
       if (T && !S && !failed) initScene();
-      if (!S) { this.drawLoading(failed ? 'SORRY, YOUR BROWSER' : 'LOADING 3D...', failed ? 'CAN\'T SHOW 3D GAMES' : ''); return; }
+      if (!S) { this.drawLoading(!failed ? 'LOADING 3D...' : T ? 'SORRY, YOUR BROWSER' : '3D DIDN\'T LOAD', !failed ? '' : T ? 'CAN\'T SHOW 3D GAMES' : 'CHECK YOUR CONNECTION'); return; }
       if (!this.cam) this.moveBits(0);
       this.sync();
       ctx.save();

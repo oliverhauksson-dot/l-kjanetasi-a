@@ -1,6 +1,9 @@
 <!-- Shared by every page: icon, app manifest, fonts, cookie popup, visitor stats and Google ads. Pages in games/ pass root="../".
-     ?v= changes every time the site is published, so browsers load the new files right away. -->
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%2315111f'/%3E%3Crect x='3' y='4' width='10' height='3' fill='%23b8e65c'/%3E%3Crect x='2' y='7' width='12' height='3' fill='%23b8e65c'/%3E%3Crect x='2' y='10' width='2' height='3' fill='%23b8e65c'/%3E%3Crect x='12' y='10' width='2' height='3' fill='%23b8e65c'/%3E%3Crect x='5' y='8' width='2' height='1' fill='%2315111f'/%3E%3Crect x='9' y='8' width='2' height='1' fill='%2315111f'/%3E%3C/svg%3E">
+     ?v= changes every time the site is published, so browsers load the new files right away.
+     The icon is a real file (not drawn inside the page), so Google and Bing can fetch it and show it beside the site in search results.
+     A page with nothing to read (404.html) passes ads="off": Google's rules don't allow ads there. -->
+<link rel="icon" href="{{ include.root }}icons/icon-192.png" type="image/png" sizes="192x192">
+<link rel="icon" href="{{ include.root }}icons/favicon.svg" type="image/svg+xml">
 <link rel="manifest" href="{{ include.root }}manifest.webmanifest">
 <link rel="apple-touch-icon" href="{{ include.root }}icons/apple-touch-icon.png">
 <meta name="theme-color" content="#05060e">
@@ -10,4 +13,4 @@
 <script src="{{ include.root }}js/consent.js?v={{ site.time | date: '%s' }}"></script>
 <script src="{{ include.root }}js/stats.js?v={{ site.time | date: '%s' }}" defer></script>
 <script src="{{ include.root }}js/season.js?v={{ site.time | date: '%s' }}" defer></script>
-<script async data-ad-frequency-hint="120s" src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2098088933955391" crossorigin="anonymous"></script>
+{% unless include.ads == "off" %}<script async data-ad-frequency-hint="120s" src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2098088933955391" crossorigin="anonymous"></script>{% endunless %}

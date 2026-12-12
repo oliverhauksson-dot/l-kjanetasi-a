@@ -13,7 +13,7 @@
 <meta property="og:description" content="Play {{ site.data.games | size }} free games in your browser on phone or computer: Snake, Endless Ski, 3D Minigolf, 3D Pool, 3D racing and more. No download, no sign-up. Beat the top 10!">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://jurtu.com/">
-<meta property="og:image" content="https://jurtu.com/og-image.png">
+<meta property="og:image" content="https://jurtu.com/og-image.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
@@ -126,7 +126,7 @@
           "name": "Which games can I play?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Snake, Ski Runner, Breakout, Memory, Pong, Snap Grid, Invaders, Sleigh Ride, Maze Muncher, Rhythm Jumper, Police Chase, Endless Ski, Tower Defense, Fishing, Stack Tower, Minigolf, Word Guesser, Higher or Lower and Pool."
+            "text": "{% include game-names.html %}."
           }
         }
       ]
@@ -146,6 +146,7 @@
 <script src="js/random.js?v={{ site.time | date: '%s' }}" defer></script>
 <script src="js/previews.js?v={{ site.time | date: '%s' }}" defer></script>
 <script src="js/likes.js?v={{ site.time | date: '%s' }}" defer></script>
+<script src="js/ticker.js?v={{ site.time | date: '%s' }}" defer></script>
 <script src="js/line-spiral.js?v={{ site.time | date: '%s' }}" defer></script>
 <script src="js/neon-logo.js?v={{ site.time | date: '%s' }}" defer></script>
 <script src="js/glow.js?v={{ site.time | date: '%s' }}" defer></script>
@@ -223,7 +224,7 @@
       <h3>Can I add jurtu.com to my home screen?</h3>
       <p>Yes. Tap Add to home screen on the front page (on iPhone: the Share button, then Add to Home Screen). It then opens like an app, and the games you have played work offline too.</p>
       <h3>Which games can I play?</h3>
-      <p>Snake, Ski Runner, Breakout, Memory, Pong, Snap Grid, Invaders, Sleigh Ride, Maze Muncher, Rhythm Jumper, Police Chase, Endless Ski, Tower Defense, Fishing, Stack Tower, Minigolf, Word Guesser, Higher or Lower and Pool.</p>
+      <p>{% include game-names.html %}.</p>
     </section>
 
     <!-- The quiz with friends has its own page (utlendingaleikurinn/). It is not one of the cabinets above: no leaderboard. -->
@@ -247,6 +248,15 @@
       <a href="terms.html">Terms</a>
       <a href="privacy.html">Privacy policy</a>
     </footer>
+
+    <!-- The live record strip: moving text along the bottom of the window with the newest records (js/ticker.js fills
+         it in). It lies on top of the page, so nothing above moves. Take these lines out to switch it off. -->
+    <aside class="ticker" id="ticker" aria-label="Newest records" hidden>
+      <button class="tk-live" id="tklive" type="button" title="Open the leaderboard"><i></i><span>LIVE</span></button>
+      <div class="tk-view" aria-hidden="true"><div class="tk-track" id="tktrack"></div></div>
+      <button class="tk-close" id="tkclose" type="button" aria-label="Hide the record strip" title="Hide">✕</button>
+      <p class="sr" id="tkread"></p>
+    </aside>
   </div>
 
   <section class="boards" id="boards" hidden>
