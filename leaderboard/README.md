@@ -143,6 +143,25 @@ device and is sent again later.
 To look at the numbers: `SELECT * FROM liked ORDER BY n DESC;` in the D1 console.
 To wipe one game's likes: `DELETE FROM likes WHERE game = 'snake'; DELETE FROM liked WHERE game = 'snake';`
 
+## Jurtu TV
+
+The screen on the front page plays the best runs of the day back. A run is not saved as video but as a "tape": the
+player's keys and taps and how long every frame took, a few thousand letters. The website plays the tape back through
+the game's own code (`js/tv.js`), so what you see is the real run.
+
+- Only games marked `tv: true` in `GAMES` are on TV, and only players with a name and PIN. The main `README.md` says
+  what a game needs before it can be marked.
+- The Worker keeps one tape per name per game per day, for the 3 best names (`TV_KEEP`), and deletes days older than a
+  week (`TV_DAYS`). So the table never holds more than 3 x 7 runs per game. One tape can be at most 120,000 letters
+  (`TAPE_MAX`); a normal one is 1,000 to 10,000.
+- The Worker cannot check that a run is real. Every browser does that instead: it plays the tape with the picture off
+  and only shows it if it ends with the score it says. So a made-up score is never shown. The worst a cheater can do
+  is take one of a day's three places with a tape that nobody gets to see.
+- Before anyone has played today, the TV shows the newest day there is, and before that the demo runs in `tv/demo.json`.
+
+To see what is on: `SELECT game, day, name, score FROM tapes ORDER BY day DESC, game, score DESC;` in the D1 console.
+To take a run off: `DELETE FROM tapes WHERE game = 'snake' AND name = 'BADNAME';`
+
 ## The record strip (news)
 
 The band of moving text along the bottom of the front page ("OLIVER just set a new Snake record") asks the Worker at
@@ -166,6 +185,12 @@ What this version adds: every time the crown changes hands it is written down (t
 what score, from whom and when; only the last 20 changes are kept). With that, the old champion gets the
 "You lost your crown" box on every phone and computer where they use their name, not only on the one that saw them
 as champion. A champion who beats their own record keeps the crown, so nothing is written down then.
+
+The record strip tells about it too: the answer of `/api/news` carries `crowns`, whom the champion took the crown
+from, and the strip then says "TEDDA just took the Snake crown from OLIVER with 61" instead of "set a new Snake
+record". It is only sent while that is still the news: the champion is still number 1 with the score that took the
+crown (after a week the strip says "holds the Snake record" again), and the old champion is still on the top 10,
+so the strip never shows a name the board doesn't.
 
 The Worker makes the table by itself the first time it is needed. If anything goes wrong with it, the score is
 still saved and the top 10 still answered, just without the crown part.

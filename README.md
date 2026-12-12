@@ -45,7 +45,7 @@ Plain HTML, CSS and JavaScript. There is no build step: GitHub Pages serves thes
 - `js/line-spiral.js`, `js/neon-logo.js`, `js/glow.js`: the moving spiral behind the front page and the glowing "jurtu.com" title. The first two draw them (WebGL 2, ported from React Bits, licence note at the top of each file), `js/glow.js` starts them and holds the settings (colours, speed, phone limits). The spiral never takes clicks, stops while a game or the sign-in box is open, is a still picture with "reduce motion", and is left out with Data Saver or without WebGL 2. Without WebGL 2 the title is plain text.
 - `js/arcade.js`: the shared part (menu, game screen, controls, sound, saved scores).
 - `js/progress.js`: daily streaks, badges, the My profile page, and "Challenge a friend" links. All saved in the player's own browser. To add a badge, add a line to `BADGES` in that file.
-- `js/ticker.js`: the live record strip, the band of moving text along the bottom of the front page ("OLIVER just set a new Snake record: 60"). It shows the newest scores that stand in a top 10 and who holds each record, read from the leaderboard server, and asks again every minute and a half. A tap on a line opens that game's leaderboard, the ✕ hides the strip for the visit. Games without a leaderboard never show in it. It lies on top of the page, so nothing on the page moves. To switch it off, take the `<aside id="ticker">` lines out of `index.html`.
+- `js/ticker.js`: the live record strip, the band of moving text along the bottom of the front page ("OLIVER just set a new Snake record: 60"). It shows the newest scores that stand in a top 10 and who holds each record, read from the leaderboard server, and asks again every minute and a half. When Snake's crown changes hands (see `js/crown.js`) the line says "TEDDA just took the Snake crown from OLIVER". A tap on a line opens that game's leaderboard, the ✕ hides the strip for the visit. Games without a leaderboard never show in it. It lies on top of the page, so nothing on the page moves. To switch it off, take the `<aside id="ticker">` lines out of `index.html`.
 - `js/crown.js`: the world champion's crown. The number 1 of Snake's all-time top 10 gets the line "NAME er heimsmeistari í Snake" in the game by itself, a player who takes the top spot is told "You took the Snake crown from NAME!", and the old champion gets a "You lost your crown" box the next time they open the front page. Only Snake has a crown: to give another game one, add its id to `GAMES` in that file and to `CROWNS` in `leaderboard/worker.js`, and draw the line in the game (see `drawChamp` in `js/games/snake.js`).
 - `higher-or-lower-questions.txt`: the cards for Higher or Lower (see above).
 - `js/games/*.js`: one file per game. A game file is only downloaded when someone opens that game.
@@ -53,6 +53,7 @@ Plain HTML, CSS and JavaScript. There is no build step: GitHub Pages serves thes
 - `js/countdowns.js`: the countdown badges under the title on the front page (none right now; there is an example in the file). Each one goes away by itself a few days after its date. If a date moves, change it at the top of that file.
 - `js/season.js`, `css/xmas.css`: the Christmas decorations (northern lights, snow, fairy lights, Santa's sleigh, tree, a live countdown to Christmas Eve, snowy hills). They turn on by themselves from 14 November to 6 January. Add `?xmas` to the address to see them on any other day.
 - `fonts/`: the fonts, served from this site. Archivo Wide (titles, buttons, labels; sized in `fonts/fonts.css` to take the same room as the pixel letters did), Archivo (only the glowing title), IBM Plex Mono (small text) and Press Start 2P (the pixel letters inside the games).
+- `js/tv.js`, `tv/demo.json`: Jurtu TV, the screen on the front page that plays the best runs of the day back (see "Jurtu TV" below).
 - `sw.js`, `manifest.webmanifest`, `icons/`: what makes "Add to home screen" and offline play work.
 - `favicon.ico`, `icons/favicon.svg`, `icons/icon-192.png`: the small icon in the browser tab and beside the site in Google and Bing results. They are real files (set in `_includes/head-end.html`), because search engines can only use an icon they can fetch.
 - `og-image.jpg`: the picture shown when someone shares a link to the site (1200 x 630). It has no number of games on it, so it does not go out of date.
@@ -75,3 +76,31 @@ Plain HTML, CSS and JavaScript. There is no build step: GitHub Pages serves thes
 6. If you want its card to show a moving preview (it plays when the mouse is over the card, or a finger is held on it): put a short clip of the game at `previews/<id>.mp4` and add `"preview": true` to its line in `_data/games.json`. The clip is 480 x 268, about 6 seconds, without sound, H.264, and under about 150 KB. A game without one simply has no preview.
 
 Everything else (the count, the links, the sitemap, offline play) follows by itself.
+
+### Jurtu TV
+
+The TV on the front page plays back the best runs of the day. A run is not saved as video. `js/arcade.js` writes down
+three things while a game is played: the number the game's dice started from, how long every frame took, and every key,
+tap and drag with the frame it came before. That is a "tape", a few thousand letters. `js/tv.js` loads the game's file a
+second time, gives that copy its own small canvas, and feeds it the tape: same dice, same frame times, same input, so
+the same game happens again. The run that just ended is checked this way before it is sent to the leaderboard server,
+and every viewer's browser checks a tape again (with the picture off) before showing it. A tape that does not end with
+the score it claims is never shown, so a made-up score cannot get on TV.
+
+Only players with a leaderboard name get on TV. The server keeps the three best runs per game per day for a week
+(`leaderboard/README.md`). Until someone has played, the TV shows the demo runs in `tv/demo.json` (played by a bot).
+
+**Putting another game on TV.** A game can be on TV when playing the same tape twice always gives the same game:
+
+1. Everything that changes the game happens in `reset`, `update`, the input functions (`key`, `press`, `point`, `swipe`,
+   `tap`) or in `tween` callbacks. `draw` only draws: it must not change the game or call `Math.random()`.
+2. The game does not read the clock (`Date.now()`, `performance.now()`), the screen size or saved scores to decide what
+   happens. For "how long ago was the last frame" there is `Arcade.lag()`, for "is this a touch screen" `Arcade.touch`.
+3. Its sums are plain plus, minus, times and divide. `Math.sin`, `Math.cos`, `Math.hypot` and friends can differ by a
+   hair between browsers, and a hair is enough to make a long run end differently on another phone.
+4. Add `tape: 1` to the game's object (and `tvH` if only the top part of its canvas should be on TV, like Snake's board
+   without the arrow buttons), add its id to `CHANNELS` in `js/tv.js`, and `tv: true` to its line in
+   `leaderboard/worker.js`. Record a demo run for `tv/demo.json` if the channel should never be empty.
+
+When a TV game's rules or speeds change, raise its `tape` number (1 to 2). Old tapes of that game are then skipped
+instead of being played wrong, and the demo run for it has to be recorded again.

@@ -683,6 +683,110 @@ html.xmas .card::after { right: 50px; top: 18px; } /* The Christmas snowflake mo
 .card .pvcap i { flex: none; font: 9px/1 var(--display); font-style: normal; color: var(--on); background: var(--ink); border-radius: 6px; padding: 7px 9px; }
 html.xmas .card::before { z-index: 4; } /* The Christmas snow stays on top of the clip. */
 
+/* ---------- Jurtu TV (js/tv.js) ----------
+   A new box of its own between the Daily Challenge and the games: a small screen that plays the best runs of the day,
+   with the game, the player and the score beside it. Nothing that was already on the page is resized; what comes
+   after it sits lower by the height of this box. Every rule here starts with .tv. */
+.tv {
+  display: grid; grid-template-columns: minmax(0, min(380px, 46%)) minmax(0, 1fr); grid-template-rows: auto 1fr; grid-template-areas: "set tag" "set info"; column-gap: 24px;
+  padding: 22px; background: var(--glass); border: 1px solid color-mix(in srgb, var(--ink) 55%, transparent); border-radius: 14px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 0 0 4px color-mix(in srgb, var(--ink) 6%, transparent), 0 22px 44px -28px rgba(47, 107, 255, .8);
+}
+.searching .tv { display: none; } /* While you search, the results move up to right under the box. */
+.tvtag { grid-area: tag; font: 10px/1.4 var(--display); color: var(--muted); margin: 0 0 8px; letter-spacing: 1px; }
+.tvset { grid-area: set; display: grid; gap: 12px; align-content: start; min-width: 0; }
+/* The screen: always the same shape. A game of another shape sits in the middle, with its own colours glowing around it. */
+.tvscreen {
+  position: relative; display: grid; place-items: center; aspect-ratio: 4 / 3; overflow: hidden; border-radius: 10px; background: #02030a;
+  box-shadow: 0 0 0 1px var(--edge), 0 0 0 5px #0b1026, 0 0 0 6px rgba(160, 190, 255, .16), 0 0 36px -8px rgba(47, 107, 255, .7);
+}
+.tvamb { position: absolute; left: -15%; top: -15%; width: 130%; height: 130%; opacity: .55; filter: blur(22px) saturate(1.4); } /* 16 by 12 pixels stretched over the screen */
+.tvcv { position: relative; display: block; max-width: 100%; max-height: 100%; }
+/* Thin dark lines and darker corners, like the glass of an old TV. */
+.tvscreen::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(0deg, rgba(2, 3, 10, .2) 0 1px, transparent 1px 3px), radial-gradient(130% 100% at 50% 50%, transparent 58%, rgba(2, 3, 10, .72));
+}
+.tvsnow { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; opacity: 0; transition: opacity .16s; }
+.tv.tuning .tvsnow { opacity: 1; }
+.tv.still .tvsnow { opacity: 0; } /* "Reduce motion": no snow, the screen waits dark for a press on a channel. */
+/* Under the screen, like the strip of lights on a TV set: what is on (REPLAY, or FAST while a long run is shown
+   quickly), a thin line that fills as the run goes, and the channel. They sit here so they never cover the game. */
+.tvstrip { display: flex; align-items: center; gap: 10px; }
+.tvbadge, .tvchan { margin: 0; display: flex; align-items: center; gap: 7px; font: 9px/1 var(--display); letter-spacing: .5px; color: var(--ink); white-space: nowrap; }
+.tvbadge { min-width: 76px; } /* room for "FAST ×12", so the line beside it keeps its length */
+.tvchan { min-width: 34px; justify-content: flex-end; color: var(--ice); }
+.tvbadge i { width: 7px; height: 7px; border-radius: 50%; background: #ff4d5e; box-shadow: 0 0 8px rgba(255, 77, 94, .9); animation: tvdot 1.6s ease-in-out infinite; }
+.tvbadge.fast i { background: var(--gold); box-shadow: 0 0 8px rgba(243, 207, 124, .9); animation: none; }
+.tv.tuning .tvbadge { visibility: hidden; }
+@keyframes tvdot { 50% { opacity: .35; } }
+.tvend {
+  position: absolute; inset: 0; z-index: 1; margin: 0; display: grid; place-content: center; justify-items: center; gap: 10px;
+  background: rgba(5, 6, 14, .66); animation: tvin .3s ease-out;
+}
+.tvend span { font: 11px/1 var(--display); letter-spacing: 2px; color: var(--ice); }
+.tvend b { font: 34px/1 var(--display); color: #fff; font-variant-numeric: tabular-nums; text-shadow: 0 0 24px rgba(127, 178, 255, .8); }
+@keyframes tvin { from { opacity: 0; } }
+.tvbar { flex: 1; height: 3px; border-radius: 2px; background: rgba(160, 190, 255, .16); overflow: hidden; }
+.tvbar i { display: block; height: 100%; background: var(--ink); transform: scaleX(0); transform-origin: 0 50%; }
+.tvinfo { grid-area: info; display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
+.tv h2 { font: 20px/1.25 var(--display); color: var(--ink); margin: 0 0 10px; }
+.tvwho { margin: 0; display: grid; gap: 3px; font-size: 14px; }
+.tvwho b { font: 13px/1.5 var(--display); letter-spacing: 1px; color: var(--gold); overflow-wrap: anywhere; }
+.tv.demo .tvwho b { color: var(--ice); }
+.tvwho span { color: var(--muted); font-size: 13px; line-height: 1.5; }
+.tvwho b, .tvwho span { min-height: 1.5em; } /* The lines keep their room when they are empty (between channels), so nothing under the box moves. */
+.tvscore { margin: 14px 0 0; display: flex; align-items: baseline; gap: 10px; }
+.tvscore span { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+.tvscore b { font: 30px/1 var(--display); color: var(--ink); font-variant-numeric: tabular-nums; }
+.tvbtns { display: contents; }
+.tvchs { margin-top: auto; padding-top: 16px; display: grid; grid-template-columns: repeat(2, max-content); gap: 8px; } /* two by two, like the keys of a remote */
+.tvchs button {
+  display: inline-flex; align-items: center; gap: 7px; font: 9px/1 var(--display); color: var(--ink); cursor: pointer;
+  background: rgba(11, 16, 38, .75); border: 1px solid var(--edge); border-radius: 8px; padding: 7px 10px 7px 7px;
+  transition: border-color .2s, background .2s;
+}
+.tvchs button i { display: grid; place-items: center; width: 17px; height: 17px; border-radius: 4px; font: 600 11px/1 var(--body); font-style: normal; color: var(--ice); background: rgba(127, 178, 255, .18); }
+.tvchs button:hover { border-color: var(--cyan); }
+.tvchs button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--on); }
+.tvchs button[aria-pressed="true"] i { color: var(--on); background: rgba(5, 6, 14, .14); }
+.tvplay {
+  margin-top: 14px; font: 12px/1 var(--display); color: var(--on); background: var(--ink); border: 0; border-radius: 8px; white-space: nowrap;
+  padding: 15px 20px; cursor: pointer; box-shadow: 0 8px 20px -8px rgba(242, 245, 255, .8); transition: transform .15s, filter .15s;
+}
+.tvplay:hover { filter: brightness(1.08); transform: translateY(-1px); }
+.tvplay:active { transform: translateY(1px); }
+.tvplay:disabled { cursor: default; filter: saturate(.4) brightness(.8); transform: none; box-shadow: none; }
+.tvplay:focus-visible, .tvchs button:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
+@media (max-width: 800px) {
+  .tvset { align-self: center; } /* the screen is the shorter of the two here */
+  .tvwho span { min-height: 3em; } /* room for two lines, for the same reason */
+}
+/* A phone: the name of the box, the screen, then the words in two columns and the channels as number keys beside Play. */
+@media (max-width: 600px) {
+  .tv { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; grid-template-areas: "tag" "set" "info"; padding: 16px 18px 18px; }
+  .tvtag { margin: 0 0 12px; }
+  .tvset { width: 100%; max-width: 380px; margin: 0 auto 14px; align-self: start; }
+  .tvscreen { aspect-ratio: 6 / 5; }
+  .tvinfo { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "game score" "who score" "btns btns"; column-gap: 14px; align-items: start; }
+  .tv h2 { grid-area: game; font-size: 17px; margin: 0 0 6px; }
+  .tvwho { grid-area: who; }
+  .tvscore { grid-area: score; margin: 0; flex-direction: column; align-items: flex-end; gap: 6px; }
+  .tvbtns { grid-area: btns; display: flex; align-items: stretch; gap: 10px; margin-top: 14px; }
+  .tvchs { margin: 0; padding: 0; display: flex; }
+  .tvchs button { width: 42px; height: 44px; padding: 0; justify-content: center; }
+  .tvchs button i { width: 22px; height: 22px; font-size: 13px; }
+  .tvchs button span, .tvplay span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* still read out by a screen reader */
+  .tvplay { flex: 1; min-width: 0; margin: 0; padding: 0 10px; position: relative; overflow: hidden; }
+}
+@media (max-width: 370px) { /* the narrowest phones: slimmer number keys, so PLAY still fits beside them */
+  .tvbtns { gap: 8px; }
+  .tvchs { gap: 6px; }
+  .tvchs button { width: 36px; }
+  .tvplay { padding: 0 6px; }
+}
+@media (prefers-reduced-motion: reduce) { .tvbadge i, .tvend { animation: none; } .tvplay { transition: none; } .tvplay:hover { transform: none; } }
+
 /* The crown (js/crown.js): the number 1 of Snake's top 10 is its world champion.
    .crown-won: the gold line in the Game Over box for the player who just took the crown.
    .crown-pop: the "You lost your crown" box on the front page. It is a .signin-pop too, so it has that box's look;
@@ -753,7 +857,7 @@ html.ticking body { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)
 .tk-item em { font-style: normal; color: var(--cyan); }
 .tk-item strong { font-weight: 700; color: var(--gold); font-variant-numeric: tabular-nums; }
 .tk-item small { font: 600 11px/1 var(--body); letter-spacing: 0; text-transform: none; color: var(--muted); }
-.tk-item.me b { color: var(--gold); text-shadow: 0 0 14px rgba(243, 207, 124, .6); } /* Your own name. */
+.tk-item.me b:not(.tk-from), .tk-item b.you { color: var(--gold); text-shadow: 0 0 14px rgba(243, 207, 124, .6); } /* Your own name. */
 .tk-crown { font-style: normal; font-size: 14px; line-height: 1; margin-right: -2px; }
 .tk-new { font-style: normal; font-size: 8px; letter-spacing: .1em; padding: 4px 6px 3px 7px; border-radius: 4px; color: #fff; background: #ff3b4e; animation: tk-new 1.6s ease-in-out infinite; }
 @keyframes tk-new { 50% { box-shadow: 0 0 12px rgba(255, 59, 78, .9); } }

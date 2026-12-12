@@ -6,7 +6,7 @@
    Everything else here only changes how it looks: the city below, the sky that turns to space, the best-height
    line, sparks and rings on perfects, and the camera pulling back to show the whole tower at the end. */
 (() => {
-  const { ctx, C, clamp, font, sfx, store, setScore, over, tween, pop, shake, banner, calm, cached } = Arcade;
+  const { ctx, C, clamp, font, sfx, store, setScore, over, tween, pop, shake, banner, calm, cached, lag } = Arcade;
 
   const W = 360, H = 560, BH = 24; // BH: block height.
   const D = 18, DX = 13; // How far the top face reaches up (D) and to the right (DX): the block's depth.
@@ -44,13 +44,14 @@
 
   const stack = {
     W, H, color: 'var(--cyan)', title: 'Stack Tower', label: 'Height',
+    tape: 1, // Runs can be recorded for Jurtu TV (see js/arcade.js). Raise the number when the rules or speeds change.
     intro: 'Tap to drop each block on the tower. Whatever hangs over the edge gets cut off. Line them up perfectly to keep them wide.',
     hint: '<kbd>Space</kbd>, click or tap to drop the block. <kbd>P</kbd> to pause',
     reset() {
       this.blocks = [{ x: BASE_X, w: START_W, i: 0, sy: 1, flash: 0, oy: 0 }];
       this.bits = []; this.sparks = []; this.rings = [];
       this.score = 0; this.combo = 0; this.bestCombo = 0; this.perfects = 0;
-      this.cam = 0; this.dead = 0; this.end = 0; this.t = 0; this.at = performance.now();
+      this.cam = 0; this.dead = 0; this.end = 0; this.t = 0;
       this.comboS = { s: 1 };
       this.best = store.get('stack') || 0; this.passed = false;
       this.next(-1);
@@ -73,7 +74,8 @@
       const c = this.cur, top = this.blocks[this.blocks.length - 1];
       // The block moved on since the last frame was drawn. Drop it where it is at the moment of the tap,
       // not where it was a frame ago: on a fast tower that was up to 15 pixels off, so a perfect was partly luck.
-      this.slide(c, clamp((performance.now() - this.at) / 1000, 0, 1 / 30));
+      // lag() is the time since that frame. The shell measures it, so a recorded run (Jurtu TV) drops the same way.
+      this.slide(c, clamp(lag(), 0, 1 / 30));
       const y = this.rowY(c.i);
       const left = Math.max(c.x, top.x), right = Math.min(c.x + c.w, top.x + top.w);
       if (right - left < MIN_W) {
@@ -129,7 +131,7 @@
     },
     rowY(i) { return BASE_Y - i * BH; },
     update(dt) {
-      this.t += dt; this.at = performance.now();
+      this.t += dt;
       if (this.cur) this.slide(this.cur, dt);
       for (const b of this.bits) { b.vy += 900 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.r += b.vr * dt; }
       this.bits = this.bits.filter((b) => b.y + this.cam < H + 400); // On screen a piece is at y + cam (see draw).

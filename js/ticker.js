@@ -2,6 +2,7 @@
    "OLIVER just set a new Snake record: 60".
    - What it shows is real: the newest scores that stand in a top 10, and who holds each record. It comes from the
      leaderboard server (leaderboard/worker.js, GET /api/news), which reads it straight from the boards.
+   - When the Snake crown changes hands (js/crown.js) the line says so: "TEDDA just took the Snake crown from OLIVER".
    - Only names that are on a top 10 anyway. Games without a leaderboard (Territory.io, the Daily Word Ladder) never
      show: a line is only made for a board that has a tab on the Leaderboard page.
    - Tap a line to open that game's leaderboard. LIVE opens the Leaderboard page, the ✕ hides the strip for this visit.
@@ -73,25 +74,29 @@
   // 👑 OLIVER holds the Snake record: 60                      (number 1, older)
   // RAGGA is now #2 in Snake with 51 · yesterday               (a top 10 place, set in the last week)
   // RAGGA is #2 in Snake with 51                               (a top 10 place, older)
+  // 👑 TEDDA just took the Snake crown from OLIVER with 61 · 5 min ago   (number 1 of a game with a crown, when the
+  //    record was taken from another champion in the last week: it stands in place of the "set a new record" line)
   // Every word of it is true whenever it is read: the place is the place the score has now.
   function line(it) {
     const st = stage(it), first = it.rank === 1, me = (A.player.get() || {}).name === it.name;
+    const from = st < 2 ? it.from : ''; // The crown changed hands with this score. After a week it is simply the record.
     const el = document.createElement('button');
     el.type = 'button'; el.tabIndex = -1; el.dataset.board = it.game;
-    el.className = 'tk-item' + (first ? ' first' : '') + (st === 0 ? ' hot' : '') + (me ? ' me' : '');
+    el.className = 'tk-item' + (first ? ' first' : '') + (st === 0 ? ' hot' : '') + (me ? ' me' : '') + (from ? ' took' : '');
     const put = (to, tag, text, cls) => { const n = document.createElement(tag); n.textContent = text; if (cls) n.className = cls; to.appendChild(n); return n; };
     if (st === 0) put(el, 'i', 'NEW', 'tk-new');
     if (first) put(el, 'i', '👑', 'tk-crown');
     const text = put(el, 'span', '');
     put(text, 'b', it.name);
-    text.append(first ? (st === 0 ? ' just set a new ' : st === 1 ? ' set a new ' : ' holds the ') : (st < 2 ? ' is now #' : ' is #') + it.rank + ' in ');
+    text.append(from ? (st === 0 ? ' just took the ' : ' took the ') : first ? (st === 0 ? ' just set a new ' : st === 1 ? ' set a new ' : ' holds the ') : (st < 2 ? ' is now #' : ' is #') + it.rank + ' in ');
     put(text, 'em', boards.get(it.game));
-    text.append(first ? ' record: ' : ' with ');
+    if (from) { text.append(' crown from '); put(text, 'b', from, 'tk-from' + ((A.player.get() || {}).name === from ? ' you' : '')); }
+    text.append(from ? ' with ' : first ? ' record: ' : ' with ');
     put(text, 'strong', scoreText(it.game, it.score));
     if (st < 2) put(el, 'small', ago(age(it))).dataset.at = it.at;
     return el;
   }
-  const signature = () => items.map((it) => [it.game, it.name, it.score, it.rank, stage(it)].join(':')).join('|');
+  const signature = () => items.map((it) => [it.game, it.name, it.score, it.rank, stage(it), it.from || ''].join(':')).join('|');
 
   /* ---------- The moving strip ---------- */
   // The lines are laid out once, then copied until one run of them is at least as wide as the window, and that run is
@@ -139,9 +144,16 @@
   }
 
   // New lines from the server. Anything that isn't a board of this site, or doesn't look right, is dropped.
-  function take(list, isLive) {
+  // crowns (only a server that knows the crown sends them): whom a game's champion took the crown from. One is only
+  // used on the number 1 line it belongs to, the same name with the same score, so the strip never says a record twice.
+  function take(list, isLive, crowns) {
     const clean = list.filter((it) => it && boards.has(it.game) && typeof it.name === 'string' && it.name && Number.isFinite(it.score) && it.rank >= 1 && it.rank <= 10)
       .map((it) => ({ game: it.game, name: it.name.slice(0, 12), score: it.score, rank: Math.floor(it.rank), at: Number(it.at) > 0 ? Number(it.at) : 0 }));
+    (Array.isArray(crowns) ? crowns : []).forEach((c) => {
+      if (!c || typeof c.name !== 'string' || typeof c.from !== 'string' || !c.from) return;
+      const it = clean.find((x) => x.rank === 1 && x.game === c.game && x.name === c.name.slice(0, 12) && x.score === c.score);
+      if (it && it.at && c.from.slice(0, 12) !== it.name) it.from = c.from.slice(0, 12);
+    });
     clean.sort((a, b) => b.at - a.at);
     const newest = clean.length ? clean[0].at : 0;
     const fresh = live && isLive && seen > 0 && newest > seen; // A score that came in since the last time we asked.
@@ -161,7 +173,7 @@
       const d = await r.json();
       if (!d || !Array.isArray(d.news)) return;
       if (Number(d.now) > 0) skew = d.now - Date.now();
-      take(d.news, true);
+      take(d.news, true, d.crowns);
     } catch (e) { /* Offline: the strip keeps what it has, or stays away. */ } finally { asking = false; }
   }
 
