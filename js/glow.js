@@ -28,7 +28,7 @@
     try {
       logo = window.NeonLogo(box, {
         text: 'jurtu.com',
-        fontFamily: '"Archivo", ui-sans-serif, system-ui, sans-serif',
+        fontFamily: '"Archivo Logo", ui-sans-serif, system-ui, sans-serif', // Archivo, only the letters of jurtu.com (fonts/fonts.css)
         fontWeight: 600,
         scale: 0.7, // the word takes 70% of the box; the rest is room for its glow
         baseColor: '#A598FF', // the colour it rests in where it isn't hot

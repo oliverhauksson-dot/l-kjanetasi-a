@@ -1312,7 +1312,16 @@
 
   /* ---------- Add to home screen ---------- */
   // sw.js keeps a copy of the site, so it opens like an app from the home screen and works offline after the first visit.
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register(ROOT + 'sw.js').catch(() => {});
+  // It is started once the page has finished loading, so saving that copy never slows down the page itself.
+  if ('serviceWorker' in navigator) {
+    const sw = navigator.serviceWorker, start = () => sw.register(ROOT + 'sw.js').catch(() => {});
+    if (document.readyState === 'complete') start(); else window.addEventListener('load', start, { once: true });
+    // On a very first visit sw.js takes over a few seconds in. It is then told which files the page had downloaded before
+    // that (a game someone opened right away, say), so it saves those too and that game also works offline.
+    if (!sw.controller) sw.addEventListener('controllerchange', () => {
+      try { sw.controller.postMessage({ loaded: performance.getEntriesByType('resource').map((r) => r.name) }); } catch (e) {}
+    }, { once: true });
+  }
 
   /* ---------- A newer version of the site ---------- */
   // Someone who keeps the site open in a tab, or as a home screen app, would keep the old version until they close it.
