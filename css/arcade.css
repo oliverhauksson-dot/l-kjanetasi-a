@@ -187,6 +187,11 @@ html.lock, html.lock body { overflow: hidden; }
 .stage canvas { display: block; width: 100%; height: auto; touch-action: none; }
 .hint { margin: 0; color: var(--muted); font-size: 13px; text-align: center; }
 .hint kbd { font: 12px var(--body); color: var(--ink); border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; }
+/* The menu at the top of the front page (_includes/nav.html). The same links are in the footer. */
+.topnav { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px 18px; }
+.topnav a { font: 10px/1 var(--display); letter-spacing: .5px; color: var(--muted); text-decoration: none; padding: 9px 0; text-shadow: 0 1px 6px #05060e, 0 0 14px #05060e; }
+.topnav a:hover { color: #fff; }
+.hint a { color: var(--cyan); text-underline-offset: 3px; }
 
 .ov {
   position: absolute; inset: 0; display: grid; place-content: center; justify-items: center;
@@ -516,7 +521,17 @@ input.pin::placeholder { -webkit-text-security: none; }
 .signin-pop .sgo { margin-top: 4px; background: var(--s-accent); color: #05060e; border: 0; }
 .signin-pop .sgo:hover { background: var(--s-accent-hi); box-shadow: 0 0 0 4px rgba(127, 178, 255, .22); }
 .signin-pop .sgo:disabled { opacity: .7; cursor: default; }
-.signin-pop .shelp { color: var(--s-muted); font-size: 13px; }
+/* How to make an account, above the name box: for visitors who have never signed in anywhere on the site. */
+.signin-pop .snew {
+  display: grid; gap: 4px; text-align: left; padding: 10px 12px; border-radius: 12px; font-size: 13px; line-height: 1.45; color: var(--s-muted);
+  background: rgba(47, 107, 255, .12); box-shadow: inset 0 0 0 1px rgba(127, 178, 255, .26);
+}
+.signin-pop .snew b { color: var(--s-ink); font-weight: 600; }
+/* On a short screen the waving hand makes room for it, so the box is no taller than it was. */
+@media (max-height: 700px) {
+  .signin-pop .sbox:not(.done) .sicon { display: none; }
+  .signin-pop .slead { margin-bottom: 0; }
+}
 .signin-pop .sor { display: flex; align-items: center; gap: 12px; color: #7f89a8; font-size: 13px; }
 .signin-pop .sor::before, .signin-pop .sor::after { content: ""; flex: 1; height: 1px; background: var(--s-line); }
 .signin-pop .sguest { background: rgba(160, 190, 255, .07); color: var(--s-ink); border: 1px solid rgba(160, 190, 255, .3); }
@@ -525,10 +540,31 @@ input.pin::placeholder { -webkit-text-security: none; }
 .signin-pop .done { padding-block: 34px 30px; }
 @keyframes sfade { from { opacity: 0; } }
 @keyframes spop { from { opacity: 0; transform: translateY(12px) scale(.97); } }
+/* A phone on its side (games are often played that way): a short, wide box with the two fields and the two buttons side
+   by side, so "Just play as a guest" shows without scrolling inside the box. */
+@media (max-height: 520px) and (orientation: landscape) {
+  .signin-pop { padding: 10px; }
+  .signin-pop .sbox { max-width: 620px; max-height: calc(100dvh - 20px); grid-template-columns: 1fr 1fr; gap: 8px 12px; padding: 16px 18px 14px; }
+  .signin-pop .sbox > * { grid-column: 1 / -1; }
+  .signin-pop .sbox > .sfield, .signin-pop .sbox > .sgo, .signin-pop .sbox > .sguest { grid-column: auto; }
+  .signin-pop .sicon, .signin-pop .sor { display: none; }
+  .signin-pop .snew { padding: 7px 10px; font-size: 12px; text-align: center; }
+  .signin-pop .snew p + p { display: none; }
+  .signin-pop h2 { font-size: 18px; }
+  .signin-pop .slead { font-size: 13px; margin-bottom: 0; }
+  .signin-pop input { padding: 10px 12px; }
+  .signin-pop button { padding: 13px 12px; }
+  .signin-pop .sgo { margin-top: 0; }
+  .signin-pop .done { padding-block: 26px 24px; }
+  .signin-pop .done .sicon { display: grid; }
+}
 @media (max-width: 420px) {
   .signin-pop .sbox { padding: 24px 18px 18px; gap: 10px; }
   .signin-pop h2 { font-size: 20px; }
 }
+/* Small screens: a little tighter, so the box with the "New here?" lines is no taller than it was without them. */
+@media (max-height: 700px) and (orientation: portrait) { .signin-pop .sbox { gap: 8px; padding-block: 18px 14px; } }
+@media (max-height: 340px) and (orientation: landscape) { .signin-pop .sbox { gap: 6px 12px; padding-block: 12px 10px; } }
 @media (prefers-reduced-motion: reduce) { .signin-pop, .signin-pop .sbox { animation: none; } }
 
 /* The cookie box (js/consent.js draws it): its main button and heading in the spiral's white too. */

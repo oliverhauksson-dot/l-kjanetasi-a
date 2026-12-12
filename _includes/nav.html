@@ -1,0 +1,10 @@
+<!-- The menu at the top of every page. Pages pass root (the way back to the front page, like "../") and, except the
+     front page, back: the words on the button that goes back to the games. A page whose back button goes somewhere else
+     than the front page also passes to (the quiz pages: to="quiz/"). A new info page gets this line too. -->
+<nav class="topnav" aria-label="Site menu">
+  {% if include.back %}<a class="back" href="{{ include.root }}{{ include.to }}">{{ include.back }}</a>{% endif %}
+  <a href="{{ include.root }}games/">Game guides</a>
+  <a href="{{ include.root }}whats-new.html">What's new</a>
+  <a href="{{ include.root }}about.html">About</a>
+  <a href="{{ include.root }}contact.html">Contact</a>
+</nav>
