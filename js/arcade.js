@@ -562,11 +562,12 @@
       '<div class="sicon" aria-hidden="true">👋</div>' +
       '<h2 id="signin-title">Don’t forget to sign in</h2>' +
       '<p class="slead">Save your scores, streak and badges on every device, and get your name on the leaderboard.</p>' +
+      '<div class="snew"><p><b>New here?</b> Pick any name and make up a 4-digit PIN. That creates your account, no email needed.</p>' +
+      '<p><b>Played before?</b> Type the same name and PIN.</p></div>' +
       '<label class="sfield"><span>Name</span><input name="name" maxlength="12" autocomplete="nickname" autocapitalize="characters" spellcheck="false" placeholder="e.g. OLIVER"></label>' +
       '<label class="sfield"><span>4-digit PIN</span><input class="pin" name="pin" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="••••"></label>' +
       '<p class="smsg" aria-live="polite"></p>' +
-      '<button class="sgo" type="submit">Sign in</button>' +
-      '<p class="shelp">New here? Pick any name and make up a PIN. Already have a name? Type it with your PIN.</p>' +
+      '<button class="sgo" type="submit">Sign in or create account</button>' +
       '<div class="sor"><span>or</span></div>' +
       '<button class="sguest" type="button">Just play as a guest</button>' +
       '<p class="snote">As a guest, your scores are saved on this device only.</p>' +
@@ -590,7 +591,7 @@
       if (!/^[0-9]{4}$/.test(p)) { msg.textContent = 'The PIN is 4 digits, like 2580.'; pin.focus(); return; }
       go.disabled = true; go.textContent = 'Signing in…'; msg.textContent = '';
       const { data, error } = await signIn(n, p);
-      if (error) { msg.textContent = error; go.disabled = false; go.textContent = 'Sign in'; return; }
+      if (error) { msg.textContent = error; go.disabled = false; go.textContent = 'Sign in or create account'; return; }
       form.classList.add('done');
       form.innerHTML = '<div class="sicon" aria-hidden="true">🎉</div><h2></h2><p class="slead"></p>';
       form.querySelector('h2').textContent = (data.created ? 'Welcome, ' : 'Welcome back, ') + data.name + '!';
