@@ -532,6 +532,7 @@
   /* ---------- The game ---------- */
   const game = {
     W, H, color: 'var(--lime)', title: 'Pool', label: 'Points', quietScore: true,
+    ownQuality: 1, lowest: false, // The shell leaves the picture quality to this game (see quality()); lowest: it can't go lighter.
     hint: 'Drag on the table to aim, then pull the power bar down and let go. The cue ball button adds spin. Or <kbd>←</kbd><kbd>→</kbd> aim (<kbd>Shift</kbd> for fine), hold <kbd>Space</kbd> for power, <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> spin, <kbd>V</kbd> view. Camera: drag up or down to tilt, <kbd>+</kbd><kbd>−</kbd> or the mouse wheel to zoom, <kbd>Q</kbd><kbd>E</kbd> to tilt. <kbd>P</kbd> to pause',
     // Closing the game gives the 3D picture's memory back (see Arcade.free3d). draw() builds it again next time.
     stop() { if (G) { lastQ = G.q; if (Arcade.free3d) Arcade.free3d(G.r); G = null; } },
@@ -971,12 +972,12 @@
       }
       const now = performance.now(), fdt = Math.min(0.1, (now - (G.last || now)) / 1000); G.last = now;
       // A phone that can't keep up gets a lighter picture (see quality()). Judged on 3 seconds of play, not a number of frames.
-      if (fdt > 0 && G.rendered) { G.watch += fdt; G.lag = G.lag * 0.95 + fdt * 0.05; if (G.watch > 3 && G.lag > 1 / 36 && G.q > 0) { quality(G.q - 1); G.watch = 0; G.lag = 1 / 60; } }
+      if (fdt > 0 && G.rendered) { G.watch += fdt; G.lag = G.lag * 0.95 + fdt * 0.05; if (G.watch > 3 && G.lag > 1 / 36 && G.q > -1) { quality(G.q - 1); if (Arcade.gfx) Arcade.gfx.keep('pool', G.q); G.watch = 0; G.lag = 1 / 60; } }
       this.camera(fdt);
       const changed = this.place3d(fdt);
       const cam = G.cam, cp = this.cam;
       const moved = !G.lastCam || cp.p.some((v, i) => Math.abs(v - G.lastCam.p[i]) > 1e-5) || cp.l.some((v, i) => Math.abs(v - G.lastCam.l[i]) > 1e-5) || Math.abs(cp.fov - G.lastCam.fov) > 1e-3;
-      const cw = Math.min(ctx.canvas.width, G.q === 2 ? 820 : G.q === 1 ? 600 : 440), ch = Math.round(cw * H / W);
+      const cw = Math.min(ctx.canvas.width, G.q === 2 ? 820 : G.q === 1 ? 600 : G.q === 0 ? 440 : 300), ch = Math.round(cw * H / W);
       if (G.cw !== cw) { G.cw = cw; G.r.setSize(cw, ch, false); G.dirty = true; }
       const twinkle = XMAS && now - (G.lastXmas || 0) > 120;
       G.rendered = false;
@@ -1291,7 +1292,7 @@
   }
 
   /* ---------- The 3D room ---------- */
-  let G = null, lastQ = 2; // lastQ: the picture quality this phone ended up at, kept for the next time the game is opened.
+  let G = null, lastQ = null; // lastQ: the picture quality this phone ended up at, kept for the next time the game is opened.
   const CUE_LEN = 1.45;
   function canvasTex(w, h, paint, rx = 1, ry = rx) {
     const c = document.createElement('canvas'); c.width = w; c.height = h; paint(c.getContext('2d'), w, h);
@@ -1311,7 +1312,8 @@
   const cross = (p, q, axis, v) => { const d = [q[0] - p[0], q[1] - p[1]], t = (v - p[axis]) / d[axis]; return [p[0] + d[0] * t, p[1] + d[1] * t]; };
 
   function setup() {
-    try { G = { r: new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true }) }; } catch (e) { failed = true; G = null; return; }
+    if (lastQ === null) lastQ = Arcade.gfx ? Arcade.gfx.start('pool', 2, -1) : 2; // Starts where this computer ended last time (Arcade.gfx); -1 is the extra-low step for the slowest computers.
+    try { G = { r: new T.WebGLRenderer({ antialias: lastQ >= 0, powerPreference: 'high-performance', preserveDrawingBuffer: true }) }; } catch (e) { failed = true; G = null; return; }
     const r = G.r;
     r.setPixelRatio(1); r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.0;
     G.q = 2; G.lag = 1 / 60; G.watch = 0; G.dirty = true;
@@ -1584,7 +1586,7 @@
   }
   // Slow phones get fewer extras: 1 turns off the glossy coat on the balls and the room's details, 0 draws fewer pixels too.
   function quality(q) {
-    G.q = q;
+    G.q = q; game.lowest = q <= -1;
     G.balls.forEach((v, n) => { v.m.material = G.ballMats[n][q >= 2 ? 0 : 1]; });
     G.deco.visible = q >= 1;
     G.dirty = true;

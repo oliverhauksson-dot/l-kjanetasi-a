@@ -901,7 +901,7 @@
       this.L = null;
       setScore(totalOf(this.save));
     },
-    stop() { engine.stop(); },
+    stop() { engine.stop(); patterns.clear(); }, // The shell gives the cached drawings back; the patterns made from them go too.
     unlocked() {
       let n = 1;
       for (let i = 0; i < LEVELS.length; i++) if (this.save.lv[i]) n = i + 2;

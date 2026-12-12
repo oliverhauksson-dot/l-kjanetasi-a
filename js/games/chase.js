@@ -133,7 +133,7 @@
 
   /* ---------- The 3D scene ----------
      Built once, the first time the game is drawn after three.js has loaded, and reused for every game. */
-  let G = null, lastQ = 2; // lastQ: the picture quality this phone ended up at, kept for the next time the game is opened.
+  let G = null, lastQ = null; // lastQ: the picture quality this phone ended up at, kept for the next time the game is opened.
   function canvas(w, h, paint) {
     const c = document.createElement('canvas'); c.width = w; c.height = h;
     paint(c.getContext('2d'));
@@ -226,9 +226,10 @@
     tex.wrapS = tex.wrapT = T.RepeatWrapping;
     return (G.facades[key] = tex);
   }
-  // Slow phones step down: 1 draws a smaller picture (it is stretched to fit) with lighter shadows, 0 also turns the shadows off.
+  // Slow phones step down: 1 draws a smaller picture (it is stretched to fit) with lighter shadows, 0 also turns the shadows off,
+  // -1 draws a much smaller picture with no smooth edges (the slowest computers start there, see Arcade.gfx).
   function quality(q) {
-    G.q = q; G.watch = 0; G.lag = 1 / 60;
+    G.q = q; G.watch = 0; G.lag = 1 / 60; chase.lowest = q <= -1;
     const sh = G.sun.shadow;
     if (q < 2 && sh.mapSize.x > 1024) { sh.mapSize.set(1024, 1024); if (sh.map) { sh.map.dispose(); sh.map = null; } }
     G.sun.castShadow = q >= 1;
@@ -236,8 +237,9 @@
   function build() {
     const W = chase.W, H = chase.H;
     G = { facades: {}, mats: {} };
+    if (lastQ === null) lastQ = Arcade.gfx ? Arcade.gfx.start('chase', 2, -1) : 2;
     try {
-      G.r = new T.WebGLRenderer({ antialias: true });
+      G.r = new T.WebGLRenderer({ antialias: lastQ >= 0 });
     } catch (e) { failed = true; G = null; return; }
     G.r.shadowMap.enabled = true; G.r.shadowMap.type = T.PCFSoftShadowMap;
     G.r.setPixelRatio(1);
@@ -360,6 +362,7 @@
 
   const chase = {
     W: 400, H: 560, color: 'var(--pink)', title: 'Police Chase', label: 'Score',
+    ownQuality: 1, lowest: false, // The shell leaves the picture quality to this game (see quality()); lowest: it can't go lighter.
     quietScore: true, // The score ticks up every moment you survive, so coins get their own sound instead of a beep.
     intro: "Don't let the police catch you! Drive round the city, grab coins and speed boosts, and make the police crash into each other. They catch you 3 times and it's over.",
     hint: '<kbd>←</kbd><kbd>↑</kbd><kbd>→</kbd><kbd>↓</kbd> or <kbd>WASD</kbd> to drive, drag anywhere on a phone, <kbd>P</kbd> to pause',
@@ -719,10 +722,10 @@
 
       // A phone that can't keep up (under about 38 frames a second for 3 seconds) gets a lighter picture.
       const now = performance.now(), fdt = Math.min(0.1, (now - (G.last || now)) / 1000); G.last = now;
-      if (fdt > 0) { G.watch += fdt; G.lag = G.lag * 0.97 + fdt * 0.03; if (G.watch > 3 && G.lag > 1 / 38 && G.q > 0) quality(G.q - 1); }
+      if (fdt > 0) { G.watch += fdt; G.lag = G.lag * 0.97 + fdt * 0.03; if (G.watch > 3 && G.lag > 1 / 38 && G.q > -1) { quality(G.q - 1); if (Arcade.gfx) Arcade.gfx.keep('chase', G.q); } }
 
       // Render, then copy the picture onto the arcade's canvas and draw the flat bits on top.
-      const cw = Math.min(ctx.canvas.width, G.q === 2 ? 900 : 640), ch = Math.round(cw * H / W);
+      const cw = Math.min(ctx.canvas.width, G.q === 2 ? 900 : G.q >= 0 ? 640 : 320), ch = Math.round(cw * H / W);
       if (G.cw !== cw) { G.cw = cw; G.r.setSize(cw, ch, false); }
       G.r.render(G.scene, G.cam);
       ctx.drawImage(G.r.domElement, 0, 0, W, H);
