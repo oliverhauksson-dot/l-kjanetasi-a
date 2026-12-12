@@ -271,7 +271,7 @@ async function setLike(db, body, who) {
    - every board's top 10, each with its place (rank) and when the score was set;
    - of all those, the NEWS newest are sent, plus every board's number 1 (the record holder), however old.
    So only names that are on a top 10 anyway are ever sent. Games without a board (noBoard, or max 0) are left out.
-   It is one question to the database that reads at most 10 rows per board, whatever the number of players.
+   It is one trip to the database that reads at most 10 rows per board, whatever the number of players.
    now is the server's clock, so the website can say "5 min ago" without trusting the clock of the phone.
    crowns tells whom a game's champion took the crown from ("Crowns" further down), so the strip can say "TEDDA just
    took the Snake crown from OLIVER" instead of "set a new Snake record". It is only sent while it is still the news:
@@ -280,16 +280,17 @@ async function setLike(db, body, who) {
 const NEWS = 16; // The newest top 10 scores that are sent (the record holders come on top of that).
 async function getNews(db) {
   const ids = Object.keys(GAMES).filter((g) => GAMES[g].max > 0 && !GAMES[g].noBoard && /^[a-z]+$/.test(g));
-  // One SELECT per board, glued together with UNION ALL. The ids come from GAMES above (letters only), never from a visitor.
-  const sql = ids.map((g) => `SELECT * FROM (SELECT game, name, score, at FROM best WHERE game = '${g}' ORDER BY score ${GAMES[g].lowerWins ? 'ASC' : 'DESC'}, at ASC LIMIT ${TOP})`).join(' UNION ALL ');
-  const { results } = await db.prepare(sql).all();
+  // One small SELECT per board, all sent to the database in one go (a batch counts as one question).
+  // They must NOT be glued together with UNION ALL: Cloudflare's database allows at most 5 SELECTs in one statement
+  // and answers "too many terms in compound SELECT" for more, which took the whole address down (error 1101).
+  const lists = await db.batch(ids.map((g) => db.prepare(`SELECT name, score, at FROM best WHERE game = ? ORDER BY score ${GAMES[g].lowerWins ? 'ASC' : 'DESC'}, at ASC LIMIT ${TOP}`).bind(g)));
   const all = [];
-  for (const g of ids) {
+  ids.forEach((g, n) => {
     const low = GAMES[g].lowerWins;
-    results.filter((r) => r.game === g)
+    ((lists[n] && lists[n].results) || [])
       .sort((a, b) => (low ? a.score - b.score : b.score - a.score) || a.at - b.at)
       .forEach((r, i) => all.push({ game: g, name: r.name, score: r.score, rank: i + 1, at: r.at }));
-  }
+  });
   all.sort((a, b) => b.at - a.at);
   const news = all.filter((r, i) => i < NEWS || r.rank === 1);
   const crowns = [];
@@ -561,7 +562,15 @@ export default {
     // Two addresses have their own part at the end of this file: POST /api/oops (a game crashed, see "Crashes") and
     // POST /api/admin (the owner's admin page, see "Admin"). Everything else is in handle() below.
     const path = new URL(request.url).pathname;
-    const res = await (path === '/api/admin' ? admin(request, env) : path === '/api/oops' ? oops(request, env) : handle(request, env));
+    let res;
+    try {
+      res = await (path === '/api/admin' ? admin(request, env) : path === '/api/oops' ? oops(request, env) : handle(request, env));
+    } catch (e) {
+      // Something went wrong that nothing further down expected. Without this the visitor gets Cloudflare's own
+      // "Error 1101" page, which the website can't read. The error is in the Worker's log in Cloudflare.
+      console.error(path, e && (e.stack || e.message || e));
+      res = json({ error: 'Server error' }, 500);
+    }
     for (const [k, v] of Object.entries(cors)) res.headers.set(k, v);
     return res;
   },
