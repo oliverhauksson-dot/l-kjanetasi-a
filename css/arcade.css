@@ -530,6 +530,22 @@ input.pin::placeholder { -webkit-text-security: none; }
 .signin-pop .done { padding-block: 34px 30px; }
 @keyframes sfade { from { opacity: 0; } }
 @keyframes spop { from { opacity: 0; transform: translateY(12px) scale(.97); } }
+/* A phone on its side (games are often played that way): a short, wide box with the two fields and the two buttons side
+   by side, so "Just play as a guest" shows without scrolling inside the box. */
+@media (max-height: 520px) and (orientation: landscape) {
+  .signin-pop { padding: 10px; }
+  .signin-pop .sbox { max-width: 620px; max-height: calc(100dvh - 20px); grid-template-columns: 1fr 1fr; gap: 8px 12px; padding: 16px 18px 14px; }
+  .signin-pop .sbox > * { grid-column: 1 / -1; }
+  .signin-pop .sbox > .sfield, .signin-pop .sbox > .sgo, .signin-pop .sbox > .sguest { grid-column: auto; }
+  .signin-pop .sicon, .signin-pop .shelp, .signin-pop .sor { display: none; }
+  .signin-pop h2 { font-size: 18px; }
+  .signin-pop .slead { font-size: 13px; margin-bottom: 0; }
+  .signin-pop input { padding: 10px 12px; }
+  .signin-pop button { padding: 13px 12px; }
+  .signin-pop .sgo { margin-top: 0; }
+  .signin-pop .done { padding-block: 26px 24px; }
+  .signin-pop .done .sicon { display: grid; }
+}
 @media (max-width: 420px) {
   .signin-pop .sbox { padding: 24px 18px 18px; gap: 10px; }
   .signin-pop h2 { font-size: 20px; }

@@ -551,9 +551,10 @@
   // Opening the front page without a leaderboard name asks once per visit: sign in with a name and PIN, or play as a guest.
   // It waits for the cookie box, and stays away from links straight into a game, a challenge, the Daily or a board.
   const ASKED = 'arcade:signin-asked';
-  function askSignIn() {
-    if (player.get() || $('#signin-pop')) return;
-    try { if (sessionStorage.getItem(ASKED)) return; sessionStorage.setItem(ASKED, '1'); } catch (e) {}
+  // then: what to do once the box is gone (the next game, when "Play again" brought the box up). Answers true if the box opened.
+  function askSignIn(then) {
+    if (player.get() || $('#signin-pop')) return false;
+    try { if (sessionStorage.getItem(ASKED)) return false; sessionStorage.setItem(ASKED, '1'); } catch (e) {}
     const pop = document.createElement('div'); pop.id = 'signin-pop'; pop.className = 'signin-pop';
     pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-modal', 'true'); pop.setAttribute('aria-labelledby', 'signin-title');
     pop.innerHTML =
@@ -573,7 +574,11 @@
     const form = pop.querySelector('form'), name = form.elements.name, pin = form.elements.pin;
     const msg = pop.querySelector('.smsg'), go = pop.querySelector('.sgo');
     name.value = player.lastName();
-    const close = () => { pop.classList.add('out'); document.removeEventListener('keydown', esc); setTimeout(() => pop.remove(), 180); };
+    let closed = false;
+    const close = () => {
+      if (closed) return; closed = true;
+      pop.classList.add('out'); document.removeEventListener('keydown', esc); setTimeout(() => { pop.remove(); if (then) then(); }, 180);
+    };
     const esc = (e) => { if (e.key === 'Escape') close(); };
     document.addEventListener('keydown', esc);
     pop.querySelector('.sguest').addEventListener('click', close);
@@ -593,19 +598,33 @@
       setTimeout(close, 1800);
     });
     document.body.appendChild(pop);
-    (name.value ? pin : name).focus({ preventScroll: true });
+    // Over a game on a phone the keyboard stays down until a box is tapped, so "Just play as a guest" is not hidden behind it.
+    if (!then || !matchMedia('(pointer: coarse)').matches) (name.value ? pin : name).focus({ preventScroll: true });
+    return true;
   }
+  // The sign-in box waits until the visitor has played one game on the front page. A first visit then gets one box (the
+  // cookie question), not two in a row, and the visitor has seen the site before being asked for a name.
+  // It comes up at the first "Play again" (the next game starts when the box is gone), or back on the front page if the
+  // visitor closes the game instead. Once per visit either way.
+  let signInWaits = false;
   function maybeAskSignIn() {
     if (PAGE || !$('#home') || player.get()) return;
     const q = new URLSearchParams(location.search);
     if (['play', 'daily', 'board', 'beat', 'profile'].some((k) => q.has(k))) return;
-    // A first visit gets the cookie question first (js/consent.js); ask after it's answered.
-    const later = (ms) => setTimeout(() => { if (!home.hidden) askSignIn(); }, ms);
-    let answered = false; try { answered = !!localStorage.getItem('pa-cookies'); } catch (e) {}
-    if (answered) { later(700); return; }
-    document.addEventListener('pa-cookies', () => later(400), { once: true });
-    // Visitors in Europe may get Google's own cookie message instead, which doesn't tell us when it's done.
-    setTimeout(() => { if (!home.hidden && !$('#cookie-pop') && !$('.fc-consent-root')) askSignIn(); }, 5000);
+    signInWaits = true;
+  }
+  // Not on top of a cookie question that is still open (ours, or Google's own for visitors in Europe): then the next game asks.
+  const cookieBoxOpen = () => !!($('#cookie-pop') || $('.fc-consent-root'));
+  function askSignInAfterGame() {
+    if (!signInWaits) return;
+    setTimeout(() => { if (!home.hidden && !cookieBoxOpen()) askSignIn(); }, 700);
+  }
+  // "Play again" on the Game Over box.
+  function playAgain() {
+    const which = game;
+    // Only start the next game if the player is still on this game's Game Over box when the sign-in box goes away.
+    if (signInWaits && !cookieBoxOpen() && askSignIn(() => { if (phase === 'over' && game === which && !screen.hidden) againWithAd(); })) return;
+    againWithAd();
   }
 
   /* ---------- Your scores on every device ---------- */
@@ -934,7 +953,7 @@
     const line = msg || (game.label + ': ' + fmt(bid, score) + '.');
     if (title) sfx.win(); else sfx.lose();
     // The Daily Word Ladder is one try a day: its game over goes back to the front page instead of playing again.
-    showOverlay(title || 'Game over', line, daily ? 'Done for today' : 'Play again', daily ? closeGame : againWithAd,
+    showOverlay(title || 'Game over', line, daily ? 'Done for today' : 'Play again', daily ? closeGame : playAgain,
       none ? null : { id, board: bid, title: game.title, label: game.label, score, day: daily });
     if (better && prev !== null) newBest();
     else if (!title) shake(7, 380);
@@ -1039,6 +1058,7 @@
     showScreen(false);
     refreshMenu();
     const card = document.querySelector('[data-game="' + id + '"]'); if (card) card.focus();
+    askSignInAfterGame();
   }
 
   $$('[data-game]').forEach((b) => {
@@ -1200,7 +1220,7 @@
   /* ---------- Input ---------- */
   const GAME_KEYS = ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
   document.addEventListener('keydown', (e) => {
-    if (screen.hidden) return;
+    if (screen.hidden || $('#signin-pop')) return; // With the sign-in box open, keys belong to the box (Esc closes it, not the game).
     const onButton = document.activeElement && document.activeElement.tagName === 'BUTTON';
     if (document.activeElement && document.activeElement.tagName === 'INPUT') return; // Typing a leaderboard name.
     if (e.code === 'Escape') { closeGame(); return; }
