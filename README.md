@@ -74,6 +74,7 @@ Plain HTML, CSS and JavaScript. There is no build step: GitHub Pages serves thes
 4. Add one line for it to `GAMES` at the top of `leaderboard/worker.js`.
 5. Write a few words about it in `about.html`, `games/index.html`, `llms.txt` and `whats-new.html`.
 6. If you want its card to show a moving preview (it plays when the mouse is over the card, or a finger is held on it): put a short clip of the game at `previews/<id>.mp4` and add `"preview": true` to its line in `_data/games.json`. The clip is 480 x 268, about 6 seconds, without sound, H.264, and under about 150 KB. A game without one simply has no preview.
+7. If it is a 3D game (it uses three.js): add `"three": true` to its line in `_data/games.json`. Its code is then saved for offline play together with three.js, once someone has played a 3D game, and not for every visitor.
 
 Everything else (the count, the links, the sitemap, offline play) follows by itself.
 
