@@ -146,6 +146,7 @@
 <script src="js/random.js?v={{ site.time | date: '%s' }}" defer></script>
 <script src="js/previews.js?v={{ site.time | date: '%s' }}" defer></script>
 <script src="js/likes.js?v={{ site.time | date: '%s' }}" defer></script>
+<script src="js/ticker.js?v={{ site.time | date: '%s' }}" defer></script>
 <script src="js/line-spiral.js?v={{ site.time | date: '%s' }}" defer></script>
 <script src="js/neon-logo.js?v={{ site.time | date: '%s' }}" defer></script>
 <script src="js/glow.js?v={{ site.time | date: '%s' }}" defer></script>
@@ -247,6 +248,15 @@
       <a href="terms.html">Terms</a>
       <a href="privacy.html">Privacy policy</a>
     </footer>
+
+    <!-- The live record strip: moving text along the bottom of the window with the newest records (js/ticker.js fills
+         it in). It lies on top of the page, so nothing above moves. Take these lines out to switch it off. -->
+    <aside class="ticker" id="ticker" aria-label="Newest records" hidden>
+      <button class="tk-live" id="tklive" type="button" title="Open the leaderboard"><i></i><span>LIVE</span></button>
+      <div class="tk-view" aria-hidden="true"><div class="tk-track" id="tktrack"></div></div>
+      <button class="tk-close" id="tkclose" type="button" aria-label="Hide the record strip" title="Hide">✕</button>
+      <p class="sr" id="tkread"></p>
+    </aside>
   </div>
 
   <section class="boards" id="boards" hidden>
