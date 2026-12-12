@@ -1,6 +1,6 @@
 # jurtu.com
 
-Twenty-four retro games in one web page: Snake, Ski Runner, Breakout, Memory, Pong, Snap Grid, Invaders, Sleigh Ride, Maze Muncher, Rhythm Jumper, Police Chase, Endless Ski, Tower Defense, Fishing, Stack Tower, Minigolf, Word Guesser, Higher or Lower, Pool, Apex GP, Ping Pong, Territory.io, Flip Rider and Start Lights.
+Twenty-five retro games in one web page: Snake, Ski Runner, Breakout, Memory, Pong, Snap Grid, Invaders, Sleigh Ride, Maze Muncher, Rhythm Jumper, Police Chase, Endless Ski, Tower Defense, Fishing, Stack Tower, Minigolf, Word Guesser, Higher or Lower, Pool, Apex GP, Ping Pong, Territory.io, Flip Rider, Start Lights and Smoothie Slice.
 
 Play it at https://jurtu.com. Best scores are saved in your browser, and every game has a public all-time top 10 leaderboard (it never resets) that also shows your own place.
 
@@ -74,6 +74,7 @@ Plain HTML, CSS and JavaScript. There is no build step: GitHub Pages serves thes
 4. Add one line for it to `GAMES` at the top of `leaderboard/worker.js`.
 5. Write a few words about it in `about.html`, `games/index.html`, `llms.txt` and `whats-new.html`.
 6. If you want its card to show a moving preview (it plays when the mouse is over the card, or a finger is held on it): put a short clip of the game at `previews/<id>.mp4` and add `"preview": true` to its line in `_data/games.json`. The clip is 480 x 268, about 6 seconds, without sound, H.264, and under about 150 KB. A game without one simply has no preview.
+7. If it is a 3D game (it uses three.js): add `"three": true` to its line in `_data/games.json`. Its code is then saved for offline play together with three.js, once someone has played a 3D game, and not for every visitor.
 
 Everything else (the count, the links, the sitemap, offline play) follows by itself.
 
@@ -89,6 +90,10 @@ the score it claims is never shown, so a made-up score cannot get on TV.
 
 Only players with a leaderboard name get on TV. The server keeps the three best runs per game per day for a week
 (`leaderboard/README.md`). Until someone has played, the TV shows the demo runs in `tv/demo.json` (played by a bot).
+
+A game with a crown (Snake, `js/crown.js`) has one more run on its channel: the run that won the crown, with a crown
+by the name and "The run that took the crown from OLIVER". The server keeps it for as long as the one who won it is
+number 1, and it takes turns with the best run of the day ("The crown's run" in `js/tv.js` and `leaderboard/worker.js`).
 
 **Putting another game on TV.** A game can be on TV when playing the same tape twice always gives the same game:
 

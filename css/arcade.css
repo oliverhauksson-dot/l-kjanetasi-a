@@ -739,6 +739,8 @@ html.xmas .card::before { z-index: 4; } /* The Christmas snow stays on top of th
 .tvwho { margin: 0; display: grid; gap: 3px; font-size: 14px; }
 .tvwho b { font: 13px/1.5 var(--display); letter-spacing: 1px; color: var(--gold); overflow-wrap: anywhere; }
 .tv.demo .tvwho b { color: var(--ice); }
+.tv.crown .tvwho span { color: var(--gold); } /* "The run that took the crown from ...". */
+.tv.crown .tvend span { color: var(--gold); }
 .tvwho span { color: var(--muted); font-size: 13px; line-height: 1.5; }
 .tvwho b, .tvwho span { min-height: 1.5em; } /* The lines keep their room when they are empty (between channels), so nothing under the box moves. */
 .tvscore { margin: 14px 0 0; display: flex; align-items: baseline; gap: 10px; }
