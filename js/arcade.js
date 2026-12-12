@@ -931,7 +931,7 @@
     screen.style.setProperty('--c', game.color);
     $('#gtitle').textContent = game.title + (daily ? ' · Daily' : ''); $('#slabel').textContent = game.label;
     $('#blabel').textContent = game.bestLabel || (game.lowerWins ? 'Fewest' : 'Best');
-    bestEl.textContent = fmtBest(game.boardId || gid); $('#hint').innerHTML = game.hint;
+    bestEl.textContent = fmtBest(game.boardId || gid); $('#hint').innerHTML = game.hint + (!PAGE && !daily && cardOf(gid) ? ' <a href="' + ROOT + 'games/' + gid + '.html">Tips and full guide</a>' : ''); // On the front page: the way to the game's own page.
     $('#mem').hidden = !game.dom; cv.hidden = !!game.dom;
     if (!game.dom) {
       dpr = Math.min(window.devicePixelRatio || 1, 2);

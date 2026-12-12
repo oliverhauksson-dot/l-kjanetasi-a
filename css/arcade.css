@@ -187,6 +187,11 @@ html.lock, html.lock body { overflow: hidden; }
 .stage canvas { display: block; width: 100%; height: auto; touch-action: none; }
 .hint { margin: 0; color: var(--muted); font-size: 13px; text-align: center; }
 .hint kbd { font: 12px var(--body); color: var(--ink); border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; }
+/* The menu at the top of the front page (_includes/nav.html). The same links are in the footer. */
+.topnav { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px 18px; }
+.topnav a { font: 10px/1 var(--display); letter-spacing: .5px; color: var(--muted); text-decoration: none; padding: 9px 0; text-shadow: 0 1px 6px #05060e, 0 0 14px #05060e; }
+.topnav a:hover { color: #fff; }
+.hint a { color: var(--cyan); text-underline-offset: 3px; }
 
 .ov {
   position: absolute; inset: 0; display: grid; place-content: center; justify-items: center;
