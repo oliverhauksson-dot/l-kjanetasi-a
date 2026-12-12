@@ -233,6 +233,9 @@ html.lock, html.lock body { overflow: hidden; }
 .lbname button:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
 .lbname button:disabled { opacity: .6; cursor: default; }
 .lbname input.pin { flex: 0 0 9em; width: 9em; /* 9 letters wide, as with the pixel letters */ letter-spacing: 2px; }
+/* Every PIN box (here and in the sign-in popup) is a plain box that shows dots, not a password box: see nameForm in js/arcade.js. */
+input.pin { -webkit-text-security: disc; }
+input.pin::placeholder { -webkit-text-security: none; }
 .lbform { display: grid; gap: 6px; }
 .lb p.lbmsg, .who p.lbmsg { color: var(--gold); }
 .lbmsg:empty { display: none; }
@@ -795,3 +798,98 @@ html.xmas .card::before { z-index: 4; } /* The Christmas snow stays on top of th
 @keyframes crownslip { from { transform: translateY(-9px) rotate(0deg); } }
 .crown-pop .slead b { color: var(--s-ink); font-weight: 600; }
 @media (prefers-reduced-motion: reduce) { .ov .crown-won, .crown-pop .sicon svg { animation: none; } }
+
+/* ---------- The live record strip (js/ticker.js) ----------
+   A band of moving text along the bottom of the window with the newest records, like the ribbon board in a stadium.
+   It is fixed to the window and lies on top of the page, so nothing on the page moves or changes size. The page only
+   gets more room under the footer (html.ticking), so the strip never covers the last links.
+   It is inside #home, so it is gone while a game, the Leaderboard page or My badges is open. */
+.ticker {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 6;
+  display: flex; align-items: stretch;
+  height: calc(40px + env(safe-area-inset-bottom, 0px));
+  padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  background: linear-gradient(180deg, #0c1230, #05060e 70%);
+  box-shadow: 0 -14px 36px rgba(47, 107, 255, .2), 0 -1px 0 rgba(127, 178, 255, .35);
+  font: 11px/1 var(--display); letter-spacing: .05em; text-transform: uppercase; color: var(--ice);
+  transform: translateY(105%); transition: transform .55s cubic-bezier(.2, .8, .2, 1);
+  -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
+}
+.ticker.in { transform: none; }
+/* The line of light along its top edge. */
+.ticker::before {
+  content: ""; position: absolute; left: 0; right: 0; top: -1px; height: 1px; pointer-events: none;
+  background: linear-gradient(90deg, rgba(127, 178, 255, .25), var(--cyan) 18%, #fff 50%, var(--cyan) 82%, rgba(127, 178, 255, .25));
+}
+html.ticking body { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
+
+/* LIVE: the white tab at the left end. It opens the Leaderboard page. The dot beats while the news is live. */
+.tk-live {
+  all: unset; box-sizing: border-box; position: relative; z-index: 1; flex: none; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 8px; padding: 0 22px 0 14px;
+  font: 10px/1 var(--display); letter-spacing: .1em; color: var(--on); background: var(--ink);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 100%, 0 100%);
+}
+.tk-live i { width: 8px; height: 8px; border-radius: 50%; background: #ff3b4e; animation: tk-beat 1.6s ease-out infinite; }
+.ticker.still .tk-live i { animation: none; background: #2f6bff; }
+@keyframes tk-beat { 0% { box-shadow: 0 0 0 0 rgba(255, 59, 78, .65); } 70%, 100% { box-shadow: 0 0 0 7px rgba(255, 59, 78, 0); } }
+
+/* The window the text runs through: it fades out at both ends. */
+.tk-view {
+  position: relative; flex: 1; min-width: 0; overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 22px), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 22px), transparent);
+}
+.tk-track { display: inline-flex; align-items: stretch; height: 100%; white-space: nowrap; will-change: transform; animation: tk-run 60s linear infinite; }
+@keyframes tk-run { to { transform: translate3d(calc(-1 * var(--tk-run, 50%)), 0, 0); } }
+@media (hover: hover) { .ticker:hover .tk-track { animation-play-state: paused; } } /* The mouse on it holds it still, to read or click. */
+
+/* One line of news. A tap opens that game's leaderboard. */
+.tk-item {
+  all: unset; box-sizing: border-box; flex: none; display: inline-flex; align-items: center; gap: 9px;
+  padding-left: 20px; cursor: pointer; white-space: nowrap; color: #93a0c6; /* The small words; the name, the game and the score stand out. */
+}
+.tk-item::after { /* The small diamond between two lines. */
+  content: ""; flex: none; width: 5px; height: 5px; margin-left: 11px; transform: rotate(45deg);
+  background: var(--cyan); box-shadow: 0 0 8px var(--cyan);
+}
+.tk-item b { font-weight: 700; color: #fff; text-shadow: 0 0 14px rgba(127, 178, 255, .75); }
+.tk-item em { font-style: normal; color: var(--cyan); }
+.tk-item strong { font-weight: 700; color: var(--gold); font-variant-numeric: tabular-nums; }
+.tk-item small { font: 600 11px/1 var(--body); letter-spacing: 0; text-transform: none; color: var(--muted); }
+.tk-item.me b { color: var(--gold); text-shadow: 0 0 14px rgba(243, 207, 124, .6); } /* Your own name. */
+.tk-crown { font-style: normal; font-size: 14px; line-height: 1; margin-right: -2px; }
+.tk-new { font-style: normal; font-size: 8px; letter-spacing: .1em; padding: 4px 6px 3px 7px; border-radius: 4px; color: #fff; background: #ff3b4e; animation: tk-new 1.6s ease-in-out infinite; }
+@keyframes tk-new { 50% { box-shadow: 0 0 12px rgba(255, 59, 78, .9); } }
+@media (hover: hover) { .tk-item:hover b, .tk-item:hover em { text-decoration: underline; text-underline-offset: 4px; } }
+
+/* ✕: hides the strip for this visit. */
+.tk-close { all: unset; box-sizing: border-box; flex: none; width: 40px; display: grid; place-items: center; cursor: pointer; font: 12px/1 var(--body); color: var(--muted); }
+.tk-close:hover { color: #fff; }
+.tk-live:focus-visible, .tk-close:focus-visible { outline: 3px solid var(--amber); outline-offset: -3px; }
+
+/* A record came in while you were watching: a sweep of light runs over the strip. */
+.ticker.flash::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 2;
+  background: linear-gradient(100deg, transparent 35%, rgba(255, 255, 255, .5) 50%, transparent 65%) 130% 0 / 260% 100% no-repeat;
+  animation: tk-sweep 1.4s ease-out 3;
+}
+@keyframes tk-sweep { to { background-position: -130% 0; } }
+
+@media (max-width: 560px) {
+  .ticker { height: calc(36px + env(safe-area-inset-bottom, 0px)); font-size: 10px; }
+  .tk-live { padding: 0 18px 0 11px; font-size: 9px; gap: 7px; }
+  .tk-item { padding-left: 16px; gap: 8px; }
+  .tk-item::after { margin-left: 8px; }
+  .tk-item small { font-size: 10px; }
+  .tk-close { width: 34px; }
+  html.ticking body { padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px)); }
+}
+/* Less motion: the text stands still and can be pushed sideways by hand. */
+@media (prefers-reduced-motion: reduce) {
+  .ticker { transition: none; }
+  .tk-track { animation: none; }
+  .tk-view { overflow-x: auto; scrollbar-width: none; }
+  .tk-view::-webkit-scrollbar { display: none; }
+  .tk-live i, .tk-new, .ticker.flash::after { animation: none; }
+}

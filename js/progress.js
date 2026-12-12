@@ -6,7 +6,6 @@
   const A = window.Arcade;
   if (!A) return;
   const $ = (s) => document.querySelector(s);
-  const $$ = (s) => document.querySelectorAll(s);
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   // The game cards come from js/arcade.js: the front page menu, or the hidden copy on a game's own page.
   const cards = () => A.cards();

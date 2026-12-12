@@ -388,8 +388,11 @@
     const name = document.createElement('input');
     name.maxLength = 12; name.placeholder = 'NAME'; name.autocomplete = 'nickname'; name.setAttribute('aria-label', 'Your name for the leaderboard');
     name.value = player.lastName();
+    // The PIN box is a plain box drawn as dots (input.pin in css/arcade.css), not a password box. A browser saves what is
+    // typed in a password box and can warn later, with jurtu.com's name, that this "password" is weak or was found in a data breach.
     const pin = document.createElement('input');
-    pin.className = 'pin'; pin.type = 'password'; pin.inputMode = 'numeric'; pin.maxLength = 4; pin.placeholder = 'PIN'; pin.autocomplete = 'off';
+    pin.className = 'pin'; pin.inputMode = 'numeric'; pin.pattern = '[0-9]*'; pin.maxLength = 4; pin.placeholder = 'PIN'; pin.autocomplete = 'off';
+    pin.spellcheck = false; pin.setAttribute('autocapitalize', 'off'); pin.setAttribute('autocorrect', 'off');
     pin.setAttribute('aria-label', 'Your 4-digit PIN');
     const send = document.createElement('button'); send.textContent = button;
     const msg = document.createElement('p'); msg.className = 'lbmsg'; msg.setAttribute('aria-live', 'polite');
@@ -559,7 +562,7 @@
       '<h2 id="signin-title">Don’t forget to sign in</h2>' +
       '<p class="slead">Save your scores, streak and badges on every device, and get your name on the leaderboard.</p>' +
       '<label class="sfield"><span>Name</span><input name="name" maxlength="12" autocomplete="nickname" autocapitalize="characters" spellcheck="false" placeholder="e.g. OLIVER"></label>' +
-      '<label class="sfield"><span>4-digit PIN</span><input name="pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••"></label>' +
+      '<label class="sfield"><span>4-digit PIN</span><input class="pin" name="pin" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="••••"></label>' +
       '<p class="smsg" aria-live="polite"></p>' +
       '<button class="sgo" type="submit">Sign in</button>' +
       '<p class="shelp">New here? Pick any name and make up a PIN. Already have a name? Type it with your PIN.</p>' +
@@ -1025,10 +1028,12 @@
     board.hide(); next.hidden = true;
     stopTween(shakeTw); cv.style.transform = ''; $('#mem').style.transform = ''; clearPlayFx();
   }
+  let ownBacks = 0; // Steps back in the browser's history that closeGame asked for and that have not happened yet.
   // From the "Play next" row: the game screen stays open (and in full screen) and the new game starts.
   function switchGame(gid) { stopGame(); openGame(gid); }
   function closeGame() {
-    if (history.state && history.state.arcadeGame && !closingFromBack) { try { history.back(); } catch (e) {} } // Takes the game's history step away again.
+    // Takes the game's history step away again. The browser does that a moment later, so it is counted until it has happened.
+    if (history.state && history.state.arcadeGame && !closingFromBack && !ownBacks) { try { history.back(); ownBacks++; } catch (e) {} }
     stopGame();
     setFull(false);
     showScreen(false);
@@ -1049,7 +1054,18 @@
   $('#back').addEventListener('click', () => closeGame());
   let closingFromBack = false;
   window.addEventListener('popstate', () => {
-    if (screen.hidden) return;
+    if (ownBacks) {
+      // The step back that closeGame asked for has arrived: it is not the player's back button. If the player already
+      // opened another game in the meantime, that game stays open and gets a history step of its own.
+      ownBacks--;
+      if (!screen.hidden && !(history.state && history.state.arcadeGame)) { try { history.pushState({ arcadeGame: 1 }, ''); } catch (e) {} }
+      return;
+    }
+    if (screen.hidden) {
+      // The browser's Forward button, back onto the step of a game that is already closed: step off it again.
+      if (history.state && history.state.arcadeGame) { try { history.back(); ownBacks++; } catch (e) {} }
+      return;
+    }
     closingFromBack = true; try { closeGame(); } finally { closingFromBack = false; }
   });
   // While a game is open, a finger moving anywhere on the game screen never scrolls or drags the page
@@ -1150,13 +1166,20 @@
       if (on) askFull();
       else if (fsEl()) {
         const exit = document.exitFullscreen || document.webkitExitFullscreen;
-        const p = exit.call(document); if (p && p.catch) p.catch(() => {});
+        ownExit = true; // The site itself is leaving full screen (a game was closed), not the player with Esc.
+        const p = exit.call(document); if (p && p.catch) p.catch(() => { ownExit = false; }); // Refused: no full screen event will come.
       }
     } catch (e) {}
   }
   // Games always play in full screen. In real full screen the browser keeps the Esc key for itself, so the page
   // never sees it. Leaving full screen that way (Esc, or the phone's own gesture) closes the game and goes back to the front page.
-  const onFsChange = () => { if (!fsEl() && isFull()) { if (!screen.hidden) closeGame(); else { screen.classList.remove('full'); paintFull(); } } else fit(); };
+  // When the site itself left full screen (closeGame), nothing is closed: if the player already opened another game in the
+  // meantime, that game stays open and full screen is asked for again.
+  let ownExit = false;
+  const onFsChange = () => {
+    if (!fsEl() && ownExit) { ownExit = false; if (!screen.hidden && isFull()) askFull(); fit(); return; }
+    if (!fsEl() && isFull()) { if (!screen.hidden) closeGame(); else { screen.classList.remove('full'); paintFull(); } } else fit();
+  };
   document.addEventListener('fullscreenchange', onFsChange);
   document.addEventListener('webkitfullscreenchange', onFsChange);
   window.addEventListener('resize', fit);
@@ -1283,6 +1306,8 @@
     // For games with a board per track: show the best score for that board at the top of the game screen.
     best: (bid) => { bestEl.textContent = fmtBest(bid); },
     fmt,
+    // For js/ticker.js: opens the Leaderboard page on one board (a game, or an Apex GP track). Front page only.
+    boards: (bid) => { if (boards) openBoards(bid); },
   };
 
   /* ---------- Add to home screen ---------- */

@@ -26,7 +26,7 @@
    Mouse click or tap anywhere to jump; the small buttons at the top are pause, restart and home. */
 (() => {
   const A = window.Arcade;
-  const { clamp, font, sfx, setScore, over, shake, tween } = A;
+  const { clamp, font, sfx, setScore, over, shake } = A;
   const ctx = A.ctx;
 
   const W = 800, H = 450;
