@@ -96,6 +96,15 @@
   // no box to write in: then the champion's line on the board, now with their own name, tells them.
   function took(gid, before) {
     if (window.track) window.track('crown_taken', { game_name: gid });
+    // A note for Jurtu TV (js/tv.js, "The crown's run"): the run that just ended is the one that won the crown.
+    const top = S.champ[gid];
+    if (before && top) {
+      try {
+        const notes = JSON.parse(localStorage.getItem('arcade:tv-crown') || 'null') || {};
+        notes[gid] = { name: top.name, score: top.score, was: before.name, at: Date.now() };
+        localStorage.setItem('arcade:tv-crown', JSON.stringify(notes));
+      } catch (e) {}
+    }
     const cur = A.current ? A.current() : null, ov = document.getElementById('ov'), line = document.getElementById('ovp');
     if (!cur || cur.id !== gid || !ov || ov.hidden || !line || A.playing()) return;
     line.querySelectorAll('.crown-won').forEach((el) => el.remove());

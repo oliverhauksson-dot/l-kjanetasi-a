@@ -1,6 +1,6 @@
 # jurtu.com
 
-Twenty-four retro games in one web page: Snake, Ski Runner, Breakout, Memory, Pong, Snap Grid, Invaders, Sleigh Ride, Maze Muncher, Rhythm Jumper, Police Chase, Endless Ski, Tower Defense, Fishing, Stack Tower, Minigolf, Word Guesser, Higher or Lower, Pool, Apex GP, Ping Pong, Territory.io, Flip Rider and Start Lights.
+Twenty-five retro games in one web page: Snake, Ski Runner, Breakout, Memory, Pong, Snap Grid, Invaders, Sleigh Ride, Maze Muncher, Rhythm Jumper, Police Chase, Endless Ski, Tower Defense, Fishing, Stack Tower, Minigolf, Word Guesser, Higher or Lower, Pool, Apex GP, Ping Pong, Territory.io, Flip Rider, Start Lights and Smoothie Slice.
 
 Play it at https://jurtu.com. Best scores are saved in your browser, and every game has a public all-time top 10 leaderboard (it never resets) that also shows your own place.
 
@@ -75,6 +75,7 @@ Plain HTML, CSS and JavaScript. There is no build step: GitHub Pages serves thes
 4. Add one line for it to `GAMES` at the top of `leaderboard/worker.js`.
 5. Write a few words about it in `about.html`, `games/index.html`, `llms.txt` and `whats-new.html`.
 6. If you want its card to show a moving preview (it plays when the mouse is over the card, or a finger is held on it): put a short clip of the game at `previews/<id>.mp4` and add `"preview": true` to its line in `_data/games.json`. The clip is 480 x 268, about 6 seconds, without sound, H.264, and under about 150 KB. A game without one simply has no preview.
+7. If it is a 3D game (it uses three.js): add `"three": true` to its line in `_data/games.json`. Its code is then saved for offline play together with three.js, once someone has played a 3D game, and not for every visitor.
 
 Everything else (the count, the links, the sitemap, offline play) follows by itself.
 
@@ -88,8 +89,16 @@ the same game happens again. The run that just ended is checked this way before 
 and every viewer's browser checks a tape again (with the picture off) before showing it. A tape that does not end with
 the score it claims is never shown, so a made-up score cannot get on TV.
 
-Only players with a leaderboard name get on TV. The server keeps the three best runs per game per day for a week
-(`leaderboard/README.md`). Until someone has played, the TV shows the demo runs in `tv/demo.json` (played by a bot).
+There are three channels: Snake, Sleigh Ride and Ski Runner (`CHANNELS` in `js/tv.js`). Each shows the best run of
+today, or of the last day somebody played. Only players with a leaderboard name get on TV. The server keeps the three
+best runs per game per day for a week, and a game's newest day for as long as there is no newer one
+(`leaderboard/README.md`). The demo runs in `tv/demo.json` (played by a bot) are only for a game that no player has a
+run of yet: once a player's run is there, the bot never comes back on that channel. A player's own run is also kept on
+their device (`arcade:tv-mine`), so their TV shows it even if the server could not be reached.
+
+A game with a crown (Snake, `js/crown.js`) has one more run on its channel: the run that won the crown, with a crown
+by the name and "The run that took the crown from OLIVER". The server keeps it for as long as the one who won it is
+number 1, and it takes turns with the best run of the day ("The crown's run" in `js/tv.js` and `leaderboard/worker.js`).
 
 **Putting another game on TV.** A game can be on TV when playing the same tape twice always gives the same game:
 
@@ -97,8 +106,11 @@ Only players with a leaderboard name get on TV. The server keeps the three best 
    `tap`) or in `tween` callbacks. `draw` only draws: it must not change the game or call `Math.random()`.
 2. The game does not read the clock (`Date.now()`, `performance.now()`), the screen size or saved scores to decide what
    happens. For "how long ago was the last frame" there is `Arcade.lag()`, for "is this a touch screen" `Arcade.touch`.
-3. Its sums are plain plus, minus, times and divide. `Math.sin`, `Math.cos`, `Math.hypot` and friends can differ by a
-   hair between browsers, and a hair is enough to make a long run end differently on another phone.
+3. Its sums are plain plus, minus, times, divide and `Math.sqrt` (those give the same answer in every browser).
+   `Math.sin`, `Math.cos`, `Math.hypot` and friends can differ by a hair between browsers, and a hair is enough to make
+   a long run end differently on another phone. In `draw`, and for sound, they are fine.
+   Sound must not call `Math.random()` either: with the sound off those calls don't happen, and the run plays back
+   differently. Ski Runner's sound has dice of its own for that (`fizz` in `js/games/runner.js`).
 4. Add `tape: 1` to the game's object (and `tvH` if only the top part of its canvas should be on TV, like Snake's board
    without the arrow buttons), add its id to `CHANNELS` in `js/tv.js`, and `tv: true` to its line in
    `leaderboard/worker.js`. Record a demo run for `tv/demo.json` if the channel should never be empty.

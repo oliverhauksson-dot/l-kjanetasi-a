@@ -1333,7 +1333,16 @@
 
   /* ---------- Add to home screen ---------- */
   // sw.js keeps a copy of the site, so it opens like an app from the home screen and works offline after the first visit.
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register(ROOT + 'sw.js').catch(() => {});
+  // It is started once the page has finished loading, so saving that copy never slows down the page itself.
+  if ('serviceWorker' in navigator) {
+    const sw = navigator.serviceWorker, start = () => sw.register(ROOT + 'sw.js').catch(() => {});
+    if (document.readyState === 'complete') start(); else window.addEventListener('load', start, { once: true });
+    // On a very first visit sw.js takes over a few seconds in. It is then told which files the page had downloaded before
+    // that (a game someone opened right away, say), so it saves those too and that game also works offline.
+    if (!sw.controller) sw.addEventListener('controllerchange', () => {
+      try { sw.controller.postMessage({ loaded: performance.getEntriesByType('resource').map((r) => r.name) }); } catch (e) {}
+    }, { once: true });
+  }
 
   /* ---------- A newer version of the site ---------- */
   // Someone who keeps the site open in a tab, or as a home screen app, would keep the old version until they close it.
@@ -1380,7 +1389,7 @@
     if (location.hash === '#play') history.replaceState(null, '', location.pathname + location.search); // So a copied address doesn't start the game.
     if (now && cardOf(PAGE)) { setFull(true); openGame(PAGE); }
   } else if (params.has('daily')) openDaily();
-  else if (params.has('board')) openBoards(params.get('board'));
+  else if (params.has('board') && !params.has('beat')) openBoards(params.get('board')); // With beat= it is a friend's challenge on that board (Apex GP track, Smoothie Slice mode): the game opens.
   else if (startId && document.querySelector('[data-game="' + CSS.escape(startId) + '"]')) { setFull(true); openGame(startId); }
   else maybeAskSignIn();
 })();

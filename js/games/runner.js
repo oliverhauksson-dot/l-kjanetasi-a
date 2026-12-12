@@ -24,6 +24,9 @@
   // A happy four-bar loop in C (C, Am, F, G), one entry per eighth note. 0 is a rest.
   const LEAD = [72, 0, 76, 79, 76, 0, 72, 74, 76, 0, 72, 69, 72, 0, 0, 69, 77, 0, 76, 72, 69, 0, 72, 74, 76, 74, 72, 71, 74, 0, 79, 0];
   const BASS = [36, 48, 36, 48, 36, 48, 43, 48, 33, 45, 33, 45, 33, 45, 40, 45, 29, 41, 29, 41, 29, 41, 36, 41, 31, 43, 31, 43, 31, 43, 38, 43];
+  // Sound has dice of its own. It must never take a number from Math.random, which decides the snowballs and the
+  // snow spray: a run recorded for Jurtu TV with the sound on has to play back the same with the sound off.
+  const fizz = seeded(20261212);
   const snd = {
     noise: null,
     ready() { return sfx.on && sfx.ac && sfx.ac.state === 'running'; },
@@ -52,14 +55,14 @@
         if (!this.noise) {
           this.noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
           const d = this.noise.getChannelData(0);
-          for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+          for (let i = 0; i < d.length; i++) d[i] = fizz() * 2 - 1;
         }
         const src = ac.createBufferSource(), flt = ac.createBiquadFilter();
         src.buffer = this.noise; src.loop = true;
         flt.type = kind; flt.frequency.setValueAtTime(f, t);
         if (to) flt.frequency.exponentialRampToValueAtTime(to, t + dur);
         src.connect(flt); flt.connect(this.out(vol, t, dur));
-        src.start(t, Math.random() * 0.5); src.stop(t + dur + 0.02);
+        src.start(t, fizz() * 0.5); src.stop(t + dur + 0.02);
       } catch (e) {}
     },
     swish(speed, hard) { this.hiss(0.16, (hard ? 0.05 : 0.012) + speed * 0.00004, 'bandpass', hard ? 1500 : 2200 + speed * 3); },
@@ -89,6 +92,7 @@
   const ski = {
     W: 400, H: 520, color: 'var(--cyan)', title: 'Ski Runner', label: 'Distance',
     quietScore: true, // The distance goes up every metre, so it gets its own chime every 100 m instead of a beep.
+    tape: 1, // Runs can be recorded for Jurtu TV (see js/arcade.js). Raise the number when the rules or speeds change.
     intro: 'Ski down the endless mountain. Jump the icebergs and trees. At the end of each slope you fly off the ramp and land on the next one. After 400 m, watch out for snowballs falling from the sky. It keeps getting faster, steeper and tighter.',
     hint: '<kbd>Space</kbd> <kbd>↑</kbd> or tap to jump (hold for a higher jump), <kbd>P</kbd> to pause',
 

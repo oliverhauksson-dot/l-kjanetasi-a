@@ -52,8 +52,8 @@
     fetch(API + '/api/plays').then((r) => (r.ok ? r.json() : null)).then((d) => {
       if (!d || !d.plays) return;
       // The same answer says which games are liked most (see js/likes.js, which listens for 'arcade-plays').
-      // And which runs Jurtu TV can show (js/tv.js, d.tv).
-      keep(KEY, { at: Date.now(), plays: d.plays, liked: d.liked, likes: d.likes, tv: d.tv });
+      // And which runs Jurtu TV can show (js/tv.js: d.tv, and d.tvcrown for the run that won a crown).
+      keep(KEY, { at: Date.now(), plays: d.plays, liked: d.liked, likes: d.likes, tv: d.tv, tvcrown: d.tvcrown });
       document.dispatchEvent(new CustomEvent('arcade-plays', { detail: d }));
       const home = document.getElementById('home'), box = document.getElementById('gsearch');
       if (!saved && home && !home.hidden && !(box && box.value.trim())) sort(d.plays);

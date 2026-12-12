@@ -114,7 +114,8 @@ CREATE INDEX IF NOT EXISTS likehits_by_day ON likehits (day);
 
 -- Jurtu TV (GET and POST /api/tv). worker.js makes these two tables by itself too.
 -- A "tape" is one recorded run: the player's keys and taps and how long every frame took, as text. Not video.
--- One row per name per game per day (that name's best run of the day), at most 3 names per game per day, kept a week.
+-- One row per name per game per day (that name's best run of the day), at most 3 names per game per day, kept a week
+-- (a game's newest day is kept until there is a newer one, so the TV always has a player's run for it).
 CREATE TABLE IF NOT EXISTS tapes (
   game TEXT NOT NULL,
   day TEXT NOT NULL,
@@ -140,4 +141,15 @@ CREATE TABLE IF NOT EXISTS crowns (
   was TEXT NOT NULL,
   was_score INTEGER NOT NULL,
   PRIMARY KEY (game, at)
+);
+
+-- Jurtu TV: the run that won a game's crown, one row per game, kept while the one who won it is number 1.
+-- worker.js makes this table by itself too (see "The crown's run" there).
+CREATE TABLE IF NOT EXISTS crowntapes (
+  game TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  score INTEGER NOT NULL,
+  at INTEGER NOT NULL,
+  was TEXT NOT NULL,
+  tape TEXT NOT NULL
 );
