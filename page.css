@@ -23,6 +23,11 @@ a:hover { color: #fff; }
 .back { font: 10px/1 var(--display); color: var(--ink); text-decoration: none; background: rgba(11, 16, 38, .75); border: 1px solid var(--edge); border-radius: 8px; padding: 11px 13px; justify-self: start; transition: border-color .2s; }
 .back:hover { border-color: var(--cyan); }
 .muted { color: var(--muted); font-size: 13px; }
+/* The menu at the top of every page (_includes/nav.html): the back button on the left, the links on the right. */
+.topnav { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; }
+.topnav .back { margin-right: auto; }
+.topnav a:not(.back) { font: 10px/1 var(--display); letter-spacing: .5px; color: var(--muted); text-decoration: none; padding: 9px 0; }
+.topnav a:not(.back):hover { color: #fff; }
 .play { font: 14px/1 var(--display); color: var(--on); background: var(--ink); text-decoration: none; border-radius: 8px; padding: 17px 22px; justify-self: start; box-shadow: 0 10px 24px -10px rgba(127, 178, 255, .8); transition: transform .15s, filter .15s; }
 .play:hover { color: var(--on); filter: brightness(1.08); transform: translateY(-1px); }
 .play:focus-visible, .back:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
