@@ -336,6 +336,7 @@
   /* ---------- The game ---------- */
   const game = {
     W, H, color: 'var(--cyan)', title: 'Apex GP', label: 'Best lap', lowerWins: true, quietScore: true, bestLabel: 'Best',
+    ownQuality: 1, lowest: false, // The shell leaves the picture quality to this game (see quality()); lowest: it can't go lighter.
     hint: 'Phone: <b>◀ ▶</b> to steer (the car speeds up by itself) and <b>BRAKE</b> to slow down, or tilt the phone. Computer: <kbd>←</kbd><kbd>→</kbd> or <kbd>A</kbd><kbd>D</kbd> steer, <kbd>↑</kbd>/<kbd>W</kbd> gas, <kbd>↓</kbd>/<kbd>S</kbd> brake, <kbd>C</kbd> camera, <kbd>P</kbd> pause. Drive into the pit lane on the main straight for new tyres and fuel (a 5-lap race needs one stop). Race friends: press <b>FRIENDS</b>, make a room and send them the 4-letter code.',
     fmt: fmtLap,
     ti: clamp(saved('gptrack', 0), 0, 2),
@@ -1558,12 +1559,13 @@
   /* =====================================================================
      The 3D world. Built once per track (the first time it is shown), and thrown away when another track is picked.
      ===================================================================== */
-  let R = null, S = null, lastQ = 2; // lastQ: the picture quality this phone ended up at, kept for the next time the game is opened.
+  let R = null, S = null, lastQ = null; // lastQ: the picture quality this phone ended up at, kept for the next time the game is opened.
   function initRenderer() {
-    try { R = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }); } catch (e) { failed = true; R = null; return; }
+    if (lastQ === null) lastQ = Arcade.gfx ? Arcade.gfx.start('gp', 2, -1) : 2;
+    try { R = new T.WebGLRenderer({ antialias: lastQ >= 0, powerPreference: 'high-performance' }); } catch (e) { failed = true; R = null; return; }
     R.setPixelRatio(1); R.outputColorSpace = T.SRGBColorSpace;
     R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap;
-    R.q = lastQ; R.lag = 1 / 60; R.watch = 0; // Quality: 2 = everything, 1 = no shadows and a smaller picture, 0 = smallest, less scenery.
+    R.q = lastQ; R.lag = 1 / 60; R.watch = 0; // Quality: 2 = everything, 1 = no shadows and a smaller picture, 0 = smaller, less scenery, -1 = smallest, no smooth edges.
   }
   const rnd = (a, b) => a + Math.random() * (b - a);
   function canvasTex(w, h, paint, repeat) {
@@ -2366,7 +2368,7 @@
   }
   // Slow phones step down: 1 drops the shadows and draws a smaller picture, 0 also hides most of the scenery.
   function quality(q) {
-    R.q = q; R.watch = 0; R.lag = 1 / 60;
+    R.q = q; R.watch = 0; R.lag = 1 / 60; game.lowest = q <= -1;
     if (!S) return;
     S.sun.castShadow = q >= 2;
     S.deco.visible = q >= 1;
@@ -2378,7 +2380,7 @@
   function renderScene(gm) {
     // A phone that can't keep up (under about 40 frames a second for 3 seconds) gets a lighter picture.
     const now = performance.now(), fdt = Math.min(0.1, (now - (R.last || now)) / 1000); R.last = now;
-    if (fdt > 0 && !game.keepQ) { R.watch += fdt; R.lag = R.lag * 0.96 + fdt * 0.04; if (R.watch > 3 && R.lag > 1 / 40 && R.q > 0) quality(R.q - 1); }
+    if (fdt > 0 && !game.keepQ) { R.watch += fdt; R.lag = R.lag * 0.96 + fdt * 0.04; if (R.watch > 3 && R.lag > 1 / 40 && R.q > -1) { quality(R.q - 1); if (Arcade.gfx) Arcade.gfx.keep('gp', R.q); } }
     const t = performance.now() / 1000;
     if (S.water) S.water.material.color.setHSL(0.57, 0.6, 0.32 + Math.sin(t * 0.5) * 0.01);
     if (S.arch) S.arch.material.color.setHSL((t * 0.05) % 1, 0.8, 0.6);
@@ -2389,7 +2391,7 @@
       a.needsUpdate = true;
       S.snow.position.set(S.cam.position.x, 0, S.cam.position.z);
     }
-    const cw = Math.min(ctx.canvas.width, R.q === 2 ? 900 : R.q === 1 ? 640 : 460), ch = Math.round(cw * H / W);
+    const cw = Math.min(ctx.canvas.width, R.q === 2 ? 900 : R.q === 1 ? 640 : R.q === 0 ? 460 : 300), ch = Math.round(cw * H / W);
     if (R.cw !== cw) { R.cw = cw; R.setSize(cw, ch, false); }
     S.cam.aspect = W / H; S.cam.updateProjectionMatrix();
     R.render(S.scene, S.cam);
