@@ -33,12 +33,12 @@
 // Anything outside is refused, so a faked "Snake: 400" can't take the top spot. Raise a number if real players hit it.
 const GAMES = {
   snake: { max: 397, tv: true }, // The 20x20 board is full at 397 fruit. tv: its runs can be on Jurtu TV (see "Jurtu TV" below).
-  runner: { max: 30000 }, // About 6 minutes at top speed.
+  runner: { max: 30000, tv: true }, // Ski Runner. About 6 minutes at top speed.
   breakout: { max: 50000 }, // 400 x level points per board, so about 15 boards.
   memory: { min: 8, max: 999, lowerWins: true }, // 8 moves is a perfect game.
   pong: { max: 200 },
   snapgrid: { max: 1000000 },
-  invaders: { max: 50000, tv: true }, // 810 points per wave, so about 60 waves.
+  invaders: { max: 50000 }, // 810 points per wave, so about 60 waves.
   flappy: { max: 1000, tv: true }, // Sleigh Ride (it was called Flappy, so it keeps the old id and scores).
   muncher: { max: 200000 },
   rhythm: { max: 2000000 }, // Rhythm Jumper Endless: 1 a beat, 50 a coin, 10-30 a jump times the combo (up to x8). At most about 20000 a minute.
@@ -46,7 +46,7 @@ const GAMES = {
   ski: { max: 10000000 }, // Ten million: long runs with big trick combos add up.
   tower: { max: 500000 }, // Monster coins plus 10 x wave for each wave survived. Wave 60 is about 100000.
   fishing: { max: 20000 }, // One 60-second round. A Lake Shark is about 1500 at most.
-  stack: { max: 5000, tv: true }, // Stack Tower, in blocks.
+  stack: { max: 5000 }, // Stack Tower, in blocks.
   minigolf: { min: 9, max: 63, lowerWins: true }, // Shots for 9 holes: 9 is all holes in one, 7 a hole is the most.
   words: { max: 100000 }, // Word Guesser: 10 to 60 points a word.
   higherlower: { max: 1000 }, // Higher or Lower: right guesses in a row.
@@ -179,7 +179,7 @@ async function getPlays(db) {
   const [played, thumbs, taped] = await db.batch([
     db.prepare('SELECT game, SUM(n) AS n FROM plays WHERE day >= ? GROUP BY game').bind(since),
     db.prepare('SELECT game, n FROM liked WHERE n > 0'),
-    db.prepare('SELECT game, day, name, score, at FROM tapes WHERE day >= ?').bind(dayOf(Date.now() - (TV_DAYS - 1) * 864e5)),
+    db.prepare('SELECT game, day, name, score, at FROM tapes AS t WHERE day = (SELECT MAX(day) FROM tapes WHERE game = t.game)'), // Each game's newest day.
   ]);
   const plays = {};
   for (const r of played.results) if (GAMES[r.game]) plays[r.game] = r.n;
@@ -351,15 +351,18 @@ async function profile(db, body, who) {
    but the keys and taps of the player and how long every frame took, a few thousand letters. The website plays a tape
    back through the game's own code and only shows it if it ends with the score it claims. So a made-up score is never
    shown, and this server doesn't have to understand tapes: it keeps them and hands them out.
-   - Only for the games marked tv: true in GAMES, and only with a leaderboard name and its PIN.
+   - Only for the games marked tv: true in GAMES (Snake, Sleigh Ride, Ski Runner), and only with a leaderboard name
+     and its PIN.
    - Table tapes keeps one tape per name per game per day (that name's best run of the day), for at most TV_KEEP names
-     per game per day: the best ones. Days older than TV_DAYS are deleted as new tapes come in, so the table stays small.
+     per game per day: the best ones. Days older than TV_DAYS are deleted as new tapes come in, so the table stays
+     small. But the newest day of a game is never deleted, however old: once a player has a run of a game, the TV
+     always has a player's run to show for it, and never goes back to the demo run by the bot.
    - The front page gets the list of runs with GET /api/plays, and one tape when its channel comes on.
    The tables are made here the first time they are needed, so no SQL has to be run in the D1 Console for this.
    To take a run off the TV: DELETE FROM tapes WHERE game = 'snake' AND name = 'BADNAME'; in the D1 Console
    (and DELETE FROM crowntapes WHERE name = 'BADNAME'; if it is the run that won a crown, see "The crown's run"). */
 const TV_KEEP = 3; // Runs kept per game per day. The second and third are shown if the best can't be played on a device.
-const TV_DAYS = 7; // A game nobody has played today shows its newest day, up to a week back.
+const TV_DAYS = 7; // Older days are deleted, except a game's newest day: a game nobody plays for a month still shows its last best run.
 const TAPE_MAX = 120000; // Letters in one tape. Two minutes of Snake is 1,500 to 9,000, so this is a run of half an hour.
 const TV_LIMIT = 30; // Tapes one visitor can get onto the TV in 10 minutes.
 let tvTable = false;
@@ -441,7 +444,7 @@ async function addTape(db, body, who) {
       ON CONFLICT (game, day, name) DO UPDATE SET score = excluded.score, at = excluded.at, tape = excluded.tape`).bind(game, day, name, score, now, text),
     db.prepare(`DELETE FROM tapes WHERE game = ? AND day = ? AND name NOT IN
       (SELECT name FROM tapes WHERE game = ? AND day = ? ORDER BY score ${tvOrder(game)}, at ASC LIMIT ${TV_KEEP})`).bind(game, day, game, day),
-    db.prepare('DELETE FROM tapes WHERE day < ?').bind(dayOf(now - (TV_DAYS - 1) * 864e5)),
+    db.prepare('DELETE FROM tapes WHERE day < ? AND day < (SELECT MAX(day) FROM tapes AS t WHERE t.game = tapes.game)').bind(dayOf(now - (TV_DAYS - 1) * 864e5)),
     db.prepare(best).bind(game, day),
   ]);
   await keepCrownTape(db, game, name, score); // Was this the run that just won the crown? ("The crown's run" below.)
