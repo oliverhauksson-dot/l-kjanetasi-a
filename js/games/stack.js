@@ -44,7 +44,6 @@
 
   const stack = {
     W, H, color: 'var(--cyan)', title: 'Stack Tower', label: 'Height',
-    tape: 1, // Runs can be recorded for Jurtu TV (see js/arcade.js). Raise the number when the rules or speeds change.
     intro: 'Tap to drop each block on the tower. Whatever hangs over the edge gets cut off. Line them up perfectly to keep them wide.',
     hint: '<kbd>Space</kbd>, click or tap to drop the block. <kbd>P</kbd> to pause',
     reset() {

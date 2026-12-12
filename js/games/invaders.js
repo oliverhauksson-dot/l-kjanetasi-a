@@ -5,7 +5,6 @@
   const COLS = ['#ff6b9a', '#ffb347', '#ffb347', '#b8e65c', '#b8e65c'];
   const invaders = {
     W: 480, H: 440, PY: 400, color: 'var(--lime)', title: 'Invaders', label: 'Score',
-    tape: 1, // Runs can be recorded for Jurtu TV (see js/arcade.js). Raise the number when the rules or speeds change.
     intro: 'Shoot the aliens before they land. Dodge their shots. You have 3 ships.',
     hint: '<kbd>←</kbd><kbd>→</kbd> move, <kbd>Space</kbd> fire. On a phone: drag to move, tap to fire. <kbd>P</kbd> to pause',
     reset() {
