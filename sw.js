@@ -22,6 +22,8 @@ CORE.push('fonts/archivo-wide-700.woff2');
 CORE.push('js/random.js', 'js/likes.js', 'js/previews.js');
 // Jurtu TV on the front page, and its demo runs. (Players' own runs come from the leaderboard server, so they need internet.)
 CORE.push('js/tv.js', 'tv/demo.json');
+// The world champion's crown in Snake (who wears it always comes from the internet; offline the last name heard of is shown).
+CORE.push('js/crown.js');
 const HOME = new URL('./', self.location).href;
 
 self.addEventListener('install', (e) => {

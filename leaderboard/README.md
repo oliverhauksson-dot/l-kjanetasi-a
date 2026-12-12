@@ -9,7 +9,7 @@ It is two pieces, both free:
 
 What it keeps: every game's all-time top 10, the names and their PINs (only a scrambled copy of each PIN), how often
 each game is played (the front page puts the most played first), each player's scores and badges for their other devices,
-and the thumbs up each game got (the "Most liked" row on the front page).
+the thumbs up each game got (the "Most liked" row on the front page), and the last 20 times Snake's crown changed hands.
 
 The site itself lives on **jurtu.com** (its DNS is at Wix), while the Worker stays on `pocketarcade.net/api/*` (that DNS is on Cloudflare).
 On jurtu.com the games call `https://pocketarcade.net/api/...` directly; the Worker's CORS headers allow that. So:
@@ -46,6 +46,42 @@ put the new ID there: Cloudflare shows it under **Storage & Databases > D1 SQL D
 If a build fails, nothing changes: the Worker keeps running the code it had. The build's log says what was wrong
 (most often the name in step 1).
 
+## The admin page
+
+`jurtu.com/admin/` is a page only for the owner of the site: the numbers (players today, games started per day, likes,
+every game's record), every full leaderboard, and buttons to remove a score, ban a name or reset a forgotten PIN.
+It also lists games that crashed on players' devices. Its files are in `admin/` in the repository.
+
+Anyone can open the address, but all they get is a password box. Every number and every button goes through this
+Worker (`POST /api/admin`), and the Worker only answers with the admin password. **The password is not in any file**,
+because the code is public on GitHub. It is a secret kept in Cloudflare.
+
+**Set the password (one time):**
+
+1. In Cloudflare, open **Workers & Pages** and pick `spring-morning-a0d9`.
+2. Go to **Settings > Variables and Secrets** and press **Add**.
+3. Type: **Secret**. Variable name: `ADMIN_KEY`. Value: your password, 12 letters or more. Use one you use nowhere else.
+   (The password box on jurtu.com/admin/ has a "Make me a strong password" button once the Worker is updated.)
+4. Press **Deploy**. Then open jurtu.com/admin/ and type the same password.
+
+Good to know:
+
+- Never put `ADMIN_KEY` in `wrangler.toml` or anywhere else in the repository. A secret set in Cloudflare stays there
+  when the Worker updates, as long as no file here uses the same name.
+- To change the password, do the steps again with a new value. Pages that are open lock themselves.
+- Without the secret, or with one shorter than 12 letters, the admin part refuses everyone.
+- Wrong passwords: 3 in 15 minutes from one visitor, 15 in 15 minutes from everyone together, then nobody gets in
+  until the 15 minutes have passed (also not with the right password). So nobody can guess it by trying.
+- The page never saves the password in the browser. Closing or reloading the page, or **Lock**, forgets it, and it
+  asks again. Let your browser's or phone's password manager remember it for you.
+- **Remove** takes a score off a board. It waits under "Removed scores" for 30 days and can be put back with one tap.
+- **Ban** takes a name off every board and locks it for good: nobody can use it again with any PIN, until the ban is lifted.
+- **Reset the PIN** is for a player who forgot theirs. The scores stay. The next person to type the name picks a new
+  PIN, so tell the player to do it right away.
+- "Players today" counts internet addresses that opened a game, so a whole school behind one address counts as one.
+- Crashes: when a game stops with an error the player sees "Oops!", and the site tells the Worker which game and what
+  the error said (`POST /api/oops`). One visitor counts once per game per day. Nothing about the player is kept.
+
 ## Set it up from nothing
 
 Only needed if the Worker or the database is ever lost. All in the Cloudflare dashboard.
@@ -63,7 +99,7 @@ Only needed if the Worker or the database is ever lost. All in the Cloudflare da
 
 ## Someone forgot their PIN
 
-In the D1 **Console**, run (with the right name):
+The easy way: on the admin page, find the name and press **Reset the PIN**. Or in the D1 **Console**, run (with the right name):
 
 ```sql
 DELETE FROM players WHERE name = 'OLIVER';
@@ -73,13 +109,15 @@ Their scores stay. The next person to use that name picks a new PIN, so tell the
 
 ## Removing a bad name
 
-In the D1 **Console**, run (with the right game and name):
+The easy way: on the admin page, **Remove** takes one score off, and **Ban this name** takes the name off every board
+and stops it coming back. Or in the D1 **Console**, run (with the right game and name):
 
 ```sql
 DELETE FROM best WHERE game = 'snake' AND name = 'BADNAME';
 ```
 
 To take the name off every board: `DELETE FROM best WHERE name = 'BADNAME';`
+If the name ever was number 1 in Snake, also run `DELETE FROM crowns WHERE name = 'BADNAME' OR was = 'BADNAME';` (see "The crown" below).
 To also free up the name for someone else: `DELETE FROM players WHERE name = 'BADNAME';`
 To block a word in names, add it to `LONG` (blocked anywhere in a name) or `SHORT` (blocked only as the whole name) at the top of `worker.js`.
 
@@ -121,6 +159,22 @@ the game's own code (`js/tv.js`), so what you see is the real run.
 
 To see what is on: `SELECT game, day, name, score FROM tapes ORDER BY day DESC, game, score DESC;` in the D1 console.
 To take a run off: `DELETE FROM tapes WHERE game = 'snake' AND name = 'BADNAME';`
+
+## The crown (Snake's world champion)
+
+The number 1 of Snake's top 10 is its world champion: the game shows "OLIVER er heimsmeistari í Snake" with a small
+crown. That needs nothing from this server but the top 10 itself, so it works with any version of `worker.js`.
+
+What this version adds: every time the crown changes hands it is written down (table `crowns`: who took it, with
+what score, from whom and when; only the last 20 changes are kept). With that, the old champion gets the
+"You lost your crown" box on every phone and computer where they use their name, not only on the one that saw them
+as champion. A champion who beats their own record keeps the crown, so nothing is written down then.
+
+The Worker makes the table by itself the first time it is needed. If anything goes wrong with it, the score is
+still saved and the top 10 still answered, just without the crown part.
+
+To look at it: `SELECT * FROM crowns ORDER BY at DESC;` in the D1 console.
+To give another game a crown: add its id to `CROWNS` in `worker.js` and to `GAMES` in `js/crown.js`.
 
 ## A new game
 

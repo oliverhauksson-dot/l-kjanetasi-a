@@ -3,7 +3,7 @@
   const { ctx, C, cached, setScore, over, tween, pop, font } = Arcade;
 
   const N = 20;
-  const CHAMP = 'ÓH er heimsmeistari í Snake'; // Icelandic: "ÓH is the world champion in Snake".
+  const CHAMP = ' er heimsmeistari í Snake'; // Icelandic: "... is the world champion in Snake". The champion's name goes in front.
   // Phones and tablets get four arrow buttons under the board, because a swipe on a small board is easy to miss
   // (and a swipe from the left edge of an iPhone goes back a page instead). Swiping on the board still works too.
   // Arcade.touch says whether this is a touch screen (and, for a run played back on Jurtu TV, whether the run's was).
@@ -110,23 +110,28 @@
       }
       if (this.waiting) this.drawChamp();
     },
-    // The champion's line, with a small crown above it. Shown while the snake waits for the first move.
+    // The world champion's line, with a small crown above it: "OLIVER er heimsmeistari í Snake". The champion is whoever
+    // is number 1 on Snake's all-time top 10 right now (js/crown.js keeps track), so the line changes by itself when
+    // someone takes the crown. Shown while the snake waits for the first move. Until a name is known nothing is drawn.
     drawChamp() {
-      const mx = this.W / 2, y = this.W * 0.26, u = 4;
+      const who = typeof Arcade.champ === 'function' ? Arcade.champ('snake') : null;
+      if (!who) return;
+      const mx = this.W / 2, y = this.W * 0.26, u = 4, text = who.name + CHAMP;
       ctx.save();
+      if (who.since) ctx.globalAlpha = Math.max(0, Math.min(1, (performance.now() - who.since) / 350)); // A name that just came in fades in.
       ctx.fillStyle = C.bg; ctx.fillRect(mx - 14 - 3, y - 40 - 3, 28 + 6, 16 + 6);
       ctx.fillStyle = C.amber;
       // The crown: a base, three points and two steps. The pieces overlap, so no hairline shows between them.
       ctx.fillRect(mx - 14, y - 32, 28, 8);
       for (const x of [-14, -2, 10]) ctx.fillRect(mx + x, y - 40, u, 12);
       ctx.fillRect(mx - 12, y - 36, 6, 8); ctx.fillRect(mx + 6, y - 36, 6, 8);
+      // Names are up to 12 letters. With a long one the line is wider than the board, so it gets smaller letters.
       ctx.font = font(12); ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = C.bg;
-      // The pixel font squeezes its own Ó down until it reads like a small ó, so the line is written with a plain
-      // capital O and the accent is drawn above it here.
-      const plain = CHAMP.replace('Ó', 'O'), ox = mx - ctx.measureText(plain).width / 2 + ctx.measureText('O').width / 2;
-      ctx.strokeText(plain, mx, y); ctx.fillStyle = C.bg; ctx.fillRect(ox - 4, y - 17.5, 9.5, 6);
-      ctx.fillStyle = C.amber; ctx.fillText(plain, mx, y);
-      ctx.fillRect(ox - 2, y - 14, 3, 1.5); ctx.fillRect(ox - 0.5, y - 15.5, 3, 1.5);
+      if (ctx.measureText(text).width > this.W - 24) ctx.font = font(10);
+      ctx.strokeText(text, mx, y); ctx.fillText(text, mx, y);
+      // Under it, the score to beat.
+      const sub = who.you ? 'THAT IS YOU! YOUR RECORD: ' + who.score : 'BEAT ' + who.score + ' TO TAKE THE CROWN';
+      ctx.font = font(9); ctx.lineWidth = 3; ctx.strokeText(sub, mx, y + 22); ctx.fillStyle = C.muted; ctx.fillText(sub, mx, y + 22);
       ctx.restore();
     },
     drawPad() {
