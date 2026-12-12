@@ -283,7 +283,7 @@ input.pin::placeholder { -webkit-text-security: none; }
 .hle { font-size: 46px; line-height: 1; }
 .hlimg { width: 92px; height: 92px; object-fit: cover; object-position: 50% 20%; border-radius: 10px; background: var(--line); }
 /* PHOTOS: wide in the questions file (places, not faces): the photo is as wide as the card. */
-.hlc.wide { padding-top: 10px; }
+.hlc.wide { padding-top: 10px; align-content: start; } /* From the top, so the two photos line up whatever the text under them. */
 .hlc.wide .hlimg { width: min(100%, 260px); height: auto; aspect-ratio: 3 / 2; object-position: 50% 50%; }
 .hlcred { font-size: 9px; line-height: 1.3; color: var(--muted); text-decoration: none; opacity: .8; overflow-wrap: anywhere; }
 .hlcred:hover { text-decoration: underline; }

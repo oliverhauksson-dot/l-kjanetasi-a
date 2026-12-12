@@ -66,6 +66,7 @@
       const m = name.match(/^(.+?)\s*\(([^()]*)\)$/);
       topic.cards.push({ rank: topic.cards.length, name, short: m ? m[1] : name, note: m ? m[2] : '', value, emoji: emoji || topic.emoji, photo, credit, bonus, topic });
     });
+    topics.forEach((t) => { t.big = t.cards.some((c) => Math.abs(c.value) >= 100000); });
     const usable = topics.filter((t) => t.cards.length >= 2);
     topics.filter((t) => t.cards.length < 2).forEach((t) => skipped.push([0, 'TOPIC: ' + t.name, 'a topic needs at least 2 cards']));
     return { title, topics: usable, skipped };
@@ -104,7 +105,8 @@
     const m = url.match(/^https:\/\/(?:upload|thumb)\.wikimedia\.org\/wikipedia\/commons\/(?:thumb\/)?[0-9a-f]\/[0-9a-f]{2}\/([^/?]+)/);
     return m ? 'https://commons.wikimedia.org/wiki/File:' + m[1] : url;
   }
-  const fmt = (v) => (Math.abs(v) >= 10000 ? v.toLocaleString('en', { maximumFractionDigits: 2 }) : String(Math.round(v * 100) / 100));
+  // 12,345 gets a comma, 1969 does not (it may be a year). In a topic with big numbers (city populations) 2,484 gets one too.
+  const fmt = (v, t) => (Math.abs(v) >= (t && t.big ? 1000 : 10000) ? v.toLocaleString('en', { maximumFractionDigits: 2 }) : String(Math.round(v * 100) / 100));
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 
   const game = {
@@ -194,11 +196,11 @@
     },
     card(c, shown) {
       const b = el('div', c.photo && c.topic.wide ? 'hlc wide' : 'hlc');
-      b.style.setProperty('--len', Math.max(fmt(c.value).length, 4)); // Long numbers get a smaller font, so they fit the card.
+      b.style.setProperty('--len', Math.max(fmt(c.value, c.topic).length, 4)); // Long numbers get a smaller font, so they fit the card.
       const name = el('b', 'hln', c.short);
       if (c.note) name.append(el('small', '', c.note));
       b.append(c.photo ? this.photo(c) : el('span', 'hle', c.emoji), name);
-      const num = el('span', 'hlv', shown ? fmt(c.value) : '?');
+      const num = el('span', 'hlv', shown ? fmt(c.value, c.topic) : '?');
       b.append(num, el('span', 'hlu', c.topic.unit || ' '));
       b.num = num;
       if (c.photo && c.credit) {
@@ -256,7 +258,7 @@
         if (!right) {
           sfx.hit(); // The game over screen shakes and plays the lose sound.
           const unit = this.right.topic.unit ? ' ' + this.right.topic.unit : '';
-          this.later(() => over(this.score, this.left.short + ': ' + fmt(a) + unit + '. ' + this.right.short + ': ' + fmt(b) + unit + '. ' +
+          this.later(() => over(this.score, this.left.short + ': ' + fmt(a, this.left.topic) + unit + '. ' + this.right.short + ': ' + fmt(b, this.right.topic) + unit + '. ' +
             this.score + ' right in a row.'), 900);
           return;
         }
@@ -273,7 +275,7 @@
       const step = (t) => {
         const k = ms ? Math.min(1, (t - t0) / ms) : 1, e = 1 - Math.pow(1 - k, 3);
         const v = value * e, shown = Number.isInteger(value) ? Math.round(v) : v;
-        node.textContent = fmt(k >= 1 ? value : shown);
+        node.textContent = fmt(k >= 1 ? value : shown, this.right.topic);
         if (t - lastTick > 70 && k < 1) { lastTick = t; sfx.tone(500 + 500 * e, 0.03, 'square', 0.025); }
         if (k < 1) this.raf = requestAnimationFrame(step); else done();
       };
