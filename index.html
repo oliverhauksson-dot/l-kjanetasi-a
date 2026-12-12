@@ -146,9 +146,11 @@
 <script src="js/random.js?v={{ site.time | date: '%s' }}" defer></script>
 <script src="js/previews.js?v={{ site.time | date: '%s' }}" defer></script>
 <script src="js/likes.js?v={{ site.time | date: '%s' }}" defer></script>
+<script src="js/ticker.js?v={{ site.time | date: '%s' }}" defer></script>
 <script src="js/line-spiral.js?v={{ site.time | date: '%s' }}" defer></script>
 <script src="js/neon-logo.js?v={{ site.time | date: '%s' }}" defer></script>
 <script src="js/glow.js?v={{ site.time | date: '%s' }}" defer></script>
+<script src="js/tv.js?v={{ site.time | date: '%s' }}" defer></script>
 </head>
 <body>
 <!-- The spiral of light behind the page: js/glow.js draws it here. Take this line out to switch it off. -->
@@ -187,6 +189,33 @@
       </div>
       <button id="dplay">▶ PLAY</button>
       <div class="who" id="who"></div>
+    </section>
+
+    <!-- Jurtu TV (js/tv.js): plays the best runs of the day back, from the moves the players made. Take this block out to switch it off. -->
+    <section class="tv" id="tv" aria-label="Jurtu TV: replays of the best runs of the day">
+      <p class="tvtag">JURTU TV · BEST RUNS OF THE DAY</p>
+      <div class="tvset">
+        <div class="tvscreen" id="tvscreen">
+          <canvas class="tvamb" id="tvamb" width="16" height="12" aria-hidden="true"></canvas>
+          <canvas class="tvcv" id="tvcv" width="2" height="2" aria-hidden="true"></canvas>
+          <canvas class="tvsnow" id="tvsnow" width="96" height="72" aria-hidden="true"></canvas>
+          <p class="tvend" id="tvend" hidden></p>
+        </div>
+        <div class="tvstrip">
+          <p class="tvbadge" id="tvbadge"><i></i><span>REPLAY</span></p>
+          <div class="tvbar" aria-hidden="true"><i id="tvfill"></i></div>
+          <p class="tvchan" id="tvchan"></p>
+        </div>
+      </div>
+      <div class="tvinfo">
+        <h2 id="tvgame">Tuning in…</h2>
+        <p class="tvwho"><b id="tvname"></b><span id="tvwhen"></span></p>
+        <p class="tvscore"><span id="tvlabel">Score</span><b id="tvnum">0</b></p>
+        <div class="tvbtns">
+          <div class="tvchs" id="tvchs" role="group" aria-label="Channels"></div>
+          <button class="tvplay" id="tvplay" type="button" disabled>▶ PLAY</button>
+        </div>
+      </div>
     </section>
 
     <!-- The most liked games (js/likes.js fills it in). It stays hidden until four games have a like. -->
@@ -248,6 +277,15 @@
       <a href="terms.html">Terms</a>
       <a href="privacy.html">Privacy policy</a>
     </footer>
+
+    <!-- The live record strip: moving text along the bottom of the window with the newest records (js/ticker.js fills
+         it in). It lies on top of the page, so nothing above moves. Take these lines out to switch it off. -->
+    <aside class="ticker" id="ticker" aria-label="Newest records" hidden>
+      <button class="tk-live" id="tklive" type="button" title="Open the leaderboard"><i></i><span>LIVE</span></button>
+      <div class="tk-view" aria-hidden="true"><div class="tk-track" id="tktrack"></div></div>
+      <button class="tk-close" id="tkclose" type="button" aria-label="Hide the record strip" title="Hide">✕</button>
+      <p class="sr" id="tkread"></p>
+    </aside>
   </div>
 
   <section class="boards" id="boards" hidden>

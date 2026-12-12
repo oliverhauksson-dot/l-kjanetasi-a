@@ -10,6 +10,8 @@ It is two pieces, both free:
 What it keeps: every game's all-time top 10, the names and their PINs (only a scrambled copy of each PIN), how often
 each game is played (the front page puts the most played first), each player's scores and badges for their other devices,
 the thumbs up each game got (the "Most liked" row on the front page), and the last 20 times Snake's crown changed hands.
+It also hands out the newest records for the strip of moving text along the bottom of the front page (see "The record
+strip" below).
 
 The site itself lives on **jurtu.com** (its DNS is at Wix), while the Worker stays on `pocketarcade.net/api/*` (that DNS is on Cloudflare).
 On jurtu.com the games call `https://pocketarcade.net/api/...` directly; the Worker's CORS headers allow that. So:
@@ -140,6 +142,39 @@ device and is sent again later.
 
 To look at the numbers: `SELECT * FROM liked ORDER BY n DESC;` in the D1 console.
 To wipe one game's likes: `DELETE FROM likes WHERE game = 'snake'; DELETE FROM liked WHERE game = 'snake';`
+
+## Jurtu TV
+
+The screen on the front page plays the best runs of the day back. A run is not saved as video but as a "tape": the
+player's keys and taps and how long every frame took, a few thousand letters. The website plays the tape back through
+the game's own code (`js/tv.js`), so what you see is the real run.
+
+- Only games marked `tv: true` in `GAMES` are on TV, and only players with a name and PIN. The main `README.md` says
+  what a game needs before it can be marked.
+- The Worker keeps one tape per name per game per day, for the 3 best names (`TV_KEEP`), and deletes days older than a
+  week (`TV_DAYS`). So the table never holds more than 3 x 7 runs per game. One tape can be at most 120,000 letters
+  (`TAPE_MAX`); a normal one is 1,000 to 10,000.
+- The Worker cannot check that a run is real. Every browser does that instead: it plays the tape with the picture off
+  and only shows it if it ends with the score it says. So a made-up score is never shown. The worst a cheater can do
+  is take one of a day's three places with a tape that nobody gets to see.
+- Before anyone has played today, the TV shows the newest day there is, and before that the demo runs in `tv/demo.json`.
+
+To see what is on: `SELECT game, day, name, score FROM tapes ORDER BY day DESC, game, score DESC;` in the D1 console.
+To take a run off: `DELETE FROM tapes WHERE game = 'snake' AND name = 'BADNAME';`
+
+## The record strip (news)
+
+The band of moving text along the bottom of the front page ("OLIVER just set a new Snake record") asks the Worker at
+`pocketarcade.net/api/news`. Nothing extra is saved for it: the Worker reads every board's top 10 with the time each
+score was set, and sends the 16 newest plus every board's number 1. So only names that are on a top 10 anyway are sent,
+and a name taken off a board (see "Removing a bad name") is gone from the strip within a minute or two.
+
+A game with no leaderboard on the site must not show there: give its line in `GAMES` `noBoard: true` (Territory.io has it).
+
+**Until the Worker is updated** (pasted by hand, or by itself after "Make it update by itself"), the old Worker answers
+"Not found" for `/api/news`. The strip then still works, in a simpler way: it reads a few boards and shows who holds the
+records, without "just" or "5 min ago", and its label says RECORDS instead of LIVE. To test: open
+https://pocketarcade.net/api/news. A new Worker answers with `{"now":...,"news":[...`.
 
 ## The crown (Snake's world champion)
 
