@@ -89,6 +89,57 @@
     }
     return layer;
   }
+  // When a game is closed its cached drawings are given back (Flip Rider alone held about 150 MB of them).
+  // A game never keeps a cached drawing in a variable of its own: it asks cached() every time it draws.
+  function freeLayers() { layers.forEach((layer) => { layer.width = 0; layer.height = 0; }); layers.clear(); }
+
+  /* ---------- Slow computers ----------
+     What a game found out about this computer's speed is kept here for a week, so the next visit starts at the picture
+     quality the last one ended at instead of finding it out again (a week, so one bad day doesn't stick for good).
+     - A 3D game keeps its own quality steps and asks gfx.start() where to begin, and tells gfx.keep() when it steps down.
+       On a computer whose browser has no usable graphics chip (it draws 3D with the processor), it begins at its lowest.
+     - A flat game is watched by the game loop below (see "softer"): if it runs slowly it is drawn with fewer pixels. */
+  const gfx = {
+    saved: null, weak: null,
+    read() {
+      if (!this.saved) { try { this.saved = JSON.parse(localStorage.getItem('arcade:gfx')) || {}; } catch (e) { this.saved = {}; } }
+      return this.saved;
+    },
+    // True when the browser can only draw 3D with the processor ("software rendering"), or not at all. Two signs:
+    // the browser refuses a 3D picture that must not be slow, or it names a software renderer (SwiftShader in Chrome
+    // and Edge, llvmpipe in Firefox on Linux, Microsoft Basic Render Driver on Windows).
+    soft() {
+      if (this.weak === null) {
+        this.weak = false;
+        try {
+          const c = document.createElement('canvas'), gl = c.getContext('webgl', { failIfMajorPerformanceCaveat: true });
+          if (!gl) this.weak = true;
+          else {
+            const info = gl.getExtension('WEBGL_debug_renderer_info');
+            const name = String(gl.getParameter(gl.RENDERER)) + ' ' + (info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : '');
+            this.weak = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);
+            const lose = gl.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext();
+          }
+          c.width = c.height = 0;
+        } catch (e) { this.weak = true; }
+      }
+      return this.weak;
+    },
+    // Where a game starts: what it ended at within the last week, else the top, or the bottom without a graphics chip.
+    start(gid, top, low) {
+      const v = this.get(gid);
+      return v !== null ? clamp(v, low, top) : this.soft() ? low : top;
+    },
+    // What was kept for a game within the last week, or null.
+    get(gid) {
+      const v = this.read()[gid], day = Math.floor(Date.now() / 864e5);
+      return Array.isArray(v) && day - v[1] <= 7 && day >= v[1] ? Math.round(Number(v[0]) || 0) : null;
+    },
+    keep(gid, q) {
+      const all = this.read(); all[gid] = [q, Math.floor(Date.now() / 864e5)];
+      try { localStorage.setItem('arcade:gfx', JSON.stringify(all)); } catch (e) {}
+    },
+  };
 
   /* ---------- Loading games ---------- */
   const GAMES = {};
@@ -330,9 +381,10 @@
   /* ---------- Play next ---------- */
   // At game over, three other games to try, so a player who is done with one finds the next.
   const next = $('#next');
-  function showNext() {
+  // only: a list of game ids to pick from (the "too slow here" box offers light games). Without it, any other game.
+  function showNext(only) {
     const row = next.querySelector('div'); row.textContent = '';
-    const others = [...$c('.menu [data-game]')].filter((c) => c.dataset.game !== id);
+    const others = [...$c('.menu [data-game]')].filter((c) => c.dataset.game !== id && (!only || only.includes(c.dataset.game)));
     for (let i = others.length - 1; i > 0; i--) { const j = Math.floor(realRandom() * (i + 1)); [others[i], others[j]] = [others[j], others[i]]; }
     others.slice(0, 3).forEach((card) => {
       const gid = card.dataset.game, b = document.createElement('button');
@@ -347,6 +399,7 @@
       b.addEventListener('pointerenter', () => load(gid).catch(() => {}), { once: true });
       row.appendChild(b);
     });
+    next.querySelector('h4').textContent = only ? 'Quick games' : 'Play next';
     next.hidden = false;
   }
 
@@ -794,6 +847,8 @@
   // Physics runs in small steps so a fast ball can't skip through a paddle or brick when a phone drops frames.
   const STEP = 1 / 120;
   function loop(t) {
+    watchSpeed(t - last);
+    if (!running) return; // The "too slow here" box just stopped the game.
     let dt = Math.max(0, Math.min((t - last) / 1000, 1 / 30)); last = t; // The first frame's time can be a hair before last.
     // A recorded run notes how long every frame took, as a whole number of TICKs, and plays with exactly that.
     if (tape) { const q = Math.round(dt * TICK); tape.f.push(q); dt = q / TICK; }
@@ -810,6 +865,51 @@
     if (running) raf = requestAnimationFrame(loop);
   }
   function paint() { game.draw(); drawPops(); drawBanner(); }
+
+  /* ---------- Softer: a slow game gets a lighter picture ----------
+     The loop notes how long the frames take (speed.gap, an average over the last second or so).
+     - A flat game under about 45 frames a second for 3 seconds is drawn with fewer pixels: 70% of the width and height,
+       then 50% (see fit()). The picture gets a little softer and painting it gets quicker. If a step doesn't make the
+       game at least 15% quicker, pixels were not the problem (a phone in battery saving draws 30 frames a second
+       whatever happens), so the step is taken back and not tried again for a week.
+     - A 3D game has its own quality steps (it says so with ownQuality) and tells where it is with lowest.
+     - A game that is still under about 10 frames a second for 5 seconds at its lightest gets the "too slow here" box
+       once: this computer can't run it, here are three games it can. */
+  const SOFT = [1, 0.7, 0.5];
+  const QUICK = ['snake', 'flappy', 'stack', 'slice', 'breakout', 'pong', 'snapgrid', 'muncher', 'words', 'runner', 'fishing'];
+  const speed = { gap: 16, watch: 0, slowFor: 0, level: 0, trial: null, gaveUp: {}, hinted: {} };
+  function watchStart() {
+    speed.gap = 16; speed.watch = 0; speed.slowFor = 0; speed.trial = null;
+    // A flat game's step is kept as 0, -1 or -2, and 1 for "fewer pixels didn't help here".
+    const was = game && !game.dom && !game.ownQuality ? gfx.get(id) : null;
+    speed.level = was === null ? 0 : clamp(-was, 0, SOFT.length - 1);
+    if (was === 1) speed.gaveUp[id] = 1;
+  }
+  function watchSpeed(ms) {
+    if (!(ms > 0) || ms > 1500 || game.dom || phase !== 'play') return; // The first frame, or the page was in the background.
+    const S = speed;
+    S.gap += (ms - S.gap) * (1 - Math.exp(-ms / 700)); S.watch += ms;
+    S.slowFor = S.gap > 105 ? S.slowFor + ms : 0;
+    const lightest = game.ownQuality ? !!game.lowest : S.level === SOFT.length - 1 || !!S.gaveUp[id];
+    if (S.slowFor > 5000 && lightest && !S.trial && !S.hinted[id]) { tooSlow(); return; }
+    if (game.ownQuality) return;
+    if (S.trial) {
+      if (S.watch < 2500) return;
+      if (S.gap > S.trial.gap * 0.85) { S.level = S.trial.level; S.gaveUp[id] = 1; gfx.keep(id, S.level ? -S.level : 1); fit(); } else gfx.keep(id, -S.level);
+      S.trial = null; S.watch = 0;
+    } else if (S.watch > 3000 && S.gap > 22.5 && S.level < SOFT.length - 1 && !S.gaveUp[id]) {
+      S.trial = { gap: S.gap, level: S.level }; S.level++; S.watch = 0; fit();
+    }
+  }
+  function tooSlow() {
+    speed.hinted[id] = 1; speed.slowFor = 0;
+    if (window.track) window.track('too_slow', { game_name: id });
+    letGo();
+    running = false; cancelAnimationFrame(raf); phase = 'paused';
+    showOverlay('Too slow here', 'This game needs a faster ' + (touch ? 'phone' : 'computer') + ' than this one. Try one of these quick games, or keep playing.', 'Keep playing', play);
+    showNext(QUICK);
+    if (next.scrollIntoView) next.scrollIntoView({ block: 'nearest' }); // The three games sit under the game: bring them into view.
+  }
 
   /* ---------- Jurtu TV: recording a run ----------
      The TV on the front page (js/tv.js) plays the day's best runs back. A run is not saved as video but as what the
@@ -1006,6 +1106,7 @@
     $('#blabel').textContent = game.bestLabel || (game.lowerWins ? 'Fewest' : 'Best');
     bestEl.textContent = fmtBest(game.boardId || gid); $('#hint').innerHTML = game.hint;
     $('#mem').hidden = !game.dom; cv.hidden = !!game.dom;
+    watchStart();
     if (!game.dom) {
       dpr = Math.min(window.devicePixelRatio || 1, 2);
       cv.width = game.W * dpr; cv.height = game.H * dpr;
@@ -1023,6 +1124,7 @@
   function stopGame() {
     running = false; cancelAnimationFrame(raf); phase = 'idle';
     if (game && game.stop) game.stop();
+    freeLayers();
     tape = null;
     daily = null; Math.random = realRandom;
     board.hide(); next.hidden = true;
@@ -1135,7 +1237,8 @@
       scale = Math.max(1, cv.clientWidth / game.W);
     } else stage.style.maxWidth = game.W + 'px';
     // Draw with more pixels when the game is shown bigger, so it stays sharp.
-    const d = Math.min(Math.min(window.devicePixelRatio || 1, 2) * scale, 4);
+    // ... and with fewer when the game runs slowly on this computer (see "Softer" above), but never under half a pixel each.
+    const d = Math.max(0.5, Math.min(Math.min(window.devicePixelRatio || 1, 2) * scale, 4) * (game.ownQuality ? 1 : SOFT[speed.level]));
     if (Math.abs(d - dpr) > 0.05) {
       dpr = d; cv.width = Math.round(game.W * dpr); cv.height = Math.round(game.H * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1283,7 +1386,7 @@
   window.Arcade = {
     ctx, C, $, rand, clamp, font, shuffle, cached, store, sfx, setScore, over,
     tween, pop, shake, calm, banner: showBanner, // Smooth animation: see "Smooth animation" above.
-    seeded, withRandom, lag, touch,
+    seeded, withRandom, lag, touch, gfx,
     playing: () => phase === 'play',
     register(gid, g) { GAMES[gid] = g; },
     // For 3D games: gives the graphics memory back when the game is closed. A game calls it from stop() with its three.js

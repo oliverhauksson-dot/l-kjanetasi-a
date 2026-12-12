@@ -543,6 +543,7 @@
   /* ---------- The game ---------- */
   const golf = {
     W, H, color: 'var(--lime)', title: 'Minigolf', label: 'Shots', lowerWins: true, quietScore: true,
+    ownQuality: 1, lowest: false, // The shell leaves the picture quality to this game (see quality()); lowest: it can't go lighter.
     intro: 'Pull back and let go to putt. Play 9 holes against 3 bots in as few shots as you can.',
     hint: 'Pull back anywhere and let go to putt; slide sideways to aim. Or <kbd>←</kbd><kbd>→</kbd> aim, <kbd>↑</kbd><kbd>↓</kbd> power, <kbd>Space</kbd> putt, <kbd>C</kbd> view the hole. <kbd>P</kbd> to pause',
     // Closing the game gives the 3D picture's memory back (see Arcade.free3d). draw() builds it again next time.
@@ -985,14 +986,14 @@
       const now = performance.now(), fdt = Math.min(0.1, (now - (G.last || now)) / 1000); G.last = now;
       // A phone that can't keep up gets fewer extras (see quality()). It is judged on 3 seconds of play, not a number of frames,
       // so a very slow phone gets the lighter picture after seconds instead of half a minute.
-      if (fdt > 0) { G.watch += fdt; G.lag = G.lag * 0.97 + fdt * 0.03; if (G.watch > 3 && G.lag > 1 / 38 && G.q > 0) { quality(G.q - 1); G.watch = 0; G.lag = 1 / 60; } }
+      if (fdt > 0) { G.watch += fdt; G.lag = G.lag * 0.97 + fdt * 0.03; if (G.watch > 3 && G.lag > 1 / 38 && G.q > -1) { quality(G.q - 1); if (Arcade.gfx) Arcade.gfx.keep('minigolf', G.q); G.watch = 0; G.lag = 1 / 60; } }
       if (pod) this.drawPodium(); else { G.group.visible = true; if (G.pod) G.pod.visible = false; this.drawBalls(fdt, now); }
       const cam = G.cam;
       cam.position.set(...this.cam.p); cam.lookAt(...this.cam.l);
       G.sky.position.copy(cam.position);
       const l = this.cam.l;
       G.sun.position.set(l[0] + 30, l[1] + 60, l[2] - 20); G.sun.target.position.set(l[0], l[1], l[2]); G.sun.target.updateMatrixWorld();
-      const cw = Math.min(ctx.canvas.width, G.q ? 900 : 640), ch = Math.round(cw * H / W);
+      const cw = Math.min(ctx.canvas.width, G.q >= 1 ? 900 : G.q === 0 ? 640 : 320), ch = Math.round(cw * H / W);
       if (G.cw !== cw) { G.cw = cw; G.r.setSize(cw, ch, false); }
       // Anything between the camera and your ball fades out.
       const want = new Map(), me = this.me().ball, tgt = [me.x, me.y + 0.6, me.z];
@@ -1332,7 +1333,7 @@
   };
 
   /* ---------- 3D ---------- */
-  let G = null, lastQ = 2; // lastQ: the picture quality this phone ended up at, kept for the next time the game is opened.
+  let G = null, lastQ = null; // lastQ: the picture quality this phone ended up at, kept for the next time the game is opened.
   // The colours of the sky islands: by day, and for Christmas at dusk with snow.
   const LOOK = XMAS
     ? { zenith: '#0a1034', horizon: '#7d5b98', below: '#262d5c', fog: '#3d3a72', glow: ['#ff9c86', 0.08, 0.55, 300],
@@ -1420,10 +1421,11 @@
   }
 
   function setup() {
-    try { G = { r: new T.WebGLRenderer({ antialias: true }) }; } catch (e) { failed = true; G = null; return; }
+    if (lastQ === null) lastQ = Arcade.gfx ? Arcade.gfx.start('minigolf', 2, -1) : 2;
+    try { G = { r: new T.WebGLRenderer({ antialias: lastQ >= 0 }) }; } catch (e) { failed = true; G = null; return; }
     const r = G.r;
     r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap; r.setPixelRatio(1);
-    G.q = lastQ; G.lag = 0; G.watch = 0; // Quality: 2 = everything, 1 = no far islands or clouds, 0 = no shadows either.
+    G.q = lastQ; G.lag = 0; G.watch = 0; // Quality: 2 = everything, 1 = no far islands or clouds, 0 = no shadows either, -1 = also a small picture with no smooth edges.
     G.scene = new T.Scene(); G.scene.fog = new T.Fog(LOOK.fog, 80, 300);
     G.cam = new T.PerspectiveCamera(55, W / H, 0.3, 900);
     G.scene.add(new T.HemisphereLight(LOOK.hemi[0], LOOK.hemi[1], LOOK.hemi[2]));
@@ -1911,7 +1913,7 @@
   }
   // Slow phones get fewer extras: 1 hides the far islands and clouds, 0 also turns off shadows.
   function quality(q) {
-    G.q = q;
+    G.q = q; golf.lowest = q <= -1;
     for (const m of G.dyn.far) m.visible = q >= 2;
     for (const c of G.dyn.clouds) c.s.visible = q >= 2;
     G.sun.castShadow = q >= 1;
