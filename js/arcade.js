@@ -343,6 +343,7 @@
     $('#ovt').textContent = title; $('#ovp').textContent = text; $('#ovb').textContent = btn;
     shareInfo = share || null; shareBtn.hidden = !share; shareBtn.textContent = SHARE;
     ovAction = action; ov.hidden = false; board.hide(); next.hidden = true;
+    hideTip();
     // The box fades in and its words slide up into place.
     stopTween(ovTw);
     const move = calm() ? 0 : 22;
@@ -358,7 +359,7 @@
   const shareBtn = $('#ovs'), SHARE = 'Challenge a friend';
   let shareInfo = null;
   shareBtn.addEventListener('click', async () => {
-    const s = shareInfo; if (!s) return;
+    const s = shareInfo; if (!s || overGuard()) return;
     const what = s.label.toLowerCase();
     const own = game && game.shareText ? game.shareText(s) : null;
     const text = own || (s.day
@@ -828,6 +829,9 @@
     const name = card ? card.querySelector('h2').textContent + (sub ? ': ' + sub.name : '') : '';
     boards.style.setProperty('--c', card ? card.style.getPropertyValue('--c') : 'var(--amber)');
     $$('#btabs button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tab === tab)));
+    // On a phone the tabs are one row that slides sideways: bring the picked one to the middle of it.
+    const on = btabs.querySelector('[aria-pressed="true"]');
+    if (on && btabs.scrollWidth > btabs.clientWidth + 1) { const a = on.getBoundingClientRect(), r = btabs.getBoundingClientRect(); btabs.scrollLeft += (a.left + a.width / 2) - (r.left + r.width / 2); }
     const title = 'All-time top 10 · ' + name;
     blist.textContent = ''; const h = document.createElement('h4'); h.textContent = title; const p = document.createElement('p'); p.textContent = 'Loading...'; blist.append(h, p);
     const { data, error } = await api(boardUrl(gid));
@@ -863,13 +867,19 @@
     $('#bback').addEventListener('click', closeBoards);
   }
 
-  $('#ovb').addEventListener('click', () => ovAction && ovAction());
+  $('#ovb').addEventListener('click', () => { if (!overGuard()) ovAction && ovAction(); });
 
   // Physics runs in small steps so a fast ball can't skip through a paddle or brick when a phone drops frames.
   const STEP = 1 / 120;
   function loop(t) {
     watchSpeed(t - last);
     if (!running) return; // The "too slow here" box just stopped the game.
+    if (waitTap) {
+      // Waiting for the first tap (see "Phones and tablets"): the game is drawn but doesn't move, and no frame is recorded.
+      last = t;
+      try { paint(); } catch (e) { crashed(e); return; }
+      raf = requestAnimationFrame(loop); return;
+    }
     let dt = Math.max(0, Math.min((t - last) / 1000, 1 / 30)); last = t; // The first frame's time can be a hair before last.
     // A recorded run notes how long every frame took, as a whole number of TICKs, and plays with exactly that.
     if (tape) { const q = Math.round(dt * TICK); tape.f.push(q); dt = q / TICK; }
@@ -926,11 +936,120 @@
     speed.hinted[id] = 1; speed.slowFor = 0;
     if (window.track) window.track('too_slow', { game_name: id });
     letGo();
-    running = false; cancelAnimationFrame(raf); phase = 'paused';
+    running = false; cancelAnimationFrame(raf); phase = 'paused'; paintBar();
     showOverlay('Too slow here', 'This game needs a faster ' + (touch ? 'phone' : 'computer') + ' than this one. Try one of these quick games, or keep playing.', 'Keep playing', play);
     showNext(QUICK);
     if (next.scrollIntoView) next.scrollIntoView({ block: 'nearest' }); // The three games sit under the game: bring them into view.
   }
+
+  let touch = false; try { touch = matchMedia('(pointer: coarse)').matches; } catch (e) {} // A phone or tablet: fingers, not a mouse.
+
+  /* ---------- Phones and tablets ----------
+     html.touchui switches on the touch look of the game screen (css/arcade.css): one slim bar of round buttons (◀, pause,
+     sound) with the game's name and scores, and on a phone turned sideways that bar runs down the left side. The keyboard
+     line under the game is hidden; a short tip shows over the game for a few seconds instead. Computers keep it all as it was. */
+  document.documentElement.classList.toggle('touchui', touch);
+  // A pause button (computers have the P key). Made here rather than in the page, so a page saved for offline before
+  // this button existed still gets it.
+  const pauseBtn = document.createElement('button');
+  pauseBtn.type = 'button'; pauseBtn.id = 'pausebtn'; pauseBtn.className = 'pausebtn'; pauseBtn.hidden = true;
+  pauseBtn.textContent = 'PAUSE'; pauseBtn.setAttribute('aria-label', 'Pause');
+  $('#sound2').after(pauseBtn);
+  pauseBtn.addEventListener('click', () => { if (phase === 'play') pause(); else if (phase === 'paused' && ovAction) ovAction(); pauseBtn.blur(); });
+  function paintBar() {
+    const paused = phase === 'paused';
+    pauseBtn.hidden = !(touch && game && !game.dom && (phase === 'play' || paused));
+    pauseBtn.classList.toggle('on', paused); pauseBtn.setAttribute('aria-label', paused ? 'Resume' : 'Pause');
+  }
+  // The tip over the game: how to play with fingers, and on a phone held the wrong way for this game, to turn it.
+  const TIPS = {
+    runner: 'Tap anywhere to jump, hold to jump higher', breakout: 'Drag left and right to move',
+    memory: 'Tap two cards to find a pair', pong: 'Drag up and down to move your bat', snapgrid: 'Drag a piece onto the grid',
+    invaders: 'Drag to move, tap to fire', flappy: 'Tap anywhere to fly up', muncher: 'Swipe to move', rhythm: 'Tap to jump, hold to keep jumping',
+    chase: 'Drag anywhere to drive', tower: 'Tap the grass to build, tap a tower to upgrade', fishing: 'Hold to cast, tap to hook, hold to reel',
+    stack: 'Tap anywhere to drop the block', minigolf: 'Pull back and let go to putt', words: 'Tap the letters to make a word',
+    higherlower: 'Tap HIGHER or LOWER', pool: 'Drag on the table to aim, pull the power bar to shoot', gp: 'Steer with ◀ ▶, brake with BRAKE',
+    pingpong: 'Slide left and right, your bat swings by itself', lights: 'Tap the moment the lights go out', slice: 'Swipe to slice the fruit, not the chillies',
+    ladder: 'Tap the letters to make the next word', ski: 'Hold a side to steer, swipe up and let go to jump',
+    fliprider: 'Left buttons lean, right buttons brake and gas', territory: 'Drag to steer, loop back to your land to capture it',
+  };
+  const tipEl = document.createElement('div'); tipEl.className = 'tip'; tipEl.hidden = true; tipEl.setAttribute('aria-hidden', 'true');
+  stage.insertBefore(tipEl, ov);
+  let tipTimer = 0, tipWide = null;
+  function hideTip() { clearTimeout(tipTimer); tipEl.hidden = true; tipEl.classList.remove('out'); }
+  function showTip() {
+    hideTip();
+    if (!touch || !game || phase !== 'play') return;
+    const phone = Math.min(innerWidth, innerHeight) < 600, wide = innerWidth > innerHeight;
+    let turn = '';
+    if (phone && !game.dom && game.W && game.H) {
+      if (wide && game.H > game.W * 1.15) turn = '↻ Turn your phone upright for a bigger game';
+      else if (!wide && game.W > game.H * 1.3 && id !== 'rhythm' && id !== 'fliprider') turn = '↻ Turn your phone sideways for a bigger game'; // Those two say so themselves.
+    }
+    const text = TIPS[id] || '';
+    if (!text && !turn) return;
+    tipEl.textContent = text;
+    if (turn) { const b = document.createElement('b'); b.textContent = turn; tipEl.appendChild(b); }
+    tipEl.hidden = false; tipWide = wide;
+    tipTimer = setTimeout(() => { tipEl.classList.add('out'); tipTimer = setTimeout(hideTip, 450); }, 4500);
+  }
+  window.addEventListener('resize', () => { if (!tipEl.hidden && tipWide !== null && (innerWidth > innerHeight) !== tipWide) hideTip(); }); // Turned: the advice is old.
+  // Sleigh Ride and Ski Runner wait for the first tap before they move (on a phone the run used to be over before the
+  // player had found the game). Nothing is recorded while waiting, so a run on Jurtu TV plays back the same.
+  const READY = { flappy: 'TAP TO FLY', runner: 'TAP TO START' };
+  const readyEl = document.createElement('div'); readyEl.className = 'ready'; readyEl.hidden = true; readyEl.setAttribute('aria-hidden', 'true');
+  stage.insertBefore(readyEl, ov);
+  let waitTap = false;
+  function waitFor() { waitTap = touch && !!READY[id] && !!game && !game.dom; readyEl.hidden = !waitTap; if (waitTap) readyEl.textContent = READY[id]; }
+  function endWait() { waitTap = false; readyEl.hidden = true; }
+  // In games played with one tap (fly, jump, drop, cast), a tap anywhere on the game screen counts, not only on the
+  // game itself: beside a small game, or on the side of a phone held sideways, where the thumbs are.
+  // Snake and Maze Muncher take a swipe anywhere on the screen the same way: a swipe can then start high up, away
+  // from the bottom edge of an iPhone, where a swipe up goes to the home screen and leaves Safari.
+  const ANYWHERE = new Set(['flappy', 'runner', 'stack', 'fishing']), SWIPE_ANYWHERE = new Set(['snake', 'muncher']);
+  let anyFinger = null, anySwipe = null;
+  screen.addEventListener('pointerdown', (e) => {
+    if (!touch || phase !== 'play' || !game || e.target === cv) return;
+    if (e.target.closest && e.target.closest('button, a, input, .ov, .lb, .next, .hud')) return;
+    if (SWIPE_ANYWHERE.has(id) && (game.swipe || game.tap)) {
+      if (anySwipe !== null || swipeStart) return;
+      e.preventDefault();
+      anySwipe = e.pointerId; swipeStart = { x: e.clientX, y: e.clientY, moved: false };
+      return;
+    }
+    if (!game.press || !ANYWHERE.has(id)) return;
+    if (anyFinger !== null || fingerDown) return;
+    e.preventDefault();
+    anyFinger = e.pointerId; fingerDown = true;
+    feed('press', true, e);
+  });
+  document.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== anySwipe || !swipeStart || phase !== 'play' || !game) return;
+    const dx = e.clientX - swipeStart.x, dy = e.clientY - swipeStart.y;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) > 24) { if (game.swipe) feed('swipe', dx, dy); swipeStart = { x: e.clientX, y: e.clientY, moved: true }; }
+  });
+  const anyUp = (e) => {
+    if (e.pointerId === anySwipe) {
+      anySwipe = null;
+      if (phase === 'play' && game && game.tap && swipeStart && !swipeStart.moved) feed('tap');
+      swipeStart = null;
+      return;
+    }
+    if (e.pointerId !== anyFinger) return;
+    anyFinger = null;
+    const was = fingerDown; fingerDown = false;
+    if (was && phase === 'play' && game && game.press) feed('press', false);
+  };
+  document.addEventListener('pointerup', anyUp);
+  document.addEventListener('pointercancel', anyUp);
+  // Quick taps that were meant for the game: at game over they would land on Play again (starting a new run before the
+  // player saw the score) or Challenge a friend (opening the share sheet). For a moment after the game ends those two
+  // buttons don't react to fingers.
+  let overAt = -1e9;
+  const overGuard = () => touch && performance.now() - overAt < 700;
+  // The same after ◀: a second quick tap would land on the front page and open whatever game card is under the finger.
+  let closedAt = -1e9;
+  document.addEventListener('click', (e) => { if (touch && screen.hidden && performance.now() - closedAt < 450) { e.preventDefault(); e.stopPropagation(); } }, true);
 
   /* ---------- Jurtu TV: recording a run ----------
      The TV on the front page (js/tv.js) plays the day's best runs back. A run is not saved as video but as what the
@@ -942,7 +1061,6 @@
      Only games that say so are recorded (tape: 1 in the game's file), never the Daily Challenge.
      When a run ends, js/tv.js checks it by playing it back, and sends it in if it is one of the day's best. */
   const TICK = 5000; // Frame times are kept in 5000ths of a second (0.2 ms).
-  let touch = false; try { touch = matchMedia('(pointer: coarse)').matches; } catch (e) {} // A phone or tablet: fingers, not a mouse.
   let tape = null; // The run being recorded, or null.
   let inGame = 0; // Above 0 while the game's own code is running (its reset, update, or a key or tap going in).
   let frameAt = 0; // When the last frame was worked out, for Arcade.lag().
@@ -967,6 +1085,7 @@
   // Every key, tap and drag goes to the game through here, so a recorded run can note it.
   // kind: 'key' (event, down), 'press' (down, event), 'point' ({ x, y }), 'swipe' (dx, dy) or 'tap'.
   function feed(kind, a, b) {
+    if (waitTap && !(kind === 'press' && !a) && !(kind === 'key' && !b)) endWait();
     const h = { lag: -1 };
     if (tape) {
       // Positions are rounded to a 16th of a game pixel and swipes to a quarter, and the game gets the rounded ones.
@@ -1012,7 +1131,7 @@
     running = false; cancelAnimationFrame(raf);
     tape = null;
     try { letGo(); } catch (e) {}
-    phase = 'crashed';
+    phase = 'crashed'; paintBar(); endWait();
     showOverlay('Oops!', 'Something went wrong in this game. Your best scores are safe. Tap Restart, or go back and pick another game.', 'Restart', startGame);
   }
   // Errors outside the game loop (a key or tap handler, something a game waits for) don't stop the game, but are counted too.
@@ -1026,11 +1145,13 @@
     ov.hidden = true; phase = 'play'; board.hide(); next.hidden = true;
     screen.scrollTop = 0; // Back up to the game, if the game over screen was scrolled down to the top 10.
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    paintBar();
     if (game.dom) return;
     running = true; last = frameAt = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(loop);
   }
   function fresh() { // A daily game starts the same way every time.
     clearPlayFx(); if (daily) seedRandom(daily); setScore(0);
+    waitFor();
     tapeStart();
     inGame++; try { game.reset(); } finally { inGame--; }
   }
@@ -1043,9 +1164,11 @@
     letGo();
     running = false; cancelAnimationFrame(raf); phase = 'paused';
     showOverlay('Paused', 'Take a breather.', 'Resume', play);
+    paintBar();
   }
   function over(score, msg, title) {
     running = false; cancelAnimationFrame(raf); phase = 'over';
+    overAt = performance.now(); paintBar(); endWait();
     const bid = game.boardId || id, none = score === null || score === undefined; // none: nothing to save (Apex GP with no clean lap)
     const prev = store.get(bid);
     const better = !none && (prev === null || (game.lowerWins ? score < prev : score > prev));
@@ -1139,9 +1262,11 @@
     emit('open', { id: gid, daily, title: game.title, label: game.label, lowerWins: !!game.lowerWins });
     // Picking a game starts it right away, with no extra Start button.
     play();
+    showTip();
   }
   function stopGame() {
     running = false; cancelAnimationFrame(raf); phase = 'idle';
+    paintBar(); endWait(); hideTip();
     if (game && game.stop) game.stop();
     freeLayers();
     tape = null;
@@ -1156,6 +1281,7 @@
     // Takes the game's history step away again. The browser does that a moment later, so it is counted until it has happened.
     if (history.state && history.state.arcadeGame && !closingFromBack && !ownBacks) { try { history.back(); ownBacks++; } catch (e) {} }
     stopGame();
+    closedAt = performance.now();
     setFull(false);
     showScreen(false);
     refreshMenu();
@@ -1186,6 +1312,13 @@
     if (screen.hidden) {
       // The browser's Forward button, back onto the step of a game that is already closed: step off it again.
       if (history.state && history.state.arcadeGame) { try { history.back(); ownBacks++; } catch (e) {} }
+      return;
+    }
+    if (touch && phase === 'play' && game && !game.dom) {
+      // Phones and tablets: a back swipe in the middle of a run (easy to do by mistake from the left edge of an
+      // iPhone, steering with a thumb) pauses the game and keeps it open. Going back again leaves.
+      try { history.pushState({ arcadeGame: 1 }, ''); } catch (e) {}
+      pause(); $('#ovp').textContent = 'Go back again to leave the game.';
       return;
     }
     closingFromBack = true; try { closeGame(); } finally { closingFromBack = false; }
@@ -1242,12 +1375,18 @@
     const room = () => {
       const cs = getComputedStyle(screen), gap = parseFloat(cs.rowGap) || 0;
       let h = screen.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 12; // 12 = the frame around the stage
-      [...screen.children].forEach((el) => { if (el !== stage && !el.hidden) h -= el.offsetHeight + gap; });
+      [...screen.children].forEach((el) => {
+        if (el === stage || el.hidden) return;
+        if (touch && !el.offsetParent) return; // Phones and tablets: the bar down the side (fixed) and the hidden keyboard line take no height.
+        h -= el.offsetHeight + gap;
+      });
       return h;
     };
     if (game.dom) {
       // A square board (Memory) shrinks to fit a short screen, like a phone turned sideways, so no row is cut off.
-      stage.style.maxWidth = (game.square && isFull() ? Math.max(220, Math.min(520, Math.floor(room()))) : 520) + 'px';
+      // On a tablet (fingers, and at least 600 px each way) the board gets bigger.
+      const cap = touch && Math.min(innerWidth, innerHeight) >= 600 ? 720 : 520;
+      stage.style.maxWidth = (game.square && isFull() ? Math.max(220, Math.min(cap, Math.floor(room()))) : cap) + 'px';
       return;
     }
     let scale = 1;
@@ -1345,7 +1484,7 @@
     if (game.key) held.forEach((key, code) => feed('key', { code, key, repeat: false, preventDefault() {} }, false));
     held.clear();
     if (fingerDown && game.press) feed('press', false);
-    fingerDown = false; swipeStart = null;
+    fingerDown = false; swipeStart = null; anyFinger = null; anySwipe = null;
   }
   window.addEventListener('blur', () => { if (phase === 'play') letGo(); });
 

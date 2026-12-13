@@ -135,19 +135,25 @@
       ctx.restore();
     },
     drawPad() {
+      // See-through round arrows on the dark under the board. Where a finger hits is the same as before (BUTTONS),
+      // so runs recorded on Jurtu TV still play back move for move.
       ctx.fillStyle = '#0a0812'; ctx.fillRect(0, this.W, this.W, PAD);
-      ctx.fillStyle = C.line; ctx.fillRect(0, this.W, this.W, 2);
+      ctx.fillStyle = 'rgba(184, 230, 92, 0.18)'; ctx.fillRect(0, this.W, this.W, 1);
       for (const b of BUTTONS) {
-        const on = (b.lit || 0) > 0; if (on) b.lit = Math.max(0, b.lit - 0.08);
-        ctx.fillStyle = on ? C.lime : '#211b31'; ctx.fillRect(b.x, b.y, BW, BH);
-        ctx.strokeStyle = C.lime; ctx.lineWidth = 2; ctx.strokeRect(b.x + 1, b.y + 1, BW - 2, BH - 2);
-        // The arrow: a triangle pointing the way the button turns.
-        const mx = b.x + BW / 2, my = b.y + BH / 2, r = 13;
-        ctx.fillStyle = on ? C.bg : C.lime; ctx.beginPath();
-        ctx.moveTo(mx + b.dx * r, my + b.dy * r);
-        ctx.lineTo(mx - b.dx * r * 0.6 + b.dy * r, my - b.dy * r * 0.6 + b.dx * r);
-        ctx.lineTo(mx - b.dx * r * 0.6 - b.dy * r, my - b.dy * r * 0.6 - b.dx * r);
-        ctx.closePath(); ctx.fill();
+        const lit = b.lit || 0; if (lit > 0) b.lit = Math.max(0, lit - 0.08);
+        const mx = b.x + BW / 2, my = b.y + BH / 2, rr = 27;
+        ctx.beginPath(); ctx.arc(mx, my, rr, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255, 255, 255, ' + (0.05 + 0.3 * lit) + ')'; ctx.fill();
+        ctx.strokeStyle = 'rgba(184, 230, 92, ' + (0.32 + 0.6 * lit) + ')'; ctx.lineWidth = 2; ctx.stroke();
+        // The arrow: a soft chevron pointing the way the button turns.
+        const r = 9, px = -b.dy, py = b.dx; // px, py: across the arrow.
+        ctx.strokeStyle = 'rgba(244, 236, 220, ' + (0.62 + 0.38 * lit) + ')'; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(mx - b.dx * r * 0.45 + px * r, my - b.dy * r * 0.45 + py * r);
+        ctx.lineTo(mx + b.dx * r * 0.55, my + b.dy * r * 0.55);
+        ctx.lineTo(mx - b.dx * r * 0.45 - px * r, my - b.dy * r * 0.45 - py * r);
+        ctx.stroke();
+        ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
       }
     },
   };
