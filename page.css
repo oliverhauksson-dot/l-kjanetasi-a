@@ -46,6 +46,3 @@ button.shot:hover::before { transform: scale(1.08); }
 button.shot:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
 .game h2 { padding: 0; border: 0; } /* The game's name above the game screen is not one of the page's section titles. */
 @media (max-width: 560px) { button.shot::before { width: 58px; height: 58px; margin: -29px 0 0 -29px; } button.shot::after { margin: -12px 0 0 -7px; border-left-width: 21px; border-block-width: 12px; } }
-/* The cookie box (js/consent.js draws it): its main button and heading in white, like the buttons of the site. */
-html #cookie-pop button.yes { background: var(--ink); border-color: var(--ink); color: var(--bg); }
-html #cookie-pop h2 { color: var(--ink); }

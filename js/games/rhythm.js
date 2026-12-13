@@ -1174,7 +1174,7 @@
     /* ----- Update ----- */
     update(dt) {
       this.t += dt;
-      // The site paused the game (P, another tab, the cookie box): come back to our own pause menu, not straight into a jump.
+      // The site paused the game (P, another tab): come back to our own pause menu, not straight into a jump.
       const now = performance.now(), gap = now - (this.lastU || now); this.lastU = now;
       if (gap > 300 && this.mode === 'play' && this.run && this.run.state === 'go') { this.togglePause(); return; }
       if (this.mode === 'load') { this.loadStep(); return; }
