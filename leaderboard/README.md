@@ -190,7 +190,7 @@ https://pocketarcade.net/api/news. A new Worker answers with `{"now":...,"news":
 
 ## The crown (Snake's world champion)
 
-The number 1 of Snake's top 10 is its world champion: the game shows "OLIVER er heimsmeistari í Snake" with a small
+The number 1 of Snake's top 10 is its world champion: the game shows "OLIVER is world champion in Snake" with a small
 crown. That needs nothing from this server but the top 10 itself, so it works with any version of `worker.js`.
 
 What this version adds: every time the crown changes hands it is written down (table `crowns`: who took it, with
