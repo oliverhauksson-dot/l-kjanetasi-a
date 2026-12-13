@@ -768,7 +768,7 @@ html.xmas .card::before { z-index: 4; } /* The Christmas snow stays on top of th
 .tvbar { flex: 1; height: 3px; border-radius: 2px; background: rgba(160, 190, 255, .16); overflow: hidden; }
 .tvbar i { display: block; height: 100%; background: var(--ink); transform: scaleX(0); transform-origin: 0 50%; }
 .tvinfo { grid-area: info; display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
-.tv h2 { font: 20px/1.25 var(--display); color: var(--ink); margin: 0 0 10px; }
+.tvgame { font: 20px/1.25 var(--display); color: var(--ink); margin: 0 0 10px; } /* The game on now. Not a heading: it says "Tuning in…" while the first run loads. */
 .tvwho { margin: 0; display: grid; gap: 3px; font-size: 14px; }
 .tvwho b { font: 13px/1.5 var(--display); letter-spacing: 1px; color: var(--gold); overflow-wrap: anywhere; }
 .tv.demo .tvwho b { color: var(--ice); }
@@ -809,7 +809,7 @@ html.xmas .card::before { z-index: 4; } /* The Christmas snow stays on top of th
   .tvset { width: 100%; max-width: 380px; margin: 0 auto 14px; align-self: start; }
   .tvscreen { aspect-ratio: 6 / 5; }
   .tvinfo { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "game score" "who score" "btns btns"; column-gap: 14px; align-items: start; }
-  .tv h2 { grid-area: game; font-size: 17px; margin: 0 0 6px; }
+  .tvgame { grid-area: game; font-size: 17px; margin: 0 0 6px; }
   .tvwho { grid-area: who; }
   .tvscore { grid-area: score; margin: 0; flex-direction: column; align-items: flex-end; gap: 6px; }
   .tvbtns { grid-area: btns; display: flex; align-items: stretch; gap: 10px; margin-top: 14px; }
