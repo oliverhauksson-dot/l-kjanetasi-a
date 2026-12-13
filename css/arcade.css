@@ -933,3 +933,110 @@ html.ticking body { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)
   .tk-view::-webkit-scrollbar { display: none; }
   .tk-live i, .tk-new, .ticker.flash::after { animation: none; }
 }
+
+/* Phones and tablets: tapping or holding a button, link, tab or card never selects its words (the blue highlight with
+   Copy and Paste), and Android's blue box doesn't flash over it. Words in the page's text can still be selected. */
+@media (pointer: coarse) {
+  html { -webkit-tap-highlight-color: rgba(255, 255, 255, .08); }
+  button, a, label, summary, select, [role="button"], [role="tab"], .card, .tk-item { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  button, summary, [role="button"], [role="tab"] { touch-action: manipulation; }
+}
+
+/* ---------- Phones and tablets: the game screen (html.touchui, set by js/arcade.js) ----------
+   One slim bar: a round ◀ on the left, the game's name, score and best, then round pause and sound buttons, all
+   see-through so the game stays the star. The keyboard line under the game is hidden (a short tip shows over the game
+   for a few seconds instead), so the game gets that room. Computers keep the screen as it was. */
+html.touchui .game.full { gap: 10px; }
+html.touchui .game.full .hint { display: none; }
+html.touchui .game.full .hud { flex-wrap: nowrap; gap: 8px; }
+html.touchui .game.full .hud .back, html.touchui .game.full .hud .sound, html.touchui .game.full .hud .pausebtn {
+  flex: none; width: 44px; height: 44px; min-width: 0; padding: 0; border-radius: 50%; font-size: 0; letter-spacing: 0;
+  color: var(--ink); cursor: pointer; background: rgba(255, 255, 255, .06) center / 22px 22px no-repeat;
+  border: 1px solid rgba(213, 230, 255, .26); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+}
+html.touchui .game.full .hud .back { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23d5e6ff' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14.5 5.5 8 12l6.5 6.5'/%3E%3C/svg%3E"); }
+html.touchui .game.full .hud .pausebtn { order: 3; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23d5e6ff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6.5v11M15 6.5v11'/%3E%3C/svg%3E"); }
+html.touchui .game.full .hud .pausebtn.on { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23d5e6ff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8.5 6v12l10-6z' fill='%23d5e6ff'/%3E%3C/svg%3E"); border-color: var(--c); }
+html.touchui .game.full .hud .sound { order: 4; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23d5e6ff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 9.5h3.2L11.5 6v12l-4.3-3.5H4z' fill='%23d5e6ff' stroke-width='1.6'/%3E%3Cpath d='M15 9.2a4 4 0 0 1 0 5.6M17.8 6.6a7.6 7.6 0 0 1 0 10.8'/%3E%3C/svg%3E"); }
+html.touchui .game.full .hud .sound[aria-pressed="false"] { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23d5e6ff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 9.5h3.2L11.5 6v12l-4.3-3.5H4z' fill='%23d5e6ff' stroke-width='1.6'/%3E%3Cpath d='M15.5 9.5l5 5M20.5 9.5l-5 5'/%3E%3C/svg%3E"); opacity: .7; }
+html.touchui .game.full .hud .pausebtn[hidden] { display: none; }
+html.touchui .game.full .hud .back:active, html.touchui .game.full .hud .sound:active, html.touchui .game.full .hud .pausebtn:active { background-color: rgba(255, 255, 255, .2); }
+html.touchui .game.full .hud h2 { order: 1; flex: 1 1 0; min-width: 0; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html.touchui .game.full .hud .stat { order: 2; flex: none; gap: 3px; }
+html.touchui .game.full .hud .stat span { font-size: 9px; letter-spacing: 0; white-space: nowrap; }
+html.touchui .game.full .hud .stat b { font-size: 14px; }
+/* A tablet: a bit bigger. */
+@media (min-width: 700px) and (min-height: 600px) {
+  html.touchui .game.full .hud .back, html.touchui .game.full .hud .sound, html.touchui .game.full .hud .pausebtn { width: 50px; height: 50px; background-size: 24px 24px; }
+  html.touchui .game.full .hud { gap: 14px; }
+  html.touchui .game.full .hud h2 { font-size: 14px; }
+  html.touchui .game.full .hud .stat span { font-size: 11px; }
+  html.touchui .game.full .hud .stat b { font-size: 17px; }
+}
+/* A phone turned sideways: the bar runs down the left side (clear of the notch), so the game gets the whole height. */
+@media (orientation: landscape) and (max-height: 520px) {
+  html.touchui .game.full { padding-inline: calc(max(10px, env(safe-area-inset-left)) + 62px) calc(max(10px, env(safe-area-inset-right)) + 62px); padding-block: max(8px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-bottom)); } /* The bottom edge is the iPhone's swipe-home line: the game keeps clear of it. */
+  html.touchui .game.full .hud {
+    position: fixed; z-index: 2; left: max(10px, env(safe-area-inset-left)); top: max(8px, env(safe-area-inset-top)); bottom: max(8px, env(safe-area-inset-bottom));
+    width: 52px; max-width: none; margin: 0; flex-direction: column; flex-wrap: nowrap; align-items: center; justify-content: flex-start; gap: 10px;
+  }
+  html.touchui .game.full .hud h2 { display: none; }
+  html.touchui .game.full .hud .stat { order: 5; text-align: center; justify-items: center; }
+  html.touchui .game.full .hud .stat:first-of-type { margin-top: auto; }
+  html.touchui .game.full .hud .stat span { font-size: 8px; max-width: 60px; overflow: hidden; text-overflow: ellipsis; }
+  html.touchui .game.full .hud .stat b { font-size: 12px; }
+}
+/* The first-game messages (badges, streaks) come up from the bottom while a game is open, not over ◀ and the score. */
+html.touchui.lock .toasts { top: auto; bottom: max(14px, env(safe-area-inset-bottom)); }
+/* The tip over the game, and the "tap to start" of Sleigh Ride and Ski Runner. They never catch a finger. */
+.tip, .ready { position: absolute; left: 50%; transform: translateX(-50%); pointer-events: none; text-align: center; }
+.tip {
+  top: 10px; width: max-content; max-width: calc(100% - 20px); padding: 8px 14px; border-radius: 16px;
+  background: rgba(6, 11, 31, .74); border: 1px solid rgba(213, 230, 255, .22); color: #eef5ff; font: 600 13px/1.35 var(--body);
+  transition: opacity .4s;
+}
+.tip b { display: block; color: var(--amber); font-weight: 600; }
+.tip.out { opacity: 0; }
+.ready {
+  top: 60%; padding: 13px 20px; border-radius: 999px; background: rgba(6, 11, 31, .5); border: 1px solid rgba(255, 255, 255, .3);
+  font: 13px/1 var(--display); color: #fff; white-space: nowrap; animation: readyPulse 1.1s ease-in-out infinite alternate;
+}
+@keyframes readyPulse { from { opacity: .55; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .ready { animation: none; } }
+
+/* ---------- Phones: the front page ----------
+   The games are tiles, two a row: the picture, the name and the best score (the words about each game are on its
+   own page, and on the card on a computer). All the games then fit in about three phone screens instead of ten. */
+@media (max-width: 560px) {
+  .menu { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: auto; gap: 12px; }
+  .menu .card { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 12px 12px 14px; align-items: start; }
+  .menu .card > svg { width: 100%; height: auto; aspect-ratio: 1; }
+  .menu .card h2 { font-size: 12px; margin: 0 0 6px; padding-right: 0; }
+  .menu .card p, .menu .card .meta span:first-child { display: none; }
+  .menu .card .meta { font-size: 12px; }
+  .card .pvcap { left: 10px; right: 10px; bottom: 10px; }
+  .card .pvcap b { font-size: 11px; }
+  .card .pvcap i { display: none; }
+  /* Leaderboard, streak, badges and Add to home screen: two a row, all the same size. */
+  .hbtns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hbtns .install:not([hidden]) { display: flex; align-items: center; justify-content: center; }
+  .hbtns .install, .hbtns #lbopen, .hbtns #streak, .hbtns #profopen { min-width: 0; width: 100%; min-height: 44px; padding: 8px 4px; font-size: 9px; letter-spacing: -.02em; white-space: nowrap; }
+  .hbtns:has(#install[hidden]) #lbopen { grid-column: 1 / -1; } /* Three buttons: the leaderboard gets the whole first row. */
+  /* The leaderboard's game tabs: one row that slides sideways, instead of a whole screen of tabs. */
+  #btabs { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; -webkit-mask-image: linear-gradient(90deg, #000 86%, transparent); mask-image: linear-gradient(90deg, #000 86%, transparent); }
+  #btabs::-webkit-scrollbar { display: none; }
+  #btabs button { flex: none; min-height: 40px; }
+  .daily .dtag { font-size: 9px; letter-spacing: 0; } .daily .dtag #dday { white-space: nowrap; } /* "DAILY CHALLENGE · DEC 13" on one line. */
+}
+/* Phones and tablets: the menu links at the top are easy to hit (44 px tall), without moving anything. */
+@media (pointer: coarse) {
+  .topnav a { padding-block: 17px; margin-block: -8px; }
+  .hbtns .install { min-height: 44px; }
+}
+/* A phone turned sideways: nothing under the notch, and a slimmer live strip at the bottom. */
+@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
+  body { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
+  .ticker { height: calc(34px + env(safe-area-inset-bottom, 0px)); font-size: 10px; }
+  .tk-live { font-size: 9px; }
+  .tk-item small { font-size: 10px; }
+}

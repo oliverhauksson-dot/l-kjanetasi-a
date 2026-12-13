@@ -1407,7 +1407,7 @@
       else if (this.mode === 'levels') this.drawLevels(th);
       else if (this.mode === 'shop') this.drawShop(th, pos);
       else if (this.mode === 'settings') this.drawSettings(th);
-      if (TOUCH && innerHeight > innerWidth * 1.05) {
+      if (TOUCH && innerHeight > innerWidth * 1.05 && innerWidth < 600) { // A phone held upright (a tablet is big enough).
         ctx.fillStyle = 'rgba(8,4,20,.85)'; ctx.fillRect(0, H - 30, W, 30);
         txt('↻ TURN YOUR PHONE SIDEWAYS FOR A BIGGER SCREEN', W / 2, H - 15, 9, GOLD);
       }
