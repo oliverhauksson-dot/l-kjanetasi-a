@@ -896,7 +896,6 @@ html.ticking body { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)
 .tk-item b { font-weight: 700; color: #fff; text-shadow: 0 0 14px rgba(127, 178, 255, .75); }
 .tk-item em { font-style: normal; color: var(--cyan); }
 .tk-item strong { font-weight: 700; color: var(--gold); font-variant-numeric: tabular-nums; }
-.tk-item small { font: 600 11px/1 var(--body); letter-spacing: 0; text-transform: none; color: var(--muted); }
 .tk-item.me b:not(.tk-from), .tk-item b.you { color: var(--gold); text-shadow: 0 0 14px rgba(243, 207, 124, .6); } /* Your own name. */
 .tk-crown { font-style: normal; font-size: 14px; line-height: 1; margin-right: -2px; }
 .tk-new { font-style: normal; font-size: 8px; letter-spacing: .1em; padding: 4px 6px 3px 7px; border-radius: 4px; color: #fff; background: #ff3b4e; animation: tk-new 1.6s ease-in-out infinite; }
@@ -921,7 +920,6 @@ html.ticking body { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)
   .tk-live { padding: 0 18px 0 11px; font-size: 9px; gap: 7px; }
   .tk-item { padding-left: 16px; gap: 8px; }
   .tk-item::after { margin-left: 8px; }
-  .tk-item small { font-size: 10px; }
   .tk-close { width: 34px; }
   html.ticking body { padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px)); }
 }

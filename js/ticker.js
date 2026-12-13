@@ -26,7 +26,7 @@
   const POLL = 90 * 1000; // Ask for news again this often while the front page is in view...
   const IDLE = 5 * 60 * 1000, IDLE_POLL = 10 * 60 * 1000; // ...but only every 10 minutes once nobody has touched the page for 5 (a tab left open in a classroom).
   const HOT = 60 * 60 * 1000; // Set less than an hour ago: "just set", with a NEW tag.
-  const RECENT = 7 * 864e5; // Set less than a week ago: the line says how long ago.
+  const RECENT = 7 * 864e5; // Set less than a week ago: "set a new record" / "is now #2". The strip never says when.
   const MOST = 24; // Lines in the strip at most.
   const UNIT = { memory: ' moves', minigolf: ' shots' }; // Boards where a bare number doesn't say what it counts.
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -42,7 +42,7 @@
   });
 
   let items = []; // { game, name, score, rank, at }, newest first. at is 0 when the server didn't say when.
-  let live = false; // The news comes with times (GET /api/news), so the strip can say "just" and "5 min ago".
+  let live = false; // The news comes with times (GET /api/news), so the strip can say "just set" and show NEW.
   let skew = 0; // The server's clock minus this device's, so a phone with a wrong clock still counts right.
   let shown = ''; // What the strip shows now, to tell when it has to be made again.
   let seen = 0; // When the newest score seen so far was set.
@@ -52,15 +52,6 @@
   let lastAsk = 0, asking = false;
 
   const age = (it) => (it.at ? Math.max(0, Date.now() + skew - it.at) : Infinity);
-  function ago(ms) {
-    const m = Math.floor(ms / 60000);
-    if (m < 2) return 'just now';
-    if (m < 60) return m + ' min ago';
-    const h = Math.floor(m / 60);
-    if (h < 24) return h + ' h ago';
-    const d = Math.floor(h / 24);
-    return d === 1 ? 'yesterday' : d + ' days ago';
-  }
   // 1250000 -> 1,250,000. Lap times (1:21.44) and reaction times (215 ms) come ready from Arcade.fmt.
   function scoreText(gid, v) {
     const t = A.fmt(gid, v);
@@ -69,14 +60,15 @@
   const stage = (it) => { const a = age(it); return a < HOT ? 0 : a < RECENT ? 1 : 2; };
 
   /* ---------- One line ---------- */
-  // 👑 OLIVER just set a new Snake record: 60 · 5 min ago     (number 1, set in the last hour)
-  // 👑 OLIVER set a new Snake record: 60 · 3 h ago            (number 1, set in the last week)
-  // 👑 OLIVER holds the Snake record: 60                      (number 1, older)
-  // RAGGA is now #2 in Snake with 51 · yesterday               (a top 10 place, set in the last week)
-  // RAGGA is #2 in Snake with 51                               (a top 10 place, older)
-  // 👑 TEDDA just took the Snake crown from OLIVER with 61 · 5 min ago   (number 1 of a game with a crown, when the
-  //    record was taken from another champion in the last week: it stands in place of the "set a new record" line)
+  // NEW 👑 OLIVER just set a new Snake record: 60     (number 1, set in the last hour)
+  // 👑 OLIVER set a new Snake record: 60              (number 1, set in the last week)
+  // 👑 OLIVER holds the Snake record: 60              (number 1, older)
+  // RAGGA is now #2 in Snake with 51                   (a top 10 place, set in the last week)
+  // RAGGA is #2 in Snake with 51                       (a top 10 place, older)
+  // 👑 TEDDA just took the Snake crown from OLIVER with 61   (number 1 of a game with a crown, when the record was
+  //    taken from another champion in the last week: it stands in place of the "set a new record" line)
   // Every word of it is true whenever it is read: the place is the place the score has now.
+  // No line says when a score was set ("3 h ago", "yesterday"): left out on purpose (2026-12-13).
   function line(it) {
     const st = stage(it), first = it.rank === 1, me = (A.player.get() || {}).name === it.name;
     const from = st < 2 ? it.from : ''; // The crown changed hands with this score. After a week it is simply the record.
@@ -93,7 +85,6 @@
     if (from) { text.append(' crown from '); put(text, 'b', from, 'tk-from' + ((A.player.get() || {}).name === from ? ' you' : '')); }
     text.append(from ? ' with ' : first ? ' record: ' : ' with ');
     put(text, 'strong', scoreText(it.game, it.score));
-    if (st < 2) put(el, 'small', ago(age(it))).dataset.at = it.at;
     return el;
   }
   const signature = () => items.map((it) => [it.game, it.name, it.score, it.rank, stage(it), it.from || ''].join(':')).join('|');
@@ -109,7 +100,7 @@
     track.textContent = '';
     track.append(...lines);
     // For screen readers the moving text is hidden; they get the first lines as plain sentences instead.
-    read.textContent = lines.slice(0, 8).map((l) => { const t = l.querySelector('small'); return l.querySelector('span').textContent + (t ? ', ' + t.textContent : ''); }).join('. ') + '.';
+    read.textContent = lines.slice(0, 8).map((l) => l.querySelector('span').textContent).join('. ') + '.';
     if (calm) return; // Standing still: the lines can be pushed sideways by hand (css/arcade.css).
     const run = track.getBoundingClientRect().width;
     if (!run) { waiting = true; return; }
@@ -119,11 +110,10 @@
     track.style.animation = '';
     track.style.animationDuration = (run * times / speed()) + 's';
   }
-  // The "5 min ago" of every line, without touching the rest. A line that grew out of "just set" makes the strip anew.
+  // A line that grew out of "just set" (or out of "set a new", after a week) makes the strip anew.
   function retime() {
     if (bar.hidden) return;
-    if (signature() !== shown) { paint(false); return; }
-    track.querySelectorAll('small[data-at]').forEach((el) => { const t = ago(age({ at: Number(el.dataset.at) })); if (el.textContent !== t) el.textContent = t; });
+    if (signature() !== shown) paint(false);
   }
 
   function paint(fresh) {
@@ -180,7 +170,7 @@
   /* ---------- An older server ----------
      A leaderboard server from before the strip has no /api/news (it answers 404). Then the strip shows who holds the
      records instead, read from the boards themselves: the top 3 of the first six games on the page that have scores.
-     No times, so no "just" and no "ago", and the label says RECORDS instead of LIVE. The answer is kept on this
+     No times, so no "just set" and no NEW tag, and the label says RECORDS instead of LIVE. The answer is kept on this
      device for half an hour, so it costs a handful of requests per visit at most (a game the older server doesn't
      know is a quick "no"). Once the server is updated this part is never used. */
   const OLD_ASK = 16, OLD_ENOUGH = 6, OLD_KEEP = 30 * 60 * 1000;
