@@ -66,9 +66,13 @@ because the code is public on GitHub. It is a secret kept in Cloudflare.
    (The password box on jurtu.com/admin/ has a "Make me a strong password" button once the Worker is updated.)
 4. Press **Deploy**. Then open jurtu.com/admin/ and type the same password.
 
+**Plausible visitor numbers on the admin page (one time):** make an API key in Plausible, then do the same steps as
+above with Variable name `PLAUSIBLE_KEY` and the key as Value. The Worker asks Plausible for the numbers, so the key never
+reaches a browser. The site's name in Plausible is `jurtu.com` in worker.js; a variable `PLAUSIBLE_SITE` changes it.
+
 Good to know:
 
-- Never put `ADMIN_KEY` in `wrangler.toml` or anywhere else in the repository. A secret set in Cloudflare stays there
+- Never put `ADMIN_KEY` or `PLAUSIBLE_KEY` in `wrangler.toml` or anywhere else in the repository. A secret set in Cloudflare stays there
   when the Worker updates, as long as no file here uses the same name.
 - To change the password, do the steps again with a new value. Pages that are open lock themselves.
 - Without the secret, or with one shorter than 12 letters, the admin part refuses everyone.

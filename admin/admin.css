@@ -82,6 +82,13 @@ input::placeholder { color: #7783a8; }
 
 /* The four big numbers. */
 .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.three h3 { margin: 0 0 6px; font-size: 14px; }
+.three ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 14px; }
+.three li { display: flex; justify-content: space-between; gap: 10px; }
+.three li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.three li b { font-variant-numeric: tabular-nums; }
+@media (max-width: 760px) { .three { grid-template-columns: 1fr; } }
 .tile { background: var(--panel); border: 1px solid var(--edge); border-radius: 14px; padding: 16px 18px; display: grid; gap: 4px; }
 .tlabel { font-size: 13px; color: var(--muted); }
 .tnum { font: 600 34px/1.1 var(--body); letter-spacing: -.5px; }

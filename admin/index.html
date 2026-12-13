@@ -61,6 +61,14 @@
   <section class="page" id="overview" role="tabpanel" aria-labelledby="tab-overview">
     <div class="tiles" id="tiles"></div>
 
+    <!-- Visitors from Plausible (leaderboard/worker.js, act "visits"). The Plausible key stays in Cloudflare. -->
+    <section class="panel" id="visits">
+      <div class="phead"><h2>Visitors (Plausible)</h2></div>
+      <p class="muted small" id="vsay">Loading…</p>
+      <div class="tiles" id="vtiles" hidden></div>
+      <div class="three" id="vlists" hidden></div>
+    </section>
+
     <section class="panel">
       <div class="phead">
         <h2>Games started per day</h2>
