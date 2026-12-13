@@ -1,4 +1,4 @@
-<!-- Shared by every page: icon, app manifest, fonts, cookie popup, visitor stats and Google ads. Pages in games/ pass root="../".
+<!-- Shared by every page: icon, app manifest, fonts, visitor stats (Plausible) and Google ads. Pages in games/ pass root="../".
      ?v= changes every time the site is published, so browsers load the new files right away.
      The icon is a real file (not drawn inside the page), so Google and Bing can fetch it and show it beside the site in search results.
      A page with nothing to read (404.html) passes ads="off": Google's rules don't allow ads there. -->
@@ -10,7 +10,8 @@
 <meta name="apple-mobile-web-app-title" content="jurtu.com">
 <link rel="preload" href="{{ include.root }}fonts/archivo-wide-700.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{{ include.root }}fonts/fonts.css">
-<script src="{{ include.root }}js/consent.js?v={{ site.time | date: '%s' }}"></script>
-<script src="{{ include.root }}js/stats.js?v={{ site.time | date: '%s' }}" defer></script>
+<!-- Privacy-friendly analytics by Plausible. js/stats.js holds Plausible's two setup lines and must come first. -->
+<script src="{{ include.root }}js/stats.js?v={{ site.time | date: '%s' }}"></script>
+<script async src="https://plausible.io/js/pa-ox2vORn5nT5_muIE5Je-V.js"></script>
 <script src="{{ include.root }}js/season.js?v={{ site.time | date: '%s' }}" defer></script>
 {% unless include.ads == "off" %}<script async data-ad-frequency-hint="120s" src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2098088933955391" crossorigin="anonymous"></script>{% endunless %}

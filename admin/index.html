@@ -61,6 +61,36 @@
   <section class="page" id="overview" role="tabpanel" aria-labelledby="tab-overview">
     <div class="tiles" id="tiles"></div>
 
+    <!-- Visitors from Plausible (leaderboard/worker.js, acts "visits" and "live"). The Plausible key stays in Cloudflare. -->
+    <section class="panel" id="visits">
+      <div class="phead">
+        <h2>Visitors (Plausible)</h2>
+        <p class="live" id="vlive" hidden><i aria-hidden="true"></i><span></span></p>
+        <div class="pbtns">
+          <label class="vh" for="vrange">Which days</label>
+          <select id="vrange">
+            <option value="day">Today</option>
+            <option value="7d">Last 7 days</option>
+            <option value="30d" selected>Last 30 days</option>
+            <option value="month">This month</option>
+            <option value="12mo">Last 12 months</option>
+            <option value="custom">Pick days…</option>
+          </select>
+        </div>
+      </div>
+      <form class="vdays" id="vdays" hidden>
+        <label>From <input type="date" id="vfrom" required></label>
+        <label>To <input type="date" id="vto" required></label>
+        <button class="btn small" type="submit">Show</button>
+      </form>
+      <div class="vfilters" id="vfilters" hidden></div>
+      <p class="muted small" id="vsay">Loading…</p>
+      <div class="tiles" id="vtiles" hidden></div>
+      <div class="chart" id="vchart" hidden></div>
+      <p class="muted small" id="vhint" hidden>Tap any row below to see only those visitors. Tap more rows to narrow it down.</p>
+      <div class="three" id="vlists" hidden></div>
+    </section>
+
     <section class="panel">
       <div class="phead">
         <h2>Games started per day</h2>
@@ -82,7 +112,7 @@
     </section>
 
     <p class="links muted small">More numbers elsewhere:
-      <a href="https://analytics.google.com/" rel="noopener noreferrer" target="_blank">Google Analytics (visitors, countries)</a>
+      <a href="https://plausible.io/sites" rel="noopener noreferrer" target="_blank">Plausible (visitors, countries)</a>
       <a href="https://adsense.google.com/" rel="noopener noreferrer" target="_blank">AdSense</a>
       <a href="https://dash.cloudflare.com/" rel="noopener noreferrer" target="_blank">Cloudflare</a>
       <a href="https://github.com/oliverhauksson-dot/l-kjanetasi-a/pulls" rel="noopener noreferrer" target="_blank">GitHub</a>

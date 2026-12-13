@@ -1,6 +1,6 @@
-/* The crown: the number 1 of a game's all-time top 10 is that game's world champion ("heimsmeistari"), and the game
+/* The crown: the number 1 of a game's all-time top 10 is that game's world champion, and the game
    says so by itself. Only Snake has a crown for now (GAMES below; leaderboard/worker.js has the same list in CROWNS).
-   - In the game: Snake shows "OLIVER er heimsmeistari í Snake" with a small crown while the snake waits for the first
+   - In the game: Snake shows "OLIVER is world champion in Snake" with a small crown while the snake waits for the first
      move (drawChamp in js/games/snake.js asks Arcade.champ('snake')). The name is whoever is number 1 right now.
    - Taking it: a score that goes to number 1 past another player gets "You took the Snake crown from OLIVER!" in the
      Game Over box.
@@ -116,16 +116,15 @@
 
   /* ---------- "You lost your crown" ----------
      A box on the front page, in the look of the sign-in box (css/arcade.css, .signin-pop and .crown-pop). It waits for
-     the cookie question, and for the player to be back on the front page when the loss was noticed inside the game. */
+     Google's cookie message (visitors in Europe), and for the player to be back on the front page when the loss was noticed inside the game. */
   // The same little crown the game draws above the champion's line.
   const CROWN = '<svg viewBox="0 0 28 16" aria-hidden="true"><path d="M0 0h4v4h4v4h4V0h4v8h4V4h4V0h4v16H0z"/></svg>';
-  // Not while another box is up. A first visit gets the cookie question first (js/consent.js), and that takes a moment
-  // to come. Visitors in Europe may get Google's own message instead, which leaves no mark when it is done: after
-  // 5 seconds with neither on the screen, go ahead.
+  // Not while another box is up. Visitors in Europe may get Google's cookie message for the ads (when Google's consent
+  // tool, __tcfapi, is on the page). It takes a moment to come and leaves no mark when it is done: so with that tool
+  // on the page, wait until the page is 5 seconds old, then go ahead if the message is not on the screen.
   function busy() {
-    if (document.getElementById('cookie-pop') || document.querySelector('.fc-consent-root') || document.getElementById('signin-pop')) return true;
-    let answered = true; try { answered = !!localStorage.getItem('pa-cookies'); } catch (e) {}
-    return !answered && performance.now() < 5000;
+    if (document.querySelector('.fc-consent-root') || document.getElementById('signin-pop')) return true;
+    return typeof window.__tcfapi === 'function' && performance.now() < 5000;
   }
   let waitT = 0;
   function notice() {
@@ -168,7 +167,6 @@
     pop.querySelector('.sgo').focus({ preventScroll: true });
     if (window.track) window.track('crown_lost_shown', { game_name: gid });
   }
-  document.addEventListener('pa-cookies', () => setTimeout(notice, 400));
 
   // The front page was opened by a player with a leaderboard name: ask who wears the crown now. The answer tells
   // whether they lost it. (A guest has no crown to lose; for them the game asks when it is opened.)

@@ -117,7 +117,7 @@
       S = await call('see');
       $('door').hidden = true; $('app').hidden = false;
       $('key').value = ''; say.textContent = '';
-      paint();
+      paint(); visits();
     } catch (e) {
       remember('');
       say.textContent = SAY[e.kind] || SAY.error;
@@ -198,7 +198,7 @@
       $(t).hidden = t !== id;
       $('tab-' + t).setAttribute('aria-selected', t === id ? 'true' : 'false');
     }
-    if (id === 'overview') drawChart(); // It measures its box, which has no size while the page is hidden.
+    if (id === 'overview') { drawChart(); drawVisits(); } // They measure their box, which has no size while the page is hidden.
     if (id === 'scores' && !boardRows) loadBoard();
   }
   TABS.forEach((t) => $('tab-' + t).addEventListener('click', () => tab(t)));
@@ -218,6 +218,168 @@
     tile('New names today', t.names, num(S.names) + ' names in total');
     tile('New best scores today', t.scores, num(S.scores) + ' scores on the boards');
   }
+
+  /* ---------- Visitors (Plausible) ----------
+     Asked separately from "see", so a slow answer from Plausible never holds up the rest. Q is what is being looked at:
+     which days, and the filters (rows that were tapped). "Now on the site" is asked again every minute. */
+  const Q = { range: '30d', from: '', to: '', filters: [] };
+  const KIND = { country: 'Country', city: 'City', source: 'Came from', page: 'Page', entry: 'Entry page', exit: 'Exit page', device: 'Device', browser: 'Browser', os: 'System' };
+  const LISTS = [['country', 'Countries'], ['city', 'Cities'], ['source', 'Came from'], ['page', 'Top pages'], ['entry', 'Entry pages (first page)'], ['exit', 'Exit pages (last page)'], ['device', 'Devices'], ['browser', 'Browsers'], ['os', 'Systems']];
+  let vData = null, vAsk = 0;
+  function live(n) {
+    const box = $('vlive');
+    box.hidden = n === null || n === undefined;
+    if (!box.hidden) box.querySelector('span').textContent = num(n) + (n === 1 ? ' person on the site now' : ' people on the site now');
+  }
+  function filterBar() {
+    const bar = $('vfilters');
+    bar.textContent = '';
+    bar.hidden = !Q.filters.length;
+    if (!Q.filters.length) return;
+    bar.append(el('span', 'muted', 'Only:'));
+    Q.filters.forEach(([k, v], i) => {
+      const chip = el('span', 'chip');
+      const x = el('button', '', '✕');
+      x.type = 'button'; x.setAttribute('aria-label', 'Remove filter ' + KIND[k] + ' ' + v);
+      x.addEventListener('click', () => { Q.filters.splice(i, 1); visits(); });
+      chip.append(el('span', '', KIND[k] + ': ' + v), x);
+      bar.append(chip);
+    });
+    const all = el('button', 'btn small', 'Show everyone');
+    all.type = 'button';
+    all.addEventListener('click', () => { Q.filters = []; visits(); });
+    bar.append(all);
+  }
+  async function visits() {
+    const say = $('vsay'), ask = ++vAsk;
+    filterBar();
+    say.textContent = 'Loading…';
+    let v = null, why = 'error', text = '';
+    try {
+      const r = await call('visits', { range: Q.range, from: Q.from, to: Q.to, filters: Q.filters });
+      v = r.visits; why = r.why; text = r.text || '';
+    } catch (e) {
+      if (e.kind === 'wrong' || e.kind === 'wait') return;
+      why = e.text === 'Bad request' ? 'old' : 'error'; text = e.text || '';
+    }
+    if (ask !== vAsk) return; // A newer question was asked meanwhile.
+    vData = v;
+    ['vtiles', 'vchart', 'vlists', 'vhint'].forEach((id) => { $(id).hidden = !v; });
+    $('vtiles').textContent = ''; $('vlists').textContent = ''; say.textContent = '';
+    if (!v) {
+      live(null);
+      if (why === 'nokey') say.textContent = 'Add your Plausible API key in Cloudflare once: Workers & Pages > spring-morning-a0d9 > Settings > Variables and Secrets > Add. Type: Secret. Name: PLAUSIBLE_KEY. Value: the key. Then press Deploy and Refresh here.';
+      else say.textContent = {
+        old: 'The leaderboard server needs the newest worker.js before it can show visitors.',
+        badkey: 'Plausible did not accept the key. Make a new API key in Plausible and put it in PLAUSIBLE_KEY in Cloudflare.',
+        plan: 'Plausible says your plan does not include the Stats API.',
+      }[why] || 'Plausible could not answer right now. ' + text;
+      return;
+    }
+    live(v.live);
+    const span = v.from === v.to ? dayText(v.from) : dayText(v.from) + ' to ' + dayText(v.to);
+    say.textContent = span + (Q.filters.length ? ', only the visitors in the filter.' : '.');
+    // Tiles, each with an arrow against the same number of days just before.
+    const [vis, pv, dur, bounce] = v.totals, [pVis, pPv, pDur, pBounce] = v.prev;
+    const tile = (label, shown, note, now, was, lowerIsBetter) => {
+      const d = el('div', 'tile'), n = el('span', 'tnote');
+      d.append(el('span', 'tlabel', label), el('b', 'tnum', shown));
+      if (was > 0 && now !== was) {
+        const pct = Math.round(Math.abs(now - was) / was * 100), up = now > was;
+        n.append(el('span', up === !lowerIsBetter ? 'up' : 'down', (up ? '▲ ' : '▼ ') + pct + '%'), ' ' + note);
+      } else n.append(note);
+      d.append(n);
+      $('vtiles').append(d);
+    };
+    const days = v.series.length && v.interval === 'day' ? v.series.length : Math.round((Date.parse(v.to) - Date.parse(v.from)) / DAY) + 1;
+    const before = days === 1 ? 'vs. the day before' : 'vs. the ' + num(days) + ' days before';
+    tile('Visitors', num(vis), before, vis, pVis);
+    tile('Pages viewed', num(pv), before, pv, pPv);
+    tile('Time per visit', Math.floor(dur / 60) + ' min ' + String(Math.round(dur % 60)).padStart(2, '0') + ' s', before, dur, pDur);
+    tile('Left after one page', Math.round(bounce) + '%', before, bounce, pBounce, true);
+    drawVisits();
+    // The lists. A tap on a row shows only those visitors.
+    for (const [k, title] of LISTS) {
+      const d = el('div'), ol = el('ol'), rows = v.lists[k] || [];
+      d.append(el('h3', '', title));
+      if (!rows.length) ol.append(el('li', 'muted', 'Nothing yet'));
+      for (const [what, n] of rows) {
+        const li = el('li'), b = el('button');
+        b.type = 'button'; b.title = 'Only visitors with ' + KIND[k].toLowerCase() + ' ' + what;
+        b.append(el('span', '', what), el('b', '', num(n)));
+        b.addEventListener('click', () => {
+          if (!Q.filters.some(([fk, fv]) => fk === k && fv === what) && Q.filters.length < 5) { Q.filters.push([k, what]); visits(); }
+        });
+        li.append(b); ol.append(li);
+      }
+      d.append(ol); $('vlists').append(d);
+    }
+  }
+  // Visitors over time: one bar per hour (one day), per day, or per month (long spans).
+  function drawVisits() {
+    const box = $('vchart'), v = vData;
+    if (!v || box.hidden || !box.clientWidth) return;
+    box.textContent = '';
+    const rows = v.series, W = box.clientWidth, H = 230, L = 38, R = 6, T = 22, B = 26;
+    const most = Math.max(1, ...rows.map((r) => r[1]));
+    const step = roundStep(most / 3), top = Math.ceil(most / step) * step;
+    const y = (n) => T + (H - T - B) * (1 - n / top);
+    const label = (k) => v.interval === 'hour' ? k + ':00' : v.interval === 'month' ? new Date(k + '-01T00:00:00Z').toLocaleDateString('en-GB', { month: 'short', year: '2-digit', timeZone: 'UTC' }) : dayText(k);
+    const s = svg('svg', { width: W, height: H, viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': 'Bar chart: visitors per ' + v.interval });
+    for (let n = 0; n <= top; n += step) {
+      s.append(svg('line', { x1: L, x2: W - R, y1: y(n), y2: y(n), class: n ? 'gridline' : 'baseline' }));
+      const t = svg('text', { x: L - 8, y: y(n) + 4, class: 'tick', 'text-anchor': 'end' });
+      t.textContent = num(n); s.append(t);
+    }
+    const band = (W - L - R) / rows.length, bw = Math.max(2, Math.min(26, band - 2));
+    const every = Math.max(1, Math.ceil(rows.length / Math.max(2, Math.floor((W - L - R) / 70))));
+    const tip = el('div', 'tip'); tip.hidden = true;
+    rows.forEach(([k, n, pages], i) => {
+      const x = L + i * band + (band - bw) / 2, h = (H - T - B) * n / top, r = Math.min(4, bw / 2, h);
+      const bar = svg('path', { class: 'bar', d: h > 0 ? `M${x},${y(0)}V${y(0) - h + r}Q${x},${y(0) - h} ${x + r},${y(0) - h}H${x + bw - r}Q${x + bw},${y(0) - h} ${x + bw},${y(0) - h + r}V${y(0)}Z` : '' });
+      s.append(bar);
+      if (i % every === 0) {
+        const t = svg('text', { x: x + bw / 2, y: H - 7, class: 'tick', 'text-anchor': 'middle' });
+        t.textContent = label(k); s.append(t);
+      }
+      const hit = svg('rect', { x: L + i * band, y: T - 8, width: band, height: H - T - B + 8, class: 'hit' });
+      const show = () => {
+        bar.classList.add('on');
+        tip.textContent = '';
+        tip.append(el('b', '', num(n)), el('span', '', n === 1 ? ' visitor' : ' visitors'), el('em', '', label(k) + ' · ' + num(pages) + ' pages'));
+        tip.hidden = false;
+        const mid = L + i * band + band / 2, half = tip.offsetWidth / 2;
+        tip.style.left = Math.max(half, Math.min(W - half, mid)) + 'px';
+        tip.style.top = Math.max(0, y(n) - tip.offsetHeight - 8) + 'px';
+      };
+      const hide = () => { bar.classList.remove('on'); tip.hidden = true; };
+      hit.addEventListener('pointerenter', show); hit.addEventListener('pointerdown', show); hit.addEventListener('pointerleave', hide);
+      s.append(hit);
+    });
+    box.append(s, tip);
+  }
+  $('vrange').addEventListener('change', () => {
+    const r = $('vrange').value;
+    $('vdays').hidden = r !== 'custom';
+    if (r === 'custom') {
+      const today = new Date().toISOString().slice(0, 10);
+      $('vto').max = $('vfrom').max = today;
+      if (!$('vto').value) $('vto').value = today;
+      if (!$('vfrom').value) $('vfrom').value = new Date(Date.now() - 13 * DAY).toISOString().slice(0, 10);
+      $('vfrom').focus();
+      return;
+    }
+    Q.range = r; visits();
+  });
+  $('vdays').addEventListener('submit', (e) => {
+    e.preventDefault();
+    Q.range = 'custom'; Q.from = $('vfrom').value; Q.to = $('vto').value; visits();
+  });
+  // "Now on the site", every minute while this page is open and showing.
+  setInterval(async () => {
+    if (!key || document.hidden || $('app').hidden || !vData) return;
+    try { const r = await call('live'); live(r.live); } catch (e) {}
+  }, 60000);
 
   // The 30 days up to today, oldest first: [{ day, n }] for one game, or for all of them ('').
   function series(game) {
@@ -311,7 +473,7 @@
     drawChart();
   });
   let resizeTimer = 0;
-  window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(drawChart, 120); });
+  window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { drawChart(); drawVisits(); }, 120); });
 
   // The table of every game. sortBy is a column's key; tapping a heading sorts by it (again: the other way round).
   let sortBy = 'month', sortDown = true;
@@ -579,7 +741,7 @@
   }
   $('refresh').addEventListener('click', async () => {
     $('state').textContent = 'Loading…';
-    try { S = await call('see'); paint(); } catch (e) {
+    try { S = await call('see'); paint(); visits(); } catch (e) {
       if (e.kind === 'wrong' || e.kind === 'wait') lock(SAY[e.kind]); else $('state').textContent = SAY[e.kind] || SAY.error;
     }
   });
