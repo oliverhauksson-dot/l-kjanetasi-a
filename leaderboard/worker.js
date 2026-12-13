@@ -707,6 +707,7 @@ async function oops(request, env) {
      pin     { name }        forgets a name's PIN (someone forgot theirs). The scores stay. The next player to type the
                              name picks a new PIN, so tell the player to do it right away
      clear                   empties the crash list
+     visits                  visitor numbers from Plausible (see "Visitors" below), or why there are none
    Tables bin, oops and oopsed are made here the first time they are needed. */
 const ADMIN_V = 1; // The admin page shows a note when this number is lower than the one it was written for.
 const ADMIN_MIN = 12; // The shortest password that is accepted as ADMIN_KEY.
@@ -844,6 +845,7 @@ async function admin(request, env) {
 
   const act = body.act;
   if (act === 'see') return adminSee(db);
+  if (act === 'visits') return adminVisits(env);
   if (act === 'clear') {
     await db.prepare('DELETE FROM oops').run();
     return json({ ok: true });
@@ -912,4 +914,50 @@ async function admin(request, env) {
     return json({ ok: true, name, n: done.meta.changes });
   }
   return json({ error: 'Bad request' }, 400);
+}
+
+/* ---------- Visitors (Plausible), for the admin page ----------
+   The site counts visits with Plausible (js/stats.js). The admin page shows the numbers through here, so the Plausible
+   key never reaches a browser. THE KEY IS NOT IN THIS FILE: it is a secret kept in Cloudflare (Worker > Settings >
+   Variables and Secrets > Add > type Secret, name PLAUSIBLE_KEY). Without it the admin page says how to add it.
+   The site's name in Plausible is PLAUSIBLE_SITE, unless a variable PLAUSIBLE_SITE in Cloudflare says otherwise.
+   Five questions go to Plausible's Stats API (POST /api/v2/query) each time the admin page is opened or refreshed;
+   Plausible allows 600 an hour. */
+const PLAUSIBLE_SITE = 'jurtu.com';
+async function adminVisits(env) {
+  const key = typeof env.PLAUSIBLE_KEY === 'string' ? env.PLAUSIBLE_KEY.trim() : '';
+  if (!key) return json({ ok: true, visits: null, why: 'nokey' });
+  const site = (typeof env.PLAUSIBLE_SITE === 'string' && env.PLAUSIBLE_SITE.trim()) || PLAUSIBLE_SITE;
+  const ask = async (range, metrics, dimension) => {
+    const query = { site_id: site, metrics, date_range: range };
+    if (dimension) query.dimensions = [dimension];
+    const res = await fetch('https://plausible.io/api/v2/query', {
+      method: 'POST',
+      headers: { authorization: 'Bearer ' + key, 'content-type': 'application/json' },
+      body: JSON.stringify(query),
+    });
+    let data = null;
+    try { data = await res.json(); } catch (e) {}
+    if (!res.ok || !data || !Array.isArray(data.results)) {
+      const err = new Error((data && data.error) || 'Plausible answered ' + res.status);
+      err.status = res.status;
+      throw err;
+    }
+    return data.results;
+  };
+  const top = (rows) => rows.map((r) => [String(r.dimensions[0]), Number(r.metrics[0]) || 0]).sort((a, b) => b[1] - a[1]).slice(0, 10);
+  const first = (rows, n) => (rows[0] && rows[0].metrics) || new Array(n).fill(0);
+  try {
+    const [today, month, countries, sources, pages] = await Promise.all([
+      ask('day', ['visitors', 'pageviews'], null),
+      ask('30d', ['visitors', 'pageviews', 'visit_duration'], null),
+      ask('30d', ['visitors'], 'visit:country_name'),
+      ask('30d', ['visitors'], 'visit:source'),
+      ask('30d', ['visitors'], 'event:page'),
+    ]);
+    return json({ ok: true, visits: { site, today: first(today, 2), month: first(month, 3), countries: top(countries), sources: top(sources), pages: top(pages) } });
+  } catch (e) {
+    const why = e.status === 401 ? 'badkey' : e.status === 402 ? 'plan' : 'error';
+    return json({ ok: true, visits: null, why, text: String(e.message || e).slice(0, 300) });
+  }
 }

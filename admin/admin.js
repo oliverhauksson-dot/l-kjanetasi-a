@@ -117,7 +117,7 @@
       S = await call('see');
       $('door').hidden = true; $('app').hidden = false;
       $('key').value = ''; say.textContent = '';
-      paint();
+      paint(); visits();
     } catch (e) {
       remember('');
       say.textContent = SAY[e.kind] || SAY.error;
@@ -217,6 +217,47 @@
     tile('Games started today', t.plays, 'one per player per game');
     tile('New names today', t.names, num(S.names) + ' names in total');
     tile('New best scores today', t.scores, num(S.scores) + ' scores on the boards');
+  }
+
+  // Visitors from Plausible. Asked separately from "see", so a slow answer from Plausible never holds up the rest.
+  async function visits() {
+    const say = $('vsay'), box = $('vtiles'), lists = $('vlists');
+    let v = null, why = 'error', text = '';
+    try { const r = await call('visits'); v = r.visits; why = r.why; text = r.text || ''; } catch (e) {
+      if (e.kind === 'wrong' || e.kind === 'wait') return;
+      why = e.text === 'Bad request' ? 'old' : 'error';
+    }
+    box.hidden = lists.hidden = !v;
+    box.textContent = ''; lists.textContent = ''; say.textContent = '';
+    if (!v) {
+      if (why === 'nokey') {
+        say.append('Add your Plausible API key in Cloudflare once: Workers & Pages > spring-morning-a0d9 > Settings > Variables and Secrets > Add. Type: Secret. Name: PLAUSIBLE_KEY. Value: the key. Then press Deploy and Refresh here.');
+      } else say.textContent = {
+        old: 'The leaderboard server needs the newest worker.js before it can show visitors.',
+        badkey: 'Plausible did not accept the key. Make a new API key in Plausible and put it in PLAUSIBLE_KEY in Cloudflare.',
+        plan: 'Plausible says your plan does not include the Stats API.',
+      }[why] || 'Plausible could not answer right now. ' + text;
+      return;
+    }
+    const tile = (label, n, note) => {
+      const d = el('div', 'tile');
+      d.append(el('span', 'tlabel', label), el('b', 'tnum', num(n)), el('span', 'tnote', note));
+      box.append(d);
+    };
+    const mins = Math.round((v.month[2] || 0) / 60);
+    tile('Visitors today', v.today[0], num(v.today[1]) + ' pages viewed');
+    tile('Visitors, 30 days', v.month[0], num(v.month[1]) + ' pages viewed');
+    tile('Time on the site', mins, 'minutes per visit (30 days)');
+    tile('Pages per visitor', v.month[0] ? Math.round((v.month[1] / v.month[0]) * 10) / 10 : 0, '30 days');
+    const list = (title, rows) => {
+      const d = el('div'), ol = el('ol');
+      d.append(el('h3', '', title));
+      if (!rows.length) ol.append(el('li', 'muted', 'Nothing yet'));
+      for (const [what, n] of rows) { const li = el('li'); li.append(el('span', '', what), el('b', '', num(n))); ol.append(li); }
+      d.append(ol); lists.append(d);
+    };
+    list('Countries', v.countries); list('Came from', v.sources); list('Top pages', v.pages);
+    say.textContent = 'Last 30 days, from Plausible (' + v.site + ').';
   }
 
   // The 30 days up to today, oldest first: [{ day, n }] for one game, or for all of them ('').
@@ -579,7 +620,7 @@
   }
   $('refresh').addEventListener('click', async () => {
     $('state').textContent = 'Loading…';
-    try { S = await call('see'); paint(); } catch (e) {
+    try { S = await call('see'); paint(); visits(); } catch (e) {
       if (e.kind === 'wrong' || e.kind === 'wait') lock(SAY[e.kind]); else $('state').textContent = SAY[e.kind] || SAY.error;
     }
   });
