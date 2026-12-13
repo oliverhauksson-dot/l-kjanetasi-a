@@ -1003,17 +1003,37 @@
   function endWait() { waitTap = false; readyEl.hidden = true; }
   // In games played with one tap (fly, jump, drop, cast), a tap anywhere on the game screen counts, not only on the
   // game itself: beside a small game, or on the side of a phone held sideways, where the thumbs are.
-  const ANYWHERE = new Set(['flappy', 'runner', 'stack', 'fishing']);
-  let anyFinger = null;
+  // Snake and Maze Muncher take a swipe anywhere on the screen the same way: a swipe can then start high up, away
+  // from the bottom edge of an iPhone, where a swipe up goes to the home screen and leaves Safari.
+  const ANYWHERE = new Set(['flappy', 'runner', 'stack', 'fishing']), SWIPE_ANYWHERE = new Set(['snake', 'muncher']);
+  let anyFinger = null, anySwipe = null;
   screen.addEventListener('pointerdown', (e) => {
-    if (!touch || phase !== 'play' || !game || !game.press || !ANYWHERE.has(id) || e.target === cv) return;
+    if (!touch || phase !== 'play' || !game || e.target === cv) return;
     if (e.target.closest && e.target.closest('button, a, input, .ov, .lb, .next, .hud')) return;
+    if (SWIPE_ANYWHERE.has(id) && (game.swipe || game.tap)) {
+      if (anySwipe !== null || swipeStart) return;
+      e.preventDefault();
+      anySwipe = e.pointerId; swipeStart = { x: e.clientX, y: e.clientY, moved: false };
+      return;
+    }
+    if (!game.press || !ANYWHERE.has(id)) return;
     if (anyFinger !== null || fingerDown) return;
     e.preventDefault();
     anyFinger = e.pointerId; fingerDown = true;
     feed('press', true, e);
   });
+  document.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== anySwipe || !swipeStart || phase !== 'play' || !game) return;
+    const dx = e.clientX - swipeStart.x, dy = e.clientY - swipeStart.y;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) > 24) { if (game.swipe) feed('swipe', dx, dy); swipeStart = { x: e.clientX, y: e.clientY, moved: true }; }
+  });
   const anyUp = (e) => {
+    if (e.pointerId === anySwipe) {
+      anySwipe = null;
+      if (phase === 'play' && game && game.tap && swipeStart && !swipeStart.moved) feed('tap');
+      swipeStart = null;
+      return;
+    }
     if (e.pointerId !== anyFinger) return;
     anyFinger = null;
     const was = fingerDown; fingerDown = false;
@@ -1463,7 +1483,7 @@
     if (game.key) held.forEach((key, code) => feed('key', { code, key, repeat: false, preventDefault() {} }, false));
     held.clear();
     if (fingerDown && game.press) feed('press', false);
-    fingerDown = false; swipeStart = null; anyFinger = null;
+    fingerDown = false; swipeStart = null; anyFinger = null; anySwipe = null;
   }
   window.addEventListener('blur', () => { if (phase === 'play') letGo(); });
 

@@ -975,7 +975,7 @@ html.touchui .game.full .hud .stat b { font-size: 14px; }
 }
 /* A phone turned sideways: the bar runs down the left side (clear of the notch), so the game gets the whole height. */
 @media (orientation: landscape) and (max-height: 520px) {
-  html.touchui .game.full { padding-inline: calc(max(10px, env(safe-area-inset-left)) + 62px) calc(max(10px, env(safe-area-inset-right)) + 62px); padding-block: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-bottom)); }
+  html.touchui .game.full { padding-inline: calc(max(10px, env(safe-area-inset-left)) + 62px) calc(max(10px, env(safe-area-inset-right)) + 62px); padding-block: max(8px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-bottom)); } /* The bottom edge is the iPhone's swipe-home line: the game keeps clear of it. */
   html.touchui .game.full .hud {
     position: fixed; z-index: 2; left: max(10px, env(safe-area-inset-left)); top: max(8px, env(safe-area-inset-top)); bottom: max(8px, env(safe-area-inset-bottom));
     width: 52px; max-width: none; margin: 0; flex-direction: column; flex-wrap: nowrap; align-items: center; justify-content: flex-start; gap: 10px;
