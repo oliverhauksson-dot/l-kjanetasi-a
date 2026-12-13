@@ -16,6 +16,7 @@
   const ONLY = 25; // An answer nobody else in the room gave.
   // How deep an answer sinks when the answers show. The rarest land on the bottom, at Útlendingastofnun.
   const TIERS = ['Still at the top', 'Common', 'Good one', 'Rare', 'Útlendingastofnun'];
+  const REVEAL_MS = 11000; // How long the answers stay up (the same as REVEAL in race-server/quiz.js).
 
   // Two answers are the same if they match after this: small letters, Icelandic letters and accents made plain,
   // "the" / "a" in front dropped, and no spaces, dashes or dots.
@@ -171,7 +172,7 @@
       r.scores[name] += pts;
       if (pts && (!r.best || pts > r.best.pts)) r.best = { name, a: x.a, id: r.qs[r.i], pts };
       r.phase = 'reveal';
-      later(after, 9000);
+      later(after, REVEAL_MS);
       emit({ t: 'reveal', i: r.i, id: r.qs[r.i], res: ans ? { [name]: { a: x.a, tier: x.tier, pts, only: false } } : {}, scores: r.scores, last: r.i >= r.qs.length - 1 });
       emit(room());
     };
@@ -194,7 +195,6 @@
   }
 
   /* ---------- 3. Screens ---------- */
-  const GLOBE = '<svg class="utl-globe" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="42" fill="#0e1c48" stroke="#38d9ee" stroke-width="4"/><path d="M8 50h84M50 8v84M50 8c-22 14-22 70 0 84M50 8c22 14 22 70 0 84M15 28c20 10 50 10 70 0M15 72c20-10 50-10 70 0" fill="none" stroke="#38d9ee" stroke-width="3" stroke-linecap="round"/><circle cx="68" cy="30" r="9" fill="#f3cf7c" stroke="#06102e" stroke-width="3"/><path d="M68 25v6M68 34.5v.5" stroke="#06102e" stroke-width="3" stroke-linecap="round"/></svg>';
 
   function play(kit) {
     const { stage, el, hud } = kit;
@@ -212,7 +212,8 @@
     // after a new player joins) stays where the player had scrolled to.
     const screen = (name) => {
       if (S.shown !== name) window.scrollTo(0, 0);
-      S.shown = name; root.textContent = ''; root.className = 'utl utl-' + name;
+      if (S.stopDive) { S.stopDive(); S.stopDive = null; }
+      S.shown = name; S.surf = null; root.textContent = ''; root.className = 'utl utl-' + name;
       return root;
     };
     const topicOf = (id) => (S.bank ? S.bank.TOPICS.find((t) => t.id === id) : null) || { name: id, ico: '❓' };
@@ -230,9 +231,9 @@
     function menu(msg) {
       if (conn) conn.close(); conn = null; S.room = null; hud('');
       const r = screen('menu');
+      window.UtlDive.surface(r, { cls: 'top menu' });
       const top = el('div', 'utl-title');
-      top.innerHTML = GLOBE;
-      top.append(el('h2', null, 'Útlendinga\u00adleikurinn'), el('p', null, 'Name it. The rarer, the better.'));
+      top.append(el('h2', null, 'Útlendinga\u00adleikurinn'), el('p', null, 'Name it. The rarer, the deeper it sinks.'));
       const join = el('form', 'utl-join');
       const code = el('input'); code.maxLength = 4; code.placeholder = 'CODE'; code.autocomplete = 'off';
       const last = store.get('room', null); // The last room joined, for 2 hours, so a dropped player can get back in fast.
@@ -310,6 +311,9 @@
       S.q = null;
       hudLine();
       const box = screen('lobby');
+      // Everyone in the room hangs over the water, ready to drop in.
+      S.surf = window.UtlDive.surface(box, { cls: 'top', seen: S.seen || (S.seen = new Set()) });
+      S.surf.set(r.players.map((p) => p.name), [], S.name);
       if (!S.solo) {
         const code = el('div', 'utl-code');
         code.append(el('small', null, 'Room code'), el('strong', null, r.code), el('span', null, 'Friends press Join and type this code.'));
@@ -359,7 +363,9 @@
       const time = el('div', 'utl-time'); const bar = el('i'); time.appendChild(bar);
       const secs = el('b', 'utl-secs', '');
       head.appendChild(secs);
-      const ask = el('h2', 'utl-ask', q.q);
+      const ask = el('h2', 'utl-ask');
+      // The question comes in word by word.
+      q.q.split(' ').forEach((word, k) => { const w = el('span', 'utl-word', word); w.style.animationDelay = (k * 45) + 'ms'; ask.append(w, ' '); });
       const form = el('form', 'utl-answer');
       const input = el('input');
       Object.assign(input, { type: 'text', maxLength: 40, autocomplete: 'off', placeholder: 'Your answer', spellcheck: false });
@@ -368,14 +374,16 @@
       form.append(input, go);
       const fb = el('p', 'utl-fb', '');
       const give = el('button', 'link', 'I give up on this one'); give.type = 'button';
-      const ps = el('ul', 'utl-got');
-      box.append(head, time, ask, form, fb, give, ps);
+      // The sea on top: everyone hangs over the water as a name tag and drops in when they have answered.
+      S.surf = window.UtlDive.surface(box, { cls: 'top' });
+      box.append(head, time, ask, form, fb, give);
       const watching = !playing();
       if (watching) { input.disabled = go.disabled = true; give.hidden = true; fb.textContent = 'You joined in the middle of a game. You\'ll play in the next one!'; }
       const lock = (a) => {
         S.mine = a; input.disabled = go.disabled = true; give.hidden = true;
         fb.className = 'utl-fb ok';
         fb.textContent = a ? '✓ ' + a.name + '. Locked in! Waiting for the others...' : 'You gave up on this one.';
+        if (a && form.animate) form.animate([{ boxShadow: '0 0 0 0 rgba(95, 224, 138, .9)' }, { boxShadow: '0 0 0 14px rgba(95, 224, 138, 0)' }], { duration: 600 });
         send({ t: 'ans', i: m.i, a: a ? a.key : '', tier: a ? a.tier : 0 });
       };
       form.addEventListener('submit', (e) => {
@@ -406,93 +414,67 @@
       L.frame(run);
     }
     function whoAnswered(names) {
-      const ul = S.shown === 'q' && root.querySelector('.utl-got');
-      if (!ul || !S.room || S.solo) return;
-      ul.textContent = '';
-      Object.keys(S.room.scores).forEach((n) => ul.appendChild(el('li', (names || []).includes(n) ? 'done' : '', ((names || []).includes(n) ? '✓ ' : '… ') + n)));
+      if (S.shown !== 'q' || !S.surf || !S.room) return;
+      S.surf.set(Object.keys(S.room.scores), names || [], S.name);
     }
 
-    /* The answers */
+    /* The answers: they drop into the sea and sink (dive.js). The rarer, the deeper. */
     function reveal() {
       const m = S.reveal, q = qById(m.id), P = parse(q);
       hudLine();
       const box = screen('reveal');
-      box.append(el('p', 'utl-small', 'Question ' + (m.i + 1) + ': ' + q.q));
-      // The sea: one zone per depth, the shallowest on top. Each answer is put in the zone it belongs to, and then
-      // sinks there from the surface (see sink below), so the layout is plain page layout and nothing can overlap.
-      const sea = el('div', 'utl-sea');
-      const names = Object.keys(m.scores);
-      names.sort((a, b) => ((m.res[b] || {}).pts || 0) - ((m.res[a] || {}).pts || 0));
-      const tierOf = (n) => { const x = m.res[n]; return x && x.a ? x.tier : 0; };
-      const rows = [];
-      for (let t = names.some((n) => tierOf(n) === 0) ? 0 : 1; t <= 4; t++) {
-        const zone = el('div', 'utl-zone z' + t);
-        const depth = el('p', 'utl-depth'); depth.append(el('span', null, TIERS[t]), el('span', null, TIER_PTS[t] + ' pts'));
-        zone.appendChild(depth);
-        names.filter((n) => tierOf(n) === t).forEach((n) => {
-          const x = m.res[n], a = x && x.a ? P.byKey[x.a] : null;
-          const row = el('div', 'utl-row t' + t + (n === S.name ? ' me' : ''));
-          row.append(el('span', 'who', n), el('span', 'ans', a ? a.name : x && x.a ? x.a : (x ? 'gave up' : 'no answer')),
-            el('span', 'pts', t ? '+' + (x.pts - (x.only ? ONLY : 0)) + (x.only ? ' +' + ONLY + ' only you!' : '') : '0'));
-          zone.appendChild(row); rows.push(row);
-        });
-        sea.appendChild(zone);
-      }
-      for (let k = 0; k < 7; k++) { // A few bubbles, each with its own place, size and speed.
-        const b = el('i', 'utl-bub');
-        b.style.left = (6 + Math.random() * 88) + '%'; b.style.width = b.style.height = (4 + Math.random() * 7) + 'px';
-        b.style.animationDuration = (5 + Math.random() * 5) + 's'; b.style.animationDelay = (-Math.random() * 8) + 's';
-        sea.appendChild(b);
-      }
-      box.appendChild(sea);
-      const landed = sink(sea, rows);
-      // Rare answers nobody said (to learn something), and the most common answers.
-      const said = new Set(Object.values(m.res).map((x) => x.a));
-      const rare = shuffle(P.answers.filter((a) => a.tier === 4 && !said.has(a.key))).slice(0, 3);
-      const rare3 = rare.length ? rare : shuffle(P.answers.filter((a) => a.tier === 3 && !said.has(a.key))).slice(0, 3);
-      if (rare3.length) box.appendChild(el('p', 'utl-missed', '💎 Rare ones nobody said: ' + rare3.map((a) => a.name).join(', ')));
-      const total = el('ol', 'utl-total');
-      Object.keys(m.scores).sort((a, b) => m.scores[b] - m.scores[a]).forEach((n) => {
-        const li = el('li', n === S.name ? 'me' : ''); li.append(el('span', null, n), el('b', null, m.scores[n] + ' pts')); total.appendChild(li);
-      });
-      if (!S.solo) {
-        const score = el('div', 'utl-score'); score.append(el('h3', null, 'Score'), total); box.appendChild(score);
-        // The new score shows when the last answer has landed, so it doesn't give the ending away.
-        if (landed && score.animate) score.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: landed, fill: 'backwards' });
-      }
+      const head = el('div', 'utl-rhead');
+      head.appendChild(el('p', 'utl-small', 'Question ' + (m.i + 1) + ': ' + q.q));
       const foot = el('div', 'utl-row2');
       const count = el('span', 'utl-note', '');
       foot.appendChild(count);
       if (isHost()) foot.appendChild(btn(m.last ? 'See who won ▶' : 'Next ▶', '', () => send({ t: 'next' })));
-      box.appendChild(foot);
-      const until = performance.now() + 9000, n = ++tick;
+      head.appendChild(foot);
+      box.appendChild(head);
+      const names = Object.keys(m.scores);
+      const tierOf = (n) => { const x = m.res[n]; return x && x.a ? x.tier : 0; };
+      const said = (n) => { const x = m.res[n], a = x && x.a ? P.byKey[x.a] : null; return a ? a.name : x && x.a ? x.a : (x ? 'gave up' : 'no answer'); };
+      const cards = names.map((n) => {
+        const x = m.res[n], t = tierOf(n);
+        return { who: n, ans: said(n), tier: t, m: TIER_PTS[t] * 10, only: !!(x && x.only), me: n === S.name, label: t ? '+' + TIER_PTS[t] : '0', mine: t ? '+' + x.pts : '0' };
+      });
+      const me = cards.find((c) => c.me);
+      const lines = [1, 2, 3, 4].map((t) => ({ m: TIER_PTS[t] * 10, name: TIERS[t], right: '+' + TIER_PTS[t], cls: t === 4 ? 'gold' : '' }));
+      const sea = el('div', 'utl-dive');
+      box.appendChild(sea);
+      const dive = window.UtlDive.run(sea, cards, lines, { bonus: '+' + ONLY + ' only you!', bonusOther: '+' + ONLY + ' only one!', mineLabel: 'You got', mineText: me ? me.mine : '' });
+      S.stopDive = dive.stop;
+      const landed = dive.ms;
+      // Under the sea: everyone's answer in a list, rare answers nobody said (to learn something), and the score.
+      const after = el('div', 'utl-after');
+      const res = el('ol', 'utl-res');
+      names.slice().sort((a, b) => ((m.res[b] || {}).pts || 0) - ((m.res[a] || {}).pts || 0)).forEach((n) => {
+        const x = m.res[n], t = tierOf(n);
+        const li = el('li', 't' + t + (n === S.name ? ' me' : ''));
+        li.append(el('span', 'who', n), el('span', 'ans', said(n)), el('span', 'tier', TIERS[t]), el('b', null, t ? '+' + x.pts : '0'));
+        res.appendChild(li);
+      });
+      after.appendChild(res);
+      const seen = new Set(Object.values(m.res).map((x) => x.a));
+      const rare = shuffle(P.answers.filter((a) => a.tier === 4 && !seen.has(a.key))).slice(0, 3);
+      const rare3 = rare.length ? rare : shuffle(P.answers.filter((a) => a.tier === 3 && !seen.has(a.key))).slice(0, 3);
+      if (rare3.length) after.appendChild(el('p', 'utl-missed', '💎 Rare ones nobody said: ' + rare3.map((a) => a.name).join(', ')));
+      if (!S.solo) {
+        const total = el('ol', 'utl-total');
+        Object.keys(m.scores).sort((a, b) => m.scores[b] - m.scores[a]).forEach((n) => {
+          const li = el('li', n === S.name ? 'me' : ''); li.append(el('span', null, n), el('b', null, m.scores[n] + ' pts')); total.appendChild(li);
+        });
+        const score = el('div', 'utl-score'); score.append(el('h3', null, 'Score'), total); after.appendChild(score);
+      }
+      box.appendChild(after);
+      // The list and the new score show when the last answer has landed, so they don't give the ending away.
+      if (landed && after.animate) after.animate([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], { duration: 350, delay: landed, fill: 'backwards' });
+      const until = performance.now() + REVEAL_MS, n = ++tick;
       L.frame(() => {
         if (n !== tick || S.shown !== 'reveal') return false;
         count.textContent = (m.last ? 'The winner in ' : 'Next question in ') + Math.ceil(Math.max(0, until - performance.now()) / 1000) + '...';
         return true;
       });
-    }
-
-    // Lets every answer sink from the surface down to its place: the deeper, the longer it takes. An answer on the
-    // bottom (the rarest) flashes gold when it lands. Gives back how long the whole thing takes (0: no movement, for
-    // players who asked their device for less motion).
-    function sink(sea, rows) {
-      if (!sea.animate || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return 0;
-      const top = sea.getBoundingClientRect().top + 6;
-      let end = 0;
-      rows.forEach((row, k) => {
-        const dy = Math.max(0, row.getBoundingClientRect().top - top);
-        const ms = Math.min(3000, 600 + dy * 4), wait = k * 110, lean = k % 2 ? 1 : -1;
-        row.animate([
-          { transform: 'translate(0, ' + -dy + 'px) rotate(' + lean * 3 + 'deg)' },
-          { transform: 'translate(' + lean * 7 + 'px, ' + -dy * 0.45 + 'px) rotate(' + -lean * 2 + 'deg)', offset: 0.55 },
-          { transform: 'none' },
-        ], { duration: ms, delay: wait, easing: 'cubic-bezier(.3, .2, .3, 1)', fill: 'backwards' });
-        row.querySelector('.pts').animate([{ opacity: 0, transform: 'scale(.5)' }, { opacity: 1, transform: 'none' }], { duration: 280, delay: wait + ms, fill: 'backwards' });
-        if (row.classList.contains('t4')) row.animate([{ boxShadow: '0 0 0 0 rgba(243, 207, 124, .95)' }, { boxShadow: '0 0 0 16px rgba(243, 207, 124, 0)' }], { duration: 650, delay: wait + ms, iterations: 2 });
-        end = Math.max(end, wait + ms);
-      });
-      return end;
     }
 
     /* The podium */
@@ -508,6 +490,25 @@
         box.append(el('h2', null, score > old && old ? 'New best!' : 'Well played!'), el('div', 'utl-big', score + ' points'),
           el('p', 'utl-note', 'Your best with ' + n + ' questions: ' + Math.max(score, old) + ' points (saved on this phone only).'));
       } else {
+        // The final dive: everyone sinks together, the last place stops first, and the winner goes all the way
+        // down to Útlendingastofnun. The podium shows when the winner lands.
+        const scores = [...new Set(order.map((n) => m.scores[n]))]; // Highest first. Same score, same place.
+        const N = scores.length;
+        const place = (n) => scores.indexOf(m.scores[n]);
+        const nth = (r) => (r === 0 ? 'Winner' : (r + 1) + (['st', 'nd', 'rd'][r] || 'th'));
+        const depth = (r) => (scores[r] > 0 ? Math.round(1000 * (N - r) / N) : 0);
+        const cards = order.map((n) => {
+          const r = place(n);
+          return { who: (r === 0 ? '🏆 ' : '') + nth(r) + ' · ' + m.scores[n] + ' pts', ans: n, tier: r === 0 ? 4 : r === 1 ? 3 : r === 2 ? 2 : 1, m: depth(r), me: n === S.name, label: r === 0 ? '🏆' : '#' + (r + 1) };
+        });
+        const lines = scores.map((sc, r) => ({ m: depth(r), name: nth(r), right: sc + ' pts', cls: r === 0 ? 'gold' : '' })).filter((L) => L.m > 0);
+        box.appendChild(el('p', 'utl-small utl-final', 'The final dive: who goes deepest?'));
+        const sea = el('div', 'utl-dive');
+        box.appendChild(sea);
+        const mine = order.includes(S.name) ? nth(place(S.name)) : '';
+        const dive = window.UtlDive.run(sea, cards, lines, { oneColumn: true, mineLabel: 'You', mineText: mine, burstAll: true });
+        S.stopDive = dive.stop;
+        const after = el('div', 'utl-after');
         const pod = el('div', 'utl-podium');
         [1, 0, 2].forEach((k) => {
           const n = order[k];
@@ -516,12 +517,14 @@
           col.append(el('span', 'medal', ['🥇', '🥈', '🥉'][k]), el('strong', null, n), el('span', null, m.scores[n] + ' pts'), el('i'));
           pod.appendChild(col);
         });
-        box.append(el('h2', null, order[0] === S.name ? 'You won! 🏆' : order[0] + ' wins!'), pod);
+        after.append(el('h2', null, order[0] === S.name ? 'You won! 🏆' : order[0] + ' wins!'), pod);
         if (order.length > 3) {
           const rest = el('ol', 'utl-total'); rest.start = 4;
           order.slice(3).forEach((n) => { const li = el('li', n === S.name ? 'me' : ''); li.append(el('span', null, n), el('b', null, m.scores[n] + ' pts')); rest.appendChild(li); });
-          box.appendChild(rest);
+          after.appendChild(rest);
         }
+        box.appendChild(after);
+        if (dive.ms && after.animate) after.animate([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], { duration: 400, delay: dive.ms, fill: 'backwards' });
       }
       if (m.best) {
         const q = qById(m.best.id), a = q && parse(q).byKey[m.best.a];

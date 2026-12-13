@@ -37,7 +37,7 @@ const SECONDS = [20, 30, 45];
 const TIER_PTS = [0, 10, 25, 50, 100]; // Tier 1 = the answer everyone thinks of ... tier 4 = the rarest.
 const ONLY = 25; // Bonus for an answer nobody else in the room gave (when at least 2 players answered).
 const GRACE = 1500; // Extra time for slow phone lines after the clock hits 0.
-const REVEAL = 9000; // How long the answers stay up before the next question.
+const REVEAL = 11000; // How long the answers stay up before the next question (the sinking takes up to ~6 s).
 const FLOOD = 20; // Messages one player may send in a second.
 
 // Names that are refused: the same lists as the race rooms in worker.js (copied, so this file stands on its own).
