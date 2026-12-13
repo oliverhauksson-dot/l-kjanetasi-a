@@ -707,7 +707,8 @@ async function oops(request, env) {
      pin     { name }        forgets a name's PIN (someone forgot theirs). The scores stay. The next player to type the
                              name picks a new PIN, so tell the player to do it right away
      clear                   empties the crash list
-     visits                  visitor numbers from Plausible (see "Visitors" below), or why there are none
+     visits  { range, from, to, filters }  visitor numbers from Plausible (see "Visitors" below), or why there are none
+     live                    how many people are on the site right now (Plausible)
    Tables bin, oops and oopsed are made here the first time they are needed. */
 const ADMIN_V = 1; // The admin page shows a note when this number is lower than the one it was written for.
 const ADMIN_MIN = 12; // The shortest password that is accepted as ADMIN_KEY.
@@ -845,7 +846,8 @@ async function admin(request, env) {
 
   const act = body.act;
   if (act === 'see') return adminSee(db);
-  if (act === 'visits') return adminVisits(env);
+  if (act === 'visits') return adminVisits(env, body);
+  if (act === 'live') return adminLive(env);
   if (act === 'clear') {
     await db.prepare('DELETE FROM oops').run();
     return json({ ok: true });
@@ -921,43 +923,109 @@ async function admin(request, env) {
    key never reaches a browser. THE KEY IS NOT IN THIS FILE: it is a secret kept in Cloudflare (Worker > Settings >
    Variables and Secrets > Add > type Secret, name PLAUSIBLE_KEY). Without it the admin page says how to add it.
    The site's name in Plausible is PLAUSIBLE_SITE, unless a variable PLAUSIBLE_SITE in Cloudflare says otherwise.
-   Five questions go to Plausible's Stats API (POST /api/v2/query) each time the admin page is opened or refreshed;
-   Plausible allows 600 an hour. */
+   visits { range, from, to, filters }:
+     range    day | 7d | 30d | month | 12mo | custom (then from and to, YYYY-MM-DD). Days are UTC days (Iceland's time).
+     filters  up to 5 [kind, value] pairs, kind one of VISIT_DIMS, e.g. ['country', 'Iceland']: only those visitors.
+   It answers the totals, the same totals for the period just before (for the up/down arrows), visitors over time
+   (by hour for one day, by month past 92 days, by day otherwise), the top 10 of each list in VISIT_DIMS, and how many
+   are on the site now. That is 12 questions to Plausible (Stats API v2, and v1 for "now"); Plausible allows 600 an hour.
+   live: only "now" (1 question), for the admin page to ask every minute while it is open. */
 const PLAUSIBLE_SITE = 'jurtu.com';
-async function adminVisits(env) {
+const VISIT_DIMS = { country: 'visit:country_name', city: 'visit:city_name', source: 'visit:source', page: 'event:page', entry: 'visit:entry_page', exit: 'visit:exit_page', device: 'visit:device', browser: 'visit:browser', os: 'visit:os' };
+Object.setPrototypeOf(VISIT_DIMS, null);
+const VISIT_RANGES = ['day', '7d', '30d', 'month', '12mo', 'custom'];
+function plausible(env) {
   const key = typeof env.PLAUSIBLE_KEY === 'string' ? env.PLAUSIBLE_KEY.trim() : '';
-  if (!key) return json({ ok: true, visits: null, why: 'nokey' });
   const site = (typeof env.PLAUSIBLE_SITE === 'string' && env.PLAUSIBLE_SITE.trim()) || PLAUSIBLE_SITE;
-  const ask = async (range, metrics, dimension) => {
-    const query = { site_id: site, metrics, date_range: range };
+  return { key, site };
+}
+function visitFail(e) {
+  const why = e.status === 401 ? 'badkey' : e.status === 402 ? 'plan' : 'error';
+  return json({ ok: true, visits: null, why, text: String(e.message || e).slice(0, 300) });
+}
+async function askPlausible(key, path, init) {
+  const res = await fetch('https://plausible.io' + path, Object.assign({}, init, { headers: { authorization: 'Bearer ' + key, 'content-type': 'application/json' } }));
+  let data = null;
+  try { data = await res.json(); } catch (e) {}
+  if (!res.ok || data === null) {
+    const err = new Error((data && data.error) || 'Plausible answered ' + res.status);
+    err.status = res.status;
+    throw err;
+  }
+  return data;
+}
+async function liveCount(key, site) {
+  try { const n = await askPlausible(key, '/api/v1/stats/realtime/visitors?site_id=' + encodeURIComponent(site), { method: 'GET' }); return Number.isFinite(Number(n)) ? Number(n) : null; } catch (e) { return null; }
+}
+async function adminLive(env) {
+  const { key, site } = plausible(env);
+  if (!key) return json({ ok: true, live: null, why: 'nokey' });
+  return json({ ok: true, live: await liveCount(key, site) });
+}
+const isDay = (d) => typeof d === 'string' && /^\d{4}-\d\d-\d\d$/.test(d) && !Number.isNaN(Date.parse(d + 'T00:00:00Z'));
+const addDays = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+const daysBetween = (a, b) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 864e5);
+async function adminVisits(env, body) {
+  const { key, site } = plausible(env);
+  if (!key) return json({ ok: true, visits: null, why: 'nokey' });
+  // Which days.
+  const today = new Date().toISOString().slice(0, 10);
+  const range = VISIT_RANGES.includes(body.range) ? body.range : '30d';
+  let from, to = today;
+  if (range === 'day') from = today;
+  else if (range === '7d') from = addDays(today, -6);
+  else if (range === '30d') from = addDays(today, -29);
+  else if (range === 'month') from = today.slice(0, 8) + '01';
+  else if (range === '12mo') { const d = new Date(today + 'T00:00:00Z'); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - 11); from = d.toISOString().slice(0, 10); }
+  else {
+    if (!isDay(body.from) || !isDay(body.to)) return json({ error: 'Pick a start and an end day.' }, 400);
+    from = body.from; to = body.to;
+    if (from > to) [from, to] = [to, from];
+    if (to > today) to = today;
+    if (from > today) from = today;
+  }
+  const length = daysBetween(from, to) + 1;
+  const prevTo = addDays(from, -1), prevFrom = addDays(prevTo, -(length - 1));
+  const interval = length === 1 ? 'hour' : length > 92 ? 'month' : 'day';
+  // Which visitors.
+  const filters = [];
+  for (const f of Array.isArray(body.filters) ? body.filters.slice(0, 5) : []) {
+    if (!Array.isArray(f) || !VISIT_DIMS[f[0]] || typeof f[1] !== 'string' || !f[1] || f[1].length > 300) return json({ error: 'Bad filter' }, 400);
+    filters.push(['is', VISIT_DIMS[f[0]], [f[1]]]);
+  }
+  const ask = (dates, metrics, dimension) => {
+    const query = { site_id: site, metrics, date_range: dates };
     if (dimension) query.dimensions = [dimension];
-    const res = await fetch('https://plausible.io/api/v2/query', {
-      method: 'POST',
-      headers: { authorization: 'Bearer ' + key, 'content-type': 'application/json' },
-      body: JSON.stringify(query),
+    if (filters.length) query.filters = filters;
+    return askPlausible(key, '/api/v2/query', { method: 'POST', body: JSON.stringify(query) }).then((d) => {
+      if (!Array.isArray(d.results)) throw new Error('Plausible gave no results');
+      return d.results;
     });
-    let data = null;
-    try { data = await res.json(); } catch (e) {}
-    if (!res.ok || !data || !Array.isArray(data.results)) {
-      const err = new Error((data && data.error) || 'Plausible answered ' + res.status);
-      err.status = res.status;
-      throw err;
-    }
-    return data.results;
   };
-  const top = (rows) => rows.map((r) => [String(r.dimensions[0]), Number(r.metrics[0]) || 0]).sort((a, b) => b[1] - a[1]).slice(0, 10);
-  const first = (rows, n) => (rows[0] && rows[0].metrics) || new Array(n).fill(0);
+  const TOTALS = ['visitors', 'pageviews', 'visit_duration', 'bounce_rate'];
+  const first = (rows) => (rows[0] && rows[0].metrics) || [0, 0, 0, 0];
+  const top = (rows) => rows.map((r) => [String(r.dimensions[0]), Number(r.metrics[0]) || 0]).filter((r) => r[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 10);
+  const kinds = Object.keys(VISIT_DIMS);
   try {
-    const [today, month, countries, sources, pages] = await Promise.all([
-      ask('day', ['visitors', 'pageviews'], null),
-      ask('30d', ['visitors', 'pageviews', 'visit_duration'], null),
-      ask('30d', ['visitors'], 'visit:country_name'),
-      ask('30d', ['visitors'], 'visit:source'),
-      ask('30d', ['visitors'], 'event:page'),
+    const [now, totals, prev, series, ...lists] = await Promise.all([
+      liveCount(key, site),
+      ask([from, to], TOTALS, null),
+      ask([prevFrom, prevTo], TOTALS, null),
+      ask([from, to], ['visitors', 'pageviews'], 'time:' + interval),
+      ...kinds.map((k) => ask([from, to], ['visitors'], VISIT_DIMS[k])),
     ]);
-    return json({ ok: true, visits: { site, today: first(today, 2), month: first(month, 3), countries: top(countries), sources: top(sources), pages: top(pages) } });
+    // Every hour, day or month of the period gets a bar, also the ones nobody visited in.
+    const slot = (v) => (interval === 'hour' ? v.slice(11, 13) : interval === 'month' ? v.slice(0, 7) : v.slice(0, 10));
+    const got = {};
+    for (const r of series) got[slot(String(r.dimensions[0]))] = [Number(r.metrics[0]) || 0, Number(r.metrics[1]) || 0];
+    const slots = [];
+    if (interval === 'hour') for (let h = 0; h < 24; h++) slots.push(String(h).padStart(2, '0'));
+    else if (interval === 'month') { for (let m = from.slice(0, 7); m <= to.slice(0, 7);) { slots.push(m); const d = new Date(m + '-01T00:00:00Z'); d.setUTCMonth(d.getUTCMonth() + 1); m = d.toISOString().slice(0, 7); } }
+    else for (let d = from; d <= to; d = addDays(d, 1)) slots.push(d);
+    const out = { site, range, from, to, interval, live: now, totals: first(totals), prev: first(prev), series: slots.map((k) => [k, ...(got[k] || [0, 0])]), lists: {} };
+    kinds.forEach((k, i) => { out.lists[k] = top(lists[i]); });
+    return json({ ok: true, visits: out });
   } catch (e) {
-    const why = e.status === 401 ? 'badkey' : e.status === 402 ? 'plan' : 'error';
-    return json({ ok: true, visits: null, why, text: String(e.message || e).slice(0, 300) });
+    return visitFail(e);
   }
 }

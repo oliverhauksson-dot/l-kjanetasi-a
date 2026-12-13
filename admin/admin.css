@@ -82,12 +82,25 @@ input::placeholder { color: #7783a8; }
 
 /* The four big numbers. */
 .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
-.three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px 18px; }
 .three h3 { margin: 0 0 6px; font-size: 14px; }
 .three ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 14px; }
-.three li { display: flex; justify-content: space-between; gap: 10px; }
+.three li button { all: unset; box-sizing: border-box; width: 100%; display: flex; justify-content: space-between; gap: 10px; cursor: pointer; padding: 3px 6px; margin: 0 -6px; border-radius: 6px; }
+.three li button:hover, .three li button:focus-visible { background: var(--soft); }
+.three li button:focus-visible { outline: 2px solid var(--bar); }
 .three li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .three li b { font-variant-numeric: tabular-nums; }
+.live { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 14px; }
+.live i { width: 9px; height: 9px; border-radius: 50%; background: #3ccf7a; box-shadow: 0 0 0 0 rgba(60, 207, 122, .6); animation: livepulse 2s infinite; }
+@keyframes livepulse { 70% { box-shadow: 0 0 0 8px rgba(60, 207, 122, 0); } 100% { box-shadow: 0 0 0 0 rgba(60, 207, 122, 0); } }
+.vdays { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; font-size: 13px; }
+.vdays label { display: grid; gap: 4px; }
+.vdays input { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--edge); border-radius: 8px; padding: 6px 8px; color-scheme: dark; }
+.vfilters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--bar); border-radius: 999px; padding: 4px 6px 4px 12px; }
+.chip button { all: unset; cursor: pointer; padding: 0 6px; border-radius: 999px; }
+.chip button:hover, .chip button:focus-visible { background: var(--soft); }
+.tnote .up { color: #3ccf7a; } .tnote .down { color: #ff7a7a; }
 @media (max-width: 760px) { .three { grid-template-columns: 1fr; } }
 .tile { background: var(--panel); border: 1px solid var(--edge); border-radius: 14px; padding: 16px 18px; display: grid; gap: 4px; }
 .tlabel { font-size: 13px; color: var(--muted); }
