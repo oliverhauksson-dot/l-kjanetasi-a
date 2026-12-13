@@ -124,3 +124,9 @@ noscript p { text-align: center; padding: 30px 16px; }
 .utl-podium .p3 i { height: 50px; background: #d99a6c; }
 .utl-podium .me strong { color: var(--gold); }
 @media (prefers-reduced-motion: reduce) { .utl-globe, .utl-answer.shake { animation: none; } .utl-bub { display: none; } }
+/* Phones and tablets: tapping or holding an answer or a button never selects its words (the blue highlight with Copy
+   and Paste) and no blue box flashes over it. The questions and the room code can still be selected. */
+@media (pointer: coarse) {
+  html { -webkit-tap-highlight-color: rgba(255, 255, 255, .08); }
+  button, a, label, [role="button"] { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
+}

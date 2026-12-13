@@ -1210,10 +1210,15 @@
         }
       }
       // Buttons.
+      // See-through round buttons over the track. A finger still counts anywhere in the old square (x, y, w, h).
       const button = (x, y, w, h, label, hold, on, col) => {
-        ctx.fillStyle = on ? 'rgba(255,255,255,0.32)' : 'rgba(6,11,31,0.38)'; ctx.fillRect(x, y, w, h);
-        ctx.strokeStyle = col || 'rgba(255,255,255,0.45)'; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
-        ctx.fillStyle = col || C.ink; ctx.font = font(label.length > 2 ? 10 : 20); ctx.textAlign = 'center'; ctx.fillText(label, x + w / 2, y + h / 2 + 1);
+        const mx = x + w / 2, my = y + h / 2, r = Math.min(w, h) / 2 - 2;
+        ctx.beginPath(); ctx.arc(mx, my, r, 0, TAU);
+        ctx.fillStyle = on ? 'rgba(255,255,255,0.3)' : 'rgba(255,255,255,0.08)'; ctx.fill();
+        ctx.strokeStyle = col ? (on ? col : 'rgba(255,107,122,0.55)') : (on ? 'rgba(255,255,255,0.9)' : 'rgba(255,255,255,0.4)'); ctx.lineWidth = 2; ctx.stroke();
+        ctx.globalAlpha = on ? 1 : 0.75;
+        ctx.fillStyle = col || C.ink; ctx.font = font(label.length > 2 ? 9 : 20); ctx.textAlign = 'center'; ctx.fillText(label, mx, my + 1);
+        ctx.globalAlpha = 1;
         this.ui.push({ x, y, w, h, hold });
       };
       if (TOUCH && this.phase !== 'done') {
