@@ -206,6 +206,7 @@
       pop: (x, y, text, color, size) => pop(S, x, y, text, color, size),
       banner: (text, opt) => banner(S, text, opt),
       shake: quiet, calm: () => S.calm, lag: () => (S.h && S.h.lag >= 0 ? S.h.lag / 10000 : 0), touch: !!coarse,
+      replay: true, // This copy plays a recorded run back (Snake then keeps the arrow buttons that old phone runs used).
       playing: () => S.running, register: (id, g) => { if (id === gid) S.game = g; }, free3d: quiet, stat: quiet, on: quiet,
       today: A.today, dailyGame: A.dailyGame, daily: () => null, current: () => null,
       player: { get: () => null, lastName: () => '', set: quiet, forget: quiet },
