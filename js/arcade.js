@@ -602,7 +602,7 @@
 
   /* ---------- "Don't forget to sign in" popup ---------- */
   // Opening the front page without a leaderboard name asks once per visit: sign in with a name and PIN, or play as a guest.
-  // It waits for the cookie box, and stays away from links straight into a game, a challenge, the Daily or a board.
+  // It waits for Google's cookie message (visitors in Europe), and stays away from links straight into a game, a challenge, the Daily or a board.
   const ASKED = 'arcade:signin-asked';
   // then: what to do once the box is gone (the next game, when "Play again" brought the box up). Answers true if the box opened.
   function askSignIn(then) {
@@ -656,8 +656,8 @@
     if (!then || !matchMedia('(pointer: coarse)').matches) (name.value ? pin : name).focus({ preventScroll: true });
     return true;
   }
-  // The sign-in box waits until the visitor has played one game on the front page. A first visit then gets one box (the
-  // cookie question), not two in a row, and the visitor has seen the site before being asked for a name.
+  // The sign-in box waits until the visitor has played one game on the front page. A first visit in Europe then gets one box
+  // (Google's cookie message for the ads), not two in a row, and the visitor has seen the site before being asked for a name.
   // It comes up at the first "Play again" (the next game starts when the box is gone), or back on the front page if the
   // visitor closes the game instead. Once per visit either way.
   let signInWaits = false;
@@ -667,8 +667,8 @@
     if (['play', 'daily', 'board', 'beat', 'profile'].some((k) => q.has(k))) return;
     signInWaits = true;
   }
-  // Not on top of a cookie question that is still open (ours, or Google's own for visitors in Europe): then the next game asks.
-  const cookieBoxOpen = () => !!($('#cookie-pop') || $('.fc-consent-root'));
+  // Not on top of Google's cookie message (visitors in Europe) while it is still open: then the next game asks.
+  const cookieBoxOpen = () => !!$('.fc-consent-root');
   function askSignInAfterGame() {
     if (!signInWaits) return;
     setTimeout(() => { if (!home.hidden && !cookieBoxOpen()) askSignIn(); }, 700);
@@ -1136,10 +1136,8 @@
     try { fresh(); fit(); if (!game.dom) game.draw(); } catch (e) { crashed(e); return; }
     window.scrollTo(0, 0);
     emit('open', { id: gid, daily, title: game.title, label: game.label, lowerWins: !!game.lowerWins });
-    // Picking a game starts it right away, with no extra Start button. Only if the cookie box is still open (a first visit
-    // straight into a game) the game waits behind a Play button, so it doesn't run while the box covers it.
-    if (!game.dom && document.getElementById('cookie-pop')) showOverlay('Ready?', 'Answer the cookie question first, then tap Play.', 'Play', play);
-    else play();
+    // Picking a game starts it right away, with no extra Start button.
+    play();
   }
   function stopGame() {
     running = false; cancelAnimationFrame(raf); phase = 'idle';
@@ -1385,9 +1383,6 @@
   // because browsers allow real full screen only right after a tap. So the first tap or key in the game asks for it.
   ['pointerup', 'keydown'].forEach((t) => document.addEventListener(t, (e) => { if (e.key !== 'Escape' && isFull() && !(e.target.closest && e.target.closest('button'))) askFull(); }, { capture: true }));
   document.addEventListener('visibilitychange', () => { if (document.hidden && game) pause(); });
-  // A first-time visitor who comes straight into a game (?play= from Google) gets the cookie box a moment after it starts.
-  // It covers part of the game, so the game pauses until they have answered it and tap Resume.
-  document.addEventListener('pa-cookies-open', () => { if (game) pause(); });
 
   // A random number maker of its own, started from seed (a whole number). Same seed, same numbers.
   function seeded(seed) {

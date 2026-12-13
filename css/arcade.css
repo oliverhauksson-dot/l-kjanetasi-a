@@ -572,9 +572,6 @@ input.pin::placeholder { -webkit-text-security: none; }
 @media (max-height: 340px) and (orientation: landscape) { .signin-pop .sbox { gap: 6px 12px; padding-block: 12px 10px; } }
 @media (prefers-reduced-motion: reduce) { .signin-pop, .signin-pop .sbox { animation: none; } }
 
-/* The cookie box (js/consent.js draws it): its main button and heading in the spiral's white too. */
-html #cookie-pop button.yes { background: var(--ink); border-color: var(--ink); color: var(--bg); }
-html #cookie-pop h2 { color: var(--ink); }
 
 /* ---------- Same spots as with the pixel letters ----------
    Titles, buttons and labels used to be in pixel letters, where every letter is exactly as wide as the font size. The

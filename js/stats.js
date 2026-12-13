@@ -1,33 +1,16 @@
-/* Google Analytics 4: counts visits, and which games get played.
-   Put the site's measurement ID (it starts with G-) below. While it is still the placeholder, nothing is loaded or sent.
-   No analytics cookies are set until the visitor accepts cookies: in our own popup (js/consent.js), or in Google's
-   consent message for the EEA, UK and Switzerland. Until then GA only gets anonymous, cookie-free pings. */
+/* Visitor stats with Plausible (plausible.io): visits, pages, where visitors come from, country and device.
+   Plausible sets no cookies and saves nothing on the visitor's device, so it needs no cookie question.
+   Plausible's script itself is in _includes/head-end.html, right after this file. These are the setup lines from
+   Plausible's snippet. They live in this file, not inside the page, because the security rules (CSP in
+   _includes/head-top.html) block any script written straight into a page.
+   window.track(name, params) is called around the site (game_start, like, share...). It sends nothing:
+   every event would count towards the Plausible plan like a page visit, and plays per game are already on the admin page.
+   To count one in Plausible, add its name to SEND, then add it as a goal in Plausible (Site settings > Goals). */
+window.plausible = window.plausible || function () { (plausible.q = plausible.q || []).push(arguments); };
+plausible.init = plausible.init || function (i) { plausible.o = i || {}; };
+plausible.init();
+
 (() => {
-  const GA_ID = 'G-SXJFTS7EPM';
-  window.track = () => {};
-  if (GA_ID === 'G-XXXXXXXXXX') return;
-
-  window.dataLayer = window.dataLayer || [];
-  function gtag() { window.dataLayer.push(arguments); }
-  window.gtag = gtag;
-
-  const ASK_FIRST = ['AT', 'BE', 'BG', 'HR', 'CY', 'CZ', 'DK', 'EE', 'FI', 'FR', 'DE', 'GR', 'HU', 'IE', 'IT', 'LV', 'LT', 'LU', 'MT', 'NL', 'PL', 'PT', 'RO', 'SK', 'SI', 'ES', 'SE', 'IS', 'LI', 'NO', 'GB', 'CH'];
-  const consent = (yes) => {
-    const v = yes ? 'granted' : 'denied';
-    return { ad_storage: v, ad_user_data: v, ad_personalization: v, analytics_storage: v };
-  };
-  let choice = null;
-  try { choice = localStorage.getItem('pa-cookies'); } catch (e) {}
-  gtag('consent', 'default', Object.assign({ region: ASK_FIRST, wait_for_update: 500 }, consent(false)));
-  gtag('consent', 'default', consent(choice === 'yes'));
-  document.addEventListener('pa-cookies', (e) => gtag('consent', 'update', consent(e.detail === 'yes')));
-  gtag('js', new Date());
-  gtag('config', GA_ID);
-
-  window.track = (name, params) => gtag('event', name, params || {});
-
-  const s = document.createElement('script');
-  s.async = true;
-  s.src = 'https://www.googletagmanager.com/gtag/js?id=' + GA_ID;
-  document.head.appendChild(s);
+  const SEND = [];
+  window.track = (name, params) => { if (SEND.includes(name)) window.plausible(name, { props: params || {} }); };
 })();
