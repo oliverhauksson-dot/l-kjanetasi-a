@@ -480,8 +480,7 @@
   const when = (c) => {
     if (c.crown) return c.was ? 'The run that took the crown from ' + c.was : 'The run that won the crown';
     if (c.from === 'demo') return 'Demo run. Play with a name to get on TV.';
-    const days = Math.round((Date.parse(utcDay()) - Date.parse(c.day)) / 864e5), whose = c.local ? 'Your best run ' : 'The best run ';
-    return whose + (days <= 0 ? 'today' : days === 1 ? 'yesterday' : days + ' days ago');
+    return c.local ? 'Your best run' : 'The best run'; // Never "yesterday" or "3 days ago": no dates on purpose (2026-12-13).
   };
   function paintChips() {
     if (chRow.childElementCount !== chans.length) {
