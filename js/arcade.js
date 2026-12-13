@@ -365,8 +365,9 @@
       ? 'My ' + what + ' in today\'s jurtu.com Daily Challenge (' + s.title + '): ' + fmt(s.board, s.score) + '. Can you beat it?'
       : 'My ' + what + ' in ' + s.title + ' on jurtu.com: ' + fmt(s.board, s.score) + '. Can you beat it?');
     const me = player.get() || {};
-    // From a game's own page the link goes to that page; from the front page, to the front page.
-    const page = PAGE ? ROOT + (s.day ? '' : 'games/' + s.id + '.html') : location.origin + location.pathname;
+    // The link goes to the game's own page, wherever the game was played, so the preview in a chat app shows that
+    // game's picture and name (the front page would show the site's picture). A Daily Challenge goes to the front page.
+    const page = ROOT + (s.day ? '' : 'games/' + s.id + '.html');
     const url = page + (s.day ? '?daily&on=' + s.day : '?play=' + s.id) + (s.board !== s.id ? '&board=' + s.board : '') + '&beat=' + s.score + (me.name ? '&from=' + encodeURIComponent(me.name) : '');
     if (window.track) window.track('share', { game_name: s.id });
     emit('shared', { id: s.id });
