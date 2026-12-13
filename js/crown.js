@@ -1,6 +1,6 @@
-/* The crown: the number 1 of a game's all-time top 10 is that game's world champion ("heimsmeistari"), and the game
+/* The crown: the number 1 of a game's all-time top 10 is that game's world champion, and the game
    says so by itself. Only Snake has a crown for now (GAMES below; leaderboard/worker.js has the same list in CROWNS).
-   - In the game: Snake shows "OLIVER er heimsmeistari í Snake" with a small crown while the snake waits for the first
+   - In the game: Snake shows "OLIVER is world champion in Snake" with a small crown while the snake waits for the first
      move (drawChamp in js/games/snake.js asks Arcade.champ('snake')). The name is whoever is number 1 right now.
    - Taking it: a score that goes to number 1 past another player gets "You took the Snake crown from OLIVER!" in the
      Game Over box.

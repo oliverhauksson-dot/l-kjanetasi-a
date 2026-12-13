@@ -3,7 +3,7 @@
   const { ctx, C, cached, setScore, over, tween, pop, font } = Arcade;
 
   const N = 20;
-  const CHAMP = ' er heimsmeistari í Snake'; // Icelandic: "... is the world champion in Snake". The champion's name goes in front.
+  const CHAMP = ' is world champion in Snake'; // The champion's name goes in front.
   // Phones and tablets get four arrow buttons under the board, because a swipe on a small board is easy to miss
   // (and a swipe from the left edge of an iPhone goes back a page instead). Swiping on the board still works too.
   // Arcade.touch says whether this is a touch screen (and, for a run played back on Jurtu TV, whether the run's was).
@@ -110,7 +110,7 @@
       }
       if (this.waiting) this.drawChamp();
     },
-    // The world champion's line, with a small crown above it: "OLIVER er heimsmeistari í Snake". The champion is whoever
+    // The world champion's line, with a small crown above it: "OLIVER is world champion in Snake". The champion is whoever
     // is number 1 on Snake's all-time top 10 right now (js/crown.js keeps track), so the line changes by itself when
     // someone takes the crown. Shown while the snake waits for the first move. Until a name is known nothing is drawn.
     drawChamp() {
