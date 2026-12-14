@@ -1720,7 +1720,8 @@
     },
 
     /* ----- Drawing ----- */
-    sideways() { return TOUCH && typeof innerWidth === 'number' && innerHeight > innerWidth * 1.05; },
+    // A phone held upright is asked to turn. A tablet held upright is big enough as it is (at least 600 px each way).
+    sideways() { return TOUCH && typeof innerWidth === 'number' && innerHeight > innerWidth * 1.05 && innerWidth < 600; },
     draw() {
       if (this.phase === 'loading') { this.drawLoading(); return; }
       if (this.phase === 'title') { this.drawTitle(); return; }
@@ -1918,9 +1919,9 @@
           ctx.font = font(5); ctx.textAlign = 'center'; ctx.fillStyle = '#f4ecdc'; ctx.fillText(A.short, x, y + b.r + 9);
           continue;
         }
-        glossCircle(x, y + (on ? 2 : 0), b.r, on ? 'rgba(255,213,107,0.85)' : 'rgba(70,76,160,0.55)', on ? 'rgba(190,120,30,0.85)' : 'rgba(30,32,82,0.55)');
+        glossCircle(x, y + (on ? 2 : 0), b.r, on ? 'rgba(255,213,107,0.85)' : 'rgba(70,76,160,0.3)', on ? 'rgba(190,120,30,0.85)' : 'rgba(30,32,82,0.3)'); // See-through until pressed.
         ctx.fillStyle = '#f4ecdc'; ctx.strokeStyle = '#f4ecdc'; ctx.lineWidth = 4; ctx.lineCap = 'round';
-        ctx.globalAlpha = on ? 1 : 0.8;
+        ctx.globalAlpha = on ? 1 : 0.7;
         const yy = y + (on ? 2 : 0);
         if (b.act === 'gas' || b.act === 'brake') {
           const d = b.act === 'gas' ? 1 : -1;

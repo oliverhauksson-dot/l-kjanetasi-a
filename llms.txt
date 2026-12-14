@@ -53,5 +53,7 @@ jurtu.com can be added to a phone's home screen and then opens like an app. The 
 - [What's new](https://jurtu.com/whats-new.html): every update to the site, newest first
 - [Útlendingaleikurinn](https://jurtu.com/utlendingaleikurinn/): a live quiz for up to 8 friends in a room with a 4-letter code. Everyone types an answer to the same open question, and rarer answers score more. No leaderboard.
 - [Higher or Lower quiz archive](https://jurtu.com/quiz/): every quiz with its answers, plus fact sheets
+- [The biggest city in every country](https://jurtu.com/quiz/biggest-city-in-every-country.html): all 196 countries by continent, with the population of the biggest city and the capital
+- [Countries where the capital is not the biggest city](https://jurtu.com/quiz/capital-not-biggest-city.html): 40 countries, grouped by the reason, with the story behind each
 - [Contact](https://jurtu.com/contact.html)
 - [Terms of use](https://jurtu.com/terms.html)
