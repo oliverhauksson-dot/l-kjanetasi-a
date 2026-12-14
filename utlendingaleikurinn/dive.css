@@ -1,0 +1,155 @@
+/* The dive (dive.js): the answers sink through a winter sea to the floor, 1,000 m down, where Útlendingastofnun stands.
+   .dv is the window onto the sea; .dv-world is the whole tall sea, moved up and down by dive.js like a camera. */
+body { overflow-x: hidden; } /* The sea is as wide as the window (100vw counts the scroll bar too). */
+.utl > .dv { position: relative; justify-self: start; width: 100vw; max-width: none; margin-left: calc(50% - 50vw); }
+.dv-view { position: relative; height: clamp(380px, 64vh, 600px); overflow: hidden; background: #02071a; border-block: 1px solid var(--edge); contain: strict; }
+.dv-world { position: absolute; inset: 0 0 auto 0; will-change: transform; }
+
+/* Sky: a December night with northern lights, snowy hills and an iceberg with a puffin on it. */
+.dv-sky { position: absolute; inset: 0 0 auto 0; overflow: hidden; background: linear-gradient(180deg, #030a22 0%, #0a1d4a 70%, #12306a 100%); }
+.dv-aurora { position: absolute; top: -40px; height: 120px; width: 70%; border-radius: 50%; filter: blur(22px); opacity: .55; mix-blend-mode: screen; animation: dvsway 9s ease-in-out infinite alternate; }
+.dv-aurora.a1 { left: -5%; background: linear-gradient(90deg, transparent, #34f5a6, #38d9ee, transparent); }
+.dv-aurora.a2 { right: -10%; top: -10px; background: linear-gradient(90deg, transparent, #7a6bff, #34f5a6, transparent); animation-duration: 12s; animation-delay: -4s; opacity: .4; }
+@keyframes dvsway { from { transform: translateX(-6%) skewX(-12deg) scaleY(.8); } to { transform: translateX(8%) skewX(10deg) scaleY(1.15); } }
+.dv-hills { position: absolute; left: 0; right: 0; bottom: 0; height: 44px; }
+.dv-hills svg, .dv-berg svg { display: block; width: 100%; height: 100%; }
+.dv-berg { position: absolute; right: 7%; bottom: -26px; width: 110px; height: 60px; animation: dvbob 4.5s ease-in-out infinite; }
+.dv-puffin { position: absolute; left: 40px; top: -30px; width: 26px; height: 30px; animation: dvpeek 6s ease-in-out infinite; transform-origin: 50% 100%; }
+@keyframes dvbob { 50% { transform: translateY(3px) rotate(-1deg); } }
+@keyframes dvpeek { 0%, 70%, 100% { transform: none; } 78% { transform: rotate(-12deg); } 86% { transform: rotate(8deg) scaleY(.94); } }
+
+/* Water: lighter on top, black at the bottom, with light rays near the top and "sea snow" drifting down below. */
+.dv-water { position: absolute; left: 0; right: 0; background: linear-gradient(180deg, #2a86cf 0, #1a62a8 140px, #0f4485 420px, #0a2e63 800px, #061c45 1300px, #03102c 1800px, #020818 100%); overflow: hidden; }
+.dv-rays { position: absolute; inset: 0 -20% auto -20%; height: 520px; background: repeating-linear-gradient(100deg, rgba(255, 255, 255, .09) 0 26px, transparent 26px 90px); -webkit-mask-image: linear-gradient(180deg, #000, transparent); mask-image: linear-gradient(180deg, #000, transparent); animation: dvrays 7s ease-in-out infinite alternate; }
+@keyframes dvrays { to { transform: translateX(40px); opacity: .6; } }
+.dv-snow { position: absolute; inset: 500px 0 0 0; background-image: radial-gradient(1.4px 1.4px at 20px 30px, rgba(200, 225, 255, .45), transparent), radial-gradient(1px 1px at 90px 80px, rgba(200, 225, 255, .35), transparent), radial-gradient(1.2px 1.2px at 150px 140px, rgba(200, 225, 255, .3), transparent); background-size: 180px 170px; animation: dvsnow 16s linear infinite; }
+@keyframes dvsnow { to { background-position: 30px 170px; } }
+.dv-waves { position: absolute; left: 0; right: 0; height: 18px; z-index: 2; background: radial-gradient(14px 8px at 14px 10px, #2a86cf 98%, transparent 100%) 0 0 / 28px 18px repeat-x; animation: dvwave 2.4s linear infinite; opacity: .95; }
+.dv-waves::after { content: ""; position: absolute; inset: 9px 0 auto 0; height: 2px; background: rgba(255, 255, 255, .5); }
+@keyframes dvwave { to { background-position: 28px 0; } }
+
+/* Depth marks and notes. */
+.dv-tick { position: absolute; right: 8px; font: 600 10px/1 var(--body); font-style: normal; color: rgba(190, 215, 255, .5); transform: translateY(-50%); padding-right: 12px; }
+.dv-tick::after { content: ""; position: absolute; right: 0; top: 50%; width: 8px; height: 1px; background: currentColor; }
+.dv-fact { position: absolute; left: 10px; margin: 0; max-width: min(46%, 300px); font: 500 11px/1.35 var(--body); color: rgba(190, 215, 255, .55); transform: translateY(-50%); padding-left: 16px; }
+.dv-fact::before { content: ""; position: absolute; left: 0; top: .65em; width: 10px; height: 1px; background: currentColor; }
+.dv-life { position: absolute; display: block; opacity: .85; animation: dvswim linear infinite; }
+.dv-life svg { display: block; width: 100%; height: auto; }
+.dv-life.flip svg { transform: scaleX(-1); }
+.dv-life.flip { animation-name: dvswimback; }
+@keyframes dvswim { from { translate: -40vw 0; } to { translate: 60vw 0; } }
+@keyframes dvswimback { from { translate: 40vw 0; } to { translate: -60vw 0; } }
+.dv-jelly { opacity: .7; filter: drop-shadow(0 0 8px currentColor); animation: dvjelly 5s ease-in-out infinite; }
+@keyframes dvjelly { 50% { translate: 0 -18px; } }
+.dv-whale, .dv-shark { opacity: .7; }
+
+/* The sea floor and Útlendingastofnun. */
+.dv-floor { position: absolute; left: 0; right: 0; background: linear-gradient(180deg, #3a3020, #1c160c); border-top: 3px solid #b89a52; box-shadow: 0 -30px 60px rgba(243, 207, 124, .12); }
+.dv-house { position: absolute; right: 3%; bottom: calc(100% - 6px); width: 130px; opacity: .55; }
+.dv-house svg { display: block; width: 100%; }
+.dv-kelp { position: absolute; bottom: calc(100% - 4px); width: 22px; color: #1f5c46; transform-origin: 50% 100%; animation: dvkelp 4s ease-in-out infinite; }
+.dv-kelp svg { display: block; width: 100%; }
+@keyframes dvkelp { 50% { transform: rotate(7deg); } }
+
+/* The lines where the answers stop. */
+.dv-line { position: absolute; left: 0; right: 0; height: 0; display: flex; border-top: 2px dashed rgba(255, 255, 255, .28); z-index: 1; transition: border-color .3s; }
+.dv-line span, .dv-line b { margin: 7px 0 0 12px; font: 600 11px/1 var(--body); letter-spacing: 1.5px; text-transform: uppercase; color: rgba(255, 255, 255, .7); white-space: nowrap; transition: color .3s, text-shadow .3s; }
+.dv-line b { margin-left: 10px; letter-spacing: 0; }
+.dv-line.passed { border-top-color: rgba(255, 255, 255, .45); }
+.dv-line.hit { border-top-color: var(--cyan); }
+.dv-line.hit span, .dv-line.hit b { color: var(--cyan); text-shadow: 0 0 10px rgba(56, 217, 238, .7); }
+.dv-line.gold { border-top-style: solid; border-top-color: transparent; }
+.dv-line.gold span, .dv-line.gold b { color: var(--gold); margin-top: 14px; font-size: 12px; }
+.dv-line.gold.hit span, .dv-line.gold.hit b { text-shadow: 0 0 12px rgba(243, 207, 124, .9); }
+
+/* The answer cards. */
+.dv-card { position: absolute; top: 0; z-index: 3; width: min(250px, calc(50% - 14px)); height: 54px; display: grid; align-content: center; gap: 1px; padding: 0 12px; border-radius: 12px; background: rgba(6, 16, 46, .9); border: 1px solid rgba(255, 255, 255, .35); box-shadow: 0 6px 18px rgba(0, 0, 0, .35); will-change: transform; }
+.dv-card.c0 { right: calc(50% + 6px); } .dv-card.c1 { left: calc(50% + 6px); } .dv-card.cc { left: 50%; width: min(300px, calc(100% - 120px)); }
+.dv-card .who { font: 600 11px/1.1 var(--body); color: var(--muted); letter-spacing: .5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dv-card .ans { font: 600 17px/1.2 var(--body); color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dv-card.me { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold), 0 6px 18px rgba(0, 0, 0, .35); }
+.dv-card.t0 .ans { color: var(--ice); font-size: 14px; font-style: italic; }
+.dv-card.float { animation: dvfloat 2.6s ease-in-out infinite; }
+@keyframes dvfloat { 50% { margin-top: 4px; rotate: 1.5deg; } }
+.dv-card.t3.landed { border-color: var(--cyan); }
+.dv-card.t4 { background: rgba(58, 46, 12, .94); border-color: var(--gold); }
+.dv-card.t4 .ans { color: var(--gold); }
+.dv-card.t4.landed { box-shadow: 0 0 0 1px var(--gold), 0 0 26px rgba(243, 207, 124, .55); }
+.dv-card .only { opacity: 0; transition: opacity .25s, scale .25s; scale: .4; } .dv-card.landed .only { opacity: 1; scale: 1; }
+.dv-card .only { position: absolute; right: -6px; top: -10px; font: 700 10px/1 var(--body); font-style: normal; letter-spacing: .5px; color: var(--on); background: var(--green); border-radius: 99px; padding: 4px 7px; rotate: 6deg; box-shadow: 0 2px 6px rgba(0, 0, 0, .4); }
+.dv-pop { position: absolute; top: -26px; z-index: 4; font: 18px/1 var(--display); font-style: normal; color: #fff; text-shadow: 0 2px 0 rgba(0, 0, 0, .6); white-space: nowrap; pointer-events: none; opacity: 0; }
+.dv-pop.t3 { color: var(--cyan); } .dv-pop.t4 { color: var(--gold); font-size: 22px; } .dv-pop.t0 { font-size: 12px; color: var(--ice); }
+.dv-spark { position: absolute; z-index: 4; width: 7px; height: 7px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 8px var(--cyan); pointer-events: none; }
+.dv-spark.t4 { background: var(--gold); box-shadow: 0 0 10px var(--gold); }
+.dv-spark.t1, .dv-spark.t2 { background: #cfe6ff; box-shadow: none; }
+.dv-bub { position: absolute; z-index: 2; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .65); pointer-events: none; }
+.dv-drop { position: absolute; z-index: 4; width: 5px; height: 5px; border-radius: 50%; background: #bfe6ff; pointer-events: none; }
+
+/* Fixed in the window: the depth meter, your points and a flash of colour on a rare landing. */
+.dv-meter, .dv-mine { position: absolute; top: 10px; z-index: 5; display: grid; gap: 3px; padding: 7px 11px; border-radius: 10px; background: rgba(2, 7, 26, .78); border: 1px solid var(--edge); }
+.dv-meter { left: 10px; } .dv-mine { right: 10px; text-align: right; opacity: 0; transition: opacity .3s; }
+.dv-mine.on { opacity: 1; }
+.dv-meter small, .dv-mine small { font: 600 9px/1 var(--body); letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); }
+.dv-meter b { font: 15px/1 var(--display); color: var(--cyan); font-variant-numeric: tabular-nums; }
+.dv-mine b { font: 15px/1 var(--display); color: var(--gold); }
+.dv-flash { position: absolute; inset: 0; z-index: 4; pointer-events: none; opacity: 0; background: radial-gradient(circle at 50% 60%, rgba(56, 217, 238, .7), transparent 70%); }
+.dv-flash.t4 { background: radial-gradient(circle at 50% 60%, rgba(243, 207, 124, .85), transparent 70%); }
+
+@media (max-width: 560px) {
+  .dv-card { width: calc(50% - 12px); padding: 0 9px; }
+  .dv-card .ans { font-size: 15px; }
+  .dv-fact { max-width: 44%; font-size: 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dv-aurora, .dv-berg, .dv-puffin, .dv-rays, .dv-snow, .dv-waves, .dv-life, .dv-kelp, .dv-card.float { animation: none; }
+}
+
+/* The rest of the answers screen (game.js reveal()): the question and Next above the sea, the list under it. */
+.utl-rhead { display: grid; gap: 8px; }
+.utl-rhead .utl-small { color: var(--ink); font-size: 15px; }
+.utl-after { display: grid; gap: 14px; }
+.utl-res { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.utl-res li { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "who b" "ans tier"; gap: 0 10px; align-items: baseline; padding: 8px 12px; border-radius: 10px; background: var(--panel); border: 1px solid var(--edge); }
+.utl-res .who { grid-area: who; font-size: 12px; font-weight: 600; color: var(--muted); }
+.utl-res .ans { grid-area: ans; font-weight: 600; font-size: 16px; overflow-wrap: anywhere; }
+.utl-res .tier { grid-area: tier; font-size: 11px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }
+.utl-res b { grid-area: b; text-align: right; color: var(--cyan); }
+.utl-res li.me { border-color: var(--gold); }
+.utl-res li.t0 .ans { color: var(--muted); font-style: italic; font-weight: 500; }
+.utl-res li.t3 .tier { color: var(--cyan); }
+.utl-res li.t4 { background: rgba(58, 46, 12, .9); border-color: var(--gold); }
+.utl-res li.t4 .tier, .utl-res li.t4 b, .utl-res li.t4 .ans { color: var(--gold); }
+
+/* The surface strip (menu and question screen): sky on top, water below, players as name tags. */
+.utl > .dv-surf { position: relative; justify-self: start; width: 100vw; max-width: none; margin-left: calc(50% - 50vw); --sky: 78px; --sea: 82px; height: 128px; overflow: hidden; }
+.dv-surf .dv-sky { height: var(--sky); }
+.dv-surf .dv-water { top: var(--sky); bottom: 0; }
+.dv-surf .dv-waves { top: calc(var(--sky) - 9px); }
+.dv-surf .dv-berg { right: max(4%, calc(50% - 330px)); }
+.dv-surf .dv-hills { height: 30px; }
+.dv-surf .dv-fish { top: 26px; left: 0; }
+.dv-surf.top { margin-top: -22px; border-bottom: 1px solid var(--edge); }
+.dv-tags { position: absolute; inset: 0; left: 50%; width: min(560px, 100%); translate: -50% 0; }
+.dv-tag { position: absolute; top: 8px; translate: 0 0; transform: translateX(-50%); display: inline-flex; gap: 5px; align-items: center; padding: 5px 9px; border-radius: 99px; font: 600 11px/1 var(--body); color: var(--muted); background: rgba(6, 16, 46, .8); border: 1px dashed rgba(159, 178, 218, .6); white-space: nowrap; max-width: 26%; overflow: hidden; text-overflow: ellipsis; z-index: 3; transform-origin: 50% 0; animation: dvhang 3s ease-in-out infinite; }
+.dv-tag i { font-style: normal; display: none; }
+.dv-tag.me { color: var(--gold); border-color: var(--gold); }
+.dv-tag.in { translate: 0 var(--drop); color: var(--ink); border: 1px solid var(--green); background: rgba(6, 30, 46, .92); animation: dvtagbob 2.4s ease-in-out infinite; }
+.dv-tag.in i { display: inline; color: var(--green); }
+.dv-tag.me.in { border-color: var(--gold); }
+@keyframes dvhang { 50% { rotate: 3deg; } }
+@keyframes dvtagbob { 50% { margin-top: 3px; rotate: -2deg; } }
+@media (prefers-reduced-motion: reduce) { .dv-tag, .dv-tag.in { animation: none; } }
+
+/* The question screen: words come in one by one, the clock is a strip of water that runs out. */
+.utl-word { display: inline-block; animation: utlword .35s cubic-bezier(.3, 1.4, .5, 1) backwards; }
+@keyframes utlword { from { opacity: 0; transform: translateY(10px) scale(.92); } }
+.utl-q .utl-time { height: 12px; }
+.utl-q .utl-time i { background: linear-gradient(90deg, #2a86cf, #38d9ee 60%, #5fe08a); position: relative; overflow: hidden; transition: background .3s; }
+.utl-q .utl-time i::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(115deg, rgba(255, 255, 255, .25) 0 8px, transparent 8px 20px); animation: utlflow 1s linear infinite; }
+@keyframes utlflow { to { background-position: 21px 0; } }
+.utl-q .utl-time i.hurry { background: var(--red); animation: utlhurry .5s ease-in-out infinite alternate; }
+@keyframes utlhurry { to { filter: brightness(1.35); } }
+.utl-q .utl-secs { transition: color .2s; }
+.utl-q:has(.hurry) .utl-secs { color: var(--red); animation: utlbeat 1s ease-in-out infinite; }
+@keyframes utlbeat { 10% { transform: scale(1.25); } 30% { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .utl-word, .utl-q .utl-time i::after, .utl-q .utl-time i.hurry, .utl-q:has(.hurry) .utl-secs { animation: none; } }
