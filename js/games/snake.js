@@ -4,11 +4,13 @@
 
   const N = 20;
   const CHAMP = ' is world champion in Snake'; // The champion's name goes in front.
-  // Phones and tablets get four arrow buttons under the board, because a swipe on a small board is easy to miss
-  // (and a swipe from the left edge of an iPhone goes back a page instead). Swiping on the board still works too.
+  // Phones and tablets steer with a swipe anywhere on the screen (js/arcade.js). Until 2026-12-13 they also had four
+  // arrow buttons under the board (oliver: "remove the joystick in snake"). Runs played on a phone before that can
+  // have taps on those buttons, so a copy that plays a phone's run back on Jurtu TV (Arcade.replay) still has them,
+  // in the same spots, out of sight under the board: old runs play back move for move.
   // Arcade.touch says whether this is a touch screen (and, for a run played back on Jurtu TV, whether the run's was).
   const TOUCH = Arcade.touch;
-  const PAD = TOUCH ? 172 : 0;
+  const PAD = TOUCH && Arcade.replay ? 172 : 0;
   const BW = 76, BH = 52, CX = 220, TOP = 446;
   const BUTTONS = [
     { x: CX - BW / 2, y: TOP, dx: 0, dy: -1 },
@@ -20,7 +22,7 @@
     W: 440, H: 440 + PAD, color: 'var(--lime)', title: 'Snake', label: 'Score',
     tape: 1, tvH: 440, // Runs can be recorded for Jurtu TV (see js/arcade.js), which shows the board without the arrow buttons.
     intro: 'Eat the fruit to grow. Hitting a wall or yourself ends the run.',
-    hint: '<kbd>←</kbd><kbd>↑</kbd><kbd>→</kbd><kbd>↓</kbd> or <kbd>WASD</kbd> to steer, swipe on the board or tap the arrows on a phone, <kbd>P</kbd> to pause',
+    hint: '<kbd>←</kbd><kbd>↑</kbd><kbd>→</kbd><kbd>↓</kbd> or <kbd>WASD</kbd> to steer, swipe on a phone, <kbd>P</kbd> to pause',
     reset() {
       this.body = [{ x: 9, y: 10 }, { x: 8, y: 10 }, { x: 7, y: 10 }];
       this.dir = { x: 1, y: 0 }; this.queue = []; this.score = 0; this.acc = 0; this.step = 0.13; this.t = 0;
@@ -105,7 +107,7 @@
       ctx.fillRect(cx + d.y * 5 - 2, cy + d.x * 5 - 2, 4, 4);
       if (this.waiting && Math.sin(this.t * 4) > -0.6) {
         ctx.save(); ctx.font = font(12); ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = C.bg; ctx.fillStyle = C.ink;
-        const msg = PAD ? 'SWIPE OR TAP AN ARROW' : 'PRESS AN ARROW TO START';
+        const msg = TOUCH ? 'SWIPE TO START' : 'PRESS AN ARROW TO START';
         ctx.strokeText(msg, this.W / 2, this.W * 0.7); ctx.fillText(msg, this.W / 2, this.W * 0.7); ctx.restore();
       }
       if (this.waiting) this.drawChamp();
@@ -158,5 +160,6 @@
     },
   };
 
+  if (!PAD) { delete snake.press; delete snake.point; } // No arrow buttons: taps on the board are not buttons.
   Arcade.register('snake', snake);
 })();
