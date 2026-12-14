@@ -117,29 +117,81 @@
     if (u && /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return u;
     return 'wss://pocketarcade.net';
   })() + '/api/race/quiz/';
+  // Where the other files are: next to game.js, with the same ?v= (so a new version is never mixed with an old one).
+  const here = (file) => {
+    const me = document.querySelector('script[src*="game.js"]');
+    return me ? me.src.replace(/game\.js(\?.*)?$/, (x, v) => file + (v || '')) : file;
+  };
+  // Two kinds of questions:
+  // - questions.js: about 200 hand-written ones (window.UtlBank), loaded when the game opens.
+  // - bank/: about 10,000 niche ones built from Wikidata (bank/README.md), in small files of 100. bank/index.json says
+  //   how many there are of each kind; a phone only downloads the files of the questions in its game.
+  //   Their ids say where they are: "wband3-41" is question 41 of bank/band-3.json.
   let bankPromise = null;
   function loadBank() {
-    if (window.UtlBank) return Promise.resolve(window.UtlBank);
-    if (!bankPromise) bankPromise = new Promise((resolve, reject) => {
-      const s = document.createElement('script');
-      const me = document.querySelector('script[src*="game.js"]');
-      s.src = me ? me.src.replace('game.js', 'questions.js') : 'questions.js';
-      s.onload = () => resolve(window.UtlBank);
-      s.onerror = () => { bankPromise = null; reject(new Error('load')); };
-      document.head.appendChild(s);
-    });
+    if (!bankPromise) bankPromise = Promise.all([
+      window.UtlBank ? Promise.resolve(window.UtlBank) : new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = here('questions.js');
+        s.onload = () => resolve(window.UtlBank);
+        s.onerror = () => reject(new Error('load'));
+        document.head.appendChild(s);
+      }),
+      fetch(here('bank/index.json')).then((r) => (r.ok ? r.json() : null)).catch(() => null), // Without it: hand-written only.
+    ]).then(([bank, index]) => { bank.index = index; return bank; }, (e) => { bankPromise = null; throw e; });
     return bankPromise;
   }
+  const WID = /^w([a-z]+)(\d+)-(\d+)$/;
+  const wild = new Map(), files = new Map(); // Loaded bank questions by id; bank files by name (a promise each).
+  function getQ(id) {
+    if (WID.test(id)) return wild.get(id);
+    return window.UtlBank && window.UtlBank.QS.find((q) => q.id === id);
+  }
+  function loadQs(ids) {
+    const need = [...new Set(ids.filter((id) => WID.test(id) && !wild.has(id)).map((id) => { const m = id.match(WID); return m[1] + '-' + m[2]; }))];
+    return Promise.all(need.map((name) => {
+      if (!files.has(name)) {
+        files.set(name, fetch(here('bank/' + name + '.json')).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).then((list) => {
+          const [cat, chunk] = name.split('-');
+          list.forEach(([q, topic, text], k) => { const id = 'w' + cat + chunk + '-' + k; wild.set(id, { id, topic, q, text }); });
+        }).catch((e) => { files.delete(name); throw e; }));
+      }
+      return files.get(name);
+    }));
+  }
 
-  // The host's phone picks the questions: a random draw from all of them, any topic, with the ones this phone
-  // played lately at the back of the line so they don't come up again soon.
+  // The host's phone picks the questions. About a third are hand-written (better known), the rest come from the big
+  // niche bank. Each one from the bank is a kind picked at random first (a member of a band, a film by a director ...),
+  // so one big kind doesn't fill a game, and no kind comes twice in a game while there are others to pick.
+  // Questions this phone played lately go to the back of the line.
   function pickQuestions(bank, n) {
-    const recent = store.get('recent', []);
+    const recent = store.get('recent', []), seen = new Set(recent);
+    const index = bank.index && bank.index.cats ? bank.index.cats : null;
+    const nHand = index ? Math.max(1, Math.round(n * 0.35)) : n;
     const pool = shuffle(bank.QS.slice());
-    pool.sort((a, b) => recent.includes(a.id) - recent.includes(b.id)); // A stable sort: each half stays shuffled.
-    const out = shuffle(pool.slice(0, n));
-    store.set('recent', out.map((q) => q.id).concat(recent).slice(0, 45));
-    return out.map((q) => q.id);
+    pool.sort((a, b) => seen.has(a.id) - seen.has(b.id)); // A stable sort: each half stays shuffled.
+    const out = pool.slice(0, nHand).map((q) => q.id);
+    if (index) {
+      const kinds = Object.keys(index).filter((k) => index[k].reduce((x, y) => x + y, 0));
+      const weight = (k) => Math.sqrt(index[k].reduce((x, y) => x + y, 0));
+      const used = new Set();
+      for (let tries = 0; out.length < n && tries < 400; tries++) {
+        const left = kinds.filter((k) => !used.has(k));
+        const from = left.length ? left : kinds;
+        let r = Math.random() * from.reduce((x, k) => x + weight(k), 0), kind = from[0];
+        for (const k of from) { r -= weight(k); if (r <= 0) { kind = k; break; } }
+        const sizes = index[kind], total = sizes.reduce((x, y) => x + y, 0);
+        let i = Math.floor(Math.random() * total), chunk = 0;
+        while (i >= sizes[chunk]) { i -= sizes[chunk]; chunk++; }
+        const id = 'w' + kind + chunk + '-' + i;
+        if (out.includes(id) || (seen.has(id) && tries < 300)) continue;
+        out.push(id); used.add(kind);
+      }
+    }
+    while (out.length < n) out.push(pool[out.length % pool.length].id); // Never fewer than the room asked for.
+    const ids = shuffle(out.slice(0, n));
+    store.set('recent', ids.concat(recent).slice(0, 400));
+    return ids;
   }
 
   /* ---------- 2. Rooms ----------
@@ -217,7 +269,7 @@
       return root;
     };
     const topicOf = (id) => (S.bank ? S.bank.TOPICS.find((t) => t.id === id) : null) || { name: id, ico: '❓' };
-    const qById = (id) => S.bank.QS.find((q) => q.id === id);
+    const qById = getQ;
     const isHost = () => S.room && S.room.host === S.you;
     const playing = () => S.room && S.room.scores && S.room.scores[S.name] !== undefined;
 
@@ -229,7 +281,7 @@
 
     /* Menu */
     function menu(msg) {
-      if (conn) conn.close(); conn = null; S.room = null; hud('');
+      if (conn) conn.close(); conn = null; S.room = null; S.waitQ = null; hud('');
       const r = screen('menu');
       window.UtlDive.surface(r, { cls: 'top menu' });
       const top = el('div', 'utl-title');
@@ -285,6 +337,7 @@
         const was = S.room && S.room.phase;
         if (!S.solo && (!S.room || S.room.code !== m.code)) store.set('room', { code: m.code, at: Date.now() });
         S.room = m;
+        if (m.qs && m.qs.length) loadQs(m.qs).catch(() => {}); // Get this game's questions ready.
         if (m.phase === 'lobby') return lobby();
         if (m.phase === 'q') { if (!S.q || S.q.i !== m.i) question({ i: m.i, id: m.qs[m.i], secs: m.secs, left: m.left }); else whoAnswered(m.got); }
         if (m.phase === 'reveal' && S.shown !== 'reveal') waitScreen('Showing the answers...');
@@ -292,7 +345,7 @@
         if (was !== m.phase || S.shown === 'lobby') hudLine();
         return;
       }
-      if (m.t === 'q') return S.shown === 'q' && S.q && S.q.i === m.i && S.q.q.id === m.id ? null : question(m);
+      if (m.t === 'q') return (S.shown === 'q' && S.q && S.q.i === m.i && S.q.q.id === m.id) || S.waitQ === m.i ? null : question(m);
       if (m.t === 'got') return whoAnswered(m.who);
       if (m.t === 'reveal') { S.reveal = m; return reveal(); }
       if (m.t === 'end') { S.end = m; return podium(); }
@@ -308,7 +361,7 @@
     /* Lobby: who is here, settings, start */
     function lobby() {
       const r = S.room;
-      S.q = null;
+      S.q = null; S.waitQ = null;
       hudLine();
       const box = screen('lobby');
       // Everyone in the room hangs over the water, ready to drop in.
@@ -327,7 +380,7 @@
         box.append(el('h3', null, 'Players (' + r.players.length + '/8)'), ps);
       }
       // No topic to pick: every game is a random mix of all the questions.
-      box.appendChild(el('p', 'utl-mix', '🎲 Every question is a surprise: geography, animals, sport, food, movies and games, music and Iceland, all mixed.'));
+      box.appendChild(el('p', 'utl-mix', '🎲 Every question is a surprise, from over 10,000: bands, films, games, books, sport, food, places, history and Iceland, all mixed. Most are niche: only real fans know the rare answers.'));
       const host = isHost();
       const seg = (label, opts, cur, fn) => {
         const row = el('div', 'utl-seg'); row.appendChild(el('span', null, label));
@@ -351,7 +404,16 @@
     /* A question */
     function question(m) {
       const q = qById(m.id);
-      if (!q) return waitScreen('This question is missing on your phone. Reload the page.');
+      if (!q) { // Its file isn't here yet: get it, then start with the time that is left.
+        if (S.waitQ === m.i) return;
+        S.waitQ = m.i;
+        const at = performance.now(), full = m.left == null ? m.secs * 1000 : m.left;
+        screen('load').append(el('p', 'utl-note', 'Getting the question...'));
+        const go = () => { if (S.waitQ === m.i && S.room && S.room.phase === 'q' && S.room.i === m.i) { S.waitQ = null; question(Object.assign({}, m, { left: Math.max(0, full - (performance.now() - at)) })); } };
+        loadQs([m.id]).then(go, () => { S.waitQ = null; waitScreen('Couldn\'t get this question. Check the internet: you\'ll be back in on the next one.'); });
+        return;
+      }
+      S.waitQ = null;
       S.q = { i: m.i, q }; S.P = parse(q); S.mine = null; S.reveal = null;
       S.ends = performance.now() + (m.left == null ? m.secs * 1000 : m.left);
       const total = m.secs * 1000;
@@ -420,7 +482,9 @@
 
     /* The answers: they drop into the sea and sink (dive.js). The rarer, the deeper. */
     function reveal() {
-      const m = S.reveal, q = qById(m.id), P = parse(q);
+      const m = S.reveal, q = qById(m.id);
+      if (!q) { waitScreen('Showing the answers...'); loadQs([m.id]).then(() => { if (S.reveal === m && S.shown !== 'reveal') reveal(); }, () => {}); return; }
+      const P = parse(q);
       hudLine();
       const box = screen('reveal');
       const head = el('div', 'utl-rhead');

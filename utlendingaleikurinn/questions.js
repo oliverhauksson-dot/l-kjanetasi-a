@@ -11,15 +11,25 @@
    "strip:" removes a word from the start or end of what is typed, like "sea" in "Red Sea".
    To add a question: copy one, give it a new id (letters, digits and "-", at most 24) and a topic from TOPICS.
    Players don't choose a topic: a game is a random draw from all the questions. The topic only shows as a small label.
-   Keep them kinda hard: few tier 1 answers, and a long tail of rare ones. */
+   Keep them kinda hard but NICHE: a short list a real fan could know all of (the seven dwarfs, Santa's reindeer), not
+   a huge one (dog breeds). Few tier 1 answers, and a long tail of rare ones.
+   About a third of each game comes from here; the rest from the 10,000+ built ones in bank/ (see bank/README.md). */
 (() => {
   const TOPICS = [
     { id: 'geo', name: 'Geography', ico: '🌍' },
     { id: 'animals', name: 'Animals', ico: '🦊' },
+    { id: 'nature', name: 'Nature', ico: '🌿' },
     { id: 'sport', name: 'Sport', ico: '⚽' },
     { id: 'food', name: 'Food', ico: '🍕' },
-    { id: 'screen', name: 'Movies & games', ico: '🎮' },
+    { id: 'screen', name: 'Movies & TV', ico: '🎬' },
+    { id: 'games', name: 'Games', ico: '🎮' },
     { id: 'music', name: 'Music', ico: '🎸' },
+    { id: 'books', name: 'Books', ico: '📚' },
+    { id: 'history', name: 'History & myths', ico: '🏛️' },
+    { id: 'science', name: 'Science', ico: '🔬' },
+    { id: 'art', name: 'Art', ico: '🎨' },
+    { id: 'brands', name: 'Brands', ico: '🏷️' },
+    { id: 'mix', name: 'A bit of everything', ico: '🎲' },
     { id: 'iceland', name: 'Iceland', ico: '🌋' },
   ];
   const QS = [];
@@ -103,78 +113,18 @@ no: Atlantic=Pacific=Indian=Arctic=Southern>That is an ocean, not a sea!
 strip: ^seaof;^the;sea$`);
 
   /* ---------------- Animals ---------------- */
-  Q('an-shark', 'animals', 'Name a kind of shark', `
-1: Great white=White shark; Hammerhead; Whale shark; Tiger shark
-2: Bull shark; Mako=Shortfin mako; Nurse shark; Basking shark; Blue shark; Greenland shark; Lemon shark; Blacktip; Oceanic whitetip=Whitetip; Reef shark; Megalodon
-3: Thresher; Goblin shark; Sand tiger; Zebra shark; Leopard shark; Angel shark; Bamboo shark; Dogfish=Spiny dogfish; Porbeagle; Frilled shark; Megamouth; Cookiecutter; Wobbegong; Sawshark=Saw shark; Horn shark; Silky shark; Bonnethead; Sixgill; Sleeper shark; Lantern shark; Carpet shark; Epaulette shark
-4: Dusky shark; Sandbar shark; Tope=School shark; Salmon shark; Gulper shark; Silvertip; Galapagos shark; Caribbean reef shark; Spinner shark; Blacknose shark; Swell shark; Catshark; Sevengill; Pyjama shark; Port Jackson shark
-no: Stingray=Manta ray=Ray>Cousin of a shark, but not a shark!`);
   Q('an-flightless', 'animals', 'Name a bird that can\'t fly', `
 1: Penguin; Ostrich; Emu; Kiwi
 2: Cassowary; Rhea; Dodo; Kakapo; Emperor penguin; King penguin
 3: Takahe; Weka; Great auk=Geirfugl; Moa; Elephant bird; Steamer duck; Flightless cormorant; Gentoo penguin; Adelie penguin; Chinstrap penguin; Macaroni penguin; Rockhopper penguin; Little penguin=Fairy penguin; African penguin; Galapagos penguin; Humboldt penguin
 4: Inaccessible Island rail; Kagu
 no: Chicken=Hen=Turkey=Peacock>It can flap up a little bit, so it CAN fly!`);
-  Q('an-sea-mammal', 'animals', 'Name a mammal that lives in the sea', `
-1: Whale; Dolphin; Seal; Orca=Killer whale
-2: Sea lion; Walrus; Manatee; Sea otter; Narwhal; Beluga; Blue whale; Humpback whale=Humpback; Sperm whale; Porpoise; Polar bear
-3: Dugong; Minke whale; Fin whale; Bowhead whale; Grey whale=Gray whale; Right whale; Pilot whale; Elephant seal; Leopard seal; Harp seal; Fur seal; Monk seal; Harbour seal=Harbor seal=Common seal; Grey seal=Gray seal; Bottlenose dolphin
-4: Vaquita; Sei whale; Beaked whale; Hooded seal; Ringed seal; Bearded seal; Marine otter; Steller's sea cow; Weddell seal; Crabeater seal; Ross seal; Dall's porpoise; Bryde's whale; Risso's dolphin; Spinner dolphin; White-beaked dolphin
-no: Shark=Fish=Octopus=Squid=Jellyfish=Crab>Not a mammal!`);
-  Q('an-dog', 'animals', 'Name a dog breed', `
-1: Labrador=Lab=Labrador retriever; Golden retriever; German shepherd; Poodle; Bulldog; Chihuahua; Husky=Siberian husky; Pug
-2: Beagle; Dachshund=Sausage dog; Rottweiler; Boxer; Border collie; Dalmatian; Great Dane; Pomeranian; Shih Tzu; French bulldog=Frenchie; Yorkshire terrier=Yorkie; Corgi; Doberman; Cocker spaniel; Jack Russell; Pit bull; Chow chow; Saint Bernard=St Bernard; Greyhound; Maltese; Shiba Inu; Bichon frise; Cavalier King Charles spaniel=Cavalier; Samoyed; Akita; Collie; Icelandic sheepdog=Íslenskur fjárhundur; Labradoodle; Goldendoodle; Cockapoo
-3: Bernese mountain dog; Newfoundland; Weimaraner; Vizsla; Whippet; Basset hound; Bloodhound; Shar pei; Alaskan malamute=Malamute; Bull terrier; Staffordshire bull terrier=Staffy; Australian shepherd; Schnauzer; Papillon; Pekingese; Afghan hound; Irish setter; Springer spaniel; West Highland terrier=Westie; Scottish terrier; Boston terrier; Lhasa apso; Havanese; Mastiff; Cane corso; Belgian malinois=Malinois; Bullmastiff; Great Pyrenees; Leonberger; Keeshond; Basenji; Dogo Argentino; Rhodesian ridgeback; Irish wolfhound; Borzoi; Saluki; Pointer; Sheltie=Shetland sheepdog; Old English sheepdog; Airedale; Bearded collie
-4: Xoloitzcuintli; Komondor; Puli; Bergamasco; Lagotto Romagnolo; Otterhound; Azawakh; Sloughi; Mudi; Kooikerhondje; Norwegian lundehund; Finnish lapphund; Swedish vallhund; Tibetan mastiff; Chinook; Catahoula; Plott hound; Bedlington terrier; Dandie Dinmont; Skye terrier; Affenpinscher; Brussels griffon; Coton de Tulear; Thai ridgeback; Peruvian Inca orchid; Pumi; Nova Scotia duck tolling retriever=Toller
-no: Wolf=Fox=Coyote=Dingo>A wild cousin, not a dog breed!`);
-  Q('an-snake', 'animals', 'Name a kind of snake', `
-1: Cobra; Python; Rattlesnake; Anaconda; Boa=Boa constrictor
-2: King cobra; Black mamba=Mamba; Viper; Adder; Garter snake; Corn snake; Sea snake; Green mamba; Taipan; Grass snake; Copperhead; Cottonmouth=Water moccasin; Coral snake; Ball python=Royal python; Reticulated python; Burmese python; Kingsnake=King snake; Milk snake
-3: Boomslang; Krait; Puff adder; Gaboon viper; Bushmaster; Fer-de-lance; Sidewinder; Tree snake; Hognose; Rat snake; Brown snake=Eastern brown snake; Tiger snake; Death adder; Inland taipan; Saw-scaled viper; Russell's viper; Pit viper; Vine snake; Whip snake; Racer; Bull snake; Gopher snake; Smooth snake; Egg-eating snake; Flying snake; Blind snake; Wolf snake
-4: Eyelash viper; Rhinoceros viper; Horned viper; Asp; Titanoboa; Keelback; Kukri snake; Cat snake; Mangrove snake; File snake; Sunbeam snake; Pipe snake; Thread snake; Rinkhals; Massasauga
-no: Slow worm=Slowworm>It looks like a snake, but it is a lizard with no legs!;Basilisk>Only in Harry Potter (the real basilisk is a lizard)!`);
-  Q('an-marsupial', 'animals', 'Name a marsupial (an animal with a pouch)', `
-1: Kangaroo; Koala
-2: Wombat; Wallaby; Opossum=Possum; Tasmanian devil; Quokka; Sugar glider
-3: Numbat; Bandicoot; Bilby; Quoll; Tree kangaroo; Tasmanian tiger=Thylacine; Cuscus; Wallaroo; Pademelon
-4: Potoroo; Bettong; Antechinus; Dunnart; Marsupial mole; Monito del monte; Kowari; Kultarr; Planigale; Phascogale; Mulgara; Honey possum
-no: Platypus=Echidna>It lays eggs, so it is not a marsupial!`);
-  Q('an-primate', 'animals', 'Name a primate (monkeys, apes and their cousins)', `
-1: Gorilla; Chimpanzee=Chimp; Orangutan; Baboon
-2: Gibbon; Bonobo; Lemur; Mandrill; Capuchin; Howler monkey; Spider monkey; Macaque; Marmoset; Squirrel monkey; Human=Humans=People
-3: Tamarin; Tarsier; Loris=Slow loris; Aye-aye; Colobus; Proboscis monkey; Siamang; Vervet; Gelada; Snub-nosed monkey; Uakari; Bushbaby=Galago; Rhesus monkey; Japanese macaque=Snow monkey; Barbary macaque; Langur; Woolly monkey; Night monkey=Owl monkey; Drill
-4: Douc; Saki; Titi monkey; Patas monkey; Mangabey; Guenon; Talapoin; Indri; Sifaka; Potto; Angwantibo; Muriqui; Golden lion tamarin
-no: Sloth>Slow, but not a primate!`);
-  Q('an-insect', 'animals', 'Name an insect', `
-1: Ant; Bee; Butterfly; Fly; Mosquito; Ladybug=Ladybird
-2: Wasp; Beetle; Grasshopper; Cricket; Dragonfly; Moth; Cockroach; Termite; Flea; Louse=Lice; Bumblebee; Firefly; Hornet; Caterpillar; Stick insect; Praying mantis=Mantis; Housefly
-3: Cicada; Earwig; Silverfish; Aphid; Weevil; Damselfly; Mayfly; Locust; Stag beetle; Dung beetle; Scarab; Bed bug; Horsefly; Gnat; Midge; Katydid; Lacewing; Caddisfly; Stink bug; Pond skater=Water strider; Hercules beetle; Goliath beetle; Bluebottle; Crane fly; Tsetse fly; Fruit fly; Sawfly; Thrips; Leaf insect; Hoverfly; Leafhopper
-4: Stonefly; Scorpionfly; Antlion; Mole cricket; Assassin bug; Water boatman; Backswimmer; Whitefly; Scale insect; Mealybug; Snakefly; Dobsonfly; Rhinoceros beetle; Bombardier beetle; Click beetle; Tiger beetle; Weta; Lanternfly; Treehopper; Webspinner
-no: Spider=Tarantula=Scorpion=Tick=Mite>8 legs: not an insect, it is an arachnid!;Centipede=Millipede=Woodlouse=Worm=Snail>Too many (or no) legs: not an insect!`);
   Q('an-cat', 'animals', 'Name a member of the cat family (wild or pet)', `
 1: Lion; Tiger; Cheetah; Leopard
 2: Jaguar; Lynx; Puma=Cougar=Mountain lion; Snow leopard; Black panther=Panther; House cat=Cat=Domestic cat; Bobcat; Persian; Siamese; Maine Coon; Sphynx
 3: Ocelot; Serval; Caracal; Clouded leopard; Wildcat; Sand cat; Pallas's cat=Manul; Bengal; Ragdoll; British Shorthair; Norwegian Forest cat; Scottish Fold; Russian Blue; Abyssinian; Liger
 4: Margay; Fishing cat; Jaguarundi; Black-footed cat; Rusty-spotted cat; Marbled cat; Kodkod; Oncilla; Andean cat; Flat-headed cat; African golden cat; Leopard cat; Jungle cat; Geoffroy's cat; Bay cat; Sabre-toothed cat=Sabretooth=Saber-toothed tiger=Smilodon; Tigon
 no: Hyena>It looks a bit like one, but it is not in the cat family!;Catfish>Ha! That is a fish.`);
-  Q('an-dino', 'animals', 'Name a dinosaur', `
-1: Tyrannosaurus=T. rex=Trex=Tyrannosaurus rex; Triceratops; Velociraptor=Raptor; Stegosaurus; Brachiosaurus
-2: Diplodocus; Spinosaurus; Ankylosaurus; Allosaurus; Parasaurolophus; Iguanodon; Apatosaurus; Brontosaurus; Pachycephalosaurus; Giganotosaurus; Carnotaurus; Dilophosaurus
-3: Gallimimus; Compsognathus; Deinonychus; Utahraptor; Therizinosaurus; Baryonyx; Argentinosaurus; Oviraptor; Protoceratops; Corythosaurus; Maiasaura; Edmontosaurus; Styracosaurus; Microraptor; Troodon; Megalosaurus; Ceratosaurus; Mamenchisaurus; Kentrosaurus; Plateosaurus; Coelophysis; Albertosaurus; Dreadnoughtus; Patagotitan; Hadrosaurus; Pachyrhinosaurus; Suchomimus; Carcharodontosaurus; Euoplocephalus; Herrerasaurus; Archaeopteryx
-4: Amargasaurus; Nigersaurus; Sinosauropteryx; Yutyrannus; Ouranosaurus; Minmi; Leaellynasaura; Muttaburrasaurus; Psittacosaurus; Shunosaurus; Stygimoloch; Dracorex; Lambeosaurus; Saurolophus; Giraffatitan; Sauroposeidon; Supersaurus; Barosaurus; Camarasaurus; Cryolophosaurus; Torvosaurus; Irritator; Majungasaurus; Tarbosaurus; Daspletosaurus; Gorgosaurus; Scelidosaurus; Hypsilophodon; Tenontosaurus; Nodosaurus; Edmontonia; Pentaceratops; Chasmosaurus; Centrosaurus; Kosmoceratops; Mapusaurus
-no: Pterodactyl=Pteranodon=Quetzalcoatlus>A flying reptile, not a dinosaur!;Plesiosaur=Plesiosaurus=Mosasaurus=Mosasaur=Ichthyosaur>A sea reptile, not a dinosaur!;Dimetrodon>Older than the dinosaurs, and not one!;Indominus rex=Indoraptor>Only in the movies!;Mammoth>A mammal from the ice age, not a dinosaur!`);
-  Q('an-horse', 'animals', 'Name a horse breed', `
-1: Icelandic horse=Icelandic=Islenski hesturinn=Islenskur hestur; Arabian; Shetland pony=Shetland; Mustang
-2: Thoroughbred; Clydesdale; Shire; Friesian; Appaloosa; Quarter horse; Lipizzaner=Lipizzan; Andalusian
-3: Percheron; Haflinger; Welsh pony=Welsh cob; Fjord horse=Norwegian fjord; Paint horse; Morgan; Tennessee walking horse; Hanoverian; Trakehner; Connemara; Exmoor pony; Dartmoor pony; Falabella; Akhal-Teke; Belgian draft; Standardbred; Gypsy vanner=Vanner; Lusitano; Paso Fino; Highland pony; Mongolian horse; Przewalski's horse
-4: Marwari; Knabstrupper; Faroese pony; Gotland pony; Konik; Noriker; Suffolk punch; Cleveland bay; Holsteiner; Oldenburg; Selle Français; Camargue; Brumby; Criollo; Kathiawari; Kladruber; Shagya; Barb
-no: Zebra=Donkey=Mule>Horse family, but not a horse breed!`);
-  Q('an-raptor', 'animals', 'Name a bird of prey', `
-1: Eagle; Hawk; Falcon; Owl
-2: Vulture; Condor; Osprey; Buzzard; Kestrel; Peregrine falcon=Peregrine; Bald eagle; Golden eagle; Gyrfalcon=Fálki; Kite; Harrier; Snowy owl; Barn owl
-3: Harpy eagle; Secretary bird; Merlin=Smyrill; Goshawk; Sparrowhawk; White-tailed eagle=Sea eagle=Haförn; Eagle owl; Caracara; Hobby; Lammergeier=Bearded vulture; Red kite; Short-eared owl=Brandugla
-4: Philippine eagle; Steller's sea eagle; Saker falcon; Lanner falcon; Honey buzzard; Snail kite; Black kite; Griffon vulture; Egyptian vulture; King vulture; Turkey vulture; Martial eagle; Crowned eagle; Bateleur; Long-eared owl; Tawny owl; Great grey owl; Burrowing owl; Elf owl; Laughing falcon
-no: Raven=Crow=Hrafn>Clever, but not a bird of prey!`);
 
   /* ---------------- Sport ---------------- */
   Q('sp-summer', 'sport', 'Name a sport at the Summer Olympics', `
@@ -212,18 +162,6 @@ no: Harlem Globetrotters=Globetrotters>Famous, but not in the NBA!;Seattle Super
 3: Force India; Racing Point; Brawn=Brawn GP; Jordan; Benetton; Tyrrell; Brabham; Minardi; Toyota; Honda; BAR=British American Racing; Jaguar; Caterham; Marussia; Manor; Virgin=Virgin Racing; HRT=Hispania
 4: Stewart; Arrows; Ligier; Prost; Super Aguri; Spyker; Midland; March; BRM; Cooper; Vanwall; Maserati; Matra; Wolf; Shadow; Hesketh; Lola; Simtek; Pacific; Forti; Zakspeed; Osella; Toleman; Penske; Surtees; Ensign; Fittipaldi=Copersucar; Lancia; Leyton House; Onyx; Larrousse; Footwork; Coloni
 no: Porsche=Lamborghini=Bugatti>Fast cars, but they never had their own F1 team like that!`);
-  Q('sp-ball', 'sport', 'Name a sport with "ball" in its name', `
-1: Football; Basketball; Volleyball; Handball; Baseball
-2: Softball; Dodgeball; Netball; Paintball; Pickleball; Floorball; Beach volleyball; Kickball; Racquetball; American football
-3: Korfball; Wallyball; Goalball; Punchball; Stickball; Speedball; Gaelic football; Australian rules football=Aussie rules; Flag football; Wheelchair basketball; Sitting volleyball; Eight-ball=8-ball=8 ball pool
-4: Fistball=Faustball; Tchoukball; Bossaball; Teqball; Spikeball; Kin-Ball=Kinball; Cycle ball=Cycleball; Canadian football
-no: Tennis=Golf=Hockey=Rugby=Cricket=Snooker=Pool=Polo=Bowling>Played with a ball, but there is no "ball" in the name!;Pinball>Fun, but not a sport!`);
-  Q('sp-martial', 'sport', 'Name a martial art or fighting sport', `
-1: Karate; Judo; Boxing; Taekwondo; Kung fu
-2: Wrestling; MMA=Mixed martial arts; Jiu-jitsu=Jujitsu=Brazilian jiu-jitsu=BJJ; Kickboxing; Muay Thai=Thai boxing; Fencing; Sumo; Aikido; Krav Maga
-3: Kendo; Capoeira; Wing Chun; Tai chi; Glíma; Sambo; Savate; Hapkido; Jeet Kune Do; Silat=Pencak silat; Kyokushin; Shotokan; Escrima=Eskrima=Arnis=Kali; Kalaripayattu; Systema; Iaido; Kyudo; Sanda=Sanshou; Lethwei; Ninjutsu; Greco-Roman wrestling; Freestyle wrestling; Bare-knuckle boxing; Lucha libre
-4: Bartitsu; Pankration; Vovinam; Bando; Krabi krabong; Shuai jiao; Catch wrestling; Schwingen; Ssireum; Kurash; Oil wrestling; Laamb; Dambe; Bokator; Hwa rang do; Naginata
-no: Sword fighting>Try the sport's name, like fencing or kendo!`);
   Q('sp-hosts', 'sport', 'Name a country that has hosted the Summer Olympics', `
 1: Greece; USA=United States=America; United Kingdom=UK=Great Britain=Britain=England; China; Japan; France; Brazil
 2: Australia; Spain; Germany; Italy; Mexico; Canada; Russia=Soviet Union=USSR; South Korea=Korea
@@ -242,83 +180,26 @@ no: Referee=Coach=Manager>Not a player position!`);
 no: Indian Wells=Miami Open=Davis Cup=ATP Finals>A big event, but not a Grand Slam!`);
 
   /* ---------------- Food ---------------- */
-  Q('fd-cheese', 'food', 'Name a type of cheese', `
-1: Cheddar; Mozzarella; Parmesan=Parmigiano=Parmigiano Reggiano; Brie; Gouda; Feta
-2: Camembert; Blue cheese; Emmental=Swiss cheese=Emmentaler; Edam; Ricotta; Cream cheese; Halloumi; Gorgonzola; Mascarpone; Cottage cheese; Stilton; Goat cheese=Chevre; Roquefort; Monterey Jack; American cheese; Manchego; Gruyère; Provolone; Pecorino; Burrata
-3: Havarti; Jarlsberg; Red Leicester; Wensleydale; Comté; Raclette; Fontina; Paneer; Colby; Port Salut; Pepper jack; Leerdammer; Grana Padano; Taleggio; Asiago; Danish blue; Limburger; Munster; Stracciatella; Queso fresco; Cotija; Boursin; Philadelphia; Brunost=Brown cheese=Mysuostur; Maasdam; Double Gloucester; Lancashire; Caerphilly; Babybel; Quark
-4: Skyr; Époisses; Reblochon; Tomme; Morbier; Kashkaval; Oaxaca; Casu marzu; Vacherin; Appenzeller; Tête de Moine; Cantal; Saint-Nectaire; Mimolette; Beaufort; Idiazabal; Mahon; Cabrales; Gamalost; Västerbotten; Kefalotyri; Graviera; Manouri; Mizithra; Labneh; Akkawi; Bryndza; Oscypek; Pont-l'Évêque; Livarot; Langres`);
-  Q('fd-pasta', 'food', 'Name a type of pasta', `
-1: Spaghetti; Penne; Macaroni; Lasagne=Lasagna; Fusilli; Ravioli
-2: Tagliatelle; Fettuccine; Linguine; Farfalle=Bow tie; Rigatoni; Tortellini; Gnocchi; Cannelloni; Conchiglie=Shells; Orzo; Vermicelli
-3: Pappardelle; Orecchiette; Ziti; Bucatini; Tortiglioni; Gemelli; Cavatappi; Ditalini; Capellini=Angel hair; Rotini; Paccheri; Agnolotti; Fregola; Trofie; Radiatori; Campanelle; Stelline; Anelli; Mafaldine; Lumache; Manicotti; Cappelletti; Tortelloni
-4: Strozzapreti; Pici; Bigoli; Casarecce; Garganelli; Cavatelli; Malloreddus; Corzetti; Lorighittas; Fileja; Busiate; Scialatielli; Tajarin; Calamarata; Pastina; Acini di pepe; Gramigna; Candele; Quadrucci; Culurgiones
-no: Noodles=Ramen=Udon>Noodles, but not Italian pasta!;Pesto=Bolognese=Carbonara>That is a sauce!`);
-  Q('fd-spice', 'food', 'Name a herb or spice', `
-1: Black pepper=Pepper; Cinnamon; Basil; Oregano; Garlic; Chili=Chilli=Chili powder; Paprika; Ginger
-2: Parsley; Thyme; Rosemary; Mint; Dill; Coriander=Cilantro; Cumin; Turmeric; Nutmeg; Cloves=Clove; Vanilla; Saffron; Curry powder=Curry; Sage; Chives; Bay leaf; Cardamom; Cayenne=Cayenne pepper; Mustard seed
-3: Star anise; Anise=Aniseed; Fennel seed=Fennel; Tarragon; Marjoram; Lemongrass; Allspice; Sumac; Za'atar; Garam masala; Fenugreek; Caraway; Sesame=Sesame seeds; Poppy seed; Juniper=Juniper berries; Horseradish; Wasabi; Chervil; Lovage; Celery seed; Five spice; Mace; Lime leaves=Kaffir lime leaves; Curry leaves; Ras el hanout; Herbes de Provence; White pepper; Sichuan pepper=Szechuan pepper; Smoked paprika
-4: Asafoetida; Nigella seeds=Nigella; Ajwain; Grains of paradise; Galangal; Annatto; Mahleb; Epazote; Savory; Borage; Sorrel; Angelica=Hvönn; Hyssop; Long pepper; Amchur; Black cardamom; Shiso; Tonka bean; Liquorice root=Licorice root; Arctic thyme=Blóðberg
-no: Salt>Salt is a mineral, not a herb or spice!;Sugar>Not a spice!;Ketchup=Mayo=Mustard>That is a sauce!`);
   Q('fd-nut', 'food', 'Name a nut', `
 1: Peanut; Almond; Walnut; Cashew; Hazelnut
 2: Pistachio; Pecan; Macadamia; Brazil nut; Coconut; Chestnut; Pine nut
 3: Acorn; Beech nut; Kola nut; Candlenut; Tiger nut; Hickory nut; Butternut; Betel nut=Areca nut; Ginkgo nut; Shea nut
 4: Pili nut; Baru nut; Bunya nut; Mongongo; Sapucaia; Paradise nut; Breadnut; Heartnut; Chinquapin
 no: Nutmeg>A spice, not a nut!;Doughnut=Donut>Ha! Nice try.;Water chestnut>That is a vegetable!`);
-  Q('fd-berry', 'food', 'Name a berry (on a bush, or a "berry" to a botanist)', `
-1: Strawberry=Jarðarber; Blueberry=Bláber; Raspberry=Hindber; Blackberry
-2: Cranberry; Gooseberry; Blackcurrant=Black currant=Sólber; Redcurrant=Red currant=Rifsber; Elderberry; Lingonberry=Cowberry=Týtuber; Goji berry=Goji; Açaí; Mulberry; Bilberry=Aðalbláber; Crowberry=Krækiber
-3: Cloudberry; Huckleberry; Boysenberry; Loganberry; Sea buckthorn; Juniper berry; Rowan berry=Rowanberry=Reyniber; Chokeberry=Aronia; Barberry; Salmonberry; Dewberry; Tayberry; Honeyberry=Haskap; Saskatoon=Serviceberry; Whitecurrant=White currant; Jostaberry; Cape gooseberry=Physalis; Wineberry; Thimbleberry; Marionberry
-4: Grape; Banana; Tomato; Kiwi=Kiwifruit; Avocado; Eggplant=Aubergine; Chili pepper; Watermelon; Pumpkin; Cucumber; Persimmon; Guava; Pomegranate
-no: Cherry=Plum=Peach>A stone fruit, not a berry!`);
-  Q('fd-italian', 'food', 'Name an Italian dish or food', `
-1: Pizza; Pasta; Lasagne=Lasagna; Spaghetti bolognese=Bolognese; Risotto; Tiramisu
-2: Gelato; Carbonara; Bruschetta; Gnocchi; Ravioli; Focaccia; Minestrone; Panna cotta; Calzone; Pesto; Ciabatta; Prosciutto; Salami; Mozzarella; Parmesan; Arancini; Cannoli; Caprese=Caprese salad; Antipasto=Antipasti; Polenta; Panini=Panino; Biscotti; Panettone; Espresso; Cappuccino; Tortellini; Margherita=Pizza margherita
-3: Osso buco=Ossobuco; Saltimbocca; Carpaccio; Cacio e pepe; Amatriciana; Puttanesca; Parmigiana=Eggplant parmesan; Vitello tonnato; Porchetta; Piadina; Affogato; Granita; Zabaglione; Fritto misto; Ribollita; Pasta e fagioli; Stracciatella; Burrata; Mortadella; Pancetta; Cotoletta; Supplì; Crostini; Grissini; Amaretti; Sfogliatella; Zeppole; Cassata; Semifreddo; Cantucci; Limoncello; Aglio e olio; Alfredo; Frittata; Vongole=Spaghetti alle vongole
-4: Bagna cauda; Vincisgrassi; Pizzoccheri; Panzanella; Pappa al pomodoro; Caponata; Cacciucco; Bottarga; Bresaola; Lardo; Nduja; Torrone; Pandoro; Bomboloni; Maritozzo; Babà; Pastiera; Panforte; Ricciarelli; Struffoli; Tigelle; Gnudi; Canederli; Pasta alla Norma=Alla Norma; Lampredotto; Arrosticini; Risi e bisi; Sarde in saor; Baccalà; Fegato alla veneziana; Panelle; Sfincione
-no: Pepperoni pizza=Hawaiian pizza=Pineapple pizza>That one was made in America (or Canada), not Italy!`);
-  Q('fd-japan', 'food', 'Name a Japanese food or dish', `
-1: Sushi; Ramen; Tempura; Miso soup=Miso; Sashimi
-2: Udon; Soba; Teriyaki; Onigiri; Gyoza; Tonkatsu=Katsu; Mochi; Edamame; Yakitori; Bento; Wasabi; Matcha; Japanese curry=Katsu curry; Nigiri; Maki; Nori=Seaweed; Takoyaki; Okonomiyaki; Dorayaki; Teppanyaki; Sukiyaki; Shabu-shabu
-3: Taiyaki; Karaage; Donburi; Katsudon; Oyakodon; Gyudon; Unagi; Natto; Tamagoyaki; Dango; Yakisoba; Tonkotsu; Chawanmushi; Nikujaga; Oden; Agedashi tofu; Wagyu; Kobe beef; Furikake; Ponzu; Panko; Umeboshi; Senbei; Wagashi; Melonpan=Melon pan; Omurice; Temaki=Hand roll; Inari=Inarizushi; Chirashi; Kaiseki; Yakiniku; Kushikatsu; Nabe=Hot pot; Tsukemen; Daifuku; Kakigori; Anpan; Mentaiko; Ikura; Uni; Gari=Pickled ginger; Tofu
-4: Monjayaki; Okayu; Ochazuke; Kinpira; Hijiki; Kombu; Katsuobushi=Bonito flakes; Shirasu; Fugu; Zaru soba; Tororo; Yokan; Warabimochi; Imagawayaki; Karinto; Tsukudani; Narezushi; Takikomi gohan; Hiyashi chuka
-no: Kimchi=Bibimbap=Bulgogi>That one is from Korea!;Dim sum=Spring roll=Chow mein=Fried rice>That one is from China!`);
-  Q('fd-veg', 'food', 'Name a vegetable', `
-1: Carrot; Potato; Broccoli; Cucumber; Lettuce; Onion; Corn=Sweetcorn; Tomato
-2: Cabbage; Cauliflower; Peas=Pea; Spinach; Bell pepper=Pepper=Paprika; Celery; Garlic; Pumpkin; Zucchini=Courgette; Eggplant=Aubergine; Beetroot=Beet; Kale; Radish; Leek; Asparagus; Sweet potato; Mushroom; Green beans=Beans; Brussels sprouts=Sprouts; Turnip; Swede=Rutabaga=Rófa; Artichoke
-3: Parsnip; Okra; Fennel; Bok choy=Pak choi; Chard=Swiss chard; Kohlrabi; Rocket=Arugula; Watercress; Endive; Radicchio; Shallot; Spring onion=Scallion=Green onion; Butternut squash=Squash; Yam; Cassava=Manioc=Yuca; Taro; Celeriac; Jerusalem artichoke; Daikon; Lotus root; Bamboo shoots; Bean sprouts; Mangetout=Snow peas; Sugar snap peas; Edamame; Chickpea; Lentil; Rhubarb=Rabarbari; Horseradish; Ginger; Jicama; Romanesco; Collard greens; Mustard greens; Water chestnut; Chicory; Broad bean=Fava bean; Avocado
-4: Salsify; Samphire; Celtuce; Kai lan; Choy sum; Tatsoi; Mizuna; Oca; Ulluco; Chayote; Bitter melon=Bitter gourd; Cardoon; Fiddlehead; Nettle; Purslane; Malanga; Burdock; Skirret; Scorzonera; Lamb's lettuce=Mache; Ramps=Wild garlic; Dandelion greens; Sea kale`);
-  Q('fd-bread', 'food', 'Name a type of bread', `
-1: Baguette; White bread; Pita; Naan; Bagel; Toast
-2: Ciabatta; Focaccia; Sourdough; Brioche; Rye bread=Rye; Rúgbrauð; Flatkaka; Tortilla; Pretzel; Flatbread; Garlic bread; Wholemeal=Whole wheat=Brown bread; Cornbread; Banana bread; Bun; Bread roll=Roll; Hot dog bun; Burger bun=Hamburger bun
-3: Pumpernickel; Challah; Chapati; Roti; Paratha; Soda bread; Matzo=Matzah; Injera; Lavash; Laufabrauð=Leaf bread; English muffin; Crumpet; Scone; Croissant; Panettone; Stollen; Pain de mie; Fougasse; Grissini=Breadsticks; Arepa; Bao=Bao bun; Mantou; Milk bread; Pandesal; Puri; Bhatura; Kulcha; Crispbread=Knackebrod; Multigrain; Spelt bread; Bloomer; Cob; Farl; Bap
-4: Hverabrauð=Geyser bread; Pão de queijo; Simit; Khachapuri; Lefse; Pulla; Bolillo; Piadina; Pide; Barbari; Sangak; Tunnbröd; Limpa; Vollkornbrot; Kaiser roll; Zopf; Bammy; Johnnycake; Anadama; Sally Lunn; Bara brith; Barmbrack; Stottie; Pane carasau
-no: Cake>Close, but a cake is not bread!`);
-  Q('fd-fastfood', 'food', 'Name a fast food chain', `
-1: McDonald's=McDonalds; Burger King; KFC=Kentucky Fried Chicken; Subway; Domino's=Dominos
-2: Pizza Hut; Taco Bell; Wendy's; Five Guys; Starbucks; Dunkin'=Dunkin Donuts; Popeyes; Chick-fil-A; Papa John's; Shake Shack; In-N-Out; Chipotle; Tim Hortons; Krispy Kreme; Nando's; Metro; Serrano; Hamborgarabúllan=Búllan; Hlöllabátar=Hlölli
-3: Arby's; Jollibee; Sonic; Carl's Jr; Hardee's; Jack in the Box; Little Caesars; Panda Express; Whataburger; Dairy Queen; White Castle; Culver's; Wingstop; Max Burgers=Max; Greggs; Pret a Manger=Pret; Wagamama; Itsu; Leon; Panera; Raising Cane's; Steak 'n Shake; Hesburger; Nonnabiti; Bæjarins beztu=Bæjarins beztu pylsur; Lemon
-4: Bojangles; Zaxby's; Church's; El Pollo Loco; Krystal; Checkers; Jimmy John's; Firehouse Subs; Jersey Mike's; Wienerschnitzel; Long John Silver's; Pollo Campero; Telepizza; Quick; Del Taco`);
-  Q('fd-tropical', 'food', 'Name a tropical fruit', `
-1: Banana; Mango; Pineapple; Coconut; Papaya=Pawpaw
-2: Passion fruit; Guava; Lychee; Dragon fruit=Pitaya; Avocado; Star fruit=Carambola; Jackfruit; Durian; Lime; Kiwi
-3: Rambutan; Mangosteen; Longan; Soursop=Guanabana; Cherimoya=Custard apple; Tamarind; Breadfruit; Plantain; Feijoa; Ackee; Sapodilla; Snake fruit=Salak; Acerola; Lulo; Noni; Cupuaçu; Açaí; Jabuticaba; Physalis
-4: Langsat; Santol; Duku; Marang; Cempedak; Bilimbi; Rose apple=Wax apple=Jambu; Mamey sapote=Mamey; Black sapote; Canistel; Miracle fruit; Pulasan; Abiu; Ice cream bean; Monstera deliciosa; Kepel; Kiwano=Horned melon; Atemoya; Sugar apple=Sweetsop; Calamansi
-no: Apple=Pear=Cherry=Plum=Strawberry=Blueberry>Tasty, but not tropical!`);
 
-  /* ---------------- Movies & games ---------------- */
+  /* ---------------- Movies, TV and games ---------------- */
   Q('sc-pixar', 'screen', 'Name a Pixar movie', `
 1: Toy Story; Cars; Finding Nemo; Inside Out; Up; Coco; The Incredibles=Incredibles
 2: Toy Story 2; Toy Story 3; Toy Story 4; Toy Story 5; Monsters Inc=Monsters, Inc.; Ratatouille; WALL-E=Wall e; Brave; Finding Dory; Incredibles 2; Cars 2; Cars 3; Inside Out 2; Luca; Turning Red; Soul; Elemental; Monsters University
 3: A Bug's Life=Bugs Life; The Good Dinosaur=Good Dinosaur; Onward; Lightyear; Elio; Hoppers
 no: Shrek=Madagascar=Kung Fu Panda=How to Train Your Dragon>That is DreamWorks, not Pixar!;Frozen=Moana=Zootopia=Encanto=Tangled=The Lion King=Lion King=Wish>That is Disney, but not Pixar!;Minions=Despicable Me=Sing>That is Illumination, not Pixar!`);
-  Q('sc-console', 'screen', 'Name a video game console', `
+  Q('sc-console', 'games', 'Name a video game console', `
 1: PlayStation=PS1; PlayStation 5=PS5; PlayStation 4=PS4; Nintendo Switch=Switch; Xbox
 2: Nintendo Switch 2=Switch 2; Xbox One; Xbox 360; Xbox Series X=Series X; Xbox Series S=Series S; PlayStation 3=PS3; PlayStation 2=PS2; Wii; Wii U; Nintendo 64=N64; GameCube; Game Boy; Nintendo DS=DS; Nintendo 3DS=3DS; Steam Deck; PSP=PlayStation Portable; Game Boy Advance=GBA; NES=Nintendo Entertainment System; SNES=Super Nintendo
 3: PS Vita=PlayStation Vita; Mega Drive=Sega Genesis=Genesis=Sega Mega Drive; Dreamcast; Sega Saturn=Saturn; Master System; Game Gear; Atari 2600=Atari; Game Boy Color; Nintendo 2DS=2DS; Switch Lite; Meta Quest=Oculus Quest=Quest; Famicom
 4: Virtual Boy; Neo Geo; TurboGrafx-16=PC Engine; Atari Jaguar=Jaguar; Atari Lynx=Lynx; 3DO; Ouya; Intellivision; ColecoVision; Magnavox Odyssey=Odyssey; Sega CD; 32X; Game & Watch=Game and Watch; DSi; WonderSwan; N-Gage; Pippin; Steam Machine; ROG Ally; Playdate; Evercade; Analogue Pocket; Vectrex; CD-i; PlayStation Portal
 no: PC=Computer=Laptop=iPad=Phone>You can play games on it, but it is not a console!`);
-  Q('sc-mario', 'screen', 'Name a character from the Mario games', `
+  Q('sc-mario', 'games', 'Name a character from the Mario games', `
 1: Mario; Luigi; Princess Peach=Peach; Bowser; Yoshi; Toad
 2: Wario; Waluigi; Daisy=Princess Daisy; Rosalina; Donkey Kong=DK; Diddy Kong; Koopa Troopa=Koopa; Goomba; Boo; Shy Guy; Bowser Jr=Bowser Junior; Toadette; Birdo; King Boo; Dry Bones; Piranha Plant; Bob-omb; Chain Chomp; Lakitu; Kamek
 3: Thwomp; Blooper; Cheep Cheep; Hammer Bro=Hammer Bros; Petey Piranha; Pauline; Funky Kong; Cranky Kong; Dixie Kong; Nabbit; Toadsworth; Professor E. Gadd=E Gadd; Captain Toad; Baby Mario; Baby Luigi; Baby Peach; Metal Mario; Dry Bowser; Wiggler; Monty Mole; Spiny; Buzzy Beetle; Bullet Bill; Banzai Bill; Magikoopa; Koopalings; Larry=Larry Koopa; Morton=Morton Koopa; Wendy=Wendy O. Koopa; Iggy=Iggy Koopa; Roy=Roy Koopa; Lemmy=Lemmy Koopa; Ludwig=Ludwig von Koopa; Cappy; Pom Pom; Boom Boom; Fawful; Luma; Paratroopa=Koopa Paratroopa; Pokey; Fuzzy
@@ -334,24 +215,12 @@ no: Your Name=Suzume=Weathering with You>Beautiful, but that is not Studio Ghibl
 2: Snape=Severus Snape; Draco=Draco Malfoy=Malfoy; Dobby; Sirius=Sirius Black; Neville=Neville Longbottom; Ginny=Ginny Weasley; Fred=Fred Weasley; George=George Weasley; Luna=Luna Lovegood; McGonagall=Professor McGonagall; Hedwig; Bellatrix=Bellatrix Lestrange; Lupin=Remus Lupin; Dudley=Dudley Dursley; Vernon Dursley=Uncle Vernon; Petunia Dursley=Aunt Petunia; Cedric=Cedric Diggory; Lucius=Lucius Malfoy; Molly Weasley=Mrs Weasley; Arthur Weasley=Mr Weasley; Percy=Percy Weasley; Umbridge=Dolores Umbridge; Quirrell; Lockhart=Gilderoy Lockhart; Moaning Myrtle=Myrtle; Nearly Headless Nick; Wormtail=Peter Pettigrew; Cho=Cho Chang; Fleur=Fleur Delacour; Krum=Viktor Krum; Filch=Argus Filch; Crookshanks; Scabbers; Fawkes; Buckbeak; Kreacher; Mad-Eye Moody=Moody=Alastor Moody; Tonks=Nymphadora Tonks; Bill Weasley; Charlie Weasley; Lily Potter; James Potter; Slughorn=Horace Slughorn; Grindelwald=Gellert Grindelwald; Nagini; Aragog; Fluffy; Dean Thomas; Seamus=Seamus Finnigan
 3: Kingsley Shacklebolt=Kingsley; Cornelius Fudge=Fudge; Rufus Scrimgeour; Lavender Brown; Parvati Patil; Padma Patil; Oliver Wood; Lee Jordan; Angelina Johnson; Katie Bell; Colin Creevey; Ernie Macmillan; Crabbe; Goyle; Pansy Parkinson; Blaise Zabini; Narcissa Malfoy; Fenrir Greyback=Greyback; Barty Crouch; Trelawney=Sybill Trelawney; Flitwick; Professor Sprout=Sprout; Madam Pomfrey; Madam Hooch; Ollivander; Griphook; Peeves; Bloody Baron; Fat Lady; Grawp; Firenze; Winky; Aberforth Dumbledore=Aberforth; Ariana Dumbledore; Xenophilius Lovegood; Rita Skeeter; Mundungus Fletcher; Madame Maxime; Karkaroff=Igor Karkaroff; Newt Scamander; Scorpius Malfoy; Albus Severus Potter; Teddy Lupin; Rose Weasley; Cormac McLaggen; Romilda Vane; Stan Shunpike; Errol; Pigwidgeon; Norbert; Trevor; Mrs Norris; Nicolas Flamel; Godric Gryffindor; Helga Hufflepuff; Rowena Ravenclaw; Salazar Slytherin
 4: Grey Lady; Fat Friar; Gregorovitch; Pius Thicknesse; Yaxley; Dolohov; Rodolphus Lestrange; Alecto Carrow; Amycus Carrow; Theodore Nott; Millicent Bulstrode; Bane; Ronan; Magorian; Grubbly-Plank; Charity Burbage; Frank Longbottom; Alice Longbottom; Augusta Longbottom; Ted Tonks; Andromeda Tonks; Regulus Black; Walburga Black; Phineas Nigellus; Merope Gaunt; Marvolo Gaunt; Morfin Gaunt; Hepzibah Smith; Hokey; Kendra Dumbledore; Bathilda Bagshot; Dedalus Diggle; Arabella Figg=Mrs Figg; Amos Diggory; Ludo Bagman; Bertha Jorkins; Marcus Flint; Dennis Creevey; Ernie Prang; Mafalda Hopkirk; Dirk Cresswell; Hannah Abbott; Justin Finch-Fletchley; Zacharias Smith; Marietta Edgecombe; Michael Corner; Terry Boot`);
-  Q('sc-minecraft', 'screen', 'Name a mob in Minecraft', `
+  Q('sc-minecraft', 'games', 'Name a mob in Minecraft', `
 1: Creeper; Zombie; Skeleton; Enderman; Spider; Pig; Cow; Sheep; Chicken; Villager
 2: Ender Dragon; Wither; Witch; Slime; Blaze; Ghast; Iron Golem; Wolf=Dog; Cat; Horse; Axolotl; Bee; Warden; Phantom; Drowned; Piglin; Zombified Piglin=Zombie Pigman; Squid; Fox; Panda; Polar Bear; Parrot; Rabbit; Llama; Snow Golem; Pillager; Wither Skeleton; Zombie Villager; Cave Spider; Magma Cube; Goat; Frog; Turtle; Dolphin; Camel; Sniffer; Armadillo; Allay; Silverfish; Bat
 3: Husk; Stray; Shulker; Guardian; Elder Guardian; Endermite; Hoglin; Strider; Breeze; Ocelot; Donkey; Mule; Mooshroom; Cod; Salmon; Pufferfish; Tropical Fish; Wandering Trader; Evoker; Vindicator; Vex; Ravager; Piglin Brute; Glow Squid; Tadpole; Bogged; Creaking; Happy Ghast; Copper Golem; Trader Llama
 4: Zoglin; Illusioner; Skeleton Horse; Zombie Horse; Giant; Ghastling; Nautilus; Zombie Nautilus; Parched; Camel Husk; Killer Bunny
 no: Steve=Alex>That is the player, not a mob!;Herobrine>Only a legend!`);
-  Q('sc-marvel', 'screen', 'Name a Marvel superhero', `
-1: Spider-Man=Spiderman; Iron Man; Captain America; Thor; Hulk; Black Panther
-2: Black Widow; Hawkeye; Doctor Strange=Dr Strange; Ant-Man; Wolverine; Deadpool; Captain Marvel; Scarlet Witch=Wanda; Vision; Falcon; Winter Soldier=Bucky; Star-Lord; Groot; Rocket=Rocket Raccoon; Gamora; Drax; Shang-Chi; Ms. Marvel=Kamala Khan; Moon Knight; Daredevil; Storm; Cyclops; Jean Grey; Professor X; Wasp; Nick Fury; War Machine; Silver Surfer; Mister Fantastic=Mr Fantastic; Invisible Woman; Human Torch; The Thing=Thing; She-Hulk; Ghost Rider; Miles Morales; Spider-Gwen=Gwen Stacy=Ghost-Spider; Loki; Venom
-3: Nova; Quicksilver; Gambit; Rogue; Beast; Iceman; Colossus; Nightcrawler; Jubilee; Kitty Pryde=Shadowcat; Psylocke; Cable; Domino; Blade; Punisher; Luke Cage; Iron Fist; Jessica Jones; Squirrel Girl; Black Bolt; Medusa; Adam Warlock; Mantis; Nebula; Yondu; Valkyrie; Okoye; Shuri; Wong; Kate Bishop; Yelena Belova=Yelena; America Chavez; Echo; Hercules; Sentry; Silk; Spider-Woman; Captain Britain; Namor; Elektra; Moon Girl; US Agent; Red Guardian; Ironheart; X-23=Laura Kinney; Phoenix; Emma Frost
-4: Polaris; Havok; Wiccan; Hulkling; Bishop; Banshee; Sunfire; Dazzler; Forge; Magik; Wolfsbane; Cannonball; Multiple Man; Nighthawk; Hellcat; Tigra; Darkhawk; Quasar; Moondragon; Starfox; Power Man; White Tiger; Patriot
-no: Batman=Superman=Wonder Woman=Flash=Aquaman=Green Lantern=Robin>That is DC, not Marvel!;Thanos=Magneto=Ultron=Green Goblin=Red Skull>A villain!`);
-  Q('sc-starwars', 'screen', 'Name a Star Wars character', `
-1: Luke Skywalker=Luke; Darth Vader=Vader=Anakin Skywalker=Anakin; Yoda; Han Solo=Han; Princess Leia=Leia; Chewbacca=Chewie; R2-D2=R2D2; C-3PO=C3PO; Obi-Wan Kenobi=Obi-Wan=Kenobi
-2: Grogu=Baby Yoda; The Mandalorian=Mando=Din Djarin; Boba Fett; Palpatine=Emperor Palpatine=Darth Sidious=The Emperor; Kylo Ren=Ben Solo; Rey; Finn; Poe Dameron=Poe; BB-8=BB8; Darth Maul=Maul; Jabba the Hutt=Jabba; Lando=Lando Calrissian; Padmé=Padmé Amidala; Mace Windu; Count Dooku=Dooku; Qui-Gon Jinn=Qui-Gon; Jar Jar Binks=Jar Jar; General Grievous=Grievous; Ahsoka=Ahsoka Tano; Jango Fett; Rose Tico; Snoke; Captain Phasma=Phasma; General Hux=Hux; Admiral Ackbar=Ackbar; Wicket
-3: Cassian Andor=Andor; Jyn Erso; K-2SO; Chirrut Imwe; Saw Gerrera; Krennic; Tarkin=Grand Moff Tarkin; Bo-Katan; Cara Dune; Moff Gideon; Greef Karga; IG-11; Fennec Shand; Cad Bane; Hera Syndulla=Hera; Kanan Jarrus=Kanan; Ezra Bridger=Ezra; Sabine Wren=Sabine; Zeb; Chopper; Thrawn; Asajj Ventress=Ventress; Savage Opress; Captain Rex=Rex; Commander Cody=Cody; Hondo Ohnaka; Nien Nunb; Wedge Antilles=Wedge; Bossk; IG-88; Greedo; Watto; Sebulba; Shmi Skywalker; Owen Lars; Beru Lars; Bail Organa; Mon Mothma; Admiral Holdo=Holdo; Maz Kanata; Babu Frik; Qi'ra; Tobias Beckett; Kuiil; Plo Koon; Kit Fisto; Aayla Secura; Cal Kestis; Omega; Hunter; Wrecker; Crosshair; Luthen Rael=Luthen; Baylan Skoll
-4: Biggs Darklighter; Dengar; Zorii Bliss; Unkar Plutt; Baze Malbus; Bodhi Rook; Galen Erso; Enfys Nest; Dryden Vos; L3-37; Peli Motto; Migs Mayfeld; Tech; Echo; Fives; Ki-Adi-Mundi; Shaak Ti; Luminara Unduli; Barriss Offee; Cere Junda; Merrin; Greez; BD-1; Second Sister; Shin Hati; Morgan Elsbeth; Osha; Qimir; Dedra Meero; Syril Karn; Kino Loy; Bix Caleen; Jannah; Lor San Tekka; Max Rebo; Salacious Crumb; Bib Fortuna; Oola; Admiral Piett; Jod Na Nawood; SM-33
-no: Stormtrooper=Ewok=Jawa=Wookiee>That is a kind of soldier or creature: name one character!;Spock=Kirk>That is Star Trek, not Star Wars!`);
   Q('sc-princess', 'screen', 'Name a Disney princess (or queen)', `
 1: Cinderella; Ariel; Belle; Snow White; Jasmine; Rapunzel
 2: Aurora=Sleeping Beauty; Mulan; Pocahontas; Tiana; Moana; Merida; Elsa; Anna
@@ -366,17 +235,6 @@ no: Fiona>That is Shrek, not Disney!;Peach=Daisy=Zelda>That is Nintendo, not Dis
 no: Rapunzel>She is from Tangled (but she is hiding at Anna's coronation)!`);
 
   /* ---------------- Music ---------------- */
-  Q('mu-instrument', 'music', 'Name a musical instrument', `
-1: Guitar; Piano; Drums; Violin; Flute
-2: Trumpet; Saxophone=Sax; Cello; Clarinet; Bass guitar=Bass; Ukulele; Harp; Trombone; Keyboard; Recorder; Tuba; Harmonica; Xylophone; Accordion; Banjo; Double bass=Upright bass=Contrabass; Viola; Oboe; French horn=Horn; Triangle; Tambourine; Bagpipes; Organ; Synthesizer=Synth; Electric guitar; Cymbals; Maracas
-3: Bassoon; Piccolo; Glockenspiel; Marimba; Vibraphone; Timpani; Harpsichord; Mandolin; Sitar; Didgeridoo; Bongos; Congas; Castanets; Steel drum=Steelpan; Kazoo; Ocarina; Cornet; Euphonium; Sousaphone; Lute; Lyre; Pan flute=Panpipes; Bugle; Djembe; Cajon; Tabla; Melodica; Theremin; Celesta; Cowbell; Gong; Snare drum; Bass drum; Kalimba; Koto; Shamisen; Balalaika; Zither; Dulcimer; Hurdy-gurdy; Erhu; Bodhran; Washboard; Jaw harp; Tin whistle=Penny whistle
-4: Langspil; Hardanger fiddle; Nyckelharpa; Kantele; Oud; Bouzouki; Charango; Sarod; Veena; Shakuhachi; Guzheng; Pipa; Duduk; Mbira; Kora; Shofar; Serpent; Ophicleide; Contrabassoon; Cor anglais=English horn; Flugelhorn; Alphorn; Handpan=Hang drum; Crwth; Cimbalom; Udu; Talking drum; Tanpura; Sarangi; Morin khuur; Taiko; Bandoneon; Concertina; Harmonium; Clavichord; Ondes Martenot; Stylophone; Keytar; Otamatone; Vuvuzela
-no: Microphone=Speaker=Voice>Not an instrument (well, maybe your voice)!`);
-  Q('mu-genre', 'music', 'Name a kind (genre) of music', `
-1: Pop; Rock; Rap; Hip hop; Jazz; Classical; Country
-2: Metal=Heavy metal; Punk; Blues; Reggae; R&B=RnB; EDM=Electronic; Techno; House; Disco; Funk; Soul; Indie; K-pop; Folk; Gospel; Opera; Dubstep; Trap; Reggaeton; Grunge; Rock and roll; Alternative; Lo-fi; Drill
-3: Ska; Drum and bass=DnB; Trance; Afrobeats; Salsa; Samba; Bossa nova; Flamenco; Tango; Swing; Bluegrass; Emo; Hard rock; Psychedelic; Synthwave; Ambient; UK garage=Garage; Grime; Dancehall; Motown; J-pop; Phonk; Hyperpop; Shoegaze; New wave; Post-punk; Prog rock=Progressive rock; Industrial; Death metal; Black metal; Thrash metal; Nu metal; Glam rock; Soft rock; Eurodance; Chiptune; Bachata; Merengue; Cumbia; Afrobeat; Calypso; Soca; Bhangra; Fado; Polka; Yodel; Barbershop; A cappella; Doo-wop; Big band; Bebop; Ragtime; Baroque; Gregorian chant; Musicals=Musical theatre; Lullaby
-4: Vaporwave; Math rock; Krautrock; Zydeco; Klezmer; Rebetiko; Amapiano; Gqom; Baile funk; Forró; Sertanejo; Corrido; Mariachi; Ranchera; Gamelan; Enka; City pop; Rímur; Joik; Schlager; Chanson; Gabber; Hardstyle; Jungle; Breakbeat; Trip hop; Darkwave; Doom metal; Stoner rock; Djent; Screamo; Yacht rock; Surf rock; Rockabilly; Psychobilly; Northern soul; Acid jazz; Free jazz; Dixieland; Sea shanty=Shanty; Highlife; Qawwali`);
   Q('mu-beatles', 'music', 'Name a member of the Beatles (ever)', `
 1: John Lennon=Lennon=John; Paul McCartney=McCartney=Paul
 2: Ringo Starr=Ringo; George Harrison=Harrison=George
@@ -393,35 +251,12 @@ no: Shake It Off=Love Story=Anti-Hero=Cruel Summer=Blank Space>That is a song, n
 3: Luxembourg; Spain; Russia; Serbia; Greece; Estonia; Latvia; Turkey; Azerbaijan; Belgium
 4: Yugoslavia; Monaco
 no: Iceland>Never! So close in 1999 and 2009 (second place both times).;Australia>They take part, but have never won!;Poland=Hungary=Croatia=Malta=Cyprus=Lithuania=Moldova=Romania=Albania=Armenia=Georgia>Never won (yet)!`);
-  Q('mu-composer', 'music', 'Name a classical composer', `
-1: Mozart; Beethoven; Bach
-2: Vivaldi; Chopin; Tchaikovsky; Handel; Haydn; Schubert; Brahms; Wagner; Verdi; Debussy; Strauss; Liszt; Grieg; Mahler; Puccini; Rachmaninoff; Stravinsky; Pachelbel
-3: Dvořák; Rossini; Mendelssohn; Schumann; Ravel; Satie; Holst; Elgar; Sibelius; Prokofiev; Shostakovich; Saint-Saëns; Bizet; Purcell; Paganini; Gershwin; Bernstein; Copland; Vaughan Williams; Mussorgsky; Rimsky-Korsakov; Berlioz; Bruckner; Telemann; Monteverdi; Philip Glass; John Williams; Hans Zimmer; Ennio Morricone=Morricone; Offenbach; Smetana; Albinoni; Corelli; Scarlatti; Orff; Gounod; Fauré; Borodin; Khachaturian; Arvo Pärt; Jón Leifs; Hildur Guðnadóttir; Jóhann Jóhannsson; Anna Þorvaldsdóttir; Clara Schumann; Hildegard von Bingen; Einaudi; Max Richter
-4: Tallis; Byrd; Palestrina; Josquin; Lully; Rameau; Couperin; Gluck; Salieri; Boccherini; Weber; Donizetti; Bellini; Franck; Janáček; Nielsen; Scriabin; Glinka; Respighi; Mascagni; Poulenc; Messiaen; Boulez; Stockhausen; John Cage; Steve Reich; Schoenberg; Berg; Webern; Hindemith; Bartók; Kodály; Britten; Delius; Ives; Górecki; Penderecki; Takemitsu; Villa-Lobos; Piazzolla; Sveinbjörn Sveinbjörnsson; Páll Ísólfsson; Jón Nordal
-no: Elvis=Michael Jackson=Taylor Swift>Famous, but not a classical composer!`);
-  Q('mu-xmas', 'music', 'Name a Christmas song', `
-1: Jingle Bells; Silent Night=Heims um ból=Stille Nacht; All I Want for Christmas Is You; Last Christmas; Rudolph the Red-Nosed Reindeer=Rudolph=Rudolf; White Christmas
-2: Let It Snow; Feliz Navidad; Jingle Bell Rock; Santa Claus Is Coming to Town; Deck the Halls; We Wish You a Merry Christmas; Frosty the Snowman=Snæfinnur snjókarl; Winter Wonderland; Rockin' Around the Christmas Tree; Joy to the World; O Holy Night; Little Drummer Boy; Do They Know It's Christmas; Driving Home for Christmas; Santa Tell Me; Mistletoe; Underneath the Tree; It's Beginning to Look a Lot Like Christmas; Snowman; Wonderful Christmastime; Happy Xmas (War Is Over)=Happy Xmas; Fairytale of New York; Merry Christmas Everyone; Have Yourself a Merry Little Christmas; Santa Baby; Sleigh Ride; Away in a Manger; Hark the Herald Angels Sing; O Come All Ye Faithful; The Twelve Days of Christmas=12 Days of Christmas; Carol of the Bells; Jólahjól; Ég hlakka svo til
-3: Silver Bells; God Rest Ye Merry Gentlemen; Good King Wenceslas; The First Noel; O Christmas Tree=O Tannenbaum; Blue Christmas; Holly Jolly Christmas; Step into Christmas; Merry Xmas Everybody; Thank God It's Christmas; Christmas Lights; Little Saint Nick; Run Rudolph Run; Here Comes Santa Claus; I Saw Mommy Kissing Santa Claus; Baby It's Cold Outside; The Christmas Song=Chestnuts Roasting on an Open Fire; Do You Hear What I Hear; Mary's Boy Child; Mistletoe and Wine; Stop the Cavalry; Grandma Got Run Over by a Reindeer; You're a Mean One, Mr. Grinch; Walking in the Air; Lonely This Christmas; Christmas (Baby Please Come Home); O Little Town of Bethlehem; Angels We Have Heard on High; Ding Dong Merrily on High; In the Bleak Midwinter; We Three Kings; Once in Royal David's City; It Came Upon the Midnight Clear; Go Tell It on the Mountain; Up on the Housetop; Jolly Old Saint Nicholas; Bráðum koma blessuð jólin; Jólasveinar ganga um gólf; Göngum við í kringum
-4: In Dulci Jubilo; Coventry Carol; Gaudete; Wassail; Here We Come a-Wassailing; Pat-a-pan; Mele Kalikimaka; Christmas Wrapping; 2000 Miles; Father Christmas; River; Christmas Time Is Here; Linus and Lucy; Must Be Santa; Nuttin' for Christmas; Wizards in Winter; Christmas Eve/Sarajevo`);
-  Q('mu-mj', 'music', 'Name a Michael Jackson song (or a Jackson 5 one)', `
-1: Thriller; Billie Jean; Beat It; Smooth Criminal; Bad
-2: Black or White; Man in the Mirror; Heal the World; Earth Song; They Don't Care About Us; Rock with You; Don't Stop 'Til You Get Enough; Remember the Time; The Way You Make Me Feel; Dirty Diana; You Are Not Alone; Wanna Be Startin' Somethin'; Human Nature; Scream
-3: Ben; Leave Me Alone; Jam; In the Closet; Will You Be There; Blood on the Dance Floor; You Rock My World; Liberian Girl; Another Part of Me; Speed Demon; P.Y.T.=PYT=Pretty Young Thing; Off the Wall; She's Out of My Life; Stranger in Moscow; Ghosts; Childhood; Gone Too Soon; Who Is It; Give In to Me; Dangerous; Smile; Rockin' Robin; I Just Can't Stop Loving You; Love Never Felt So Good; This Is It; ABC; I Want You Back; I'll Be There
-4: Butterflies; Morphine; Xscape; Behind the Mask; Hollywood Tonight; Breaking News; Workin' Day and Night; Can't Let Her Get Away; Got to Be There; Cry; Unbreakable; Threatened; HIStory; Tabloid Junkie; Keep the Faith; Blame It on the Boogie; Can You Feel It; Shake Your Body; Never Can Say Goodbye; Dancing Machine; Ease on Down the Road
-no: Moonwalk>That is his dance move, not a song!`);
   Q('mu-bts', 'music', 'Name a member of BTS', `
 1: Jungkook=Jeon Jungkook; V=Taehyung=Kim Taehyung
 2: Jimin=Park Jimin; Jin=Kim Seokjin=Seokjin; Suga=Min Yoongi=Yoongi=Agust D
 3: RM=Kim Namjoon=Namjoon=Rap Monster; J-Hope=Jhope=Jung Hoseok=Hoseok
 no: Lisa=Jennie=Rose=Jisoo>That is BLACKPINK!;Bang Si-hyuk>He made the group, but he is not in it!`);
 
-  Q('mu-disney', 'music', 'Name a song from a Disney or Pixar movie', `
-1: Let It Go; Hakuna Matata; Under the Sea; A Whole New World; You're Welcome; How Far I'll Go
-2: Circle of Life; Be Our Guest; Beauty and the Beast=Tale as Old as Time; Colors of the Wind; Reflection; Part of Your World; Can You Feel the Love Tonight; I Just Can't Wait to Be King; Friend Like Me; Prince Ali; You've Got a Friend in Me; We Don't Talk About Bruno=Bruno; Surface Pressure; Into the Unknown; Show Yourself; Do You Want to Build a Snowman; For the First Time in Forever; Love Is an Open Door; I See the Light; When Will My Life Begin; Go the Distance=I Can Go the Distance; I'll Make a Man Out of You; Bare Necessities=The Bare Necessities; I Wan'na Be Like You; Remember Me; Un Poco Loco; Kiss the Girl; Poor Unfortunate Souls; Gaston; Belle; Supercalifragilisticexpialidocious; A Spoonful of Sugar; When You Wish Upon a Star; Bibbidi-Bobbidi-Boo; Heigh-Ho; Whistle While You Work; Beyond; Where You Are; Shiny
-3: Mother Knows Best; Zero to Hero; Chim Chim Cher-ee; Someday My Prince Will Come; Something There; Almost There; Friends on the Other Side; Dig a Little Deeper; Strangers Like Me; Two Worlds; You'll Be in My Heart; Be Prepared; This Wish; Dos Oruguitas; The Family Madrigal; Waiting on a Miracle; What Else Can I Do; Know Who You Are; Fixer Upper; Lost in the Woods; Some Things Never Change; When I Am Older; Real Gone; Life Is a Highway; Trashin' the Camp; Son of Man; Just Around the Riverbend; I Won't Say=I Won't Say (I'm in Love); One Jump Ahead; Out There; God Help the Outcasts; Heaven's Light; Hellfire; Arabian Nights
-4: Down in New Orleans; Ma Belle Evangeline; Honor to Us All; A Girl Worth Fighting For; Savages; Mine, Mine, Mine=Mine Mine Mine; The Mob Song; Les Poissons; Daughters of Triton; One Last Hope; Topsy Turvy; The Bells of Notre Dame; Everybody Wants to Be a Cat; Oo-De-Lally; The Siamese Cat Song; Bella Notte; Pink Elephants on Parade; Little April Shower; Cruella de Vil; Feed the Birds; Let's Go Fly a Kite; Step in Time; Can I Get a Chee Hoo; We're Back; What Could Be Better Than This; Get Lost; Welcome to Rosas; All of You
-no: Golden=Soda Pop=Your Idol>That is KPop Demon Hunters (Netflix), not Disney!;Shrek=All Star=I'm a Believer>That is Shrek (DreamWorks)!`);
 
   /* ---------------- Iceland ---------------- */
   Q('is-town', 'iceland', 'Name a town or village in Iceland', `
@@ -493,6 +328,858 @@ no: Everest=Mount Everest=Matterhorn=Kilimanjaro=Mont Blanc>A mountain, but not 
 2: Lögurinn=Lagarfljót; Þórisvatn; Kleifarvatn; Hvítárvatn; Öskjuvatn; Elliðavatn; Laugarvatn; Kerið; Hvaleyrarvatn; Reynisvatn; Rauðavatn; Úlfljótsvatn; Skorradalsvatn; Bessastaðatjörn; Vífilsstaðavatn; Fjallsárlón; Hafravatn; Meðalfellsvatn; Apavatn; Langisjór; Blue Lagoon=Bláa lónið
 3: Hópið=Hóp; Frostastaðavatn; Ljósavatn; Hreðavatn; Hagavatn; Sigöldulón; Breiðárlón; Svínavatn; Mjóavatn; Grænavatn; Urriðavatn; Ástjörn; Hlíðarvatn; Sandvatn; Blöndulón; Hálslón; Kvíslavatn; Vesturhópsvatn; Miklavatn; Vatnshlíðarvatn
 4: Arnarvatn; Veiðivötn; Gíslholtsvatn`);
+
+
+  /* ---------------- Better-known niche ones (2026-12): short lists you can know all of ---------------- */
+  /* Movies, TV and books */
+  Q('k-dwarfs', 'screen', 'Name one of the seven dwarfs in Snow White', `
+1: Dopey; Grumpy
+2: Happy; Sleepy
+3: Doc; Sneezy
+4: Bashful
+no: Snow White>She's not a dwarf!;Sneaky=Smiley=Lazy>Not one of the seven!`);
+  Q('k-weasley', 'books', 'Name one of the seven Weasley children in Harry Potter', `
+1: Ron=Ronald; Ginny=Ginevra
+2: Fred; George
+3: Percy
+4: Bill=William; Charlie=Charles
+no: Arthur=Molly>That is their dad or mum!;Hermione>She married into the family later!`);
+  Q('k-horcrux', 'books', 'Name one of Voldemort\'s seven Horcruxes', `
+1: Nagini=Snake; Tom Riddle's diary=Diary=Riddle's diary
+2: Harry Potter=Harry; Slytherin's locket=Locket; Hufflepuff's cup=Cup
+3: Ravenclaw's diadem=Diadem
+4: Marvolo Gaunt's ring=Gaunt's ring=Ring=Resurrection Stone
+no: Elder Wand=Wand=Invisibility Cloak=Cloak>That is a Deathly Hallow, not a Horcrux!`);
+  Q('k-hogwarts', 'books', 'Name a Hogwarts house or one of its founders', `
+1: Gryffindor; Slytherin
+2: Hufflepuff; Ravenclaw
+3: Godric Gryffindor; Salazar Slytherin
+4: Helga Hufflepuff; Rowena Ravenclaw`);
+  Q('k-spells', 'books', 'Name a spell from Harry Potter', `
+1: Expelliarmus; Wingardium Leviosa; Avada Kedavra; Expecto Patronum
+2: Lumos; Alohomora; Accio; Stupefy; Crucio; Imperio; Obliviate; Petrificus Totalus
+3: Riddikulus; Sectumsempra; Nox; Reparo; Protego; Incendio; Levicorpus; Morsmordre; Sonorus; Episkey; Aguamenti; Silencio; Finite Incantatem=Finite; Confundo; Diffindo; Engorgio; Reducio; Legilimens; Muffliato
+4: Rictusempra; Tarantallegra; Serpensortia; Orchideous; Quietus; Specialis Revelio; Densaugeo; Furnunculus; Impedimenta; Reducto; Scourgify; Point Me; Anapneo; Deletrius; Prior Incantato; Piertotum Locomotor; Fidelius; Homenum Revelio; Langlock; Liberacorpus; Locomotor Mortis; Mobilicorpus; Obscuro; Oppugno; Relashio; Tergeo; Waddiwasi; Geminio; Glisseo; Brackium Emendo; Rennervate=Ennervate; Avis; Colloportus; Descendo; Duro; Evanesco; Expulso; Ferula; Flagrate; Meteolojinx Recanto`);
+  Q('k-fellowship', 'books', 'Name a member of the Fellowship of the Ring', `
+1: Frodo=Frodo Baggins; Gandalf; Aragorn=Strider
+2: Legolas; Gimli; Sam=Samwise=Samwise Gamgee
+3: Boromir; Merry=Meriadoc
+4: Pippin=Peregrin
+no: Bilbo=Bilbo Baggins>He stayed in Rivendell!;Gollum=Smeagol>He followed them, but he wasn't a member!;Faramir>That is Boromir's brother!`);
+  Q('k-hobbit-dwarfs', 'books', 'Name one of the 13 dwarves in The Hobbit', `
+1: Thorin=Thorin Oakenshield
+2: Balin; Kili; Fili
+3: Bombur; Dwalin; Gloin=Glóin; Bofur
+4: Oin=Óin; Dori; Nori; Ori; Bifur
+no: Gimli>He is Gloin's son, and he wasn't on that trip!;Bilbo>He's the hobbit!`);
+  Q('k-stark', 'screen', 'Name a member of the Stark family in Game of Thrones', `
+1: Arya; Jon Snow=Jon; Sansa; Ned=Eddard
+2: Bran=Brandon; Robb; Catelyn=Cat
+3: Rickon; Lyanna
+4: Benjen; Rickard; Lyarra
+no: Theon>He grew up with them, but he's a Greyjoy!`);
+  Q('k-houses-got', 'screen', 'Name a great house of Westeros from Game of Thrones', `
+1: Stark; Lannister; Targaryen
+2: Baratheon; Greyjoy; Tyrell
+3: Martell; Tully; Bolton; Frey
+4: Arryn; Mormont; Tarly; Umber; Karstark; Hightower; Velaryon; Reed; Florent; Redwyne; Dayne; Manderly; Royce; Blackwood; Bracken`);
+  Q('k-friends', 'screen', 'Name one of the six friends in Friends', `
+1: Ross; Rachel; Joey; Chandler
+2: Monica; Phoebe
+3: Ross Geller; Rachel Green; Joey Tribbiani; Chandler Bing
+4: Monica Geller; Phoebe Buffay
+no: Gunther=Janice=Mike=Emily=Ben=Carol=Susan>Not one of the six friends!`);
+  Q('k-simpsons', 'screen', 'Name a member of the Simpson family', `
+1: Homer; Bart; Lisa; Marge
+2: Maggie; Grampa=Abe=Abraham; Santa's Little Helper
+3: Snowball=Snowball II; Mona; Patty; Selma
+4: Herb=Herbert Powell; Jacqueline=Jacqueline Bouvier; Ling; Cyrus; Orville; Hugo; Eliza`);
+  Q('k-scooby', 'screen', 'Name a member of the Scooby-Doo gang (Mystery Inc.)', `
+1: Scooby-Doo=Scooby; Shaggy
+2: Velma; Fred=Freddie
+3: Daphne
+4: Scrappy-Doo=Scrappy
+no: Mystery Machine>That's their van!`);
+  Q('k-pooh', 'books', 'Name a character from Winnie-the-Pooh', `
+1: Winnie the Pooh=Pooh; Piglet; Tigger; Eeyore
+2: Christopher Robin; Owl; Rabbit
+3: Kanga; Roo
+4: Heffalump=Heffalumps; Woozle=Woozles; Lumpy; Gopher; Kessie; Darby; Buster`);
+  Q('k-toystory', 'screen', 'Name a character from the Toy Story movies', `
+1: Woody; Buzz Lightyear=Buzz; Jessie; Mr. Potato Head=Potato Head
+2: Rex; Slinky=Slinky Dog; Hamm; Bo Peep=Bo; Andy; Bullseye; Lotso; Forky
+3: Sid; Aliens=Little Green Men=Alien; Zurg=Emperor Zurg; Mrs. Potato Head; Ken; Barbie; Stinky Pete=Prospector; Al=Al McWhiggin; Bonnie; Sarge; Wheezy; Gabby Gabby; Duke Caboom
+4: Mr. Pricklepants; Trixie; Buttercup; Dolly; Chuckles; Big Baby; Stretch; Twitch; Chunk; Sparks; Ducky; Bunny; Giggle McDimples; Combat Carl; Lenny; Etch; Mr. Spell; Rocky Gibraltar; Molly; Hannah; Scud; Babyface; Mr. Shark; RC; Billy Goat Gruff`);
+  Q('k-shrek', 'screen', 'Name a character from the Shrek movies', `
+1: Shrek; Donkey; Fiona=Princess Fiona; Puss in Boots=Puss
+2: Lord Farquaad=Farquaad; Gingerbread Man=Gingy; Dragon; Prince Charming; Fairy Godmother
+3: Pinocchio; Three Blind Mice; Big Bad Wolf; Three Little Pigs; Magic Mirror; King Harold; Queen Lillian; Rumpelstiltskin; Doris; Artie=Arthur
+4: Dronkeys; Muffin Man; Mongo; Cyclops; Brogan; Cookie; Merlin; Humpty Dumpty; Kitty Softpaws; Jack and Jill`);
+  Q('k-lionking', 'screen', 'Name a character from The Lion King', `
+1: Simba; Mufasa; Scar; Timon; Pumbaa
+2: Nala; Rafiki; Zazu
+3: Sarabi; Shenzi; Banzai; Ed; Kiara; Kovu
+4: Sarafina; Zira; Nuka; Vitani; Kion; Ono`);
+  Q('k-nemo', 'screen', 'Name a character from Finding Nemo or Finding Dory', `
+1: Nemo; Dory; Marlin
+2: Crush; Bruce; Squirt; Gill
+3: Mr. Ray; Darla; Hank; Destiny; Bailey; Coral; Bloat; Peach; Nigel
+4: Jacques; Gurgle; Bubbles; Deb; Anchor; Chum; Squishy; Pearl; Tad; Sheldon; Fluke; Rudder; Becky; Gerald; Jenny; Charlie`);
+  Q('k-encanto', 'screen', 'Name a member of the Madrigal family in Encanto', `
+1: Mirabel; Bruno; Isabela; Luisa
+2: Abuela=Abuela Alma=Alma; Dolores; Camilo; Antonio
+3: Pepa; Julieta
+4: Félix=Felix; Agustín=Agustin; Pedro`);
+  Q('k-insideout', 'screen', 'Name an emotion character from Inside Out (1 or 2)', `
+1: Joy; Sadness; Anger
+2: Fear; Disgust; Anxiety
+3: Envy; Embarrassment; Ennui
+4: Nostalgia
+no: Riley>That's the girl, not an emotion!;Bing Bong>That's her imaginary friend!`);
+  Q('k-minions', 'screen', 'Name a Minion (or a member of Gru\'s family) from Despicable Me', `
+1: Gru; Kevin; Bob; Stuart
+2: Agnes; Margo; Edith; Dave
+3: Dr. Nefario=Nefario; Jerry; Carl; Lucy=Lucy Wilde; Phil
+4: Tim; Mark; Jorge; Otto; Dru; Gru Jr.; Mel; Norbert; Donnie; Lance; Tom; John; Paul; Mike; Larry; Chris`);
+  Q('k-bluey', 'screen', 'Name a character from Bluey', `
+1: Bluey; Bingo; Bandit; Chilli
+2: Muffin; Socks; Stripe; Trixie
+3: Nana=Chris=Chris Heeler; Uncle Rad=Rad; Mackenzie; Chloe; Rusty; Indy; Judo; Coco; Snickers; Honey; Calypso
+4: Lucky; Pat; Lila; Missy; Winton; Pretzel; Jack; Frisky; Brandy; Wendy; Pom Pom; Unicorse; Mort; Bob`);
+  Q('k-strangerthings', 'screen', 'Name a character from Stranger Things', `
+1: Eleven=El; Mike; Dustin; Will; Lucas
+2: Max; Steve; Hopper; Joyce; Nancy; Jonathan; Vecna
+3: Robin; Erica; Billy; Eddie; Murray; Demogorgon; Dr. Brenner=Brenner=Papa; Barb; Mind Flayer
+4: Argyle; Bob=Bob Newby; Kali=Eight; Suzie; Karen; Ted; Holly; Chrissy; Jason; Enzo; Yuri; Owens; Mr. Clarke; Keith; Tommy`);
+  Q('k-avengers', 'screen', 'Name one of the six heroes in the first Avengers movie (2012)', `
+1: Iron Man=Tony Stark; Captain America=Steve Rogers; Thor; Hulk=Bruce Banner
+2: Black Widow=Natasha Romanoff=Natasha
+3: Hawkeye=Clint Barton
+no: Spider-Man=Black Panther=Doctor Strange=Ant-Man=Scarlet Witch=Vision=Falcon=Captain Marvel>Not in the first Avengers movie!;Loki>He's the villain in it!;Nick Fury>He brings them together, but isn't one of the six!`);
+  Q('k-guardians', 'screen', 'Name a member of the Guardians of the Galaxy (in the Marvel movies)', `
+1: Star-Lord=Peter Quill; Groot; Rocket=Rocket Raccoon; Gamora; Drax
+2: Mantis; Nebula
+3: Yondu; Kraglin
+4: Cosmo; Adam Warlock; Phyla=Phyla-Vell; Blurp`);
+  Q('k-xmen', 'screen', 'Name a member of the X-Men', `
+1: Wolverine=Logan; Professor X=Charles Xavier; Storm; Cyclops; Jean Grey=Marvel Girl=Phoenix
+2: Beast; Rogue; Mystique; Magneto; Iceman; Gambit; Nightcrawler; Deadpool
+3: Colossus; Kitty Pryde=Shadowcat; Jubilee; Angel=Archangel; Psylocke; Cable; Emma Frost; Havok
+4: Bishop; Polaris; Banshee; Forge; Dazzler; Sunfire; Thunderbird; Longshot; Armor; Pixie; Magik; Northstar; Domino; Sunspot; Cannonball; Wolfsbane`);
+  Q('k-batman-villain', 'screen', 'Name a Batman villain', `
+1: Joker; Penguin; Riddler; Catwoman; Bane
+2: Two-Face; Harley Quinn; Poison Ivy; Scarecrow; Mr. Freeze
+3: Ra's al Ghul; Killer Croc; Mad Hatter; Hush; Clayface; Black Mask; Deathstroke
+4: Hugo Strange; Victor Zsasz=Zsasz=Mr. Zsasz; Firefly; Man-Bat; Calendar Man; Ventriloquist=Scarface; Killer Moth; Talia al Ghul=Talia; Court of Owls; Professor Pyg; Solomon Grundy; Blockbuster; Anarky; Maxie Zeus; Black Spider; Copperhead; KGBeast; Lady Shiva`);
+  Q('k-spider-villain', 'screen', 'Name a Spider-Man villain', `
+1: Green Goblin; Venom; Doctor Octopus=Doc Ock
+2: Sandman; Vulture; Electro; Mysterio; Lizard; Carnage
+3: Kraven=Kraven the Hunter; Rhino; Scorpion; Hobgoblin; Kingpin; Shocker; Morbius
+4: Chameleon; Jackal; Tombstone; Hammerhead; Mister Negative; Tinkerer; Beetle; Prowler; Boomerang; Morlun; Silvermane; Hydro-Man; Spot; Puma; Swarm; Molten Man`);
+  Q('k-starwars-films', 'screen', 'Name a Star Wars movie (any title, with or without its episode number)', `
+1: A New Hope; The Empire Strikes Back=Empire Strikes Back; Return of the Jedi
+2: The Phantom Menace=Phantom Menace; Revenge of the Sith; The Force Awakens; Attack of the Clones
+3: The Last Jedi; The Rise of Skywalker; Rogue One
+4: Solo; The Clone Wars`);
+  Q('k-hp-books', 'books', 'Name a Harry Potter book (the 7 main ones)', `
+1: Philosopher's Stone=Sorcerer's Stone=Harry Potter and the Philosopher's Stone; Deathly Hallows
+2: Chamber of Secrets; Prisoner of Azkaban; Goblet of Fire
+3: Order of the Phoenix
+4: Half-Blood Prince
+no: Cursed Child>A play, not one of the 7 books!;Fantastic Beasts>That's another story!`);
+  Q('k-oz', 'books', 'Name a character from The Wizard of Oz', `
+1: Dorothy; Scarecrow; Tin Man=Tin Woodman; Cowardly Lion=Lion
+2: Toto; Wicked Witch of the West=Wicked Witch; Glinda=Good Witch
+3: The Wizard=Wizard=Wizard of Oz=Oz; Munchkins=Munchkin; Flying Monkeys=Winged Monkeys
+4: Aunt Em; Uncle Henry; Wicked Witch of the East; Miss Gulch; Professor Marvel; Winkies`);
+  Q('k-alice', 'books', 'Name a character from Alice in Wonderland', `
+1: Alice; Cheshire Cat; Mad Hatter=Hatter; White Rabbit
+2: Queen of Hearts; March Hare; Caterpillar
+3: Dormouse; Tweedledum; Tweedledee; King of Hearts; Mock Turtle; Knave of Hearts
+4: Gryphon; Duchess; Bill the Lizard; Dodo; Jabberwock; Humpty Dumpty; Mouse; Cook; White Queen; Red Queen`);
+  Q('k-peterpan', 'books', 'Name a character from Peter Pan', `
+1: Peter Pan=Peter; Tinker Bell; Captain Hook=Hook; Wendy
+2: Smee=Mr. Smee; John; Michael; Tick-Tock the Crocodile=Crocodile
+3: Tiger Lily; Lost Boys; Nana
+4: Mr. Darling; Mrs. Darling; Starkey; Tootles; Nibs; Slightly; Curly; The Twins`);
+  Q('k-musketeers', 'books', 'Name a musketeer from The Three Musketeers (or their young friend)', `
+1: D'Artagnan=Dartagnan
+2: Athos
+3: Porthos
+4: Aramis
+no: Richelieu=Cardinal Richelieu>He is their enemy!;Milady=Milady de Winter>She is their enemy!`);
+  Q('k-round-table', 'books', 'Name a knight of King Arthur\'s Round Table', `
+1: Lancelot; Galahad
+2: Gawain; Percival=Perceval=Parzival
+3: Tristan=Tristram; Mordred; Bedivere; Kay
+4: Gareth; Bors; Lamorak; Gaheris; Agravain; Lionel; Ector; Palamedes; Dagonet; Pelleas; Yvain=Ywain; Geraint; Safir; Segwarides
+no: Merlin>He is the wizard!;Arthur=King Arthur>He's the king!;Guinevere>She's the queen!`);
+  Q('k-pokemon-starter', 'games', 'Name a starter Pokémon (the first one you can pick, any generation)', `
+1: Bulbasaur; Charmander; Squirtle; Pikachu
+2: Chikorita; Cyndaquil; Totodile; Treecko; Torchic; Mudkip
+3: Turtwig; Chimchar; Piplup; Snivy; Tepig; Oshawott; Froakie; Fennekin; Chespin; Eevee
+4: Rowlet; Litten; Popplio; Grookey; Scorbunny; Sobble; Sprigatito; Fuecoco; Quaxly`);
+  Q('k-eevee', 'games', 'Name an Eeveelution (a Pokémon that evolves from Eevee)', `
+1: Vaporeon; Jolteon; Flareon
+2: Umbreon; Espeon; Sylveon
+3: Leafeon
+4: Glaceon
+no: Eevee>That's the one they evolve from!`);
+  Q('k-pokemon-type', 'games', 'Name a Pokémon type', `
+1: Fire; Water; Grass; Electric
+2: Psychic; Normal; Flying; Ice; Ghost; Dragon
+3: Poison; Ground; Rock; Bug; Fighting; Dark
+4: Steel; Fairy
+no: Light=Wind=Metal=Earth>Not a Pokémon type!`);
+  Q('k-pacman', 'games', 'Name one of the ghosts in Pac-Man', `
+1: Blinky
+2: Pinky
+3: Inky
+4: Clyde
+no: Pac-Man=Ms. Pac-Man>That's the one they chase!`);
+  Q('k-mariokart', 'games', 'Name an item you can get in Mario Kart', `
+1: Banana; Red Shell; Blue Shell=Spiny Shell; Mushroom; Green Shell
+2: Star=Super Star; Lightning=Lightning Bolt; Bullet Bill; Bob-omb=Bomb; Golden Mushroom=Gold Mushroom
+3: Blooper=Squid; Coin; Triple Mushroom; Triple Red Shells; Triple Green Shells; Triple Bananas; Fire Flower; Boo; Super Horn=Horn
+4: Fake Item Box=Fake Item; Piranha Plant; Boomerang Flower=Boomerang; Crazy Eight=Crazy 8; Feather; Mega Mushroom; Thunder Cloud; POW Block=POW; Super Leaf=Leaf; Ice Flower; Hammer; Chain Chomp`);
+  Q('k-mc-ore', 'games', 'Name an ore or ore block in Minecraft', `
+1: Diamond; Iron; Gold; Coal
+2: Emerald; Redstone; Lapis Lazuli=Lapis
+3: Copper; Netherite=Ancient Debris; Nether Quartz=Quartz
+4: Nether Gold; Deepslate Diamond; Deepslate Iron; Deepslate Gold; Deepslate Coal; Deepslate Emerald; Deepslate Redstone; Deepslate Lapis Lazuli; Deepslate Copper; Gilded Blackstone`);
+  Q('k-mc-wood', 'games', 'Name a type of wood (tree) in Minecraft', `
+1: Oak; Birch; Spruce
+2: Jungle; Acacia; Dark Oak
+3: Cherry; Mangrove; Bamboo
+4: Crimson; Warped; Pale Oak`);
+  Q('k-amongus', 'games', 'Name a crewmate colour in Among Us', `
+1: Red; Blue; Green; Yellow; Black
+2: Pink; Orange; White; Purple; Cyan
+3: Brown; Lime
+4: Maroon; Rose; Banana; Gray=Grey; Tan; Coral`);
+  Q('k-sonic', 'games', 'Name a character from the Sonic games', `
+1: Sonic; Tails; Knuckles; Dr. Eggman=Eggman=Robotnik=Dr. Robotnik
+2: Shadow; Amy=Amy Rose; Silver; Rouge
+3: Metal Sonic; Blaze; Cream; Big the Cat=Big; Chaos; Infinite
+4: Espio; Vector; Charmy; Omega=E-123 Omega; Jet; Wave; Storm; Mighty; Ray; Cheese; Chao; Marine; Sticks; Zavok; Fang; Bean; Bark; Tikal; Mephiles; Orbot; Cubot`);
+  /* Science, myths, history, everyday lists */
+  Q('k-planet', 'science', 'Name a planet in our solar system (or a dwarf planet)', `
+1: Mars; Jupiter; Saturn; Earth
+2: Venus; Mercury; Neptune; Uranus
+3: Pluto
+4: Ceres; Eris; Haumea; Makemake
+no: Sun=Moon>Not a planet!;Sedna=Quaoar=Gonggong=Orcus>Maybe a dwarf planet one day, but not an official one!`);
+  Q('k-moon', 'science', 'Name a moon of a planet in our solar system', `
+1: The Moon=Moon=Luna; Titan; Europa
+2: Io; Ganymede; Callisto; Phobos; Deimos; Enceladus; Triton
+3: Charon; Mimas; Rhea; Iapetus; Titania; Oberon; Miranda; Dione; Tethys
+4: Ariel; Umbriel; Hyperion; Phoebe; Amalthea; Proteus; Nereid; Pan; Janus; Epimetheus; Pandora; Prometheus; Atlas; Himalia; Thebe; Metis; Adrastea; Puck; Larissa; Galatea; Despina; Thalassa; Naiad; Nix; Hydra; Kerberos; Styx; Elara; Pasiphae; Sinope; Carme; Ananke; Leda; Cordelia; Ophelia; Bianca; Cressida; Desdemona; Juliet; Portia; Rosalind; Belinda; Sycorax; Caliban
+no: Pluto>A dwarf planet, not a moon!`);
+  Q('k-noble', 'science', 'Name a noble gas', `
+1: Helium; Neon
+2: Argon
+3: Krypton; Xenon
+4: Radon; Oganesson
+no: Oxygen=Hydrogen=Nitrogen=Chlorine=Fluorine>A gas, but not a noble one!`);
+  Q('k-element1', 'science', 'Name a chemical element whose symbol is ONE letter (like O for oxygen)', `
+1: Oxygen=O; Hydrogen=H; Carbon=C; Nitrogen=N
+2: Sulfur=Sulphur=S; Potassium=K; Uranium=U; Iodine=I; Fluorine=F
+3: Phosphorus=P; Boron=B; Vanadium=V
+4: Tungsten=W; Yttrium=Y
+no: Iron=Fe=Gold=Au=Silver=Ag=Copper=Cu=Lead=Pb=Sodium=Na=Calcium=Ca=Helium=He=Neon=Ne>Its symbol has two letters!`);
+  Q('k-element-name', 'science', 'Name a chemical element named after a place or a person', `
+1: Americium; Einsteinium; Polonium; Francium
+2: Germanium; Curium; Californium; Nobelium; Mendelevium; Europium; Gallium
+3: Berkelium; Fermium; Copernicium; Darmstadtium; Hassium; Rutherfordium; Bohrium; Meitnerium; Roentgenium; Scandium; Ruthenium; Lutetium; Hafnium; Magnesium; Manganese; Copper; Strontium; Ytterbium; Yttrium; Erbium; Terbium; Holmium; Thulium
+4: Lawrencium; Seaborgium; Dubnium; Nihonium; Moscovium; Tennessine; Livermorium; Flerovium; Oganesson; Samarium; Gadolinium; Rhenium
+no: Mercury=Uranium=Neptunium=Plutonium=Cerium=Palladium=Titanium=Helium=Selenium=Tellurium>Named after a planet, god or the sky, not a place or a person!`);
+  Q('k-bones', 'science', 'Name a bone in the human body (its real name)', `
+1: Skull; Femur; Rib=Ribs; Spine=Backbone; Jaw=Jawbone
+2: Tibia; Fibula; Humerus; Radius; Ulna; Pelvis=Hip bone; Kneecap=Patella; Collarbone=Clavicle; Shoulder blade=Scapula; Sternum=Breastbone; Vertebra=Vertebrae; Mandible; Cranium
+3: Coccyx=Tailbone; Sacrum; Phalanges=Phalanx; Metacarpals=Metacarpal; Metatarsals=Metatarsal; Carpals; Tarsals; Hyoid; Maxilla; Stapes=Stirrup; Ilium; Ischium; Pubis; Calcaneus=Heel bone; Talus=Ankle bone; Atlas; Axis
+4: Incus=Anvil; Malleus=Hammer; Scaphoid; Lunate; Triquetrum; Pisiform; Trapezium; Trapezoid; Capitate; Hamate; Cuboid; Navicular; Cuneiform; Zygomatic=Cheekbone; Sphenoid; Ethmoid; Vomer; Lacrimal; Nasal; Palatine; Occipital; Parietal; Temporal; Frontal; Sesamoid`);
+  Q('k-organ', 'science', 'Name an organ in the human body', `
+1: Heart; Brain; Lungs=Lung; Liver; Stomach; Skin
+2: Kidney=Kidneys; Intestine=Intestines=Gut=Small intestine=Large intestine=Colon; Pancreas; Bladder; Spleen; Eyes=Eye
+3: Gallbladder; Appendix; Thyroid; Oesophagus=Esophagus; Tongue; Uterus=Womb; Ovary=Ovaries; Prostate; Larynx; Pharynx; Rectum; Diaphragm
+4: Adrenal gland=Adrenal glands; Thymus; Pituitary gland=Pituitary; Pineal gland=Pineal; Hypothalamus; Duodenum; Trachea=Windpipe; Parathyroid; Lymph node=Lymph nodes; Mesentery; Bone marrow; Tonsils=Tonsil`);
+  Q('k-greek-letter', 'science', 'Name a letter of the Greek alphabet', `
+1: Alpha; Beta; Pi; Omega; Delta
+2: Gamma; Sigma; Theta; Lambda; Omicron; Epsilon
+3: Zeta; Eta; Kappa; Mu; Phi; Psi; Rho; Tau; Chi
+4: Iota; Nu; Xi; Upsilon`);
+  Q('k-zodiac', 'mix', 'Name a sign of the zodiac (Western star signs)', `
+1: Leo; Scorpio; Aries; Gemini
+2: Virgo; Libra; Taurus; Cancer; Pisces; Aquarius
+3: Sagittarius; Capricorn
+no: Ophiuchus>Some say it should be the 13th, but it's not one of the 12!;Dragon=Tiger=Rat=Dog=Horse=Monkey>That is a Chinese zodiac animal!`);
+  Q('k-chinese-zodiac', 'mix', 'Name an animal of the Chinese zodiac', `
+1: Dragon; Tiger; Rat; Snake
+2: Monkey; Horse; Dog; Rabbit=Hare; Pig=Boar
+3: Ox=Cow=Buffalo; Rooster=Chicken; Goat=Sheep=Ram
+no: Cat>Only in the Vietnamese zodiac!;Leo=Aries=Scorpio=Lion>That is a Western star sign!`);
+  Q('k-rainbow', 'mix', 'Name a colour of the rainbow (the classic seven)', `
+1: Red; Blue; Green
+2: Yellow; Orange
+3: Violet=Purple
+4: Indigo
+no: Pink=Brown=Black=White=Gold=Cyan=Turquoise>Not one of the seven rainbow colours!`);
+  Q('k-chess', 'mix', 'Name a chess piece, or a word from chess (like castling)', `
+1: King; Queen; Pawn; Knight=Horse
+2: Rook=Castle=Tower; Bishop
+3: Castling; Checkmate
+4: En passant; Promotion; Fianchetto; Stalemate; Check
+no: Jack=Ace=Joker>That is a playing card!`);
+  Q('k-poker', 'mix', 'Name a poker hand', `
+1: Royal flush; Full house; Pair=One pair; Flush; Straight
+2: Two pair=Two pairs; Three of a kind=Trips=Set; Four of a kind=Quads; Straight flush
+3: High card
+4: Five of a kind
+no: Blackjack>That's another card game!`);
+  Q('k-cluedo', 'mix', 'Name a suspect or a weapon in Cluedo (Clue)', `
+1: Colonel Mustard=Mustard; Miss Scarlett=Scarlett=Miss Scarlet; Professor Plum=Plum; Candlestick; Rope; Knife=Dagger
+2: Mrs. Peacock=Peacock; Reverend Green=Mr. Green=Green; Mrs. White=White; Revolver=Gun=Pistol; Lead pipe=Lead piping; Spanner=Wrench
+3: Dr. Black=Mr. Boddy=Boddy; Dr. Orchid=Orchid
+4: Poison; Horseshoe; Axe; Dumbbell; Trophy; Bat`);
+  Q('k-monopoly', 'mix', 'Name a Monopoly token (the playing piece)', `
+1: Top hat=Hat; Car=Racing car; Dog=Scottie dog=Scottie; Boat=Battleship=Ship
+2: Iron; Boot=Shoe; Thimble; Cat; Wheelbarrow
+3: Penguin; Rubber duck=Duck; T-rex=Dinosaur=Tyrannosaurus
+4: Horse and rider=Horse; Cannon; Money bag=Sack of money; Howitzer; Purse; Lantern; Rocking horse
+no: Dice=Hotel=House>Not a token you move!`);
+  Q('k-months31', 'mix', 'Name a month with 31 days', `
+1: January; December; July
+2: March; May; August
+3: October
+no: February=April=June=September=November>That month has fewer than 31 days!`);
+  Q('k-solfege', 'music', 'Name a note of the "do re mi" scale (solfège)', `
+1: Do=Doh; Re=Ray; Mi=Me
+2: Fa=Far; So=Sol=Soh
+3: La=Lah
+4: Ti=Si=Te`);
+  Q('k-wonders', 'history', 'Name one of the Seven Wonders of the Ancient World', `
+1: Great Pyramid of Giza=Pyramids=Pyramid of Giza=Great Pyramid
+2: Hanging Gardens of Babylon=Hanging Gardens; Colossus of Rhodes=Colossus
+3: Lighthouse of Alexandria=Pharos; Statue of Zeus=Statue of Zeus at Olympia
+4: Temple of Artemis=Temple of Artemis at Ephesus; Mausoleum at Halicarnassus=Mausoleum
+no: Great Wall=Great Wall of China=Colosseum=Taj Mahal=Machu Picchu=Petra=Christ the Redeemer=Chichen Itza>That's one of the NEW seven wonders!;Stonehenge=Sphinx=Parthenon=Eiffel Tower>Not one of the seven!`);
+  Q('k-new-wonders', 'history', 'Name one of the New Seven Wonders of the World (chosen in 2007)', `
+1: Great Wall of China=Great Wall; Taj Mahal; Colosseum
+2: Machu Picchu; Christ the Redeemer=Cristo Redentor; Petra
+3: Chichen Itza=Chichén Itzá
+no: Pyramids=Great Pyramid=Pyramids of Giza>It got a special place as the only ancient wonder left, but it's not one of the seven!;Eiffel Tower=Statue of Liberty=Stonehenge=Sydney Opera House=Angkor Wat=Acropolis=Alhambra>It was a finalist, but didn't win!`);
+  Q('k-henry8', 'history', 'Name one of the six wives of King Henry VIII', `
+1: Anne Boleyn
+2: Catherine of Aragon; Jane Seymour
+3: Anne of Cleves; Catherine Parr
+4: Catherine Howard
+no: Elizabeth=Mary=Elizabeth I=Mary I>That was his daughter!`);
+  Q('k-us-presidents-face', 'history', 'Name a president carved on Mount Rushmore', `
+1: George Washington=Washington; Abraham Lincoln=Lincoln
+2: Thomas Jefferson=Jefferson
+3: Theodore Roosevelt=Teddy Roosevelt=Roosevelt
+no: Franklin Roosevelt=FDR=Franklin D. Roosevelt>The other Roosevelt, Theodore, is on it!;Kennedy=JFK=Obama=Trump>Not on Mount Rushmore!`);
+  Q('k-spicegirls', 'music', 'Name a Spice Girl (nickname or real name)', `
+1: Posh Spice=Posh=Victoria Beckham=Victoria; Scary Spice=Scary=Mel B=Melanie Brown
+2: Baby Spice=Baby=Emma Bunton=Emma; Ginger Spice=Ginger=Geri Halliwell=Geri
+3: Sporty Spice=Sporty=Mel C=Melanie Chisholm`);
+  Q('k-1d', 'music', 'Name a member of One Direction', `
+1: Harry Styles=Harry; Louis Tomlinson=Louis
+2: Niall Horan=Niall; Zayn Malik=Zayn
+3: Liam Payne=Liam`);
+  Q('k-abba', 'music', 'Name a member of ABBA', `
+1: Agnetha=Agnetha Fältskog
+2: Björn=Björn Ulvaeus; Benny=Benny Andersson
+3: Anni-Frid=Frida=Anni-Frid Lyngstad
+no: Waterloo=Mamma Mia=Dancing Queen>That's a song!`);
+  Q('k-queen', 'music', 'Name a member of the band Queen', `
+1: Freddie Mercury=Freddie
+2: Brian May
+3: Roger Taylor
+4: John Deacon
+no: Adam Lambert>He sings with them now, but isn't one of the four!`);
+  Q('k-reindeer', 'mix', 'Name one of Santa\'s reindeer', `
+1: Rudolph; Dasher; Comet
+2: Dancer; Prancer; Blitzen; Cupid
+3: Vixen; Donner=Donder
+no: Olive>That's a joke from the song!;Sven>That's the reindeer in Frozen!`);
+  /* Geography with short lists */
+  Q('k-continent', 'geo', 'Name a continent or an ocean', `
+1: Africa; Europe; Asia; Atlantic=Atlantic Ocean; Pacific=Pacific Ocean
+2: North America; South America; Australia=Oceania; Antarctica; Indian Ocean=Indian
+3: Arctic Ocean=Arctic; Southern Ocean=Antarctic Ocean
+4: Zealandia; Eurasia; Afro-Eurasia; Americas
+strip: ocean
+no: Mediterranean=Baltic=Caribbean=North Sea=Red Sea>That's a sea, not an ocean!`);
+  Q('k-nordic', 'geo', 'Name a Nordic country, or an island land that belongs to one', `
+1: Iceland; Norway; Sweden; Denmark
+2: Finland
+3: Greenland; Faroe Islands=Faroes=Færeyjar
+4: Åland=Aland=Åland Islands; Svalbard; Jan Mayen
+no: Estonia=Netherlands=Scotland=Germany>Not a Nordic land!`);
+  Q('k-uk', 'geo', 'Name a part of the United Kingdom, or one of its island lands nearby', `
+1: England; Scotland; Wales
+2: Northern Ireland
+3: Isle of Man; Jersey; Guernsey
+4: Shetland; Orkney; Isle of Wight; Anglesey; Hebrides; Scilly=Isles of Scilly; Sark; Alderney
+no: Ireland=Republic of Ireland>That's its own country now!`);
+  Q('k-stan', 'geo', 'Name a country that ends in -STAN', `
+1: Pakistan; Afghanistan; Kazakhstan
+2: Uzbekistan; Kyrgyzstan
+3: Tajikistan; Turkmenistan
+no: Kurdistan=Dagestan=Tatarstan=Baltistan=Balochistan=Chechnya>That's a region, not a country!`);
+  Q('k-guinea', 'geo', 'Name a country with Guinea or Sudan in its name', `
+1: Guinea; Sudan
+2: Papua New Guinea; South Sudan
+3: Equatorial Guinea; Guinea-Bissau
+no: Guyana=Ghana>Close, but no!`);
+  Q('k-equator', 'geo', 'Name a country the equator goes through', `
+1: Brazil; Ecuador; Kenya; Indonesia
+2: Colombia; Uganda; Gabon; Somalia
+3: DR Congo=Congo DR=Democratic Republic of the Congo=Zaire; Republic of the Congo=Congo; São Tomé and Príncipe=Sao Tome=São Tomé
+4: Kiribati; Maldives
+no: Peru=Venezuela=Tanzania=Ethiopia=Nigeria=Malaysia=Singapore>Close, but the equator misses it!`);
+  Q('k-danube', 'geo', 'Name a country the Danube river flows through', `
+1: Germany; Austria; Hungary
+2: Slovakia; Serbia; Romania
+3: Bulgaria; Croatia
+4: Moldova; Ukraine
+no: Czechia=Czech Republic=Switzerland=Poland=Italy=Bosnia>Not on the Danube!`);
+  Q('k-nile', 'geo', 'Name a country the Nile river (or its branches) flows through', `
+1: Egypt; Sudan
+2: Uganda; Ethiopia; South Sudan
+3: Kenya; Tanzania; Rwanda; Burundi
+4: DR Congo=Democratic Republic of the Congo=Congo; Eritrea
+no: Libya=Chad=Somalia>Not on the Nile!`);
+  Q('k-alps', 'geo', 'Name a country that has part of the Alps', `
+1: Switzerland; Austria; France; Italy
+2: Germany; Slovenia
+3: Liechtenstein
+4: Monaco
+no: Spain=Norway=Andorra=Czechia>Mountains, but not the Alps!`);
+  Q('k-andes', 'geo', 'Name a country the Andes mountains run through', `
+1: Peru; Chile; Argentina
+2: Bolivia; Colombia; Ecuador
+3: Venezuela
+no: Brazil=Uruguay=Paraguay=Mexico>No Andes there!`);
+  Q('k-yugo', 'geo', 'Name a country that was part of Yugoslavia', `
+1: Serbia; Croatia
+2: Slovenia; Bosnia and Herzegovina=Bosnia; Montenegro
+3: North Macedonia=Macedonia
+4: Kosovo
+no: Albania=Bulgaria=Romania=Greece=Hungary>A neighbour, but never in Yugoslavia!`);
+  Q('k-ussr', 'geo', 'Name a country that was part of the Soviet Union', `
+1: Russia; Ukraine
+2: Belarus; Kazakhstan; Georgia; Lithuania; Latvia; Estonia
+3: Armenia; Azerbaijan; Uzbekistan; Moldova
+4: Kyrgyzstan; Tajikistan; Turkmenistan
+no: Poland=Czechia=Hungary=East Germany=Bulgaria=Romania=Mongolia=Finland=Afghanistan>Close to the USSR, but never in it!`);
+  Q('k-russia-border', 'geo', 'Name a country that borders Russia', `
+1: China; Ukraine; Finland; Norway
+2: Kazakhstan; Mongolia; Belarus; Estonia; Latvia; Georgia
+3: Poland; Lithuania; Azerbaijan; North Korea
+no: Japan=United States=USA>Very close across the sea, but no land border!`);
+  Q('k-china-border', 'geo', 'Name a country that borders China', `
+1: India; Russia; Mongolia; North Korea
+2: Pakistan; Nepal; Vietnam; Kazakhstan; Afghanistan
+3: Bhutan; Myanmar=Burma; Laos; Kyrgyzstan; Tajikistan
+no: Japan=South Korea=Thailand=Taiwan=Bangladesh>Close, but no land border with China!`);
+  Q('k-seven-summits', 'geo', 'Name the highest mountain of any continent', `
+1: Mount Everest=Everest; Kilimanjaro
+2: Aconcagua; Denali=Mount McKinley=McKinley; Elbrus=Mount Elbrus
+3: Vinson=Mount Vinson=Vinson Massif; Kosciuszko=Mount Kosciuszko; Puncak Jaya=Carstensz Pyramid
+no: Mont Blanc>Highest in the Alps, but Elbrus is higher!;K2>Second highest in the world!;Matterhorn=Fuji=Mount Fuji>Not the highest on its continent!`);
+  Q('k-great-lakes', 'geo', 'Name one of the Great Lakes of North America', `
+1: Lake Superior=Superior; Lake Michigan=Michigan
+2: Lake Erie=Erie; Lake Ontario=Ontario
+3: Lake Huron=Huron
+strip: lake
+no: Great Salt Lake=Lake Tahoe=Lake Winnipeg>Not one of the five!`);
+  Q('k-nyc', 'geo', 'Name a borough of New York City (or a famous area in it)', `
+1: Manhattan; Brooklyn
+2: Queens; The Bronx=Bronx; Harlem
+3: Staten Island; Times Square; Wall Street; Central Park; SoHo; Chinatown
+4: Greenwich Village; Tribeca; Chelsea; Williamsburg; Upper East Side; Upper West Side; Hell's Kitchen; Dumbo; Flushing; Astoria; Coney Island; Midtown; Lower East Side; East Village; Bushwick; Long Island City; Washington Heights; Battery Park; Little Italy; Murray Hill; Gramercy`);
+  Q('k-tube', 'geo', 'Name a London Underground (tube) line', `
+1: Central; Victoria; Jubilee; Northern
+2: Piccadilly; District; Circle; Bakerloo
+3: Metropolitan; Elizabeth
+4: Hammersmith & City=Hammersmith and City; Waterloo & City=Waterloo and City
+strip: line
+no: Overground=DLR>That's not a tube line!`);
+  Q('k-canada', 'geo', 'Name a Canadian province or territory', `
+1: Quebec=Québec; Ontario; British Columbia
+2: Alberta; Nova Scotia; Manitoba; Saskatchewan
+3: Newfoundland and Labrador=Newfoundland; New Brunswick; Yukon
+4: Prince Edward Island=PEI; Nunavut; Northwest Territories
+no: Alaska>That's a US state!;Toronto=Vancouver=Montreal=Ottawa>That's a city!`);
+  Q('k-australia', 'geo', 'Name an Australian state or territory', `
+1: New South Wales; Queensland; Victoria
+2: Western Australia; South Australia; Tasmania
+3: Northern Territory
+4: Australian Capital Territory=ACT; Jervis Bay Territory=Jervis Bay; Norfolk Island; Christmas Island
+no: Sydney=Melbourne=Perth=Brisbane=Canberra>That's a city!`);
+  Q('k-us-new', 'geo', 'Name a US state that starts with N, M or W', `
+1: New York; Michigan; Washington; Nevada
+2: New Jersey; Montana; Massachusetts; Minnesota; New Mexico; Missouri; Mississippi; Maine; Wisconsin
+3: North Carolina; North Dakota; Nebraska; New Hampshire; Maryland; West Virginia; Wyoming
+no: Washington DC=New Orleans=Miami=Milwaukee>That's a city!`);
+  Q('k-flag-cross', 'geo', 'Name a country with a cross on its flag', `
+1: Switzerland; Denmark; Norway; Sweden; Iceland; Finland; England
+2: United Kingdom=UK=Britain; Greece; Georgia; Australia; New Zealand
+3: Scotland; Tonga; Dominican Republic; Malta; Jamaica; Burundi; Faroe Islands
+4: Fiji; Tuvalu; Dominica
+no: Japan=Turkey=China=Canada>No cross on that flag!`);
+  /* Iceland */
+  Q('k-is-euro16', 'iceland', 'Name a player in Iceland\'s squad at Euro 2016', `
+1: Gylfi Þór Sigurðsson=Gylfi=Gylfi Sigurðsson; Aron Einar Gunnarsson=Aron Einar=Aron Gunnarsson; Hannes Þór Halldórsson=Hannes=Hannes Halldórsson
+2: Kolbeinn Sigþórsson=Kolbeinn; Ragnar Sigurðsson=Raggi Sig; Kári Árnason=Kári; Birkir Bjarnason=Birkir; Jóhann Berg Guðmundsson=Jóhann Berg; Eiður Smári Guðjohnsen=Eiður Smári=Eiður; Jón Daði Böðvarsson=Jón Daði; Alfreð Finnbogason=Alfreð
+3: Birkir Már Sævarsson=Birkir Már; Ari Freyr Skúlason=Ari Freyr; Arnór Ingvi Traustason=Arnór Ingvi; Theódór Elmar Bjarnason=Theódór Elmar=Elmar; Emil Hallfreðsson=Emil; Hörður Björgvin Magnússon=Hörður Björgvin
+4: Ögmundur Kristinsson=Ögmundur; Ingvar Jónsson=Ingvar; Hjörtur Hermannsson=Hjörtur; Haukur Heiðar Hauksson=Haukur Heiðar; Sverrir Ingi Ingason=Sverrir Ingi; Rúnar Már Sigurjónsson=Rúnar Már
+no: Lars Lagerbäck=Lars=Heimir Hallgrímsson=Heimir>He was a coach, not a player!;Albert Guðmundsson=Albert>He came later!`);
+  Q('k-is-opp', 'iceland', 'Name a team Iceland\'s men played at Euro 2016 or the 2018 World Cup', `
+1: England; France; Argentina; Portugal
+2: Croatia; Nigeria; Austria; Hungary
+no: Wales=Belgium=Germany=Spain=Netherlands>Iceland didn't play them there!`);
+  Q('k-is-hverfi', 'iceland', 'Name a neighbourhood (hverfi) in Reykjavík', `
+1: Vesturbær; Breiðholt; Grafarvogur; Miðbær=Miðborg=Downtown
+2: Hlíðar; Laugardalur; Árbær; Grafarholt; Fossvogur; Háaleiti; Kjalarnes; Úlfarsárdalur; Norðlingaholt; Bústaðahverfi; Skerjafjörður
+3: Vatnsmýri; Seljahverfi; Hagar; Melar; Þingholt; Skuggahverfi; Norðurmýri; Teigar; Vogar; Heimar; Smáíbúðahverfi; Fell; Bakkar; Hólar; Selás; Ártúnsholt; Bryggjuhverfi; Grandi; Laugarnes; Ártúnshöfði
+4: Skjól; Örfirisey; Foldir; Rimar; Borgir; Víkur; Staðir; Engi; Húsahverfi; Hamrahverfi; Höfðar; Gerði; Blesugróf; Kleppur; Hvassaleiti; Múlar; Stekkir
+no: Kópavogur=Hafnarfjörður=Garðabær=Seltjarnarnes=Mosfellsbær>That's its own town, not part of Reykjavík!`);
+  Q('k-is-capital', 'iceland', 'Name a municipality in Iceland\'s capital area (höfuðborgarsvæðið)', `
+1: Reykjavík; Kópavogur; Hafnarfjörður
+2: Garðabær; Mosfellsbær
+3: Seltjarnarnes
+4: Kjósarhreppur=Kjós
+no: Álftanes>Part of Garðabær since 2013!;Reykjanesbær=Keflavík=Akranes=Selfoss>Not in the capital area!`);
+  Q('k-is-shop', 'iceland', 'Name a supermarket or food shop chain in Iceland', `
+1: Bónus; Krónan; Hagkaup
+2: Nettó; 10-11=Tíu ellefu; Costco; Kjörbúðin; Iceland
+3: Krambúðin; Fjarðarkaup; Extra; Melabúðin; Prís; Heimkaup; Samkaup
+4: Nóatún; Kostur; Super 1; Einarsbúð; Víðir; Strax; Úrval; Kaskó
+no: IKEA=Elko=Rúmfatalagerinn=Byko=Húsasmiðjan>A shop, but not for food!`);
+  Q('k-is-xmas', 'iceland', 'Name something people in Iceland eat or drink at Christmas (jól)', `
+1: Hangikjöt; Laufabrauð; Hamborgarhryggur; Malt og appelsín=Jólaöl
+2: Rjúpa=Ptarmigan; Möndlugrautur=Ris a la mande=Rice pudding; Piparkökur=Gingerbread; Smákökur=Cookies; Skata; Kalkúnn=Turkey; Konfekt=Mackintosh=Quality Street; Rauðkál=Red cabbage; Grænar baunir=Ora baunir=Green peas
+3: Sörur; Uppstúfur=Jafningur=White sauce; Waldorfsalat=Waldorf salad; Purusteik=Pork roast; Lakkrístoppar; Vanilluhringir; Mömmukökur; Brúnaðar kartöflur=Caramel potatoes; Heitt súkkulaði=Hot chocolate; Hnetusteik=Nut roast; Wellington; Hreindýr=Reindeer
+4: Gæs=Goose; Önd=Duck; Lambahryggur=Lamb; Rúgbrauð; Spesíur; Hálfmánar; Gyðingakökur; Loftkökur; Kókostoppar; Hafrakökur; Jólagrautur; Kakósúpa
+no: Þorramatur=Hákarl=Svið>That's for Þorrablót, not Christmas!`);
+  Q('k-is-saga', 'iceland', 'Name an Icelandic saga (Íslendingasaga)', `
+1: Njáls saga=Njála; Egils saga=Egla; Laxdæla saga=Laxdæla; Grettis saga=Grettla
+2: Gísla saga=Gísla saga Súrssonar; Eiríks saga rauða=Saga of Erik the Red; Grænlendinga saga; Hrafnkels saga=Hrafnkatla; Eyrbyggja saga=Eyrbyggja
+3: Gunnlaugs saga ormstungu=Gunnlaugs saga; Fóstbræðra saga; Vatnsdæla saga; Bandamanna saga; Kormáks saga; Hænsa-Þóris saga; Víga-Glúms saga; Bárðar saga Snæfellsáss=Bárðar saga
+4: Bjarnar saga Hítdælakappa; Harðar saga; Reykdæla saga; Ljósvetninga saga; Vopnfirðinga saga; Droplaugarsona saga; Fljótsdæla saga; Finnboga saga; Kjalnesinga saga; Svarfdæla saga; Valla-Ljóts saga; Flóamanna saga; Heiðarvíga saga; Hallfreðar saga; Þórðar saga hreðu; Gull-Þóris saga; Króka-Refs saga; Grænlendinga þáttur
+strip: saga
+no: Heimskringla=Snorra Edda=Edda=Sturlunga saga>Old Icelandic writing, but not one of the sagas of Icelanders!`);
+  Q('k-is-island', 'iceland', 'Name an island off Iceland', `
+1: Vestmannaeyjar=Westman Islands=Heimaey; Grímsey; Surtsey; Viðey
+2: Hrísey; Flatey; Drangey; Engey; Akurey; Papey
+3: Elliðaey; Kolbeinsey; Vigur; Málmey; Æðey; Lundey; Bjarnarey; Hellisey; Þerney
+4: Brandur; Álsey; Suðurey; Hvalbakur; Hrollaugseyjar; Mánáreyjar; Skrúður; Svefneyjar; Hergilsey; Breiðafjarðareyjar=Islands of Breiðafjörður
+no: Greenland=Faroe Islands=Færeyjar>Not part of Iceland!`);
+  Q('k-is-pool', 'iceland', 'Name a swimming pool (sundlaug) in Iceland\'s capital area', `
+1: Laugardalslaug; Vesturbæjarlaug; Sundhöllin=Sundhöll Reykjavíkur
+2: Árbæjarlaug; Breiðholtslaug; Grafarvogslaug; Kópavogslaug; Salalaug; Álftaneslaug; Ásvallalaug; Lágafellslaug
+3: Dalslaug; Suðurbæjarlaug; Sundhöll Hafnarfjarðar; Ásgarðslaug; Varmárlaug; Sundlaug Seltjarnarness=Seltjarnarneslaug; Klébergslaug
+4: Nauthólsvík
+no: Bláa lónið=Blue Lagoon=Sky Lagoon>That's a lagoon, not a pool in town!`);
+  Q('k-is-airline', 'iceland', 'Name an Icelandic airline (now or in the past)', `
+1: Icelandair; Play=Fly Play; WOW air=WOW
+2: Flugfélag Íslands=Air Iceland Connect=Air Iceland; Ernir=Flugfélagið Ernir; Norlandair
+3: Loftleiðir; Atlanta=Air Atlanta Icelandic; Iceland Express; Bláfugl=Bluebird Cargo
+4: Mýflug; Flugfélag Akureyrar; Arnarflug; Íslandsflug; Landsflug
+no: SAS=Norwegian=easyJet=Wizz Air=Atlantic Airways>It flies to Iceland, but it's not Icelandic!`);
+  Q('k-is-days', 'iceland', 'Name a day of the week in Icelandic', `
+1: Mánudagur; Föstudagur; Laugardagur
+2: Sunnudagur; Þriðjudagur; Miðvikudagur
+3: Fimmtudagur
+no: Monday=Tuesday=Wednesday=Thursday=Friday=Saturday=Sunday>In Icelandic, please!`);
+  Q('k-is-pm', 'iceland', 'Name a Prime Minister of Iceland since 1990', `
+1: Davíð Oddsson=Davíð; Katrín Jakobsdóttir=Katrín; Bjarni Benediktsson=Bjarni; Kristrún Frostadóttir=Kristrún
+2: Sigmundur Davíð Gunnlaugsson=Sigmundur Davíð=Simmi; Jóhanna Sigurðardóttir=Jóhanna; Geir Haarde=Geir H. Haarde=Geir
+3: Halldór Ásgrímsson=Halldór; Sigurður Ingi Jóhannsson=Sigurður Ingi
+4: Steingrímur Hermannsson=Steingrímur
+no: Guðni Th. Jóhannesson=Guðni=Halla Tómasdóttir=Halla=Ólafur Ragnar Grímsson=Vigdís Finnbogadóttir=Vigdís>That's a President, not a Prime Minister!`);
+  Q('k-is-film', 'iceland', 'Name an Icelandic film or TV show', `
+1: Latibær=LazyTown; Ófærð=Trapped; Næturvaktin; Áramótaskaupið=Skaupið
+2: Stella í orlofi; Englar alheimsins=Angels of the Universe; Hrútar=Rams; Dýrið=Lamb; Katla; Verbúðin=Blackport; Fangavaktin; Dagvaktin; Mýrin=Jar City; 101 Reykjavík; Með allt á hreinu
+3: Djúpið=The Deep; Börn náttúrunnar=Children of Nature; Kona fer í stríð=Woman at War; Hross í oss=Of Horses and Men; Brot=The Valhalla Murders; Ráðherrann=The Minister; Svanurinn=The Swan; Hamarinn; Pressa; Sódóma Reykjavík; Nýtt líf; Bjarnfreðarson; Heartstone=Hjartasteinn
+4: Vonarstræti=Life in a Fishbowl; Volaða land=Godland; Á ferð með mömmu=Driving Mum; Snerting=Touch; Eldfjall=Volcano; Málmhaus=Metalhead; Hvítur hvítur dagur=A White White Day; Undir trénu=Under the Tree; Sumarlandið; Hrafninn flýgur=When the Raven Flies; Útlaginn; Okkar eigin Osló; Stuttur Frakki; Djöflaeyjan=Devil's Island; Foxtrot; Hafið=The Sea; Afinn; Benjamín dúfa`);
+  Q('k-is-candy', 'iceland', 'Name an Icelandic sweet or chocolate', `
+1: Draumur; Hraun; Þristur; Tópas; Ópal; Prins Póló=Prince Polo
+2: Freyju Rís=Rís; Nóa Kropp=Kropp; Djúpur; Sambó; Appolo; Bingókúlur; Pipp; Æðibitar; Síríus=Síríus súkkulaði; Lakkrísreimar
+3: Lindubuff=Lindu buff; Tromp; Kúlusúkk; Conga; Nizza; Hraunbitar; Rískubbar; Lakkrísdraumur; Nóa konfekt=Konfekt
+no: Mars=Snickers=Twix=KitKat=Kit Kat>Yummy, but not Icelandic!`);
+  /* Food */
+  Q('k-bigmac', 'food', 'Name something that is in a Big Mac', `
+1: Beef=Patty=Patties=Burger; Cheese; Lettuce=Salad; Bun=Bread
+2: Big Mac sauce=Special sauce=Sauce=Mac sauce; Pickles=Pickle=Gherkin=Gherkins; Onion=Onions
+3: Sesame seeds=Sesame=Sesame seed bun
+4: Middle bun=Club layer=Third bun; Salt; Pepper
+no: Tomato=Bacon=Ketchup=Egg>Not in a Big Mac!`);
+  Q('k-taste', 'food', 'Name one of the five basic tastes', `
+1: Sweet; Salty; Sour
+2: Bitter
+3: Umami=Savoury=Savory
+no: Spicy=Hot>Spicy is pain, not a taste!;Fatty=Kokumi>Some scientists say so, but it isn't one of the five!`);
+  Q('k-starbucks', 'food', 'Name a Starbucks cup size', `
+1: Tall; Grande
+2: Venti
+3: Short
+4: Trenta; Demi
+no: Small=Medium=Large=Big>At Starbucks it has a fancier name!`);
+  Q('k-mm', 'food', 'Name a colour of M&M\'s', `
+1: Red; Blue; Yellow; Green
+2: Brown; Orange
+3: Purple
+4: Tan; Pink; White
+no: Black=Grey=Gray>No M&M's that colour in the bag!`);
+  Q('k-english-bfast', 'food', 'Name something on a full English breakfast plate', `
+1: Bacon; Eggs=Egg=Fried egg; Sausage=Sausages; Baked beans=Beans
+2: Toast; Mushrooms=Mushroom; Tomato=Tomatoes=Grilled tomato; Black pudding; Hash browns=Hash brown
+3: Fried bread; White pudding; Potato cakes; Bubble and squeak
+4: Scrambled eggs; Poached egg; Kidneys; Liver; Kippers; Haggis; Soda bread; Oatcake=Oatcakes; Laverbread; Brown sauce=HP sauce; Ketchup; Tea
+no: Pancakes=Waffles=Syrup=Croissant>That's not English breakfast!`);
+  Q('k-sushi', 'food', 'Name a kind of sushi (or something served with it)', `
+1: Maki; Nigiri; Sashimi; California roll; Wasabi; Soy sauce
+2: Temaki=Hand roll; Uramaki=Inside-out roll; Salmon=Sake; Tuna=Maguro; Ginger=Gari=Pickled ginger; Nori=Seaweed; Avocado
+3: Chirashi; Gunkan=Gunkanmaki; Inari; Futomaki; Hosomaki; Ebi=Shrimp=Prawn; Unagi=Eel; Tamago=Tamagoyaki=Egg; Ikura=Salmon roe; Tobiko; Edamame; Miso soup; Dragon roll; Rainbow roll; Philadelphia roll
+4: Oshizushi=Oshi sushi; Temari; Hamachi=Yellowtail; Uni=Sea urchin; Toro; Saba=Mackerel; Tako=Octopus; Ika=Squid; Hotate=Scallop; Kappa maki=Kappamaki; Tekkamaki; Spicy tuna roll; Masago; Narezushi; Kanpyo; Shiso
+no: Ramen=Udon=Tempura=Gyoza>Japanese, but not sushi!`);
+  Q('k-steak', 'food', 'Name a cut of steak', `
+1: Ribeye=Rib eye; Sirloin; T-bone; Fillet=Filet=Tenderloin=Filet mignon
+2: Rump; Porterhouse; Flank; Skirt; Tomahawk; New York strip=Strip=Striploin; Brisket
+3: Flat iron; Hanger=Hanger steak; Picanha; Tri-tip; Chuck; Entrecôte=Entrecote; Châteaubriand=Chateaubriand; Denver; Bavette
+4: Onglet; Rib cap=Spinalis; Oyster blade; Cowboy steak; Delmonico; Culotte; Teres major; Bistecca alla fiorentina=Fiorentina; Sirloin cap; Point steak
+no: Wagyu=Angus=Kobe>That's a kind of cattle, not a cut!`);
+  Q('k-coffee', 'food', 'Name a coffee drink you can order in a café', `
+1: Latte; Cappuccino; Espresso; Americano
+2: Mocha=Caffè mocha; Macchiato; Flat white; Iced coffee; Frappuccino=Frappé
+3: Cortado; Ristretto; Lungo; Doppio; Affogato; Irish coffee; Cold brew; Café au lait; Filter coffee
+4: Piccolo; Red eye; Galão; Café bombón; Vienna coffee=Einspänner; Corretto; Breve; Romano; Marocchino; Café de olla; Turkish coffee; Greek frappé; Dalgona; Long black; Cafe Cubano=Cuban coffee
+no: Tea=Chai=Hot chocolate=Matcha>No coffee in that!`);
+  /* Sport */
+  Q('k-euro-win', 'sport', 'Name a country that has won the men\'s European Championship (the Euros)', `
+1: Spain; Germany=West Germany; France; Italy; Portugal
+2: Netherlands=Holland; Greece; Denmark
+3: Soviet Union=USSR; Czechoslovakia
+no: England>They reached two finals, but lost both!;Iceland>Quarter-finals in 2016!;Belgium=Croatia=Switzerland>No Euros title yet!`);
+  Q('k-ucl', 'sport', 'Name a club that has won the European Cup or the Champions League (up to 2025)', `
+1: Real Madrid; Barcelona; Liverpool; Bayern Munich=Bayern; Manchester United=Man United=Man Utd
+2: AC Milan=Milan; Chelsea; Manchester City=Man City; Inter Milan=Inter; Juventus; Ajax; PSG=Paris Saint-Germain
+3: Porto; Benfica; Borussia Dortmund=Dortmund; Nottingham Forest; Aston Villa; Celtic; Marseille; PSV=PSV Eindhoven
+4: Hamburg=Hamburger SV; Steaua Bucharest=Steaua=FCSB; Red Star Belgrade=Red Star=Crvena zvezda; Feyenoord
+no: Arsenal=Tottenham=Atletico Madrid=Atlético Madrid=Valencia>They reached a final, but lost!`);
+  Q('k-f1champ', 'sport', 'Name a Formula 1 world champion driver (up to 2025)', `
+1: Lewis Hamilton=Hamilton; Max Verstappen=Verstappen; Michael Schumacher=Schumacher; Ayrton Senna=Senna
+2: Fernando Alonso=Alonso; Sebastian Vettel=Vettel; Kimi Räikkönen=Räikkönen=Raikkonen; Niki Lauda=Lauda; Alain Prost=Prost; Lando Norris=Norris; Nico Rosberg=Rosberg; Jenson Button=Button
+3: Mika Häkkinen=Häkkinen=Hakkinen; Nigel Mansell=Mansell; Damon Hill; Jacques Villeneuve=Villeneuve; James Hunt=Hunt; Jackie Stewart=Stewart; Juan Manuel Fangio=Fangio; Nelson Piquet=Piquet; Jim Clark; Emerson Fittipaldi=Fittipaldi
+4: Graham Hill; Jack Brabham=Brabham; Alberto Ascari=Ascari; Mario Andretti=Andretti; Jody Scheckter=Scheckter; Alan Jones; Keke Rosberg; Denny Hulme=Hulme; Jochen Rindt=Rindt; John Surtees=Surtees; Phil Hill; Mike Hawthorn=Hawthorn; Giuseppe Farina=Nino Farina=Farina
+no: Charles Leclerc=Leclerc=Oscar Piastri=Piastri=George Russell=Russell=Carlos Sainz=Sainz=Daniel Ricciardo=Ricciardo>A great driver, but no title (up to 2025)!;Stirling Moss=Moss>Famous, but never won the title!`);
+  Q('k-ballondor', 'sport', 'Name a man who won the Ballon d\'Or from 2000 to 2025', `
+1: Lionel Messi=Messi; Cristiano Ronaldo=Ronaldo=CR7
+2: Luka Modrić=Modrić=Modric; Karim Benzema=Benzema; Kaká=Kaka; Ronaldinho; Rodri; Ousmane Dembélé=Dembélé=Dembele
+3: Fabio Cannavaro=Cannavaro; Andriy Shevchenko=Shevchenko; Pavel Nedvěd=Nedvěd=Nedved; Luís Figo=Figo; Michael Owen=Owen; Ronaldo Nazário=R9
+no: Zinedine Zidane=Zidane>He won it in 1998!;Robert Lewandowski=Lewandowski>He was robbed in 2020 (no award that year)!;Thierry Henry=Henry=Neymar=Mbappé=Mbappe=Haaland=Erling Haaland=Vinícius=Vinicius>Close, but never won it!`);
+  Q('k-golf', 'sport', 'Name a golf score word (like par)', `
+1: Par; Birdie; Hole in one=Ace
+2: Eagle; Bogey; Double bogey
+3: Albatross=Double eagle; Triple bogey
+4: Condor; Quadruple bogey; Ostrich; Snowman
+no: Hat-trick=Strike=Spare=Love>That's from another sport!`);
+  Q('k-swim', 'sport', 'Name a swimming stroke (or swimming race)', `
+1: Freestyle=Front crawl=Crawl; Breaststroke; Backstroke; Butterfly
+2: Medley=Individual medley=IM; Dog paddle=Doggy paddle
+3: Sidestroke; Relay
+4: Trudgen; Elementary backstroke; Dolphin kick; Open water; Marathon swimming`);
+  Q('k-boxing', 'sport', 'Name a weight class in boxing', `
+1: Heavyweight; Lightweight; Middleweight
+2: Welterweight; Featherweight; Flyweight; Light heavyweight; Cruiserweight
+3: Bantamweight; Super middleweight; Super lightweight=Light welterweight; Super featherweight
+4: Minimumweight=Strawweight=Mini flyweight; Light flyweight; Super flyweight; Super bantamweight; Light middleweight=Super welterweight; Bridgerweight
+no: Paperweight=Bodyweight>Nice try!`);
+  Q('k-basket', 'sport', 'Name a position in basketball', `
+1: Point guard; Center=Centre
+2: Shooting guard; Power forward; Small forward
+3: Guard; Forward
+4: Sixth man; Stretch four; Combo guard; Swingman; Point forward`);
+  Q('k-ringcol', 'sport', 'Name a colour of the Olympic rings', `
+1: Red; Blue
+2: Yellow; Green
+3: Black
+no: White>That's the background!;Orange=Purple=Pink>Not one of the five!`);
+  /* Music */
+  Q('k-metallica', 'music', 'Name a member of Metallica (ever)', `
+1: James Hetfield=Hetfield; Lars Ulrich=Lars
+2: Kirk Hammett=Kirk; Robert Trujillo=Trujillo; Cliff Burton=Cliff
+3: Jason Newsted=Newsted; Dave Mustaine=Mustaine
+4: Ron McGovney=McGovney`);
+  Q('k-stones', 'music', 'Name a member of the Rolling Stones (ever)', `
+1: Mick Jagger=Jagger; Keith Richards=Keith
+2: Ronnie Wood=Ron Wood; Charlie Watts=Charlie
+3: Bill Wyman; Brian Jones
+4: Mick Taylor; Ian Stewart`);
+  Q('k-nirvana', 'music', 'Name a member of Nirvana (ever)', `
+1: Kurt Cobain=Kurt
+2: Dave Grohl=Grohl
+3: Krist Novoselic=Novoselic
+4: Pat Smear; Chad Channing; Aaron Burckhard; Dale Crover; Jason Everman; Dave Foster
+no: Courtney Love>She was Kurt's wife!`);
+  Q('k-blackpink', 'music', 'Name a member of BLACKPINK', `
+1: Lisa
+2: Jennie; Rosé=Rose
+3: Jisoo`);
+  Q('k-jackson', 'music', 'Name one of Michael Jackson\'s brothers or sisters', `
+1: Janet=Janet Jackson; Jermaine
+2: La Toya=LaToya; Tito; Jackie
+3: Marlon; Randy; Rebbie
+no: Michael=Michael Jackson>That's him!;Paris=Prince=Blanket>That's one of his children!`);
+  Q('k-orchestra', 'music', 'Name a woodwind or brass instrument', `
+1: Flute; Trumpet; Saxophone=Sax; Clarinet; Trombone
+2: Oboe; Tuba; French horn=Horn; Bassoon; Recorder; Piccolo
+3: Cornet; Euphonium; Flugelhorn; Bagpipes; Harmonica; Panpipes=Pan flute; Sousaphone; Bugle; Cor anglais=English horn
+4: Contrabassoon; Bass clarinet; Baritone horn; Ophicleide; Shawm; Didgeridoo; Alphorn; Mellophone; Sackbut; Serpent; Ocarina; Tin whistle; Fife; Bansuri; Shakuhachi; Duduk; Melodica; Crumhorn; Tenor horn
+no: Violin=Cello=Viola=Guitar=Harp>That's a string instrument!;Drum=Drums=Xylophone>That's percussion!`);
+  /* Kids' shows, books and games */
+  Q('k-teletubbies', 'screen', 'Name a Teletubby (or something from their world)', `
+1: Tinky Winky; Po; Dipsy; Laa-Laa=Laa Laa=Lala
+2: Noo-Noo=Noo Noo; Sun Baby=Baby Sun
+3: Tubby Custard; Tubby Toast; Tubbytronic Superdome=Superdome
+4: Tiddlytubbies; Voice Trumpets`);
+  Q('k-tmnt', 'screen', 'Name a Ninja Turtle, or a friend or enemy of theirs', `
+1: Leonardo=Leo; Michelangelo=Mikey; Donatello=Donnie; Raphael=Raph
+2: Splinter=Master Splinter; Shredder; April O'Neil=April
+3: Casey Jones; Krang; Bebop; Rocksteady; Foot Clan
+4: Baxter Stockman; Karai; Leatherhead; Metalhead; Slash; Tokka; Rahzar; Mondo Gecko; Venus de Milo; Hun; Bishop; Mutagen Man; Wingnut; Usagi Yojimbo; Superfly`);
+  Q('k-smurfs', 'screen', 'Name a Smurf, or their enemy', `
+1: Papa Smurf; Smurfette; Gargamel
+2: Brainy Smurf=Brainy; Clumsy Smurf=Clumsy; Hefty Smurf=Hefty; Azrael; Handy Smurf=Handy; Jokey Smurf=Jokey
+3: Grouchy Smurf=Grouchy; Lazy Smurf=Lazy; Vanity Smurf=Vanity; Greedy Smurf=Greedy; Baby Smurf=Baby; Grandpa Smurf=Grandpa; Harmony Smurf=Harmony; Poet Smurf=Poet; Painter Smurf=Painter
+4: Sassette; Farmer Smurf=Farmer; Chef Smurf=Chef; Tailor Smurf=Tailor; Dreamy Smurf=Dreamy; Nat; Slouchy; Snappy; Scaredy Smurf=Scaredy; Nanny Smurf=Nanny; Smurfwillow; Storm; Lily; Hogatha; Scruple; Johan; Peewit; Baker Smurf=Baker; Miner Smurf=Miner; Wild Smurf=Wild; Sweepy`);
+  Q('k-pawpatrol', 'screen', 'Name a pup (or a person) from Paw Patrol', `
+1: Chase; Marshall; Skye; Rubble
+2: Rocky; Zuma; Ryder; Everest
+3: Tracker; Rex; Liberty; Mayor Goodway; Mayor Humdinger=Humdinger; Chickaletta
+4: Al; Wildcat; Ella; Tuck; Sweetie; Cap'n Turbot=Captain Turbot; Francois; Katie; Jake; Alex; Farmer Yumi; Farmer Al; Danny; Carlos; Mr. Porter; Robo-Dog`);
+  Q('k-peppa', 'screen', 'Name a character from Peppa Pig', `
+1: Peppa; George; Mummy Pig; Daddy Pig
+2: Suzy Sheep; Rebecca Rabbit; Danny Dog; Pedro Pony; Grandpa Pig; Granny Pig; Madame Gazelle; Zoe Zebra; Candy Cat; Mr. Dinosaur
+3: Emily Elephant; Freddy Fox; Richard Rabbit; Miss Rabbit; Mr. Bull; Gerald Giraffe; Mr. Potato; Wendy Wolf; Kylie Kangaroo; Belinda Bear; Chloé Pig=Chloe; Grampy Rabbit; Mr. Zebra; Teddy
+4: Molly Mole; Delphine Donkey; Didier Donkey; Mandy Mouse; Pandora Panda; Peggi and Pando=Peggi=Pando; Edmond Elephant; Alexander Pig; Uncle Pig; Auntie Pig; Mr. Fox; Doctor Brown Bear; Mr. Rabbit; Grandad Dog; Captain Dog; Mr. Wolf; Polly Parrot`);
+  Q('k-dahl', 'books', 'Name a book by Roald Dahl', `
+1: Charlie and the Chocolate Factory; Matilda; The BFG=BFG; The Witches=Witches
+2: James and the Giant Peach; Fantastic Mr Fox=Fantastic Mr. Fox; The Twits=Twits; George's Marvellous Medicine
+3: Danny the Champion of the World; Esio Trot; The Enormous Crocodile; Charlie and the Great Glass Elevator; Boy; Going Solo
+4: The Giraffe and the Pelly and Me; The Magic Finger; The Minpins=Billy and the Minpins; Revolting Rhymes; Dirty Beasts; The Vicar of Nibbleswicke; Tales of the Unexpected; Kiss Kiss; Someone Like You; The Gremlins; My Uncle Oswald; Rhyme Stew; The Mildenhall Treasure
+no: Harry Potter=Diary of a Wimpy Kid=The Gruffalo=Gruffalo>Not by Roald Dahl!`);
+  Q('k-wonka-kids', 'books', 'Name one of the five children who win a golden ticket in Charlie and the Chocolate Factory', `
+1: Charlie=Charlie Bucket
+2: Augustus Gloop=Augustus; Veruca Salt=Veruca
+3: Violet Beauregarde=Violet; Mike Teavee=Mike TV=Mike
+no: Willy Wonka=Wonka=Grandpa Joe>He's in the story, but not one of the five kids!`);
+  Q('k-narnia', 'books', 'Name a Narnia book or one of the four Pevensie children', `
+1: The Lion, the Witch and the Wardrobe=Lion Witch and Wardrobe; Lucy; Edmund
+2: Prince Caspian; The Voyage of the Dawn Treader=Dawn Treader; Peter; Susan
+3: The Silver Chair; The Magician's Nephew; The Horse and His Boy
+4: The Last Battle
+no: Aslan>He's the lion!;Mr. Tumnus=Tumnus=White Witch=Jadis>In the books, but not a Pevensie!`);
+  Q('k-seuss', 'books', 'Name a book by Dr. Seuss', `
+1: The Cat in the Hat=Cat in the Hat; How the Grinch Stole Christmas=The Grinch=Grinch; Green Eggs and Ham
+2: The Lorax=Lorax; Horton Hears a Who; Oh, the Places You'll Go=Oh the Places You'll Go; One Fish Two Fish Red Fish Blue Fish=One Fish Two Fish
+3: Fox in Socks; Hop on Pop; The Sneetches; Yertle the Turtle; Horton Hatches the Egg; The Cat in the Hat Comes Back; There's a Wocket in My Pocket; Dr. Seuss's ABC
+4: The Butter Battle Book; Bartholomew and the Oobleck; If I Ran the Zoo; If I Ran the Circus; McElligot's Pool; The 500 Hats of Bartholomew Cubbins; And to Think That I Saw It on Mulberry Street; Oh, the Thinks You Can Think; Mr. Brown Can Moo; I Can Read with My Eyes Shut; Ten Apples Up on Top; Great Day for Up; Happy Birthday to You; Thidwick the Big-Hearted Moose; The King's Stilts; Gertrude McFuzz; Did I Ever Tell You How Lucky You Are`);
+  Q('k-zelda', 'games', 'Name a Legend of Zelda game', `
+1: Breath of the Wild; Tears of the Kingdom; Ocarina of Time
+2: Majora's Mask; Twilight Princess; The Wind Waker=Wind Waker; Skyward Sword; A Link to the Past; Link's Awakening
+3: Minish Cap; Spirit Tracks; Phantom Hourglass; A Link Between Worlds; Echoes of Wisdom; Oracle of Ages; Oracle of Seasons; Four Swords; Zelda II=The Adventure of Link=Adventure of Link; Hyrule Warriors; Age of Calamity
+4: Tri Force Heroes; Four Swords Adventures; Cadence of Hyrule; Link's Crossbow Training; BS Zelda; Zelda's Adventure; The Faces of Evil; The Wand of Gamelon; Ancient Stone Tablets
+strip: ^legendofzelda
+no: Zelda>That's the princess! Name a game!;Link>That's the hero! Name a game!`);
+  Q('k-gta', 'games', 'Name a Grand Theft Auto game', `
+1: GTA V=GTA 5=Grand Theft Auto V=GTA Five; San Andreas=GTA San Andreas; Vice City=GTA Vice City
+2: GTA IV=GTA 4; GTA III=GTA 3; GTA VI=GTA 6; GTA Online
+3: Liberty City Stories; Vice City Stories; Chinatown Wars; GTA 2=GTA II
+4: GTA London 1969=London 1969; GTA London 1961=London 1961; GTA Advance; The Lost and Damned; The Ballad of Gay Tony; Grand Theft Auto=GTA 1
+no: Red Dead Redemption=Red Dead=Bully=Max Payne>Also by Rockstar, but not GTA!`);
+  Q('k-infinity', 'screen', 'Name one of the six Infinity Stones (Marvel)', `
+1: Time Stone=Time; Power Stone=Power
+2: Mind Stone=Mind; Space Stone=Space=Tesseract
+3: Reality Stone=Reality=Aether
+4: Soul Stone=Soul
+strip: stone
+no: Infinity Gauntlet=Gauntlet>That's the glove they go in!`);
+  Q('k-kardashian', 'screen', 'Name a Kardashian or Jenner sister or brother', `
+1: Kim=Kim Kardashian; Kylie=Kylie Jenner; Kendall=Kendall Jenner
+2: Khloé=Khloe=Khloé Kardashian; Kourtney=Kourtney Kardashian
+3: Rob=Rob Kardashian
+4: Brody Jenner=Brody; Brandon Jenner=Brandon; Burt Jenner=Burt; Casey Jenner=Casey
+no: Kris Jenner=Kris=Caitlyn Jenner=Caitlyn=Bruce Jenner=Robert Kardashian>That's a parent!;Kanye=Kanye West=North=North West>Family, but not a sister or brother!`);
+  /* History, myths */
+  Q('k-roman-emp', 'history', 'Name a Roman emperor', `
+1: Augustus; Nero; Caligula; Constantine=Constantine the Great; Marcus Aurelius
+2: Tiberius; Claudius; Hadrian; Trajan; Commodus; Vespasian; Diocletian
+3: Titus; Domitian; Caracalla; Septimius Severus; Antoninus Pius; Galba; Otho; Vitellius; Nerva; Elagabalus; Justinian; Theodosius; Julian=Julian the Apostate; Romulus Augustulus; Aurelian
+4: Lucius Verus; Pertinax; Didius Julianus; Geta; Macrinus; Severus Alexander; Maximinus Thrax; Gordian; Philip the Arab; Decius; Valerian; Gallienus; Claudius Gothicus; Probus; Carus; Constantius; Galerius; Maxentius; Licinius; Jovian; Valentinian; Valens; Gratian; Honorius; Arcadius; Majorian; Anthemius; Trebonianus Gallus; Aemilian; Tacitus; Florian; Carinus; Numerian; Maximian; Severus; Constans; Magnentius; Petronius Maximus; Avitus; Libius Severus; Olybrius; Glycerius; Julius Nepos
+no: Julius Caesar=Caesar>He ruled Rome, but was never emperor!;Spartacus>He fought against Rome!`);
+  Q('k-olympians', 'history', 'Name one of the twelve Olympian gods (Greek names)', `
+1: Zeus; Poseidon; Athena; Apollo; Aphrodite
+2: Hera; Ares; Hermes; Artemis
+3: Hephaestus; Demeter; Dionysus
+4: Hestia; Hades
+no: Jupiter=Mars=Venus=Neptune=Mercury=Minerva=Juno=Diana=Vulcan=Pluto=Bacchus=Ceres=Vesta>That's the Roman name! Give the Greek one!;Hercules=Heracles=Perseus=Achilles>A hero, not an Olympian god!;Kronos=Cronus=Gaia=Uranus>That's an older god, a Titan or before!`);
+  Q('k-norse', 'history', 'Name a Norse god or goddess', `
+1: Odin=Óðinn=Oðinn; Thor=Þór; Loki
+2: Freyja; Frigg; Baldur=Balder=Baldr; Heimdall=Heimdallur; Tyr=Týr; Freyr=Frey; Hel
+3: Njord=Njörður=Njörd; Bragi; Idun=Iðunn=Idunn; Vidar=Víðar; Vali=Váli; Skadi=Skaði; Sif; Hod=Höður=Hodr; Ull=Ullur=Ullr; Forseti; Mimir=Mímir
+4: Hermod=Hermóður; Kvasir; Gefjon; Eir; Saga=Sága; Nanna; Sigyn; Jord=Jörð; Rán; Ægir; Sol=Sól; Mani=Máni; Hœnir=Hænir; Lofn; Sjöfn; Vör; Syn; Snotra; Fulla; Gná; Hlín; Gerd=Gerður
+no: Fenrir=Jörmungandur=Jormungandr=Sleipnir>That's a beast, not a god!;Ymir=Surtur=Surt>That's a giant!;Valhalla=Asgard=Ásgarður>That's a place!`);
+  Q('k-egypt-gods', 'history', 'Name an ancient Egyptian god or goddess', `
+1: Ra=Re; Anubis; Osiris; Isis; Horus
+2: Set=Seth; Thoth; Bastet=Bast; Sobek; Hathor; Amun=Amon=Amun-Ra
+3: Ptah; Sekhmet; Nut; Geb; Shu; Tefnut; Nephthys; Maat=Ma'at; Aten; Khonsu; Khepri; Atum; Bes; Taweret; Apophis=Apep
+4: Khnum; Montu; Neith; Hapi; Wadjet; Nekhbet; Min; Serqet=Selket; Mut; Anuket; Satet; Meretseger; Heqet; Renenutet; Sopdet; Wepwawet; Hu; Sia; Heka; Seshat; Babi; Menhit; Mafdet; Aker
+no: Cleopatra=Tutankhamun=Ramses=Ramesses>That's a pharaoh, not a god!;Sphinx>A statue, not a god!`);
+  Q('k-pharaoh', 'history', 'Name a pharaoh (or ruler) of ancient Egypt', `
+1: Tutankhamun=Tutankhamen=King Tut=Tut; Cleopatra; Ramesses II=Ramses II=Ramesses=Ramses=Ramses the Great
+2: Khufu=Cheops; Hatshepsut; Akhenaten=Akhenaton; Nefertiti
+3: Khafre=Chephren; Menkaure=Mycerinus; Djoser=Zoser; Thutmose III=Thutmose; Seti I=Seti; Amenhotep III=Amenhotep; Narmer=Menes; Sneferu=Snefru; Ptolemy
+4: Ramesses III=Ramses III; Psamtik; Taharqa; Necho; Merneptah; Horemheb; Ay; Smenkhkare; Ahmose; Mentuhotep; Senusret; Amenemhat; Pepi II=Pepi; Unas; Sobekneferu; Thutmose I; Thutmose II; Amenhotep IV; Hor-Aha; Den; Userkaf; Sahure; Nectanebo; Alexander the Great; Caesarion
+no: Moses>He's in the Bible story, but he wasn't pharaoh!;Anubis=Ra=Osiris>That's a god, not a pharaoh!`);
+  /* Science and nature */
+  Q('k-cloud', 'nature', 'Name a type of cloud', `
+1: Cumulus; Cirrus; Stratus; Cumulonimbus
+2: Nimbus; Nimbostratus; Altocumulus; Stratocumulus; Cirrostratus; Cirrocumulus; Altostratus
+3: Lenticular; Mammatus; Noctilucent; Contrail; Fog; Thundercloud=Storm cloud
+4: Shelf cloud=Arcus; Asperitas; Pileus; Kelvin-Helmholtz; Fluctus; Wall cloud; Roll cloud; Funnel cloud; Nacreous=Polar stratospheric; Pyrocumulus; Virga; Undulatus; Castellanus; Incus; Velum; Mamma; Morning Glory`);
+  Q('k-moonphase', 'science', 'Name a phase of the Moon', `
+1: Full moon; New moon; Half moon
+2: Crescent=Waxing crescent=Waning crescent; Gibbous=Waxing gibbous=Waning gibbous
+3: First quarter; Last quarter=Third quarter
+4: Blue moon; Supermoon; Blood moon; Harvest moon; Dark moon
+strip: moon`);
+  Q('k-panthera', 'nature', 'Name one of the big cats in the genus Panthera (the roaring cats)', `
+1: Lion; Tiger
+2: Leopard; Jaguar
+3: Snow leopard
+no: Cheetah=Puma=Cougar=Lynx=Ocelot=Clouded leopard>A wild cat, but not a Panthera!;Panther>Panther isn't its own kind, it's a black leopard or jaguar!`);
+  Q('k-dino-period', 'science', 'Name a period of Earth\'s history (like the Jurassic)', `
+1: Jurassic; Cretaceous; Triassic; Ice Age
+2: Cambrian; Permian; Carboniferous; Devonian; Stone Age; Bronze Age; Iron Age
+3: Ordovician; Silurian; Quaternary; Paleogene; Neogene; Holocene; Pleistocene; Precambrian; Mesozoic; Paleozoic; Cenozoic
+4: Ediacaran; Cryogenian; Tonian; Eocene; Oligocene; Miocene; Pliocene; Paleocene; Hadean; Archean; Proterozoic; Anthropocene; Tertiary; Phanerozoic`);
+  Q('k-polygon', 'science', 'Name a flat shape with straight sides (a polygon)', `
+1: Triangle; Square; Rectangle; Pentagon; Hexagon
+2: Octagon; Rhombus=Diamond; Parallelogram; Trapezium=Trapezoid; Heptagon
+3: Decagon; Nonagon=Enneagon; Kite; Dodecagon; Quadrilateral
+4: Hendecagon=Undecagon; Tridecagon; Icosagon; Chiliagon; Myriagon; Megagon; Googolgon; Pentagram; Hexagram; Tetradecagon
+no: Circle=Oval=Ellipse>That's round, no straight sides!;Cube=Pyramid=Sphere>That's 3D!`);
+  Q('k-time-unit', 'science', 'Name a unit of time', `
+1: Second; Minute; Hour; Day; Year
+2: Week; Month; Decade; Century; Millisecond
+3: Millennium; Fortnight; Microsecond; Nanosecond
+4: Picosecond; Femtosecond; Attosecond; Zeptosecond; Jiffy; Aeon=Eon; Era; Epoch; Planck time; Lustrum; Olympiad; Sol; Shake; Leap year; Quarter; Semester; Sidereal day
+no: Light year=Lightyear>That's a distance, not a time!`);
 
   // Answers are kept as plain text above; game.js turns them into lookup tables when a question is asked.
   window.UtlBank = { TOPICS, QS };
