@@ -98,7 +98,7 @@
     }
     return { why: 'Not on my list. Try another one!' };
   }
-  window.UtlEngine = { norm, parse, check, TIER_PTS, ONLY };
+  window.UtlEngine = { norm, parse, check, TIER_PTS, ONLY, getQ, loadQs, loadBank }; // For checks and tests.
 
   /* ---------- Small helpers ---------- */
   const store = {
@@ -163,7 +163,8 @@
   // The host's phone picks the questions. About a third are hand-written (better known), the rest come from the big
   // niche bank. Each one from the bank is a kind picked at random first (a member of a band, a film by a director ...),
   // so one big kind doesn't fill a game, and no kind comes twice in a game while there are others to pick.
-  // Questions this phone played lately go to the back of the line.
+  // Each kind's questions are stored best-known subject first, and picks lean to the front (40% come from the first
+  // quarter), so a game mixes known subjects with a few deep cuts. Questions this phone played lately go last.
   function pickQuestions(bank, n) {
     const recent = store.get('recent', []), seen = new Set(recent);
     const index = bank.index && bank.index.cats ? bank.index.cats : null;
@@ -181,7 +182,7 @@
         let r = Math.random() * from.reduce((x, k) => x + weight(k), 0), kind = from[0];
         for (const k of from) { r -= weight(k); if (r <= 0) { kind = k; break; } }
         const sizes = index[kind], total = sizes.reduce((x, y) => x + y, 0);
-        let i = Math.floor(Math.random() * total), chunk = 0;
+        let i = Math.min(total - 1, Math.floor(Math.pow(Math.random(), 1.5) * total)), chunk = 0;
         while (i >= sizes[chunk]) { i -= sizes[chunk]; chunk++; }
         const id = 'w' + kind + chunk + '-' + i;
         if (out.includes(id) || (seen.has(id) && tries < 300)) continue;
