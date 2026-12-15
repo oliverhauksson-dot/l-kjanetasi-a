@@ -107,102 +107,260 @@
     g.fillStyle = '#4a4d54'; g.fillRect(0, 0, w, h);
     for (let n = 0; n < 2600; n++) { const v = 60 + Math.random() * 40; g.fillStyle = 'rgb(' + v + ',' + v + ',' + (v + 6) + ')'; g.fillRect(Math.random() * w, Math.random() * h, 1.5, 1.5); }
     const px = w / 12;
+    // Darker, smoother bands where the tyres run, in the middle of each lane.
+    for (const m of [2.5, 6, 9.5]) for (const o of [-0.85, 0.85]) {
+      const gr = g.createLinearGradient((m + o - 0.5) * px, 0, (m + o + 0.5) * px, 0);
+      gr.addColorStop(0, 'rgba(30,30,34,0)'); gr.addColorStop(0.5, 'rgba(30,30,34,0.28)'); gr.addColorStop(1, 'rgba(30,30,34,0)');
+      g.fillStyle = gr; g.fillRect((m + o - 0.5) * px, 0, px, h);
+    }
     g.fillStyle = '#ece9df';
     g.fillRect(0.6 * px, 0, 0.18 * px, h); g.fillRect(11.22 * px, 0, 0.18 * px, h);
     for (const m of [4.25, 7.75]) { g.fillRect(m * px - 0.07 * px, 0, 0.14 * px, h * 0.25); g.fillRect(m * px - 0.07 * px, h * 0.5, 0.14 * px, h * 0.25); }
   }
-  function quality(q) { G.q = q; G.watch = 0; G.lag = 1 / 60; coast.lowest = q <= -1; }
+  // Quality steps for slow phones: 2 everything, 1 smaller picture, 0 also no real shadows, -1 smallest picture.
+  function quality(q) {
+    G.q = q; G.watch = 0; G.lag = 1 / 60; coast.lowest = q <= -1;
+    G.sun.castShadow = q >= 1;
+  }
+  // A soft round spot (clouds, the sun's glow, the shadow under a car).
+  const softDot = (inner, outer, col) => canvas(128, 128, (g) => {
+    const r = g.createRadialGradient(64, 64, inner, 64, 64, 64);
+    r.addColorStop(0, col.replace('A', '1')); r.addColorStop(1, col.replace('A', '0'));
+    g.fillStyle = r; g.fillRect(0, 0, 128, 128);
+  });
+  // A bumpy picture for the sea, so the light sparkles on small waves. It repeats without a seam.
+  function seaBumps() {
+    const N = 128, h = new Float32Array(N * N), tex = document.createElement('canvas');
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const a = (x / N) * Math.PI * 2, b = (y / N) * Math.PI * 2;
+      h[y * N + x] = Math.sin(a * 3 + b) + 0.6 * Math.sin(a * 5 - b * 4 + 1) + 0.4 * Math.sin(b * 7 + a * 2 + 2) + 0.25 * Math.sin(a * 11 + b * 9);
+    }
+    tex.width = tex.height = N;
+    const g = tex.getContext('2d'), img = g.createImageData(N, N);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const dx = h[y * N + (x + 1) % N] - h[y * N + (x + N - 1) % N], dy = h[((y + 1) % N) * N + x] - h[((y + N - 1) % N) * N + x];
+      const nx = -dx * 0.9, ny = -dy * 0.9, l = Math.sqrt(nx * nx + ny * ny + 1), i = (y * N + x) * 4;
+      img.data[i] = (nx / l * 0.5 + 0.5) * 255; img.data[i + 1] = (ny / l * 0.5 + 0.5) * 255; img.data[i + 2] = (1 / l * 0.5 + 0.5) * 255; img.data[i + 3] = 255;
+    }
+    g.putImageData(img, 0, 0);
+    const t = new T.CanvasTexture(tex); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(260, 260);
+    return t;
+  }
   function build() {
-    G = { chunks: new Map(), mats: {} };
+    G = { chunks: new Map(), mats: {}, geos: {} };
     if (lastQ === null) lastQ = Arcade.gfx ? Arcade.gfx.start('coast', 2, -1) : 2;
     try { G.r = new T.WebGLRenderer({ antialias: lastQ >= 0 }); } catch (e) { failed = true; G = null; return; }
     G.r.setPixelRatio(1);
+    G.r.toneMapping = T.ACESFilmicToneMapping; G.r.toneMappingExposure = 1.1;
+    G.r.shadowMap.enabled = true; G.r.shadowMap.type = T.PCFSoftShadowMap;
     G.q = 2; G.lag = 0; G.watch = 0;
     const scene = G.scene = new T.Scene();
-    const HAZE = '#f2c9a4';
-    scene.fog = new T.Fog(HAZE, 140, 760);
-    G.cam = new T.PerspectiveCamera(62, W / H, 0.3, 1500);
-    scene.add(new T.HemisphereLight('#ffeedd', '#5d6e4c', 1.7));
+    const HAZE = '#f4cfac';
+    scene.fog = new T.Fog(HAZE, 160, 820);
+    G.cam = new T.PerspectiveCamera(62, W / H, 0.3, 2000);
+    scene.add(new T.HemisphereLight('#ffeedd', '#4e5f40', 1.5));
     G.sunDir = new T.Vector3(1, 0.16, -0.55).normalize();
-    const sun = G.sun = new T.DirectionalLight('#ffd6a8', 2.3); scene.add(sun); scene.add(sun.target);
+    // The sun: a warm light from low ahead-left. Its shadows only cover the ground round your car, so they stay sharp and cheap.
+    const sun = G.sun = new T.DirectionalLight('#ffd9b0', 3.2); sun.castShadow = true;
+    sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
+    Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: 1, far: 120 });
+    scene.add(sun); scene.add(sun.target);
 
-    // Sky: a big ball round the camera, blue above and warm at the horizon, with a low sun.
-    const skyGeo = new T.SphereGeometry(1200, 24, 12), col = [], p = skyGeo.attributes.position;
-    const top = new T.Color('#4f86d1'), mid = new T.Color('#9fc0e4'), hor = new T.Color(HAZE);
+    // Sky: a big ball round the camera, deep blue above and warm at the horizon, with a low sun and its glow.
+    const skyGeo = new T.SphereGeometry(1600, 32, 16), col = [], p = skyGeo.attributes.position;
+    const top = new T.Color('#3d73c4'), mid = new T.Color('#9cc0e6'), hor = new T.Color(HAZE);
     for (let i = 0; i < p.count; i++) {
-      const y = p.getY(i) / 1200, c = y > 0.25 ? mid.clone().lerp(top, Math.min(1, (y - 0.25) / 0.6)) : hor.clone().lerp(mid, Math.max(0, y / 0.25));
+      const y = p.getY(i) / 1600, c = y > 0.2 ? mid.clone().lerp(top, Math.min(1, (y - 0.2) / 0.6)) : hor.clone().lerp(mid, Math.max(0, y / 0.2));
       col.push(c.r, c.g, c.b);
     }
     skyGeo.setAttribute('color', new T.Float32BufferAttribute(col, 3));
-    G.sky = new T.Mesh(skyGeo, new T.MeshBasicMaterial({ vertexColors: true, side: T.BackSide, fog: false, depthWrite: false }));
-    G.sky.renderOrder = -2; scene.add(G.sky);
-    G.sunDisc = new T.Mesh(new T.CircleGeometry(40, 32), new T.MeshBasicMaterial({ color: '#fff1d6', fog: false, depthWrite: false }));
-    G.sunDisc.renderOrder = -1; scene.add(G.sunDisc);
+    const skyMat = new T.MeshBasicMaterial({ vertexColors: true, side: T.BackSide, fog: false, depthWrite: false });
+    G.sky = new T.Mesh(skyGeo, skyMat); G.sky.renderOrder = -3; scene.add(G.sky);
+    G.sunDisc = new T.Mesh(new T.CircleGeometry(34, 32), new T.MeshBasicMaterial({ color: '#fff4dc', fog: false, depthWrite: false, toneMapped: false }));
+    G.sunDisc.renderOrder = -2; scene.add(G.sunDisc);
+    G.glow = new T.Sprite(new T.SpriteMaterial({ map: softDot(0, 64, 'rgba(255,214,160,A)'), fog: false, depthWrite: false, blending: T.AdditiveBlending, opacity: 0.85 }));
+    G.glow.scale.set(300, 300, 1); G.glow.renderOrder = -1; scene.add(G.glow);
 
-    // The sea: one big flat plane that moves with you.
-    G.sea = new T.Mesh(new T.PlaneGeometry(4000, 4000), new T.MeshLambertMaterial({ color: '#2d6c99' }));
-    G.sea.rotation.x = -Math.PI / 2; G.sea.position.y = -11; scene.add(G.sea);
+    // Clouds: soft puffs far away, moving with you like the sky.
+    const cloudTex = canvas(256, 128, (g) => {
+      for (let k = 0; k < 14; k++) {
+        const x = 40 + Math.random() * 176, y = 50 + Math.random() * 40, r = 22 + Math.random() * 30;
+        const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(255,255,255,0.75)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+        g.fillStyle = gr; g.fillRect(0, 0, 256, 128);
+      }
+    });
+    G.clouds = [];
+    for (let k = 0; k < 14; k++) {
+      const s = new T.Sprite(new T.SpriteMaterial({ map: cloudTex, fog: false, depthWrite: false, color: '#fff1e4', opacity: 0.55 + Math.random() * 0.35 }));
+      const a = Math.random() * Math.PI * 2, d = 900 + Math.random() * 400, w = 260 + Math.random() * 320;
+      s.scale.set(w, w * 0.35, 1); s.renderOrder = -1;
+      G.clouds.push([s, Math.cos(a) * d, 150 + Math.random() * 260, Math.sin(a) * d]); scene.add(s);
+    }
 
-    const roadTex = canvas(128, 256, paintRoad);
+    // Far mountains and islands: a ring round you beyond the fog, pale blue in the haze.
+    {
+      const N = 160, R0 = 1250, pos = [], cols = [], low = new T.Color('#9fb1c6'), high = new T.Color('#c4cedb');
+      const hgt = (k) => { const a = k / N * Math.PI * 2; return Math.max(0, 70 * Math.sin(a * 3 + 1) + 50 * Math.sin(a * 7 + 2) + 30 * Math.sin(a * 13) + 25); };
+      for (let k = 0; k < N; k++) {
+        const a0 = k / N * Math.PI * 2, a1 = (k + 1) / N * Math.PI * 2, h0 = hgt(k), h1 = hgt(k + 1);
+        const v = [[Math.cos(a0) * R0, -15, Math.sin(a0) * R0, low], [Math.cos(a1) * R0, -15, Math.sin(a1) * R0, low],
+          [Math.cos(a0) * R0, h0, Math.sin(a0) * R0, high], [Math.cos(a1) * R0, h1, Math.sin(a1) * R0, high]];
+        for (const j of [0, 2, 1, 1, 2, 3]) { pos.push(v[j][0], v[j][1], v[j][2]); cols.push(v[j][3].r, v[j][3].g, v[j][3].b); }
+      }
+      const g = new T.BufferGeometry();
+      g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(cols, 3));
+      G.hills = new T.Mesh(g, new T.MeshBasicMaterial({ vertexColors: true, fog: false, side: T.DoubleSide, depthWrite: false }));
+      G.hills.renderOrder = -1; scene.add(G.hills);
+    }
+
+    // Light for the shiny things: the sky itself, so paint, glass, rails and sea reflect it.
+    {
+      const env = new T.Scene();
+      env.add(new T.Mesh(skyGeo, skyMat));
+      const sd = new T.Mesh(new T.CircleGeometry(120, 24), new T.MeshBasicMaterial({ color: '#fff0d0', side: T.DoubleSide }));
+      sd.position.copy(G.sunDir).multiplyScalar(1000); sd.lookAt(0, 0, 0); env.add(sd);
+      const ground = new T.Mesh(new T.CircleGeometry(1500, 16), new T.MeshBasicMaterial({ color: '#3b4a3e' }));
+      ground.rotation.x = -Math.PI / 2; ground.position.y = -40; env.add(ground);
+      const pm = new T.PMREMGenerator(G.r);
+      scene.environment = pm.fromScene(env, 0.02).texture; scene.environmentIntensity = 1.25;
+      pm.dispose();
+    }
+
+    // The sea: one big plane that moves with you, with small sparkling waves.
+    G.seaBump = seaBumps();
+    G.sea = new T.Mesh(new T.PlaneGeometry(5000, 5000), new T.MeshStandardMaterial({ color: '#1c5a86', roughness: 0.12, metalness: 0.2, normalMap: G.seaBump, normalScale: new T.Vector2(0.6, 0.6) }));
+    G.sea.rotation.x = -Math.PI / 2; G.sea.position.y = -11; G.sea.receiveShadow = false; scene.add(G.sea);
+
+    const roadTex = canvas(256, 512, paintRoad);
     roadTex.wrapS = T.ClampToEdgeWrapping; roadTex.wrapT = T.RepeatWrapping; roadTex.anisotropy = G.r.capabilities.getMaxAnisotropy();
-    G.mats.road = new T.MeshLambertMaterial({ map: roadTex, side: T.DoubleSide });
+    G.mats.road = new T.MeshStandardMaterial({ map: roadTex, roughness: 0.82, metalness: 0, side: T.DoubleSide });
     G.mats.land = new T.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: T.DoubleSide });
-    G.mats.rail = new T.MeshLambertMaterial({ color: '#cdd2d9', side: T.DoubleSide });
-    G.mats.post = new T.MeshLambertMaterial({ color: '#8b9099' });
+    G.mats.rail = new T.MeshStandardMaterial({ color: '#e4e8ee', metalness: 0.45, roughness: 0.35, side: T.DoubleSide });
+    G.mats.post = new T.MeshStandardMaterial({ color: '#b4bac2', metalness: 0.4, roughness: 0.45 });
     G.mats.trunk = new T.MeshLambertMaterial({ color: '#6e4a2f' });
     G.mats.leaf = new T.MeshLambertMaterial({ color: '#ffffff', flatShading: true });
     G.box = new T.BoxGeometry(1, 1, 1);
-    G.trunkGeo = new T.CylinderGeometry(0.25, 0.35, 1, 5);
-    G.leafGeo = new T.IcosahedronGeometry(1, 0);
-    G.wheelGeo = new T.CylinderGeometry(0.34, 0.34, 0.26, 14); G.wheelGeo.rotateX(Math.PI / 2);
-    G.shadowTex = canvas(64, 64, (g) => { const r = g.createRadialGradient(32, 32, 4, 32, 32, 32); r.addColorStop(0, 'rgba(0,0,0,0.55)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); });
+    G.trunkGeo = new T.CylinderGeometry(0.22, 0.32, 1, 6);
+    G.leafGeo = new T.IcosahedronGeometry(1, 1);
+    G.pineGeo = new T.ConeGeometry(1, 1, 7);
+    G.shadowTex = softDot(6, 64, 'rgba(0,0,0,A)');
 
-    G.player = makeCar('#e0262f', 'sport');
+    G.player = makeCar('#e8141f', 'sport');
     G.traffic = [];
     G.o = {}; G.o2 = {};
     if (lastQ < 2) quality(lastQ);
   }
 
-  // A low-poly car pointing along +x. kind: sport (yours), car, van, truck.
-  const SIZES = { sport: [4.5, 1.95, 1.15], car: [4.4, 1.85, 1.45], van: [5, 2, 2.1], truck: [8.5, 2.4, 3.2] };
+  /* ---------- Cars ---------- */
+  // A car's side outline, pushed out sideways with rounded edges. Points are [x, y], or [control x, control y, x, y] for a curve.
+  function side(pts, depth, bevel) {
+    const sh = new T.Shape(); sh.moveTo(pts[0][0], pts[0][1]);
+    for (const q of pts.slice(1)) { if (q.length === 4) sh.quadraticCurveTo(q[0], q[1], q[2], q[3]); else sh.lineTo(q[0], q[1]); }
+    const g = new T.ExtrudeGeometry(sh, { depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: Math.min(bevel, 0.035), bevelSegments: 5, curveSegments: 12 });
+    g.translate(0, 0, -depth / 2); g.computeVertexNormals();
+    return g;
+  }
+  // Outlines (side view, metres, nose towards +x), one body and one glass part for each kind of car.
+  const SHAPES = {
+    sport: {
+      body: [[-2.15, 0.3], [2.0, 0.3], [2.32, 0.32, 2.26, 0.5], [2.05, 0.66, 1.2, 0.74], [0.3, 0.84, -0.6, 0.86], [-1.7, 0.9, -2.12, 0.84], [-2.3, 0.78, -2.24, 0.54], [-2.15, 0.3]],
+      glass: [[0.85, 0.7], [0.15, 1.14, -0.55, 1.16], [-1.35, 1.14, -1.9, 0.82], [-1.9, 0.7]],
+      bodyW: 1.7, glassW: 1.22, bevel: 0.13, wheels: [1.36, -1.42], wz: 0.9, wr: 0.36,
+    },
+    car: {
+      body: [[-2.1, 0.32], [2.0, 0.32], [2.25, 0.34, 2.2, 0.66], [2.0, 0.8, 1.1, 0.83], [-1.9, 0.9], [-2.25, 0.88, -2.2, 0.6], [-2.1, 0.32]],
+      glass: [[1.0, 0.78], [0.5, 1.3, -0.2, 1.33], [-1.0, 1.32], [-1.5, 1.27, -1.75, 0.86], [-1.75, 0.76]],
+      bodyW: 1.62, glassW: 1.42, bevel: 0.1, wheels: [1.35, -1.35], wz: 0.8, wr: 0.33,
+    },
+    van: {
+      body: [[-2.45, 0.32], [2.3, 0.32], [2.5, 0.36, 2.45, 0.8], [2.3, 1.0, 1.7, 1.08], [-2.45, 1.12], [-2.45, 0.32]],
+      glass: [[1.75, 1.0], [1.2, 1.95, 0.6, 2.0], [-2.4, 2.0], [-2.4, 1.0]],
+      bodyW: 1.78, glassW: 1.74, bevel: 0.1, wheels: [1.6, -1.6], wz: 0.86, wr: 0.36,
+    },
+  };
+  function carGeo(kind) {
+    if (G.geos[kind]) return G.geos[kind];
+    const s = SHAPES[kind];
+    return (G.geos[kind] = { body: side(s.body, s.bodyW, s.bevel), glass: side(s.glass, s.glassW, s.bevel * 0.8) });
+  }
+  // Paint: shiny with a clear coat on your car, a little plainer on the traffic (lighter for the phone).
+  function paint(color, fancy) {
+    const key = (fancy ? 'p' : 's') + color;
+    if (G.mats[key]) return G.mats[key];
+    return (G.mats[key] = fancy
+      ? new T.MeshPhysicalMaterial({ color, metalness: 0.55, roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.06 })
+      : new T.MeshStandardMaterial({ color, metalness: 0.45, roughness: 0.38 }));
+  }
+  function common() {
+    if (G.mats.glass) return;
+    G.mats.glass = new T.MeshStandardMaterial({ color: '#0d141d', metalness: 0.9, roughness: 0.06 });
+    G.mats.tyre = new T.MeshStandardMaterial({ color: '#141518', roughness: 0.9 });
+    G.mats.rim = new T.MeshStandardMaterial({ color: '#c9ced6', metalness: 1, roughness: 0.25 });
+    G.mats.dark = new T.MeshStandardMaterial({ color: '#0e0f12', roughness: 0.6, metalness: 0.2 });
+    G.mats.carbon = new T.MeshStandardMaterial({ color: '#1a1b1f', roughness: 0.35, metalness: 0.5 });
+    G.mats.tail = new T.MeshStandardMaterial({ color: '#40050a', emissive: '#ff1428', emissiveIntensity: 2.2 });
+    G.mats.head = new T.MeshStandardMaterial({ color: '#ffffff', emissive: '#fff4dd', emissiveIntensity: 1.6 });
+    G.mats.white = new T.MeshStandardMaterial({ color: '#eceef0', roughness: 0.5, metalness: 0.1 });
+    G.tyreGeo = new T.CylinderGeometry(1, 1, 1, 24); G.tyreGeo.rotateX(Math.PI / 2);
+    G.rimGeo = new T.CylinderGeometry(1, 1, 1, 10); G.rimGeo.rotateX(Math.PI / 2);
+    G.spokeGeo = new T.BoxGeometry(1, 1, 1);
+    G.archGeo = new T.CylinderGeometry(1, 1, 1, 20, 1, true, -Math.PI / 2, Math.PI); G.archGeo.rotateX(Math.PI / 2);
+  }
+  // A car pointing along +x. kind: sport (yours), car, van, truck.
+  const SIZES = { sport: [4.6, 1.96, 1.2], car: [4.4, 1.85, 1.45], van: [5, 2, 2.1], truck: [8.5, 2.4, 3.2] };
   function makeCar(color, kind) {
-    const g = new T.Group(), body = new T.Group(), [L, Wd, Ht] = SIZES[kind];
-    const mat = (c) => G.mats[c] || (G.mats[c] = new T.MeshLambertMaterial({ color: c }));
-    const glow = (c) => G.mats['g' + c] || (G.mats['g' + c] = new T.MeshBasicMaterial({ color: c }));
-    const add = (m, x, y, z, w, h, d, parent) => { const b = new T.Mesh(G.box, m); b.position.set(x, y, z); b.scale.set(w, h, d); (parent || body).add(b); return b; };
-    const paint = mat(color), glass = mat('#1d2633'), dark = mat('#17181c');
-    if (kind === 'sport') {
-      add(paint, 0, 0.5, 0, L, 0.5, Wd);                    // low body
-      add(paint, 0.55, 0.82, 0, L * 0.62, 0.18, Wd * 0.96);  // long bonnet line
-      add(glass, -0.25, 1.0, 0, 1.9, 0.36, Wd * 0.78);       // cabin
-      add(paint, -0.35, 1.2, 0, 1.4, 0.06, Wd * 0.72);       // roof
-      add(dark, -2.15, 1.06, 0, 0.32, 0.06, Wd * 0.95);      // wing
-      add(dark, -2.1, 0.9, 0.6, 0.12, 0.3, 0.08); add(dark, -2.1, 0.9, -0.6, 0.12, 0.3, 0.08);
-      add(glow('#ff2030'), -L / 2 - 0.01, 0.62, 0, 0.04, 0.09, Wd * 0.86); // light bar at the back
-      add(glow('#fff6dc'), L / 2 + 0.01, 0.6, 0.62, 0.04, 0.08, 0.42); add(glow('#fff6dc'), L / 2 + 0.01, 0.6, -0.62, 0.04, 0.08, 0.42);
-      add(dark, 0, 0.27, 0, L * 0.96, 0.08, Wd * 0.9);       // underside
-    } else if (kind === 'truck') {
-      add(mat('#e8e8e8'), -1.1, 1.85, 0, L - 2.3, 2.6, Wd);  // box
-      add(paint, L / 2 - 1.1, 1.35, 0, 2.2, 1.9, Wd);        // cab
-      add(glass, L / 2 - 0.02, 1.75, 0, 0.06, 0.7, Wd * 0.85);
-      add(glow('#ff3030'), -L / 2 + 0.05, 0.75, 0.95, 0.05, 0.2, 0.3); add(glow('#ff3030'), -L / 2 + 0.05, 0.75, -0.95, 0.05, 0.2, 0.3);
+    common();
+    const g = new T.Group(), body = new T.Group(), fancy = kind === 'sport', M = G.mats;
+    const mesh = (geo, mat, x, y, z, sx, sy, sz, shadow) => {
+      const m = new T.Mesh(geo, mat); m.position.set(x, y, z); if (sx) m.scale.set(sx, sy, sz); m.castShadow = !!shadow; body.add(m); return m;
+    };
+    const wheels = [];
+    const wheel = (x, z, r, w) => {
+      const wg = new T.Group(); wg.position.set(x, r, z);
+      const t = new T.Mesh(G.tyreGeo, M.tyre); t.scale.set(r, r, w); t.castShadow = true; wg.add(t);
+      const out = Math.sign(z) * (w / 2 + 0.005);
+      const rim = new T.Mesh(G.rimGeo, M.rim); rim.scale.set(r * 0.68, r * 0.68, 0.02); rim.position.z = out; wg.add(rim);
+      for (let k = 0; k < 5; k++) { const sp = new T.Mesh(G.spokeGeo, M.dark); sp.scale.set(r * 1.2, r * 0.1, 0.02); sp.rotation.z = k * Math.PI / 5; sp.position.z = out + Math.sign(z) * 0.012; wg.add(sp); }
+      g.add(wg); wheels.push(wg);
+    };
+    if (kind === 'truck') {
+      mesh(G.box, M.white, -1.1, 1.85, 0, 6.2, 2.6, 2.4, true);
+      mesh(G.box, paint(color, false), 3.15, 1.3, 0, 2.2, 1.9, 2.3, true);
+      mesh(G.box, M.glass, 4.26, 1.75, 0, 0.04, 0.7, 2.0);
+      mesh(G.box, M.dark, 0.5, 0.45, 0, 7.6, 0.35, 2.0);
+      for (const z of [0.95, -0.95]) mesh(G.box, M.tail, -4.21, 0.75, z, 0.04, 0.22, 0.32);
+      for (const x of [3.1, -2.95, -1.85]) for (const z of [1.02, -1.02]) wheel(x, z, 0.5, 0.36);
     } else {
-      const roof = kind === 'van' ? Ht - 0.35 : 0.45;
-      add(paint, 0, 0.62, 0, L, 0.7, Wd);
-      add(glass, kind === 'van' ? 0.3 : -0.2, 0.97 + roof / 2, 0, kind === 'van' ? L * 0.8 : L * 0.5, roof, Wd * 0.9);
-      add(paint, kind === 'van' ? 0.2 : -0.25, 0.99 + roof, 0, kind === 'van' ? L * 0.84 : L * 0.46, 0.08, Wd * 0.88);
-      add(glow('#ff3030'), -L / 2 - 0.01, 0.78, 0.7, 0.04, 0.16, 0.34); add(glow('#ff3030'), -L / 2 - 0.01, 0.78, -0.7, 0.04, 0.16, 0.34);
+      const s = SHAPES[kind], geo = carGeo(kind), L = SIZES[kind][0];
+      mesh(geo.body, paint(color, fancy), 0, 0, 0, 0, 0, 0, true);
+      mesh(geo.glass, M.glass, 0, 0, 0, 0, 0, 0, true);
+      // Dark wheel arches, seen from the side as half circles round each wheel.
+      for (const x of s.wheels) mesh(G.archGeo, M.dark, x, s.wr - 0.02, 0, s.wr + 0.07, s.wr + 0.07, s.bodyW + s.bevel * 2 + 0.01);
+      for (const x of s.wheels) for (const z of [s.wz, -s.wz]) wheel(x, z, s.wr, fancy ? 0.3 : 0.24);
+      if (fancy) {
+        mesh(G.box, M.tail, -2.29, 0.7, 0, 0.1, 0.06, 1.62);                    // light bar right across the back
+        for (const z of [0.78, -0.78]) mesh(G.box, M.tail, -2.27, 0.66, z, 0.1, 0.13, 0.22);
+        mesh(G.box, M.carbon, -2.25, 0.4, 0, 0.16, 0.2, 1.5);                   // diffuser
+        for (const z of [0.32, -0.32]) { const ex = mesh(G.rimGeo, M.rim, -2.33, 0.42, z, 0.06, 0.06, 0.1); ex.rotation.y = Math.PI / 2; } // exhausts
+        mesh(G.box, M.carbon, -2.28, 0.56, 0, 0.08, 0.1, 0.5);                  // dark panel between the lights
+        mesh(G.box, M.carbon, -1.95, 1.05, 0, 0.36, 0.04, 1.72, true);          // wing
+        for (const z of [0.55, -0.55]) mesh(G.box, M.carbon, -1.98, 0.97, z, 0.12, 0.14, 0.05);
+        for (const z of [0.6, -0.6]) mesh(G.box, M.head, 2.2, 0.55, z, 0.12, 0.05, 0.38);
+        for (const z of [1.0, -1.0]) mesh(G.box, M.carbon, 0.55, 0.92, z, 0.18, 0.07, 0.12); // mirrors
+        for (const z of [0.97, -0.97]) mesh(G.box, M.carbon, -0.2, 0.52, z, 0.9, 0.16, 0.04); // side intakes
+        mesh(G.box, M.carbon, 0, 0.29, 0, 4.0, 0.06, 1.7);                       // side skirts
+      } else {
+        for (const z of [0.62, -0.62]) mesh(G.box, M.tail, -L / 2 - 0.08, kind === 'van' ? 0.9 : 0.72, z, 0.08, 0.16, 0.34);
+        mesh(G.box, M.dark, -L / 2 - 0.06, 0.42, 0, 0.08, 0.14, 1.6);
+      }
     }
     g.add(body);
-    const wheels = [], wx = kind === 'truck' ? [L / 2 - 1.1, -L / 2 + 1.3, -L / 2 + 2.4] : [L * 0.33, -L * 0.33];
-    for (const x of wx) for (const z of [Wd / 2 - 0.1, -Wd / 2 + 0.1]) {
-      const w = new T.Mesh(G.wheelGeo, dark); w.position.set(x, 0.34, z); g.add(w); wheels.push(w);
-    }
-    const sh = new T.Mesh(new T.PlaneGeometry(L * 1.25, Wd * 1.6), new T.MeshBasicMaterial({ map: G.shadowTex, transparent: true, depthWrite: false }));
-    sh.rotation.x = -Math.PI / 2; sh.position.y = 0.04; g.add(sh);
+    const [L, Wd] = SIZES[kind];
+    const sh = new T.Mesh(new T.PlaneGeometry(L * 1.2, Wd * 1.5), new T.MeshBasicMaterial({ map: G.shadowTex, transparent: true, depthWrite: false, opacity: 0.8 }));
+    sh.rotation.x = -Math.PI / 2; sh.position.y = 0.03; g.add(sh);
     g.rotation.order = 'YZX';
     G.scene.add(g);
-    return { g, body, wheels, spin: 0, kind };
+    return { g, body, wheels, kind };
   }
 
   // One 3D piece of road: road, rails, posts, land on both sides and trees. Built from points i0 .. i0 + CH.
@@ -238,7 +396,7 @@
       if (uv) geo.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2)); else geo.setAttribute('color', new T.Float32BufferAttribute(col, 3));
       geo.computeVertexNormals();
       geos.push(geo);
-      const m = new T.Mesh(geo, mat); group.add(m); return m;
+      const m = new T.Mesh(geo, mat); m.receiveShadow = true; group.add(m); return m;
     };
     strip([[-HALF, 0.02, ''], [HALF, 0.02, '']], G.mats.road, true);
     // Left: gravel, then rocks down to the sea.
@@ -265,12 +423,18 @@
     }
     const inst = (geo, mat, n, fill) => { const m = new T.InstancedMesh(geo, mat, Math.max(1, n)); m.count = n; for (let k = 0; k < n; k++) fill(m, k); group.add(m); return m; };
     inst(G.box, G.mats.post, posts.length, (m, k) => m.setMatrixAt(k, posts[k]));
-    const leafCols = ['#2f7a3a', '#3d8a3f', '#2a6b35', '#4c9447'].map((c) => new T.Color(c));
+    const leafCols = ['#3f8a3c', '#4f9a44', '#367a37', '#5ea64c'].map((c) => new T.Color(c)), pineCols = ['#24563a', '#2d6644', '#1f4d34'].map((c) => new T.Color(c));
     inst(G.trunkGeo, G.mats.trunk, trees.length, (m, k) => { const [x, y, z, sz] = trees[k]; o.position.set(x, y + sz * 0.9, z); o.scale.set(sz, sz * 1.8, sz); o.rotation.set(0, 0, 0); o.updateMatrix(); m.setMatrixAt(k, o.matrix); });
-    inst(G.leafGeo, G.mats.leaf, trees.length, (m, k) => {
-      const [x, y, z, sz, r] = trees[k];
-      o.position.set(x, y + sz * 2.6, z); o.scale.set(sz * 1.5, sz * 2.1, sz * 1.5); o.rotation.set(0, r * 6, 0); o.updateMatrix();
-      m.setMatrixAt(k, o.matrix); m.setColorAt(k, leafCols[Math.floor(r * 4) % 4]);
+    const round = trees.filter((t) => t[4] < 0.55), pines = trees.filter((t) => t[4] >= 0.55);
+    inst(G.leafGeo, G.mats.leaf, round.length, (m, k) => {
+      const [x, y, z, sz, r] = round[k];
+      o.position.set(x, y + sz * 2.6, z); o.scale.set(sz * 1.5, sz * 1.9, sz * 1.5); o.rotation.set(0, r * 6, 0); o.updateMatrix();
+      m.setMatrixAt(k, o.matrix); m.setColorAt(k, leafCols[Math.floor(r * 7) % 4]);
+    });
+    inst(G.pineGeo, G.mats.leaf, pines.length, (m, k) => {
+      const [x, y, z, sz, r] = pines[k];
+      o.position.set(x, y + sz * 3.2, z); o.scale.set(sz * 1.2, sz * 4.2, sz * 1.2); o.rotation.set(0, r * 6, 0); o.updateMatrix();
+      m.setMatrixAt(k, o.matrix); m.setColorAt(k, pineCols[Math.floor(r * 9) % 3]);
     });
     G.scene.add(group);
     P.group = group; P.geos = geos;
@@ -506,17 +670,19 @@
       pl.roll += (clamp(-latG * 0.03, -0.06, 0.06) - pl.roll) * Math.min(1, 6 * dt);
       pl.pitch += (clamp((brk * 0.025) - thr * 0.012 * (1 - pl.v / vmax), -0.03, 0.03) - pl.pitch) * Math.min(1, 5 * dt);
 
-      // Camera: behind the car, following its heading with a soft delay, a bit further back and wider at speed.
-      const h = road.h + pl.rel;
-      const me = spot(pl.s, pl.d, G.o2);
-      const c = this.cam || (this.cam = { h, x: me.x - Math.cos(h) * tune.camDist, y: me.y + 2.1, z: me.z - Math.sin(h) * tune.camDist });
-      c.h += wrap(h - c.h) * Math.min(1, tune.camLag * dt);
+      // Camera: behind the car, following its angle to the road with a soft delay, a bit further back and wider at speed.
+      // It works along the road (like the car), so it follows the bends and never ends up outside the rails.
+      const me = spot(pl.s, pl.d, G.o2), rh = me.h;
+      const c = this.cam || (this.cam = { rel: pl.rel, x: 0, y: 0, z: 0, fresh: true });
+      c.rel += (pl.rel - c.rel) * Math.min(1, tune.camLag * dt);
       const back = tune.camDist + av * 0.025, up = 2.1 + av * 0.006;
-      const tx = me.x - Math.cos(c.h) * back, tz = me.z - Math.sin(c.h) * back;
-      const ty = Math.max(me.y + up, at(Math.max(0, pl.s - back), G.o).y + 1.2);
-      const fk = Math.min(1, 12 * dt);
-      c.x += (tx - c.x) * fk; c.z += (tz - c.z) * fk; c.y += (ty - c.y) * fk;
-      c.lx = me.x + Math.cos(c.h) * 8; c.lz = me.z + Math.sin(c.h) * 8; c.ly = me.y + 1;
+      const cs = Math.max(0, pl.s - back * Math.cos(c.rel)), cd = clamp(pl.d - back * Math.sin(c.rel), -RAIL + 0.6, RAIL - 0.6);
+      const cp = spot(cs, cd, G.o);
+      const ty = Math.max(cp.y, me.y) + up;
+      const fk = c.fresh ? 1 : Math.min(1, 14 * dt); c.fresh = false;
+      c.x += (cp.x - c.x) * fk; c.z += (cp.z - c.z) * fk; c.y += (ty - c.y) * fk;
+      const lh = rh + c.rel;
+      c.lx = me.x + Math.cos(lh) * 8; c.lz = me.z + Math.sin(lh) * 8; c.ly = me.y + 1;
       c.fov = 60 + clamp(av / vmax, 0, 1) * 14;
 
       engine(pl.v, thr);
@@ -570,7 +736,7 @@
       const road = at(pl.s, G.o);
       place(G.player, pl.s, pl.d, road.h + pl.rel + pl.slip);
       G.player.body.rotation.set(pl.roll, 0, -pl.pitch);
-      for (const w of G.player.wheels) w.rotation.z -= pl.v / 0.34 / 60;
+      for (const w of G.player.wheels) w.rotation.z -= pl.v / 0.36 / 60;
       for (const t of this.traffic) {
         if (!t.o) {
           t.o = G.traffic.find((o) => o.free && o.kind === t.kind && o.col === t.col);
@@ -587,10 +753,18 @@
         G.cam.position.set(c.x + (Math.random() - 0.5) * sh, c.y + (Math.random() - 0.5) * sh, c.z + (Math.random() - 0.5) * sh);
         G.cam.lookAt(c.lx, c.ly, c.lz);
         if (Math.abs(G.cam.fov - c.fov) > 0.05) { G.cam.fov = c.fov; G.cam.updateProjectionMatrix(); }
-        G.sky.position.copy(G.cam.position);
-        G.sunDisc.position.copy(G.cam.position).addScaledVector(G.sunDir, 1000); G.sunDisc.lookAt(G.cam.position);
-        G.sea.position.x = c.x; G.sea.position.z = c.z;
-        G.sun.position.set(c.x + G.sunDir.x * 200, c.y + 200, c.z + G.sunDir.z * 200); G.sun.target.position.set(c.x, c.y, c.z); G.sun.target.updateMatrixWorld();
+        const cp = G.cam.position;
+        G.sky.position.copy(cp); G.hills.position.set(cp.x, 0, cp.z);
+        G.sunDisc.position.copy(cp).addScaledVector(G.sunDir, 1400); G.sunDisc.lookAt(cp);
+        G.glow.position.copy(cp).addScaledVector(G.sunDir, 1300);
+        for (const [s, x, y, z] of G.clouds) s.position.set(cp.x + x, y, cp.z + z);
+        // The sea moves with you in whole wave lengths, so the waves don't slide along with the car.
+        const step = 5000 / 260;
+        G.sea.position.x = Math.round(c.x / step) * step; G.sea.position.z = Math.round(c.z / step) * step;
+        G.seaBump.offset.set(this.t * 0.004, this.t * 0.0025);
+        // The sun's shadows only cover the ground round your car.
+        const car = G.player.g.position;
+        G.sun.position.set(car.x + G.sunDir.x * 60, car.y + 30, car.z + G.sunDir.z * 60); G.sun.target.position.copy(car); G.sun.target.updateMatrixWorld();
       }
 
       // A phone that can't keep up (under about 38 frames a second for 3 seconds) gets a smaller picture.
