@@ -88,6 +88,7 @@
   const GO_BTN = { x: 328, y: BTN_Y, w: 146, h: BTN_H };
   const UP_BTN = { x: 196, y: ROW_Y, w: 136, h: 32 };
   const SELL_BTN = { x: 338, y: ROW_Y, w: 136, h: 32 };
+  const QUIT_BTN = { x: 338, y: ROW_Y, w: 136, h: 32 }; // Where SELL goes, so it shows only when no tower is picked.
   const inside = (p, b) => p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h;
 
   const tower = {
@@ -98,7 +99,7 @@
       this.t = 0; this.score = 0; this.coins = 120; this.lives = LIVES; this.wave = 0;
       this.towers = []; this.foes = []; this.shots = []; this.bolts = []; this.bits = []; this.pops = [];
       this.pick = 0; this.sel = null; this.hover = null; this.fast = false; this.hurt = 0;
-      this.state = 'build'; this.timer = 20; this.queue = []; this.spawnIn = 0;
+      this.state = 'build'; this.timer = 20; this.queue = []; this.spawnIn = 0; this.quitT = 0;
       this.banner = 'BUILD TOWERS NEXT TO THE PATH'; this.bannerT = 4; this.bannerX = { x: 0 };
     },
 
@@ -119,6 +120,15 @@
       if (inside(p, GO_BTN)) return this.goButton();
       if (this.sel && inside(p, UP_BTN)) return this.upgrade();
       if (this.sel && inside(p, SELL_BTN)) return this.sell();
+      if (!this.sel && inside(p, QUIT_BTN)) return this.quit();
+    },
+    // Ends the game now and keeps the score (it goes on the leaderboard), instead of leaving and losing it.
+    // The first tap only asks, so a finger that misses GO or a tower button doesn't end a long game.
+    quit() {
+      if (this.quitT <= 0) { this.quitT = 2.5; this.say('TAP QUIT AGAIN TO END'); sfx.tone(300, 0.06, 'square', 0.03); return; }
+      this.quitT = 0;
+      const w = Math.max(1, this.wave);
+      over(this.score, 'You stopped on wave ' + w + '. Score ' + this.score + '.');
     },
     tapMap(p) {
       const c = Math.floor(p.x / CELL), r = Math.floor(p.y / CELL);
@@ -241,6 +251,7 @@
       this.t += dt;
       if (this.bannerT > 0) this.bannerT -= dt;
       if (this.hurt > 0) this.hurt -= dt;
+      if (this.quitT > 0) this.quitT -= dt / (this.fast ? 2 : 1); // Real seconds, also at 2x speed.
 
       if (this.state === 'build') {
         this.timer -= dt;
@@ -528,6 +539,8 @@
         const tips = ['ARROW: CHEAP AND FAST', 'CANNON: HITS A GROUP', 'ICE: SLOWS MONSTERS DOWN', 'ZAP: LIGHTNING JUMPS'];
         ctx.fillText(tips[this.pick], 8, ROW_Y + 8);
         ctx.fillText('TAP THE GRASS TO BUILD', 8, ROW_Y + 25);
+        if (this.quitT > 0) this.button(QUIT_BTN, 'YES, QUIT', '', C.pink, true);
+        else this.button(QUIT_BTN, 'QUIT NOW', '', C.muted, false);
       }
     },
   };
