@@ -118,10 +118,11 @@
     g.fillRect(0.6 * px, 0, 0.18 * px, h); g.fillRect(11.22 * px, 0, 0.18 * px, h);
     for (const m of [4.25, 7.75]) { g.fillRect(m * px - 0.07 * px, 0, 0.14 * px, h * 0.25); g.fillRect(m * px - 0.07 * px, h * 0.5, 0.14 * px, h * 0.25); }
   }
-  // Quality steps for slow phones: 2 everything, 1 smaller picture, 0 also no real shadows, -1 smallest picture.
+  // Quality steps for slow phones. The picture stays sharp as long as possible: 2 is everything at full sharpness,
+  // 1 drops the real shadows (still full sharpness), 0 draws a slightly smaller picture, -1 a smaller one still.
   function quality(q) {
     G.q = q; G.watch = 0; G.lag = 1 / 60; coast.lowest = q <= -1;
-    G.sun.castShadow = q >= 1;
+    G.sun.castShadow = q >= 2;
   }
   // A soft round spot (clouds, the sun's glow, the shadow under a car).
   const softDot = (inner, outer, col) => canvas(128, 128, (g) => {
@@ -149,15 +150,16 @@
   }
   function build() {
     G = { chunks: new Map(), mats: {}, geos: {} };
-    if (lastQ === null) lastQ = Arcade.gfx ? Arcade.gfx.start('coast', 2, -1) : 2;
-    try { G.r = new T.WebGLRenderer({ antialias: lastQ >= 0 }); } catch (e) { failed = true; G = null; return; }
+    // Never start blurry: at worst start without shadows, and only step lower if this visit is slow too.
+    if (lastQ === null) lastQ = Math.max(1, Arcade.gfx ? Arcade.gfx.start('coast', 2, -1) : 2);
+    try { G.r = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }); } catch (e) { failed = true; G = null; return; }
     G.r.setPixelRatio(1);
-    G.r.toneMapping = T.ACESFilmicToneMapping; G.r.toneMappingExposure = 1.1;
+    G.r.toneMapping = T.ACESFilmicToneMapping; G.r.toneMappingExposure = 1.05;
     G.r.shadowMap.enabled = true; G.r.shadowMap.type = T.PCFSoftShadowMap;
     G.q = 2; G.lag = 0; G.watch = 0;
     const scene = G.scene = new T.Scene();
     const HAZE = '#f4cfac';
-    scene.fog = new T.Fog(HAZE, 160, 820);
+    scene.fog = new T.Fog(HAZE, 260, 1150);
     G.cam = new T.PerspectiveCamera(62, W / H, 0.3, 2000);
     scene.add(new T.HemisphereLight('#ffeedd', '#4e5f40', 1.5));
     G.sunDir = new T.Vector3(1, 0.16, -0.55).normalize();
@@ -494,9 +496,9 @@
     for (const g of P.geos) g.dispose();
     P.group.traverse((m) => { if (m.isInstancedMesh) m.dispose(); });
   }
-  // Keeps the 3D pieces from 120 m behind you to 760 m ahead.
+  // Keeps the 3D pieces from 120 m behind you to 1000 m ahead.
   function chunks(s) {
-    const first = Math.max(0, Math.floor((s - 120) / (CH * DS))), last = Math.floor((s + 760) / (CH * DS));
+    const first = Math.max(0, Math.floor((s - 120) / (CH * DS))), last = Math.floor((s + 1000) / (CH * DS));
     for (const [c, P] of G.chunks) if (c < first || c > last) { dropChunk(P); G.chunks.delete(c); }
     for (let c = first; c <= last; c++) if (!G.chunks.has(c)) G.chunks.set(c, buildChunk(c));
   }
@@ -722,7 +724,7 @@
       for (const t of this.traffic) this.hit(t);
       this.traffic = this.traffic.filter((t) => { const keep = t.s > pl.s - 90 && t.s < pl.s + 1000; if (!keep && t.o) t.o.g.visible = false, t.o.free = true; return keep; });
       while (this.traffic.length < 18) this.spawn(pl.v > 24 || Math.random() < 0.5 ? rnd(380, 680) : -rnd(130, 170));
-      growRoad(pl.s + 1100);
+      growRoad(pl.s + 1300);
 
       // Looks only: the body leans and slides a little.
       const latG = pl.r * pl.v / G0;
@@ -832,7 +834,7 @@
       // A phone that can't keep up (under about 38 frames a second for 3 seconds) gets a smaller picture.
       const now = performance.now(), fdt = Math.min(0.1, (now - (G.last || now)) / 1000); G.last = now;
       if (fdt > 0) { G.watch += fdt; G.lag = G.lag * 0.97 + fdt * 0.03; if (G.watch > 3 && G.lag > 1 / 38 && G.q > -1) { quality(G.q - 1); if (Arcade.gfx) Arcade.gfx.keep('coast', G.q); } }
-      const cw = Math.min(ctx.canvas.width, G.q === 2 ? 800 : G.q === 1 ? 600 : G.q === 0 ? 440 : 320), ch = Math.round(cw * H / W);
+      const cw = Math.round(Math.min(ctx.canvas.width, 1200) * (G.q >= 1 ? 1 : G.q === 0 ? 0.8 : 0.62)), ch = Math.round(cw * H / W);
       if (G.cw !== cw) { G.cw = cw; G.r.setSize(cw, ch, false); }
       G.r.render(G.scene, G.cam);
       ctx.drawImage(G.r.domElement, 0, 0, W, H);
