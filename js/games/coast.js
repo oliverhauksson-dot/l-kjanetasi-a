@@ -17,6 +17,7 @@
    - Drawn with three.js (js/vendor), only downloaded when this game opens. The picture is copied onto the arcade's canvas. */
 (() => {
   const { ctx, C, clamp, font, sfx } = Arcade;
+  if (document.fonts && document.fonts.load) document.fonts.load('italic 800 20px Archivo').catch(() => {}); // The racing numbers on screen.
 
   let T = null, failed = false;
   const here = document.currentScript ? document.currentScript.src : location.href;
@@ -165,6 +166,8 @@
     sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
     Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: 1, far: 120 });
     scene.add(sun); scene.add(sun.target);
+    // A soft cool light from behind you, so the back of your car (the side you look at) isn't lost in shadow.
+    G.fill = new T.DirectionalLight('#cdd8ff', 1.1); scene.add(G.fill); scene.add(G.fill.target);
 
     // Sky: a big ball round the camera, deep blue above and warm at the horizon, with a low sun and its glow.
     const skyGeo = new T.SphereGeometry(1600, 32, 16), col = [], p = skyGeo.attributes.position;
@@ -197,6 +200,24 @@
       G.clouds.push([s, Math.cos(a) * d, 150 + Math.random() * 260, Math.sin(a) * d]); scene.add(s);
     }
 
+    // Hot air balloons drifting over the hills.
+    G.balloons = [];
+    {
+      const geo = new T.SphereGeometry(1, 16, 12), c = [], pp = geo.attributes.position, cols = [['#e94b3c', '#f6c344'], ['#3d7be0', '#f2f2f2'], ['#7a4bd6', '#ff9a3c']];
+      for (let i = 0; i < pp.count; i++) { const y = pp.getY(i); pp.setY(i, y > 0 ? y * 1.15 : y * 1.35 * (1 - 0.35 * -y)); }
+      geo.computeVertexNormals();
+      for (const [k, [a, b]] of cols.entries()) {
+        const g2 = geo.clone(), col = [], q = g2.attributes.position, ca = new T.Color(a), cb = new T.Color(b);
+        for (let i = 0; i < q.count; i++) { const ang = Math.atan2(q.getZ(i), q.getX(i)); const cc = Math.floor((ang + Math.PI) / (Math.PI / 4)) % 2 ? ca : cb; col.push(cc.r, cc.g, cc.b); }
+        g2.setAttribute('color', new T.Float32BufferAttribute(col, 3));
+        const b2 = new T.Group(), env = new T.Mesh(g2, new T.MeshLambertMaterial({ vertexColors: true }));
+        env.scale.setScalar(9); b2.add(env);
+        const basket = new T.Mesh(new T.BoxGeometry(3, 2.4, 3), new T.MeshLambertMaterial({ color: '#6b4a2b' })); basket.position.y = -15; b2.add(basket);
+        scene.add(b2);
+        G.balloons.push([b2, [[200, -380], [520, 160], [-260, 420]][k], 55 + k * 22, k * 2]);
+      }
+      void c;
+    }
     // Far mountains and islands: a ring round you beyond the fog, pale blue in the haze.
     {
       const N = 160, R0 = 1250, pos = [], cols = [], low = new T.Color('#9fb1c6'), high = new T.Color('#c4cedb');
@@ -233,7 +254,7 @@
 
     const roadTex = canvas(256, 512, paintRoad);
     roadTex.wrapS = T.ClampToEdgeWrapping; roadTex.wrapT = T.RepeatWrapping; roadTex.anisotropy = G.r.capabilities.getMaxAnisotropy();
-    G.mats.road = new T.MeshStandardMaterial({ map: roadTex, roughness: 0.82, metalness: 0, side: T.DoubleSide });
+    G.mats.road = new T.MeshStandardMaterial({ map: roadTex, roughness: 0.42, metalness: 0.18, side: T.DoubleSide }); // a little wet: it shines towards the sun
     G.mats.land = new T.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: T.DoubleSide });
     G.mats.rail = new T.MeshStandardMaterial({ color: '#e4e8ee', metalness: 0.45, roughness: 0.35, side: T.DoubleSide });
     G.mats.post = new T.MeshStandardMaterial({ color: '#b4bac2', metalness: 0.4, roughness: 0.45 });
@@ -245,7 +266,7 @@
     G.pineGeo = new T.ConeGeometry(1, 1, 7);
     G.shadowTex = softDot(6, 64, 'rgba(0,0,0,A)');
 
-    G.player = makeCar('#e8141f', 'sport');
+    G.player = makeCar('#3c4760', 'sport');
     G.traffic = [];
     G.o = {}; G.o2 = {};
     if (lastQ < 2) quality(lastQ);
@@ -263,9 +284,9 @@
   // Outlines (side view, metres, nose towards +x), one body and one glass part for each kind of car.
   const SHAPES = {
     sport: {
-      body: [[-2.15, 0.3], [2.0, 0.3], [2.32, 0.32, 2.26, 0.5], [2.05, 0.66, 1.2, 0.74], [0.3, 0.84, -0.6, 0.86], [-1.7, 0.9, -2.12, 0.84], [-2.3, 0.78, -2.24, 0.54], [-2.15, 0.3]],
-      glass: [[0.85, 0.7], [0.15, 1.14, -0.55, 1.16], [-1.35, 1.14, -1.9, 0.82], [-1.9, 0.7]],
-      bodyW: 1.7, glassW: 1.22, bevel: 0.13, wheels: [1.36, -1.42], wz: 0.9, wr: 0.36,
+      body: [[-2.3, 0.26], [2.15, 0.26], [2.45, 0.28, 2.4, 0.4], [2.1, 0.52, 1.3, 0.58], [0.4, 0.64, -0.3, 0.7], [-1.4, 0.8, -2.1, 0.86], [-2.42, 0.86, -2.4, 0.6], [-2.3, 0.26]],
+      glass: [[0.2, 0.6], [0.2, 0.6]], // (the canopy is a stretched ball instead, see makeCar)
+      bodyW: 1.46, glassW: 0.1, bevel: 0.14, wheels: [1.42, -1.45], wz: 0.86, wr: 0.37,
     },
     car: {
       body: [[-2.1, 0.32], [2.0, 0.32], [2.25, 0.34, 2.2, 0.66], [2.0, 0.8, 1.1, 0.83], [-1.9, 0.9], [-2.25, 0.88, -2.2, 0.6], [-2.1, 0.32]],
@@ -288,7 +309,7 @@
     const key = (fancy ? 'p' : 's') + color;
     if (G.mats[key]) return G.mats[key];
     return (G.mats[key] = fancy
-      ? new T.MeshPhysicalMaterial({ color, metalness: 0.55, roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.06 })
+      ? new T.MeshPhysicalMaterial({ color, metalness: 0.75, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.05 })
       : new T.MeshStandardMaterial({ color, metalness: 0.45, roughness: 0.38 }));
   }
   function common() {
@@ -298,7 +319,7 @@
     G.mats.rim = new T.MeshStandardMaterial({ color: '#c9ced6', metalness: 1, roughness: 0.25 });
     G.mats.dark = new T.MeshStandardMaterial({ color: '#0e0f12', roughness: 0.6, metalness: 0.2 });
     G.mats.carbon = new T.MeshStandardMaterial({ color: '#1a1b1f', roughness: 0.35, metalness: 0.5 });
-    G.mats.tail = new T.MeshStandardMaterial({ color: '#40050a', emissive: '#ff1428', emissiveIntensity: 2.2 });
+    G.mats.tail = new T.MeshStandardMaterial({ color: '#40050a', emissive: '#ff1a2e', emissiveIntensity: 3, toneMapped: false });
     G.mats.head = new T.MeshStandardMaterial({ color: '#ffffff', emissive: '#fff4dd', emissiveIntensity: 1.6 });
     G.mats.white = new T.MeshStandardMaterial({ color: '#eceef0', roughness: 0.5, metalness: 0.1 });
     G.tyreGeo = new T.CylinderGeometry(1, 1, 1, 24); G.tyreGeo.rotateX(Math.PI / 2);
@@ -306,8 +327,47 @@
     G.spokeGeo = new T.BoxGeometry(1, 1, 1);
     G.archGeo = new T.CylinderGeometry(1, 1, 1, 20, 1, true, -Math.PI / 2, Math.PI); G.archGeo.rotateX(Math.PI / 2);
   }
+  // Your car's extra parts: wide hips over the wheels, a bubble cabin, a fin, a big wing on two necks, and at the back
+  // a glowing red brow, a slatted grille, twin six-sided exhausts and diffuser fins.
+  function hypercar(mesh, body) {
+    const M = G.mats;
+    if (!G.ballGeo) {
+      G.ballGeo = new T.SphereGeometry(1, 28, 18);
+      G.hexGeo = new T.CylinderGeometry(1, 1, 1, 6); G.hexGeo.rotateZ(Math.PI / 2);
+      const pts = [[-0.86, 0.6], [-0.8, 0.7], [-0.55, 0.75], [-0.2, 0.72], [0, 0.7], [0.2, 0.72], [0.55, 0.75], [0.8, 0.7], [0.86, 0.6]]
+        .map(([z, y]) => new T.Vector3(0, y, z));
+      G.browGeo = new T.TubeGeometry(new T.CatmullRomCurve3(pts), 40, 0.028, 6, false);
+      G.badge = canvas(256, 64, (g) => { g.fillStyle = '#101218'; g.fillRect(0, 0, 256, 64); g.fillStyle = '#e8ebf0'; g.font = 'italic 800 40px Archivo, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('J U R T U', 128, 34); });
+      M.badge = new T.MeshBasicMaterial({ map: G.badge, toneMapped: false });
+      M.canopy = new T.MeshPhysicalMaterial({ color: '#0a0f17', metalness: 0.6, roughness: 0.04, clearcoat: 1, clearcoatRoughness: 0.02 });
+    }
+    for (const z of [0.78, -0.78]) {
+      mesh(G.ballGeo, body, 1.42, 0.5, z, 0.85, 0.26, 0.3, true);    // front wheel hips
+      mesh(G.ballGeo, body, -1.4, 0.58, z, 1.15, 0.36, 0.36, true);  // rear wheel hips
+    }
+    mesh(G.ballGeo, M.canopy, -0.15, 0.72, 0, 1.35, 0.4, 0.58, true); // bubble cabin
+    mesh(G.box, body, -1.55, 0.92, 0, 1.3, 0.18, 0.05, true);         // fin along the back
+    // Wing on two swan necks.
+    mesh(G.box, M.carbon, -2.12, 1.2, 0, 0.42, 0.035, 1.9, true);
+    for (const z of [0.96, -0.96]) mesh(G.box, M.carbon, -2.12, 1.12, z, 0.46, 0.2, 0.025);
+    for (const z of [0.36, -0.36]) mesh(G.box, M.carbon, -2.05, 1.03, z, 0.12, 0.34, 0.04);
+    // The back.
+    mesh(G.box, M.dark, -2.4, 0.56, 0, 0.06, 0.4, 1.56);                   // dark panel
+    for (let k = 0; k < 6; k++) mesh(G.box, M.carbon, -2.43, 0.4 + k * 0.05, 0, 0.02, 0.012, 1.3); // grille slats
+    const brow = mesh(G.browGeo, M.tail, -2.42, 0, 0); brow.scale.set(1, 1, 1);
+    mesh(G.box, M.tail, -2.43, 0.33, 0, 0.03, 0.05, 0.06);                // small red light low in the middle
+    for (const z of [0.17, -0.17]) {
+      mesh(G.hexGeo, M.rim, -2.42, 0.48, z, 0.12, 0.1, 0.1);
+      mesh(G.hexGeo, M.dark, -2.47, 0.48, z, 0.02, 0.075, 0.075);
+    }
+    const plate = mesh(new T.PlaneGeometry(0.42, 0.1), M.badge, -2.44, 0.63, 0); plate.rotation.y = -Math.PI / 2;
+    for (let k = -3; k <= 3; k++) mesh(G.box, M.carbon, -2.36, 0.33, k * 0.2, 0.16, 0.1, 0.02); // diffuser fins
+    for (const z of [0.55, -0.55]) mesh(G.box, M.head, 2.33, 0.42, z, 0.1, 0.035, 0.32);   // thin headlights
+    for (const z of [0.98, -0.98]) mesh(G.box, M.carbon, 0.35, 0.78, z, 0.16, 0.06, 0.1);  // mirrors
+    mesh(G.box, M.carbon, 0, 0.27, 0, 4.2, 0.05, 1.6);                                    // skirts
+  }
   // A car pointing along +x. kind: sport (yours), car, van, truck.
-  const SIZES = { sport: [4.6, 1.96, 1.2], car: [4.4, 1.85, 1.45], van: [5, 2, 2.1], truck: [8.5, 2.4, 3.2] };
+  const SIZES = { sport: [4.8, 1.98, 1.2], car: [4.4, 1.85, 1.45], van: [5, 2, 2.1], truck: [8.5, 2.4, 3.2] };
   function makeCar(color, kind) {
     common();
     const g = new T.Group(), body = new T.Group(), fancy = kind === 'sport', M = G.mats;
@@ -333,23 +393,12 @@
     } else {
       const s = SHAPES[kind], geo = carGeo(kind), L = SIZES[kind][0];
       mesh(geo.body, paint(color, fancy), 0, 0, 0, 0, 0, 0, true);
-      mesh(geo.glass, M.glass, 0, 0, 0, 0, 0, 0, true);
+      if (!fancy) mesh(geo.glass, M.glass, 0, 0, 0, 0, 0, 0, true);
       // Dark wheel arches, seen from the side as half circles round each wheel.
-      for (const x of s.wheels) mesh(G.archGeo, M.dark, x, s.wr - 0.02, 0, s.wr + 0.07, s.wr + 0.07, s.bodyW + s.bevel * 2 + 0.01);
+      for (const x of s.wheels) mesh(G.archGeo, M.dark, x, s.wr - 0.02, 0, s.wr + 0.07, s.wr + 0.07, fancy ? 1.86 : s.bodyW + s.bevel * 2 + 0.01);
       for (const x of s.wheels) for (const z of [s.wz, -s.wz]) wheel(x, z, s.wr, fancy ? 0.3 : 0.24);
-      if (fancy) {
-        mesh(G.box, M.tail, -2.29, 0.7, 0, 0.1, 0.06, 1.62);                    // light bar right across the back
-        for (const z of [0.78, -0.78]) mesh(G.box, M.tail, -2.27, 0.66, z, 0.1, 0.13, 0.22);
-        mesh(G.box, M.carbon, -2.25, 0.4, 0, 0.16, 0.2, 1.5);                   // diffuser
-        for (const z of [0.32, -0.32]) { const ex = mesh(G.rimGeo, M.rim, -2.33, 0.42, z, 0.06, 0.06, 0.1); ex.rotation.y = Math.PI / 2; } // exhausts
-        mesh(G.box, M.carbon, -2.28, 0.56, 0, 0.08, 0.1, 0.5);                  // dark panel between the lights
-        mesh(G.box, M.carbon, -1.95, 1.05, 0, 0.36, 0.04, 1.72, true);          // wing
-        for (const z of [0.55, -0.55]) mesh(G.box, M.carbon, -1.98, 0.97, z, 0.12, 0.14, 0.05);
-        for (const z of [0.6, -0.6]) mesh(G.box, M.head, 2.2, 0.55, z, 0.12, 0.05, 0.38);
-        for (const z of [1.0, -1.0]) mesh(G.box, M.carbon, 0.55, 0.92, z, 0.18, 0.07, 0.12); // mirrors
-        for (const z of [0.97, -0.97]) mesh(G.box, M.carbon, -0.2, 0.52, z, 0.9, 0.16, 0.04); // side intakes
-        mesh(G.box, M.carbon, 0, 0.29, 0, 4.0, 0.06, 1.7);                       // side skirts
-      } else {
+      if (fancy) hypercar(mesh, paint(color, true));
+      else {
         for (const z of [0.62, -0.62]) mesh(G.box, M.tail, -L / 2 - 0.08, kind === 'van' ? 0.9 : 0.72, z, 0.08, 0.16, 0.34);
         mesh(G.box, M.dark, -L / 2 - 0.06, 0.42, 0, 0.08, 0.14, 1.6);
       }
@@ -453,6 +502,13 @@
   }
 
   /* ---------- Engine sound ---------- */
+  // Pretend gears: which gear (0 = first) and how far up its revs (0 to 1), for the sound and the rev dial.
+  const GEARS = [0, 13, 24, 35, 47, 60, 999];
+  function gearOf(v) {
+    const a = Math.abs(v);
+    let gi = 0; while (a > GEARS[gi + 1]) gi++;
+    return [gi, clamp((a - GEARS[gi]) / ((GEARS[gi + 1] === 999 ? 80 : GEARS[gi + 1]) - GEARS[gi]), 0, 1)];
+  }
   const E = { o1: null, o2: null, f: null, g: null, seen: 0, timer: 0 };
   function engine(v, thr) {
     E.seen = performance.now();
@@ -469,10 +525,7 @@
         E.timer = setInterval(() => { if (E.g && performance.now() - E.seen > 150) E.g.gain.setTargetAtTime(0, ac.currentTime, 0.03); }, 100);
       } catch (e) { E.g = null; return; }
     }
-    // Pretend gears: the note climbs through each gear and drops at the change.
-    const gears = [0, 13, 24, 35, 47, 60, 999], a = Math.abs(v);
-    let gi = 0; while (a > gears[gi + 1]) gi++;
-    const frac = clamp((a - gears[gi]) / ((gears[gi + 1] === 999 ? 80 : gears[gi + 1]) - gears[gi]), 0, 1);
+    const [gi, frac] = gearOf(v);
     const f = 48 + frac * 70 + gi * 6, t = ac.currentTime;
     E.o1.frequency.setTargetAtTime(f, t, 0.04); E.o2.frequency.setTargetAtTime(f / 2, t, 0.04);
     E.f.frequency.setTargetAtTime(500 + thr * 900 + frac * 300, t, 0.05);
@@ -490,10 +543,10 @@
     if (!stage || document.getElementById('coast-tune-btn')) return;
     const btn = document.createElement('button');
     btn.id = 'coast-tune-btn'; btn.type = 'button'; btn.textContent = 'TUNE';
-    btn.style.cssText = 'position:absolute;right:8px;bottom:8px;z-index:5;padding:6px 10px;font:12px monospace;background:rgba(10,10,20,.7);color:#fff;border:1px solid rgba(255,255,255,.5);border-radius:6px';
+    btn.style.cssText = 'position:absolute;right:8px;top:8px;z-index:5;padding:6px 10px;font:12px monospace;background:rgba(10,10,20,.7);color:#fff;border:1px solid rgba(255,255,255,.5);border-radius:6px';
     const box = document.createElement('div');
     box.hidden = true;
-    box.style.cssText = 'position:absolute;left:8px;right:8px;bottom:44px;z-index:5;padding:10px 12px;background:rgba(10,10,20,.85);color:#fff;font:12px monospace;border-radius:8px;max-height:70%;overflow:auto';
+    box.style.cssText = 'position:absolute;left:8px;right:8px;top:44px;z-index:5;padding:10px 12px;background:rgba(10,10,20,.85);color:#fff;font:12px monospace;border-radius:8px;max-height:70%;overflow:auto';
     const vals = document.createElement('p'); vals.style.cssText = 'margin:8px 0 0;opacity:.8;user-select:all';
     const show = () => { vals.textContent = SLIDERS.map(([k]) => k + ' ' + tune[k]).join(' · '); };
     const inputs = [];
@@ -531,7 +584,7 @@
     reset() {
       newRoad(); growRoad(1200);
       this.pl = { s: 30, d: LANES[1], rel: 0, v: 0, r: 0, steer: 0, slip: 0, roll: 0, pitch: 0, scrape: 0 };
-      this.dist = 0; this.t = 0; this.shake = 0; this.bumpAt = 0; this.kmShown = -1;
+      this.dist = 0; this.t = 0; this.shake = 0; this.bumpAt = 0; this.kmShown = -1; this.passed = 0; this.passFx = 0;
       this.keys = {}; this.stick = { down: false, base: null, x: 0, y: 0 }; this.auto = Arcade.touch;
       this.cam = null;
       this.traffic = [];
@@ -565,7 +618,7 @@
         const cruise = kind === 'truck' ? rnd(22, 25) : lane === 0 ? rnd(30, 35) : lane === 1 ? rnd(26, 31) : rnd(22, 27);
         const cols = ['#f4f4f2', '#1e1f24', '#7d8590', '#2f5fa8', '#b8bcc2', '#8a1c22', '#e9c46a', '#3f6b4c', '#d96c2c'];
         growRoad(s + 50);
-        this.traffic.push({ s, d: LANES[lane], lane, v: cruise, cruise, kind, col: cols[Math.floor(Math.random() * cols.length)], change: rnd(5, 16), len: SIZES[kind][0], wid: SIZES[kind][1], o: null });
+        this.traffic.push({ s, d: LANES[lane], lane, v: cruise, cruise, kind, col: cols[Math.floor(Math.random() * cols.length)], change: rnd(5, 16), len: SIZES[kind][0], wid: SIZES[kind][1], o: null, ahead: s > pl.s });
         return;
       }
     },
@@ -659,6 +712,13 @@
 
       // Traffic.
       for (const t of this.traffic) this.drive(t, dt);
+      // Count the cars you overtake.
+      for (const t of this.traffic) {
+        const ahead = t.s > pl.s;
+        if (t.ahead && !ahead && pl.v > t.v) { this.passed++; this.passFx = 1; }
+        t.ahead = ahead;
+      }
+      this.passFx = Math.max(0, this.passFx - dt * 2);
       for (const t of this.traffic) this.hit(t);
       this.traffic = this.traffic.filter((t) => { const keep = t.s > pl.s - 90 && t.s < pl.s + 1000; if (!keep && t.o) t.o.g.visible = false, t.o.free = true; return keep; });
       while (this.traffic.length < 18) this.spawn(pl.v > 24 || Math.random() < 0.5 ? rnd(380, 680) : -rnd(130, 170));
@@ -758,6 +818,7 @@
         G.sunDisc.position.copy(cp).addScaledVector(G.sunDir, 1400); G.sunDisc.lookAt(cp);
         G.glow.position.copy(cp).addScaledVector(G.sunDir, 1300);
         for (const [s, x, y, z] of G.clouds) s.position.set(cp.x + x, y, cp.z + z);
+        for (const [b, [x, z], y, ph] of G.balloons) b.position.set(cp.x + x, y + Math.sin(this.t * 0.4 + ph) * 3, cp.z + z);
         // The sea moves with you in whole wave lengths, so the waves don't slide along with the car.
         const step = 5000 / 260;
         G.sea.position.x = Math.round(c.x / step) * step; G.sea.position.z = Math.round(c.z / step) * step;
@@ -765,6 +826,7 @@
         // The sun's shadows only cover the ground round your car.
         const car = G.player.g.position;
         G.sun.position.set(car.x + G.sunDir.x * 60, car.y + 30, car.z + G.sunDir.z * 60); G.sun.target.position.copy(car); G.sun.target.updateMatrixWorld();
+        G.fill.position.set(cp.x, cp.y + 3, cp.z); G.fill.target.position.copy(car); G.fill.target.updateMatrixWorld();
       }
 
       // A phone that can't keep up (under about 38 frames a second for 3 seconds) gets a smaller picture.
@@ -778,23 +840,91 @@
     },
     hud() {
       const pl = this.pl, kmh = Math.round(Math.abs(pl.v) * 3.6);
-      ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
-      ctx.fillStyle = 'rgba(10,10,20,0.45)'; ctx.fillRect(W / 2 - 62, H - 70, 124, 56);
-      ctx.fillStyle = '#ffffff'; ctx.font = font(22); ctx.fillText(String(kmh), W / 2, H - 38);
-      ctx.font = font(8); ctx.fillStyle = 'rgba(255,255,255,0.75)'; ctx.fillText('KM/H', W / 2, H - 22);
-      ctx.textAlign = 'left'; ctx.font = font(9); ctx.fillStyle = 'rgba(10,10,20,0.45)'; ctx.fillRect(6, 6, 110, 22);
-      ctx.fillStyle = '#ffffff'; ctx.fillText((this.dist / 1000).toFixed(2) + ' KM', 12, 22);
-      // Steering, as a small bar, so a phone player can see how far the finger turns the wheel.
+      const ui = (px) => 'italic 800 ' + px + 'px Archivo, "Arial Black", sans-serif';
+      const text = (str, x, y, px, col, align) => {
+        ctx.font = ui(px); ctx.textAlign = align || 'left';
+        ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillText(str, x + 1.5, y + 1.5);
+        ctx.fillStyle = col; ctx.fillText(str, x, y);
+      };
+      ctx.textBaseline = 'alphabetic';
+
+      // Top left: the clock, in big red racing numbers, and the distance under it.
+      const tm = Math.floor(this.t / 60), ts = this.t - tm * 60;
+      text('TIME', 12, 20, 10, 'rgba(255,255,255,0.8)');
+      text(tm + ':' + (ts < 10 ? '0' : '') + ts.toFixed(2), 10, 50, 30, '#ff3b3b');
+      text((this.dist / 1000).toFixed(2) + ' KM', 12, 68, 11, '#ffffff');
+
+      // Top middle: overtakes, with a star at 10, 25 and 50.
+      const n = this.passed, pop = 1 + this.passFx * 0.25;
+      ctx.save(); ctx.translate(W / 2, 20);
+      ctx.fillStyle = 'rgba(255,255,255,0.92)';
+      ctx.beginPath(); ctx.moveTo(-46, -9); ctx.lineTo(50, -9); ctx.lineTo(46, 6); ctx.lineTo(-50, 6); ctx.closePath(); ctx.fill();
+      ctx.font = ui(10); ctx.textAlign = 'center'; ctx.fillStyle = '#14161c'; ctx.fillText('OVERTAKES', 0, 2);
+      ctx.restore();
+      ctx.save(); ctx.translate(W / 2, 50); ctx.scale(pop, pop); text(String(n), 0, 0, 26, '#ffffff', 'center'); ctx.restore();
+      for (let k = 0; k < 3; k++) {
+        const x = W / 2 - 16 + k * 16, y = 62, on = n >= [10, 25, 50][k];
+        ctx.fillStyle = on ? '#ffd34d' : 'rgba(255,255,255,0.35)';
+        ctx.beginPath();
+        for (let q = 0; q < 10; q++) { const r = q % 2 ? 2.6 : 6, a = -Math.PI / 2 + q * Math.PI / 5; ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); }
+        ctx.closePath(); ctx.fill();
+      }
+
+      // Bottom left: a round map of the road ahead, turned so you always drive up.
+      const mx = 62, my = H - 66, mr = 50;
+      ctx.save();
+      ctx.beginPath(); ctx.arc(mx, my, mr, 0, Math.PI * 2); ctx.fillStyle = 'rgba(12,14,20,0.6)'; ctx.fill();
+      ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.stroke();
+      ctx.clip();
+      const here = at(pl.s, G.o), cx0 = here.x, cz0 = here.z, h0 = here.h + pl.rel, ch = Math.cos(h0), sh = Math.sin(h0), k = 0.16;
+      const toMap = (x, z) => { const dx = x - cx0, dz = z - cz0; return [mx + (-dx * sh + dz * ch) * k, my + 16 - (dx * ch + dz * sh) * k]; };
+      ctx.beginPath();
+      for (let ss = Math.max(0, pl.s - 120); ss < pl.s + 420; ss += 8) { const q = at(ss, G.o2); const [x, y] = toMap(q.x, q.z); if (ss === Math.max(0, pl.s - 120)) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.lineWidth = 7; ctx.stroke();
+      ctx.strokeStyle = '#ff8a3d'; ctx.lineWidth = 4; ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      for (const t of this.traffic) {
+        if (Math.abs(t.s - pl.s) > 300) continue;
+        const q = spot(t.s, t.d, G.o2), [x, y] = toMap(q.x, q.z);
+        ctx.fillRect(x - 1.5, y - 1.5, 3, 3);
+      }
+      ctx.restore();
+      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(mx, my + 8); ctx.lineTo(mx + 6, my + 22); ctx.lineTo(mx, my + 18); ctx.lineTo(mx - 6, my + 22); ctx.closePath(); ctx.fill();
+
+      // Bottom right: the rev dial, with the gear in the middle and the speed under it.
+      const [gi, frac] = gearOf(pl.v), rpm = Math.abs(pl.v) < 0.5 ? 0.9 : 1.6 + frac * 6;
+      const dx = W - 68, dy = H - 66, dr = 54, a0 = Math.PI * 0.75, sweep = Math.PI * 1.5, ang = (r) => a0 + sweep * r / 8;
+      ctx.save();
+      ctx.beginPath(); ctx.arc(dx, dy, dr, 0, Math.PI * 2); ctx.fillStyle = 'rgba(12,14,20,0.6)'; ctx.fill();
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.beginPath(); ctx.arc(dx, dy, dr - 6, a0, ang(7)); ctx.stroke();
+      ctx.strokeStyle = '#ff3b3b'; ctx.beginPath(); ctx.arc(dx, dy, dr - 6, ang(7), ang(8)); ctx.stroke();
+      ctx.strokeStyle = rpm > 7 ? '#ff3b3b' : '#ffffff'; ctx.beginPath(); ctx.arc(dx, dy, dr - 6, a0, ang(Math.min(8, rpm))); ctx.stroke();
+      ctx.font = ui(9); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      for (let r = 0; r <= 8; r++) {
+        const a = ang(r);
+        ctx.fillStyle = r >= 7 ? '#ff6b6b' : 'rgba(255,255,255,0.8)';
+        ctx.fillText(String(r), dx + Math.cos(a) * (dr - 18), dy + Math.sin(a) * (dr - 18));
+      }
+      const na = ang(Math.min(8.2, rpm));
+      ctx.strokeStyle = '#ff3b3b'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(dx + Math.cos(na) * 10, dy + Math.sin(na) * 10); ctx.lineTo(dx + Math.cos(na) * (dr - 8), dy + Math.sin(na) * (dr - 8)); ctx.stroke();
+      ctx.textBaseline = 'alphabetic';
+      text(Math.abs(pl.v) < 0.5 && !this.keys.u && !this.auto ? 'N' : pl.v < -0.3 ? 'R' : String(gi + 1), dx, dy + 10, 30, '#ffffff', 'center');
+      text(String(kmh), dx, dy + 32, 15, '#ffffff', 'center');
+      ctx.font = ui(7); ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.fillText('KM/H', dx, dy + 42);
+      ctx.restore();
+
+      // Steering, as a thin bar at the bottom, so a phone player can see how far the finger turns the wheel.
       if (this.stick.base || Arcade.touch) {
-        ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(W / 2 - 60, H - 8, 120, 3);
-        ctx.fillStyle = '#5ce1e6'; ctx.fillRect(W / 2 + Math.min(0, pl.steer * 60), H - 8, Math.abs(pl.steer * 60), 3);
+        ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(W / 2 - 50, H - 8, 100, 3);
+        ctx.fillStyle = '#ff8a3d'; ctx.fillRect(W / 2 + Math.min(0, pl.steer * 50), H - 8, Math.abs(pl.steer * 50), 3);
       }
       if (this.t < 5) {
-        ctx.globalAlpha = Math.min(1, 5 - this.t); ctx.textAlign = 'center';
+        ctx.globalAlpha = Math.min(1, 5 - this.t);
         ctx.fillStyle = 'rgba(10,10,20,0.55)'; ctx.fillRect(30, 96, W - 60, 46);
-        ctx.fillStyle = '#ffffff'; ctx.font = font(8);
-        ctx.fillText(this.auto ? 'FINGER DOWN, SLIDE TO STEER' : 'ARROWS OR WASD TO DRIVE', W / 2, 116);
-        ctx.fillText(this.auto ? 'SLIDE DOWN TO BRAKE' : 'TUNE: CHANGE THE FEEL', W / 2, 132);
+        text(this.auto ? 'FINGER DOWN, SLIDE TO STEER' : 'ARROWS OR WASD TO DRIVE', W / 2, 115, 12, '#ffffff', 'center');
+        text(this.auto ? 'SLIDE DOWN TO BRAKE' : 'TUNE: CHANGE THE FEEL', W / 2, 133, 12, '#ffffff', 'center');
         ctx.globalAlpha = 1;
       }
     },
