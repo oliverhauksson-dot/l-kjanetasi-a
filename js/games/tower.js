@@ -8,11 +8,14 @@
   const CELL = 40, COLS = 12, ROWS = 14, MAP_H = ROWS * CELL; // The map is 480 x 560, taller than wide. The buttons sit under it.
   const LIVES = 10;
   // Grind mode: fewer coins to start and tougher monsters from wave 1, but no sudden jump after wave 25, so a strong
-  // defense can keep going past wave 1000. Stars have no limit there, and each one costs more than the last.
+  // defense can keep going past wave 1000. Tier 3 towers have no top level there, and each level costs more than the last.
   // Waves stop growing at 45 monsters (and 5 bosses), and there are 4x and 8x speeds. No leaderboard: its best stays on this device.
-  // In simulated games a test player with 12 towers that kept spending its coins reached wave 1300, one with 8 towers
-  // that spent less often reached wave 840, and one that filled the map with towers passed wave 3000.
-  const GRIND = { coins: 100, maxFoes: 45, maxBoss: 5, starDmg: 1.25, starCost: 1.25, hp: 1.3, hpQ: 0.00307, hpE: 2.35 };
+  // In simulated games (16 Dec 2026, after tiers and the 7000-coin enhancement) a test player that kept 12 towers and
+  // spent its coins every 40 seconds passed wave 1200 without losing a life on five maps of six, and on a seventh it went on
+  // to fall near wave 2800. The dangerous part is the first 30 waves: on the sixth map it fell on wave 30, and a player with
+  // 8 towers that rarely spent fell on wave 20 on one map of three.
+  // lvBase sets how far a run goes: at 40 the same players fell near wave 1100, at 18 they were still alive at 3000.
+  const GRIND = { coins: 100, maxFoes: 45, maxBoss: 5, lvDmg: 1.25, lvCost: 1.25, lvBase: 30, hp: 1.3, hpQ: 0.00307, hpE: 2.35 };
   let grind = false; // True while a Grind game is on.
 
   // The map. A new one every day, the same for everyone that day: the path, the trees and the look (grass, snow, sand
@@ -129,22 +132,33 @@
     { id: 'ice', name: 'ICE', cost: 60, range: 86, rate: 0.9, dmg: 4, color: '#5ce1e6', key: 'Digit3' },
     { id: 'zap', name: 'ZAP', cost: 150, range: 110, rate: 1.2, dmg: 22, color: '#a78bfa', key: 'Digit4' },
   ];
-  const MAX_LV = 3;
-  // Enhancements: a level 3 tower can turn into one of two stronger towers. Each changes how the tower fights.
+  // A tower grows through 3 tiers with 10 levels each. Tier 1 is the tower as built. Enhancing turns it into one of two
+  // tier 2 towers, which fight in a new way, and enhancing again into that tower's tier 3 form. A tower can be enhanced
+  // at any level: it keeps the levels it had in the tier it leaves (t.past), and starts the new tier at level 1.
+  // Enhancing is the big buy: the first one of a game costs 7000 coins, and each one after that costs 15% more than the last.
+  // In Grind a tier 3 tower has no top level.
+  const LEVELS = 10, TIERS = 3, ENHANCE = 7000, INFLATION = 1.15;
+  let bought = 0; // Enhancements bought this game.
+  const enhCost = () => Math.round(ENHANCE * INFLATION ** bought / 10) * 10;
+  const POWER = [1.5, 1.5]; // What an enhancement adds to the damage at tier 2 and again at tier 3, on top of what each tower's new form does.
   const BRANCHES = [
-    [{ id: 'sniper', name: 'SNIPER', about: 'HUGE RANGE, BIG HITS, IGNORES ARMOR' }, { id: 'volley', name: 'VOLLEY', about: 'SHOOTS 3 MONSTERS AT ONCE' }],
-    [{ id: 'mortar', name: 'MORTAR', about: 'SHOOTS FAR, BIGGER BLAST' }, { id: 'fire', name: 'FIRE BOMB', about: 'SETS MONSTERS ON FIRE' }],
-    [{ id: 'blizzard', name: 'BLIZZARD', about: 'SLOWS EVERY MONSTER IN RANGE' }, { id: 'freeze', name: 'DEEP FREEZE', about: 'ALMOST STOPS ONE MONSTER' }],
-    [{ id: 'storm', name: 'STORM', about: 'LIGHTNING JUMPS TO 9 MONSTERS' }, { id: 'overload', name: 'OVERLOAD', about: 'ONE HUGE BOLT, GREAT ON BOSSES' }],
+    [{ id: 'sniper', name: 'SNIPER', about: 'HUGE RANGE, BIG HITS, IGNORES ARMOR', top: 'DEADEYE' }, { id: 'volley', name: 'VOLLEY', about: 'SHOOTS 3 MONSTERS AT ONCE', top: 'ARROW STORM' }],
+    [{ id: 'mortar', name: 'MORTAR', about: 'SHOOTS FAR, BIGGER BLAST', top: 'SIEGE GUN' }, { id: 'fire', name: 'FIRE BOMB', about: 'SETS MONSTERS ON FIRE', top: 'INFERNO' }],
+    [{ id: 'blizzard', name: 'BLIZZARD', about: 'SLOWS EVERY MONSTER IN RANGE', top: 'ICE AGE' }, { id: 'freeze', name: 'DEEP FREEZE', about: 'ALMOST STOPS ONE MONSTER', top: 'ABSOLUTE ZERO' }],
+    [{ id: 'storm', name: 'STORM', about: 'LIGHTNING JUMPS TO 9 MONSTERS', top: 'TEMPEST' }, { id: 'overload', name: 'OVERLOAD', about: 'ONE HUGE BOLT, GREAT ON BOSSES', top: 'MEGA BOLT' }],
   ];
   const branchOf = (t) => (t.br ? BRANCHES[t.type].find((b) => b.id === t.br) : null);
-  const stat = (t) => { // A tower's numbers at its level, and with its enhancement.
-    const k = TOWERS[t.type], lv = Math.min(t.lv, MAX_LV) - 1;
+  const tierOf = (t) => t.tier || 1;
+  const nameOf = (t) => { const b = branchOf(t); return !b ? TOWERS[t.type].name : tierOf(t) > 2 ? b.top : b.name; };
+  // How far a tower got through a tier's 10 levels, from 0 (level 1) to 2 (level 10).
+  const grown = (t, tier) => (tierOf(t) < tier ? 0 : 2 * (Math.min(tierOf(t) > tier ? t.past[tier - 1] : t.lv, LEVELS) - 1) / (LEVELS - 1));
+  const stat = (t) => { // A tower's numbers at its tier and level.
+    const k = TOWERS[t.type], a = grown(t, 1), b = grown(t, 2), c = grown(t, 3), top = tierOf(t) > 2;
     const s = {
-      range: k.range * (1 + 0.12 * lv), rate: k.rate * (1 - 0.12 * lv), dmg: k.dmg * (1 + 0.65 * lv),
-      splash: (k.splash || 0) + 6 * lv, slow: 0.35 + 0.1 * lv, chain: 3 + lv, jump: 75, shots: 1, pierce: false, burn: 0, area: false,
+      range: k.range * (1 + 0.12 * a), rate: k.rate * (1 - 0.12 * a), dmg: k.dmg * (1 + 1.2 * a),
+      splash: (k.splash || 0) + 6 * a, slow: 0.35 + 0.1 * a, chain: 3 + Math.round(a), jump: 75, shots: 1, pierce: false, burn: 0, area: false,
     };
-    switch (t.br) {
+    switch (t.br) { // Tier 2: each tower fights in its own way.
       case 'sniper': s.range *= 1.9; s.rate *= 1.5; s.dmg *= 3.6; s.pierce = true; break;
       case 'volley': s.shots = 3; s.rate *= 0.65; s.dmg *= 1.6; break;
       case 'mortar': s.range *= 1.8; s.splash *= 1.7; s.dmg *= 2; break;
@@ -154,23 +168,40 @@
       case 'storm': s.chain = 9; s.jump = 110; s.dmg *= 1.7; break;
       case 'overload': s.chain = 1; s.dmg *= 6; s.rate *= 0.6; s.pierce = true; break;
     }
-    // Star levels: an enhanced tower can be upgraded twice more (3 stars). Each star hits a lot harder.
-    const st = t.br ? Math.min(2, t.lv - MAX_LV - 1) : 0, more = t.br ? Math.max(0, t.lv - MAX_LV - 3) : 0;
-    if (more) s.dmg *= GRIND.starDmg ** more; // Grind: every star after the third.
-    if (st > 0) {
-      s.dmg *= 1 + 0.45 * st; s.range *= 1 + 0.06 * st; s.rate *= 1 - 0.08 * st; s.splash += 8 * st; s.slow = Math.min(0.9, s.slow + 0.04 * st);
-      if (t.br === 'volley') s.shots += st;
-      if (t.br === 'storm') s.chain += 2 * st;
+    if (t.br) s.dmg *= POWER[0];
+    if (b > 0) { // Tier 2 levels.
+      s.dmg *= 1 + 0.45 * b; s.range *= 1 + 0.06 * b; s.rate *= 1 - 0.08 * b; s.splash += 8 * b; s.slow = Math.min(0.9, s.slow + 0.04 * b);
+      if (t.br === 'volley') s.shots += Math.round(b);
+      if (t.br === 'storm') s.chain += Math.round(2 * b);
     }
-    if (t.br === 'fire') s.burn = s.dmg * 0.8; // Burn damage each second, for 3 seconds.
+    let burn = 0.8; // Fire: burn damage each second (for 3 seconds), as a share of the hit.
+    if (top) { // Tier 3: the same tower, a lot stronger, and its levels add more again.
+      s.dmg *= POWER[1];
+      switch (t.br) {
+        case 'sniper': s.dmg *= 1.7; break;
+        case 'volley': s.shots += 2; s.dmg *= 1.3; break;
+        case 'mortar': s.splash *= 1.3; s.dmg *= 1.5; break;
+        case 'fire': s.dmg *= 1.4; burn = 1.2; break;
+        case 'blizzard': s.slow = Math.min(0.9, s.slow + 0.08); s.dmg *= 1.7; break;
+        case 'freeze': s.slow = 0.9; s.dmg *= 1.7; break;
+        case 'storm': s.chain += 4; s.dmg *= 1.4; break;
+        case 'overload': s.dmg *= 1.8; break;
+      }
+      s.dmg *= 1 + 0.4 * c; s.range *= 1 + 0.03 * c; s.rate *= 1 - 0.05 * c;
+      if (t.lv > LEVELS) s.dmg *= GRIND.lvDmg ** (t.lv - LEVELS); // Grind: every level after 10.
+    }
+    if (t.br === 'fire') s.burn = s.dmg * burn;
     return s;
   };
-  const upCost = (t) => Math.round(TOWERS[t.type].cost * 0.75 * t.lv);
-  const enhCost = (t) => Math.round(TOWERS[t.type].cost * 2.5);
-  const MAX_STARS = 3, stars = (t) => (t.br ? t.lv - MAX_LV : 0), maxed = (t) => !grind && stars(t) >= MAX_STARS;
-  const starCost = (t) => { // 2nd star 1.5x the tower's price, 3rd star 2.25x. In Grind each one after that costs 1.25x the last.
-    const n = stars(t), k = TOWERS[t.type].cost;
-    return Math.round(n < MAX_STARS ? k * (0.75 + 0.75 * n) : k * 2.25 * GRIND.starCost ** (n - 2));
+  // What the next level costs, or null at the top level. A whole tier 1 costs 2.25x the tower's price in levels,
+  // tier 2 3.75x and tier 3 12x. In Grind each level after tier 3's 10th costs 1.25x the last.
+  const nextCost = (t) => {
+    const k = TOWERS[t.type].cost, tier = tierOf(t), L = t.lv;
+    if (L >= LEVELS && !(grind && tier >= TIERS)) return null;
+    if (tier === 1) return Math.max(1, Math.round(k * 0.05 * L));
+    if (tier === 2) return Math.round(k * (0.25 + L / 30));
+    if (L < LEVELS) return Math.round(k * (0.8 + 0.107 * L));
+    return Math.round(k * GRIND.lvBase * GRIND.lvCost ** (L - LEVELS + 1));
   };
   const sellValue = (t) => Math.floor(t.spent * 0.7);
   // Big amounts (Grind gets into millions of coins) are written short: 250K, 1.5M, 12M.
@@ -219,8 +250,8 @@
   const HUD_Y = MAP_H + 4, BTN_Y = MAP_H + 34, BTN_H = 60, ROW_Y = MAP_H + 102;
   const towerBtn = (i) => ({ x: 6 + i * 80, y: BTN_Y, w: 74, h: BTN_H });
   const GO_BTN = { x: 328, y: BTN_Y, w: 146, h: BTN_H };
-  const UP_BTN = { x: 196, y: ROW_Y, w: 136, h: 32 };
-  const SELL_BTN = { x: 338, y: ROW_Y, w: 136, h: 32 };
+  // With a tower picked: UPGRADE (a level), ENHANCE (the next tier) and SELL, to the right of its name.
+  const UP_BTN = { x: 142, y: ROW_Y, w: 108, h: 32 }, ENH_BTN = { x: 254, y: ROW_Y, w: 122, h: 32 }, SELL_BTN = { x: 380, y: ROW_Y, w: 94, h: 32 };
   const QUIT_BTN = { x: 338, y: ROW_Y, w: 136, h: 32 }; // Where SELL goes, so it shows only when no tower is picked.
   const AUTO_BTN = { x: 196, y: ROW_Y, w: 136, h: 32 }; // Where UPGRADE goes.
   let autoOn = false; // Auto mode: every wave starts by itself. Kept for the next game too (Play again).
@@ -246,6 +277,7 @@
         if (q.get('play') === 'tower' && q.has('beat')) this.mode = 'normal';
       }
       grind = this.mode === 'grind';
+      bought = 0;
       this.t = 0; this.score = 0; this.coins = grind ? GRIND.coins : 120; this.lives = LIVES; this.wave = 0; this.ended = false;
       this.towers = []; this.foes = []; this.shots = []; this.bolts = []; this.bits = []; this.pops = [];
       this.pick = 0; this.sel = null; this.choosing = false; this.hover = null; this.spd = 1; this.hurt = 0;
@@ -277,6 +309,7 @@
       if (e.code === 'Space' && !e.repeat) this.goButton();
       if (e.code === 'KeyA' && !e.repeat) this.toggleAuto();
       if (e.code === 'KeyU' && this.sel) this.upgrade();
+      if (e.code === 'KeyE' && this.sel && !e.repeat) this.enhanceButton();
       if ((e.code === 'KeyX' || e.code === 'Delete' || e.code === 'Backspace') && this.sel) this.sell();
     },
     point(p) { this.hover = p; },
@@ -292,6 +325,7 @@
         return;
       }
       if (this.sel && inside(p, UP_BTN)) return this.upgrade();
+      if (this.sel && inside(p, ENH_BTN)) return this.enhanceButton();
       if (this.sel && inside(p, SELL_BTN)) return this.sell();
       if (!this.sel && inside(p, QUIT_BTN)) return this.quit();
       if (!this.sel && inside(p, AUTO_BTN)) return this.toggleAuto();
@@ -329,7 +363,7 @@
       const k = TOWERS[this.pick];
       if (this.coins < k.cost) { this.say('NOT ENOUGH COINS'); sfx.tone(140, 0.08, 'square', 0.03); return; }
       this.coins -= k.cost;
-      const t = { type: this.pick, c, r, x: c * CELL + CELL / 2, y: r * CELL + CELL / 2, lv: 1, spent: k.cost, cool: 0, aim: 0, kick: 0, pop: { s: 0 } };
+      const t = { type: this.pick, c, r, x: c * CELL + CELL / 2, y: r * CELL + CELL / 2, tier: 1, lv: 1, spent: k.cost, cool: 0, aim: 0, kick: 0, pop: { s: 0 } };
       this.towers.push(t);
       tween(t.pop, { s: 1 }, 380, { ease: 'back' }); // It pops up out of the ground.
       this.puff(c * CELL + CELL / 2, r * CELL + CELL / 2, '#d8c79a', 10);
@@ -350,25 +384,37 @@
         sfx.tone(this.spd > 1 ? 440 * this.spd : 520, 0.06, 'square', 0.03);
       }
     },
-    upgrade() {
+    upgrade() { // One more level.
       const t = this.sel; if (!t) return;
-      if (t.br && maxed(t)) { this.say('THAT TOWER IS MAXED'); return; }
-      if (!t.br && t.lv >= MAX_LV) { this.choosing = true; sfx.tone(660, 0.05, 'square', 0.03); return; } // Pick one of two enhancements.
-      const cost = t.br ? starCost(t) : upCost(t);
+      const cost = nextCost(t);
+      if (cost === null) { this.say(tierOf(t) < TIERS ? 'TOP LEVEL. ENHANCE IT FOR MORE' : 'THAT TOWER IS MAXED'); return; }
       if (this.coins < cost) { this.say('NOT ENOUGH COINS'); sfx.tone(140, 0.08, 'square', 0.03); return; }
       this.coins -= cost; t.spent += cost; t.lv++;
-      t.pop = { s: 1.4 }; tween(t.pop, { s: 1 }, 500, { ease: 'elastic' });
-      this.puff(t.x, t.y, TOWERS[t.type].color, 14);
-      [523, 659, 784].forEach((f, i) => setTimeout(() => sfx.tone(f, 0.07, 'square', 0.03), i * 60));
+      t.pop = { s: 1.25 }; tween(t.pop, { s: 1 }, 400, { ease: 'elastic' });
+      this.puff(t.x, t.y, TOWERS[t.type].color, 8);
+      sfx.tone(523 + Math.min(t.lv, 12) * 40, 0.07, 'square', 0.03, 784 + Math.min(t.lv, 12) * 40);
     },
-    enhance(i) {
+    // ENHANCE: tier 1 first asks which of its two tier 2 towers, tier 2 goes straight on to its tier 3 form.
+    enhanceButton() {
+      const t = this.sel; if (!t) return;
+      if (tierOf(t) >= TIERS) { this.say('THAT IS THE TOP TIER'); return; }
+      if (this.coins < enhCost()) { this.say('ENHANCING COSTS ' + num(enhCost()) + ' COINS'); sfx.tone(140, 0.08, 'square', 0.03); return; }
+      if (tierOf(t) === 1) { this.choosing = true; sfx.tone(660, 0.05, 'square', 0.03); return; }
+      this.grow(t, branchOf(t).top);
+    },
+    enhance(i) { // Tier 1 into one of its two tier 2 towers.
       const t = this.sel; if (!t || t.br) return;
-      const b = BRANCHES[t.type][i], cost = enhCost(t);
-      if (this.coins < cost) { this.say('NOT ENOUGH COINS'); sfx.tone(140, 0.08, 'square', 0.03); return; }
-      this.coins -= cost; t.spent += cost; t.br = b.id; t.lv = MAX_LV + 1; this.choosing = false;
+      if (this.coins < enhCost()) { this.say('NOT ENOUGH COINS'); sfx.tone(140, 0.08, 'square', 0.03); return; }
+      t.br = BRANCHES[t.type][i].id; this.choosing = false;
+      this.grow(t, BRANCHES[t.type][i].name);
+    },
+    grow(t, name) { // Pays for the enhancement and goes up a tier: level 1 of the new tower. The next one costs more.
+      const cost = enhCost();
+      this.coins -= cost; t.spent += cost; bought++;
+      t.past = (t.past || []).concat(t.lv); t.tier = tierOf(t) + 1; t.lv = 1;
       t.pop = { s: 1.6 }; tween(t.pop, { s: 1 }, 600, { ease: 'elastic' });
-      this.puff(t.x, t.y, '#ffd27a', 24); this.puff(t.x, t.y, TOWERS[t.type].color, 14);
-      this.say(b.name + '!');
+      this.puff(t.x, t.y, t.tier > 2 ? '#bff6ff' : '#ffd27a', 24); this.puff(t.x, t.y, TOWERS[t.type].color, 14);
+      this.say(name + '!');
       [523, 659, 784, 1047].forEach((f, n) => setTimeout(() => sfx.tone(f, 0.08, 'square', 0.035), n * 70));
     },
     sell() {
@@ -706,7 +752,7 @@
       const k = TOWERS[t.type], x = t.x, y = t.y, kick = t.kick > 0 ? t.kick * 20 : 0, alpha = icon ? ctx.globalAlpha : 1;
       ctx.globalAlpha = ghost ? 0.55 : alpha;
       ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(x, y + 14, 17, 6, 0, 0, Math.PI * 2); ctx.fill();
-      if (t.br) { this.drawElite(t, x, y, kick); ctx.globalAlpha = 1; return; }
+      if (t.br) { this.drawElite(t, x, y, kick, icon); ctx.globalAlpha = 1; return; }
       ctx.fillStyle = '#2b2738'; ctx.fillRect(x - 15, y - 5, 30, 20);
       ctx.fillStyle = '#6d688a'; ctx.fillRect(x - 14, y - 4, 28, 18);
       ctx.fillStyle = '#8f8aa8'; ctx.fillRect(x - 14, y - 4, 28, 4);
@@ -741,16 +787,33 @@
         ctx.fillStyle = k.color; ctx.beginPath(); ctx.arc(x, y - 22, 7, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = 'rgba(244,236,220,' + glow.toFixed(2) + ')'; ctx.beginPath(); ctx.arc(x, y - 22, 3, 0, Math.PI * 2); ctx.fill();
       }
-      if (!icon) { ctx.fillStyle = k.color; for (let i = 0; i < t.lv; i++) ctx.fillRect(x - 10 + i * 8, y + 7, 5, 4); } // One mark per level.
+      if (!icon && !ghost) this.tag(t, x, y);
       ctx.globalAlpha = 1;
     },
-    // An enhanced tower: a new tower of its own on a gold-trimmed base, with one gold star per star level under it.
-    drawElite(t, x, y, kick) {
-      const T = this.t, ph = T * 4 + t.c;
+    // The little sign under a tower: its level, after one gold star for tier 2 or two for tier 3.
+    tag(t, x, y) {
+      const n = tierOf(t) - 1, text = String(t.lv);
+      ctx.font = font(8); const w = ctx.measureText(text).width + 6 + n * 10;
+      ctx.fillStyle = 'rgba(29,24,40,.9)'; ctx.fillRect(x - w / 2, y + 4, w, 12);
+      for (let i = 0; i < n; i++) this.star(x - w / 2 + 6 + i * 10, y + 10, 4, n > 1 ? '#bff6ff' : '#ffd27a');
+      ctx.fillStyle = n > 1 ? '#bff6ff' : n ? '#ffd27a' : TOWERS[t.type].color; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.fillText(text, x - w / 2 + 3 + n * 10, y + 11);
+    },
+    // A tier 2 tower: a new tower of its own on a gold-trimmed base. Tier 3 is the same tower grown bigger, on a
+    // diamond-trimmed base, with a glow under it and sparks circling it.
+    drawElite(t, x, y, kick, icon) {
+      const T = this.t, ph = T * 4 + t.c, top = tierOf(t) > 2;
+      if (top) {
+        const glow = 0.3 + 0.12 * Math.sin(T * 3 + t.c);
+        ctx.fillStyle = TOWERS[t.type].color; ctx.globalAlpha *= glow;
+        ctx.beginPath(); ctx.ellipse(x, y + 10, 24, 12, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha /= glow;
+        ctx.save(); ctx.translate(x, y + 14); ctx.scale(1.14, 1.14); ctx.translate(-x, -y - 14);
+      }
       ctx.fillStyle = '#1d1828'; ctx.fillRect(x - 16, y - 6, 32, 22);
       ctx.fillStyle = '#4f4868'; ctx.fillRect(x - 15, y - 5, 30, 20);
-      ctx.fillStyle = '#ffd27a'; ctx.fillRect(x - 15, y - 5, 30, 3); ctx.fillRect(x - 15, y - 5, 3, 20); ctx.fillRect(x + 12, y - 5, 3, 20);
-      ctx.fillStyle = '#c9933a'; ctx.fillRect(x - 15, y + 13, 30, 2);
+      ctx.fillStyle = top ? '#bff6ff' : '#ffd27a'; ctx.fillRect(x - 15, y - 5, 30, 3); ctx.fillRect(x - 15, y - 5, 3, 20); ctx.fillRect(x + 12, y - 5, 3, 20);
+      ctx.fillStyle = top ? '#5ce1e6' : '#c9933a'; ctx.fillRect(x - 15, y + 13, 30, 2);
       switch (t.br) {
         case 'sniper': { // A tall lookout tower with a long crossbow on top.
           ctx.fillStyle = '#3a2614'; ctx.fillRect(x - 9, y - 33, 18, 30);
@@ -842,14 +905,15 @@
           break;
         }
       }
-      // Gold stars under the tower: one for each star level. Past 3 (Grind) a star with the number on a little tag.
-      const n = stars(t);
-      if (n > MAX_STARS) {
-        ctx.font = font(8); const w = ctx.measureText(String(n)).width + 16;
-        ctx.fillStyle = 'rgba(29,24,40,.9)'; ctx.fillRect(x - w / 2, y + 4, w, 12);
-        this.star(x - w / 2 + 6, y + 10, 4.5, '#ffd27a');
-        ctx.fillStyle = '#ffd27a'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(String(n), x - w / 2 + 12, y + 11);
-      } else for (let i = 0; i < n; i++) this.star(x - (n - 1) * 6 + i * 12, y + 10, 4.5, '#ffd27a');
+      if (top) {
+        ctx.restore();
+        for (let i = 0; i < 3; i++) { // Sparks circling a tier 3 tower.
+          const a = T * 2.2 + t.c + i * 2.094, sx = x + Math.cos(a) * 21, sy = y - 12 + Math.sin(a) * 9;
+          ctx.fillStyle = '#ffffff'; ctx.fillRect(sx - 1.5, sy - 1.5, 3, 3);
+          ctx.fillStyle = '#bff6ff'; ctx.fillRect(sx - 3, sy - 0.5, 6, 1); ctx.fillRect(sx - 0.5, sy - 3, 1, 6);
+        }
+      }
+      if (!icon) this.tag(t, x, y);
     },
     star(x, y, r, color) {
       ctx.fillStyle = '#1d1828'; ctx.beginPath();
@@ -940,7 +1004,7 @@
       const best = store.get('tower'), bestW = store.get('towergrindwave');
       const info = {
         normal: { name: 'NORMAL', color: C.lime, lines: ['THE USUAL GAME', 'SCORES GO ON THE LEADERBOARD'], best: best === null ? 'NOT PLAYED YET' : 'YOUR BEST: ' + best },
-        grind: { name: 'GRIND', color: C.pink, lines: ['MUCH HARDER FROM WAVE 1', 'BUT IT NEVER ENDS: GO PAST 1000', 'NO STAR LIMIT, UP TO 8x SPEED', 'NO LEADERBOARD'], best: bestW ? 'YOUR BEST: WAVE ' + bestW : 'NOT PLAYED YET' },
+        grind: { name: 'GRIND', color: C.pink, lines: ['MUCH HARDER FROM WAVE 1', 'BUT IT NEVER ENDS: GO PAST 1000', 'NO TOP LEVEL, UP TO 8x SPEED', 'NO LEADERBOARD'], best: bestW ? 'YOUR BEST: WAVE ' + bestW : 'NOT PLAYED YET' },
       };
       MODE_BTN.forEach((b, i) => {
         const m = info[b.m], on = this.last === b.m;
@@ -1059,7 +1123,7 @@
 
       ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
       if (this.sel && this.choosing) {
-        const t = this.sel, cost = enhCost(t), off = this.coins < cost;
+        const t = this.sel, cost = enhCost(), off = this.coins < cost;
         BRANCHES[t.type].forEach((b, i) => this.button(BR_BTN[i], b.name, '●' + num(cost), '#ffd27a', false, off));
         this.button(BACK_BTN, 'BACK', '', C.muted, false);
         // What each choice does, on a panel over the bottom of the map.
@@ -1071,14 +1135,14 @@
           ctx.fillStyle = C.ink; ctx.fillText(b.about, 10 + ctx.measureText((i + 1) + ' ' + b.name + ': ').width, MAP_H - 40 + i * 20);
         });
       } else if (this.sel) {
-        const t = this.sel, k = TOWERS[t.type], b = branchOf(t), cost = upCost(t);
-        ctx.font = font(10); ctx.fillStyle = b ? '#ffd27a' : k.color; ctx.fillText(b ? b.name : k.name, 8, ROW_Y + 8);
+        const t = this.sel, k = TOWERS[t.type], tier = tierOf(t), cost = nextCost(t), gold = tier > 2 ? '#bff6ff' : '#ffd27a';
+        ctx.font = font(9); ctx.fillStyle = tier > 1 ? gold : k.color; ctx.fillText(nameOf(t), 8, ROW_Y + 8);
         ctx.font = font(8); ctx.fillStyle = C.muted;
-        ctx.fillText(b ? 'STARS ' + stars(t) + (grind ? ', NO LIMIT' : ' OF ' + MAX_STARS) : 'LEVEL ' + t.lv + ' OF ' + MAX_LV, 8, ROW_Y + 25);
-        if (b && maxed(t)) this.button(UP_BTN, 'MAXED', '', C.muted, false, true);
-        else if (b) this.button(UP_BTN, 'ADD A STAR', '●' + num(starCost(t)), '#ffd27a', false, this.coins < starCost(t));
-        else if (t.lv >= MAX_LV) this.button(UP_BTN, 'ENHANCE ★', '●' + num(enhCost(t)), '#ffd27a', false, this.coins < enhCost(t));
+        ctx.fillText('TIER ' + tier + ' LV ' + t.lv + (t.lv > LEVELS ? '' : '/' + LEVELS), 8, ROW_Y + 25);
+        if (cost === null) this.button(UP_BTN, 'TOP LEVEL', '', C.muted, false, true);
         else this.button(UP_BTN, 'UPGRADE', '●' + num(cost), C.lime, false, this.coins < cost);
+        if (tier >= TIERS) this.button(ENH_BTN, 'TOP TIER', '', C.muted, false, true);
+        else this.button(ENH_BTN, tier > 1 ? 'ENHANCE ★★' : 'ENHANCE ★', '●' + num(enhCost()), tier > 1 ? '#bff6ff' : '#ffd27a', false, this.coins < enhCost());
         this.button(SELL_BTN, 'SELL', '+●' + num(sellValue(t)), C.pink, false);
       } else {
         ctx.font = font(8); ctx.fillStyle = C.muted;
@@ -1092,5 +1156,6 @@
     },
   };
 
+  tower._t = { stat, nextCost, enhCost }; // For tests.
   Arcade.register('tower', tower);
 })();
