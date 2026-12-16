@@ -11,11 +11,19 @@
   // or autumn) all come from the date. The path is a list of grid cells it turns at. It starts just off the left edge
   // (the cave) and ends at the castle on the right.
   const CLASSIC = [[-1, 2], [3, 2], [3, 7], [6, 7], [6, 1], [10, 1], [10, 5], [8, 5], [8, 8], [11, 8]];
+  // 11 worlds. Each day has the next one, so every world comes round once in 11 days, each time with a new path.
   const THEMES = [
     { id: 'meadow', name: 'MEADOW', grass: ['#2f6b3a', '#2a6234'], tuft: '#3f8a4a', dots: ['#ffd27a', '#ff9ec0'], edge: '#6e5030', road: '#b88a52', pebble: '#a07644' },
     { id: 'snow', name: 'SNOWY', grass: ['#c9d7e6', '#bfcfe0'], tuft: '#e9f1fa', dots: ['#ffffff', '#a9bdd3'], edge: '#5c4e44', road: '#94806c', pebble: '#7d6a58' },
     { id: 'desert', name: 'DESERT', grass: ['#d6ac62', '#cca25a'], tuft: '#b88f48', dots: ['#e8c47c', '#9c7a3c'], edge: '#5e5a6e', road: '#8f8ba0', pebble: '#7a768c' },
     { id: 'autumn', name: 'AUTUMN', grass: ['#5c7431', '#556b2d'], tuft: '#748f3c', dots: ['#ff8a3d', '#ffd27a'], edge: '#6e5030', road: '#b08452', pebble: '#946c40' },
+    { id: 'swamp', name: 'SWAMP', grass: ['#2f4d3c', '#2a4636'], tuft: '#557a45', dots: ['#8fd14f', '#c9a0dc'], edge: '#2e261a', road: '#6b5a3a', pebble: '#54462c' },
+    { id: 'volcano', name: 'VOLCANO', grass: ['#3b2f2f', '#352a2a'], tuft: '#4d3d3a', dots: ['#ff6b3d', '#ffd27a'], edge: '#1a1212', road: '#6e5c58', pebble: '#4f413e' },
+    { id: 'beach', name: 'BEACH', grass: ['#ecd8a0', '#e4cf94'], tuft: '#d2b878', dots: ['#ff9ec0', '#ffffff'], edge: '#6e4e2c', road: '#b0844f', pebble: '#8f6a3c' },
+    { id: 'night', name: 'MOONLIT', grass: ['#1f3b3c', '#1b3536'], tuft: '#2d5254', dots: ['#5ce1e6', '#d8ff7a'], edge: '#1d1828', road: '#4f4970', pebble: '#3e395a' },
+    { id: 'candy', name: 'CANDY', grass: ['#f0a6c6', '#e99cbe'], tuft: '#ffd1e6', dots: ['#5ce1e6', '#ffd27a'], edge: '#3f2412', road: '#7a4a2a', pebble: '#5e3820' },
+    { id: 'crystal', name: 'CRYSTAL', grass: ['#3d2f5c', '#382b55'], tuft: '#4f3f74', dots: ['#a78bfa', '#5ce1e6'], edge: '#1e1633', road: '#6b5f88', pebble: '#564b72' },
+    { id: 'grave', name: 'SPOOKY', grass: ['#3a4838', '#354233'], tuft: '#4d5e48', dots: ['#c7cbe0', '#8a7aa8'], edge: '#2c2620', road: '#6b6458', pebble: '#57514a' },
   ];
   const PLACES = ['PASS', 'VALLEY', 'HILLS', 'WOODS', 'RIDGE', 'FIELDS', 'CANYON', 'TRAIL'];
   let TURNS, PTS, SEG, LEN, ROAD, TREES, CASTLE, THEME, MAPNAME, MAPDAY;
@@ -50,7 +58,8 @@
     for (const ch of 'tower' + day) seed = Math.imul(seed ^ ch.charCodeAt(0), 16777619) >>> 0;
     const rnd = seeded(seed);
     TURNS = makePath(rnd);
-    THEME = THEMES[Math.floor(rnd() * THEMES.length)];
+    const [yy, mm, dd] = day.split('-').map(Number), dayNo = Math.floor(Date.UTC(yy, mm - 1, dd) / 86400000);
+    THEME = THEMES[((dayNo % THEMES.length) + THEMES.length) % THEMES.length];
     MAPNAME = THEME.name + ' ' + PLACES[Math.floor(rnd() * PLACES.length)];
     PTS = TURNS.map(([c, r]) => ({ x: c * CELL + CELL / 2, y: r * CELL + CELL / 2 }));
     SEG = []; LEN = 0; // Each straight piece of path with its length and the distance along the path where it starts.
@@ -170,19 +179,21 @@
   const UP_BTN = { x: 196, y: ROW_Y, w: 136, h: 32 };
   const SELL_BTN = { x: 338, y: ROW_Y, w: 136, h: 32 };
   const QUIT_BTN = { x: 338, y: ROW_Y, w: 136, h: 32 }; // Where SELL goes, so it shows only when no tower is picked.
+  const AUTO_BTN = { x: 196, y: ROW_Y, w: 136, h: 32 }; // Where UPGRADE goes.
+  let autoOn = false; // Auto mode: every wave starts by itself. Kept for the next game too (Play again).
   const BR_BTN = [{ x: 6, y: ROW_Y, w: 160, h: 32 }, { x: 172, y: ROW_Y, w: 160, h: 32 }], BACK_BTN = { x: 338, y: ROW_Y, w: 136, h: 32 };
   const inside = (p, b) => p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h;
 
   const tower = {
     W: COLS * CELL, H: 540, color: 'var(--amber)', title: 'Tower Defense', label: 'Score',
     quietScore: true, // Every monster gives points, so they get their own pop instead of a beep each.
-    hint: '<kbd>1</kbd>-<kbd>4</kbd> pick a tower, click the grass to build, click a tower to upgrade or sell. <kbd>Space</kbd> next wave. On a phone: tap. <kbd>P</kbd> to pause',
+    hint: '<kbd>1</kbd>-<kbd>4</kbd> pick a tower, click the grass to build, click a tower to upgrade or sell. <kbd>Space</kbd> next wave, <kbd>A</kbd> auto mode. On a phone: tap. <kbd>P</kbd> to pause',
     reset() {
       useMap(today()); // A new day while the page stayed open: the next game gets the new map.
       this.t = 0; this.score = 0; this.coins = 120; this.lives = LIVES; this.wave = 0;
       this.towers = []; this.foes = []; this.shots = []; this.bolts = []; this.bits = []; this.pops = [];
       this.pick = 0; this.sel = null; this.choosing = false; this.hover = null; this.fast = false; this.hurt = 0;
-      this.state = 'build'; this.timer = 20; this.queue = []; this.spawnIn = 0; this.quitT = 0;
+      this.state = 'build'; this.timer = 20; this.queue = []; this.spawnIn = 0; this.quitT = 0; this.buildT = 0;
       this.banner = "TODAY'S MAP: " + MAPNAME; this.bannerT = 4; this.bannerX = { x: 0 };
     },
 
@@ -194,6 +205,7 @@
       if (this.choosing && e.code === 'Escape') { this.choosing = false; return; }
       if (i >= 0) { this.pick = i; this.sel = null; this.choosing = false; return; }
       if (e.code === 'Space' && !e.repeat) this.goButton();
+      if (e.code === 'KeyA' && !e.repeat) this.toggleAuto();
       if (e.code === 'KeyU' && this.sel) this.upgrade();
       if ((e.code === 'KeyX' || e.code === 'Delete' || e.code === 'Backspace') && this.sel) this.sell();
     },
@@ -211,9 +223,15 @@
       if (this.sel && inside(p, UP_BTN)) return this.upgrade();
       if (this.sel && inside(p, SELL_BTN)) return this.sell();
       if (!this.sel && inside(p, QUIT_BTN)) return this.quit();
+      if (!this.sel && inside(p, AUTO_BTN)) return this.toggleAuto();
     },
     // Ends the game now and keeps the score (it goes on the leaderboard), instead of leaving and losing it.
     // The first tap only asks, so a finger that misses GO or a tower button doesn't end a long game.
+    toggleAuto() {
+      autoOn = !autoOn;
+      this.say(autoOn ? 'AUTO ON: WAVES START BY THEMSELVES' : 'AUTO OFF');
+      sfx.tone(autoOn ? 880 : 440, 0.06, 'square', 0.03, autoOn ? 1320 : 330);
+    },
     quit() {
       if (this.quitT <= 0) { this.quitT = 2.5; this.say('TAP QUIT AGAIN TO END'); sfx.tone(300, 0.06, 'square', 0.03); return; }
       this.quitT = 0;
@@ -287,7 +305,7 @@
     endWave() {
       const bonus = 15 + this.wave * 3;
       this.coins += bonus; this.score += this.wave * 10; setScore(this.score);
-      this.state = 'build'; this.timer = 12;
+      this.state = 'build'; this.timer = 12; this.buildT = 0;
       this.say('WAVE ' + this.wave + ' DONE  +' + bonus + ' COINS');
       sfx.win();
     },
@@ -368,8 +386,10 @@
       if (this.quitT > 0) this.quitT -= dt / (this.fast ? 2 : 1); // Real seconds, also at 2x speed.
 
       if (this.state === 'build') {
-        this.timer -= dt;
+        this.timer -= dt; this.buildT += dt / (this.fast ? 2 : 1);
         if (this.timer <= 0) { this.timer = 0; this.startWave(); }
+        // Auto mode: the next wave starts after a short breath, just like pressing GO (with its bonus coins).
+        else if (autoOn && this.buildT >= 1.5) this.goButton();
       } else if (this.queue.length) {
         this.spawnIn -= dt;
         if (this.spawnIn <= 0) { const next = this.queue.shift(); this.spawn(next.kind); this.spawnIn = this.queue.length ? this.queue[0].wait : 0; }
@@ -452,7 +472,10 @@
         if (kind < 0.7) {
           g.fillStyle = T.tuft;
           if (T.id === 'snow') { g.fillRect(x, y, 5, 2); g.fillRect(x + 1, y - 1, 3, 1); }
-          else if (T.id === 'desert') { g.fillRect(x, y, 3, 2); g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(x, y + 2, 3, 1); }
+          else if (T.id === 'desert' || T.id === 'beach' || T.id === 'volcano') { g.fillRect(x, y, 3, 2); g.fillStyle = 'rgba(0,0,0,.15)'; g.fillRect(x, y + 2, 3, 1); }
+          else if (T.id === 'swamp') { g.fillRect(x, y - 4, 1, 8); g.fillRect(x + 2, y - 2, 1, 6); g.fillStyle = '#6b4a2a'; g.fillRect(x, y - 6, 1, 3); }
+          else if (T.id === 'candy') { g.fillStyle = T.dots[(x | 0) % 2]; g.fillRect(x, y, 1, 3); g.fillStyle = '#ffffff'; g.fillRect(x + 3, y + 1, 3, 1); }
+          else if (T.id === 'crystal') { g.beginPath(); g.moveTo(x, y - 4); g.lineTo(x + 2, y + 2); g.lineTo(x - 2, y + 2); g.fill(); }
           else { g.fillRect(x, y, 2, 4); g.fillRect(x + 3, y + 1, 2, 3); g.fillRect(x - 2, y + 2, 2, 2); }
         } else { g.fillStyle = T.dots[kind < 0.85 ? 0 : 1]; g.fillRect(x, y, 3, 3); g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(x, y, 1, 1); }
       }
@@ -467,6 +490,15 @@
         const p = along(rnd() * LEN), x = p.x + (rnd() - 0.5) * 26, y = p.y + (rnd() - 0.5) * 26;
         g.fillStyle = T.pebble; g.fillRect(x, y, 3, 2);
         if (i % 3 === 0) { g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(x, y - 1, 2, 1); }
+      }
+      if (T.id === 'swamp' || T.id === 'volcano') { // Puddles of swamp water, or pools of lava.
+        for (let i = 0; i < 7; i++) {
+          const x = rnd() * this.W, y = rnd() * MAP_H;
+          if (!free(x, y) || !free(x + 14, y) || !free(x - 14, y)) continue;
+          g.fillStyle = T.id === 'swamp' ? '#1f3a3a' : '#7a1e0e'; g.beginPath(); g.ellipse(x, y, 13, 6, 0, 0, Math.PI * 2); g.fill();
+          g.fillStyle = T.id === 'swamp' ? '#2e5552' : '#ff6b3d'; g.beginPath(); g.ellipse(x, y, 10, 4, 0, 0, Math.PI * 2); g.fill();
+          g.fillStyle = T.id === 'swamp' ? '#6fae55' : '#ffd27a'; g.fillRect(x - 4, y - 1, 4, 2);
+        }
       }
       for (const id of TREES) { const [c, r] = id.split(',').map(Number); this.drawTree(g, c * CELL + CELL / 2, r * CELL + CELL / 2); }
       // The cave the monsters come out of: a pile of rocks with a dark hole.
@@ -500,6 +532,63 @@
     drawTree(g, x, y) {
       const T = THEME.id;
       g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(x, y + 14, 14, 5, 0, 0, Math.PI * 2); g.fill();
+      const blob = (bx, by, r) => { g.beginPath(); g.arc(bx, by, r, 0, Math.PI * 2); g.fill(); };
+      if (T === 'swamp') { // A dead tree with moss hanging from it.
+        g.fillStyle = '#2a2018'; g.fillRect(x - 4, y - 16, 8, 30); g.fillRect(x - 13, y - 14, 10, 4); g.fillRect(x - 13, y - 20, 4, 8); g.fillRect(x + 3, y - 8, 11, 4); g.fillRect(x + 10, y - 16, 4, 10);
+        g.fillStyle = '#4a3a2a'; g.fillRect(x - 3, y - 15, 3, 28);
+        g.fillStyle = '#6b8a4a'; g.fillRect(x - 12, y - 10, 2, 8); g.fillRect(x + 6, y - 4, 2, 9); g.fillRect(x + 12, y - 6, 2, 6); g.fillRect(x - 1, y - 12, 2, 6);
+        return;
+      }
+      if (T === 'volcano') { // A black rock with glowing cracks.
+        g.fillStyle = '#1a1212'; blob(x, y + 2, 14); blob(x - 7, y + 6, 9);
+        g.fillStyle = '#2e2424'; blob(x - 2, y, 12); g.fillStyle = '#4a3a38'; blob(x - 5, y - 4, 5);
+        g.strokeStyle = '#ff6b3d'; g.lineWidth = 2; g.beginPath(); g.moveTo(x + 4, y - 9); g.lineTo(x + 1, y - 2); g.lineTo(x + 6, y + 3); g.lineTo(x + 2, y + 10); g.moveTo(x + 1, y - 2); g.lineTo(x - 6, y + 2); g.stroke();
+        g.fillStyle = '#ffd27a'; g.fillRect(x + 1, y - 3, 2, 2);
+        return;
+      }
+      if (T === 'beach') { // A palm tree with coconuts.
+        g.fillStyle = '#6e4e2c'; for (let i = 0; i < 6; i++) g.fillRect(x - 3 + i * 1.2, y + 12 - i * 5, 6, 5);
+        g.fillStyle = '#a8794a'; for (let i = 0; i < 6; i++) g.fillRect(x - 2 + i * 1.2, y + 12 - i * 5, 4, 4);
+        const tx = x + 6, ty = y - 18;
+        g.fillStyle = '#1f6a2e'; [[-16, 2], [16, 4], [-10, 10], [12, 12], [0, -10]].forEach(([dx, dy]) => { g.beginPath(); g.moveTo(tx, ty); g.lineTo(tx + dx, ty + dy - 3); g.lineTo(tx + dx * 0.9, ty + dy + 3); g.fill(); });
+        g.fillStyle = '#3f9a4a'; [[-14, 0], [14, 2], [0, -8]].forEach(([dx, dy]) => { g.beginPath(); g.moveTo(tx, ty); g.lineTo(tx + dx, ty + dy - 2); g.lineTo(tx + dx * 0.8, ty + dy + 2); g.fill(); });
+        g.fillStyle = '#5a3d22'; blob(tx - 2, ty + 3, 3); blob(tx + 3, ty + 4, 3);
+        return;
+      }
+      if (T === 'night') { // Glowing mushrooms.
+        g.fillStyle = 'rgba(92,225,230,.18)'; blob(x, y, 20);
+        const shroom = (mx, my, r) => {
+          g.fillStyle = '#e8e0d0'; g.fillRect(mx - r * 0.3, my, r * 0.6, r * 1.1);
+          g.fillStyle = '#2a8f9a'; g.beginPath(); g.arc(mx, my + 1, r + 1, Math.PI, 0); g.fill();
+          g.fillStyle = '#5ce1e6'; g.beginPath(); g.arc(mx, my, r, Math.PI, 0); g.fill();
+          g.fillStyle = '#ffffff'; g.fillRect(mx - r * 0.5, my - r * 0.6, 2, 2); g.fillRect(mx + r * 0.2, my - r * 0.4, 2, 2);
+        };
+        shroom(x - 7, y + 2, 7); shroom(x + 6, y - 4, 10); shroom(x + 9, y + 9, 5);
+        return;
+      }
+      if (T === 'candy') { // A big lollipop and a gumdrop.
+        g.fillStyle = '#f4ecdc'; g.fillRect(x - 1, y - 6, 3, 20);
+        g.fillStyle = '#b0264c'; blob(x, y - 12, 12); g.fillStyle = '#ff6b9a'; blob(x, y - 12, 11);
+        g.strokeStyle = '#ffffff'; g.lineWidth = 3; g.beginPath(); for (let a = 0; a < 12; a += 0.3) g.lineTo(x + Math.cos(a) * a * 0.8, y - 12 + Math.sin(a) * a * 0.8); g.stroke();
+        g.fillStyle = '#5ce1e6'; g.beginPath(); g.arc(x + 11, y + 12, 6, Math.PI, 0); g.lineTo(x + 17, y + 14); g.lineTo(x + 5, y + 14); g.fill();
+        g.fillStyle = '#ffffff'; g.fillRect(x + 8, y + 8, 2, 2);
+        return;
+      }
+      if (T === 'crystal') { // A cluster of shining crystals.
+        const shard = (sx, sy, w, h, c1, c2) => { g.fillStyle = c1; g.beginPath(); g.moveTo(sx, sy - h); g.lineTo(sx + w, sy); g.lineTo(sx, sy + 4); g.lineTo(sx - w, sy); g.fill(); g.fillStyle = c2; g.beginPath(); g.moveTo(sx, sy - h); g.lineTo(sx + w, sy); g.lineTo(sx, sy); g.fill(); };
+        g.fillStyle = 'rgba(255,158,192,.15)'; blob(x, y, 18);
+        shard(x - 8, y + 8, 5, 16, '#ff9ec0', '#ffd1e6'); shard(x + 8, y + 9, 5, 14, '#5ce1e6', '#bff6ff'); shard(x, y + 6, 7, 26, '#a78bfa', '#d4c4ff');
+        g.fillStyle = '#ffffff'; g.fillRect(x - 2, y - 12, 2, 6);
+        return;
+      }
+      if (T === 'grave') { // A gravestone.
+        g.fillStyle = '#2b2738'; g.fillRect(x - 11, y - 12, 22, 26); blob(x, y - 12, 11);
+        g.fillStyle = '#8f8aa8'; g.fillRect(x - 10, y - 11, 20, 24); blob(x, y - 11, 10);
+        g.fillStyle = '#a7a2c0'; g.fillRect(x - 10, y - 11, 4, 24);
+        g.fillStyle = '#5d5878'; g.fillRect(x - 1, y - 14, 3, 14); g.fillRect(x - 5, y - 10, 11, 3);
+        g.fillStyle = '#4d5e48'; g.fillRect(x - 12, y + 11, 24, 3); g.fillStyle = '#6b8a4a'; g.fillRect(x - 9, y + 9, 2, 3); g.fillRect(x + 6, y + 9, 2, 3);
+        return;
+      }
       if (T === 'desert') { // A cactus.
         g.fillStyle = '#2f5a26'; g.fillRect(x - 5, y - 17, 10, 32); g.fillRect(x - 14, y - 7, 10, 6); g.fillRect(x - 14, y - 15, 5, 10); g.fillRect(x + 4, y - 2, 10, 6); g.fillRect(x + 9, y - 11, 5, 11);
         g.fillStyle = '#4f8a3c'; g.fillRect(x - 4, y - 16, 8, 30); g.fillRect(x - 13, y - 6, 9, 4); g.fillRect(x - 13, y - 14, 3, 9); g.fillRect(x + 4, y - 1, 9, 4); g.fillRect(x + 10, y - 10, 3, 10);
@@ -517,7 +606,6 @@
       }
       const leaf = T === 'autumn' ? ['#8a3418', '#c8551f', '#ff8a3d'] : ['#1f5a2a', '#2e7d3a', '#4fae4f'];
       g.fillStyle = '#5a3d22'; g.fillRect(x - 3, y, 6, 14); g.fillStyle = '#704c2a'; g.fillRect(x - 3, y, 2, 14);
-      const blob = (bx, by, r) => { g.beginPath(); g.arc(bx, by, r, 0, Math.PI * 2); g.fill(); };
       g.fillStyle = leaf[0]; blob(x - 7, y - 4, 10); blob(x + 7, y - 4, 10); blob(x, y - 13, 12);
       g.fillStyle = leaf[1]; blob(x - 6, y - 6, 8); blob(x + 6, y - 6, 8); blob(x, y - 14, 10);
       g.fillStyle = leaf[2]; blob(x - 3, y - 17, 4); blob(x - 9, y - 8, 3);
@@ -869,9 +957,10 @@
         this.button(SELL_BTN, 'SELL', '+●' + sellValue(t), C.pink, false);
       } else {
         ctx.font = font(8); ctx.fillStyle = C.muted;
-        const tips = ['ARROW: CHEAP AND FAST', 'CANNON: HITS A GROUP', 'ICE: SLOWS MONSTERS DOWN', 'ZAP: LIGHTNING JUMPS'];
+        const tips = ['ARROW: CHEAP AND FAST', 'CANNON: HITS A GROUP', 'ICE: SLOWS MONSTERS', 'ZAP: LIGHTNING JUMPS'];
         ctx.fillText(tips[this.pick], 8, ROW_Y + 8);
         ctx.fillText(this.towers.length ? 'MAP: ' + MAPNAME : 'TAP THE GRASS TO BUILD', 8, ROW_Y + 25);
+        this.button(AUTO_BTN, autoOn ? 'AUTO: ON' : 'AUTO: OFF', '', autoOn ? C.lime : C.muted, autoOn);
         if (this.quitT > 0) this.button(QUIT_BTN, 'YES, QUIT', '', C.pink, true);
         else this.button(QUIT_BTN, 'QUIT NOW', '', C.muted, false);
       }
