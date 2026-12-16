@@ -344,7 +344,11 @@
         const bonus = Math.floor(this.timer) * 2;
         if (bonus > 0) { this.coins += bonus; this.float(GO_BTN.x + GO_BTN.w / 2, GO_BTN.y - 4, '+' + bonus, C.amber); }
         this.startWave();
-      } else { this.spd = this.spd >= (grind ? 8 : 2) ? 1 : this.spd * 2; sfx.tone(this.spd > 1 ? 440 * this.spd : 520, 0.06, 'square', 0.03); }
+      } else { // The speed button: 1x, 2x, 3x in Normal, and 1x, 2x, 4x, 8x in Grind.
+        const list = grind ? [1, 2, 4, 8] : [1, 2, 3];
+        this.spd = list[(list.indexOf(this.spd) + 1) % list.length];
+        sfx.tone(this.spd > 1 ? 440 * this.spd : 520, 0.06, 'square', 0.03);
+      }
     },
     upgrade() {
       const t = this.sel; if (!t) return;
@@ -463,11 +467,11 @@
 
     update(dt) {
       if (this.state === 'menu') { this.t += dt; return; }
-      // At 4x and 8x the game takes 2 or 4 steps each frame, so fast monsters and shots don't jump past things.
-      const n = Math.max(1, this.spd / 2);
+      // Above 2x the game takes 2 steps each frame (4 at 8x), so fast monsters and shots don't jump past things.
+      const n = Math.ceil(this.spd / 2);
       for (let i = 0; i < n && !this.ended; i++) this.step(dt * this.spd / n, dt / n);
     },
-    step(dt, real) { // dt: game time (faster at 2x, 4x and 8x). real: real seconds.
+    step(dt, real) { // dt: game time (faster at 2x and up). real: real seconds.
       this.t += dt;
       if (this.bannerT > 0) this.bannerT -= dt;
       if (this.hurt > 0) this.hurt -= dt;
