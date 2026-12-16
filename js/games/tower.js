@@ -1085,7 +1085,7 @@
         const tips = ['ARROW: CHEAP AND FAST', 'CANNON: HITS A GROUP', 'ICE: SLOWS MONSTERS', 'ZAP: LIGHTNING JUMPS'];
         ctx.fillText(tips[this.pick], 8, ROW_Y + 8);
         ctx.fillText(this.towers.length ? (grind ? 'GRIND: ' : 'MAP: ') + MAPNAME : 'TAP THE GRASS TO BUILD', 8, ROW_Y + 25);
-        this.button(AUTO_BTN, autoOn ? 'AUTO: ON' : 'AUTO: OFF', '', autoOn ? C.lime : C.muted, autoOn);
+        this.button(AUTO_BTN, autoOn ? 'AUTO: ON' : 'AUTO: OFF', '', autoOn ? C.lime : C.violet, autoOn); // Purple when off, so it doesn't look like QUIT NOW.
         if (this.quitT > 0) this.button(QUIT_BTN, 'YES, QUIT', '', C.pink, true);
         else this.button(QUIT_BTN, 'QUIT NOW', '', C.muted, false);
       }
