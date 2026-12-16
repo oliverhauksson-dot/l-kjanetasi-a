@@ -2,26 +2,74 @@
    Monsters walk along a winding path to the castle. Build towers on the grass to stop them.
    10 monsters getting through ends the game. The waves never stop and get harder each time. */
 (() => {
-  const { ctx, C, cached, clamp, sfx, setScore, over, font, tween, shake, calm } = Arcade;
+  const { ctx, C, cached, clamp, sfx, setScore, over, font, tween, shake, calm, seeded, today } = Arcade;
 
   const CELL = 40, COLS = 12, ROWS = 10, MAP_H = ROWS * CELL; // The map is 480 x 400. The buttons sit under it.
   const LIVES = 10;
 
-  // The path, as grid cells it turns at. It starts just off the left edge and ends at the castle.
-  const TURNS = [[-1, 2], [3, 2], [3, 7], [6, 7], [6, 1], [10, 1], [10, 5], [8, 5], [8, 8], [11, 8]];
-  const PTS = TURNS.map(([c, r]) => ({ x: c * CELL + CELL / 2, y: r * CELL + CELL / 2 }));
-  const SEG = []; // Each straight piece of path with its length and the distance along the path where it starts.
-  let LEN = 0;
-  for (let i = 1; i < PTS.length; i++) {
-    const a = PTS[i - 1], b = PTS[i], len = Math.hypot(b.x - a.x, b.y - a.y);
-    SEG.push({ a, b, len, at: LEN }); LEN += len;
+  // The map. A new one every day, the same for everyone that day: the path, the trees and the look (grass, snow, sand
+  // or autumn) all come from the date. The path is a list of grid cells it turns at. It starts just off the left edge
+  // (the cave) and ends at the castle on the right.
+  const CLASSIC = [[-1, 2], [3, 2], [3, 7], [6, 7], [6, 1], [10, 1], [10, 5], [8, 5], [8, 8], [11, 8]];
+  const THEMES = [
+    { id: 'meadow', name: 'MEADOW', grass: ['#2f6b3a', '#2a6234'], tuft: '#3f8a4a', dots: ['#ffd27a', '#ff9ec0'], edge: '#6e5030', road: '#b88a52', pebble: '#a07644' },
+    { id: 'snow', name: 'SNOWY', grass: ['#c9d7e6', '#bfcfe0'], tuft: '#e9f1fa', dots: ['#ffffff', '#a9bdd3'], edge: '#5c4e44', road: '#94806c', pebble: '#7d6a58' },
+    { id: 'desert', name: 'DESERT', grass: ['#d6ac62', '#cca25a'], tuft: '#b88f48', dots: ['#e8c47c', '#9c7a3c'], edge: '#5e5a6e', road: '#8f8ba0', pebble: '#7a768c' },
+    { id: 'autumn', name: 'AUTUMN', grass: ['#5c7431', '#556b2d'], tuft: '#748f3c', dots: ['#ff8a3d', '#ffd27a'], edge: '#6e5030', road: '#b08452', pebble: '#946c40' },
+  ];
+  const PLACES = ['PASS', 'VALLEY', 'HILLS', 'WOODS', 'RIDGE', 'FIELDS', 'CANYON', 'TRAIL'];
+  let TURNS, PTS, SEG, LEN, ROAD, TREES, CASTLE, THEME, MAPNAME, MAPDAY;
+  const cellLen = (turns) => turns.slice(1).reduce((n, [c, r], i) => n + Math.abs(c - turns[i][0]) + Math.abs(r - turns[i][1]), 0);
+  // A winding path from the cave to the castle. It goes right with 3 to 5 long turns up or down, and always leaves
+  // a strip of grass between two pieces of path, so towers fit between them.
+  function makePath(rnd) {
+    const R = (a, b) => a + Math.floor(rnd() * (b - a + 1));
+    for (let tries = 0; tries < 500; tries++) {
+      const n = R(3, 5), cols = [];
+      for (let i = 0, c = R(1, 3); i < n; i++, c += R(2, 3)) cols.push(c);
+      if (cols[n - 1] > 9) continue;
+      let r = R(1, 8), ok = true;
+      const turns = [[-1, r]];
+      for (const c of cols) {
+        let nr = r;
+        for (let k = 0; k < 40 && Math.abs(nr - r) < 3; k++) nr = R(0, 9);
+        if (Math.abs(nr - r) < 3) { ok = false; break; }
+        turns.push([c, r], [c, nr]); r = nr;
+      }
+      if (!ok || r < 2 || r > 8) continue; // The castle needs a row above it for its towers.
+      turns.push([11, r]);
+      const len = cellLen(turns);
+      if (len >= 32 && len <= 40) return turns; // About as long as the old map, so the game is just as hard.
+    }
+    return CLASSIC;
   }
-  const ROAD = new Set(); // Cells on the path (nothing can be built there).
-  for (let i = 1; i < TURNS.length; i++) {
-    const [c0, r0] = TURNS[i - 1], [c1, r1] = TURNS[i];
-    for (let c = Math.min(c0, c1); c <= Math.max(c0, c1); c++) for (let r = Math.min(r0, r1); r <= Math.max(r0, r1); r++) ROAD.add(c + ',' + r);
+  function useMap(day) {
+    if (day === MAPDAY) return;
+    MAPDAY = day;
+    let seed = 2166136261;
+    for (const ch of 'tower' + day) seed = Math.imul(seed ^ ch.charCodeAt(0), 16777619) >>> 0;
+    const rnd = seeded(seed);
+    TURNS = makePath(rnd);
+    THEME = THEMES[Math.floor(rnd() * THEMES.length)];
+    MAPNAME = THEME.name + ' ' + PLACES[Math.floor(rnd() * PLACES.length)];
+    PTS = TURNS.map(([c, r]) => ({ x: c * CELL + CELL / 2, y: r * CELL + CELL / 2 }));
+    SEG = []; LEN = 0; // Each straight piece of path with its length and the distance along the path where it starts.
+    for (let i = 1; i < PTS.length; i++) {
+      const a = PTS[i - 1], b = PTS[i], len = Math.hypot(b.x - a.x, b.y - a.y);
+      SEG.push({ a, b, len, at: LEN }); LEN += len;
+    }
+    ROAD = new Set(); // Cells on the path (nothing can be built there).
+    for (let i = 1; i < TURNS.length; i++) {
+      const [c0, r0] = TURNS[i - 1], [c1, r1] = TURNS[i];
+      for (let c = Math.min(c0, c1); c <= Math.max(c0, c1); c++) for (let r = Math.min(r0, r1); r <= Math.max(r0, r1); r++) ROAD.add(c + ',' + r);
+    }
+    CASTLE = { c: 11, r: TURNS[TURNS.length - 1][1] };
+    TREES = new Set(); // A few trees (or cacti) stand on the grass. Nothing can be built on them either.
+    for (let k = 0, n = 4 + Math.floor(rnd() * 3); k < 200 && TREES.size < n; k++) {
+      const c = Math.floor(rnd() * COLS), r = Math.floor(rnd() * ROWS), id = c + ',' + r;
+      if (!ROAD.has(id) && !(c >= CASTLE.c - 1 && Math.abs(r - CASTLE.r) <= 1) && !(c === 0 && Math.abs(r - TURNS[0][1]) <= 1)) TREES.add(id);
+    }
   }
-  const CASTLE = { c: 11, r: 8 };
   function along(d) { // The point that is d pixels along the path.
     d = clamp(d, 0, LEN);
     let s = SEG[0];
@@ -29,6 +77,7 @@
     const t = s.len ? (d - s.at) / s.len : 0;
     return { x: s.a.x + (s.b.x - s.a.x) * t, y: s.a.y + (s.b.y - s.a.y) * t, dx: Math.sign(s.b.x - s.a.x), dy: Math.sign(s.b.y - s.a.y) };
   }
+  useMap(today());
 
   /* ---------- Towers ---------- */
   const TOWERS = [
@@ -53,19 +102,29 @@
       splash: (k.splash || 0) + 6 * lv, slow: 0.35 + 0.1 * lv, chain: 3 + lv, jump: 75, shots: 1, pierce: false, burn: 0, area: false,
     };
     switch (t.br) {
-      case 'sniper': s.range *= 1.8; s.rate *= 1.6; s.dmg *= 2.8; s.pierce = true; break;
-      case 'volley': s.shots = 3; s.rate *= 0.75; s.dmg *= 1.3; break;
-      case 'mortar': s.range *= 1.7; s.splash *= 1.5; s.dmg *= 1.5; break;
-      case 'fire': s.dmg *= 1.2; s.burn = s.dmg * 0.6; break; // Burn damage each second, for 3 seconds.
-      case 'blizzard': s.area = true; s.slow = 0.6; s.dmg *= 1.5; break;
-      case 'freeze': s.slow = 0.85; s.dmg *= 2.5; s.rate *= 0.8; break;
-      case 'storm': s.chain = 9; s.jump = 110; s.dmg *= 1.3; break;
-      case 'overload': s.chain = 1; s.dmg *= 4.5; s.rate *= 0.7; s.pierce = true; break;
+      case 'sniper': s.range *= 1.9; s.rate *= 1.5; s.dmg *= 3.6; s.pierce = true; break;
+      case 'volley': s.shots = 3; s.rate *= 0.65; s.dmg *= 1.6; break;
+      case 'mortar': s.range *= 1.8; s.splash *= 1.7; s.dmg *= 2; break;
+      case 'fire': s.dmg *= 1.6; break;
+      case 'blizzard': s.area = true; s.slow = 0.6; s.dmg *= 2; s.rate *= 0.9; break;
+      case 'freeze': s.slow = 0.85; s.dmg *= 3.2; s.rate *= 0.7; break;
+      case 'storm': s.chain = 9; s.jump = 110; s.dmg *= 1.7; break;
+      case 'overload': s.chain = 1; s.dmg *= 6; s.rate *= 0.6; s.pierce = true; break;
     }
+    // Star levels: an enhanced tower can be upgraded twice more (3 stars). Each star hits a lot harder.
+    const st = t.br ? t.lv - MAX_LV - 1 : 0;
+    if (st > 0) {
+      s.dmg *= 1 + 0.45 * st; s.range *= 1 + 0.06 * st; s.rate *= 1 - 0.08 * st; s.splash += 8 * st; s.slow = Math.min(0.9, s.slow + 0.04 * st);
+      if (t.br === 'volley') s.shots += st;
+      if (t.br === 'storm') s.chain += 2 * st;
+    }
+    if (t.br === 'fire') s.burn = s.dmg * 0.8; // Burn damage each second, for 3 seconds.
     return s;
   };
   const upCost = (t) => Math.round(TOWERS[t.type].cost * 0.75 * t.lv);
   const enhCost = (t) => Math.round(TOWERS[t.type].cost * 2.5);
+  const MAX_STARS = 3, stars = (t) => (t.br ? t.lv - MAX_LV : 0);
+  const starCost = (t) => Math.round(TOWERS[t.type].cost * (0.75 + 0.75 * stars(t))); // 2nd star 1.5x the tower's price, 3rd star 2.25x.
   const sellValue = (t) => Math.floor(t.spent * 0.7);
 
   /* ---------- Monsters ---------- */
@@ -75,7 +134,9 @@
     knight: { hp: 80, speed: 30, reward: 9, r: 12, armor: 3, leak: 1 },
     boss: { hp: 700, speed: 24, reward: 80, r: 20, armor: 5, leak: 5 },
   };
-  const hpMul = (w) => 1 + (w - 1) * 0.22 + (w - 1) * (w - 1) * 0.01;
+  // Monsters get tougher every wave. After wave 25 they get tougher much faster, so even a map full of enhanced
+  // towers falls in the end (around wave 40 to 50) and a game doesn't go on for hours.
+  const hpMul = (w) => 1 + (w - 1) * 0.22 + (w - 1) * (w - 1) * 0.01 + Math.max(0, w - 25) ** 3 * 0.0015;
   const coinMul = (w) => 1 + (w - 1) * 0.08;
 
   // The list of monsters for a wave, with the wait before each one.
@@ -117,11 +178,12 @@
     quietScore: true, // Every monster gives points, so they get their own pop instead of a beep each.
     hint: '<kbd>1</kbd>-<kbd>4</kbd> pick a tower, click the grass to build, click a tower to upgrade or sell. <kbd>Space</kbd> next wave. On a phone: tap. <kbd>P</kbd> to pause',
     reset() {
+      useMap(today()); // A new day while the page stayed open: the next game gets the new map.
       this.t = 0; this.score = 0; this.coins = 120; this.lives = LIVES; this.wave = 0;
       this.towers = []; this.foes = []; this.shots = []; this.bolts = []; this.bits = []; this.pops = [];
       this.pick = 0; this.sel = null; this.choosing = false; this.hover = null; this.fast = false; this.hurt = 0;
       this.state = 'build'; this.timer = 20; this.queue = []; this.spawnIn = 0; this.quitT = 0;
-      this.banner = 'BUILD TOWERS NEXT TO THE PATH'; this.bannerT = 4; this.bannerX = { x: 0 };
+      this.banner = "TODAY'S MAP: " + MAPNAME; this.bannerT = 4; this.bannerX = { x: 0 };
     },
 
     /* ---------- Input ---------- */
@@ -176,7 +238,7 @@
     },
     canBuild(c, r) {
       return c >= 0 && c < COLS && r >= 0 && r < ROWS && !ROAD.has(c + ',' + r)
-        && !(c === CASTLE.c && Math.abs(r - CASTLE.r) <= 1) && !this.towers.some((t) => t.c === c && t.r === r);
+        && !TREES.has(c + ',' + r) && !(c === CASTLE.c && Math.abs(r - CASTLE.r) <= 1) && !this.towers.some((t) => t.c === c && t.r === r);
     },
     goButton() {
       if (this.state === 'build') {
@@ -187,9 +249,9 @@
     },
     upgrade() {
       const t = this.sel; if (!t) return;
-      if (t.br) { this.say('THAT TOWER IS MAXED'); return; }
-      if (t.lv >= MAX_LV) { this.choosing = true; sfx.tone(660, 0.05, 'square', 0.03); return; } // Pick one of two enhancements.
-      const cost = upCost(t);
+      if (t.br && stars(t) >= MAX_STARS) { this.say('THAT TOWER IS MAXED'); return; }
+      if (!t.br && t.lv >= MAX_LV) { this.choosing = true; sfx.tone(660, 0.05, 'square', 0.03); return; } // Pick one of two enhancements.
+      const cost = t.br ? starCost(t) : upCost(t);
       if (this.coins < cost) { this.say('NOT ENOUGH COINS'); sfx.tone(140, 0.08, 'square', 0.03); return; }
       this.coins -= cost; t.spent += cost; t.lv++;
       t.pop = { s: 1.4 }; tween(t.pop, { s: 1 }, 500, { ease: 'elastic' });
@@ -379,116 +441,307 @@
 
     /* ---------- Drawing ---------- */
     drawMap(g) {
-      for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
-        g.fillStyle = (r + c) % 2 ? '#2f6b3a' : '#2a6234'; g.fillRect(c * CELL, r * CELL, CELL, CELL);
-      }
-      // Grass tufts and flowers, in the same places every time.
-      let s = 7;
-      const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
-      for (let i = 0; i < 90; i++) {
+      const T = THEME;
+      for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) { g.fillStyle = T.grass[(r + c) % 2]; g.fillRect(c * CELL, r * CELL, CELL, CELL); }
+      // Grass tufts, stones and flowers, in the same places all day.
+      const rnd = seeded(TURNS.length * 7919 + CASTLE.r * 31 + THEME.id.length);
+      const free = (x, y) => { const id = Math.floor(x / CELL) + ',' + Math.floor(y / CELL); return !ROAD.has(id) && !TREES.has(id); };
+      for (let i = 0; i < 120; i++) {
         const x = rnd() * this.W, y = rnd() * MAP_H, kind = rnd();
-        if (ROAD.has(Math.floor(x / CELL) + ',' + Math.floor(y / CELL))) continue;
-        if (kind < 0.7) { g.fillStyle = '#3f8a4a'; g.fillRect(x, y, 2, 4); g.fillRect(x + 3, y + 1, 2, 3); }
-        else if (kind < 0.85) { g.fillStyle = '#ffd27a'; g.fillRect(x, y, 3, 3); }
-        else { g.fillStyle = '#ff9ec0'; g.fillRect(x, y, 3, 3); }
+        if (!free(x, y)) continue;
+        if (kind < 0.7) {
+          g.fillStyle = T.tuft;
+          if (T.id === 'snow') { g.fillRect(x, y, 5, 2); g.fillRect(x + 1, y - 1, 3, 1); }
+          else if (T.id === 'desert') { g.fillRect(x, y, 3, 2); g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(x, y + 2, 3, 1); }
+          else { g.fillRect(x, y, 2, 4); g.fillRect(x + 3, y + 1, 2, 3); g.fillRect(x - 2, y + 2, 2, 2); }
+        } else { g.fillStyle = T.dots[kind < 0.85 ? 0 : 1]; g.fillRect(x, y, 3, 3); g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(x, y, 1, 1); }
       }
-      // The dirt path, with a darker edge.
+      // The path: a soft shadow, a stone edge, then the dirt (or the paved road in the desert) with pebbles.
       g.lineCap = 'square'; g.lineJoin = 'miter';
-      const road = (w, color) => {
+      const road = (w, color, dy) => {
         g.strokeStyle = color; g.lineWidth = w; g.beginPath();
-        PTS.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y))); g.stroke();
+        PTS.forEach((p, i) => (i ? g.lineTo(p.x, p.y + dy) : g.moveTo(p.x, p.y + dy))); g.stroke();
       };
-      road(CELL, '#7a5a34'); road(CELL - 8, '#b88a52');
-      g.fillStyle = '#a07644';
-      for (let i = 0; i < 60; i++) { const p = along(rnd() * LEN); g.fillRect(p.x + (rnd() - 0.5) * 22, p.y + (rnd() - 0.5) * 22, 3, 2); }
-      // The cave the monsters come out of.
-      g.fillStyle = '#4a3d5e'; g.beginPath(); g.arc(4, PTS[0].y, 26, -Math.PI / 2, Math.PI / 2); g.fill();
-      g.fillStyle = '#120d1c'; g.beginPath(); g.arc(0, PTS[0].y, 17, -Math.PI / 2, Math.PI / 2); g.fill();
-      // The castle.
+      road(CELL, 'rgba(0,0,0,.22)', 4); road(CELL, T.edge, 0); road(CELL - 8, T.road, 0); road(CELL - 22, 'rgba(255,255,255,.07)', 0);
+      for (let i = 0; i < 90; i++) {
+        const p = along(rnd() * LEN), x = p.x + (rnd() - 0.5) * 26, y = p.y + (rnd() - 0.5) * 26;
+        g.fillStyle = T.pebble; g.fillRect(x, y, 3, 2);
+        if (i % 3 === 0) { g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(x, y - 1, 2, 1); }
+      }
+      for (const id of TREES) { const [c, r] = id.split(',').map(Number); this.drawTree(g, c * CELL + CELL / 2, r * CELL + CELL / 2); }
+      // The cave the monsters come out of: a pile of rocks with a dark hole.
+      const cy0 = PTS[0].y;
+      g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(10, cy0 + 22, 30, 7, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#433b55'; g.beginPath(); g.arc(4, cy0, 30, -Math.PI / 2, Math.PI / 2); g.fill();
+      g.fillStyle = '#5d5470'; g.beginPath(); g.arc(2, cy0 - 3, 27, -Math.PI / 2, Math.PI / 2); g.fill();
+      g.fillStyle = '#766d8c'; g.fillRect(14, cy0 - 26, 8, 5); g.fillRect(22, cy0 - 14, 6, 4); g.fillRect(20, cy0 + 12, 7, 4);
+      if (T.id === 'snow') { g.fillStyle = '#f4f8fc'; g.beginPath(); g.arc(2, cy0 - 5, 27, -Math.PI / 2, -0.5); g.lineTo(2, cy0 - 5); g.fill(); }
+      g.fillStyle = '#120d1c'; g.beginPath(); g.arc(0, cy0, 18, -Math.PI / 2, Math.PI / 2); g.fill();
+      g.fillStyle = '#ff3b5c'; g.fillRect(4, cy0 - 6, 2, 2); g.fillRect(9, cy0 - 6, 2, 2); // Eyes in the dark.
+      // The castle: a stone keep with battlements, lit windows, a gate and a flag.
       const cx = CASTLE.c * CELL, cy = CASTLE.r * CELL;
-      g.fillStyle = '#8f8aa8'; g.fillRect(cx + 2, cy - 22, 36, 58);
-      g.fillStyle = '#b4afcc'; for (let i = 0; i < 4; i++) g.fillRect(cx + 2 + i * 10, cy - 30, 6, 8);
-      g.fillStyle = '#6d688a'; g.fillRect(cx + 2, cy + 30, 36, 6);
-      g.fillStyle = '#3a2a1a'; g.fillRect(cx + 12, cy + 10, 16, 20); g.beginPath(); g.arc(cx + 20, cy + 10, 8, Math.PI, 0); g.fill();
-      g.fillStyle = '#120d1c'; g.fillRect(cx + 9, cy - 12, 5, 8); g.fillRect(cx + 26, cy - 12, 5, 8);
-      g.fillStyle = '#f4ecdc'; g.fillRect(cx + 19, cy - 48, 2, 18);
-      g.fillStyle = '#ff6b9a'; g.beginPath(); g.moveTo(cx + 21, cy - 48); g.lineTo(cx + 33, cy - 44); g.lineTo(cx + 21, cy - 40); g.fill();
+      g.fillStyle = 'rgba(0,0,0,.28)'; g.beginPath(); g.ellipse(cx + 22, cy + 37, 22, 6, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#2b2738'; g.fillRect(cx + 1, cy - 25, 38, 62);
+      g.fillStyle = '#8f8aa8'; g.fillRect(cx + 2, cy - 24, 36, 60);
+      g.fillStyle = '#7a7594'; for (let r = 0; r < 7; r++) for (let c = 0; c < 3; c++) g.fillRect(cx + 4 + c * 12 + (r % 2) * 6, cy - 20 + r * 8, 9, 1);
+      g.fillStyle = '#a7a2c0'; g.fillRect(cx + 2, cy - 24, 36, 3);
+      g.fillStyle = '#2b2738'; for (let i = 0; i < 4; i++) g.fillRect(cx + 1 + i * 10, cy - 33, 8, 10);
+      g.fillStyle = '#b4afcc'; for (let i = 0; i < 4; i++) g.fillRect(cx + 2 + i * 10, cy - 32, 6, 8);
+      g.fillStyle = '#ffd27a'; g.fillRect(cx + 8, cy - 14, 5, 8); g.fillRect(cx + 27, cy - 14, 5, 8);
+      g.fillStyle = '#fff1c4'; g.fillRect(cx + 9, cy - 13, 2, 3); g.fillRect(cx + 28, cy - 13, 2, 3);
+      g.fillStyle = '#ffd27a'; g.fillRect(cx + 10, cy + 8, 20, 22); g.beginPath(); g.arc(cx + 20, cy + 8, 10, Math.PI, 0); g.fill();
+      g.fillStyle = '#3a2a1a'; g.fillRect(cx + 12, cy + 9, 16, 21); g.beginPath(); g.arc(cx + 20, cy + 9, 8, Math.PI, 0); g.fill();
+      g.fillStyle = '#5a4128'; for (let i = 0; i < 3; i++) g.fillRect(cx + 14 + i * 5, cy + 6, 2, 24);
+      g.fillStyle = '#f4ecdc'; g.fillRect(cx + 19, cy - 52, 2, 20);
+      g.fillStyle = '#ff6b9a'; g.beginPath(); g.moveTo(cx + 21, cy - 52); g.lineTo(cx + 35, cy - 48); g.lineTo(cx + 21, cy - 43); g.fill();
+      g.fillStyle = '#ffd27a'; g.fillRect(cx + 18, cy - 54, 4, 3);
+      if (T.id === 'snow') { g.fillStyle = '#f4f8fc'; for (let i = 0; i < 4; i++) g.fillRect(cx + 2 + i * 10, cy - 33, 6, 2); g.fillRect(cx + 2, cy - 25, 36, 2); }
+    },
+    drawTree(g, x, y) {
+      const T = THEME.id;
+      g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(x, y + 14, 14, 5, 0, 0, Math.PI * 2); g.fill();
+      if (T === 'desert') { // A cactus.
+        g.fillStyle = '#2f5a26'; g.fillRect(x - 5, y - 17, 10, 32); g.fillRect(x - 14, y - 7, 10, 6); g.fillRect(x - 14, y - 15, 5, 10); g.fillRect(x + 4, y - 2, 10, 6); g.fillRect(x + 9, y - 11, 5, 11);
+        g.fillStyle = '#4f8a3c'; g.fillRect(x - 4, y - 16, 8, 30); g.fillRect(x - 13, y - 6, 9, 4); g.fillRect(x - 13, y - 14, 3, 9); g.fillRect(x + 4, y - 1, 9, 4); g.fillRect(x + 10, y - 10, 3, 10);
+        g.fillStyle = '#7cc15e'; g.fillRect(x - 2, y - 15, 2, 26);
+        g.fillStyle = '#ff9ec0'; g.fillRect(x - 2, y - 20, 4, 3);
+        return;
+      }
+      if (T === 'snow') { // A snowy pine.
+        g.fillStyle = '#5a3d22'; g.fillRect(x - 3, y + 6, 6, 9);
+        const tier = (w, top, h) => { g.beginPath(); g.moveTo(x, top); g.lineTo(x + w, top + h); g.lineTo(x - w, top + h); g.fill(); };
+        g.fillStyle = '#1f4a36'; tier(16, y - 6, 14); tier(13, y - 16, 13); tier(9, y - 24, 11);
+        g.fillStyle = '#2c6a4b'; tier(13, y - 5, 11); tier(10, y - 15, 10); tier(7, y - 23, 9);
+        g.fillStyle = '#f4f8fc'; tier(6, y - 24, 5); g.fillRect(x - 10, y - 4, 7, 2); g.fillRect(x + 4, y + 4, 8, 2); g.fillRect(x - 7, y - 14, 5, 2);
+        return;
+      }
+      const leaf = T === 'autumn' ? ['#8a3418', '#c8551f', '#ff8a3d'] : ['#1f5a2a', '#2e7d3a', '#4fae4f'];
+      g.fillStyle = '#5a3d22'; g.fillRect(x - 3, y, 6, 14); g.fillStyle = '#704c2a'; g.fillRect(x - 3, y, 2, 14);
+      const blob = (bx, by, r) => { g.beginPath(); g.arc(bx, by, r, 0, Math.PI * 2); g.fill(); };
+      g.fillStyle = leaf[0]; blob(x - 7, y - 4, 10); blob(x + 7, y - 4, 10); blob(x, y - 13, 12);
+      g.fillStyle = leaf[1]; blob(x - 6, y - 6, 8); blob(x + 6, y - 6, 8); blob(x, y - 14, 10);
+      g.fillStyle = leaf[2]; blob(x - 3, y - 17, 4); blob(x - 9, y - 8, 3);
+      if (T === 'autumn') { g.fillStyle = '#ffd27a'; g.fillRect(x + 4, y - 12, 2, 2); g.fillRect(x - 6, y - 2, 2, 2); }
     },
     drawTower(t, ghost, icon) {
       const k = TOWERS[t.type], x = t.x, y = t.y, kick = t.kick > 0 ? t.kick * 20 : 0, alpha = icon ? ctx.globalAlpha : 1;
       ctx.globalAlpha = ghost ? 0.55 : alpha;
-      ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(x, y + 14, 16, 6, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(x, y + 14, 17, 6, 0, 0, Math.PI * 2); ctx.fill();
+      if (t.br) { this.drawElite(t, x, y, kick); ctx.globalAlpha = 1; return; }
+      ctx.fillStyle = '#2b2738'; ctx.fillRect(x - 15, y - 5, 30, 20);
       ctx.fillStyle = '#6d688a'; ctx.fillRect(x - 14, y - 4, 28, 18);
       ctx.fillStyle = '#8f8aa8'; ctx.fillRect(x - 14, y - 4, 28, 4);
+      ctx.fillStyle = '#5d5878'; ctx.fillRect(x - 14, y + 4, 28, 1); ctx.fillRect(x - 4, y, 1, 4); ctx.fillRect(x + 6, y + 5, 1, 4);
       if (k.id === 'arrow') {
+        ctx.fillStyle = '#4a3420'; ctx.fillRect(x - 11, y - 17, 22, 15);
         ctx.fillStyle = '#7a5a34'; ctx.fillRect(x - 10, y - 16, 20, 14);
         ctx.fillStyle = '#9c7444'; ctx.fillRect(x - 12, y - 20, 4, 4); ctx.fillRect(x - 2, y - 20, 4, 4); ctx.fillRect(x + 8, y - 20, 4, 4);
+        ctx.fillStyle = '#2b2738'; ctx.fillRect(x - 1, y - 12, 2, 6);
         ctx.save(); ctx.translate(x, y - 9); ctx.rotate(t.aim);
         ctx.strokeStyle = k.color; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(4 - kick, 0, 8, -1.2, 1.2); ctx.stroke();
         ctx.fillStyle = C.ink; ctx.fillRect(-4 - kick, -1, 14, 2); ctx.restore();
       } else if (k.id === 'cannon') {
+        ctx.fillStyle = '#2b2738'; ctx.beginPath(); ctx.arc(x, y - 6, 12, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = '#4a4560'; ctx.beginPath(); ctx.arc(x, y - 6, 11, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#5d5878'; ctx.beginPath(); ctx.arc(x - 3, y - 9, 5, 0, Math.PI * 2); ctx.fill();
         ctx.save(); ctx.translate(x, y - 6); ctx.rotate(t.aim);
-        ctx.fillStyle = '#2b2738'; ctx.fillRect(-2 - kick, -5, 18, 10); ctx.fillStyle = k.color; ctx.fillRect(13 - kick, -6, 4, 12); ctx.restore();
+        ctx.fillStyle = '#2b2738'; ctx.fillRect(-2 - kick, -5, 18, 10); ctx.fillStyle = '#3a3550'; ctx.fillRect(-2 - kick, -5, 18, 3);
+        ctx.fillStyle = k.color; ctx.fillRect(13 - kick, -6, 4, 12); ctx.restore();
       } else if (k.id === 'ice') {
-        ctx.fillStyle = '#bff6ff';
-        ctx.beginPath(); ctx.moveTo(x, y - 26); ctx.lineTo(x + 9, y - 8); ctx.lineTo(x, y - 2); ctx.lineTo(x - 9, y - 8); ctx.fill();
+        ctx.fillStyle = '#3a8fb0'; ctx.beginPath(); ctx.moveTo(x, y - 28); ctx.lineTo(x + 11, y - 8); ctx.lineTo(x, y); ctx.lineTo(x - 11, y - 8); ctx.fill();
+        ctx.fillStyle = '#bff6ff'; ctx.beginPath(); ctx.moveTo(x, y - 26); ctx.lineTo(x + 9, y - 8); ctx.lineTo(x, y - 2); ctx.lineTo(x - 9, y - 8); ctx.fill();
         ctx.fillStyle = k.color; ctx.beginPath(); ctx.moveTo(x, y - 26); ctx.lineTo(x + 9, y - 8); ctx.lineTo(x, y - 10); ctx.fill();
         ctx.fillStyle = '#ffffff'; ctx.fillRect(x - 3, y - 18, 2, 5);
+        const tw = 0.5 + 0.5 * Math.sin(this.t * 5 + t.c);
+        ctx.fillStyle = 'rgba(255,255,255,' + tw.toFixed(2) + ')'; ctx.fillRect(x + 4, y - 22, 2, 2);
       } else {
+        ctx.fillStyle = '#2b2738'; ctx.fillRect(x - 5, y - 21, 10, 20);
         ctx.fillStyle = '#4a3d5e'; ctx.fillRect(x - 4, y - 20, 8, 18);
+        ctx.fillStyle = '#ffd27a'; ctx.fillRect(x - 5, y - 14, 10, 2); ctx.fillRect(x - 5, y - 8, 10, 2);
         const glow = 0.6 + 0.4 * Math.sin(this.t * 8 + t.c);
         ctx.fillStyle = k.color; ctx.beginPath(); ctx.arc(x, y - 22, 7, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = 'rgba(244,236,220,' + glow.toFixed(2) + ')'; ctx.beginPath(); ctx.arc(x, y - 22, 3, 0, Math.PI * 2); ctx.fill();
       }
-      if (!icon) { ctx.fillStyle = t.br ? '#ffd27a' : k.color; for (let i = 0; i < Math.min(t.lv, MAX_LV); i++) ctx.fillRect(x - 10 + i * 8, y + 7, 5, 4); } // One mark per level.
-      if (t.br && !icon) { // Enhanced: a gold band and a gold star, and a look of its own.
-        ctx.fillStyle = '#ffd27a'; ctx.fillRect(x - 14, y - 4, 28, 3);
-        const sy = y - 34 + Math.sin(this.t * 4 + t.c) * 1.5;
-        ctx.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? 2.2 : 5; ctx.lineTo(x + 12 + Math.cos(a) * rr, sy + 8 + Math.sin(a) * rr); } ctx.fill();
-        if (t.br === 'fire') { ctx.fillStyle = Math.floor(this.t * 10) % 2 ? '#ff6b3d' : '#ffd27a'; ctx.fillRect(x - 3, y - 20, 6, 4); }
-        else if (t.br === 'blizzard' || t.br === 'freeze') { ctx.fillStyle = '#ffffff'; ctx.fillRect(x - 8, y - 14, 3, 3); ctx.fillRect(x + 6, y - 12, 3, 3); }
-        else if (t.br === 'storm' || t.br === 'overload') { ctx.fillStyle = 'rgba(255,210,122,.5)'; ctx.beginPath(); ctx.arc(x, y - 22, 10 + Math.sin(this.t * 9) * 2, 0, Math.PI * 2); ctx.fill(); }
-        else if (t.br === 'mortar') { ctx.fillStyle = '#2b2738'; ctx.fillRect(x - 6, y - 22, 12, 6); }
-      }
+      if (!icon) { ctx.fillStyle = k.color; for (let i = 0; i < t.lv; i++) ctx.fillRect(x - 10 + i * 8, y + 7, 5, 4); } // One mark per level.
       ctx.globalAlpha = 1;
     },
-    drawFoe(e) {
-      const x = e.x, y = e.y, flash = e.hit > 0, f = Math.floor(this.t * 8 + e.wob) % 2;
-      ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(x, y + e.r * 0.8, e.r, e.r * 0.35, 0, 0, Math.PI * 2); ctx.fill();
-      if (e.kind === 'slime') {
-        const sq = Math.sin(this.t * 10 + e.wob) * 2;
-        ctx.fillStyle = flash ? '#ffffff' : '#8fd14f';
-        ctx.beginPath(); ctx.ellipse(x, y + 2 - sq / 2, 11 + sq, 9 - sq, 0, Math.PI, 0); ctx.lineTo(x + 11 + sq, y + 6); ctx.lineTo(x - 11 - sq, y + 6); ctx.fill();
-        ctx.fillStyle = '#e3ff9e'; ctx.fillRect(x - 6, y - 4 - sq / 2, 3, 3);
-        ctx.fillStyle = C.bg; ctx.fillRect(x - 4 + e.dx * 2, y - 1, 3, 3); ctx.fillRect(x + 2 + e.dx * 2, y - 1, 3, 3);
-      } else if (e.kind === 'bat') {
-        const by = y - 6 + Math.sin(this.t * 12 + e.wob) * 3;
-        ctx.fillStyle = flash ? '#ffffff' : '#5b3d78';
-        if (f) { ctx.beginPath(); ctx.moveTo(x, by); ctx.lineTo(x - 14, by - 8); ctx.lineTo(x - 10, by + 3); ctx.lineTo(x + 10, by + 3); ctx.lineTo(x + 14, by - 8); ctx.fill(); }
-        else { ctx.beginPath(); ctx.moveTo(x, by); ctx.lineTo(x - 15, by + 6); ctx.lineTo(x - 8, by + 2); ctx.lineTo(x + 8, by + 2); ctx.lineTo(x + 15, by + 6); ctx.fill(); }
-        ctx.fillStyle = flash ? '#ffffff' : '#ff6b9a'; ctx.beginPath(); ctx.arc(x, by, 6, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#ffd27a'; ctx.fillRect(x - 3, by - 2, 2, 2); ctx.fillRect(x + 1, by - 2, 2, 2);
-      } else if (e.kind === 'knight') {
-        ctx.fillStyle = flash ? '#ffffff' : '#c7cbe0'; ctx.fillRect(x - 8, y - 6, 16, 14);
-        ctx.fillStyle = flash ? '#ffffff' : '#9aa0bc'; ctx.fillRect(x - 7, y - 16, 14, 11);
-        ctx.fillStyle = C.bg; ctx.fillRect(x - 5, y - 12, 10, 2);
-        ctx.fillStyle = '#ff6b9a'; ctx.fillRect(x - 1, y - 20, 3, 5);
-        ctx.fillStyle = '#5ce1e6'; ctx.fillRect(x + (e.dx || 1) * 6 - 3, y - 4, 7, 10); // Shield
-        ctx.fillStyle = '#3a3052'; ctx.fillRect(x - 6, y + 8, 5, 3 + f); ctx.fillRect(x + 1, y + 8, 5, 4 - f);
-      } else {
-        const bob = Math.sin(this.t * 4) * 2;
-        ctx.fillStyle = flash ? '#ffffff' : '#7a4fc9'; ctx.fillRect(x - 18, y - 16 + bob, 36, 30);
-        ctx.fillStyle = flash ? '#ffffff' : '#a78bfa'; ctx.fillRect(x - 14, y - 26 + bob, 28, 12);
-        ctx.fillStyle = '#ffd27a'; ctx.fillRect(x - 14, y - 32 + bob, 4, 6); ctx.fillRect(x - 2, y - 34 + bob, 4, 8); ctx.fillRect(x + 10, y - 32 + bob, 4, 6); // Crown
-        ctx.fillStyle = '#ff3b5c'; ctx.fillRect(x - 9, y - 22 + bob, 5, 4); ctx.fillRect(x + 4, y - 22 + bob, 5, 4);
-        ctx.fillStyle = '#f4ecdc'; ctx.fillRect(x - 8, y - 10 + bob, 4, 5); ctx.fillRect(x + 4, y - 10 + bob, 4, 5);
-        ctx.fillStyle = '#3a2a5a'; ctx.fillRect(x - 14, y + 14, 10, 5 + f * 2); ctx.fillRect(x + 4, y + 14, 10, 7 - f * 2);
+    // An enhanced tower: a new tower of its own on a gold-trimmed base, with one gold star per star level under it.
+    drawElite(t, x, y, kick) {
+      const T = this.t, ph = T * 4 + t.c;
+      ctx.fillStyle = '#1d1828'; ctx.fillRect(x - 16, y - 6, 32, 22);
+      ctx.fillStyle = '#4f4868'; ctx.fillRect(x - 15, y - 5, 30, 20);
+      ctx.fillStyle = '#ffd27a'; ctx.fillRect(x - 15, y - 5, 30, 3); ctx.fillRect(x - 15, y - 5, 3, 20); ctx.fillRect(x + 12, y - 5, 3, 20);
+      ctx.fillStyle = '#c9933a'; ctx.fillRect(x - 15, y + 13, 30, 2);
+      switch (t.br) {
+        case 'sniper': { // A tall lookout tower with a long crossbow on top.
+          ctx.fillStyle = '#3a2614'; ctx.fillRect(x - 9, y - 33, 18, 30);
+          ctx.fillStyle = '#6b4a2a'; ctx.fillRect(x - 8, y - 32, 16, 28);
+          ctx.fillStyle = '#8a6238'; ctx.fillRect(x - 8, y - 32, 4, 28);
+          ctx.fillStyle = '#1d1828'; ctx.fillRect(x - 2, y - 24, 4, 8);
+          ctx.fillStyle = '#9c7444'; ctx.fillRect(x - 12, y - 36, 24, 5);
+          ctx.save(); ctx.translate(x, y - 38); ctx.rotate(t.aim);
+          ctx.fillStyle = '#4a3420'; ctx.fillRect(-10 - kick, -2, 26, 4);
+          ctx.strokeStyle = '#b8e65c'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(6 - kick, 0, 11, -1.25, 1.25); ctx.stroke();
+          ctx.fillStyle = '#ffd27a'; ctx.fillRect(14 - kick, -1, 6, 2); ctx.fillStyle = '#ff3b5c'; ctx.fillRect(-2, -4, 3, 2);
+          ctx.restore();
+          break;
+        }
+        case 'volley': { // A wide platform with three bows that turn together.
+          ctx.fillStyle = '#3a2614'; ctx.fillRect(x - 14, y - 19, 28, 16);
+          ctx.fillStyle = '#7a5a34'; ctx.fillRect(x - 13, y - 18, 26, 14);
+          ctx.fillStyle = '#9c7444'; for (let i = 0; i < 4; i++) ctx.fillRect(x - 14 + i * 8, y - 22, 5, 4);
+          ctx.save(); ctx.translate(x, y - 13); ctx.rotate(t.aim);
+          for (const o of [-7, 0, 7]) {
+            ctx.strokeStyle = '#b8e65c'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(5 - kick, o, 6, -1.2, 1.2); ctx.stroke();
+            ctx.fillStyle = C.ink; ctx.fillRect(-3 - kick, o - 1, 12, 2);
+          }
+          ctx.restore();
+          break;
+        }
+        case 'mortar': { // A short, fat barrel that lobs bombs a long way. Spare bombs at its feet.
+          ctx.fillStyle = '#1d1828'; ctx.beginPath(); ctx.ellipse(x, y - 8, 14, 11, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#3b3650'; ctx.beginPath(); ctx.ellipse(x, y - 8, 13, 10, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.save(); ctx.translate(x, y - 12); ctx.rotate(-Math.PI / 2 + Math.cos(t.aim) * 0.6); // Points up, leaning toward its target.
+          ctx.fillStyle = '#1d1828'; ctx.fillRect(-1 - kick, -9, 20, 18); ctx.fillStyle = '#4a4560'; ctx.fillRect(0 - kick, -8, 18, 16);
+          ctx.fillStyle = '#ffd27a'; ctx.fillRect(15 - kick, -10, 4, 20); ctx.fillRect(4 - kick, -8, 2, 16);
+          ctx.restore();
+          ctx.fillStyle = '#2b2738'; ctx.beginPath(); ctx.arc(x - 10, y + 9, 3, 0, Math.PI * 2); ctx.arc(x - 5, y + 10, 3, 0, Math.PI * 2); ctx.fill();
+          break;
+        }
+        case 'fire': { // A red cannon with flames dancing at its mouth.
+          ctx.fillStyle = '#1d1828'; ctx.beginPath(); ctx.arc(x, y - 7, 13, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#8a2b2b'; ctx.beginPath(); ctx.arc(x, y - 7, 12, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#b5413a'; ctx.beginPath(); ctx.arc(x - 3, y - 10, 6, 0, Math.PI * 2); ctx.fill();
+          ctx.save(); ctx.translate(x, y - 7); ctx.rotate(t.aim);
+          ctx.fillStyle = '#3a1414'; ctx.fillRect(-2 - kick, -6, 20, 12); ctx.fillStyle = '#ffd27a'; ctx.fillRect(15 - kick, -7, 4, 14);
+          const f = Math.floor(T * 12 + t.c) % 3;
+          ctx.fillStyle = '#ff6b3d'; ctx.beginPath(); ctx.moveTo(19 - kick, -5); ctx.lineTo(27 + f * 2 - kick, 0); ctx.lineTo(19 - kick, 5); ctx.fill();
+          ctx.fillStyle = '#ffd27a'; ctx.beginPath(); ctx.moveTo(19 - kick, -2); ctx.lineTo(23 + f - kick, 0); ctx.lineTo(19 - kick, 2); ctx.fill();
+          ctx.restore();
+          break;
+        }
+        case 'blizzard': { // A cluster of ice crystals with snowflakes flying around it.
+          const shard = (sx, top, w, c1, c2) => {
+            ctx.fillStyle = c1; ctx.beginPath(); ctx.moveTo(sx, top); ctx.lineTo(sx + w, y - 6); ctx.lineTo(sx, y - 1); ctx.lineTo(sx - w, y - 6); ctx.fill();
+            ctx.fillStyle = c2; ctx.beginPath(); ctx.moveTo(sx, top); ctx.lineTo(sx + w, y - 6); ctx.lineTo(sx, y - 8); ctx.fill();
+          };
+          shard(x - 8, y - 22, 6, '#bff6ff', '#5ce1e6'); shard(x + 8, y - 20, 6, '#bff6ff', '#5ce1e6'); shard(x, y - 34, 8, '#e6fbff', '#5ce1e6');
+          ctx.fillStyle = '#ffffff'; ctx.fillRect(x - 2, y - 26, 2, 6);
+          for (let i = 0; i < 4; i++) { const a = T * 2.5 + i * Math.PI / 2; ctx.fillRect(x + Math.cos(a) * 17 - 1, y - 16 + Math.sin(a) * 7 - 1, 3, 3); }
+          break;
+        }
+        case 'freeze': { // A deep blue crystal locked in a block of ice.
+          ctx.fillStyle = 'rgba(191,246,255,.35)'; ctx.fillRect(x - 12, y - 30, 24, 27);
+          ctx.strokeStyle = '#bff6ff'; ctx.lineWidth = 1; ctx.strokeRect(x - 11.5, y - 29.5, 23, 26);
+          ctx.fillStyle = '#1f5fa8'; ctx.beginPath(); ctx.moveTo(x, y - 28); ctx.lineTo(x + 8, y - 15); ctx.lineTo(x, y - 5); ctx.lineTo(x - 8, y - 15); ctx.fill();
+          ctx.fillStyle = '#3a8fd1'; ctx.beginPath(); ctx.moveTo(x, y - 28); ctx.lineTo(x + 8, y - 15); ctx.lineTo(x, y - 15); ctx.fill();
+          ctx.fillStyle = '#ffffff'; ctx.fillRect(x - 9, y - 27, 2, 8); ctx.fillRect(x - 9, y - 27, 6, 2);
+          const g2 = 0.25 + 0.2 * Math.sin(ph); ctx.fillStyle = 'rgba(191,246,255,' + g2.toFixed(2) + ')'; ctx.beginPath(); ctx.arc(x, y - 16, 16, 0, Math.PI * 2); ctx.fill();
+          break;
+        }
+        case 'storm': { // A metal rod with gold coils and a crackling ball on top.
+          ctx.fillStyle = '#2b2738'; ctx.fillRect(x - 3, y - 34, 6, 32);
+          ctx.fillStyle = '#a7a2c0'; ctx.fillRect(x - 2, y - 33, 4, 30);
+          ctx.fillStyle = '#ffd27a'; for (let i = 0; i < 3; i++) ctx.fillRect(x - 7 + i, y - 10 - i * 8, 14 - 2 * i, 3);
+          ctx.fillStyle = '#a78bfa'; ctx.beginPath(); ctx.arc(x, y - 37, 6, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#f4ecdc'; ctx.beginPath(); ctx.arc(x, y - 37, 2.5, 0, Math.PI * 2); ctx.fill();
+          if (Math.floor(T * 10 + t.c) % 3 === 0) {
+            ctx.strokeStyle = '#f4ecdc'; ctx.lineWidth = 1.5; ctx.beginPath();
+            const a = (T * 7 + t.c) % (Math.PI * 2); ctx.moveTo(x, y - 37); ctx.lineTo(x + Math.cos(a) * 8, y - 37 + Math.sin(a) * 6); ctx.lineTo(x + Math.cos(a) * 13, y - 37 + Math.sin(a + 1) * 9); ctx.stroke();
+          }
+          break;
+        }
+        case 'overload': { // A thick pylon holding a big pulsing ball of power.
+          ctx.fillStyle = '#1d1828'; ctx.fillRect(x - 8, y - 24, 16, 22);
+          ctx.fillStyle = '#4a3d5e'; ctx.fillRect(x - 7, y - 23, 14, 20);
+          ctx.fillStyle = '#ffd27a'; ctx.fillRect(x - 8, y - 16, 16, 2); ctx.fillRect(x - 8, y - 9, 16, 2);
+          const p = 1 + 0.12 * Math.sin(T * 6 + t.c);
+          ctx.fillStyle = 'rgba(255,210,122,.3)'; ctx.beginPath(); ctx.arc(x, y - 32, 14 * p, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#7a4fc9'; ctx.beginPath(); ctx.arc(x, y - 32, 10, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#ffd27a'; ctx.beginPath(); ctx.arc(x, y - 32, 6 * p, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(x - 2, y - 34, 2, 0, Math.PI * 2); ctx.fill();
+          break;
+        }
       }
-      if (e.burn > 0) { ctx.fillStyle = Math.floor(this.t * 12 + e.wob) % 2 ? 'rgba(255,107,61,.8)' : 'rgba(255,210,122,.8)'; ctx.fillRect(x - 4, y - e.r - 6, 3, 5); ctx.fillRect(x + 2, y - e.r - 4, 3, 4); }
+      // Gold stars under the tower: one for each star level.
+      const n = stars(t);
+      for (let i = 0; i < n; i++) this.star(x - (n - 1) * 6 + i * 12, y + 10, 4.5, '#ffd27a');
+    },
+    star(x, y, r, color) {
+      ctx.fillStyle = '#1d1828'; ctx.beginPath();
+      for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = (i % 2 ? r * 0.45 : r) + 1.2; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+      ctx.fill(); ctx.fillStyle = color; ctx.beginPath();
+      for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+      ctx.fill();
+    },
+    drawFoe(e) {
+      const x = e.x, y = e.y, flash = e.hit > 0, f = Math.floor(this.t * 8 + e.wob) % 2, col = (c) => (flash ? '#ffffff' : c);
+      const dir = e.dx || 1;
+      ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(x, y + e.r * 0.8, e.r, e.r * 0.35, 0, 0, Math.PI * 2); ctx.fill();
+      if (e.kind === 'slime') { // A bouncy green slime with big eyes.
+        const sq = Math.sin(this.t * 10 + e.wob) * 2;
+        const body = (grow, color) => {
+          ctx.fillStyle = color; ctx.beginPath();
+          ctx.ellipse(x, y + 2 - sq / 2, 11 + sq + grow, 10 - sq + grow, 0, Math.PI, 0); ctx.lineTo(x + 11 + sq + grow, y + 7 + grow * 0.5); ctx.lineTo(x - 11 - sq - grow, y + 7 + grow * 0.5); ctx.fill();
+        };
+        body(1.5, flash ? '#ffffff' : '#2d5a17'); body(0, col('#8fd14f'));
+        ctx.fillStyle = col('#6fae35'); ctx.fillRect(x - 10 - sq, y + 3, 20 + 2 * sq, 4);
+        ctx.fillStyle = '#e3ff9e'; ctx.fillRect(x - 7, y - 5 - sq / 2, 3, 3); ctx.fillRect(x - 4, y - 7 - sq / 2, 2, 2);
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(x - 5 + dir * 2, y - 3, 4, 5); ctx.fillRect(x + 2 + dir * 2, y - 3, 4, 5);
+        ctx.fillStyle = '#15111f'; ctx.fillRect(x - 4 + dir * 3, y - 1, 2, 3); ctx.fillRect(x + 3 + dir * 3, y - 1, 2, 3);
+        ctx.fillStyle = '#2d5a17'; ctx.fillRect(x - 1 + dir * 2, y + 3, 3, 1);
+      } else if (e.kind === 'bat') { // A purple bat with flapping wings, ears and red eyes.
+        const by = y - 7 + Math.sin(this.t * 12 + e.wob) * 3;
+        const wing = (s) => {
+          ctx.beginPath(); ctx.moveTo(x + s * 4, by - 1);
+          if (f) { ctx.lineTo(x + s * 16, by - 10); ctx.lineTo(x + s * 14, by + 1); ctx.lineTo(x + s * 10, by - 1); ctx.lineTo(x + s * 7, by + 3); }
+          else { ctx.lineTo(x + s * 17, by + 5); ctx.lineTo(x + s * 12, by + 4); ctx.lineTo(x + s * 9, by + 7); ctx.lineTo(x + s * 5, by + 4); }
+          ctx.fill();
+        };
+        ctx.fillStyle = col('#2a1b3d'); wing(-1); wing(1);
+        ctx.fillStyle = col('#5b3d78'); ctx.save(); ctx.translate(0, -1); wing(-1); wing(1); ctx.restore();
+        ctx.fillStyle = col('#2a1b3d'); ctx.beginPath(); ctx.arc(x, by, 7, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = col('#7a52a3'); ctx.beginPath(); ctx.arc(x, by, 6, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = col('#ff9ec0'); ctx.beginPath(); ctx.arc(x, by + 2, 3, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = col('#5b3d78'); ctx.beginPath(); ctx.moveTo(x - 5, by - 4); ctx.lineTo(x - 4, by - 10); ctx.lineTo(x - 1, by - 5); ctx.moveTo(x + 5, by - 4); ctx.lineTo(x + 4, by - 10); ctx.lineTo(x + 1, by - 5); ctx.fill();
+        ctx.fillStyle = '#ff3b5c'; ctx.fillRect(x - 3, by - 2, 2, 2); ctx.fillRect(x + 1, by - 2, 2, 2);
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(x - 2, by + 3, 1, 2); ctx.fillRect(x + 1, by + 3, 1, 2);
+      } else if (e.kind === 'knight') { // An armoured knight with a plumed helmet, a sword and a shield.
+        ctx.fillStyle = '#2b2738'; ctx.fillRect(x - 6, y + 7, 5, 4 + f); ctx.fillRect(x + 1, y + 7, 5, 5 - f);
+        ctx.fillStyle = '#1d1828'; ctx.fillRect(x - 9, y - 7, 18, 16);
+        ctx.fillStyle = col('#c7cbe0'); ctx.fillRect(x - 8, y - 6, 16, 14);
+        ctx.fillStyle = col('#9aa0bc'); ctx.fillRect(x + 2, y - 6, 6, 14);
+        ctx.fillStyle = '#7a5a34'; ctx.fillRect(x - 8, y + 3, 16, 2); ctx.fillStyle = '#ffd27a'; ctx.fillRect(x - 1, y + 3, 2, 2);
+        ctx.fillStyle = '#1d1828'; ctx.fillRect(x - 8, y - 18, 16, 13);
+        ctx.fillStyle = col('#b4b9d2'); ctx.fillRect(x - 7, y - 17, 14, 11);
+        ctx.fillStyle = col('#ffffff'); ctx.fillRect(x - 6, y - 16, 3, 4);
+        ctx.fillStyle = '#15111f'; ctx.fillRect(x - 5 + dir, y - 12, 10, 2);
+        const pl = Math.sin(this.t * 6 + e.wob) * 1.5;
+        ctx.fillStyle = '#ff3b5c'; ctx.fillRect(x - 1, y - 23, 3, 6); ctx.fillRect(x - 1 - dir * 3, y - 24 + pl, 4, 3);
+        ctx.fillStyle = '#d8dcef'; ctx.fillRect(x - dir * 10 - 1, y - 14, 2, 14); ctx.fillStyle = '#7a5a34'; ctx.fillRect(x - dir * 10 - 3, y - 1, 6, 2);
+        ctx.fillStyle = '#1d1828'; ctx.fillRect(x + dir * 7 - 5, y - 6, 10, 13);
+        ctx.fillStyle = col('#3a6fd1'); ctx.fillRect(x + dir * 7 - 4, y - 5, 8, 11);
+        ctx.fillStyle = '#ffd27a'; ctx.fillRect(x + dir * 7 - 1, y - 4, 2, 9); ctx.fillRect(x + dir * 7 - 3, y - 1, 6, 2);
+      } else { // The boss: a big ogre king with a crown, a red cape and tusks.
+        const bob = Math.sin(this.t * 4) * 2;
+        ctx.fillStyle = col('#7a1a2c'); ctx.beginPath(); ctx.moveTo(x - 16, y - 14 + bob); ctx.lineTo(x + 16, y - 14 + bob); ctx.lineTo(x + 21 - dir * 4, y + 16); ctx.lineTo(x - 21 - dir * 4, y + 16); ctx.fill();
+        ctx.fillStyle = '#3a2a5a'; ctx.fillRect(x - 14, y + 13, 10, 5 + f * 2); ctx.fillRect(x + 4, y + 13, 10, 7 - f * 2);
+        ctx.fillStyle = '#1d1828'; ctx.fillRect(x - 19, y - 17 + bob, 38, 32);
+        ctx.fillStyle = col('#7a4fc9'); ctx.fillRect(x - 18, y - 16 + bob, 36, 30);
+        ctx.fillStyle = col('#a78bfa'); ctx.fillRect(x - 10, y - 6 + bob, 20, 16);
+        ctx.fillStyle = col('#5e3a9e'); ctx.fillRect(x - 24, y - 12 + bob, 7, 16); ctx.fillRect(x + 17, y - 12 + bob, 7, 16);
+        ctx.fillStyle = '#1d1828'; ctx.fillRect(x - 15, y - 29 + bob, 30, 15);
+        ctx.fillStyle = col('#a78bfa'); ctx.fillRect(x - 14, y - 28 + bob, 28, 13);
+        ctx.fillStyle = '#ffd27a'; ctx.fillRect(x - 15, y - 31 + bob, 30, 4); ctx.fillRect(x - 15, y - 37 + bob, 5, 6); ctx.fillRect(x - 2, y - 39 + bob, 4, 8); ctx.fillRect(x + 10, y - 37 + bob, 5, 6);
+        ctx.fillStyle = '#ff3b5c'; ctx.fillRect(x - 1, y - 30 + bob, 2, 2); ctx.fillStyle = '#5ce1e6'; ctx.fillRect(x - 10, y - 30 + bob, 2, 2); ctx.fillRect(x + 8, y - 30 + bob, 2, 2);
+        ctx.fillStyle = '#ffd27a'; ctx.fillRect(x - 10 + dir * 2, y - 24 + bob, 6, 4); ctx.fillRect(x + 4 + dir * 2, y - 24 + bob, 6, 4);
+        ctx.fillStyle = '#ff3b5c'; ctx.fillRect(x - 8 + dir * 3, y - 23 + bob, 3, 3); ctx.fillRect(x + 6 + dir * 3, y - 23 + bob, 3, 3);
+        ctx.fillStyle = '#f4ecdc'; ctx.fillRect(x - 9, y - 17 + bob, 4, 5); ctx.fillRect(x + 5, y - 17 + bob, 4, 5);
+      }
+      if (e.burn > 0) { ctx.fillStyle = Math.floor(this.t * 12 + e.wob) % 2 ? 'rgba(255,107,61,.85)' : 'rgba(255,210,122,.85)'; ctx.fillRect(x - 5, y - e.r - 6, 3, 5); ctx.fillRect(x + 2, y - e.r - 4, 3, 4); ctx.fillRect(x - 1, y - e.r - 8, 2, 3); }
       if (e.slow > 0) { ctx.fillStyle = 'rgba(92,225,230,.35)'; ctx.beginPath(); ctx.arc(x, y - 2, e.r + 3, 0, Math.PI * 2); ctx.fill(); }
       if (e.hp < e.max) {
-        const w = e.kind === 'boss' ? 40 : 22, top = y - e.r - (e.kind === 'boss' ? 22 : 12);
+        const w = e.kind === 'boss' ? 40 : 22, top = y - e.r - (e.kind === 'boss' ? 26 : 14);
         ctx.fillStyle = '#120d1c'; ctx.fillRect(x - w / 2 - 1, top - 1, w + 2, 5);
         ctx.fillStyle = e.hp / e.max > 0.4 ? '#b8e65c' : '#ff6b9a'; ctx.fillRect(x - w / 2, top, w * e.hp / e.max, 3);
       }
@@ -502,7 +755,7 @@
       if (sub) { ctx.fillStyle = off ? '#5d5578' : C.ink; ctx.font = font(8); ctx.fillText(sub, b.x + b.w / 2, b.y + b.h / 2 + 9); }
     },
     draw() {
-      ctx.drawImage(cached('tower-map', this.W, MAP_H, (g) => this.drawMap(g)), 0, 0, this.W, MAP_H);
+      ctx.drawImage(cached('tower-map-' + MAPDAY, this.W, MAP_H, (g) => this.drawMap(g)), 0, 0, this.W, MAP_H);
 
       // Where a tower would go (and how far it reaches) under the mouse or finger.
       const h = this.hover;
@@ -608,8 +861,9 @@
       } else if (this.sel) {
         const t = this.sel, k = TOWERS[t.type], b = branchOf(t), cost = upCost(t);
         ctx.font = font(10); ctx.fillStyle = b ? '#ffd27a' : k.color; ctx.fillText(b ? b.name : k.name, 8, ROW_Y + 8);
-        ctx.font = font(8); ctx.fillStyle = C.muted; ctx.fillText(b ? 'ENHANCED' : 'LEVEL ' + t.lv + ' OF ' + MAX_LV, 8, ROW_Y + 25);
-        if (b) this.button(UP_BTN, 'MAXED', '', C.muted, false, true);
+        ctx.font = font(8); ctx.fillStyle = C.muted; ctx.fillText(b ? 'STARS ' + stars(t) + ' OF ' + MAX_STARS : 'LEVEL ' + t.lv + ' OF ' + MAX_LV, 8, ROW_Y + 25);
+        if (b && stars(t) >= MAX_STARS) this.button(UP_BTN, 'MAXED', '', C.muted, false, true);
+        else if (b) this.button(UP_BTN, 'ADD A STAR', '●' + starCost(t), '#ffd27a', false, this.coins < starCost(t));
         else if (t.lv >= MAX_LV) this.button(UP_BTN, 'ENHANCE ★', '●' + enhCost(t), '#ffd27a', false, this.coins < enhCost(t));
         else this.button(UP_BTN, 'UPGRADE', '●' + cost, C.lime, false, this.coins < cost);
         this.button(SELL_BTN, 'SELL', '+●' + sellValue(t), C.pink, false);
@@ -617,7 +871,7 @@
         ctx.font = font(8); ctx.fillStyle = C.muted;
         const tips = ['ARROW: CHEAP AND FAST', 'CANNON: HITS A GROUP', 'ICE: SLOWS MONSTERS DOWN', 'ZAP: LIGHTNING JUMPS'];
         ctx.fillText(tips[this.pick], 8, ROW_Y + 8);
-        ctx.fillText('TAP THE GRASS TO BUILD', 8, ROW_Y + 25);
+        ctx.fillText(this.towers.length ? 'MAP: ' + MAPNAME : 'TAP THE GRASS TO BUILD', 8, ROW_Y + 25);
         if (this.quitT > 0) this.button(QUIT_BTN, 'YES, QUIT', '', C.pink, true);
         else this.button(QUIT_BTN, 'QUIT NOW', '', C.muted, false);
       }
