@@ -101,18 +101,13 @@
       for (let c = Math.min(c0, c1); c <= Math.max(c0, c1); c++) for (let r = Math.min(r0, r1); r <= Math.max(r0, r1); r++) ROAD.add(c + ',' + r);
     }
     CASTLE = { c: 11, r: TURNS[TURNS.length - 1][1] };
-    // Trees (or cacti, rocks...) that nothing can be built on: a straight row of them, a small clump, and a few alone.
+    // Trees (or cacti, rocks...) that nothing can be built on: only a few, a pair side by side and three alone.
     TREES = new Set();
     const free = (c, r) => c >= 0 && c < COLS && r >= 0 && r < ROWS && !ROAD.has(c + ',' + r) && !TREES.has(c + ',' + r)
       && !(c >= CASTLE.c - 1 && Math.abs(r - CASTLE.r) <= 1) && !(Math.abs(c - TURNS[0][0]) <= 1 && r <= 1);
-    for (let k = 0, done = 0; k < 60 && !done; k++) { // A row of 3 to 6 trees.
-      const n = 3 + Math.floor(rnd() * 4), c = Math.floor(rnd() * (COLS - n + 1)), r = Math.floor(rnd() * ROWS);
-      let all = true; for (let i = 0; i < n; i++) if (!free(c + i, r)) all = false;
-      if (all) { for (let i = 0; i < n; i++) TREES.add(c + i + ',' + r); done = 1; }
-    }
-    for (let k = 0, done = 0; k < 60 && !done; k++) { // A clump of 3.
-      const c = Math.floor(rnd() * (COLS - 1)), r = Math.floor(rnd() * (ROWS - 1));
-      if (free(c, r) && free(c + 1, r) && free(c, r + 1)) { TREES.add(c + ',' + r); TREES.add(c + 1 + ',' + r); TREES.add(c + ',' + (r + 1)); done = 1; }
+    for (let k = 0, done = 0; k < 60 && !done; k++) { // A pair.
+      const c = Math.floor(rnd() * (COLS - 1)), r = Math.floor(rnd() * ROWS);
+      if (free(c, r) && free(c + 1, r)) { TREES.add(c + ',' + r); TREES.add(c + 1 + ',' + r); done = 1; }
     }
     for (let k = 0, n = 0; k < 100 && n < 3; k++) { const c = Math.floor(rnd() * COLS), r = Math.floor(rnd() * ROWS); if (free(c, r)) { TREES.add(c + ',' + r); n++; } }
     // A longer path gives the towers more time to shoot, so the monsters get a little more health to make up for it.
