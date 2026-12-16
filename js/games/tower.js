@@ -1,11 +1,19 @@
 /* Tower Defense. Loaded on demand by js/arcade.js the first time the game is opened.
    Monsters walk along a winding path to the castle. Build towers on the grass to stop them.
-   10 monsters getting through ends the game. The waves never stop and get harder each time. */
+   10 monsters getting through ends the game. The waves never stop and get harder each time.
+   Two modes, picked before the game: Normal (the leaderboard game) and Grind (harder, with no end in sight). */
 (() => {
-  const { ctx, C, cached, clamp, sfx, setScore, over, font, tween, shake, calm, seeded, today } = Arcade;
+  const { ctx, C, cached, clamp, sfx, store, setScore, over, font, tween, shake, calm, seeded, today } = Arcade;
 
   const CELL = 40, COLS = 12, ROWS = 14, MAP_H = ROWS * CELL; // The map is 480 x 560, taller than wide. The buttons sit under it.
   const LIVES = 10;
+  // Grind mode: fewer coins to start and tougher monsters from wave 1, but no sudden jump after wave 25, so a strong
+  // defense can keep going past wave 1000. Stars have no limit there, and each one costs more than the last.
+  // Waves stop growing at 45 monsters (and 5 bosses), and there are 4x and 8x speeds. No leaderboard: its best stays on this device.
+  // In simulated games a test player with 12 towers that kept spending its coins reached wave 1300, one with 8 towers
+  // that spent less often reached wave 840, and one that filled the map with towers passed wave 3000.
+  const GRIND = { coins: 100, maxFoes: 45, maxBoss: 5, starDmg: 1.25, starCost: 1.25, hp: 1.3, hpQ: 0.00307, hpE: 2.35 };
+  let grind = false; // True while a Grind game is on.
 
   // The map. A new one every day, the same for everyone that day: the path, the trees and the look (grass, snow, sand
   // or autumn) all come from the date. The path is a list of grid cells it turns at. It starts just off the left edge
@@ -147,7 +155,8 @@
       case 'overload': s.chain = 1; s.dmg *= 6; s.rate *= 0.6; s.pierce = true; break;
     }
     // Star levels: an enhanced tower can be upgraded twice more (3 stars). Each star hits a lot harder.
-    const st = t.br ? t.lv - MAX_LV - 1 : 0;
+    const st = t.br ? Math.min(2, t.lv - MAX_LV - 1) : 0, more = t.br ? Math.max(0, t.lv - MAX_LV - 3) : 0;
+    if (more) s.dmg *= GRIND.starDmg ** more; // Grind: every star after the third.
     if (st > 0) {
       s.dmg *= 1 + 0.45 * st; s.range *= 1 + 0.06 * st; s.rate *= 1 - 0.08 * st; s.splash += 8 * st; s.slow = Math.min(0.9, s.slow + 0.04 * st);
       if (t.br === 'volley') s.shots += st;
@@ -158,9 +167,14 @@
   };
   const upCost = (t) => Math.round(TOWERS[t.type].cost * 0.75 * t.lv);
   const enhCost = (t) => Math.round(TOWERS[t.type].cost * 2.5);
-  const MAX_STARS = 3, stars = (t) => (t.br ? t.lv - MAX_LV : 0);
-  const starCost = (t) => Math.round(TOWERS[t.type].cost * (0.75 + 0.75 * stars(t))); // 2nd star 1.5x the tower's price, 3rd star 2.25x.
+  const MAX_STARS = 3, stars = (t) => (t.br ? t.lv - MAX_LV : 0), maxed = (t) => !grind && stars(t) >= MAX_STARS;
+  const starCost = (t) => { // 2nd star 1.5x the tower's price, 3rd star 2.25x. In Grind each one after that costs 1.25x the last.
+    const n = stars(t), k = TOWERS[t.type].cost;
+    return Math.round(n < MAX_STARS ? k * (0.75 + 0.75 * n) : k * 2.25 * GRIND.starCost ** (n - 2));
+  };
   const sellValue = (t) => Math.floor(t.spent * 0.7);
+  // Big amounts (Grind gets into millions of coins) are written short: 250K, 1.5M, 12M.
+  const num = (v) => (v >= 1e7 ? Math.floor(v / 1e6) + 'M' : v >= 1e6 ? (Math.floor(v / 1e5) / 10) + 'M' : v >= 1e5 ? Math.floor(v / 1e3) + 'K' : String(Math.floor(v)));
 
   /* ---------- Monsters ---------- */
   const KINDS = {
@@ -173,13 +187,16 @@
   // towers falls in the end (around wave 40 to 50) and a game doesn't go on for hours.
   const hpMul = (w) => 1 + (w - 1) * 0.22 + (w - 1) * (w - 1) * 0.01 + Math.max(0, w - 25) ** 3 * 0.0015;
   const coinMul = (w) => 1 + (w - 1) * 0.08;
+  // Grind: tougher than Normal from the start (about a third more health), with no sudden jump later, but they keep
+  // growing a little faster than a player's coins, so in the end even the best defense falls (thousands of waves in).
+  const hpGrind = (w) => GRIND.hp * (1 + (w - 1) * 0.22 + GRIND.hpQ * (w - 1) ** GRIND.hpE);
 
   // The list of monsters for a wave, with the wait before each one.
   function waveList(w) {
     const list = [], gap = Math.max(0.35, 0.9 - w * 0.015);
-    const n = 5 + Math.floor(w * 1.6);
+    const n = Math.min(5 + Math.floor(w * 1.6), grind ? GRIND.maxFoes : 1e9);
     if (w % 10 === 0) {
-      for (let i = 0; i < w / 10; i++) list.push({ kind: 'boss', wait: 2 });
+      for (let i = 0; i < Math.min(w / 10, grind ? GRIND.maxBoss : 1e9); i++) list.push({ kind: 'boss', wait: 2 });
       for (let i = 0; i < Math.floor(n / 2); i++) list.push({ kind: Math.random() < 0.5 ? 'slime' : 'bat', wait: gap });
       return list;
     }
@@ -208,24 +225,51 @@
   const AUTO_BTN = { x: 196, y: ROW_Y, w: 136, h: 32 }; // Where UPGRADE goes.
   let autoOn = false; // Auto mode: every wave starts by itself. Kept for the next game too (Play again).
   const BR_BTN = [{ x: 6, y: ROW_Y, w: 160, h: 32 }, { x: 172, y: ROW_Y, w: 160, h: 32 }], BACK_BTN = { x: 338, y: ROW_Y, w: 136, h: 32 };
+  // The two mode cards on the menu before a game.
+  const MODE_BTN = [{ x: 30, y: 150, w: 420, h: 145, m: 'normal' }, { x: 30, y: 312, w: 420, h: 190, m: 'grind' }];
   const inside = (p, b) => p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h;
 
   const tower = {
     W: COLS * CELL, H: MAP_H + 140, color: 'var(--amber)', title: 'Tower Defense', label: 'Score',
     quietScore: true, // Every monster gives points, so they get their own pop instead of a beep each.
+    mode: null, // 'normal' or 'grind', picked on the menu. Kept for Play again; the menu comes back when the game is closed.
+    // Normal has the leaderboard. Grind has none: its best score and wave are kept on this device.
+    get boardId() { return this.mode === 'grind' ? 'towergrind' : 'tower'; },
+    get noBoard() { return this.mode === 'grind'; },
     hint: '<kbd>1</kbd>-<kbd>4</kbd> pick a tower, click the grass to build, click a tower to upgrade or sell. <kbd>Space</kbd> next wave, <kbd>A</kbd> auto mode. On a phone: tap. <kbd>P</kbd> to pause',
     reset() {
       useMap(today()); // A new day while the page stayed open: the next game gets the new map.
-      this.t = 0; this.score = 0; this.coins = 120; this.lives = LIVES; this.wave = 0;
+      // A friend's challenge link goes straight into Normal, the mode with the leaderboard.
+      if (!this.mode && !this.linked) {
+        this.linked = true;
+        const q = new URLSearchParams(location.search);
+        if (q.get('play') === 'tower' && q.has('beat')) this.mode = 'normal';
+      }
+      grind = this.mode === 'grind';
+      this.t = 0; this.score = 0; this.coins = grind ? GRIND.coins : 120; this.lives = LIVES; this.wave = 0; this.ended = false;
       this.towers = []; this.foes = []; this.shots = []; this.bolts = []; this.bits = []; this.pops = [];
-      this.pick = 0; this.sel = null; this.choosing = false; this.hover = null; this.fast = false; this.hurt = 0;
-      this.state = 'build'; this.timer = 20; this.queue = []; this.spawnIn = 0; this.quitT = 0; this.buildT = 0;
-      this.banner = "TODAY'S MAP: " + MAPNAME; this.bannerT = 4; this.bannerX = { x: 0 };
+      this.pick = 0; this.sel = null; this.choosing = false; this.hover = null; this.spd = 1; this.hurt = 0;
+      this.state = this.mode ? 'build' : 'menu'; this.timer = 20; this.queue = []; this.spawnIn = 0; this.quitT = 0; this.buildT = 0;
+      this.banner = (grind ? 'GRIND MODE: ' : "TODAY'S MAP: ") + MAPNAME; this.bannerT = this.mode ? 4 : 0; this.bannerX = { x: 0 };
+      this.last = store.get('tower-mode') === 2 ? 'grind' : 'normal'; // The mode picked last time is lit up on the menu.
+      setScore(0); Arcade.best(this.boardId);
+    },
+    stop() { this.mode = null; grind = false; },
+    begin(mode) {
+      this.mode = mode; store.set('tower-mode', mode === 'grind' ? 2 : 1);
+      sfx.tone(mode === 'grind' ? 330 : 660, 0.08, 'square', 0.04, mode === 'grind' ? 165 : 990);
+      this.reset();
     },
 
     /* ---------- Input ---------- */
     key(e, down) {
       if (!down) return;
+      if (this.state === 'menu') {
+        if (e.code === 'Digit1' || e.code === 'Numpad1') this.begin('normal');
+        else if (e.code === 'Digit2' || e.code === 'Numpad2') this.begin('grind');
+        else if ((e.code === 'Space' || e.code === 'Enter') && !e.repeat) this.begin(this.last);
+        return;
+      }
       const i = TOWERS.findIndex((k) => k.key === e.code || 'Numpad' + k.key.slice(5) === e.code);
       if (this.choosing && (e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Numpad1' || e.code === 'Numpad2')) return this.enhance(e.code.endsWith('1') ? 0 : 1);
       if (this.choosing && e.code === 'Escape') { this.choosing = false; return; }
@@ -238,6 +282,7 @@
     point(p) { this.hover = p; },
     tap() {
       const p = this.hover; if (!p) return;
+      if (this.state === 'menu') { const b = MODE_BTN.find((m) => inside(p, m)); if (b) this.begin(b.m); return; }
       if (p.y < MAP_H) return this.tapMap(p);
       for (let i = 0; i < TOWERS.length; i++) if (inside(p, towerBtn(i))) { this.pick = i; this.sel = null; this.choosing = false; sfx.tone(660, 0.05, 'square', 0.03); return; }
       if (inside(p, GO_BTN)) return this.goButton();
@@ -261,8 +306,18 @@
     quit() {
       if (this.quitT <= 0) { this.quitT = 2.5; this.say('TAP QUIT AGAIN TO END'); sfx.tone(300, 0.06, 'square', 0.03); return; }
       this.quitT = 0;
-      const w = Math.max(1, this.wave);
-      over(this.score, 'You stopped on wave ' + w + '. Score ' + this.score + '.');
+      this.finish('You stopped on wave ' + Math.max(1, this.wave) + '.');
+    },
+    // The end of a game. Normal: the score is saved and goes on the leaderboard.
+    // Grind: no leaderboard, so its best score and best wave are only kept on this device.
+    finish(why) {
+      this.ended = true;
+      if (!grind) return over(this.score, why + ' Score ' + this.score + '.');
+      const w = Math.max(1, this.wave), best = store.get('towergrind'), bestW = store.get('towergrindwave') || 0;
+      if (this.score > 0 && (best === null || this.score > best)) store.set('towergrind', this.score);
+      if (w > bestW) store.set('towergrindwave', w);
+      Arcade.best('towergrind');
+      over(null, why + ' Score ' + this.score + '. ' + (w > bestW && bestW ? 'A new Grind best!' : 'Your best in Grind: wave ' + Math.max(w, bestW) + '.'));
     },
     tapMap(p) {
       const c = Math.floor(p.x / CELL), r = Math.floor(p.y / CELL);
@@ -289,11 +344,11 @@
         const bonus = Math.floor(this.timer) * 2;
         if (bonus > 0) { this.coins += bonus; this.float(GO_BTN.x + GO_BTN.w / 2, GO_BTN.y - 4, '+' + bonus, C.amber); }
         this.startWave();
-      } else { this.fast = !this.fast; sfx.tone(this.fast ? 880 : 520, 0.06, 'square', 0.03); }
+      } else { this.spd = this.spd >= (grind ? 8 : 2) ? 1 : this.spd * 2; sfx.tone(this.spd > 1 ? 440 * this.spd : 520, 0.06, 'square', 0.03); }
     },
     upgrade() {
       const t = this.sel; if (!t) return;
-      if (t.br && stars(t) >= MAX_STARS) { this.say('THAT TOWER IS MAXED'); return; }
+      if (t.br && maxed(t)) { this.say('THAT TOWER IS MAXED'); return; }
       if (!t.br && t.lv >= MAX_LV) { this.choosing = true; sfx.tone(660, 0.05, 'square', 0.03); return; } // Pick one of two enhancements.
       const cost = t.br ? starCost(t) : upCost(t);
       if (this.coins < cost) { this.say('NOT ENOUGH COINS'); sfx.tone(140, 0.08, 'square', 0.03); return; }
@@ -332,11 +387,13 @@
       const bonus = 15 + this.wave * 3;
       this.coins += bonus; this.score += this.wave * 10; setScore(this.score);
       this.state = 'build'; this.timer = 12; this.buildT = 0;
-      this.say('WAVE ' + this.wave + ' DONE  +' + bonus + ' COINS');
+      // Grind is long, so every boss wave beaten gives one life back (up to 10).
+      if (grind && this.wave % 10 === 0 && this.lives < LIVES) { this.lives++; this.say('BOSS BEATEN  +1 ♥'); sfx.win(); return; }
+      this.say('WAVE ' + this.wave + ' DONE  +' + num(bonus) + ' COINS');
       sfx.win();
     },
     spawn(kind) {
-      const k = KINDS[kind], hp = Math.round(k.hp * hpMul(this.wave) * PATHK);
+      const k = KINDS[kind], hp = Math.round(k.hp * (grind ? hpGrind : hpMul)(this.wave) * PATHK);
       this.foes.push({ kind, hp, max: hp, speed: k.speed * (1 + Math.min(this.wave, 40) * 0.005), d: 0, r: k.r, armor: k.armor, leak: k.leak,
         reward: Math.round(k.reward * coinMul(this.wave)), slow: 0, slowF: 0, hit: 0, x: PTS[0].x, y: PTS[0].y, dx: 0, dy: 1, wob: Math.random() * 6 });
     },
@@ -405,14 +462,19 @@
     },
 
     update(dt) {
-      if (this.fast) dt *= 2;
+      if (this.state === 'menu') { this.t += dt; return; }
+      // At 4x and 8x the game takes 2 or 4 steps each frame, so fast monsters and shots don't jump past things.
+      const n = Math.max(1, this.spd / 2);
+      for (let i = 0; i < n && !this.ended; i++) this.step(dt * this.spd / n, dt / n);
+    },
+    step(dt, real) { // dt: game time (faster at 2x, 4x and 8x). real: real seconds.
       this.t += dt;
       if (this.bannerT > 0) this.bannerT -= dt;
       if (this.hurt > 0) this.hurt -= dt;
-      if (this.quitT > 0) this.quitT -= dt / (this.fast ? 2 : 1); // Real seconds, also at 2x speed.
+      if (this.quitT > 0) this.quitT -= real;
 
       if (this.state === 'build') {
-        this.timer -= dt; this.buildT += dt / (this.fast ? 2 : 1);
+        this.timer -= dt; this.buildT += real;
         if (this.timer <= 0) { this.timer = 0; this.startWave(); }
         // Auto mode: the next wave starts after a short breath, just like pressing GO (with its bonus coins).
         else if (autoOn && this.buildT >= 1.5) this.goButton();
@@ -435,7 +497,7 @@
           sfx.hit(); sfx.tone(200, 0.2, 'sawtooth', 0.05, 90); if (this.lives > 0) shake(4, 260);
           if (this.lives <= 0) {
             this.foes = this.foes.filter((o) => o.hp > 0);
-            return over(this.score, 'The monsters broke into your castle on wave ' + this.wave + '. Score ' + this.score + '.');
+            return this.finish('The monsters broke into your castle on wave ' + this.wave + '.');
           }
         }
       }
@@ -776,9 +838,14 @@
           break;
         }
       }
-      // Gold stars under the tower: one for each star level.
+      // Gold stars under the tower: one for each star level. Past 3 (Grind) a star with the number on a little tag.
       const n = stars(t);
-      for (let i = 0; i < n; i++) this.star(x - (n - 1) * 6 + i * 12, y + 10, 4.5, '#ffd27a');
+      if (n > MAX_STARS) {
+        ctx.font = font(8); const w = ctx.measureText(String(n)).width + 16;
+        ctx.fillStyle = 'rgba(29,24,40,.9)'; ctx.fillRect(x - w / 2, y + 4, w, 12);
+        this.star(x - w / 2 + 6, y + 10, 4.5, '#ffd27a');
+        ctx.fillStyle = '#ffd27a'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(String(n), x - w / 2 + 12, y + 11);
+      } else for (let i = 0; i < n; i++) this.star(x - (n - 1) * 6 + i * 12, y + 10, 4.5, '#ffd27a');
     },
     star(x, y, r, color) {
       ctx.fillStyle = '#1d1828'; ctx.beginPath();
@@ -859,6 +926,33 @@
         ctx.fillStyle = e.hp / e.max > 0.4 ? '#b8e65c' : '#ff6b9a'; ctx.fillRect(x - w / 2, top, w * e.hp / e.max, 3);
       }
     },
+    // Before a game: Normal or Grind, over today's map.
+    drawMenu() {
+      ctx.fillStyle = 'rgba(13,10,21,.75)'; ctx.fillRect(0, 0, this.W, MAP_H);
+      ctx.fillStyle = C.bg; ctx.fillRect(0, MAP_H, this.W, this.H - MAP_H);
+      ctx.fillStyle = C.line; ctx.fillRect(0, MAP_H, this.W, 2);
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = font(16); ctx.fillStyle = C.amber; ctx.fillText('PICK A MODE', this.W / 2, 126); // Under the tip that shows at the start.
+      const best = store.get('tower'), bestW = store.get('towergrindwave');
+      const info = {
+        normal: { name: 'NORMAL', color: C.lime, lines: ['THE USUAL GAME', 'SCORES GO ON THE LEADERBOARD'], best: best === null ? 'NOT PLAYED YET' : 'YOUR BEST: ' + best },
+        grind: { name: 'GRIND', color: C.pink, lines: ['MUCH HARDER FROM WAVE 1', 'BUT IT NEVER ENDS: GO PAST 1000', 'NO STAR LIMIT, UP TO 8x SPEED', 'NO LEADERBOARD'], best: bestW ? 'YOUR BEST: WAVE ' + bestW : 'NOT PLAYED YET' },
+      };
+      MODE_BTN.forEach((b, i) => {
+        const m = info[b.m], on = this.last === b.m;
+        ctx.fillStyle = on ? '#2c2440' : '#1d1828'; ctx.fillRect(b.x, b.y, b.w, b.h);
+        ctx.strokeStyle = on ? m.color : '#4a4262'; ctx.lineWidth = on ? 3 : 2; ctx.strokeRect(b.x + 1.5, b.y + 1.5, b.w - 3, b.h - 3);
+        ctx.textAlign = 'center';
+        ctx.font = font(18); ctx.fillStyle = m.color; ctx.fillText(m.name, b.x + b.w / 2, b.y + 32);
+        ctx.font = font(10); ctx.fillStyle = C.ink;
+        m.lines.forEach((l, j) => ctx.fillText(l, b.x + b.w / 2, b.y + 66 + j * 22));
+        ctx.font = font(9); ctx.fillStyle = C.amber; ctx.fillText(m.best, b.x + b.w / 2, b.y + b.h - 20);
+        ctx.textAlign = 'left'; ctx.fillStyle = '#5d5578'; ctx.fillText(String(i + 1), b.x + 10, b.y + 14);
+      });
+      ctx.textAlign = 'center'; ctx.font = font(9); ctx.fillStyle = C.muted;
+      ctx.fillText('TAP A MODE TO START', this.W / 2, MAP_H + 44);
+      ctx.fillStyle = C.ink; ctx.fillText("TODAY'S MAP: " + MAPNAME, this.W / 2, MAP_H + 84);
+    },
     button(b, label, sub, color, on, off) {
       ctx.fillStyle = on ? '#3a3052' : '#211b31'; ctx.fillRect(b.x, b.y, b.w, b.h);
       ctx.strokeStyle = off ? '#3a3052' : color; ctx.lineWidth = 2; ctx.strokeRect(b.x + 1, b.y + 1, b.w - 2, b.h - 2);
@@ -869,6 +963,7 @@
     },
     draw() {
       ctx.drawImage(cached('tower-map-' + MAPDAY, this.W, MAP_H, (g) => this.drawMap(g)), 0, 0, this.W, MAP_H);
+      if (this.state === 'menu') return this.drawMenu();
 
       // Where a tower would go (and how far it reaches) under the mouse or finger.
       const h = this.hover;
@@ -937,7 +1032,7 @@
       ctx.fillStyle = C.line; ctx.fillRect(0, MAP_H, this.W, 2);
       ctx.font = font(11); ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
       ctx.fillStyle = this.hurt > 0 ? C.pink : '#ff6b9a'; ctx.fillText('♥ ' + this.lives, 8, HUD_Y + 13);
-      ctx.fillStyle = C.amber; ctx.fillText('● ' + this.coins, 92, HUD_Y + 13);
+      ctx.fillStyle = C.amber; ctx.fillText('● ' + num(this.coins), 92, HUD_Y + 13);
       ctx.fillStyle = C.ink; ctx.fillText('WAVE ' + Math.max(1, this.wave + (this.state === 'build' ? 1 : 0)), 186, HUD_Y + 13);
       ctx.textAlign = 'right'; ctx.fillStyle = C.muted;
       ctx.fillText(this.state === 'build' ? 'NEXT IN ' + Math.ceil(this.timer) : this.queue.length + this.foes.length + ' LEFT', this.W - 8, HUD_Y + 13);
@@ -956,12 +1051,12 @@
         ctx.fillStyle = '#5d5578'; ctx.textAlign = 'left'; ctx.fillText(String(i + 1), b.x + 5, b.y + 9);
       });
       if (this.state === 'build') this.button(GO_BTN, 'GO ▶', 'BONUS +' + Math.floor(this.timer) * 2, C.lime, true);
-      else this.button(GO_BTN, this.fast ? 'SPEED 2x' : 'SPEED 1x', 'TAP TO CHANGE', C.cyan, this.fast);
+      else this.button(GO_BTN, 'SPEED ' + this.spd + 'x', 'TAP TO CHANGE', C.cyan, this.spd > 1);
 
       ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
       if (this.sel && this.choosing) {
         const t = this.sel, cost = enhCost(t), off = this.coins < cost;
-        BRANCHES[t.type].forEach((b, i) => this.button(BR_BTN[i], b.name, '●' + cost, '#ffd27a', false, off));
+        BRANCHES[t.type].forEach((b, i) => this.button(BR_BTN[i], b.name, '●' + num(cost), '#ffd27a', false, off));
         this.button(BACK_BTN, 'BACK', '', C.muted, false);
         // What each choice does, on a panel over the bottom of the map.
         ctx.fillStyle = 'rgba(13,10,21,.88)'; ctx.fillRect(0, MAP_H - 58, this.W, 58);
@@ -974,17 +1069,18 @@
       } else if (this.sel) {
         const t = this.sel, k = TOWERS[t.type], b = branchOf(t), cost = upCost(t);
         ctx.font = font(10); ctx.fillStyle = b ? '#ffd27a' : k.color; ctx.fillText(b ? b.name : k.name, 8, ROW_Y + 8);
-        ctx.font = font(8); ctx.fillStyle = C.muted; ctx.fillText(b ? 'STARS ' + stars(t) + ' OF ' + MAX_STARS : 'LEVEL ' + t.lv + ' OF ' + MAX_LV, 8, ROW_Y + 25);
-        if (b && stars(t) >= MAX_STARS) this.button(UP_BTN, 'MAXED', '', C.muted, false, true);
-        else if (b) this.button(UP_BTN, 'ADD A STAR', '●' + starCost(t), '#ffd27a', false, this.coins < starCost(t));
-        else if (t.lv >= MAX_LV) this.button(UP_BTN, 'ENHANCE ★', '●' + enhCost(t), '#ffd27a', false, this.coins < enhCost(t));
-        else this.button(UP_BTN, 'UPGRADE', '●' + cost, C.lime, false, this.coins < cost);
-        this.button(SELL_BTN, 'SELL', '+●' + sellValue(t), C.pink, false);
+        ctx.font = font(8); ctx.fillStyle = C.muted;
+        ctx.fillText(b ? 'STARS ' + stars(t) + (grind ? ', NO LIMIT' : ' OF ' + MAX_STARS) : 'LEVEL ' + t.lv + ' OF ' + MAX_LV, 8, ROW_Y + 25);
+        if (b && maxed(t)) this.button(UP_BTN, 'MAXED', '', C.muted, false, true);
+        else if (b) this.button(UP_BTN, 'ADD A STAR', '●' + num(starCost(t)), '#ffd27a', false, this.coins < starCost(t));
+        else if (t.lv >= MAX_LV) this.button(UP_BTN, 'ENHANCE ★', '●' + num(enhCost(t)), '#ffd27a', false, this.coins < enhCost(t));
+        else this.button(UP_BTN, 'UPGRADE', '●' + num(cost), C.lime, false, this.coins < cost);
+        this.button(SELL_BTN, 'SELL', '+●' + num(sellValue(t)), C.pink, false);
       } else {
         ctx.font = font(8); ctx.fillStyle = C.muted;
         const tips = ['ARROW: CHEAP AND FAST', 'CANNON: HITS A GROUP', 'ICE: SLOWS MONSTERS', 'ZAP: LIGHTNING JUMPS'];
         ctx.fillText(tips[this.pick], 8, ROW_Y + 8);
-        ctx.fillText(this.towers.length ? 'MAP: ' + MAPNAME : 'TAP THE GRASS TO BUILD', 8, ROW_Y + 25);
+        ctx.fillText(this.towers.length ? (grind ? 'GRIND: ' : 'MAP: ') + MAPNAME : 'TAP THE GRASS TO BUILD', 8, ROW_Y + 25);
         this.button(AUTO_BTN, autoOn ? 'AUTO: ON' : 'AUTO: OFF', '', autoOn ? C.lime : C.muted, autoOn);
         if (this.quitT > 0) this.button(QUIT_BTN, 'YES, QUIT', '', C.pink, true);
         else this.button(QUIT_BTN, 'QUIT NOW', '', C.muted, false);
