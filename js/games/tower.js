@@ -4,13 +4,13 @@
 (() => {
   const { ctx, C, cached, clamp, sfx, setScore, over, font, tween, shake, calm, seeded, today } = Arcade;
 
-  const CELL = 40, COLS = 12, ROWS = 10, MAP_H = ROWS * CELL; // The map is 480 x 400. The buttons sit under it.
+  const CELL = 40, COLS = 12, ROWS = 14, MAP_H = ROWS * CELL; // The map is 480 x 560, taller than wide. The buttons sit under it.
   const LIVES = 10;
 
   // The map. A new one every day, the same for everyone that day: the path, the trees and the look (grass, snow, sand
   // or autumn) all come from the date. The path is a list of grid cells it turns at. It starts just off the left edge
   // (the cave) and ends at the castle on the right.
-  const CLASSIC = [[-1, 2], [3, 2], [3, 7], [6, 7], [6, 1], [10, 1], [10, 5], [8, 5], [8, 8], [11, 8]];
+  const CLASSIC = [[3, -1], [3, 1], [9, 1], [9, 5], [2, 5], [2, 9], [8, 9], [8, 12], [11, 12]]; // If no day's path works out.
   // 11 worlds. Each day has the next one, so every world comes round once in 11 days, each time with a new path.
   const THEMES = [
     { id: 'meadow', name: 'MEADOW', grass: ['#2f6b3a', '#2a6234'], tuft: '#3f8a4a', dots: ['#ffd27a', '#ff9ec0'], edge: '#6e5030', road: '#b88a52', pebble: '#a07644' },
@@ -26,28 +26,43 @@
     { id: 'grave', name: 'SPOOKY', grass: ['#3a4838', '#354233'], tuft: '#4d5e48', dots: ['#c7cbe0', '#8a7aa8'], edge: '#2c2620', road: '#6b6458', pebble: '#57514a' },
   ];
   const PLACES = ['PASS', 'VALLEY', 'HILLS', 'WOODS', 'RIDGE', 'FIELDS', 'CANYON', 'TRAIL'];
-  let TURNS, PTS, SEG, LEN, ROAD, TREES, CASTLE, THEME, MAPNAME, MAPDAY;
+  let TURNS, PTS, SEG, LEN, ROAD, TREES, CASTLE, THEME, MAPNAME, MAPDAY, PATHK;
   const cellLen = (turns) => turns.slice(1).reduce((n, [c, r], i) => n + Math.abs(c - turns[i][0]) + Math.abs(r - turns[i][1]), 0);
-  // A winding path from the cave to the castle. It goes right with 3 to 5 long turns up or down, and always leaves
-  // a strip of grass between two pieces of path, so towers fit between them.
+  // A path laid out like a board game: it comes in at the top, then runs back and forth across the map on its way
+  // down to the castle at the bottom. Between two runs there is always at least one row of grass for towers.
+  // Some days it also makes a small loop around one square, and the monsters walk all the way round it.
   function makePath(rnd) {
     const R = (a, b) => a + Math.floor(rnd() * (b - a + 1));
-    for (let tries = 0; tries < 500; tries++) {
-      const n = R(3, 5), cols = [];
-      for (let i = 0, c = R(1, 3); i < n; i++, c += R(2, 3)) cols.push(c);
-      if (cols[n - 1] > 9) continue;
-      let r = R(1, 8), ok = true;
-      const turns = [[-1, r]];
-      for (const c of cols) {
-        let nr = r;
-        for (let k = 0; k < 40 && Math.abs(nr - r) < 3; k++) nr = R(0, 9);
-        if (Math.abs(nr - r) < 3) { ok = false; break; }
-        turns.push([c, r], [c, nr]); r = nr;
+    for (let tries = 0; tries < 800; tries++) {
+      const rows = [R(1, 2)];
+      while (rows[rows.length - 1] + 2 <= 10) rows.push(rows[rows.length - 1] + R(2, 4));
+      if (rows[rows.length - 1] > 10) rows.pop();
+      const end = R(11, 12);
+      if (end - rows[rows.length - 1] < 2) rows.pop();
+      rows.push(end);
+      if (rows.length < 4) continue;
+      let x = R(1, 10), looped = false, ok = true;
+      const turns = [[x, -1], [x, rows[0]]];
+      for (let i = 0; i < rows.length; i++) {
+        const r = rows[i], last = i === rows.length - 1;
+        let t = 11;
+        if (last) { if (x > 9) { ok = false; break; } }
+        else {
+          const opts = [];
+          for (let c = 0; c <= 11; c++) if (Math.abs(c - x) >= 3 && !(i === rows.length - 2 && c > 9)) opts.push(c, Math.abs(c - x) >= 6 ? c : null); // Long runs come up more often.
+          const pick = opts.filter((c) => c !== null);
+          t = pick[Math.floor(rnd() * pick.length)];
+        }
+        const dir = Math.sign(t - x), before = i ? rows[i - 1] : -9;
+        if (!last && !looped && rnd() < 0.45 && r - 2 >= 0 && r - before >= 4 && t + 2 * dir >= 0 && t + 2 * dir <= 11) {
+          turns.push([t + 2 * dir, r], [t + 2 * dir, r - 2], [t, r - 2]); looped = true; // Past the corner, up, back, then down through the run.
+        } else turns.push([t, r]);
+        if (!last) turns.push([t, rows[i + 1]]);
+        x = t;
       }
-      if (!ok || r < 2 || r > 8) continue; // The castle needs a row above it for its towers.
-      turns.push([11, r]);
+      if (!ok) continue;
       const len = cellLen(turns);
-      if (len >= 32 && len <= 40) return turns; // About as long as the old map, so the game is just as hard.
+      if (len >= 40 && len <= 62) return turns;
     }
     return CLASSIC;
   }
@@ -73,11 +88,22 @@
       for (let c = Math.min(c0, c1); c <= Math.max(c0, c1); c++) for (let r = Math.min(r0, r1); r <= Math.max(r0, r1); r++) ROAD.add(c + ',' + r);
     }
     CASTLE = { c: 11, r: TURNS[TURNS.length - 1][1] };
-    TREES = new Set(); // A few trees (or cacti) stand on the grass. Nothing can be built on them either.
-    for (let k = 0, n = 4 + Math.floor(rnd() * 3); k < 200 && TREES.size < n; k++) {
-      const c = Math.floor(rnd() * COLS), r = Math.floor(rnd() * ROWS), id = c + ',' + r;
-      if (!ROAD.has(id) && !(c >= CASTLE.c - 1 && Math.abs(r - CASTLE.r) <= 1) && !(c === 0 && Math.abs(r - TURNS[0][1]) <= 1)) TREES.add(id);
+    // Trees (or cacti, rocks...) that nothing can be built on: a straight row of them, a small clump, and a few alone.
+    TREES = new Set();
+    const free = (c, r) => c >= 0 && c < COLS && r >= 0 && r < ROWS && !ROAD.has(c + ',' + r) && !TREES.has(c + ',' + r)
+      && !(c >= CASTLE.c - 1 && Math.abs(r - CASTLE.r) <= 1) && !(Math.abs(c - TURNS[0][0]) <= 1 && r <= 1);
+    for (let k = 0, done = 0; k < 60 && !done; k++) { // A row of 3 to 6 trees.
+      const n = 3 + Math.floor(rnd() * 4), c = Math.floor(rnd() * (COLS - n + 1)), r = Math.floor(rnd() * ROWS);
+      let all = true; for (let i = 0; i < n; i++) if (!free(c + i, r)) all = false;
+      if (all) { for (let i = 0; i < n; i++) TREES.add(c + i + ',' + r); done = 1; }
     }
+    for (let k = 0, done = 0; k < 60 && !done; k++) { // A clump of 3.
+      const c = Math.floor(rnd() * (COLS - 1)), r = Math.floor(rnd() * (ROWS - 1));
+      if (free(c, r) && free(c + 1, r) && free(c, r + 1)) { TREES.add(c + ',' + r); TREES.add(c + 1 + ',' + r); TREES.add(c + ',' + (r + 1)); done = 1; }
+    }
+    for (let k = 0, n = 0; k < 100 && n < 3; k++) { const c = Math.floor(rnd() * COLS), r = Math.floor(rnd() * ROWS); if (free(c, r)) { TREES.add(c + ',' + r); n++; } }
+    // A longer path gives the towers more time to shoot, so the monsters get a little more health to make up for it.
+    PATHK = clamp(cellLen(TURNS) / 36, 1, 1.6);
   }
   function along(d) { // The point that is d pixels along the path.
     d = clamp(d, 0, LEN);
@@ -173,7 +199,7 @@
   const BANNERS = { 1: 'HERE THEY COME!', 3: 'BATS! THEY ARE FAST', 5: 'KNIGHTS! THEY ARE TOUGH' };
 
   /* ---------- Buttons under the map ---------- */
-  const HUD_Y = 404, BTN_Y = 434, BTN_H = 60, ROW_Y = 502;
+  const HUD_Y = MAP_H + 4, BTN_Y = MAP_H + 34, BTN_H = 60, ROW_Y = MAP_H + 102;
   const towerBtn = (i) => ({ x: 6 + i * 80, y: BTN_Y, w: 74, h: BTN_H });
   const GO_BTN = { x: 328, y: BTN_Y, w: 146, h: BTN_H };
   const UP_BTN = { x: 196, y: ROW_Y, w: 136, h: 32 };
@@ -185,7 +211,7 @@
   const inside = (p, b) => p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h;
 
   const tower = {
-    W: COLS * CELL, H: 540, color: 'var(--amber)', title: 'Tower Defense', label: 'Score',
+    W: COLS * CELL, H: MAP_H + 140, color: 'var(--amber)', title: 'Tower Defense', label: 'Score',
     quietScore: true, // Every monster gives points, so they get their own pop instead of a beep each.
     hint: '<kbd>1</kbd>-<kbd>4</kbd> pick a tower, click the grass to build, click a tower to upgrade or sell. <kbd>Space</kbd> next wave, <kbd>A</kbd> auto mode. On a phone: tap. <kbd>P</kbd> to pause',
     reset() {
@@ -310,9 +336,9 @@
       sfx.win();
     },
     spawn(kind) {
-      const k = KINDS[kind], hp = Math.round(k.hp * hpMul(this.wave));
+      const k = KINDS[kind], hp = Math.round(k.hp * hpMul(this.wave) * PATHK);
       this.foes.push({ kind, hp, max: hp, speed: k.speed * (1 + Math.min(this.wave, 40) * 0.005), d: 0, r: k.r, armor: k.armor, leak: k.leak,
-        reward: Math.round(k.reward * coinMul(this.wave)), slow: 0, slowF: 0, hit: 0, x: PTS[0].x, y: PTS[0].y, dx: 1, dy: 0, wob: Math.random() * 6 });
+        reward: Math.round(k.reward * coinMul(this.wave)), slow: 0, slowF: 0, hit: 0, x: PTS[0].x, y: PTS[0].y, dx: 0, dy: 1, wob: Math.random() * 6 });
     },
     chill(e, slow) { e.slowF = e.slow > 0 ? Math.max(e.slowF, slow) : slow; e.slow = 1.6; this.puff(e.x, e.y, '#bff6ff', 4); },
     say(text) {
@@ -502,14 +528,13 @@
       }
       for (const id of TREES) { const [c, r] = id.split(',').map(Number); this.drawTree(g, c * CELL + CELL / 2, r * CELL + CELL / 2); }
       // The cave the monsters come out of: a pile of rocks with a dark hole.
-      const cy0 = PTS[0].y;
-      g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(10, cy0 + 22, 30, 7, 0, 0, Math.PI * 2); g.fill();
-      g.fillStyle = '#433b55'; g.beginPath(); g.arc(4, cy0, 30, -Math.PI / 2, Math.PI / 2); g.fill();
-      g.fillStyle = '#5d5470'; g.beginPath(); g.arc(2, cy0 - 3, 27, -Math.PI / 2, Math.PI / 2); g.fill();
-      g.fillStyle = '#766d8c'; g.fillRect(14, cy0 - 26, 8, 5); g.fillRect(22, cy0 - 14, 6, 4); g.fillRect(20, cy0 + 12, 7, 4);
-      if (T.id === 'snow') { g.fillStyle = '#f4f8fc'; g.beginPath(); g.arc(2, cy0 - 5, 27, -Math.PI / 2, -0.5); g.lineTo(2, cy0 - 5); g.fill(); }
-      g.fillStyle = '#120d1c'; g.beginPath(); g.arc(0, cy0, 18, -Math.PI / 2, Math.PI / 2); g.fill();
-      g.fillStyle = '#ff3b5c'; g.fillRect(4, cy0 - 6, 2, 2); g.fillRect(9, cy0 - 6, 2, 2); // Eyes in the dark.
+      const cx0 = PTS[0].x;
+      g.fillStyle = '#433b55'; g.beginPath(); g.arc(cx0, 2, 30, 0, Math.PI); g.fill();
+      g.fillStyle = '#5d5470'; g.beginPath(); g.arc(cx0 - 2, 0, 27, 0, Math.PI); g.fill();
+      g.fillStyle = '#766d8c'; g.fillRect(cx0 - 26, 12, 6, 5); g.fillRect(cx0 + 18, 16, 7, 4); g.fillRect(cx0 - 14, 22, 5, 4);
+      if (T.id === 'snow') { g.fillStyle = '#f4f8fc'; g.fillRect(cx0 - 29, 0, 58, 4); }
+      g.fillStyle = '#120d1c'; g.beginPath(); g.arc(cx0, 0, 18, 0, Math.PI); g.fill();
+      g.fillStyle = '#ff3b5c'; g.fillRect(cx0 - 6, 5, 2, 2); g.fillRect(cx0 + 3, 5, 2, 2); // Eyes in the dark.
       // The castle: a stone keep with battlements, lit windows, a gate and a flag.
       const cx = CASTLE.c * CELL, cy = CASTLE.r * CELL;
       g.fillStyle = 'rgba(0,0,0,.28)'; g.beginPath(); g.ellipse(cx + 22, cy + 37, 22, 6, 0, 0, Math.PI * 2); g.fill();
@@ -902,8 +927,8 @@
         ctx.globalAlpha = Math.min(1, this.bannerT * 2);
         ctx.font = font(12); const w = ctx.measureText(this.banner).width + 28;
         const bx = this.W / 2 + this.bannerX.x;
-        ctx.fillStyle = 'rgba(13,10,21,.8)'; ctx.fillRect(bx - w / 2, 172, w, 34);
-        ctx.fillStyle = C.amber; ctx.fillText(this.banner, bx, 190);
+        ctx.fillStyle = 'rgba(13,10,21,.8)'; ctx.fillRect(bx - w / 2, MAP_H / 2 - 28, w, 34);
+        ctx.fillStyle = C.amber; ctx.fillText(this.banner, bx, MAP_H / 2 - 10);
         ctx.globalAlpha = 1;
       }
 
