@@ -38,14 +38,34 @@
     { id: 'zap', name: 'ZAP', cost: 150, range: 110, rate: 1.2, dmg: 22, color: '#a78bfa', key: 'Digit4' },
   ];
   const MAX_LV = 3;
-  const stat = (t) => { // A tower's numbers at its level.
-    const k = TOWERS[t.type], lv = t.lv - 1;
-    return {
+  // Enhancements: a level 3 tower can turn into one of two stronger towers. Each changes how the tower fights.
+  const BRANCHES = [
+    [{ id: 'sniper', name: 'SNIPER', about: 'HUGE RANGE, BIG HITS, IGNORES ARMOR' }, { id: 'volley', name: 'VOLLEY', about: 'SHOOTS 3 MONSTERS AT ONCE' }],
+    [{ id: 'mortar', name: 'MORTAR', about: 'SHOOTS FAR, BIGGER BLAST' }, { id: 'fire', name: 'FIRE BOMB', about: 'SETS MONSTERS ON FIRE' }],
+    [{ id: 'blizzard', name: 'BLIZZARD', about: 'SLOWS EVERY MONSTER IN RANGE' }, { id: 'freeze', name: 'DEEP FREEZE', about: 'ALMOST STOPS ONE MONSTER' }],
+    [{ id: 'storm', name: 'STORM', about: 'LIGHTNING JUMPS TO 9 MONSTERS' }, { id: 'overload', name: 'OVERLOAD', about: 'ONE HUGE BOLT, GREAT ON BOSSES' }],
+  ];
+  const branchOf = (t) => (t.br ? BRANCHES[t.type].find((b) => b.id === t.br) : null);
+  const stat = (t) => { // A tower's numbers at its level, and with its enhancement.
+    const k = TOWERS[t.type], lv = Math.min(t.lv, MAX_LV) - 1;
+    const s = {
       range: k.range * (1 + 0.12 * lv), rate: k.rate * (1 - 0.12 * lv), dmg: k.dmg * (1 + 0.65 * lv),
-      splash: (k.splash || 0) + 6 * lv, slow: 0.35 + 0.1 * lv, chain: 3 + lv,
+      splash: (k.splash || 0) + 6 * lv, slow: 0.35 + 0.1 * lv, chain: 3 + lv, jump: 75, shots: 1, pierce: false, burn: 0, area: false,
     };
+    switch (t.br) {
+      case 'sniper': s.range *= 1.8; s.rate *= 1.6; s.dmg *= 2.8; s.pierce = true; break;
+      case 'volley': s.shots = 3; s.rate *= 0.75; s.dmg *= 1.3; break;
+      case 'mortar': s.range *= 1.7; s.splash *= 1.5; s.dmg *= 1.5; break;
+      case 'fire': s.dmg *= 1.2; s.burn = s.dmg * 0.6; break; // Burn damage each second, for 3 seconds.
+      case 'blizzard': s.area = true; s.slow = 0.6; s.dmg *= 1.5; break;
+      case 'freeze': s.slow = 0.85; s.dmg *= 2.5; s.rate *= 0.8; break;
+      case 'storm': s.chain = 9; s.jump = 110; s.dmg *= 1.3; break;
+      case 'overload': s.chain = 1; s.dmg *= 4.5; s.rate *= 0.7; s.pierce = true; break;
+    }
+    return s;
   };
   const upCost = (t) => Math.round(TOWERS[t.type].cost * 0.75 * t.lv);
+  const enhCost = (t) => Math.round(TOWERS[t.type].cost * 2.5);
   const sellValue = (t) => Math.floor(t.spent * 0.7);
 
   /* ---------- Monsters ---------- */
@@ -89,6 +109,7 @@
   const UP_BTN = { x: 196, y: ROW_Y, w: 136, h: 32 };
   const SELL_BTN = { x: 338, y: ROW_Y, w: 136, h: 32 };
   const QUIT_BTN = { x: 338, y: ROW_Y, w: 136, h: 32 }; // Where SELL goes, so it shows only when no tower is picked.
+  const BR_BTN = [{ x: 6, y: ROW_Y, w: 160, h: 32 }, { x: 172, y: ROW_Y, w: 160, h: 32 }], BACK_BTN = { x: 338, y: ROW_Y, w: 136, h: 32 };
   const inside = (p, b) => p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h;
 
   const tower = {
@@ -98,7 +119,7 @@
     reset() {
       this.t = 0; this.score = 0; this.coins = 120; this.lives = LIVES; this.wave = 0;
       this.towers = []; this.foes = []; this.shots = []; this.bolts = []; this.bits = []; this.pops = [];
-      this.pick = 0; this.sel = null; this.hover = null; this.fast = false; this.hurt = 0;
+      this.pick = 0; this.sel = null; this.choosing = false; this.hover = null; this.fast = false; this.hurt = 0;
       this.state = 'build'; this.timer = 20; this.queue = []; this.spawnIn = 0; this.quitT = 0;
       this.banner = 'BUILD TOWERS NEXT TO THE PATH'; this.bannerT = 4; this.bannerX = { x: 0 };
     },
@@ -107,7 +128,9 @@
     key(e, down) {
       if (!down) return;
       const i = TOWERS.findIndex((k) => k.key === e.code || 'Numpad' + k.key.slice(5) === e.code);
-      if (i >= 0) { this.pick = i; this.sel = null; return; }
+      if (this.choosing && (e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Numpad1' || e.code === 'Numpad2')) return this.enhance(e.code.endsWith('1') ? 0 : 1);
+      if (this.choosing && e.code === 'Escape') { this.choosing = false; return; }
+      if (i >= 0) { this.pick = i; this.sel = null; this.choosing = false; return; }
       if (e.code === 'Space' && !e.repeat) this.goButton();
       if (e.code === 'KeyU' && this.sel) this.upgrade();
       if ((e.code === 'KeyX' || e.code === 'Delete' || e.code === 'Backspace') && this.sel) this.sell();
@@ -116,8 +139,13 @@
     tap() {
       const p = this.hover; if (!p) return;
       if (p.y < MAP_H) return this.tapMap(p);
-      for (let i = 0; i < TOWERS.length; i++) if (inside(p, towerBtn(i))) { this.pick = i; this.sel = null; sfx.tone(660, 0.05, 'square', 0.03); return; }
+      for (let i = 0; i < TOWERS.length; i++) if (inside(p, towerBtn(i))) { this.pick = i; this.sel = null; this.choosing = false; sfx.tone(660, 0.05, 'square', 0.03); return; }
       if (inside(p, GO_BTN)) return this.goButton();
+      if (this.sel && this.choosing) {
+        for (let i = 0; i < 2; i++) if (inside(p, BR_BTN[i])) return this.enhance(i);
+        if (inside(p, BACK_BTN)) { this.choosing = false; return; }
+        return;
+      }
       if (this.sel && inside(p, UP_BTN)) return this.upgrade();
       if (this.sel && inside(p, SELL_BTN)) return this.sell();
       if (!this.sel && inside(p, QUIT_BTN)) return this.quit();
@@ -133,6 +161,7 @@
     tapMap(p) {
       const c = Math.floor(p.x / CELL), r = Math.floor(p.y / CELL);
       const there = this.towers.find((t) => t.c === c && t.r === r);
+      this.choosing = false;
       if (there) { this.sel = this.sel === there ? null : there; return; }
       if (this.sel) { this.sel = null; return; } // A tap next to a picked tower just lets go of it.
       if (!this.canBuild(c, r)) { sfx.tone(140, 0.08, 'square', 0.03); return; }
@@ -158,7 +187,8 @@
     },
     upgrade() {
       const t = this.sel; if (!t) return;
-      if (t.lv >= MAX_LV) { this.say('THAT TOWER IS MAXED'); return; }
+      if (t.br) { this.say('THAT TOWER IS MAXED'); return; }
+      if (t.lv >= MAX_LV) { this.choosing = true; sfx.tone(660, 0.05, 'square', 0.03); return; } // Pick one of two enhancements.
       const cost = upCost(t);
       if (this.coins < cost) { this.say('NOT ENOUGH COINS'); sfx.tone(140, 0.08, 'square', 0.03); return; }
       this.coins -= cost; t.spent += cost; t.lv++;
@@ -166,11 +196,21 @@
       this.puff(t.x, t.y, TOWERS[t.type].color, 14);
       [523, 659, 784].forEach((f, i) => setTimeout(() => sfx.tone(f, 0.07, 'square', 0.03), i * 60));
     },
+    enhance(i) {
+      const t = this.sel; if (!t || t.br) return;
+      const b = BRANCHES[t.type][i], cost = enhCost(t);
+      if (this.coins < cost) { this.say('NOT ENOUGH COINS'); sfx.tone(140, 0.08, 'square', 0.03); return; }
+      this.coins -= cost; t.spent += cost; t.br = b.id; t.lv = MAX_LV + 1; this.choosing = false;
+      t.pop = { s: 1.6 }; tween(t.pop, { s: 1 }, 600, { ease: 'elastic' });
+      this.puff(t.x, t.y, '#ffd27a', 24); this.puff(t.x, t.y, TOWERS[t.type].color, 14);
+      this.say(b.name + '!');
+      [523, 659, 784, 1047].forEach((f, n) => setTimeout(() => sfx.tone(f, 0.08, 'square', 0.035), n * 70));
+    },
     sell() {
       const t = this.sel; if (!t) return;
       const v = sellValue(t);
       this.coins += v; this.float(t.x, t.y - 10, '+' + v, C.amber);
-      this.towers = this.towers.filter((o) => o !== t); this.sel = null;
+      this.towers = this.towers.filter((o) => o !== t); this.sel = null; this.choosing = false;
       this.puff(t.x, t.y, '#8a7a5a', 12);
       sfx.tone(600, 0.1, 'triangle', 0.05, 300);
     },
@@ -194,6 +234,7 @@
       this.foes.push({ kind, hp, max: hp, speed: k.speed * (1 + Math.min(this.wave, 40) * 0.005), d: 0, r: k.r, armor: k.armor, leak: k.leak,
         reward: Math.round(k.reward * coinMul(this.wave)), slow: 0, slowF: 0, hit: 0, x: PTS[0].x, y: PTS[0].y, dx: 1, dy: 0, wob: Math.random() * 6 });
     },
+    chill(e, slow) { e.slowF = e.slow > 0 ? Math.max(e.slowF, slow) : slow; e.slow = 1.6; this.puff(e.x, e.y, '#bff6ff', 4); },
     say(text) {
       this.banner = text; this.bannerT = 2.2;
       if (!calm()) { this.bannerX = { x: this.W }; tween(this.bannerX, { x: 0 }, 420, { ease: 'back' }); } // Slides in from the right.
@@ -207,9 +248,10 @@
     },
 
     /* ---------- Fighting ---------- */
-    damage(e, amount) {
+    damage(e, amount, pierce, raw) { // raw: burn damage over time (no flash, no smallest hit).
       if (e.hp <= 0) return;
-      e.hp -= Math.max(1, amount - e.armor); e.hit = 0.08;
+      if (raw) e.hp -= amount;
+      else { e.hp -= Math.max(1, amount - (pierce ? 0 : e.armor)); e.hit = 0.08; }
       if (e.hp > 0) return;
       this.coins += e.reward; this.score += e.reward; setScore(this.score);
       this.float(e.x, e.y - e.r, '+' + e.reward, C.amber);
@@ -225,23 +267,33 @@
     fire(t, e, s) {
       const k = TOWERS[t.type];
       t.aim = Math.atan2(e.y - t.y, e.x - t.x); t.kick = 0.12;
-      if (k.id === 'arrow') { this.shots.push({ kind: 'arrow', x: t.x, y: t.y, foe: e, speed: 440, dmg: s.dmg }); sfx.tone(1400, 0.03, 'triangle', 0.015, 900); }
+      if (k.id === 'arrow') {
+        // A volley tower shoots the monsters furthest along, one arrow each.
+        const foes = s.shots > 1 ? this.foes.filter((o) => o.hp > 0 && Math.hypot(o.x - t.x, o.y - t.y) <= s.range + o.r * 0.5).sort((a, b) => b.d - a.d).slice(0, s.shots) : [e];
+        for (const o of foes) this.shots.push({ kind: 'arrow', x: t.x, y: t.y, foe: o, speed: t.br === 'sniper' ? 900 : 440, dmg: s.dmg, pierce: s.pierce, big: t.br === 'sniper' });
+        sfx.tone(t.br === 'sniper' ? 700 : 1400, 0.04, 'triangle', 0.02, 900);
+      } else if (k.id === 'ice' && s.area) { // Blizzard: every monster in range at once.
+        for (const o of this.foes) if (o.hp > 0 && Math.hypot(o.x - t.x, o.y - t.y) <= s.range + o.r * 0.5) { this.damage(o, s.dmg); this.chill(o, s.slow); }
+        this.bits.push({ x: t.x, y: t.y, ring: s.range / 1.2, life: 0.3, max: 0.3, color: '#bff6ff' });
+        sfx.tone(1600, 0.12, 'sine', 0.02, 600);
+      }
       else if (k.id === 'ice') { this.shots.push({ kind: 'ice', x: t.x, y: t.y, foe: e, speed: 320, dmg: s.dmg, slow: s.slow }); sfx.tone(1800, 0.05, 'sine', 0.02, 1200); }
       else if (k.id === 'cannon') {
         const tx = e.x, ty = e.y, dist = Math.hypot(tx - t.x, ty - t.y);
-        this.shots.push({ kind: 'ball', x: t.x, y: t.y, sx: t.x, sy: t.y, tx, ty, t: 0, dur: Math.max(0.25, dist / 260), dmg: s.dmg, splash: s.splash });
+        this.shots.push({ kind: 'ball', x: t.x, y: t.y, sx: t.x, sy: t.y, tx, ty, t: 0, dur: Math.max(0.25, dist / 260), dmg: s.dmg, splash: s.splash, burn: s.burn });
         sfx.tone(120, 0.12, 'square', 0.04, 60);
       } else { // Zap: lightning jumps from monster to monster.
         const hit = [e]; let at = e;
         while (hit.length < s.chain) {
-          let next = null, nd = 75;
+          let next = null, nd = s.jump;
           for (const o of this.foes) { const d = Math.hypot(o.x - at.x, o.y - at.y); if (o.hp > 0 && !hit.includes(o) && d < nd) { next = o; nd = d; } }
           if (!next) break;
           hit.push(next); at = next;
         }
         const pts = [{ x: t.x, y: t.y - 12 }].concat(hit.map((o) => ({ x: o.x, y: o.y })));
         this.bolts.push({ pts, life: 0.15 });
-        hit.forEach((o, i) => this.damage(o, s.dmg * Math.pow(0.8, i)));
+        if (t.br === 'overload') this.bolts[this.bolts.length - 1].big = true;
+        hit.forEach((o, i) => this.damage(o, s.dmg * Math.pow(t.br === 'storm' ? 0.9 : 0.8, i), s.pierce));
         sfx.tone(900, 0.1, 'sawtooth', 0.03, 200);
       }
     },
@@ -265,6 +317,7 @@
         if (e.hp <= 0) continue;
         if (e.slow > 0) e.slow -= dt;
         if (e.hit > 0) e.hit -= dt;
+        if (e.burn > 0) { e.burn -= dt; this.damage(e, e.burnDps * dt, true, true); if (e.hp <= 0) continue; }
         const slow = e.slow > 0 ? e.slowF * (e.kind === 'boss' ? 0.5 : 1) : 0;
         e.d += e.speed * (1 - slow) * dt;
         const p = along(e.d); e.x = p.x; e.y = p.y; e.dx = p.dx; e.dy = p.dy;
@@ -293,7 +346,10 @@
           s.x = s.sx + (s.tx - s.sx) * k; s.y = s.sy + (s.ty - s.sy) * k - Math.sin(k * Math.PI) * 30;
           if (k >= 1) {
             s.done = true;
-            for (const e of this.foes) if (e.hp > 0 && Math.hypot(e.x - s.tx, e.y - s.ty) <= s.splash + e.r) this.damage(e, s.dmg);
+            for (const e of this.foes) if (e.hp > 0 && Math.hypot(e.x - s.tx, e.y - s.ty) <= s.splash + e.r) {
+              this.damage(e, s.dmg);
+              if (s.burn && e.hp > 0) { e.burn = 3; e.burnDps = Math.max(e.burnDps && e.burn > 0 ? e.burnDps : 0, s.burn); }
+            }
             this.puff(s.tx, s.ty, '#ffb347', 12); this.bits.push({ x: s.tx, y: s.ty, ring: s.splash, life: 0.25, max: 0.25, color: '#ffd27a' });
             sfx.tone(90, 0.15, 'triangle', 0.06, 40);
           }
@@ -304,8 +360,8 @@
         const dx = e.x - s.x, dy = e.y - s.y, d = Math.hypot(dx, dy), step = s.speed * dt;
         s.a = Math.atan2(dy, dx);
         if (d <= step + e.r * 0.5) {
-          s.done = true; this.damage(e, s.dmg);
-          if (s.kind === 'ice') { e.slowF = e.slow > 0 ? Math.max(e.slowF, s.slow) : s.slow; e.slow = 1.6; this.puff(e.x, e.y, '#bff6ff', 4); }
+          s.done = true; this.damage(e, s.dmg, s.pierce);
+          if (s.kind === 'ice') this.chill(e, s.slow);
         } else { s.x += dx / d * step; s.y += dy / d * step; }
       }
       this.shots = this.shots.filter((s) => !s.done);
@@ -385,7 +441,16 @@
         ctx.fillStyle = k.color; ctx.beginPath(); ctx.arc(x, y - 22, 7, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = 'rgba(244,236,220,' + glow.toFixed(2) + ')'; ctx.beginPath(); ctx.arc(x, y - 22, 3, 0, Math.PI * 2); ctx.fill();
       }
-      if (!icon) { ctx.fillStyle = k.color; for (let i = 0; i < t.lv; i++) ctx.fillRect(x - 10 + i * 8, y + 7, 5, 4); } // One mark per level.
+      if (!icon) { ctx.fillStyle = t.br ? '#ffd27a' : k.color; for (let i = 0; i < Math.min(t.lv, MAX_LV); i++) ctx.fillRect(x - 10 + i * 8, y + 7, 5, 4); } // One mark per level.
+      if (t.br && !icon) { // Enhanced: a gold band and a gold star, and a look of its own.
+        ctx.fillStyle = '#ffd27a'; ctx.fillRect(x - 14, y - 4, 28, 3);
+        const sy = y - 34 + Math.sin(this.t * 4 + t.c) * 1.5;
+        ctx.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? 2.2 : 5; ctx.lineTo(x + 12 + Math.cos(a) * rr, sy + 8 + Math.sin(a) * rr); } ctx.fill();
+        if (t.br === 'fire') { ctx.fillStyle = Math.floor(this.t * 10) % 2 ? '#ff6b3d' : '#ffd27a'; ctx.fillRect(x - 3, y - 20, 6, 4); }
+        else if (t.br === 'blizzard' || t.br === 'freeze') { ctx.fillStyle = '#ffffff'; ctx.fillRect(x - 8, y - 14, 3, 3); ctx.fillRect(x + 6, y - 12, 3, 3); }
+        else if (t.br === 'storm' || t.br === 'overload') { ctx.fillStyle = 'rgba(255,210,122,.5)'; ctx.beginPath(); ctx.arc(x, y - 22, 10 + Math.sin(this.t * 9) * 2, 0, Math.PI * 2); ctx.fill(); }
+        else if (t.br === 'mortar') { ctx.fillStyle = '#2b2738'; ctx.fillRect(x - 6, y - 22, 12, 6); }
+      }
       ctx.globalAlpha = 1;
     },
     drawFoe(e) {
@@ -420,6 +485,7 @@
         ctx.fillStyle = '#f4ecdc'; ctx.fillRect(x - 8, y - 10 + bob, 4, 5); ctx.fillRect(x + 4, y - 10 + bob, 4, 5);
         ctx.fillStyle = '#3a2a5a'; ctx.fillRect(x - 14, y + 14, 10, 5 + f * 2); ctx.fillRect(x + 4, y + 14, 10, 7 - f * 2);
       }
+      if (e.burn > 0) { ctx.fillStyle = Math.floor(this.t * 12 + e.wob) % 2 ? 'rgba(255,107,61,.8)' : 'rgba(255,210,122,.8)'; ctx.fillRect(x - 4, y - e.r - 6, 3, 5); ctx.fillRect(x + 2, y - e.r - 4, 3, 4); }
       if (e.slow > 0) { ctx.fillStyle = 'rgba(92,225,230,.35)'; ctx.beginPath(); ctx.arc(x, y - 2, e.r + 3, 0, Math.PI * 2); ctx.fill(); }
       if (e.hp < e.max) {
         const w = e.kind === 'boss' ? 40 : 22, top = y - e.r - (e.kind === 'boss' ? 22 : 12);
@@ -469,12 +535,12 @@
       }
 
       for (const s of this.shots) {
-        if (s.kind === 'ball') { ctx.fillStyle = '#2b2738'; ctx.beginPath(); ctx.arc(s.x, s.y, 5, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#5d5578'; ctx.fillRect(s.x - 2, s.y - 3, 2, 2); }
-        else if (s.kind === 'arrow') { ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.a || 0); ctx.fillStyle = C.ink; ctx.fillRect(-7, -1, 12, 2); ctx.fillStyle = '#b8e65c'; ctx.fillRect(3, -2, 4, 4); ctx.restore(); }
+        if (s.kind === 'ball') { ctx.fillStyle = s.burn ? '#ff6b3d' : '#2b2738'; ctx.beginPath(); ctx.arc(s.x, s.y, 5, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#5d5578'; ctx.fillRect(s.x - 2, s.y - 3, 2, 2); }
+        else if (s.kind === 'arrow') { ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.a || 0); ctx.fillStyle = s.big ? '#ffd27a' : C.ink; ctx.fillRect(s.big ? -12 : -7, -1, s.big ? 18 : 12, 2); ctx.fillStyle = '#b8e65c'; ctx.fillRect(3, -2, 4, 4); ctx.restore(); }
         else { ctx.fillStyle = '#bff6ff'; ctx.fillRect(s.x - 3, s.y - 3, 6, 6); ctx.fillStyle = C.cyan; ctx.fillRect(s.x - 1, s.y - 1, 2, 2); }
       }
       for (const b of this.bolts) {
-        ctx.strokeStyle = b.life > 0.08 ? '#f4ecdc' : '#a78bfa'; ctx.lineWidth = 3; ctx.beginPath();
+        ctx.strokeStyle = b.life > 0.08 ? '#f4ecdc' : b.big ? '#ffd27a' : '#a78bfa'; ctx.lineWidth = b.big ? 6 : 3; ctx.beginPath();
         b.pts.forEach((p, i) => {
           if (!i) { ctx.moveTo(p.x, p.y); return; }
           const q = b.pts[i - 1], mx = (p.x + q.x) / 2 + Math.sin(this.t * 90 + i) * 7, my = (p.y + q.y) / 2 + Math.cos(this.t * 70 + i) * 7;
@@ -527,11 +593,24 @@
       else this.button(GO_BTN, this.fast ? 'SPEED 2x' : 'SPEED 1x', 'TAP TO CHANGE', C.cyan, this.fast);
 
       ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-      if (this.sel) {
-        const t = this.sel, k = TOWERS[t.type], cost = upCost(t);
-        ctx.font = font(10); ctx.fillStyle = k.color; ctx.fillText(k.name, 8, ROW_Y + 8);
-        ctx.font = font(8); ctx.fillStyle = C.muted; ctx.fillText('LEVEL ' + t.lv + ' OF ' + MAX_LV, 8, ROW_Y + 25);
-        if (t.lv >= MAX_LV) this.button(UP_BTN, 'MAX LEVEL', '', C.muted, false, true);
+      if (this.sel && this.choosing) {
+        const t = this.sel, cost = enhCost(t), off = this.coins < cost;
+        BRANCHES[t.type].forEach((b, i) => this.button(BR_BTN[i], b.name, '●' + cost, '#ffd27a', false, off));
+        this.button(BACK_BTN, 'BACK', '', C.muted, false);
+        // What each choice does, on a panel over the bottom of the map.
+        ctx.fillStyle = 'rgba(13,10,21,.88)'; ctx.fillRect(0, MAP_H - 58, this.W, 58);
+        ctx.fillStyle = '#ffd27a'; ctx.fillRect(0, MAP_H - 58, this.W, 2);
+        ctx.font = font(8); ctx.textAlign = 'left';
+        BRANCHES[t.type].forEach((b, i) => {
+          ctx.fillStyle = '#ffd27a'; ctx.fillText((i + 1) + ' ' + b.name + ':', 10, MAP_H - 40 + i * 20);
+          ctx.fillStyle = C.ink; ctx.fillText(b.about, 10 + ctx.measureText((i + 1) + ' ' + b.name + ': ').width, MAP_H - 40 + i * 20);
+        });
+      } else if (this.sel) {
+        const t = this.sel, k = TOWERS[t.type], b = branchOf(t), cost = upCost(t);
+        ctx.font = font(10); ctx.fillStyle = b ? '#ffd27a' : k.color; ctx.fillText(b ? b.name : k.name, 8, ROW_Y + 8);
+        ctx.font = font(8); ctx.fillStyle = C.muted; ctx.fillText(b ? 'ENHANCED' : 'LEVEL ' + t.lv + ' OF ' + MAX_LV, 8, ROW_Y + 25);
+        if (b) this.button(UP_BTN, 'MAXED', '', C.muted, false, true);
+        else if (t.lv >= MAX_LV) this.button(UP_BTN, 'ENHANCE ★', '●' + enhCost(t), '#ffd27a', false, this.coins < enhCost(t));
         else this.button(UP_BTN, 'UPGRADE', '●' + cost, C.lime, false, this.coins < cost);
         this.button(SELL_BTN, 'SELL', '+●' + sellValue(t), C.pink, false);
       } else {
