@@ -946,7 +946,10 @@ html.ticking body { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)
    for a few seconds instead), so the game gets that room. Computers keep the screen as it was. */
 html.touchui .game.full { gap: 10px; }
 html.touchui .game.full .hint { display: none; }
-html.touchui .game.full .hud { flex-wrap: nowrap; gap: 8px; }
+html.touchui .game.full .hud { flex-wrap: nowrap; gap: 8px; min-width: 0; }
+/* The bar's min-width: 0 lets a long game name shrink (it ends in "…") on a narrow phone. Without it the full name
+   set the width of the whole game screen, so Tower Defense and other long names pushed the game and the sound button
+   off the right edge of 320-360 px wide phones. */
 html.touchui .game.full .hud .back, html.touchui .game.full .hud .sound, html.touchui .game.full .hud .pausebtn {
   flex: none; width: 44px; height: 44px; min-width: 0; padding: 0; border-radius: 50%; font-size: 0; letter-spacing: 0;
   color: var(--ink); cursor: pointer; background: rgba(255, 255, 255, .06) center / 22px 22px no-repeat;
