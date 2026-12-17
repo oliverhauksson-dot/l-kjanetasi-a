@@ -24,13 +24,15 @@
   const REVEAL_MS = 11000; // How long the answers stay up (the same as REVEAL in race-server/quiz.js).
 
   // Two answers are the same if they match after this: small letters, Icelandic letters and accents made plain,
-  // "the" / "a" in front dropped, and no spaces, dashes or dots. "+" and "#" stay as words, so C, C++ and C# differ.
+  // "the" / "a" in front dropped, and no spaces, dashes or dots.
   function norm(s) {
     return String(s || '').toLowerCase().trim()
-      .replace(/þ/g, 'th').replace(/ð/g, 'd').replace(/æ/g, 'ae').replace(/[öø]/g, 'o').replace(/ß/g, 'ss').replace(/&/g, 'and').replace(/\+/g, 'plus').replace(/#/g, 'sharp')
+      .replace(/þ/g, 'th').replace(/ð/g, 'd').replace(/æ/g, 'ae').replace(/[öø]/g, 'o').replace(/ß/g, 'ss').replace(/&/g, 'and')
       .normalize('NFD').replace(/[̀-ͯ]/g, '')
       .replace(/^(the|a|an)\s+/, '').replace(/[^a-z0-9]/g, '');
   }
+  // norm() drops "+" and "#", so "C++" and "C#" both become "c". Where that matters, spell() writes them as words.
+  const spell = (s) => String(s || '').replace(/\+/g, 'plus').replace(/#/g, 'sharp');
   const slug = (s) => norm(s.replace(/[\s\-/.]+/g, '-')).slice(0, 24) || 'x';
   function dist(a, b, max) { // How many letters differ (Levenshtein), giving up above max.
     if (Math.abs(a.length - b.length) > max) return max + 1;
@@ -56,7 +58,7 @@
     const strips = [];
     lines.filter((m) => m[1] === 'strip').forEach((m) => m[2].split(';').forEach((r) => r.trim() && strips.push(new RegExp(r.trim()))));
     const clean = (s) => { let n = norm(s); for (const r of strips) { const t = n.replace(r, ''); if (t) n = t; } return n; };
-    const P = { q, answers: [], byKey: {}, index: new Map(), no: new Map(), clean };
+    const P = { q, answers: [], byKey: {}, index: new Map(), exact: new Map(), no: new Map(), clean };
     for (const m of lines) {
       if (m[1] === 'strip') continue;
       for (const item of m[2].split(';')) {
@@ -71,7 +73,11 @@
         while (P.byKey[key]) key = key.slice(0, 22) + '-' + (P.answers.length % 10);
         const a = { key, name: names[0], tier: Number(m[1]) };
         P.answers.push(a); P.byKey[key] = a;
-        for (const n of names) { const c = clean(n); if (c && !P.index.has(c)) P.index.set(c, a); }
+        for (const n of names) {
+          const c = clean(n), x = clean(spell(n));
+          if (c && !P.index.has(c)) P.index.set(c, a);
+          if (x && !P.exact.has(x)) P.exact.set(x, a); // With "+" and "#" spelled out, see check.
+        }
       }
     }
     parsed.set(q.id, P);
@@ -82,6 +88,10 @@
   function check(P, typed) {
     const t = P.clean(typed);
     if (!t) return { why: 'Type an answer first.' };
+    // First the answer just as it was typed, with "+" and "#" spelled out: "C" is C, not C++. Everything else goes
+    // on as before, where "Romeo Juliet" finds "Romeo + Juliet".
+    const exact = P.exact.get(P.clean(spell(typed)));
+    if (exact) return { a: exact };
     const tries = [t];
     if (t.endsWith('ies')) tries.push(t.slice(0, -3) + 'y'); // "Strawberries"
     if (t.endsWith('es')) tries.push(t.slice(0, -2));
@@ -107,9 +117,15 @@
   window.UtlEngine = { norm, parse, check, TIER_PTS, ONLY, getQ, loadQs, loadBank, dailyIds: (qs, key) => dailyIds(qs, key), dayKey: (d) => dayKey(d) }; // For checks and tests.
 
   /* ---------- Small helpers ---------- */
+  const unsaved = {}; // What the phone refused to save (private mode): kept until the page is closed.
   const store = {
-    get(k, d) { try { const v = JSON.parse(localStorage.getItem('utl:' + k)); return v == null ? d : v; } catch (e) { return d; } },
-    set(k, v) { try { localStorage.setItem('utl:' + k, JSON.stringify(v)); } catch (e) { /* Private mode: fine. */ } },
+    get(k, d) {
+      let v = null;
+      try { v = JSON.parse(localStorage.getItem('utl:' + k)); } catch (e) { /* No storage: see below. */ }
+      if (v == null && k in unsaved) v = JSON.parse(unsaved[k]);
+      return v == null ? d : v;
+    },
+    set(k, v) { try { localStorage.setItem('utl:' + k, JSON.stringify(v)); delete unsaved[k]; } catch (e) { unsaved[k] = JSON.stringify(v); } },
   };
   // The same name rule as jurtu.com's leaderboards and the room server: capitals, digits, space, _ and -, at most 12.
   // Iceland's letters are made plain first, so ÞÓRA BJÖRK becomes THORA BJORK and not RA BJRK.
@@ -131,6 +147,7 @@
   // Each kind is dealt like a pack of cards: shuffled (the shuffle only depends on the round's number), then each
   // day takes the next few, so nothing comes twice before the whole pack has been used. Then a new round starts with
   // a new shuffle. A card from the last 3 days of the old round is never in the first 3 days of the new one.
+  // Adding or removing a question in questions.js changes every pack, so the dives change from that moment on.
   const DAILY_EASY = 3, DAY0 = Date.UTC(2026, 11, 1);
   const dayNum = (key) => { const [y, m, d] = key.split('-').map(Number); return Math.round((Date.UTC(y, m - 1, d) - DAY0) / 864e5); };
   function deal(ids, per, n) {
@@ -440,10 +457,14 @@
       if (conn) conn.close();
       S.solo = true; S.mode = mode; S.reveal = null; S.end = null; S.q = null; S.room = null; S.waitQ = null;
       if (mode === 'daily') {
-        const day = dayKey(), ids = dailyIds(S.bank.QS, day);
+        const day = dayKey();
         let rec = dailyRec(day);
         if (rec && rec.done) return dailyEnd(rec);
+        // A dive that was begun keeps its own questions, also when questions.js changed since (the site was updated).
+        const kept = rec && Array.isArray(rec.ids) && rec.ids.length === DAILY_N && rec.ids.every((id) => getQ(id));
+        const ids = kept ? rec.ids : dailyIds(S.bank.QS, day);
         if (!rec) rec = { day, res: [], at: -1 };
+        rec.ids = ids;
         // A question that was asked but never answered (the page was closed) counts as no answer: one try each.
         while (rec.res.length <= rec.at && rec.res.length < ids.length) rec.res.push({ id: ids[rec.res.length], a: '', tier: 0 });
         const save = () => store.set('daily', rec);
@@ -708,7 +729,7 @@
         z.style.top = at(from) + '%'; z.style.height = (at(k + 1 < ZONES.length ? ZONES[k + 1][0] : max) - at(from)) + '%';
         g.appendChild(z);
       });
-      const you = el('b', 'you', '◀ ' + fmtM(m)); you.style.top = at(m) + '%';
+      const you = el('b', 'you', '◀ ' + fmtM(m)); you.style.top = Math.min(93, Math.max(7, at(m))) + '%'; // Never half outside.
       g.appendChild(you);
       box.appendChild(g);
       const list = el('ol', 'utl-res utl-dlist');
@@ -753,11 +774,11 @@
     /* The podium */
     function podium() {
       const m = S.end;
+      if (S.mode === 'daily' && S.solo) { const rec = store.get('daily', null); if (rec && rec.done) return dailyEnd(rec); }
+      if (S.mode === 'endless' && S.solo) return endlessEnd(m);
       hud(S.solo ? 'Practice' : 'Room ' + (S.room ? S.room.code : ''));
       const box = screen('end');
       const order = Object.keys(m.scores).sort((a, b) => m.scores[b] - m.scores[a]);
-      if (S.mode === 'daily' && S.solo) { const rec = store.get('daily', null); if (rec && rec.done) return dailyEnd(rec); }
-      if (S.mode === 'endless' && S.solo) return endlessEnd(m);
       if (S.solo) {
         const score = m.scores[S.name] || 0, n = S.room ? S.room.qs.length : 7;
         const bests = store.get('best', {}), old = bests[n] || 0;
