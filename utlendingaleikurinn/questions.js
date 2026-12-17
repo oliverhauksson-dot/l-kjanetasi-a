@@ -16,7 +16,8 @@
    The everyday questions at the end (ids that start with "e-") are the other kind on purpose: wide ones like "Name a
    dog breed" that anyone can answer. The Daily Dive takes 3 of those and 4 of the niche ones every day. Adding or
    removing a question changes which ones the Daily Dive picks from then on, so best not in the middle of a day.
-   About a third of each game comes from here; the rest from the 10,000+ built ones in bank/ (see bank/README.md). */
+   A game is about 4 in 10 everyday questions (the "e-" ones at the end), a few of the others here, and the rest from
+   the 10,000+ built ones in bank/ (see bank/README.md). EASY_SHARE in game.js sets how many are everyday ones. */
 (() => {
   const TOPICS = [
     { id: 'geo', name: 'Geography', ico: '🌍' },

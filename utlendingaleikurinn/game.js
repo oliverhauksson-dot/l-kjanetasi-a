@@ -114,7 +114,7 @@
     }
     return { why: 'Not on my list. Try another one!' };
   }
-  window.UtlEngine = { norm, parse, check, TIER_PTS, ONLY, getQ, loadQs, loadBank, dailyIds: (qs, key) => dailyIds(qs, key), dayKey: (d) => dayKey(d) }; // For checks and tests.
+  window.UtlEngine = { norm, parse, check, TIER_PTS, ONLY, getQ, loadQs, loadBank, dailyIds: (qs, key) => dailyIds(qs, key), dayKey: (d) => dayKey(d), pickQuestions: (b, n) => pickQuestions(b, n) }; // For checks and tests.
 
   /* ---------- Small helpers ---------- */
   const unsaved = {}; // What the phone refused to save (private mode): kept until the page is closed.
@@ -226,18 +226,24 @@
     }));
   }
 
-  // The host's phone picks the questions. About a third are hand-written (better known), the rest come from the big
-  // niche bank. Each one from the bank is a kind picked at random first (a member of a band, a film by a director ...),
-  // so one big kind doesn't fill a game, and no kind comes twice in a game while there are others to pick.
+  // The host's phone picks the questions (also for practice and the endless dive). EASY_SHARE of a game are everyday
+  // questions anyone can answer, like "Name a farm animal" (the hand-written ones whose ids start with "e-"): 3 of 7,
+  // the same as in the Daily Dive. Of the rest, about a third are hand-written fan questions (better known) and the
+  // others come from the big niche bank. Each one from the bank is a kind picked at random first (a member of a band,
+  // a film by a director ...), so one big kind doesn't fill a game, and no kind comes twice in a game while there are
+  // others to pick.
   // Each kind's questions are stored best-known subject first, and picks lean to the front (40% come from the first
   // quarter), so a game mixes known subjects with a few deep cuts. Questions this phone played lately go last.
+  const EASY_SHARE = 0.4; // 0 gives the games from before the everyday questions; higher makes them easier.
+  const isEasy = (q) => q.id.startsWith('e-');
   function pickQuestions(bank, n) {
     const recent = store.get('recent', []), seen = new Set(recent);
     const index = bank.index && bank.index.cats ? bank.index.cats : null;
-    const nHand = index ? Math.max(1, Math.round(n * 0.35)) : n;
-    const pool = shuffle(bank.QS.slice());
-    pool.sort((a, b) => seen.has(a.id) - seen.has(b.id)); // A stable sort: each half stays shuffled.
-    const out = pool.slice(0, nHand).map((q) => q.id);
+    const nEasy = Math.min(n, Math.round(n * EASY_SHARE));
+    const nHand = index ? Math.max(1, Math.round((n - nEasy) * 0.35)) : n - nEasy;
+    const fresh = (list) => shuffle(list.slice()).sort((a, b) => seen.has(a.id) - seen.has(b.id)); // A stable sort: each half stays shuffled.
+    const easy = fresh(bank.QS.filter(isEasy)), pool = fresh(bank.QS.filter((q) => !isEasy(q)));
+    const out = easy.slice(0, nEasy).concat(pool.slice(0, nHand)).map((q) => q.id);
     if (index) {
       const kinds = Object.keys(index).filter((k) => index[k].reduce((x, y) => x + y, 0));
       const weight = (k) => Math.sqrt(index[k].reduce((x, y) => x + y, 0));
@@ -255,7 +261,8 @@
         out.push(id); used.add(kind);
       }
     }
-    while (out.length < n) out.push(pool[out.length % pool.length].id); // Never fewer than the room asked for.
+    const rest = pool.concat(easy);
+    while (out.length < n) out.push((rest.find((q) => !out.includes(q.id)) || rest[0]).id); // Never fewer than the room asked for.
     const ids = shuffle(out.slice(0, n));
     store.set('recent', ids.concat(recent).slice(0, 400));
     return ids;
