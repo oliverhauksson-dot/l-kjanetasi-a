@@ -1,8 +1,13 @@
 /* Útlendingaleikurinn ("the foreigners' game"): jurtu.com's quiz with friends, at jurtu.com/utlendingaleikurinn.
    Everyone gets the same open question ("Name a dog breed") and types one right answer before the time runs out.
    Answers everyone thinks of score 10, the rarest 100, and an answer nobody else in the room gave gets +25.
-   Up to 8 friends play live in a room with a 4-letter code, or you play alone for practice. There is no leaderboard:
-   points only count inside the room, and nothing is saved on a server.
+   Up to 8 friends play live in a room with a 4-letter code. There is no leaderboard: points only count inside the
+   room, and nothing is saved on a server.
+   Alone there are three ways to play (all on this phone, see soloRoom):
+     - Daily Dive: 7 questions, the same for everyone that day, one try. Every point is 10 m of depth (7,000 m at
+       most). It keeps a day streak and makes a result to share, without giving the answers away.
+     - Endless dive: question after question with 3 air tanks. A miss costs a tank, a 100-point answer gives one back.
+     - Practice: a normal game of 5, 7 or 10 questions.
 
    The questions and their answer lists are in questions.js (loaded when the game opens). The room server is
    race-server/quiz.js (Cloudflare, the same Worker as the Apex GP races). This file has 4 parts:
@@ -26,6 +31,8 @@
       .normalize('NFD').replace(/[̀-ͯ]/g, '')
       .replace(/^(the|a|an)\s+/, '').replace(/[^a-z0-9]/g, '');
   }
+  // norm() drops "+" and "#", so "C++" and "C#" both become "c". Where that matters, spell() writes them as words.
+  const spell = (s) => String(s || '').replace(/\+/g, 'plus').replace(/#/g, 'sharp');
   const slug = (s) => norm(s.replace(/[\s\-/.]+/g, '-')).slice(0, 24) || 'x';
   function dist(a, b, max) { // How many letters differ (Levenshtein), giving up above max.
     if (Math.abs(a.length - b.length) > max) return max + 1;
@@ -51,7 +58,7 @@
     const strips = [];
     lines.filter((m) => m[1] === 'strip').forEach((m) => m[2].split(';').forEach((r) => r.trim() && strips.push(new RegExp(r.trim()))));
     const clean = (s) => { let n = norm(s); for (const r of strips) { const t = n.replace(r, ''); if (t) n = t; } return n; };
-    const P = { q, answers: [], byKey: {}, index: new Map(), no: new Map(), clean };
+    const P = { q, answers: [], byKey: {}, index: new Map(), exact: new Map(), no: new Map(), clean };
     for (const m of lines) {
       if (m[1] === 'strip') continue;
       for (const item of m[2].split(';')) {
@@ -66,7 +73,11 @@
         while (P.byKey[key]) key = key.slice(0, 22) + '-' + (P.answers.length % 10);
         const a = { key, name: names[0], tier: Number(m[1]) };
         P.answers.push(a); P.byKey[key] = a;
-        for (const n of names) { const c = clean(n); if (c && !P.index.has(c)) P.index.set(c, a); }
+        for (const n of names) {
+          const c = clean(n), x = clean(spell(n));
+          if (c && !P.index.has(c)) P.index.set(c, a);
+          if (x && !P.exact.has(x)) P.exact.set(x, a); // With "+" and "#" spelled out, see check.
+        }
       }
     }
     parsed.set(q.id, P);
@@ -77,7 +88,12 @@
   function check(P, typed) {
     const t = P.clean(typed);
     if (!t) return { why: 'Type an answer first.' };
+    // First the answer just as it was typed, with "+" and "#" spelled out: "C" is C, not C++. Everything else goes
+    // on as before, where "Romeo Juliet" finds "Romeo + Juliet".
+    const exact = P.exact.get(P.clean(spell(typed)));
+    if (exact) return { a: exact };
     const tries = [t];
+    if (t.endsWith('ies')) tries.push(t.slice(0, -3) + 'y'); // "Strawberries"
     if (t.endsWith('es')) tries.push(t.slice(0, -2));
     if (t.endsWith('s')) tries.push(t.slice(0, -1));
     tries.push(t + 's');
@@ -98,18 +114,68 @@
     }
     return { why: 'Not on my list. Try another one!' };
   }
-  window.UtlEngine = { norm, parse, check, TIER_PTS, ONLY, getQ, loadQs, loadBank }; // For checks and tests.
+  window.UtlEngine = { norm, parse, check, TIER_PTS, ONLY, getQ, loadQs, loadBank, dailyIds: (qs, key) => dailyIds(qs, key), dayKey: (d) => dayKey(d), pickQuestions: (b, n) => pickQuestions(b, n) }; // For checks and tests.
 
   /* ---------- Small helpers ---------- */
+  const unsaved = {}; // What the phone refused to save (private mode): kept until the page is closed.
   const store = {
-    get(k, d) { try { const v = JSON.parse(localStorage.getItem('utl:' + k)); return v == null ? d : v; } catch (e) { return d; } },
-    set(k, v) { try { localStorage.setItem('utl:' + k, JSON.stringify(v)); } catch (e) { /* Private mode: fine. */ } },
+    get(k, d) {
+      let v = null;
+      try { v = JSON.parse(localStorage.getItem('utl:' + k)); } catch (e) { /* No storage: see below. */ }
+      if (v == null && k in unsaved) v = JSON.parse(unsaved[k]);
+      return v == null ? d : v;
+    },
+    set(k, v) { try { localStorage.setItem('utl:' + k, JSON.stringify(v)); delete unsaved[k]; } catch (e) { unsaved[k] = JSON.stringify(v); } },
   };
   // The same name rule as jurtu.com's leaderboards and the room server: capitals, digits, space, _ and -, at most 12.
   // Iceland's letters are made plain first, so ÞÓRA BJÖRK becomes THORA BJORK and not RA BJRK.
   const cleanName = (v) => String(v || '').toUpperCase().replace(/Þ/g, 'TH').replace(/Ð/g, 'D').replace(/Æ/g, 'AE').replace(/[ÖØ]/g, 'O')
     .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Z0-9 _-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 12);
   const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const fmtM = (m) => Math.round(m).toLocaleString('en-US') + ' m';
+
+  /* ---------- The Daily Dive's days ----------
+     A day is the player's own calendar day ("2026-12-17"), so a new dive opens at their midnight. */
+  const DAILY_N = 7, DAILY_SECS = 25, AIR = 3;
+  const dayKey = (d) => { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const dayDate = (key) => { const [y, m, d] = key.split('-').map(Number); return new Date(y, m - 1, d); };
+  const dayBefore = (key, n) => { const d = dayDate(key); d.setDate(d.getDate() - (n || 1)); return dayKey(d); };
+  const dayName = (key) => { const d = dayDate(key); return d.getDate() + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()]; };
+  const hash = (str) => { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+  // The day's questions, the same on every phone: 3 everyday questions anyone can answer (their ids start with
+  // "e-", see questions.js) and 4 for fans, mixed.
+  // Each kind is dealt like a pack of cards: shuffled (the shuffle only depends on the round's number), then each
+  // day takes the next few, so nothing comes twice before the whole pack has been used. Then a new round starts with
+  // a new shuffle. A card from the last 3 days of the old round is never in the first 3 days of the new one.
+  // Adding or removing a question in questions.js changes every pack, so the dives change from that moment on.
+  const DAILY_EASY = 3, DAY0 = Date.UTC(2026, 11, 1);
+  const dayNum = (key) => { const [y, m, d] = key.split('-').map(Number); return Math.round((Date.UTC(y, m - 1, d) - DAY0) / 864e5); };
+  function deal(ids, per, n) {
+    const days = Math.floor(ids.length / per); // Days in a round.
+    if (days < 1) return ids.slice();
+    const round = Math.floor(n / days), day = n - round * days;
+    const pack = (r) => ids.map((id) => [hash(r + '|' + id), id]).sort((a, b) => a[0] - b[0] || (a[1] < b[1] ? -1 : 1)).map((x) => x[1]);
+    let now = pack(round);
+    if (days >= 8) {
+      const edge = per * 3, old = new Set(pack(round - 1).slice((days - 3) * per, days * per));
+      const again = now.slice(0, edge).filter((id) => old.has(id));
+      now = now.filter((id) => !again.includes(id));
+      now.splice(edge, 0, ...again); // Moved to the 4th day or later (never into the last 3 days).
+    }
+    return now.slice(day * per, (day + 1) * per);
+  }
+  function dailyIds(qs, key) {
+    const n = dayNum(key), easy = (q) => q.id.startsWith('e-');
+    const ids = (list) => list.map((q) => q.id).sort();
+    const out = deal(ids(qs.filter(easy)), DAILY_EASY, n);
+    out.push(...deal(ids(qs.filter((q) => !easy(q))), DAILY_N - out.length, n));
+    return out.map((id) => [hash(key + '#' + id), id]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+  }
+  // The depth zones of the real sea, for the result of a dive.
+  const ZONES = [[0, 'the sunlight zone'], [200, 'the twilight zone'], [1000, 'the midnight zone'], [4000, 'the abyss'], [6000, 'the deep trenches']];
+  const zoneOf = (m) => ZONES.filter((z) => m >= z[0]).pop()[1];
+  const SQUARES = ['⬛', '🟦', '🟩', '🟪', '🟨']; // One per tier, for the result to share.
+
   const CODE_LETTERS = 'BCDFGHJKLMNPQRSTVWXZ';
   const newCode = () => Array.from({ length: 4 }, () => CODE_LETTERS[Math.floor(Math.random() * CODE_LETTERS.length)]).join('');
   const SERVER = (() => {
@@ -123,7 +189,7 @@
     return me ? me.src.replace(/game\.js(\?.*)?$/, (x, v) => file + (v || '')) : file;
   };
   // Two kinds of questions:
-  // - questions.js: about 200 hand-written ones (window.UtlBank), loaded when the game opens.
+  // - questions.js: about 240 hand-written ones (window.UtlBank), loaded when the game opens.
   // - bank/: about 10,000 niche ones built from Wikidata (bank/README.md), in small files of 100. bank/index.json says
   //   how many there are of each kind; a phone only downloads the files of the questions in its game.
   //   Their ids say where they are: "wband3-41" is question 41 of bank/band-3.json.
@@ -160,18 +226,24 @@
     }));
   }
 
-  // The host's phone picks the questions. About a third are hand-written (better known), the rest come from the big
-  // niche bank. Each one from the bank is a kind picked at random first (a member of a band, a film by a director ...),
-  // so one big kind doesn't fill a game, and no kind comes twice in a game while there are others to pick.
+  // The host's phone picks the questions (also for practice and the endless dive). EASY_SHARE of a game are everyday
+  // questions anyone can answer, like "Name a farm animal" (the hand-written ones whose ids start with "e-"): 3 of 7,
+  // the same as in the Daily Dive. Of the rest, about a third are hand-written fan questions (better known) and the
+  // others come from the big niche bank. Each one from the bank is a kind picked at random first (a member of a band,
+  // a film by a director ...), so one big kind doesn't fill a game, and no kind comes twice in a game while there are
+  // others to pick.
   // Each kind's questions are stored best-known subject first, and picks lean to the front (40% come from the first
   // quarter), so a game mixes known subjects with a few deep cuts. Questions this phone played lately go last.
+  const EASY_SHARE = 0.4; // 0 gives the games from before the everyday questions; higher makes them easier.
+  const isEasy = (q) => q.id.startsWith('e-');
   function pickQuestions(bank, n) {
     const recent = store.get('recent', []), seen = new Set(recent);
     const index = bank.index && bank.index.cats ? bank.index.cats : null;
-    const nHand = index ? Math.max(1, Math.round(n * 0.35)) : n;
-    const pool = shuffle(bank.QS.slice());
-    pool.sort((a, b) => seen.has(a.id) - seen.has(b.id)); // A stable sort: each half stays shuffled.
-    const out = pool.slice(0, nHand).map((q) => q.id);
+    const nEasy = Math.min(n, Math.round(n * EASY_SHARE));
+    const nHand = index ? Math.max(1, Math.round((n - nEasy) * 0.35)) : n - nEasy;
+    const fresh = (list) => shuffle(list.slice()).sort((a, b) => seen.has(a.id) - seen.has(b.id)); // A stable sort: each half stays shuffled.
+    const easy = fresh(bank.QS.filter(isEasy)), pool = fresh(bank.QS.filter((q) => !isEasy(q)));
+    const out = easy.slice(0, nEasy).concat(pool.slice(0, nHand)).map((q) => q.id);
     if (index) {
       const kinds = Object.keys(index).filter((k) => index[k].reduce((x, y) => x + y, 0));
       const weight = (k) => Math.sqrt(index[k].reduce((x, y) => x + y, 0));
@@ -189,7 +261,8 @@
         out.push(id); used.add(kind);
       }
     }
-    while (out.length < n) out.push(pool[out.length % pool.length].id); // Never fewer than the room asked for.
+    const rest = pool.concat(easy);
+    while (out.length < n) out.push((rest.find((q) => !out.includes(q.id)) || rest[0]).id); // Never fewer than the room asked for.
     const ids = shuffle(out.slice(0, n));
     store.set('recent', ids.concat(recent).slice(0, 400));
     return ids;
@@ -212,36 +285,55 @@
   }
 
   // Playing alone: a pretend room on this phone that works like the server (no "only you" bonus with one player).
-  function soloRoom(name, onmsg) {
-    const r = { code: '', host: 1, phase: 'lobby', n: 7, secs: 30, qs: [], i: -1, scores: {}, best: null };
+  // opt.mode says which game it is:
+  //   'practice' (nothing else needed): a lobby, then 5, 7 or 10 questions.
+  //   'daily': no lobby. opt.qs are the day's questions, opt.from the one to start at and opt.score the points so far
+  //            (a dive that was left half-way goes on where it stopped). opt.onAsk and opt.onReveal save it.
+  //   'endless': no lobby. opt.more() hands out more questions. It ends when the air (3 tanks) runs out: a question
+  //            without points costs a tank, and a 100-point answer gives one back.
+  function soloRoom(name, onmsg, opt) {
+    opt = opt || {};
+    const mode = opt.mode || 'practice';
+    const r = { code: '', host: 1, phase: 'lobby', n: 7, secs: mode === 'practice' ? 30 : DAILY_SECS, qs: [], i: -1, scores: {}, best: null, air: AIR };
     let timer = null, ans = null, ends = 0;
-    const room = () => ({ t: 'room', code: '', host: 1, phase: r.phase, n: r.n, secs: r.secs, i: r.i, qs: r.qs, players: [{ id: 1, name, slot: 0 }], scores: r.scores, got: ans ? [name] : [], left: r.phase === 'q' ? Math.max(0, ends - Date.now()) : 0 });
+    const room = () => ({ t: 'room', code: '', host: 1, phase: r.phase, n: r.n, secs: r.secs, i: r.i, qs: r.qs, players: [{ id: 1, name, slot: 0 }], scores: r.scores, got: ans ? [name] : [], left: r.phase === 'q' ? Math.max(0, ends - Date.now()) : 0, mode, air: r.air });
     const later = (fn, ms) => { clearTimeout(timer); timer = setTimeout(fn, ms); };
     const emit = (m) => setTimeout(() => onmsg(m), 0);
-    const ask = (i) => { r.phase = 'q'; r.i = i; ans = null; ends = Date.now() + r.secs * 1000; later(reveal, r.secs * 1000 + 300); emit(room()); emit({ t: 'q', i, id: r.qs[i], secs: r.secs, left: r.secs * 1000 }); };
+    const isLast = () => (mode === 'endless' ? r.air <= 0 : r.i >= r.qs.length - 1);
+    const ask = (i) => {
+      if (mode === 'endless' && i >= r.qs.length - 2) r.qs = r.qs.concat(opt.more().filter((id) => !r.qs.includes(id)));
+      r.phase = 'q'; r.i = i; ans = null; ends = Date.now() + r.secs * 1000; later(reveal, r.secs * 1000 + 300);
+      if (opt.onAsk) opt.onAsk(i);
+      emit(room()); emit({ t: 'q', i, id: r.qs[i], secs: r.secs, left: r.secs * 1000 });
+    };
     const reveal = () => {
       const x = ans || { a: '', tier: 0 };
       const pts = x.a ? TIER_PTS[x.tier] : 0;
       r.scores[name] += pts;
       if (pts && (!r.best || pts > r.best.pts)) r.best = { name, a: x.a, id: r.qs[r.i], pts };
+      let air = 0;
+      if (mode === 'endless') { air = !pts ? -1 : x.tier === 4 && r.air < AIR ? 1 : 0; r.air += air; }
       r.phase = 'reveal';
+      if (opt.onReveal) opt.onReveal(r.i, x, isLast());
       later(after, REVEAL_MS);
-      emit({ t: 'reveal', i: r.i, id: r.qs[r.i], res: ans ? { [name]: { a: x.a, tier: x.tier, pts, only: false } } : {}, scores: r.scores, last: r.i >= r.qs.length - 1 });
+      emit({ t: 'reveal', i: r.i, id: r.qs[r.i], res: ans ? { [name]: { a: x.a, tier: x.tier, pts, only: false } } : {}, scores: r.scores, last: isLast(), air: r.air, airBy: air });
       emit(room());
     };
     const after = () => {
-      if (r.i < r.qs.length - 1) return ask(r.i + 1);
+      if (!isLast()) return ask(r.i + 1);
       clearTimeout(timer); r.phase = 'end';
-      emit({ t: 'end', scores: r.scores, best: r.best }); emit(room());
+      emit({ t: 'end', scores: r.scores, best: r.best, asked: r.i + 1 }); emit(room());
     };
-    emit({ t: 'hi', you: 1, name }); emit(room());
+    emit({ t: 'hi', you: 1, name });
+    if (mode === 'practice') emit(room());
+    else { r.qs = opt.qs.slice(); r.n = r.qs.length; r.scores = { [name]: opt.score || 0 }; ask(opt.from || 0); }
     return {
       send(m) {
         if (m.t === 'set' && r.phase === 'lobby') { if ([5, 7, 10].includes(m.n)) r.n = m.n; if ([20, 30, 45].includes(m.secs)) r.secs = m.secs; emit(room()); }
         else if (m.t === 'start' && r.phase === 'lobby') { r.qs = m.qs; r.scores = { [name]: 0 }; r.best = null; ask(0); }
         else if (m.t === 'ans' && r.phase === 'q' && m.i === r.i && !ans) { ans = { a: m.a, tier: m.tier }; emit({ t: 'got', who: [name] }); later(reveal, 400); }
         else if (m.t === 'next' && r.phase === 'reveal') after();
-        else if (m.t === 'again' && r.phase === 'end') { r.phase = 'lobby'; r.i = -1; r.qs = []; emit(room()); }
+        else if (m.t === 'again' && r.phase === 'end' && mode === 'practice') { r.phase = 'lobby'; r.i = -1; r.qs = []; emit(room()); }
       },
       close() { clearTimeout(timer); },
     };
@@ -254,7 +346,7 @@
     const L = kit.life();
     let typed = cleanName(store.get('name', '') || kit.me()); // The name the player typed. In a room the server may add a number to it.
     const me = typed;
-    const S = { room: null, you: 0, name: me, solo: false, bank: null, q: null, P: null, mine: null, ends: 0, reveal: null, end: null, shown: '' };
+    const S = { room: null, you: 0, name: me, solo: false, mode: 'room', bank: null, q: null, P: null, mine: null, ends: 0, reveal: null, end: null, shown: '' };
     let conn = null, tick = 0;
     L.onEnd(() => { tick++; if (conn) conn.close(); conn = null; });
 
@@ -310,13 +402,55 @@
       const card = el('div', 'utl-card');
       card.append(el('h3', null, 'Play with friends (up to 8)'), who, btn('Make a room', '', () => { if (named()) open(newCode(), true, 0); }),
         el('p', 'utl-or', 'or join with a code'), join);
-      r.append(top, note, card, btn('Play alone (practice)', 'green', () => { typed = cleanName(who.value); S.name = typed || 'YOU'; openSolo(); }), el('h3', null, 'How it works'), how);
+      const alone = (mode) => () => { typed = cleanName(who.value); S.name = typed || 'YOU'; openSolo(mode); };
+      // Today's dive: not started, half-way, or done (then the card shows the result).
+      const day = dayKey(), rec = dailyRec(day), streak = streakNow(day);
+      const daily = el('div', 'utl-card utl-daily');
+      const dh = el('h3', null, '🤿 Daily Dive · ' + dayName(day));
+      if (streak) dh.appendChild(el('span', 'utl-streak', '🔥 ' + streak));
+      daily.appendChild(dh);
+      if (rec && rec.done) {
+        const pts = rec.res.reduce((x, a) => x + TIER_PTS[a.tier], 0);
+        daily.append(el('p', 'utl-dres', fmtM(pts * 10) + '  ' + rec.res.map((a) => SQUARES[a.tier]).join('')),
+          btn('See your dive', '', () => { S.name = cleanName(who.value) || 'YOU'; dailyEnd(rec); }), nextDive());
+      } else {
+        const at = rec ? Math.max(rec.at + 1, rec.res.length) : 0;
+        daily.append(el('p', null, at ? 'You are ' + Math.min(at, DAILY_N) + ' of ' + DAILY_N + ' questions down. A question you left counts as no answer.'
+          : DAILY_N + ' questions, the same for everyone today. One try, ' + DAILY_SECS + ' seconds each. How deep can you get?'),
+          btn(at ? 'Keep diving' : 'Dive', 'big', alone('daily')));
+      }
+      const deep = store.get('deep', 0);
+      const solo = el('div', 'utl-card');
+      solo.append(el('h3', null, 'More ways to play alone'),
+        el('p', null, 'Endless dive: question after question, with ' + AIR + ' air tanks. A miss costs a tank, and a 100-point answer gives one back.' + (deep ? ' Your deepest: ' + fmtM(deep) + '.' : '')));
+      const row = el('div', 'row');
+      row.append(btn('Endless dive', 'green', alone('endless')), btn('Practice', 'blue', alone('practice')));
+      solo.appendChild(row);
+      r.append(top, note, daily, card, solo, el('h3', null, 'How it works'), how);
+    }
+
+    /* The Daily Dive's memory (on this phone only): today's answers, and the day streak. */
+    function dailyRec(day) { const d = store.get('daily', null); return d && d.day === day && Array.isArray(d.res) ? d : null; }
+    function streakNow(day) { const s = store.get('streak', null); return s && (s.last === day || s.last === dayBefore(day)) ? s.n : 0; }
+    function nextDive() {
+      const p = el('p', 'utl-next', '');
+      const born = performance.now();
+      let seen = false;
+      L.frame(() => { // Counts down while it is on the screen.
+        if (p.isConnected) seen = true; else if (seen || performance.now() - born > 2000) return false;
+        const now = new Date(), end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+        const s = Math.max(0, Math.floor((end - now) / 1000));
+        const text = 'Next dive in ' + Math.floor(s / 3600) + 'h ' + String(Math.floor(s / 60) % 60).padStart(2, '0') + 'm ' + String(s % 60).padStart(2, '0') + 's';
+        if (p.textContent !== text) p.textContent = text;
+        return true;
+      });
+      return p;
     }
 
     /* Joining a room */
     function open(code, make, tries) {
       screen('load').append(el('p', 'utl-note', make ? 'Making a room...' : 'Joining room ' + code + '...'));
-      S.solo = false; S.reveal = null; S.end = null; S.q = null;
+      S.solo = false; S.mode = 'room'; S.reveal = null; S.end = null; S.q = null;
       conn = liveRoom(code, make, S.name, (m) => {
         if (m.t === 'error') {
           conn.close(); conn = null;
@@ -326,9 +460,43 @@
         onMsg(m);
       }, (why) => { conn = null; menu(why); });
     }
-    function openSolo() {
-      S.solo = true; S.reveal = null; S.end = null; S.q = null;
+    function openSolo(mode) {
+      if (conn) conn.close();
+      S.solo = true; S.mode = mode; S.reveal = null; S.end = null; S.q = null; S.room = null; S.waitQ = null;
+      if (mode === 'daily') {
+        const day = dayKey();
+        let rec = dailyRec(day);
+        if (rec && rec.done) return dailyEnd(rec);
+        // A dive that was begun keeps its own questions, also when questions.js changed since (the site was updated).
+        const kept = rec && Array.isArray(rec.ids) && rec.ids.length === DAILY_N && rec.ids.every((id) => getQ(id));
+        const ids = kept ? rec.ids : dailyIds(S.bank.QS, day);
+        if (!rec) rec = { day, res: [], at: -1 };
+        rec.ids = ids;
+        // A question that was asked but never answered (the page was closed) counts as no answer: one try each.
+        while (rec.res.length <= rec.at && rec.res.length < ids.length) rec.res.push({ id: ids[rec.res.length], a: '', tier: 0 });
+        const save = () => store.set('daily', rec);
+        if (rec.res.length >= ids.length) { finishDaily(rec); return dailyEnd(rec); }
+        save();
+        conn = soloRoom(S.name, onMsg, {
+          mode, qs: ids, from: rec.res.length, score: rec.res.reduce((x, a) => x + TIER_PTS[a.tier], 0),
+          onAsk: (i) => { rec.at = i; save(); },
+          onReveal: (i, x, last) => { rec.res[i] = { id: ids[i], a: x.a || '', tier: x.a ? x.tier : 0 }; save(); if (last) finishDaily(rec); },
+        });
+        return;
+      }
+      if (mode === 'endless') {
+        const more = () => pickQuestions(S.bank, 10);
+        conn = soloRoom(S.name, onMsg, { mode, qs: more(), more });
+        return;
+      }
       conn = soloRoom(S.name, onMsg);
+    }
+    // The dive is over: it is marked done, and the day streak grows by one (or starts again after a missed day).
+    function finishDaily(rec) {
+      if (rec.done) return;
+      rec.done = true; store.set('daily', rec);
+      const s = store.get('streak', null) || { n: 0, last: '', best: 0 };
+      if (s.last !== rec.day) { s.n = s.last === dayBefore(rec.day) ? s.n + 1 : 1; s.last = rec.day; s.best = Math.max(s.best || 0, s.n); store.set('streak', s); }
     }
     const send = (m) => { if (conn) conn.send(m); };
 
@@ -355,6 +523,8 @@
       const r = S.room;
       if (!r || r.phase === 'lobby') return hud(S.solo ? 'Practice' : r ? 'Room ' + r.code : '');
       const mine = r.scores[S.name];
+      if (S.mode === 'daily') return hud((r.i + 1) + '/' + r.qs.length + ' · ' + fmtM(mine * 10));
+      if (S.mode === 'endless') return hud('🫧'.repeat(Math.max(0, r.air)) + ' ' + fmtM(mine * 10));
       hud('Q ' + (r.i + 1) + '/' + r.qs.length + (mine !== undefined ? ' · ' + mine + ' pts' : ' · watching'));
     }
     function waitScreen(text) { screen('wait').append(el('p', 'utl-note', text), btn('Leave the room', 'blue', () => menu())); }
@@ -422,7 +592,7 @@
       const box = screen('q');
       const t = topicOf(q.topic);
       const head = el('div', 'utl-qhead');
-      head.append(el('span', 'utl-chip', t.ico + ' ' + t.name), el('span', null, 'Question ' + (m.i + 1) + ' of ' + (S.room ? S.room.qs.length : '?')));
+      head.append(el('span', 'utl-chip', t.ico + ' ' + t.name), el('span', null, S.mode === 'endless' ? 'Question ' + (m.i + 1) : 'Question ' + (m.i + 1) + ' of ' + (S.room ? S.room.qs.length : '?')));
       const time = el('div', 'utl-time'); const bar = el('i'); time.appendChild(bar);
       const secs = el('b', 'utl-secs', '');
       head.appendChild(secs);
@@ -445,7 +615,7 @@
       const lock = (a) => {
         S.mine = a; input.disabled = go.disabled = true; give.hidden = true;
         fb.className = 'utl-fb ok';
-        fb.textContent = a ? '✓ ' + a.name + '. Locked in! Waiting for the others...' : 'You gave up on this one.';
+        fb.textContent = a ? '✓ ' + a.name + '. Locked in!' + (S.solo ? '' : ' Waiting for the others...') : 'You gave up on this one.';
         if (a && form.animate) form.animate([{ boxShadow: '0 0 0 0 rgba(95, 224, 138, .9)' }, { boxShadow: '0 0 0 14px rgba(95, 224, 138, 0)' }], { duration: 600 });
         send({ t: 'ans', i: m.i, a: a ? a.key : '', tier: a ? a.tier : 0 });
       };
@@ -469,6 +639,9 @@
         bar.classList.toggle('hurry', left < 6000);
         secs.textContent = Math.ceil(left / 1000) + 's';
         if (left <= 0 && S.mine === null && !watching) {
+          // Alone: an answer still in the box when the time runs out is sent for you.
+          const late = S.solo && input.value.trim() ? check(S.P, input.value) : null;
+          if (late && late.a) { lock(late.a); return true; }
           S.mine = false; input.disabled = go.disabled = true; give.hidden = true;
           fb.className = 'utl-fb bad'; fb.textContent = 'Time\'s up!';
         }
@@ -493,7 +666,7 @@
       const foot = el('div', 'utl-row2');
       const count = el('span', 'utl-note', '');
       foot.appendChild(count);
-      if (isHost()) foot.appendChild(btn(m.last ? 'See who won ▶' : 'Next ▶', '', () => send({ t: 'next' })));
+      if (isHost()) foot.appendChild(btn(!m.last ? 'Next ▶' : S.solo ? 'See your dive ▶' : 'See who won ▶', '', () => send({ t: 'next' })));
       head.appendChild(foot);
       box.appendChild(head);
       const names = Object.keys(m.scores);
@@ -523,6 +696,8 @@
       const seen = new Set(Object.values(m.res).map((x) => x.a));
       const rare = shuffle(P.answers.filter((a) => a.tier === 4 && !seen.has(a.key))).slice(0, 3);
       const rare3 = rare.length ? rare : shuffle(P.answers.filter((a) => a.tier === 3 && !seen.has(a.key))).slice(0, 3);
+      if (m.airBy) after.appendChild(el('p', 'utl-air ' + (m.airBy > 0 ? 'up' : 'down'), m.airBy > 0 ? '🫧 +1 air tank for a 100-point answer! ' + m.air + ' of ' + AIR + '.'
+        : m.air > 0 ? '🫧 No points: that cost an air tank. ' + m.air + ' left.' : '🫧 No points, and that was your last air tank.'));
       if (rare3.length) after.appendChild(el('p', 'utl-missed', '💎 Rare ones nobody said: ' + rare3.map((a) => a.name).join(', ')));
       if (!S.solo) {
         const total = el('ol', 'utl-total');
@@ -537,14 +712,77 @@
       const until = performance.now() + REVEAL_MS, n = ++tick;
       L.frame(() => {
         if (n !== tick || S.shown !== 'reveal') return false;
-        count.textContent = (m.last ? 'The winner in ' : 'Next question in ') + Math.ceil(Math.max(0, until - performance.now()) / 1000) + '...';
+        count.textContent = (!m.last ? 'Next question in ' : S.solo ? 'Your result in ' : 'The winner in ') + Math.ceil(Math.max(0, until - performance.now()) / 1000) + '...';
         return true;
       });
+    }
+
+    /* The end of a Daily Dive (also opened from the menu, later that day): how deep, each answer, the streak, and a
+       result to share that shows the depth and a square per question, but no answers. */
+    function dailyEnd(rec) {
+      if (conn) conn.close(); conn = null; S.room = null; S.solo = true; S.mode = 'daily';
+      const pts = rec.res.reduce((x, a) => x + TIER_PTS[a.tier], 0), m = pts * 10, max = DAILY_N * 1000;
+      const squares = rec.res.map((a) => SQUARES[a.tier]).join('');
+      hud(fmtM(m));
+      const box = screen('end');
+      const streak = streakNow(rec.day);
+      box.append(el('h2', null, 'Daily Dive · ' + dayName(rec.day)), el('div', 'utl-big', fmtM(m)),
+        el('p', 'utl-note', (m >= max ? 'A perfect dive: the very bottom!' : m ? 'You reached ' + zoneOf(m) + '.' : 'You stayed at the surface today.') + ' The deepest a dive can go is ' + fmtM(max) + '.'));
+      // A side view of the sea: the zones, and how far down you got.
+      const g = el('div', 'utl-gauge');
+      const at = (v) => 100 * Math.sqrt(v / max); // Shallow zones get more room than their metres.
+      ZONES.forEach(([from, name], k) => {
+        const z = el('span', 'z z' + k, name.replace(/^the /, ''));
+        z.style.top = at(from) + '%'; z.style.height = (at(k + 1 < ZONES.length ? ZONES[k + 1][0] : max) - at(from)) + '%';
+        g.appendChild(z);
+      });
+      const you = el('b', 'you', '◀ ' + fmtM(m)); you.style.top = Math.min(93, Math.max(7, at(m))) + '%'; // Never half outside.
+      g.appendChild(you);
+      box.appendChild(g);
+      const list = el('ol', 'utl-res utl-dlist');
+      rec.res.forEach((x) => {
+        const q = getQ(x.id), a = q && x.a ? parse(q).byKey[x.a] : null;
+        const li = el('li', 't' + x.tier);
+        li.append(el('span', 'who', q ? q.q : 'Question'), el('span', 'ans', SQUARES[x.tier] + ' ' + (a ? a.name : 'no answer')), el('span', 'tier', TIERS[x.tier]), el('b', null, x.tier ? '+' + fmtM(TIER_PTS[x.tier] * 10) : '0 m'));
+        list.appendChild(li);
+      });
+      if (streak) box.appendChild(el('p', 'utl-missed', '🔥 ' + streak + (streak === 1 ? ' day in a row. Come back tomorrow to keep it going!' : ' days in a row!')));
+      const text = 'Útlendingaleikurinn · Daily Dive ' + dayName(rec.day) + '\n🤿 ' + fmtM(m) + (streak > 1 ? '  🔥 ' + streak : '') + '\n' + squares + '\nhttps://jurtu.com/utlendingaleikurinn/';
+      const said = el('p', 'utl-note', '');
+      const share = btn('Share your dive', 'big', () => {
+        const copy = () => (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(text) : Promise.reject())
+          .then(() => { said.textContent = 'Copied! Paste it to your friends.'; }, () => { said.textContent = text; said.classList.add('utl-pre'); });
+        // Phones open their own share sheet; a computer copies the text.
+        if (navigator.share && matchMedia('(pointer: coarse)').matches) navigator.share({ text }).catch((e) => { if (!e || e.name !== 'AbortError') copy(); });
+        else copy();
+      });
+      const row = el('div', 'row');
+      row.append(btn('Endless dive', 'green', () => openSolo('endless')), btn('Back', 'blue', () => menu()));
+      box.append(share, said, el('p', 'utl-squares', squares), list, nextDive(), row);
+    }
+
+    /* The end of an endless dive: out of air. */
+    function endlessEnd(m) {
+      const pts = m.scores[S.name] || 0, depth = pts * 10, old = store.get('deep', 0);
+      if (depth > old) store.set('deep', depth);
+      hud(fmtM(depth));
+      const box = screen('end');
+      box.append(el('h2', null, depth > old && old ? 'A new deepest dive!' : 'Out of air!'), el('div', 'utl-big', fmtM(depth)),
+        el('p', 'utl-note', (depth ? 'You got down to ' + zoneOf(depth) + ' in ' : 'You stayed at the surface for ') + m.asked + (m.asked === 1 ? ' question' : ' questions') + '. Your deepest: ' + fmtM(Math.max(depth, old)) + ' (saved on this phone only).'));
+      if (m.best) {
+        const q = qById(m.best.id), a = q && parse(q).byKey[m.best.a];
+        if (a) box.appendChild(el('p', 'utl-missed', '💎 Rarest answer: ' + a.name + ' (' + q.q.replace(/^Name /, '') + ')'));
+      }
+      const row = el('div', 'row');
+      row.append(btn('Dive again', '', () => openSolo('endless')), btn('Back', 'blue', () => menu()));
+      box.appendChild(row);
     }
 
     /* The podium */
     function podium() {
       const m = S.end;
+      if (S.mode === 'daily' && S.solo) { const rec = store.get('daily', null); if (rec && rec.done) return dailyEnd(rec); }
+      if (S.mode === 'endless' && S.solo) return endlessEnd(m);
       hud(S.solo ? 'Practice' : 'Room ' + (S.room ? S.room.code : ''));
       const box = screen('end');
       const order = Object.keys(m.scores).sort((a, b) => m.scores[b] - m.scores[a]);
