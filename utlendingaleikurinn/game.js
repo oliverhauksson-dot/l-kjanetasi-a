@@ -134,6 +134,14 @@
   const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const fmtM = (m) => Math.round(m).toLocaleString('en-US') + ' m';
 
+  /* ---------- How easy the games are ----------
+     Most questions are everyday ones: wide questions anyone can answer, like "Name a farm animal" or "Name a country in
+     Africa". Every right answer scores, and the rarer the answer the more it scores (10, 25, 50 or 100 points), so a
+     rare answer is the bonus. These are the "e-" questions in questions.js and the hand-written ones that file lists as
+     easy (EASY, at the end of it). The few others are for fans. EASY_SHARE is the one number that says how many. */
+  const EASY_SHARE = 0.85; // 6 of 7 in every game and every Daily Dive. 1 is only everyday questions, 0 is the old games.
+  const isEasy = (q) => !!q.easy || q.id.startsWith('e-');
+
   /* ---------- The Daily Dive's days ----------
      A day is the player's own calendar day ("2026-12-17"), so a new dive opens at their midnight. */
   const DAILY_N = 7, DAILY_SECS = 25, AIR = 3;
@@ -142,13 +150,13 @@
   const dayBefore = (key, n) => { const d = dayDate(key); d.setDate(d.getDate() - (n || 1)); return dayKey(d); };
   const dayName = (key) => { const d = dayDate(key); return d.getDate() + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()]; };
   const hash = (str) => { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
-  // The day's questions, the same on every phone: 3 everyday questions anyone can answer (their ids start with
-  // "e-", see questions.js) and 4 for fans, mixed.
+  // The day's questions, the same on every phone: mostly everyday questions anyone can answer (6 of the 7) and
+  // 1 for fans, mixed.
   // Each kind is dealt like a pack of cards: shuffled (the shuffle only depends on the round's number), then each
   // day takes the next few, so nothing comes twice before the whole pack has been used. Then a new round starts with
   // a new shuffle. A card from the last 3 days of the old round is never in the first 3 days of the new one.
   // Adding or removing a question in questions.js changes every pack, so the dives change from that moment on.
-  const DAILY_EASY = 3, DAY0 = Date.UTC(2026, 11, 1);
+  const DAILY_EASY = Math.min(DAILY_N, Math.round(DAILY_N * EASY_SHARE)), DAY0 = Date.UTC(2026, 11, 1);
   const dayNum = (key) => { const [y, m, d] = key.split('-').map(Number); return Math.round((Date.UTC(y, m - 1, d) - DAY0) / 864e5); };
   function deal(ids, per, n) {
     const days = Math.floor(ids.length / per); // Days in a round.
@@ -158,17 +166,17 @@
     let now = pack(round);
     if (days >= 8) {
       const edge = per * 3, old = new Set(pack(round - 1).slice((days - 3) * per, days * per));
-      const again = now.slice(0, edge).filter((id) => old.has(id));
-      now = now.filter((id) => !again.includes(id));
-      now.splice(edge, 0, ...again); // Moved to the 4th day or later (never into the last 3 days).
+      const head = [], rest = [];
+      now.forEach((id) => (head.length < edge && !old.has(id) ? head : rest).push(id)); // The first 3 days have none of them:
+      now = head.concat(rest); // they are moved to the 4th day or later.
     }
     return now.slice(day * per, (day + 1) * per);
   }
   function dailyIds(qs, key) {
-    const n = dayNum(key), easy = (q) => q.id.startsWith('e-');
+    const n = dayNum(key);
     const ids = (list) => list.map((q) => q.id).sort();
-    const out = deal(ids(qs.filter(easy)), DAILY_EASY, n);
-    out.push(...deal(ids(qs.filter((q) => !easy(q))), DAILY_N - out.length, n));
+    const out = deal(ids(qs.filter(isEasy)), DAILY_EASY, n);
+    if (out.length < DAILY_N) out.push(...deal(ids(qs.filter((q) => !isEasy(q))), DAILY_N - out.length, n));
     return out.map((id) => [hash(key + '#' + id), id]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
   }
   // The depth zones of the real sea, for the result of a dive.
@@ -189,7 +197,7 @@
     return me ? me.src.replace(/game\.js(\?.*)?$/, (x, v) => file + (v || '')) : file;
   };
   // Two kinds of questions:
-  // - questions.js: about 240 hand-written ones (window.UtlBank), loaded when the game opens.
+  // - questions.js: about 285 hand-written ones (window.UtlBank), loaded when the game opens.
   // - bank/: about 10,000 niche ones built from Wikidata (bank/README.md), in small files of 100. bank/index.json says
   //   how many there are of each kind; a phone only downloads the files of the questions in its game.
   //   Their ids say where they are: "wband3-41" is question 41 of bank/band-3.json.
@@ -227,23 +235,30 @@
   }
 
   // The host's phone picks the questions (also for practice and the endless dive). EASY_SHARE of a game are everyday
-  // questions anyone can answer, like "Name a farm animal" (the hand-written ones whose ids start with "e-"): 3 of 7,
-  // the same as in the Daily Dive. Of the rest, about a third are hand-written fan questions (better known) and the
-  // others come from the big niche bank. Each one from the bank is a kind picked at random first (a member of a band,
-  // a film by a director ...), so one big kind doesn't fill a game, and no kind comes twice in a game while there are
+  // questions anyone can answer (see "How easy the games are" above): 6 of 7. They come from different topics, so a
+  // game isn't three food questions in a row, as long as there are topics enough. The rest are for fans, and of those
+  // about a third (at least 1) are hand-written, the others come from the big niche bank. So a game of 5, 7 or 10
+  // has one fan question from the hand-written ones and none from the bank: only a longer game, or a lower
+  // EASY_SHARE, brings the bank in. Each one from the bank is a kind picked at random first (a member of a band, a
+  // film by a director ...), so one big kind doesn't fill a game, and no kind comes twice in a game while there are
   // others to pick.
   // Each kind's questions are stored best-known subject first, and picks lean to the front (40% come from the first
   // quarter), so a game mixes known subjects with a few deep cuts. Questions this phone played lately go last.
-  const EASY_SHARE = 0.4; // 0 gives the games from before the everyday questions; higher makes them easier.
-  const isEasy = (q) => q.id.startsWith('e-');
   function pickQuestions(bank, n) {
     const recent = store.get('recent', []), seen = new Set(recent);
     const index = bank.index && bank.index.cats ? bank.index.cats : null;
-    const nEasy = Math.min(n, Math.round(n * EASY_SHARE));
-    const nHand = index ? Math.max(1, Math.round((n - nEasy) * 0.35)) : n - nEasy;
+    const nEasy = Math.min(n, Math.round(n * EASY_SHARE)), nOther = n - nEasy;
+    const nHand = index ? Math.min(nOther, Math.max(1, Math.round(nOther * 0.35))) : nOther;
     const fresh = (list) => shuffle(list.slice()).sort((a, b) => seen.has(a.id) - seen.has(b.id)); // A stable sort: each half stays shuffled.
     const easy = fresh(bank.QS.filter(isEasy)), pool = fresh(bank.QS.filter((q) => !isEasy(q)));
-    const out = easy.slice(0, nEasy).concat(pool.slice(0, nHand)).map((q) => q.id);
+    const topics = new Set();
+    const take = (list, k) => { // The first k of the list: a new topic each, while there are new topics to take.
+      const got = [];
+      for (const q of list) if (got.length < k && !topics.has(q.topic)) { got.push(q); topics.add(q.topic); }
+      for (const q of list) if (got.length < k && !got.includes(q)) got.push(q);
+      return got;
+    };
+    const out = take(easy, nEasy).concat(take(pool, nHand)).map((q) => q.id);
     if (index) {
       const kinds = Object.keys(index).filter((k) => index[k].reduce((x, y) => x + y, 0));
       const weight = (k) => Math.sqrt(index[k].reduce((x, y) => x + y, 0));
@@ -550,8 +565,8 @@
         });
         box.append(el('h3', null, 'Players (' + r.players.length + '/8)'), ps);
       }
-      // No topic to pick: every game is a random mix of all the questions.
-      box.appendChild(el('p', 'utl-mix', '🎲 Every question is a surprise, from over 10,000: bands, films, games, books, sport, food, places, history and Iceland, all mixed. Most are niche: only real fans know the rare answers.'));
+      // No topic to pick: every game is a random mix of everyday questions (see "How easy the games are").
+      box.appendChild(el('p', 'utl-mix', '🎲 Mostly everyday questions, like "Name a farm animal", and one for fans. Any right answer scores: the rarer, the more points.'));
       const host = isHost();
       const seg = (label, opts, cur, fn) => {
         const row = el('div', 'utl-seg'); row.appendChild(el('span', null, label));

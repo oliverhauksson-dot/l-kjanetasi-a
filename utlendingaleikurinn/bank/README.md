@@ -1,8 +1,9 @@
 # Útlendingaleikurinn's question bank
 
 Over 10,000 niche questions, built from [Wikidata](https://www.wikidata.org) (free to use, CC0). The hand-written
-questions are in `../questions.js`; a game mixes both: about 4 in 10 are the everyday hand-written ones ("Name a farm animal"), a few more are hand-written,
-and the rest come from here.
+questions are in `../questions.js`. A game of 5, 7 or 10 questions has almost only everyday hand-written ones ("Name a
+farm animal"), plus one for fans, and none from here: these niche questions ("Name a Prime Minister of Latvia") were
+too hard for most players. They come in for a longer game, or when `EASY_SHARE` in `../game.js` is lowered.
 
 - `index.json`: how many questions each kind has, file by file: `{"v":1,"cats":{"band":[100,100,...]}}`.
 - `<kind>-<n>.json`: up to 100 questions, each `[question, topic, answers]`. The answers use the same text format as
