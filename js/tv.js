@@ -24,7 +24,7 @@
 (() => {
   const A = window.Arcade, TW = window.TWEEN || null;
   if (!A || window.JurtuTV) return;
-  const API = /(^|\.)jurtu\.com$/.test(location.hostname) ? 'https://pocketarcade.net' : '';
+  const API = window.JURTU_APP || /(^|\.)jurtu\.com$/.test(location.hostname) ? 'https://pocketarcade.net' : ''; // JURTU_APP: the iPhone app (app/README.md).
   const VERSION = document.currentScript ? new URL(document.currentScript.src).search : '';
   const TICK = 5000, STEP = 1 / 120; // The same two numbers as in js/arcade.js: frame times in 5000ths of a second, physics steps.
   const CHANNELS = ['snake', 'flappy', 'runner']; // The games on TV, in channel order: Snake, Sleigh Ride, Ski Runner.

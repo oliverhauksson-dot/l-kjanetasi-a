@@ -188,7 +188,7 @@
   const newCode = () => Array.from({ length: 4 }, () => CODE_LETTERS[Math.floor(Math.random() * CODE_LETTERS.length)]).join('');
   const SERVER = (() => {
     const u = new URLSearchParams(location.search).get('utlserver'); // For testing on a computer only.
-    if (u && /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return u;
+    if (u && !window.JURTU_APP && /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return u; // Never in the iPhone app, whose pages are at capacitor://localhost.
     return 'wss://pocketarcade.net';
   })() + '/api/race/quiz/';
   // Where the other files are: next to game.js, with the same ?v= (so a new version is never mixed with an old one).

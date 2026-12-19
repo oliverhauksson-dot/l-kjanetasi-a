@@ -12,7 +12,7 @@
 (() => {
   const A = window.Arcade;
   if (!A) return;
-  const API = /(^|\.)jurtu\.com$/.test(location.hostname) ? 'https://pocketarcade.net' : '';
+  const API = window.JURTU_APP || /(^|\.)jurtu\.com$/.test(location.hostname) ? 'https://pocketarcade.net' : ''; // JURTU_APP: the iPhone app (app/README.md).
   const ROW = 4; // Games in the "Most liked" row.
   const SHOW = 100; // A number under this is never shown.
   const load = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };

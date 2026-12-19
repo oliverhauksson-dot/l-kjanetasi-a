@@ -368,7 +368,8 @@
     const me = player.get() || {};
     // The link goes to the game's own page, wherever the game was played, so the preview in a chat app shows that
     // game's picture and name (the front page would show the site's picture). A Daily Challenge goes to the front page.
-    const page = ROOT + (s.day ? '' : 'games/' + s.id + '.html');
+    // In the iPhone app ROOT is the app's own files, which nobody else can open: a shared link goes to the website.
+    const page = (window.JURTU_APP ? 'https://jurtu.com/' : ROOT) + (s.day ? '' : 'games/' + s.id + '.html');
     const url = page + (s.day ? '?daily&on=' + s.day : '?play=' + s.id) + (s.board !== s.id ? '&board=' + s.board : '') + '&beat=' + s.score + (me.name ? '&from=' + encodeURIComponent(me.name) : '');
     if (window.track) window.track('share', { game_name: s.id });
     emit('shared', { id: s.id });
@@ -425,7 +426,8 @@
   };
   // The leaderboard server lives on pocketarcade.net (its DNS is on Cloudflare, jurtu.com's is on Wix),
   // so jurtu.com asks it there. Anywhere else (pocketarcade.net itself, or a local test copy) uses /api/ directly.
-  const API = /(^|\.)jurtu\.com$/.test(location.hostname) ? 'https://pocketarcade.net' : '';
+  // The iPhone app (window.JURTU_APP, set by app/web/in-app.js) keeps its pages on the phone, so it asks there too.
+  const API = window.JURTU_APP || /(^|\.)jurtu\.com$/.test(location.hostname) ? 'https://pocketarcade.net' : '';
   // Sends something to the leaderboard. Resolves to { data } or { error, taken }.
   async function api(path, body) {
     try {
@@ -1199,7 +1201,8 @@
   try { window.adsbygoogle.push({ preloadAdBreaks: 'on', sound: 'on' }); } catch (e) {} // adConfig: have the next ad ready, so it shows without a wait.
   function againWithAd() {
     gamesSinceAd++;
-    if (gamesSinceAd < AD_EVERY || Date.now() - lastAd < AD_GAP) { startGame(); return; }
+    // The iPhone app does not load Google's web ads, so there is nothing to wait for.
+    if (window.JURTU_APP || gamesSinceAd < AD_EVERY || Date.now() - lastAd < AD_GAP) { startGame(); return; }
     let done = false, showing = false;
     const which = game;
     // Only start the next game if the player is still on this game's Game Over screen (not back on the front page).
@@ -1572,7 +1575,8 @@
   /* ---------- Add to home screen ---------- */
   // sw.js keeps a copy of the site, so it opens like an app from the home screen and works offline after the first visit.
   // It is started once the page has finished loading, so saving that copy never slows down the page itself.
-  if ('serviceWorker' in navigator) {
+  // Not in the iPhone app: its files are already on the phone, and the app is updated as a whole.
+  if ('serviceWorker' in navigator && !window.JURTU_APP) {
     const sw = navigator.serviceWorker, start = () => sw.register(ROOT + 'sw.js').catch(() => {});
     if (document.readyState === 'complete') start(); else window.addEventListener('load', start, { once: true });
     // On a very first visit sw.js takes over a few seconds in. It is then told which files the page had downloaded before
@@ -1589,7 +1593,7 @@
   let newer = false, lastCheck = Date.now();
   const reloadIfNewer = () => { if (newer && !home.hidden) location.reload(); };
   async function checkVersion() {
-    if (!/^\?v=\d+$/.test(VERSION) || Date.now() - lastCheck < 60000) return; // At most once a minute. A copy on your own computer has no version.
+    if (window.JURTU_APP || !/^\?v=\d+$/.test(VERSION) || Date.now() - lastCheck < 60000) return; // At most once a minute. A copy on your own computer has no version, and the iPhone app's files never change under it.
     lastCheck = Date.now();
     try {
       const { v } = await (await fetch(ROOT + 'version.json', { cache: 'no-store' })).json();
@@ -1599,7 +1603,7 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVersion(); });
   on('home', reloadIfNewer);
   const installBtn = $('#install'), installTip = $('#itip');
-  if (installBtn) { // The button is only on the front page.
+  if (installBtn && !window.JURTU_APP) { // The button is only on the front page, and never in the iPhone app (it is already on the home screen).
     const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
     let installAsk = null;
     window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installAsk = e; installBtn.hidden = false; });

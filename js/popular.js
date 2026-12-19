@@ -6,7 +6,7 @@
    - A new game can stay at the top for a while: give its card data-new="2026-12-21" (the last day it stays first).
    Search, the leaderboard tabs and "Play next" all read the cards in page order, so they follow this order too. */
 (() => {
-  const API = /(^|\.)jurtu\.com$/.test(location.hostname) ? 'https://pocketarcade.net' : '';
+  const API = window.JURTU_APP || /(^|\.)jurtu\.com$/.test(location.hostname) ? 'https://pocketarcade.net' : ''; // JURTU_APP: the iPhone app (app/README.md).
   const KEY = 'arcade:plays';
   const FRESH = 10 * 60 * 1000; // Ask the server again after 10 minutes.
   const today = () => new Date().toISOString().slice(0, 10);

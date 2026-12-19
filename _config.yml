@@ -4,3 +4,4 @@ exclude:
   - README.md
   - leaderboard
   - race-server
+  - app

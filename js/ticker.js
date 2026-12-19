@@ -20,7 +20,7 @@
   if (!A || !A.cards || !bar || !home) return;
   const track = bar.querySelector('.tk-track'), view = bar.querySelector('.tk-view'), read = document.getElementById('tkread');
   const badge = bar.querySelector('.tk-live');
-  const API = /(^|\.)jurtu\.com$/.test(location.hostname) ? 'https://pocketarcade.net' : '';
+  const API = window.JURTU_APP || /(^|\.)jurtu\.com$/.test(location.hostname) ? 'https://pocketarcade.net' : ''; // JURTU_APP: the iPhone app (app/README.md).
   const OFF = 'arcade:ticker-off'; // Closed with the ✕ (kept for this visit only).
   const SAVED = 'arcade:ticker'; // The record holders read from an older server (see "An older server" below).
   const POLL = 90 * 1000; // Ask for news again this often while the front page is in view...

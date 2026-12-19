@@ -9,7 +9,7 @@
 
   const FILE = 'higher-or-lower-questions.txt';
   const PER_TOPIC = 5; // After this many guesses in a row from one topic, the next pair comes from another topic.
-  const local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+  const local = !window.JURTU_APP && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname); // Not the iPhone app: its pages are at capacitor://localhost.
 
   /* ---------- Reading the questions file ---------- */
   // Digits, with spaces, commas or apostrophes between thousands. A dot is for decimals (4.5), but 1.450.000 also works.

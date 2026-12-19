@@ -93,7 +93,7 @@
     ['rjcombo', '⚡', 'Combo king', 'Get a 50 jump combo in Rhythm Jumper.', () => !!P.flags.rjcombo],
     ['rjall', '🎧', 'Rhythm master', 'Finish all 15 levels of Rhythm Jumper.', () => !!P.flags.rjall],
     ['night', '🦉', 'Night owl', 'Finish a game between midnight and 5 am.', () => !!P.flags.night],
-  ];
+  ].filter((b) => !window.JURTU_APP || !/^gp/.test(b[0])); // The iPhone app has no Apex GP (app/README.md), so not its badges either.
   // Checks every badge and returns the ones that were just earned.
   function check() {
     const got = [];

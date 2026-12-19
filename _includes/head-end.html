@@ -1,17 +1,21 @@
 <!-- Shared by every page: icon, app manifest, fonts, visitor stats (Plausible) and Google ads. Pages in games/ pass root="../".
      ?v= changes every time the site is published, so browsers load the new files right away.
      The icon is a real file (not drawn inside the page), so Google and Bing can fetch it and show it beside the site in search results.
-     A page with nothing to read (404.html) passes ads="off": Google's rules don't allow ads there. -->
+     A page with nothing to read (404.html) passes ads="off": Google's rules don't allow ads there.
+     In the iPhone app (site.app, see app/README.md) the manifest, Plausible and the Google ads script are left out,
+     and app/web/in-app.js comes first: it sets window.JURTU_APP, the one thing the site's code asks to know it is in the app. -->
 <link rel="icon" href="{{ include.root }}icons/icon-192.png" type="image/png" sizes="192x192">
 <link rel="icon" href="{{ include.root }}icons/favicon.svg" type="image/svg+xml">
-<link rel="manifest" href="{{ include.root }}manifest.webmanifest">
+{% unless site.app %}<link rel="manifest" href="{{ include.root }}manifest.webmanifest">{% endunless %}
 <link rel="apple-touch-icon" href="{{ include.root }}icons/apple-touch-icon.png">
 <meta name="theme-color" content="#05060e">
 <meta name="apple-mobile-web-app-title" content="jurtu.com">
 <link rel="preload" href="{{ include.root }}fonts/archivo-wide-700.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{{ include.root }}fonts/fonts.css">
 <!-- Privacy-friendly analytics by Plausible. js/stats.js holds Plausible's two setup lines and must come first. -->
+{% if site.app %}<script src="{{ include.root }}js/in-app.js?v={{ site.time | date: '%s' }}"></script>
+<link rel="stylesheet" href="{{ include.root }}css/in-app.css?v={{ site.time | date: '%s' }}">{% endif %}
 <script src="{{ include.root }}js/stats.js?v={{ site.time | date: '%s' }}"></script>
-<script async src="https://plausible.io/js/pa-ox2vORn5nT5_muIE5Je-V.js"></script>
+{% unless site.app %}<script async src="https://plausible.io/js/pa-ox2vORn5nT5_muIE5Je-V.js"></script>{% endunless %}
 <script src="{{ include.root }}js/season.js?v={{ site.time | date: '%s' }}" defer></script>
-{% unless include.ads == "off" %}<script async data-ad-frequency-hint="120s" src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2098088933955391" crossorigin="anonymous"></script>{% endunless %}
+{% unless include.ads == "off" %}{% unless site.app %}<script async data-ad-frequency-hint="120s" src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2098088933955391" crossorigin="anonymous"></script>{% endunless %}{% endunless %}
