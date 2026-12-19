@@ -1,0 +1,7 @@
+/* Only in the iPhone app (see app/README.md). The website never loads this file.
+   In the app every page fills the whole screen, under the clock and the camera island at the top,
+   so the page keeps clear of them. The game screen, the news strip and the side edges already do
+   this themselves in css/arcade.css. */
+html.in-app body { padding-top: max(36px, calc(env(safe-area-inset-top, 0px) + 10px)); }
+/* A long press on a button or a picture is not a "copy" or "save image" in a game. */
+html.in-app { -webkit-touch-callout: none; }

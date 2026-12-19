@@ -1,0 +1,11 @@
+App/build
+App/Pods
+App/output
+App/App/public
+DerivedData
+xcuserdata
+
+# Cordova plugins for Capacitor
+capacitor-cordova-ios-plugins
+
+# The app's settings (App/App/capacitor.config.json, config.xml) are kept in git here, so Xcode needs no other tool.

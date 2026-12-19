@@ -1,0 +1,10 @@
+{
+  "appId": "com.jurtu.app",
+  "appName": "jurtu.com",
+  "webDir": "www",
+  "backgroundColor": "#05060e",
+  "ios": {
+    "backgroundColor": "#05060e",
+    "allowsLinkPreview": false
+  }
+}

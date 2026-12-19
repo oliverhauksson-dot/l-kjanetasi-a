@@ -1,0 +1,4 @@
+# Made by scripts/build_web.py when it is run by hand (Xcode writes the same files straight into the app).
+www/
+# The Capacitor tools, only needed to change the Capacitor version (see README.md).
+node_modules/
