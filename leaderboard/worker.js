@@ -85,7 +85,8 @@ const TRIES = 10; // Wrong PINs one visitor can get in an hour...
 const NAME_TRIES = 50; // ...and one name can get in an hour from everyone, so nobody can guess a PIN by trying all 10,000.
 const TRY_WINDOW = 60 * 60 * 1000;
 // Scores are only accepted from these sites.
-const SITES = ['https://jurtu.com', 'https://www.jurtu.com', 'https://pocketarcade.net'];
+// capacitor://localhost is the jurtu.com iPhone app (app/README.md): its pages are files on the phone, and that is their address.
+const SITES = ['https://jurtu.com', 'https://www.jurtu.com', 'https://pocketarcade.net', 'capacitor://localhost'];
 const LIMIT = 20; // Score submissions one visitor can make...
 const WINDOW = 10 * 60 * 1000; // ...in this many milliseconds.
 

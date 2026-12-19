@@ -31,7 +31,8 @@ import { DurableObject } from 'cloudflare:workers';
 // The live quiz rooms of Útlendingaleikurinn (jurtu.com/utlendingaleikurinn) live in the same Worker: see quiz.js.
 export { QuizRoom } from './quiz.js';
 
-const SITES = ['https://jurtu.com', 'https://www.jurtu.com', 'https://pocketarcade.net'];
+// capacitor://localhost is the jurtu.com iPhone app (app/README.md): its pages are files on the phone, and that is their address.
+const SITES = ['https://jurtu.com', 'https://www.jurtu.com', 'https://pocketarcade.net', 'capacitor://localhost'];
 // Only when testing on a computer (`npx wrangler dev --var DEV:1`): pages served from localhost may connect too.
 const allowed = (origin, env) => SITES.includes(origin) || (!!env.DEV && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin || ''));
 const CODE = /^[BCDFGHJKLMNPQRSTVWXZ]{4}$/;
