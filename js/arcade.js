@@ -1561,7 +1561,8 @@
     tween, pop, shake, calm, banner: showBanner, // Smooth animation: see "Smooth animation" above.
     seeded, withRandom, lag, touch, gfx,
     playing: () => phase === 'play',
-    register(gid, g) { GAMES[gid] = g; },
+    // In the iPhone app a few games go by another name (window.JURTU_NAMES, written by app/scripts/build_web.py).
+    register(gid, g) { const n = window.JURTU_NAMES && window.JURTU_NAMES[gid]; if (n) g.title = n; GAMES[gid] = g; },
     // For 3D games: gives the graphics memory back when the game is closed. A game calls it from stop() with its three.js
     // renderer and forgets its scene, so the next time it is opened it builds a new one. Without this every 3D game
     // that was played stays in the phone's graphics memory until the page is closed.

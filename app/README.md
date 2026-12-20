@@ -38,7 +38,9 @@ The app opens in the simulator with the front page of jurtu.com.
 
 | On the website | In the app |
 | --- | --- |
-| 25 games | 24: Apex GP is left out (its card, page, game file, badges and news) |
+| 25 games | 23: Apex GP and Maze Muncher are left out (card, page, game file, picture, preview, badges and news) |
+| Pong and Breakout | They are called **Paddle Duel** and **Brick Breaker**: on the cards, their pages, above the game, in lists and on their pictures. Ids, page addresses and leaderboards are the same |
+| Game pages say "in your browser", "no download", "works on phones, tablets and computers" | App wording (`APP_WORDING` in `scripts/build_web.py`) |
 | Google ads and Plausible stats scripts | Neither is loaded. The app runs no code from other sites |
 | Offline worker (`sw.js`), "Add to home screen", the "newer version" check | None of them: the files are on the phone already |
 | The leaderboard is asked from jurtu.com | It is asked at `https://pocketarcade.net` from the app's own address, `capacitor://localhost` |
@@ -51,7 +53,11 @@ The app opens in the simulator with the front page of jurtu.com.
 | No link for reporting a name on the Leaderboard page | "Report a name" under the list |
 | The privacy policy tells about Plausible, GitHub Pages and Google ads | Those parts are left out, and it tells how to delete an account |
 
-To leave something else out of the app, or put it back: `LEFT_OUT` in `scripts/build_web.py`.
+To leave a file out of the app, or put it back: `LEFT_OUT` in `scripts/build_web.py`.
+To hold a whole game back, or bring it back: `NOT_IN_APP` in the same file (one line a game).
+To give a game another name in the app: `APP_NAMES` there. If the game's picture
+(`images/games/<id>.jpg`) has the name drawn on it, put the app's copy of the picture in
+`web/images/games/` under the same file name.
 To change a page only in the app: `{% if site.app %}` or `{% unless site.app %}` in the page.
 To change what a script does only in the app: `if (window.JURTU_APP)`.
 
@@ -93,6 +99,10 @@ does for them, by rule number:
   the app do not talk about browsers, downloads or the home screen, and the games are inside the app,
   so it plays without internet. The reminders, share sheet, haptics and tab bar under "What is not
   done yet" are what make it an app in Apple's eyes, so they are needed before it is sent in.
+- **4.1 and 5.2.1 Other people's names and looks.** Oliver's decision on 20 December 2026: Pong and
+  Breakout are Atari trademarks, so the app calls them Paddle Duel and Brick Breaker, and their
+  pages lose the "short history" of the Atari games. Maze Muncher is held back until its maze is
+  redrawn, because the maze is too close to Pac-Man's. Invaders stays: its name is generic.
 - **2.5.2 New code after release.** The app may load new versions of its own games and pages, as long
   as that does not turn it into a different app (Apple Developer Program License Agreement 3.3.1(B)).
   A brand new kind of feature goes through a normal App Store update.
@@ -108,7 +118,8 @@ Still to do before sending the app to Apple, and not code: see the plan document
     python3 app/scripts/build_web.py
 
 writes the app's files to `app/www` and checks them: every link and file a page asks for must be
-there, no page may load a script from another site, and Apex GP must be gone. A problem stops the
+there, no page may load a script from another site, and the games in `NOT_IN_APP` and the old
+names in `APP_NAMES` must be gone. A problem stops the
 build with a line that says what and where (in Xcode the same line shows as a build error).
 
 ## Changing the Capacitor version (rarely)

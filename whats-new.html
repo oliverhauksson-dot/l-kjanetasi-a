@@ -326,10 +326,10 @@
   <li>New <a href="quiz/">Higher or Lower archive</a>, where every quiz is saved with its answers.</li>
   <li>New pages: this one, <a href="contact.html">Contact</a> and <a href="terms.html">Terms of use</a>.</li>
 </ul>
-<h2>29 November 2026: Updates show up right away</h2>
+{% unless site.app %}<h2>29 November 2026: Updates show up right away</h2>
 <ul>
   <li>When the site gets an update, your browser now loads the new version straight away instead of showing an old copy.</li>
-</ul>
+</ul>{% endunless %}
 <h2>26 November 2026: Bug fixes and full screen games</h2>
 <ul>
   <li>Games always play in full screen, and Esc takes you back to the front page.</li>
@@ -392,7 +392,8 @@
 <h2>22 October 2026: Daily Challenge</h2>
 <ul>
   <li>One game a day is the Daily Challenge, with the same start for everyone and its own top 10.</li>
-  <li>Share buttons, "play next" suggestions and a home screen app.</li>
+{% unless site.app %}  <li>Share buttons, "play next" suggestions and a home screen app.</li>{% endunless %}
+{% if site.app %}  <li>Share buttons and "play next" suggestions.</li>{% endif %}
 </ul>
 <h2>21 October 2026: Three new games</h2>
 <ul>

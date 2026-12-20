@@ -12,11 +12,12 @@ What it does, in this order:
     {% ... %} and {{ ... }} parts filled in (the small set of them this site uses, the same set as
     serve.py), everything else is copied as it is. _config.yml says what is not part of the site.
  2. Sets site.app, so the pages come out the way the app wants them (see _includes/head-top.html,
-    _includes/head-end.html and _includes/cards.html), and adds the app's own two files from app/web/.
- 3. Leaves out what the app does not carry: Apex GP (the one game that is not in the app), the admin
-    page, the offline worker and the files only search engines read. See LEFT_OUT below.
+    _includes/head-end.html and the pages that say site.app), and adds the app's own files from app/web/.
+ 3. Leaves out what the app does not carry: the games in NOT_IN_APP below, the admin page, the
+    offline worker and the files only search engines read. See LEFT_OUT below.
  4. Fixes the pages for the app: links to a folder (quiz/) point at its index.html, every page
-    fills the whole screen, and the texts about Apex GP are taken out.
+    fills the whole screen, the cards and texts about the games in NOT_IN_APP are taken out, and
+    the games in APP_NAMES get the names they have in the app.
  5. Checks the result: every link and file a page asks for must be there, and no page may load a
     script from another site. A problem stops the build with a line that says what and where.
 
@@ -37,9 +38,19 @@ APP = os.path.dirname(HERE)
 SITE = os.path.dirname(APP)
 MARK = ".jurtu-app-build"  # Written into the folder this script fills, so it only ever empties its own folders.
 
-# The one game the app does not carry.
-GP = "gp"
-GP_NAME = "Apex GP"
+# The games the app does not carry (the id from _data/games.json, and the name the pages call it).
+# To put one back, take its line out: nothing else in the app knows about it.
+NOT_IN_APP = {
+    "gp": "Apex GP",            # Oliver's choice for the first release.
+    "muncher": "Maze Muncher",  # Held back until its maze is redrawn: it is too close to a well-known game's.
+}
+# Games that go by another name in the app. The website's names are another company's trademarks,
+# and Apple turns such names down (App Store Review Guidelines 4.1 and 5.2.1). Only what is shown
+# changes: the game's id, its page's address and its leaderboard stay the same.
+APP_NAMES = {
+    "pong": ("Pong", "Paddle Duel"),
+    "breakout": ("Breakout", "Brick Breaker"),
+}
 
 # Not in the app (paths from the top of the site; a name ending in / is a folder).
 LEFT_OUT = [
@@ -48,9 +59,21 @@ LEFT_OUT = [
     "manifest.webmanifest",   # "Add to home screen" is for the website.
     "404.html", "CNAME", "ads.txt", "robots.txt", "sitemap.xml", "llms.txt", "og-image.jpg",
     "favicon.ico",
-    "games/%s.html" % GP, "js/games/%s.js" % GP, "previews/%s.mp4" % GP, "images/games/%s.jpg" % GP,
 ]
+for _gid in NOT_IN_APP:
+    LEFT_OUT += ["games/%s.html" % _gid, "js/games/%s.js" % _gid, "previews/%s.mp4" % _gid, "images/games/%s.jpg" % _gid]
 LEFT_OUT_NAMES = re.compile(r"^(README\.md|[0-9a-f]{32}\.txt|\.DS_Store)$")  # Anywhere: notes for people, the IndexNow key.
+
+# Sentences the game pages share that are about the website, and what the app says instead.
+# In this order: the longer sentences first. A page with its own wording uses {% if site.app %}.
+APP_WORDING = [
+    ("It is free to play in your browser on a phone, tablet or computer, with no download and no account.",
+     "It is free to play, and you need no account."),
+    ("Free to play in your browser, with no download and no account.", "Free to play, and you need no account."),
+    ("Free to play, with no download and no account.", "Free to play, and you need no account."),
+    (" Works on phones, tablets and computers.", ""),
+    ("in your browser", "on your device"),
+]
 
 TAG = re.compile(r"(\{%.*?%\}|\{\{.*?\}\})", re.S)
 
@@ -187,22 +210,38 @@ def site_files(excluded):
 
 # ---------- 4. Fixing the pages for the app ----------
 
-GP_LINK = r'<a href="[^"]*\b%s\.html[^"]*">\s*%s\s*</a>' % (GP, re.escape(GP_NAME))
-GP_ANY = r"(?:%s|%s)" % (GP_LINK, re.escape(GP_NAME))
+def without_game(html, gid, name):
+    """Takes the texts about a game the app does not carry out of a page. The rules, in this order:
+    its card goes; a news entry (<h2> and its list) whose heading names the game goes; a list line
+    that starts with the game goes; inside a sentence that lists several games only its name goes;
+    any other list line that still names it goes; a link to its page that is still left becomes
+    plain words."""
+    link = r'<a href="[^"]*\b%s\.html[^"]*">\s*%s\s*</a>' % (gid, re.escape(name))
+    any_ = r"(?:%s|%s)" % (link, re.escape(name))
+    html = re.sub(r'[ \t]*<button class="card" data-game="%s"(?:(?!</button>).)*</button>[ \t]*\n?' % gid, "", html, flags=re.S)
+    html = re.sub(r"[ \t]*<h2>[^<]*%s[^<]*</h2>\s*<ul>.*?</ul>[ \t]*\n?" % re.escape(name), "", html, flags=re.S)
+    html = re.sub(r"[ \t]*<li>\s*(?:<b>\s*)?%s(?:(?!</li>).)*</li>[ \t]*\n?" % any_, "", html, flags=re.S)
+    html = re.sub(r",\s*%s\s+and\s+" % any_, " and ", html)
+    html = re.sub(r"%s,\s*" % any_, "", html)
+    html = re.sub(r"(?:,|\s+and)\s+%s" % any_, "", html)
+    html = re.sub(r"[ \t]*<li>(?:(?!</li>).)*%s(?:(?!</li>).)*</li>[ \t]*\n?" % re.escape(name), "", html, flags=re.S)
+    html = re.sub(r'<a href="[^"]*\b%s\.html[^"]*">(.*?)</a>' % gid, r"\1", html, flags=re.S)
+    return html
 
 
-def without_gp(html):
-    """Takes the texts about Apex GP out of a page. The rules, in this order:
-    a news entry (<h2> and its list) whose heading names the game goes; a list line that starts
-    with the game goes; inside a sentence that lists several games only its name goes; any other
-    list line that still names it goes; a link to its page that is still left becomes plain words."""
-    html = re.sub(r"[ \t]*<h2>[^<]*%s[^<]*</h2>\s*<ul>.*?</ul>[ \t]*\n?" % re.escape(GP_NAME), "", html, flags=re.S)
-    html = re.sub(r"[ \t]*<li>\s*(?:<b>\s*)?%s(?:(?!</li>).)*</li>[ \t]*\n?" % GP_ANY, "", html, flags=re.S)
-    html = re.sub(r",\s*%s\s+and\s+" % GP_ANY, " and ", html)
-    html = re.sub(r"%s,\s*" % GP_ANY, "", html)
-    html = re.sub(r"(?:,|\s+and)\s+%s" % GP_ANY, "", html)
-    html = re.sub(r"[ \t]*<li>(?:(?!</li>).)*%s(?:(?!</li>).)*</li>[ \t]*\n?" % re.escape(GP_NAME), "", html, flags=re.S)
-    html = re.sub(r'<a href="[^"]*\b%s\.html[^"]*">(.*?)</a>' % GP, r"\1", html, flags=re.S)
+def renamed(html, page):
+    """A page with the app's names for the games in APP_NAMES. A page of the quiz archive keeps the old
+    name: there it is a fact about the game from the 1970s, not the name of ours. "Ping Pong" is
+    another game and keeps its name."""
+    if page.startswith("quiz/"):
+        return html
+    for old, new in APP_NAMES.values():
+        # The page's own "short history" tells about the other company's game. Not in the app.
+        html = re.sub(r"[ \t]*<h2>A short history of %s</h2>\s*<p>.*?</p>[ \t]*\n?" % re.escape(old), "", html, flags=re.S)
+        html = re.sub(r"(?<![\w-])(?<!Ping )%s(?![\w-])" % re.escape(old), new, html)
+        html = re.sub(r"(?<![\w-])(?<!PING )%s(?![\w-])" % re.escape(old.upper()), new.upper(), html)
+        # "Brick Breaker is a brick breaker game. Bounce the ball ..." says the same thing twice.
+        html = re.sub(r"%s is an? %s game\.\s+" % (re.escape(new), re.escape(new.lower())), "", html)
     return html
 
 
@@ -223,7 +262,13 @@ def local_target(link, page):
 
 def for_the_app(html, page, written):
     """A page as the app wants it."""
-    html = without_gp(html)
+    for gid, name in NOT_IN_APP.items():
+        html = without_game(html, gid, name)
+    html = renamed(html, page)
+    for website, app in APP_WORDING:
+        html = html.replace(website, app)
+    html = re.sub(r"[ \t]*<li>Works on phones, tablets and computers\.</li>[ \t]*\n?", "", html)  # The same, as a list line.
+    html = html.replace("<li>Works on phones, tablets and computers. ", "<li>")
     # What a page tells search engines and link previews (description, keywords, the questions as data) is written
     # for the website: it talks about browsers and adding the site to the home screen. Nobody sees it in an app.
     html = re.sub(r'[ \t]*<script\b[^>]*type="application/ld\+json"[^>]*>.*?</script>\n?', "", html, flags=re.S)
@@ -270,14 +315,20 @@ def check(out, written):
                 problems.append("%s asks for %s, which is not in the app." % (page, link))
         if re.search(r"<script\b(?![^>]*\bsrc=)(?![^>]*type=\"application/ld\+json\")", html):
             problems.append("%s has a script written straight into the page. The security rules block it." % page)
-        if GP_NAME in body:
-            warnings.append("%s still mentions %s. Teach without_gp() in app/scripts/build_web.py the new wording." % (page, GP_NAME))
+        for name in NOT_IN_APP.values():
+            if name in body:
+                warnings.append("%s still mentions %s. Teach without_game() in app/scripts/build_web.py the new wording." % (page, name))
+        if not page.startswith("quiz/"):
+            for old, new in APP_NAMES.values():
+                if re.search(r"(?<![\w-])(?<!Ping )%s(?![\w-])" % re.escape(old), body):
+                    warnings.append("%s still says %s. In the app that game is called %s: see renamed() in app/scripts/build_web.py." % (page, old, new))
     for name in ("index.html", "js/in-app.js", "css/in-app.css", "js/arcade.js"):
         if name not in written:
             problems.append("%s is missing from the app." % name)
     for path in written:
-        if re.search(r"(^|/)%s\.(html|js|mp4|jpg)$" % GP, path):
-            problems.append("%s is in the app, but %s is left out of it." % (path, GP_NAME))
+        for gid, name in NOT_IN_APP.items():
+            if re.search(r"(^|/)%s\.(html|js|mp4|jpg)$" % gid, path):
+                problems.append("%s is in the app, but %s is left out of it." % (path, name))
     return problems, warnings
 
 
@@ -298,9 +349,11 @@ def build(out, app, when):
     with open(os.path.join(SITE, "_data", "games.json"), encoding="utf-8") as f:
         games = json.load(f)  # The one list of games.
     if app:
-        if not any(g["id"] == GP for g in games):
-            raise Problem("_data/games.json has no game called %s. Is %s gone or renamed? See GP in build_web.py." % (GP, GP_NAME))
-        games = [g for g in games if g["id"] != GP]
+        for gid, name in list(NOT_IN_APP.items()) + [(gid, names[0]) for gid, names in APP_NAMES.items()]:
+            if not any(g["id"] == gid for g in games):
+                raise Problem("_data/games.json has no game called %s. Is %s gone or renamed? See NOT_IN_APP and APP_NAMES in build_web.py." % (gid, name))
+        games = [g for g in games if g["id"] not in NOT_IN_APP]
+        games = [dict(g, name=APP_NAMES[g["id"]][1]) if g["id"] in APP_NAMES else g for g in games]
     site = {"data": {"games": games}, "time": when}
     if app:
         site["app"] = True
@@ -327,6 +380,20 @@ def build(out, app, when):
             os.makedirs(os.path.dirname(os.path.join(out, to)), exist_ok=True)
             shutil.copyfile(os.path.join(APP, "web", name), os.path.join(out, to))
             written.add(to)
+        # The app's names for the games, for the scripts (js/arcade.js shows a game's name above it).
+        with open(os.path.join(out, "js", "in-app.js"), "a", encoding="utf-8", newline="") as f:
+            f.write("\n// Added by app/scripts/build_web.py from APP_NAMES.\nwindow.JURTU_NAMES = %s;\n"
+                    % json.dumps(dict((gid, names[1]) for gid, names in sorted(APP_NAMES.items()))))
+        # Pictures that have a game's name drawn on them: the app's own copies, from app/web/images.
+        pictures = os.path.join(APP, "web", "images")
+        for folder, _, names in os.walk(pictures):
+            for name in sorted(names):
+                if LEFT_OUT_NAMES.match(name):
+                    continue
+                to = "images/" + os.path.relpath(os.path.join(folder, name), pictures).replace(os.sep, "/")
+                if to not in written:
+                    raise Problem("app/web/%s has no picture of the website's to take the place of." % to)
+                shutil.copyfile(os.path.join(folder, name), os.path.join(out, to))
     for path, text in pages.items():
         if app and path.endswith(".html"):
             text = for_the_app(text, path, written)
