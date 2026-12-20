@@ -11,7 +11,7 @@
    Change CACHE (v1 -> v2) only if you want every phone to throw away its saved copy.
    The two --- lines at the very top tell GitHub Pages to fill in the list of games from _data/games.json. */
 const CACHE = 'arcade-v1';
-const GAMES = [{% for g in site.data.games %}'{{ g.id }}', {% endfor %}'ladder']; // From _data/games.json. Word Ladder is only the Daily Challenge, so it is not in that list.
+const GAMES = [{% for g in site.data.games %}{% unless g.standalone %}'{{ g.id }}', {% endunless %}{% endfor %}'ladder']; // From _data/games.json. Word Ladder is only the Daily Challenge, so it is not in that list.
 // The 3D games: the ones with "three": true in _data/games.json. Offline they are no use without three.js, so their code is saved with it.
 const GAMES3D = [{% for g in site.data.games %}{% if g.three %}'{{ g.id }}', {% endif %}{% endfor %}];
 const THREE = new URL('js/vendor/three.module.min.js', self.location).href;

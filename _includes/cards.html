@@ -1,5 +1,23 @@
       <!-- The game cards. The front page shows them, and every game page keeps a hidden copy (see game-screen.html)
            for Play next, badges and saved scores. A new game gets its card here, once. -->
+      <button class="card" data-game="wingsuit" data-standalone data-noboard style="--c: var(--cyan)">
+        <svg viewBox="0 0 84 84" aria-hidden="true">
+          <defs><linearGradient id="wsSun" x2="0" y2="1"><stop stop-color="#6669ac"/><stop offset="1" stop-color="#ffb46b"/></linearGradient></defs>
+          <path fill="url(#wsSun)" d="M0 0h84v48H0z"/><circle cx="51" cy="23" r="10" fill="#ffe1a1"/>
+          <path fill="#766482" d="M0 28 18 12 35 33 42 26 49 31 68 9 84 26V84H0Z"/>
+          <path fill="#ffede0" d="M7 22 18 12 29 26 20 21 17 25 14 20ZM57 22 68 9 80 22 69 17 64 23 63 18Z"/>
+          <path fill="#354968" d="M0 16 42 53 84 23V84H0Z"/><path fill="#132f41" d="M0 36 37 69 84 38V84H0Z"/>
+          <path fill="#81d9de" d="m44 56-9 11 12 6-11 11h14l5-12-16-6Z"/>
+          <g transform="rotate(-12 42 48)" stroke="#231f31" stroke-width="2" stroke-linejoin="round">
+            <path d="M9 40 38 35H46L75 40 54 59 52 68 42 60 32 68 30 59Z" fill="#ff561d"/>
+            <path d="m19 39 13 18m33-18L52 57" stroke="#ffdd89" stroke-width="3"/>
+            <path d="M29 61 35 65 31 72 25 68Zm26 0-6 4 4 7 6-4Z" fill="#182234"/>
+            <circle cx="42" cy="32" r="7" fill="#222739"/><path d="m37 31 5-3 5 3" stroke="#ffbd46" fill="none"/>
+            <path d="m38 41 4 13 4-13" fill="#892820"/>
+          </g>
+        </svg>
+        <div><h2>Wingsuit</h2><p>Dive through alpine caves and skim cliffs to chain near misses.</p><div class="meta"><span>WASD / touch</span><span>3D flight</span></div></div>
+      </button>
       <button class="card" data-game="ski" style="--c: var(--cyan)">
         <svg viewBox="0 0 84 84" aria-hidden="true"><defs><linearGradient id="skisky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2e2f78"/><stop offset="1" stop-color="#ff8a5c"/></linearGradient></defs><rect width="84" height="42" fill="url(#skisky)"/><circle cx="62" cy="33" r="7" fill="#ffd27a"/><polygon points="0,42 0,30 14,16 24,26 40,8 56,28 66,20 84,34 84,42" fill="#6f4b7e"/><polygon points="40,8 46,16 42,15 39,18 35,14" fill="#ffc9b0"/><polygon points="14,16 18,21 14,20 11,19" fill="#ffc9b0"/><rect y="40" width="84" height="44" fill="#d9c4d6"/><polygon points="36,40 48,40 84,84 0,84" fill="#fff1ec"/><g fill="#245f40"><polygon points="10,44 16,62 4,62"/><polygon points="10,38 15,52 5,52"/><polygon points="76,46 83,66 69,66"/><polygon points="76,40 82,55 70,55"/><polygon points="26,40 29,48 23,48"/></g><g fill="#ffffff"><polygon points="10,38 13,46 8,46"/><polygon points="76,40 79,49 73,49"/></g><rect x="9" y="62" width="2" height="4" fill="#5a3418"/><rect x="75" y="66" width="2" height="4" fill="#5a3418"/><g transform="rotate(-8 42 70)"><rect x="37" y="66" width="3" height="14" fill="#5ce1e6"/><rect x="44" y="66" width="3" height="14" fill="#5ce1e6"/><rect x="38" y="60" width="3" height="8" fill="#2b2340"/><rect x="43" y="60" width="3" height="8" fill="#2b2340"/><rect x="36" y="50" width="12" height="11" rx="2" fill="#ff6b9a"/><rect x="36" y="54" width="12" height="2" fill="#5ce1e6"/><circle cx="42" cy="47" r="3.6" fill="#ffb347"/><circle cx="42" cy="42.6" r="1.8" fill="#ffffff"/><rect x="33" y="52" width="1.4" height="22" fill="#c7cbe0" transform="rotate(-12 33 52)"/><rect x="50" y="52" width="1.4" height="22" fill="#c7cbe0" transform="rotate(12 50 52)"/></g></svg>
         <div><h2>Endless Ski</h2><p>Ski an endless 3D terrain park, grind rails, hit huge jumps and throw flips.</p><div class="meta"><span>Arrows + Space / hold and swipe</span><span>Best <b data-best="ski">—</b></span></div></div>

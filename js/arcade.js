@@ -149,6 +149,8 @@
   const ROOT = document.currentScript ? new URL('../', document.currentScript.src).href : new URL('./', location.href).href;
   const loading = {};
   function load(gid) {
+    // Full-page games manage their own rendering loop and load only on navigation.
+    if (cardOf(gid)?.hasAttribute('data-standalone')) return Promise.resolve(null);
     if (GAMES[gid]) return Promise.resolve(GAMES[gid]);
     if (!/^[a-z]+$/.test(gid)) return Promise.reject(new Error('Unknown game: ' + gid));
     if (!loading[gid]) {
@@ -1236,6 +1238,10 @@
   }
 
   async function openGame(gid, day) {
+    if (cardOf(gid)?.hasAttribute('data-standalone')) {
+      location.assign(ROOT + 'games/' + gid + '.html');
+      return;
+    }
     id = gid;
     daily = day || null;
     if (!daily) Math.random = realRandom;
