@@ -102,6 +102,20 @@ kbd{font:700 .95em monospace;color:white;box-shadow:0 2px 0 #ffffff42}
  #pause p{max-width:88vw}
  #muted{bottom:24%}
 }
+/* The leaderboard (board.js): the world record on the home screen, and the board in the crash panel. */
+#worldBest{display:block;font:600 clamp(10px,.95vw,15px)/1.55 monospace;letter-spacing:.04em;color:#fff;margin-top:.35em}
+#worldBest:empty{display:none}
+#board{display:grid;gap:4px;margin-top:10px;font:600 clamp(11px,1vw,16px)/1.45 monospace;color:#deefff;max-width:34em}
+#board .ok{color:var(--gold)}
+#board ol{margin:2px 0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:4px 18px;color:#b9cede}
+#board li.me{color:var(--gold)}
+#board a{color:#fff;font-size:.92em;justify-self:start;padding:4px 0}#board a:hover{color:var(--gold)}
+#board form{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#board input{font:700 16px monospace;letter-spacing:.08em;text-transform:uppercase;background:#061425;color:#fff;border:1px solid var(--line);border-radius:4px;padding:8px 10px;width:9.5em}
+#board input[name=p]{width:5em;-webkit-text-security:disc}
+#board form button{padding:.75em 1.3em;clip-path:none;border-radius:4px}
+#board small{flex-basis:100%;color:var(--gold);letter-spacing:.04em;text-transform:none}
+@media(pointer:coarse),(hover:none){#board{font-size:10px;gap:2px;margin-top:6px}#board ol{display:none}#board input{padding:6px 8px}}
 @media(max-width:560px) and (min-height:640px){#introCopy{margin-top:36vh}}
 @media(max-width:560px){#quality{right:3%;width:48%;padding:8px 2px}#inspect{right:auto;left:3%}#weather{top:13%;max-width:92%}#hint aside{flex-wrap:wrap}}
 </style></head><body>
@@ -112,11 +126,11 @@ kbd{font:700 .95em monospace;color:white;box-shadow:0 2px 0 #ffffff42}
 <div id="introCopy"><small>Endless descent</small><h1>WINGSUIT</h1>
 <p>Skim the cliffs. Thread the caves.<br>Fly closer to build your score.</p>
 <button id="start">Start flight <span>Enter</span></button>
-<b id="homeBest"></b><b id="records"></b><span id="touchGuide">Drag to steer and dive. Hold Tuck for speed.</span><a href="../" id="arcadeHome">← Back to Jurtu</a></div>
+<b id="homeBest"></b><b id="worldBest"></b><b id="records"></b><span id="touchGuide">Drag to steer and dive. Hold Tuck for speed.</span><a href="../" id="arcadeHome">← Back to Jurtu</a></div>
 <footer><span><kbd>W</kbd> Dive</span><span><kbd>S</kbd> Pull up</span><span><kbd>A</kbd><kbd>D</kbd> Bank</span><span><kbd>Space</kbd> Hold to tuck</span><span><kbd>Esc</kbd> Pause</span><span><kbd>M</kbd> Sound</span></footer></section>
 <b id="skip" hidden>Skip jump ↗</b>
 <section id="hud" hidden><div><small>km/h</small><strong id="speed"></strong><b id="mode"></b></div><div style="text-align:right"><small>Score</small><strong id="score"></strong><b id="clearance"></b><b id="best"></b></div><div id="events"><b id="bonus"></b><div id="chain" hidden><b id="combo"></b><progress id="timer" max="1" value="1" aria-label="Combo time remaining"></progress></div></div><b id="weather"></b><div id="aim"></div><div id="touch"><div id="stick"><span id="thumb"></span></div><button id="stopFlight" aria-label="Pause">Ⅱ</button><button id="fold">Tuck</button></div></section>
-<section id="hint" hidden aria-live="polite"><div><small id="verdict"></small><b id="result"></b><b id="stats"></b><b id="runRecords"></b></div>
+<section id="hint" hidden aria-live="polite"><div><small id="verdict"></small><b id="result"></b><b id="stats"></b><b id="runRecords"></b><div id="board" hidden></div></div>
 <aside><b id="retry">Tap, click or Space to retry ↗</b><button id="back">Esc &nbsp; Main menu</button></aside></section>
 <div id="pause" hidden><div><small>High Alpine</small><h2>PAUSED</h2>
 <p>Pass within 3 m and pull clear for 1,000 points.<br>Clear a cave for 5,000. Chain bonuses within 5 seconds for up to ×5.</p>
@@ -130,7 +144,11 @@ kbd{font:700 .95em monospace;color:white;box-shadow:0 2px 0 #ffffff42}
 <script src="wingsuit/mixer.js?v={{ site.time | date: '%s' }}"></script>
 <script src="wingsuit/daylight.js?v={{ site.time | date: '%s' }}"></script>
 <script src="wingsuit/alpine.js?v={{ site.time | date: '%s' }}"></script>
+<script src="wingsuit/board.js?v={{ site.time | date: '%s' }}"></script>
 <script src="wingsuit/scoring.js?v={{ site.time | date: '%s' }}"></script>
 <script src="wingsuit/conditions.js?v={{ site.time | date: '%s' }}"></script>
 <script src="wingsuit/flight.js?v={{ site.time | date: '%s' }}"></script>
+<!-- Visitor numbers (Plausible), the same two lines as on every other page. -->
+<script src="../js/stats.js?v={{ site.time | date: '%s' }}"></script>
+<script async src="https://plausible.io/js/pa-ox2vORn5nT5_muIE5Je-V.js"></script>
 </body></html>

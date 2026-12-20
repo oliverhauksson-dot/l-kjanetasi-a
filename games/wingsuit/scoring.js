@@ -1,10 +1,11 @@
-// Local to Wingsuit. No account, network or shared leaderboard dependency.
+// The score and the personal best. The leaderboard is in board.js; this file never touches the network.
 function createScoring(getStorage=()=>window.localStorage){
  const key='wingsuit.highScore.v1',comboSeconds=5;
  const game={best:0,persistent:true};
  function read(){
   try{
-   const value=Number(getStorage().getItem(key));
+   // arcade:wingsuit is the best the rest of Jurtu knows (the leaderboard and the player's other devices, see board.js).
+   const value=Math.max(Number(getStorage().getItem(key))||0,Number(getStorage().getItem('arcade:wingsuit'))||0);
    return Number.isSafeInteger(value)&&value>0?value:0
   }catch{game.persistent=false;return 0}
  }

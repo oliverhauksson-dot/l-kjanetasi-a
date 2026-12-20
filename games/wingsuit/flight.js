@@ -200,8 +200,10 @@ const tally=createScoring(),pointsText=n=>floor(n).toLocaleString('en-US');
 function bestLabel(){return (tally.persistent?'Personal best':'Session best')+'  '+pointsText(tally.best)}
 const records=createRecords(),wildlife=createWildlife();
 let flown=0;
-function saveFlight(){tally.save();records.save()}
-window.addEventListener?.('pagehide',()=>{if(state==='fly')saveFlight()});
+const board=createBoard();
+// Every way a flight ends (a crash, a restart or quitting mid-flight) sends its score to the leaderboard once.
+function saveFlight(leaving){tally.save();records.save();board.ended(tally.points,leaving)}
+window.addEventListener?.('pagehide',()=>{if(state==='fly')saveFlight(true)});
 let state='home',t=0,paused=false,keys={},p=V(),yaw,bank,pitch,speed,tuck;
 function enter(next){
  dropAudio.transition(next,state,t);gloves.visible=false;
@@ -217,7 +219,7 @@ function enter(next){
  if(next==='intro')resetPilot();
  door.position.set(0,0,0);cabinLight.visible=next==='intro';
  state=next;t=0;$('inspect').hidden=next!=='home'&&next!=='pilot';$('inspect').textContent=next==='pilot'?'P  /  Back':'P  /  View pilot';$('guide').hidden=next!=='pilot';$('quality').hidden=next!=='home';$('home').hidden=next!=='home';$('hud').hidden=next!=='fly';
- if(next==='crash'){tally.finish();records.save()}
+ if(next==='crash'){tally.finish();records.save();board.ended(tally.points)}
  $('records').textContent=records.label();
  $('runRecords').textContent=bestLabel()+'  ·  '+records.label();
  $('skip').hidden=next!=='intro';
@@ -239,7 +241,7 @@ function resetPilot(){
  body.position.set(0,0,0);bones.forEach(({node,root})=>node.position.copy(rest[root]));
  fabric.visible=true
 }
-function launch(start=V(0,145,0)){if(state==='fly')saveFlight();tally.reset();resetPilot();enteredCave=inCave=null;shakeStart=-Infinity;
+function launch(start=V(0,145,0)){if(state==='fly')saveFlight();board.started();tally.reset();resetPilot();enteredCave=inCave=null;shakeStart=-Infinity;
  flown=0;wildlife.reset();
  wetLens=0;nearFalls=null;
  $('best').textContent=bestLabel();$('chain').hidden=true;$('bonus').textContent='';$('score').textContent='0';p.copy(start);speed=19;pitch=-.6;yaw=bank=tuck=0;stream(0);enter('fly');
@@ -586,7 +588,7 @@ $('resume').onclick=e=>{e.stopPropagation();pause(false)};
 window.onclick=()=>{if(!paused&&canRetry())retry()};
 function pause(value){$('skip').hidden=value||state!=='intro';$('quality').hidden=!value&&state!=='home';dropAudio.pause(value);paused=value;keys={};$('pause').hidden=!paused}
 onkeydown=e=>{
- if(e.repeat)return;
+ if(e.repeat||e.target?.tagName==='INPUT')return;
  if(e.code==='Escape'&&canRetry()){menu();return}
  if(e.target?.tagName==='BUTTON'&&(e.code==='Enter'||e.code==='Space'))return;
  if(e.code==='KeyP'||(state==='pilot'&&e.code==='Escape')){togglePilot();return}
