@@ -8,6 +8,7 @@
    Names belong to one player. The first player to use a name claims it with a 4-digit PIN they pick; after that the name
    only works with that PIN (on any device). Two players can have the same PIN, since it always goes with the name.
    POST /api/name { name, pin }           -> { ok: true, name, created }   (claims a free name, or checks the PIN)
+   POST /api/name { name, pin, forget: true } -> { ok: true, name, gone }  (deletes the name for good, see "Deleting a name")
    Scores also need the name's PIN, and a free name is claimed by its first score.
    Which games are played most (the front page puts those first):
    GET  /api/plays                        -> { days: 30, plays: { ski: 120, snake: 80, ... } }   (the last 30 days)
@@ -154,6 +155,49 @@ async function login(db, name, pin, who) {
     db.prepare('DELETE FROM tries WHERE at < ?').bind(now - TRY_WINDOW),
   ]);
   return { error: 'That name is taken. Type its PIN, or pick another name.', status: 403, taken: true };
+}
+
+/* ---------- Deleting a name ----------
+   POST /api/name { name, pin, forget: true } -> { ok: true, name, gone }
+   A player deletes their own name for good. The iPhone app has a button for it in My profile (js/progress.js): Apple
+   asks that an account made in an app can be deleted in the app. It needs the name's PIN, and wrong PINs are counted
+   like everywhere else. What goes: the name itself (so it is free again), its scores on every board and in the admin
+   page's bin, its saved copy (best scores, streak, badges, Fishing book), its runs on Jurtu TV, and the crown changes
+   that mention it. Nothing is kept, so this can't be undone.
+   gone tells whether there was such a name. A banned name can't be deleted here (no PIN matches it): it stays locked. */
+async function forget(db, name, pin, who) {
+  if (!PIN.test(String(pin ?? ''))) return { error: 'The PIN must be 4 digits.', status: 400 };
+  const now = Date.now();
+  const [mine, theirs] = await Promise.all([
+    db.prepare('SELECT COUNT(*) AS n FROM tries WHERE who = ? AND at > ?').bind(who, now - TRY_WINDOW).first(),
+    db.prepare('SELECT COUNT(*) AS n FROM tries WHERE name = ? AND at > ?').bind(name, now - TRY_WINDOW).first(),
+  ]);
+  if (mine.n >= TRIES || theirs.n >= NAME_TRIES) return { error: 'Too many wrong PINs. Try again in an hour.', status: 429 };
+  const row = await db.prepare('SELECT pin FROM players WHERE name = ?').bind(name).first();
+  if (!row) return { gone: false };
+  const hash = await pinHash(name, pin);
+  if (row.pin !== hash) {
+    await db.batch([
+      db.prepare('INSERT INTO tries (who, name, at) VALUES (?, ?, ?)').bind(who, name, now),
+      db.prepare('DELETE FROM tries WHERE at < ?').bind(now - TRY_WINDOW),
+    ]);
+    return { error: 'That PIN is wrong.', status: 403, taken: true };
+  }
+  // The tables that are only made when they are first needed must be there before anything is deleted from them.
+  await makeAdminTables(db);
+  await makeTvTable(db);
+  await makeCrownTable(db);
+  await db.batch([
+    db.prepare('DELETE FROM best WHERE name = ?').bind(name),
+    db.prepare('DELETE FROM bin WHERE name = ?').bind(name),
+    db.prepare('DELETE FROM profiles WHERE name = ?').bind(name),
+    db.prepare('DELETE FROM tapes WHERE name = ?').bind(name),
+    db.prepare('DELETE FROM crowntapes WHERE name = ? OR was = ?').bind(name, name),
+    db.prepare('DELETE FROM crowns WHERE name = ? OR was = ?').bind(name, name),
+    db.prepare('DELETE FROM tries WHERE name = ?').bind(name),
+    db.prepare('DELETE FROM players WHERE name = ? AND pin = ?').bind(name, hash),
+  ]);
+  return { gone: true };
 }
 
 /* ---------- Plays ----------
@@ -613,6 +657,11 @@ async function handle(request, env) {
   if (isName) {
     const name = cleanName(body.name);
     if (!name) return json({ error: 'Type a name first (A-Z, 0-9).' }, 400);
+    if (body.forget === true) { // "Deleting a name" above.
+      const f = await forget(env.DB, name, body.pin, who);
+      if (f.error) return json({ error: f.error, taken: !!f.taken }, f.status);
+      return json({ ok: true, name, gone: f.gone });
+    }
     const r = await login(env.DB, name, body.pin, who);
     if (r.error) return json({ error: r.error, taken: !!r.taken }, r.status);
     return json({ ok: true, name, created: r.created });
