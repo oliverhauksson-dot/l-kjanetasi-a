@@ -1,0 +1,154 @@
+---
+---
+<!doctype html>
+<html lang="en">
+<head>
+{% include head-top.html %}
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Wingsuit | Free 3D Alpine Flight Game | jurtu.com</title>
+<meta name="description" content="Jump from a helicopter, skim snowy cliffs and fly through narrow caves. Play Wingsuit free on Jurtu with keyboard or touch controls.">
+<link rel="canonical" href="https://jurtu.com/games/wingsuit.html">
+<meta property="og:title" content="Wingsuit · High Alpine">
+<meta property="og:image" content="https://jurtu.com/images/games/wingsuit.jpg">
+<meta property="og:url" content="https://jurtu.com/games/wingsuit.html">
+<link rel="icon" href="../icons/favicon.svg">
+<link rel="manifest" href="../manifest.webmanifest">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#112638;color:white;font-family:Arial,sans-serif;overflow:hidden}canvas,#ui{position:absolute;inset:0}#ui{pointer-events:none;text-shadow:0 2px 9px #10263888;background:radial-gradient(ellipse,transparent 54%,#06142766)}[hidden]{display:none!important}
+#home{height:100%;padding:7vh 6vw;background:linear-gradient(90deg,#071a30ae,transparent 72%);display:flex;flex-direction:column;justify-content:center;align-items:flex-start}
+small,b,button,#hint{font:bold clamp(10px,1vw,16px) monospace;letter-spacing:.15em;text-transform:uppercase}
+small{color:#ffce53}h1{font:italic 1000 10vw/.95 Arial;letter-spacing:-.085em;margin:.14em 0 .24em -0.05em;transform:scaleX(.91);transform-origin:left}
+button{background:#ffca43;color:#111d26;border:0;padding:1.25em 2em;pointer-events:auto;cursor:pointer;clip-path:polygon(0 0,100% 0,94% 100%,0 100%)}button:hover{background:white}
+footer,#hint{position:absolute;bottom:6%;left:6%;right:6%;display:flex;gap:2vw;align-items:center;flex-wrap:wrap;font-size:clamp(11px,1.1vw,20px)}kbd{border:1px solid #ffffff80;background:#122a3e66;border-radius:4px;padding:4px 7px;margin-right:4px;font-weight:bold}
+#hud{padding:5vh 4vw;display:flex;justify-content:space-between}strong{display:block;font:italic 900 4vw Arial;letter-spacing:-.06em}#aim{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:7px;height:7px;border-radius:50%;background:white;box-shadow:0 0 4px black}
+#hint{justify-content:space-between;background:#08192bbd;padding:15px 20px;border-left:4px solid #ffca43}#pause{position:absolute;inset:0;background:#0a1927aa;display:grid;place-items:center;font-size:4vw;font-weight:900}
+canvas{width:100%;height:100%}
+#quality,#inspect{position:absolute;right:4%;top:5%;z-index:5;background:#09182bba;color:#fff;border:1px solid #fff5;clip-path:none;padding:12px 16px;border-radius:5px;font:600 clamp(10px,.91vw,15px) monospace;letter-spacing:.06em}
+#inspect{left:4%;right:auto}#guide{position:absolute;bottom:6%;width:100%;text-align:center}#quality:hover,#inspect:hover{border-color:#ffca43;color:#ffca43}
+#homeBest{margin-top:2.2vh;color:#fff}
+#best,#stats{display:block;margin-top:7px;font-size:clamp(10px,.91vw,15px);letter-spacing:.08em}
+#events{position:absolute;left:50%;transform:translateX(-50%);top:8%;text-align:center;max-width:46%;color:#ffdc70}
+#bonus:not(:empty),#chain{background:#08192bd9;border-radius:4px;padding:8px 13px;display:block}
+#chain{margin:5px auto;width:fit-content;color:white}
+#timer{display:block;width:100%;height:4px;accent-color:#ffca43;margin-top:6px;border:none;background:#435060}
+#timer::-webkit-progress-bar{background:#435060}#timer::-webkit-progress-value{background:#ffca43}
+#hint{gap:12px;bottom:4%}#result{font-size:clamp(14px,1.6vw,26px)}
+#records,#runRecords,#weather{display:block;font:600 clamp(10px,.95vw,15px)/1.55 monospace;letter-spacing:.04em;color:#deefff;margin-top:.55em}
+#weather{position:absolute;left:4%;bottom:5%;background:#08192bbd;border-left:3px solid #ffca43;padding:.45em .9em}
+
+:root{--gold:#ffca43;--ink:#081827;--line:#e3f2ff40}
+button{transition:background .18s,color .18s}button:focus-visible{outline:3px solid white;outline-offset:4px;clip-path:none}
+#home{padding:0 5.5vw;background:linear-gradient(90deg,#04101eef 0%,#071729ab 26%,#08182620 56%,transparent 77%),linear-gradient(0deg,#03101ee6,transparent 23%)}
+#brand{position:absolute;top:5.5%;left:5.5%;display:flex;gap:12px;align-items:center;color:#fff;font:900 italic clamp(14px,1.36vw,25px) Arial;letter-spacing:.025em}
+#brand svg{width:3.5em;height:1.64em;fill:var(--gold)}
+#inspect,#quality{top:5%;border:1px solid var(--line);background:#0b1d2cce;border-radius:4px;letter-spacing:.08em}
+#inspect{left:auto;right:calc(4% + clamp(231px,20vw,341px))}
+#quality{width:clamp(221px,19vw,326px)}
+#introCopy{margin-top:1vh}
+#introCopy>small{display:flex;gap:12px;align-items:center;font-size:clamp(10px,1vw,16px);letter-spacing:.21em}
+#introCopy>small:before{content:"";width:2.6em;height:2px;background:var(--gold)}
+h1{font-size:min(10.3vw,18vh);line-height:.96;letter-spacing:-.082em;margin:.1em 0 .14em -.055em;transform:scaleX(.88);text-shadow:0 5px 30px #06111c66}
+#introCopy p{color:#e3edf5;font-size:clamp(13px,1.2vw,20px);line-height:1.55;margin:0 0 3.2vh;max-width:36em}
+#start,#resume{display:inline-flex;align-items:center;gap:2.6em;font:900 italic clamp(15px,1.4vw,24px) Arial;letter-spacing:.025em;padding:.95em 1.6em .95em 1.3em;clip-path:polygon(0 0,100% 0,94% 100%,0 100%)}
+#start span{font:600 .7em monospace;letter-spacing:.1em}
+#start:after{content:"";width:.48em;height:.48em;border-right:3px solid;border-top:3px solid;transform:rotate(45deg);margin-left:-1.7em}
+#homeBest{display:block;margin:4vh 0 1vh;letter-spacing:.13em;font-size:clamp(11px,1vw,18px);color:var(--gold)}
+#records,#runRecords,#stats{white-space:normal;text-transform:none;letter-spacing:.025em;font-size:clamp(11px,1vw,17px);line-height:1.6}
+footer{left:5.5%;right:5.5%;border-top:1px solid var(--line);padding-top:3.2vh;bottom:5.5%;font-size:clamp(11px,1.1vw,20px);color:#dce8f2;gap:2.1vw}
+kbd{font:700 .95em monospace;color:white;box-shadow:0 2px 0 #ffffff42}
+#hint{left:4%;right:4%;bottom:5%;padding:clamp(14px,2vw,32px);background:linear-gradient(112deg,#061425fa,#10293ce8);border:1px solid var(--line);border-left:4px solid var(--gold);gap:1.2em;letter-spacing:0;border-radius:4px}
+#result{font:900 italic clamp(28px,3.45vw,64px)/1 Arial;letter-spacing:-.045em;margin-top:6px;display:block}
+#stats{color:white}#runRecords{color:#b9cede}
+#hint aside{display:grid;justify-items:start;gap:14px}
+#retry{background:var(--gold);padding:1.1em 1.4em;color:var(--ink);text-shadow:none;letter-spacing:.1em;cursor:pointer;font-size:clamp(11px,1vw,18px)}
+#back,#quit{padding:.45em 0;background:none;clip-path:none;color:#d5e7f7;letter-spacing:.08em}#back:hover,#quit:hover{color:var(--gold)}
+#pause{background:#041222cf;z-index:4}
+#pause>div{display:grid;gap:3vh;justify-items:center}
+#pause h2{font:900 italic clamp(36px,6vw,96px)/1 Arial;margin:0;letter-spacing:-.06em}
+#pause p{font:500 clamp(13px,1.15vw,19px)/1.55 Arial;text-align:center;margin:0}
+#muted{position:absolute;right:4%;bottom:5%;color:var(--gold)}
+#hint:not([hidden])~#muted,#home:not([hidden])~#muted{bottom:auto;top:14%}
+#hud strong{font-size:clamp(27px,4vw,80px)}
+#guide,#weather,#bonus,#chain{font-variant-numeric:tabular-nums}
+#skip{position:absolute;right:4%;bottom:5%;color:#fff}
+@media(max-width:780px),(max-height:510px){
+ #inspect,#quality{font-size:10px;padding:8px}#quality{width:201px}#inspect{right:calc(4% + 211px)}
+ #hint{padding:12px;gap:8px}#hint aside{display:flex;align-items:center;gap:12px}
+ #introCopy p{margin-bottom:2vh}#homeBest{margin-top:2.5vh}footer{gap:13px;padding-top:2.8vh}
+ #introCopy{margin:0}#start{padding:.75em 1.4em .75em 1em}
+}
+@media(max-width:560px){
+ #brand{top:3%}#inspect,#quality{top:10%}#introCopy{margin-top:11vh}h1{font-size:17vw}
+ #home{background:linear-gradient(0deg,#03101ef7 5%,#061427ac 48%,transparent 85%)}
+ footer{bottom:3%}#hud{padding:3vh 3vw}#events{top:18%;max-width:95%}#hint{bottom:3%}
+}
+#arcadeHome{pointer-events:auto;color:inherit;text-decoration:none;font:700 12px monospace;letter-spacing:.08em;display:inline-block;margin-top:2vh;padding:7px 0}
+#arcadeHome:hover{color:var(--gold)}
+#touch,#touchGuide{display:none}#skip{pointer-events:auto;cursor:pointer}
+#loading{position:absolute;inset:0;display:grid;place-items:center;text-align:center;background:#091826;pointer-events:auto;z-index:8;font:700 15px monospace;color:#ffca43}
+#loading a{display:block;margin-top:1rem;color:white}
+@media(pointer:coarse),(hover:none){
+ body{touch-action:none;user-select:none;-webkit-user-select:none}
+ #touch{display:flex;position:absolute;inset:auto 5% max(5%,env(safe-area-inset-bottom));justify-content:space-between;align-items:end}
+ #touch button,#stick{pointer-events:auto;touch-action:none;clip-path:none;border-radius:50%;border:1px solid #fffc;background:#07192788;color:#fff;display:grid;place-items:center;width:76px;height:76px;padding:0}
+ #stick{width:110px;height:110px;background:linear-gradient(90deg,transparent 49%,#fff5 50%,transparent 51%),linear-gradient(transparent 49%,#fff5 50%,transparent 51%),#07192780}
+ #thumb{width:42px;height:42px;border-radius:50%;background:#ffca43df;pointer-events:none}
+ #touch #stopFlight{position:fixed;left:50%;bottom:5%;transform:translateX(-50%);width:48px;height:48px;font:900 17px Arial}
+ #weather{bottom:auto;top:23%;max-width:45%;font-size:9px}
+ #touchGuide{display:block;margin:1vh 0;font-size:12px}
+ footer,#start span,#start:after{display:none}
+ #home{padding:0 5%}#homeBest{margin-top:1vh}#arcadeHome{margin-top:0}
+ #hint{bottom:1%;font-size:10px}#introCopy p{display:none}
+ #pause p{max-width:88vw}
+ #muted{bottom:24%}
+}
+/* The leaderboard (board.js): the world record on the home screen, and the board in the crash panel. */
+#worldBest{display:block;font:600 clamp(10px,.95vw,15px)/1.55 monospace;letter-spacing:.04em;color:#fff;margin-top:.35em}
+#worldBest:empty{display:none}
+#board{display:grid;gap:4px;margin-top:10px;font:600 clamp(11px,1vw,16px)/1.45 monospace;color:#deefff;max-width:34em}
+#board .ok{color:var(--gold)}
+#board ol{margin:2px 0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:4px 18px;color:#b9cede}
+#board li.me{color:var(--gold)}
+#board a{color:#fff;font-size:.92em;justify-self:start;padding:4px 0}#board a:hover{color:var(--gold)}
+#board form{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#board input{font:700 16px monospace;letter-spacing:.08em;text-transform:uppercase;background:#061425;color:#fff;border:1px solid var(--line);border-radius:4px;padding:8px 10px;width:9.5em}
+#board input[name=p]{width:5em;-webkit-text-security:disc}
+#board form button{padding:.75em 1.3em;clip-path:none;border-radius:4px}
+#board small{flex-basis:100%;color:var(--gold);letter-spacing:.04em;text-transform:none}
+@media(pointer:coarse),(hover:none){#board{font-size:10px;gap:2px;margin-top:6px}#board ol{display:none}#board input{padding:6px 8px}}
+@media(max-width:560px) and (min-height:640px){#introCopy{margin-top:36vh}}
+@media(max-width:560px){#quality{right:3%;width:48%;padding:8px 2px}#inspect{right:auto;left:3%}#weather{top:13%;max-width:92%}#hint aside{flex-wrap:wrap}}
+</style></head><body>
+<div id="loading"><div><span id="loadText">Loading Wingsuit…</span><a href="../">← Back to Jurtu</a></div></div>
+<canvas></canvas><div id="ui">
+<button id="inspect">P / View pilot</button><b id="guide" hidden>A / D &nbsp; Rotate &nbsp; · &nbsp; Enter &nbsp; Fly</b><button id="quality" title="Change resolution (G)" aria-label="Change graphics resolution"></button><section id="home">
+<div id="brand"><svg viewBox="0 0 72 34" aria-hidden="true"><path d="M0 32 27 3l9 10L47 0l25 32H57L46 15l-7 8-12-11-11 20zm22 0 6-12 12 12zm24 0 3-6 4 6z"/></svg>HIGH ALPINE</div>
+<div id="introCopy"><small>Endless descent</small><h1>WINGSUIT</h1>
+<p>Skim the cliffs. Thread the caves.<br>Fly closer to build your score.</p>
+<button id="start">Start flight <span>Enter</span></button>
+<b id="homeBest"></b><b id="worldBest"></b><b id="records"></b><span id="touchGuide">Drag to steer and dive. Hold Tuck for speed.</span><a href="../" id="arcadeHome">← Back to Jurtu</a></div>
+<footer><span><kbd>W</kbd> Dive</span><span><kbd>S</kbd> Pull up</span><span><kbd>A</kbd><kbd>D</kbd> Bank</span><span><kbd>Space</kbd> Hold to tuck</span><span><kbd>Esc</kbd> Pause</span><span><kbd>M</kbd> Sound</span></footer></section>
+<b id="skip" hidden>Skip jump ↗</b>
+<section id="hud" hidden><div><small>km/h</small><strong id="speed"></strong><b id="mode"></b></div><div style="text-align:right"><small>Score</small><strong id="score"></strong><b id="clearance"></b><b id="best"></b></div><div id="events"><b id="bonus"></b><div id="chain" hidden><b id="combo"></b><progress id="timer" max="1" value="1" aria-label="Combo time remaining"></progress></div></div><b id="weather"></b><div id="aim"></div><div id="touch"><div id="stick"><span id="thumb"></span></div><button id="stopFlight" aria-label="Pause">Ⅱ</button><button id="fold">Tuck</button></div></section>
+<section id="hint" hidden aria-live="polite"><div><small id="verdict"></small><b id="result"></b><b id="stats"></b><b id="runRecords"></b><div id="board" hidden></div></div>
+<aside><b id="retry">Tap, click or Space to retry ↗</b><button id="back">Esc &nbsp; Main menu</button></aside></section>
+<div id="pause" hidden><div><small>High Alpine</small><h2>PAUSED</h2>
+<p>Pass within 3 m and pull clear for 1,000 points.<br>Clear a cave for 5,000. Chain bonuses within 5 seconds for up to ×5.</p>
+<button id="resume">Resume &nbsp; / &nbsp; Esc</button><button id="quit">Main menu</button></div></div>
+<b id="muted" hidden>Muted</b></div>
+<script src="wingsuit/controls.js?v={{ site.time | date: '%s' }}"></script>
+<script src="wingsuit/three.min.js?v={{ site.time | date: '%s' }}"></script>
+<script src="wingsuit/models.js?v={{ site.time | date: '%s' }}"></script>
+<script src="wingsuit/hands.js?v={{ site.time | date: '%s' }}"></script>
+<script src="wingsuit/sounds.js?v={{ site.time | date: '%s' }}"></script>
+<script src="wingsuit/mixer.js?v={{ site.time | date: '%s' }}"></script>
+<script src="wingsuit/daylight.js?v={{ site.time | date: '%s' }}"></script>
+<script src="wingsuit/alpine.js?v={{ site.time | date: '%s' }}"></script>
+<script src="wingsuit/board.js?v={{ site.time | date: '%s' }}"></script>
+<script src="wingsuit/scoring.js?v={{ site.time | date: '%s' }}"></script>
+<script src="wingsuit/conditions.js?v={{ site.time | date: '%s' }}"></script>
+<script src="wingsuit/flight.js?v={{ site.time | date: '%s' }}"></script>
+<!-- Visitor numbers (Plausible), the same two lines as on every other page. -->
+<script src="../js/stats.js?v={{ site.time | date: '%s' }}"></script>
+<script async src="https://plausible.io/js/pa-ox2vORn5nT5_muIE5Je-V.js"></script>
+</body></html>
