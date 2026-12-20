@@ -159,16 +159,16 @@
   <div id="home">
 {% include nav.html root="" %}
     <header class="marquee" id="top">
-      <h1><span class="neon" id="neon">jurtu.com</span> <span class="tagline">Free online games, no download</span></h1>
+      <h1><span class="neon" id="neon">jurtu.com</span> <span class="tagline">{% if site.app %}Free games, a new challenge every day{% endif %}{% unless site.app %}Free online games, no download{% endunless %}</span></h1>
       <div class="notes" id="notes"></div>
       <p>Pick a cabinet. Save your score to see your place, and make the top 10 to get your name on the leaderboard.</p>
       <div class="hbtns">
         <button class="install lbopen" id="lbopen">🏆 LEADERBOARD</button>
         <button class="install streak" id="streak">🔥 START A STREAK</button>
         <button class="install prof" id="profopen">🏅 MY BADGES</button>
-        <button class="install" id="install" hidden>ADD TO HOME SCREEN</button>
+{% unless site.app %}        <button class="install" id="install" hidden>ADD TO HOME SCREEN</button>{% endunless %}
       </div>
-      <p class="itip" id="itip" hidden>On iPhone or iPad: tap the Share button at the bottom of Safari, then <b>Add to Home Screen</b>. jurtu.com then opens like an app.</p>
+{% unless site.app %}      <p class="itip" id="itip" hidden>On iPhone or iPad: tap the Share button at the bottom of Safari, then <b>Add to Home Screen</b>. jurtu.com then opens like an app.</p>{% endunless %}
     </header>
 
     <div class="gsearch" role="search">
@@ -231,19 +231,28 @@
 
     <section class="about" id="about">
       <h2>About jurtu.com</h2>
-      <p>jurtu.com is a collection of {{ site.data.games | size }} classic-style games you can play for free in your browser, on a phone or a computer. There is nothing to download and no account to make. Your best score for each game is saved on your own device, and with a leaderboard name and PIN it follows you to your other devices.</p>
-      <p>New to a game? Open it and the start screen tells you the controls. On a phone you can swipe, tap and drag; on a computer use the arrow keys, Space and the mouse.</p>
+{% unless site.app %}      <p>jurtu.com is a collection of {{ site.data.games | size }} classic-style games you can play for free in your browser, on a phone or a computer. There is nothing to download and no account to make. Your best score for each game is saved on your own device, and with a leaderboard name and PIN it follows you to your other devices.</p>
+      <p>New to a game? Open it and the start screen tells you the controls. On a phone you can swipe, tap and drag; on a computer use the arrow keys, Space and the mouse.</p>{% endunless %}
+{% if site.app %}      <p>jurtu.com is a collection of {{ site.data.games | size }} classic-style games, free to play. You can play without an account. Your best score for each game is saved on your own device, and with a leaderboard name and PIN it follows you to your other devices.</p>
+      <p>New to a game? Open it and the start screen tells you the controls: swipe, tap and drag.</p>{% endif %}
       <p class="game-links">How to play: {% include game-links.html path="games/" %}</p>
     </section>
 
     <section class="about" id="faq">
       <h2>Questions</h2>
       <h3>Are the games on jurtu.com free?</h3>
-      <p>Yes. All {{ site.data.games | size }} games are free to play, with no download, no account and no in-game purchases.</p>
+{% unless site.app %}      <p>Yes. All {{ site.data.games | size }} games are free to play, with no download, no account and no in-game purchases.</p>
       <h3>Do the games work on phones?</h3>
       <p>Yes. Every game works on phones and tablets with touch controls (tap, swipe and drag), and on computers with the keyboard and mouse.</p>
       <h3>Where are my scores saved?</h3>
-      <p>Your best score for each game is saved in your own browser on your device. Clearing your browser data resets it.</p>
+      <p>Your best score for each game is saved in your own browser on your device. Clearing your browser data resets it.</p>{% endunless %}
+{% if site.app %}      <p>Yes. All {{ site.data.games | size }} games are free to play. You can play without an account, and there are no in-game purchases.</p>
+      <h3>Where are my scores saved?</h3>
+      <p>Your best score for each game is saved in the app on your device. With a leaderboard name and PIN it is also saved on our server, so it follows you to your other devices.</p>
+      <h3>How do I delete my account?</h3>
+      <p>Your leaderboard name and PIN are your account. To delete it, tap My badges on the front page and then Delete my account at the bottom. That removes the name, its scores on every leaderboard and everything saved with it.</p>
+      <h3>How do I report a rude name?</h3>
+      <p>Open the Leaderboard and tap Report a name under the list, or go to the <a href="contact.html">contact page</a>. Rude names are removed and can be locked.</p>{% endif %}
       <h3>What is the Daily Challenge?</h3>
       <p>Every day there is one Word Ladder puzzle, the same for everyone: get from one word to another by changing one letter at a time, with every step a real word. A new ladder comes at midnight, and it gets a little harder through the week. You get one try a day.</p>
       <h3>What are streaks and badges?</h3>
@@ -295,6 +304,7 @@
     </div>
     <div class="tabs" id="btabs" aria-label="Pick a board"></div>
     <div class="lb wide" id="blist" aria-live="polite"></div>
+{% if site.app %}    <p class="breport">See a rude name? <a href="contact.html#report">Report a name</a></p>{% endif %}
   </section>
 
   <section class="profile" id="profile" hidden>
@@ -309,7 +319,17 @@
     <div class="pbadges" id="pbadges"></div>
     <h3>Best scores</h3>
     <ol class="pbest" id="pbest"></ol>
-    <p class="pnote">Your streak, badges and best scores are saved on this device only. Clearing your browser data resets them.</p>
+{% unless site.app %}    <p class="pnote">Your streak, badges and best scores are saved on this device only. Clearing your browser data resets them.</p>{% endunless %}
+{% if site.app %}    <p class="pnote">Without a leaderboard name, your streak, badges and best scores are saved on this device only.</p>
+    <div class="pacct" id="pacct" hidden>
+      <h3>Account</h3>
+      <button class="link" id="pdel" type="button">Delete my account</button>
+      <div class="pdelbox" id="pdelbox" hidden>
+        <p id="pdeltext"></p>
+        <div class="pdelrow"><button id="pdelyes" type="button">Delete for good</button><button id="pdelno" type="button">Keep my account</button></div>
+        <p class="pdelmsg" id="pdelmsg" role="status"></p>
+      </div>
+    </div>{% endif %}
   </section>
 
   <section class="game" id="game" hidden>

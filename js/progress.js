@@ -257,8 +257,30 @@
       li.append(el('span', '', nameOf(gid)), el('b', '', best === null ? '—' : A.fmt ? A.fmt(gid, best) : String(best)), el('span', 'plays', (P.played[gid] || 0) + '×'));
       list.appendChild(li);
     });
+    paintAccount(me);
     home.hidden = true; $('#boards').hidden = true; $('#game').hidden = true; prof.hidden = false;
     window.scrollTo(0, 0);
+  }
+  // "Delete my account", at the bottom of My profile. Only the iPhone app's page has this box (index.html): Apple asks
+  // that an account made in an app can be deleted in the app. It shows when this device has a leaderboard name.
+  const acct = $('#pacct');
+  function paintAccount(me) {
+    if (!acct) return;
+    acct.hidden = !me;
+    $('#pdelbox').hidden = true; $('#pdel').hidden = false; $('#pdelmsg').textContent = '';
+    if (me) $('#pdeltext').textContent = 'This deletes the name ' + me.name + ' for good: its scores on every leaderboard, its saved streak, badges and best scores, and its runs on Jurtu TV. The scores, streak and badges on this device are erased too. It can\'t be undone.';
+  }
+  if (acct) {
+    const yes = $('#pdelyes'), no = $('#pdelno'), msg = $('#pdelmsg');
+    $('#pdel').addEventListener('click', () => { $('#pdel').hidden = true; $('#pdelbox').hidden = false; no.focus(); });
+    no.addEventListener('click', () => { $('#pdelbox').hidden = true; $('#pdel').hidden = false; $('#pdel').focus(); });
+    yes.addEventListener('click', async () => {
+      yes.disabled = no.disabled = true; msg.textContent = 'Deleting…';
+      const error = await A.deleteAccount();
+      if (error) { yes.disabled = no.disabled = false; msg.textContent = error; return; }
+      msg.textContent = 'Your account is deleted.';
+      setTimeout(() => { location.href = location.pathname; }, 1200); // Starts again as a new player.
+    });
   }
   function closeProfile() { prof.hidden = true; home.hidden = false; paintHome(); profBtn.focus(); }
   if (prof) { // The profile page is only on the front page.

@@ -224,6 +224,11 @@ def local_target(link, page):
 def for_the_app(html, page, written):
     """A page as the app wants it."""
     html = without_gp(html)
+    # What a page tells search engines and link previews (description, keywords, the questions as data) is written
+    # for the website: it talks about browsers and adding the site to the home screen. Nobody sees it in an app.
+    html = re.sub(r'[ \t]*<script\b[^>]*type="application/ld\+json"[^>]*>.*?</script>\n?', "", html, flags=re.S)
+    html = re.sub(r'[ \t]*<meta (?:name="(?:description|keywords|robots|twitter:[^"]*)"|property="og:[^"]*")[^>]*>\n?', "", html)
+    html = re.sub(r'[ \t]*<link rel="canonical"[^>]*>\n?', "", html)
     # Every page fills the whole screen (the front page already says so); css/in-app.css keeps it clear of the clock.
     def cover(m):
         return m.group(0) if "viewport-fit" in m.group(0) else m.group(1) + ", viewport-fit=cover" + m.group(2)

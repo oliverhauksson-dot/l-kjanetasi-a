@@ -48,7 +48,7 @@
 <p class="muted">Last updated: 30 November 2026</p>
 <p>These are the simple rules for using jurtu.com. By playing the games you agree to them.</p>
 <h2>Free to play</h2>
-<p>All games on jurtu.com are free. There are no accounts and nothing to buy. Ads on the site help pay for it.</p>
+{% unless site.app %}<p>All games on jurtu.com are free. There are no accounts and nothing to buy. Ads on the site help pay for it.</p>{% endunless %}{% if site.app %}<p>All games in the jurtu.com app are free, and there is nothing to buy. You can play without an account.</p>{% endif %}
 <h2>Leaderboards</h2>
 <ul>
   <li>Pick a nickname, not your real full name.</li>

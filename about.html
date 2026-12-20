@@ -45,7 +45,7 @@
 <main>
 {% include nav.html root="./" back="◀ PLAY GAMES" %}
 <h1>About jurtu.com</h1>
-<p>jurtu.com is a small website with {{ site.data.games | size }} retro-style games that run right in your browser. They are free to play, need no download or account, and work on phones, tablets and computers.</p>
+{% unless site.app %}<p>jurtu.com is a small website with {{ site.data.games | size }} retro-style games that run right in your browser. They are free to play, need no download or account, and work on phones, tablets and computers.</p>{% endunless %}{% if site.app %}<p>jurtu.com is a small collection of {{ site.data.games | size }} retro-style games. They are free to play, and you can play without an account.</p>{% endif %}
 <h2>Who makes jurtu.com</h2>
 <p>jurtu.com is an independent website, made and looked after by one independent game maker. It started on 10 October 2026 with 8 small games and has grown to {{ site.data.games | size }}, including 3D games like Endless Ski, Minigolf, Pool, Apex GP and Police Chase. There is no big company behind it, just someone who wants to make fun, quick games that anyone can play for free.</p>
 <h2>What makes it different</h2>
@@ -87,7 +87,7 @@
   <li><b><a href="games/gp.html">Apex GP</a>:</b> a 3D Grand Prix race. Drive 5 laps against 7 computer cars on one of three tracks, with tyre wear, pit stops and slipstream, or set a fast lap in time trial.</li>
 </ul>
 <h2>Scores</h2>
-<p>Your best score for each game is saved in your own browser. Clearing your browser data resets it.</p>
+{% unless site.app %}<p>Your best score for each game is saved in your own browser. Clearing your browser data resets it.</p>{% endunless %}{% if site.app %}<p>Your best score for each game is saved in the app on your device.</p>{% endif %}
 <h2>Contact</h2>
 <p>Found a bug, or have an idea for a game? See the <a href="contact.html">contact page</a>. Every message is read.</p>
 <p class="muted"><a href="whats-new.html">What's new</a> · <a href="quiz/">Quiz archive</a> · <a href="contact.html">Contact</a> · <a href="terms.html">Terms</a> · <a href="privacy.html">Privacy policy</a></p>

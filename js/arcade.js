@@ -604,6 +604,20 @@
     return { data };
   }
 
+  // Deletes the leaderboard name on this device for good, with everything the server keeps for it ("Deleting a name" in
+  // leaderboard/worker.js), and then everything this device saved. Only the iPhone app has a button for it, in My
+  // profile (js/progress.js). Resolves to an error message, or to nothing when it worked.
+  async function deleteAccount() {
+    const me = player.get();
+    if (!me) return 'You are not signed in.';
+    const { data, error } = await api('/api/name', { name: me.name, pin: me.pin, forget: true });
+    if (error) return error;
+    // A server from before this was added answers a sign-in instead, without "gone": nothing was deleted.
+    if (typeof data.gone !== 'boolean') return 'Deleting is not ready yet. Try again later.';
+    try { localStorage.clear(); sessionStorage.clear(); } catch (e) {}
+    return null;
+  }
+
   /* ---------- "Don't forget to sign in" popup ---------- */
   // Opening the front page without a leaderboard name asks once per visit: sign in with a name and PIN, or play as a guest.
   // It waits for Google's cookie message (visitors in Europe), and stays away from links straight into a game, a challenge, the Daily or a board.
@@ -1555,7 +1569,7 @@
     // For badges: a game reports something that happened, like Arcade.stat('ace') for a hole in one.
     stat: (kind, n = 1) => emit('stat', { id, kind, n }),
     // For js/progress.js (streaks, badges, challenges).
-    on, today, dailyGame, player,
+    on, today, dailyGame, player, deleteAccount,
     daily: () => daily, // The day of the Daily Challenge being played, or null.
     current: () => (id && !screen.hidden ? { id, daily } : null),
     // Every game's card (the front page menu, or the hidden copy on a game page), and one game's card.

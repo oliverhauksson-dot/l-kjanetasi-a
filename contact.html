@@ -48,9 +48,10 @@
 <p>Questions, bug reports and ideas for new games are always welcome. Every message is read.</p>
 <p>The way to reach us is to open an issue on the site's <a href="https://github.com/oliverhauksson-dot/l-kjanetasi-a/issues" rel="noopener">GitHub page</a>. Anyone can read the issues there, so please don't write your real full name or other personal details.</p>
 <h2>Report a bug</h2>
-<p>If a game doesn't work, please tell us which game, what happened, and which phone or computer and browser you use. A screenshot helps a lot.</p>
-<h2>Remove a name from the leaderboard</h2>
-<p>If you see a rude name, or want your own name taken off a leaderboard, send the name, the game and the date, and it will be removed.</p>
+{% unless site.app %}<p>If a game doesn't work, please tell us which game, what happened, and which phone or computer and browser you use. A screenshot helps a lot.</p>{% endunless %}{% if site.app %}<p>If a game doesn't work, please tell us which game, what happened, and which iPhone you use. A screenshot helps a lot.</p>{% endif %}
+<h2 id="report">Remove a name from the leaderboard</h2>
+<p>If you see a rude name, or want your own name taken off a leaderboard, send the name, the game and the date, and it will be removed.</p>{% if site.app %}
+<p>You can also delete your own name yourself, with everything saved with it: tap My badges on the front page, then Delete my account.</p>{% endif %}
 <h2>Ideas for games and quizzes</h2>
 <p>Many updates on jurtu.com started as an idea from a player. If you have an idea for a new game, a new level, or a topic for the <a href="games/higherlower.html">Higher or Lower</a> quiz, send it in.</p>
 <p class="muted"><a href="about.html">About</a> · <a href="whats-new.html">What's new</a> · <a href="quiz/">Quiz archive</a> · <a href="contact.html">Contact</a> · <a href="terms.html">Terms</a> · <a href="privacy.html">Privacy policy</a></p>

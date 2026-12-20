@@ -11,7 +11,8 @@ on an iPhone or in Apple's simulator. See "What is not done yet" below.
 
 ## Run it in Xcode
 
-You need a Mac with Xcode 16 or newer. Nothing else: no Node, no npm, no Terminal.
+You need a Mac with Xcode 26 or newer (Apple only takes apps built with Xcode 26 or newer). Nothing
+else: no Node, no npm, no Terminal.
 
 1. Open `app/ios/App/App.xcodeproj` in Xcode (double-click it).
 2. If Xcode asks whether to trust the project, choose **Trust and Open**.
@@ -44,6 +45,11 @@ The app opens in the simulator with the front page of jurtu.com.
 | A shared link points at the page you are on | It always points at `https://jurtu.com/...` |
 | A link to a folder (`quiz/`) | Points at `quiz/index.html`: the app opens files, not folders |
 | The admin page, sitemap, `robots.txt`, `llms.txt`, `ads.txt` | Not in the app |
+| What a page tells search engines (description, keywords, the questions as data) | Taken out: it talks about browsers and the home screen |
+| Text about playing "in your browser" with "no download" | App wording on the front page, About, Game guides, Contact and Terms |
+| A name is removed by asking on the contact page | **Delete my account** at the bottom of My profile deletes it at once (see "Apple's rules") |
+| No link for reporting a name on the Leaderboard page | "Report a name" under the list |
+| The privacy policy tells about Plausible, GitHub Pages and Google ads | Those parts are left out, and it tells how to delete an account |
 
 To leave something else out of the app, or put it back: `LEFT_OUT` in `scripts/build_web.py`.
 To change a page only in the app: `{% if site.app %}` or `{% unless site.app %}` in the page.
@@ -60,11 +66,42 @@ could not connect. The games themselves play.
 ## What is not done yet
 
 - Never built in Xcode or run in the simulator. The project was made on a computer without Xcode.
-- Ads in the app (AdMob), reminders, the share sheet, haptics, a tab bar, live updates,
-  links from the website into the app, and a way to delete your leaderboard name from inside the app.
+- Ads in the app (AdMob), reminders, the share sheet, haptics, a tab bar, live updates and
+  links from the website into the app.
 - The app's id is `com.jurtu.app` (in `capacitor.config.json` and the Xcode project). It can be
   changed freely until the app is first listed on the App Store, and never after that.
 - The icon and launch picture are drawn from the site's icon (`icons/favicon.svg`).
+
+## Apple's rules
+
+The app has to pass Apple's App Store Review Guidelines
+(https://developer.apple.com/app-store/review/guidelines/). Checked on 20 December 2026. What the code
+does for them, by rule number:
+
+- **5.1.1(v) Account deletion.** A leaderboard name with a PIN is an account, and an account made in
+  an app must be deletable in the app. My profile has **Delete my account** (`index.html`,
+  `js/progress.js`, `js/arcade.js`). It asks the server to delete the name with everything saved for
+  it: `POST /api/name` with `forget: true`, see "Deleting a name" in `leaderboard/worker.js`. Then it
+  erases what the app saved on the phone. The server part only works once this branch is on `main`.
+- **1.2 Names other players can see.** Apple asks for four things. A filter: `rude()` in both
+  Workers. A way to report: "Report a name" on the Leaderboard page, which opens the contact page.
+  A way to block: remove and ban on the admin page. Contact details: the contact page.
+- **5.1.1(i) Privacy policy.** `privacy.html` is in the app, with app wording where the website's
+  does not fit (`{% if site.app %}`). A paragraph that has both wordings must be changed in both.
+  **When ads are added, its "Advertising and cookies" part for the app must be rewritten first.**
+- **4.2 More than a website.** Apple turns down apps that are only a website in a box. The pages in
+  the app do not talk about browsers, downloads or the home screen, and the games are inside the app,
+  so it plays without internet. The reminders, share sheet, haptics and tab bar under "What is not
+  done yet" are what make it an app in Apple's eyes, so they are needed before it is sent in.
+- **2.5.2 New code after release.** The app may load new versions of its own games and pages, as long
+  as that does not turn it into a different app (Apple Developer Program License Agreement 3.3.1(B)).
+  A brand new kind of feature goes through a normal App Store update.
+- **5.6.1 Asking for ratings.** Only with Apple's own rating box, never a box of our own. The site
+  has none.
+- **Export rules.** `Info.plist` says the app uses no encryption of its own
+  (`ITSAppUsesNonExemptEncryption`), only ordinary https.
+
+Still to do before sending the app to Apple, and not code: see the plan document.
 
 ## Checking the app's files without Xcode
 

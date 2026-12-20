@@ -62,7 +62,7 @@
 <main>
 {% include nav.html root="../" back="◀ PLAY GAMES" %}
 <h1>All games</h1>
-<p>Every game on jurtu.com, {{ site.data.games | size }} in all. They are free, run right in your browser on a phone, tablet or computer, and need no download or account. Tap a name to read how to play, tips and how scoring works, then start the game from there.</p>
+<p>Every game on jurtu.com, {{ site.data.games | size }} in all. {% unless site.app %}They are free, run right in your browser on a phone, tablet or computer, and need no download or account. {% endunless %}{% if site.app %}They are free, and you can play without an account. {% endif %}Tap a name to read how to play, tips and how scoring works, then start the game from there.</p>
 <h2>3D games</h2>
 <ul>
   <li><b><a href="ski.html">Endless Ski</a>:</b> ski an endless 3D terrain park, grind rails, fly off a 10 m mega jump, and ski from day into a night with northern lights.</li>

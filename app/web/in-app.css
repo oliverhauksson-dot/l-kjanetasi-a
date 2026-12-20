@@ -5,3 +5,20 @@
 html.in-app body { padding-top: max(36px, calc(env(safe-area-inset-top, 0px) + 10px)); }
 /* A long press on a button or a picture is not a "copy" or "save image" in a game. */
 html.in-app { -webkit-touch-callout: none; }
+
+/* The Leaderboard page: where to report a name. */
+html.in-app .breport { margin: 14px 0 0; color: var(--muted); font-size: 13px; text-align: center; }
+html.in-app .breport a { color: var(--cyan); }
+
+/* My profile: "Delete my account" (js/progress.js). */
+html.in-app .pacct { display: grid; gap: 10px; justify-items: start; }
+html.in-app .pacct[hidden] { display: none; }
+html.in-app .pdelbox { display: grid; gap: 12px; padding: 14px; border: 2px solid var(--pink); border-radius: 10px; }
+html.in-app .pdelbox[hidden] { display: none; }
+html.in-app .pdelbox p { margin: 0; }
+html.in-app .pdelrow { display: flex; flex-wrap: wrap; gap: 10px; }
+html.in-app .pdelrow button { font: 14px var(--body); padding: 10px 14px; border-radius: 8px; border: 2px solid var(--line); background: none; color: var(--ink); cursor: pointer; }
+html.in-app #pdelyes { border-color: var(--pink); color: var(--pink); }
+html.in-app .pdelrow button:disabled { opacity: .5; }
+html.in-app .pdelmsg { color: var(--gold); }
+html.in-app .pdelmsg:empty { display: none; }
