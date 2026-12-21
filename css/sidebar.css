@@ -38,15 +38,9 @@
   flex: none; margin: 12px 12px 4px; padding-top: 14px; border-top: 1px solid rgba(126, 170, 255, .16);
   font: 9px/1 var(--display); letter-spacing: 1.4px; text-transform: uppercase; color: rgba(166, 175, 203, .7); white-space: nowrap;
 }
-.side > a.side-logo { min-height: 0; gap: 12px; padding: 4px 9px 14px; background: none; }
-.side-logo img { flex: none; width: 30px; height: 30px; border-radius: 7px; box-shadow: 0 0 0 1px var(--edge), 0 0 18px rgba(184, 230, 92, .18); }
-.side-logo span { font: 17px/1 var(--display); letter-spacing: 0; color: var(--muted); }
-.side-logo b {
-  display: inline-block; padding-bottom: .2em; margin-bottom: -.2em; line-height: 1.2; /* Room for the tail of the j. */
-  font-weight: inherit; color: var(--cyan);
-  background: linear-gradient(180deg, #fff 12%, var(--ice) 45%, var(--cyan) 90%);
-  -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
-}
+.side > a.side-logo { min-height: 0; padding: 2px 7px 14px; background: none; } /* Just the jurtu badge, no words. */
+.side-logo img { flex: none; width: 34px; height: 34px; border-radius: 8px; box-shadow: 0 0 0 1px var(--edge), 0 0 18px rgba(184, 230, 92, .18); transition: transform .15s; }
+.side-logo:hover img { transform: scale(1.06); }
 
 /* The MENU button at the top of the page, for phones. */
 .side-btn {
