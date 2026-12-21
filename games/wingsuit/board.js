@@ -99,7 +99,12 @@ function createBoard(){
  async function boot(){
   const me=player(),w=me&&outbox.take();
   if(w){const r=await api('/api/scores',{game:GAME,name:me.name,pin:me.pin,score:w.score});if(r.error===OFFLINE||/Slow down/.test(r.error||''))outbox.add(w.score);else if(!r.error)return took(r.data)}
-  const r=await api(url(me&&me.name));if(!r.error)took(r.data)
+  const r=await api(url(me&&me.name));if(r.error)return;
+  took(r.data);
+  // A best on this device that never reached the board (it was refused before the server knew Wingsuit, or this
+  // device's player played before picking a name): send it now. The server still checks it like any other score.
+  const best=siteBest();
+  if(me&&best>(mine?mine.score:0)){const s=await api('/api/scores',{game:GAME,name:me.name,pin:me.pin,score:best});if(!s.error)took(s.data)}
  }
  function countPlay(){
   const day=new Date().toISOString().slice(0,10),c=readJSON('arcade:counted',null),games=c&&c.day===day&&Array.isArray(c.games)?c.games:[];
