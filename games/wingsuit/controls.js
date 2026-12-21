@@ -8,6 +8,29 @@
     if(event.target instanceof HTMLScriptElement || event.error)failed();
   }
   window.addEventListener('error',bootError,true);
+  // When the graphics chip gives up (too much work per frame, or the computer is short of graphics memory), the
+  // browser takes the 3D picture away and the screen goes black. Then the page tells the leaderboard server, so it
+  // shows under crashes on the admin page, and reloads once with the lightest graphics (Fast). If that happens on
+  // Fast too, it says so instead of staying black.
+  const API=/(^|\.)jurtu\.com$/.test(location.hostname)?'https://pocketarcade.net':'';
+  function oops(text){
+    try{fetch(API+'/api/oops',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({game:'wingsuit',text:String(text).slice(0,160)})}).catch(()=>{})}catch{}
+  }
+  let told=0;
+  window.addEventListener('error',e=>{if(told++<3&&e.error)oops((e.message||'Error')+' @'+(e.lineno||0))});
+  document.querySelector('canvas').addEventListener('webglcontextlost',e=>{
+    e.preventDefault();
+    let mode=0,tried=false;
+    try{mode=parseInt(localStorage.getItem('wingsuit-graphics'))||0;tried=sessionStorage.getItem('wingsuit-lost')==='1'}catch{}
+    oops('WebGL context lost (graphics '+mode+(tried?', again':'')+') '+innerWidth+'x'+innerHeight+'@'+devicePixelRatio);
+    try{if(typeof state!=='undefined'&&state==='fly')saveFlight(true)}catch{}
+    loading.hidden=false;
+    if(!tried){
+      try{sessionStorage.setItem('wingsuit-lost','1');localStorage.setItem('wingsuit-graphics','3')}catch{}
+      document.getElementById('loadText').textContent='Switching to lighter graphics…';
+      setTimeout(()=>location.reload(),600);
+    }else document.getElementById('loadText').textContent='Your graphics chip could not keep up with Wingsuit. Try closing other tabs, or another browser (Chrome works best).';
+  });
   document.addEventListener('DOMContentLoaded',()=>{
     window.removeEventListener('error',bootError,true);
     try {
