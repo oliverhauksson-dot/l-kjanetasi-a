@@ -8,6 +8,36 @@
     if(event.target instanceof HTMLScriptElement || event.error)failed();
   }
   window.addEventListener('error',bootError,true);
+  // jurtu.com/games/wingsuit.html?debug shows a small box with what the game and the graphics chip are doing, for a
+  // screenshot when something goes wrong on one computer (like a black screen). Players never see it.
+  if(/[?&]debug\b/.test(location.search)){
+    const box=document.createElement('pre'),seen=[];
+    box.style.cssText='position:fixed;left:6px;top:6px;z-index:99;margin:0;padding:8px;background:#000c;color:#7f7;font:11px/1.35 monospace;pointer-events:none;white-space:pre-wrap;max-width:60vw';
+    addEventListener('error',e=>seen.push('error: '+(e.message||(e.target&&e.target.src))+' @'+(e.lineno||'')),true);
+    addEventListener('unhandledrejection',e=>seen.push('rejection: '+e.reason));
+    const say=console.log;console.log=(...a)=>{seen.push(a.map(String).join(' ').slice(0,160));say.apply(console,a)};
+    document.addEventListener('DOMContentLoaded',()=>{
+      document.body.appendChild(box);
+      const cv=document.querySelector('canvas');
+      cv.addEventListener('webglcontextlost',()=>seen.push('CONTEXT LOST at '+(performance.now()/1000).toFixed(1)+' s'));
+      cv.addEventListener('webglcontextrestored',()=>seen.push('context restored'));
+      let gpu='?';
+      try{const gl=renderer.getContext(),ext=gl.getExtension('WEBGL_debug_renderer_info');gpu=(gl instanceof WebGL2RenderingContext?'WebGL2 ':'WebGL1 ')+(ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER))}catch(e){gpu='error '+e}
+      let frames=0,last=performance.now(),fps=0,slowest=0,prev=last;
+      const tick=now=>{frames++;slowest=Math.max(slowest,now-prev);prev=now;requestAnimationFrame(tick)};requestAnimationFrame(tick);
+      setInterval(()=>{
+        const now=performance.now();fps=frames*1000/(now-last);frames=0;last=now;
+        let lost='?';try{lost=renderer.getContext().isContextLost()}catch{}
+        box.textContent=['Wingsuit debug','gpu: '+gpu,'page fps: '+fps.toFixed(0)+'  slowest frame: '+slowest.toFixed(0)+' ms',
+          'state: '+state+'  t: '+t.toFixed(1)+'  paused: '+paused+'  frozen: '+frameFrozen,
+          'graphics: '+quality+'  canvas: '+renderer.domElement.width+'x'+renderer.domElement.height+'  window: '+innerWidth+'x'+innerHeight+' @'+devicePixelRatio,
+          'context lost: '+lost+'  draws: '+renderer.info.render.calls+'  triangles: '+renderer.info.render.triangles,
+          'memory: '+renderer.info.memory.geometries+' geometries, '+renderer.info.memory.textures+' textures, '+renderer.info.programs.length+' programs',
+          ...seen.slice(-8)].join('\n');
+        slowest=0;
+      },1000);
+    });
+  }
   // When the graphics chip gives up (too much work per frame, or the computer is short of graphics memory), the
   // browser takes the 3D picture away and the screen goes black. Then the page tells the leaderboard server, so it
   // shows under crashes on the admin page, and reloads once with the lightest graphics (Fast). If that happens on
