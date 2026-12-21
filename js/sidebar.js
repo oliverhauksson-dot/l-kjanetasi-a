@@ -127,7 +127,15 @@
   }
   [boards, profile].forEach((el) => { if (el) new MutationObserver(markNow).observe(el, { attributes: true, attributeFilter: ['hidden'] }); });
 
-  const scrollTo = (el) => { if (el) el.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'start' }); };
+  const scrollTo = (el, how) => {
+    if (!el) return;
+    if (how !== 'load') { el.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'start' }); return; }
+    // Opened from a link (jurtu.com/#sports): the Christmas countdown and the pictures above are still being put in,
+    // so wait until the page has loaded, then jump there. Not if the player has scrolled by then.
+    const y0 = window.scrollY;
+    const jump = () => setTimeout(() => { if (Math.abs(window.scrollY - y0) < 4) el.scrollIntoView({ block: 'start' }); }, 60);
+    if (document.readyState === 'complete') jump(); else window.addEventListener('load', jump, { once: true });
+  };
   // Back from the Leaderboard or My badges screen to the games.
   function toGames() {
     if (boards && !boards.hidden) $('bback').click();
@@ -151,7 +159,7 @@
     }
     if (key === 'search') {
       once(); toGames(); show(''); clearSearch();
-      if (box) { scrollTo(box.closest('.gsearch') || box); box.focus({ preventScroll: true }); }
+      if (box) { scrollTo(box.closest('.gsearch') || box, how); box.focus({ preventScroll: true }); }
       return;
     }
     toGames();
@@ -159,12 +167,12 @@
     if (catLink(key)) {
       // The search box, the category buttons and the heading come to the top, with the games right under them.
       clearSearch(); show(key);
-      if (how !== 'back') scrollTo(search || head);
+      if (how !== 'back') scrollTo(search || head, how);
       return;
     }
     show('');
     const el = key && document.getElementById(key); // #daily, #tv, #faq...
-    if (el && how !== 'back') scrollTo(el);
+    if (el && how !== 'back') scrollTo(el, how);
     else if (!key && how === 'all') scrollTo(search);
     else if (!key && how === 'click') window.scrollTo({ top: 0, behavior: calm() ? 'auto' : 'smooth' });
   }
