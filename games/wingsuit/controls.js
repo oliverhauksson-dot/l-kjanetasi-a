@@ -37,6 +37,24 @@
       if(state!=='home' || !renderer.getContext())return failed();
     } catch {return failed()}
     loading.hidden=true;
+    // Slow computers (Chromebooks, older laptops): if the first seconds on the home screen run under about 22
+    // frames a second on the usual graphics, switch to Fast by itself. Only when the player never picked a
+    // setting with G; the choice is kept, and G still changes it.
+    let picked=null;try{picked=localStorage.getItem('wingsuit-graphics')}catch{}
+    if(picked===null&&quality===0){
+      const gaps=[];let prev=0;
+      const watch=now=>{
+        if(document.hidden||state!=='home'){prev=0;if(gaps.length<90)requestAnimationFrame(watch);return}
+        if(prev)gaps.push(now-prev);prev=now;
+        if(gaps.length<90&&gaps.reduce((a,b)=>a+b,0)<6000)return requestAnimationFrame(watch);
+        const sorted=gaps.slice(Math.min(15,gaps.length>>2)).sort((a,b)=>a-b),mid=sorted[sorted.length>>1]||0;
+        if(mid>45&&quality===0){
+          quality=3;try{localStorage.setItem('wingsuit-graphics','3')}catch{}
+          daylight.configure(quality);resize();
+        }
+      };
+      setTimeout(()=>requestAnimationFrame(watch),1200);
+    }
     const stick=document.getElementById('stick'), thumb=document.getElementById('thumb');
     const fold=document.getElementById('fold');
     let steerId=null,foldId=null;
