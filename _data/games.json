@@ -1,6 +1,6 @@
 [
   {"id": "snake", "name": "Snake", "updated": "2026-12-13", "preview": true},
-  {"id": "runner", "name": "Ski Runner", "updated": "2026-12-06", "preview": true},
+  {"id": "runner", "name": "Ski Runner", "updated": "2026-12-14", "preview": true},
   {"id": "breakout", "name": "Breakout", "updated": "2026-12-06", "preview": true},
   {"id": "memory", "name": "Memory", "updated": "2026-12-06", "preview": true},
   {"id": "pong", "name": "Pong", "updated": "2026-12-06", "preview": true},
@@ -10,7 +10,7 @@
   {"id": "muncher", "name": "Maze Muncher", "updated": "2026-12-06", "preview": true},
   {"id": "rhythm", "name": "Rhythm Jumper", "updated": "2026-12-09", "preview": true},
   {"id": "chase", "name": "Police Chase", "updated": "2026-12-06", "preview": true, "three": true},
-  {"id": "ski", "name": "Endless Ski", "updated": "2026-12-09", "preview": true, "three": true},
+  {"id": "ski", "name": "Endless Ski", "updated": "2026-12-14", "preview": true, "three": true},
   {"id": "tower", "name": "Tower Defense", "updated": "2026-12-06", "preview": true},
   {"id": "fishing", "name": "Fishing", "updated": "2026-12-06", "preview": true},
   {"id": "stack", "name": "Stack Tower", "updated": "2026-12-08", "preview": true},
