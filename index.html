@@ -156,8 +156,9 @@
 <!-- The spiral of light behind the page: js/glow.js draws it here. Take this line out to switch it off. -->
 <div class="spiral" id="spiral" aria-hidden="true"></div>
 <main class="wrap">
-  <div id="home">
+<!-- The menu at the top and the sidebar stay outside #home, so they are still there on the Leaderboard and My badges screens. -->
 {% include nav.html root="" %}
+  <div id="home">
     <header class="marquee" id="top">
       <h1><span class="neon" id="neon">jurtu.com</span> <span class="tagline">Free online games, no download</span></h1>
       <div class="notes" id="notes"></div>
@@ -177,8 +178,16 @@
       <button class="rnd" id="random" type="button" title="Open a random game">🎲 RANDOM<span> GAME</span></button>
     </div>
     <p class="gnone" id="gnone" hidden>No games match "<b></b>".</p>
+    <!-- Category buttons for phones and tablets: js/sidebar.js makes one for each category in the sidebar (_includes/nav.html). -->
+    <nav class="chips" id="chips" aria-label="Game categories"></nav>
+    <!-- The heading above the cards while a category from the sidebar is picked (js/sidebar.js). -->
+    <div class="cathead" id="cathead" hidden>
+      <div><h2 id="catname"></h2><p id="catline"></p></div>
+      <a class="catall" id="catall" href="./">✕ ALL GAMES</a>
+    </div>
+    <p class="catnone" id="catnone" hidden></p>
 
-    <section class="daily" id="daily" hidden>
+    <section class="daily" id="daily" data-cats="puzzle" hidden>
       <div class="dart" id="dart"><svg viewBox="0 0 84 84" aria-hidden="true"><g font-family="monospace" font-weight="700" font-size="9" text-anchor="middle"><rect width="84" height="84" fill="#1b1530"/><g fill="#b8e65c"><rect x="3" y="2" width="4" height="80"/><rect x="77" y="2" width="4" height="80"/><rect x="3" y="20" width="78" height="2"/><rect x="3" y="39" width="78" height="2"/><rect x="3" y="58" width="78" height="2"/></g><rect x="12.5" y="6.5" width="12" height="12" fill="#1d3440" stroke="#5ce1e6"/><rect x="28.5" y="6.5" width="12" height="12" fill="#1d3440" stroke="#5ce1e6"/><rect x="44.5" y="6.5" width="12" height="12" fill="#1d3440" stroke="#5ce1e6"/><rect x="60.5" y="6.5" width="12" height="12" fill="#1d3440" stroke="#5ce1e6"/><g fill="#f4ecdc"><text x="18.5" y="15.6">C</text><text x="34.5" y="15.6">O</text><text x="50.5" y="15.6">L</text><text x="66.5" y="15.6">D</text></g><rect x="12.5" y="25.5" width="12" height="12" fill="#120e1c" stroke="#4a4166"/><rect x="28.5" y="25.5" width="12" height="12" fill="#120e1c" stroke="#4a4166"/><rect x="44.5" y="25.5" width="12" height="12" fill="#3f9a5c" stroke="#3f9a5c"/><rect x="46" y="35" width="9" height="1.5" fill="#f3cf7c"/><rect x="60.5" y="25.5" width="12" height="12" fill="#3f9a5c" stroke="#3f9a5c"/><g fill="#f4ecdc"><text x="18.5" y="34.6">C</text><text x="34.5" y="34.6">O</text><text x="50.5" y="34.6">R</text><text x="66.5" y="34.6">D</text></g><rect x="12.5" y="44.5" width="12" height="12" fill="#3f9a5c" stroke="#3f9a5c"/><rect x="14" y="54" width="9" height="1.5" fill="#f3cf7c"/><rect x="28.5" y="44.5" width="12" height="12" fill="#120e1c" stroke="#4a4166"/><rect x="44.5" y="44.5" width="12" height="12" fill="#3f9a5c" stroke="#3f9a5c"/><rect x="60.5" y="44.5" width="12" height="12" fill="#3f9a5c" stroke="#3f9a5c"/><g fill="#f4ecdc"><text x="18.5" y="53.6">W</text><text x="34.5" y="53.6">O</text><text x="50.5" y="53.6">R</text><text x="66.5" y="53.6">D</text></g><rect x="12.5" y="63.5" width="12" height="12" fill="#3f9a5c" stroke="#d1a33a"/><rect x="28.5" y="63.5" width="12" height="12" fill="#3f9a5c" stroke="#d1a33a"/><rect x="30" y="73" width="9" height="1.5" fill="#f3cf7c"/><rect x="44.5" y="63.5" width="12" height="12" fill="#3f9a5c" stroke="#d1a33a"/><rect x="60.5" y="63.5" width="12" height="12" fill="#3f9a5c" stroke="#d1a33a"/><g fill="#f4ecdc"><text x="18.5" y="72.6">W</text><text x="34.5" y="72.6">A</text><text x="50.5" y="72.6">R</text><text x="66.5" y="72.6">D</text></g></g></svg></div>
       <div>
         <p class="dtag">DAILY CHALLENGE · <span id="dday"></span></p>
@@ -257,7 +266,7 @@
     </section>
 
     <!-- The quiz with friends has its own page (utlendingaleikurinn/). It is not one of the cabinets above: no leaderboard. -->
-    <section class="party" id="party">
+    <section class="party" id="party" data-cats="friends puzzle">
       <div class="pico" aria-hidden="true">🌍</div>
       <div>
         <p class="dtag">QUIZ WITH FRIENDS · NEW: DAILY DIVE</p>

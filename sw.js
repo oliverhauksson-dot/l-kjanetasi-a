@@ -31,6 +31,8 @@ CORE.push('js/tv.js', 'tv/demo.json');
 CORE.push('js/ticker.js');
 // The world champion's crown in Snake (who wears it always comes from the internet; offline the last name heard of is shown).
 CORE.push('js/crown.js');
+// The sidebar on the left of every page, with Home, search and the game categories.
+CORE.push('css/sidebar.css', 'js/sidebar.js');
 const HOME = new URL('./', self.location).href;
 
 self.addEventListener('install', (e) => {

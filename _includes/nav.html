@@ -1,10 +1,47 @@
 <!-- The menu at the top of every page. Pages pass root (the way back to the front page, like "../") and, except the
      front page, back: the words on the button that goes back to the games. A page whose back button goes somewhere else
      than the front page also passes to (the quiz pages: to="quiz/"). A new info page gets this line too. -->
-<nav class="topnav" aria-label="Site menu">
+{% assign side_home = include.root %}{% if include.root == "" %}{% assign side_home = "./" %}{% endif %}
+<nav class="topnav{% if include.back %} has-back{% endif %}" aria-label="Site menu">
+  <button class="side-btn{% unless include.back %} solo{% endunless %}" id="sidebtn" type="button" aria-controls="side" aria-expanded="false"><i aria-hidden="true"></i>MENU</button>
   {% if include.back %}<a class="back" href="{{ include.root }}{{ include.to }}">{{ include.back }}</a>{% endif %}
   <a href="{{ include.root }}games/">Game guides</a>
-  <a href="{{ include.root }}whats-new.html">What's new</a>
-  <a href="{{ include.root }}about.html">About</a>
-  <a href="{{ include.root }}contact.html">Contact</a>
+  <a class="tn-new" href="{{ include.root }}whats-new.html">What's new</a>
+  <a class="tn-more" href="{{ include.root }}about.html">About</a>
+  <a class="tn-more" href="{{ include.root }}contact.html">Contact</a>
 </nav>
+<!-- The sidebar on the left (css/sidebar.css, js/sidebar.js). Big screens show it all the time, tablets show only the
+     icons (it opens wider under the mouse), and phones open it with the MENU button above.
+     A category link is href="#<name>" with data-cat="<name>": it shows the game cards whose data-cats (in
+     _includes/cards.html) has that name. data-title is the heading above those cards and data-blurb the line under it.
+     A new category is one line here and its name in data-cats on its games' cards. -->
+<nav class="side" id="side" aria-label="Games menu">
+  <a class="side-logo" href="{{ side_home }}" aria-label="jurtu.com front page"><img src="{{ include.root }}icons/favicon.svg" alt="" width="30" height="30"><span><b>jurtu</b>.com</span></a>
+  <a href="{{ side_home }}" data-side="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7M6 9.2V20h4.2v-5.5h3.6V20H18V9.2"/></svg><span>Home</span></a>
+  <a href="{{ include.root }}#search" data-side="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.3"/><path d="m15.4 15.4 5 5"/></svg><span>Search games</span></a>
+  <a href="{{ include.root }}#recent" data-side="recent" data-cat="recent" data-title="Recently played" data-blurb="The games you played last on this device." data-empty="Nothing here yet. Play a game and it shows up here."><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span>Recently played</span></a>
+  <a href="{{ include.root }}#new" data-side="new" data-cat="new" data-title="New games" data-blurb="The newest games on jurtu.com." data-empty="No brand-new games right now. A new one is on the way!"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m11 3 1.9 5.1L18 10l-5.1 1.9L11 17l-1.9-5.1L4 10l5.1-1.9Z"/><path d="M18.5 15v5M16 17.5h5"/></svg><span>New games</span></a>
+  <a href="{{ include.root }}#daily" data-side="daily"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h3"/></svg><span>Daily challenge</span></a>
+  <a href="{{ include.root }}#leaderboard" data-side="leaderboard"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0ZM8 6H5a3 3 0 0 0 3.2 4M16 6h3a3 3 0 0 1-3.2 4M12 13v4M8.5 20h7M10 17h4"/></svg><span>Leaderboard</span></a>
+  <a href="{{ include.root }}#badges" data-side="badges"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="15" r="5"/><path d="M9.3 10.8 6.5 3.5h3.8L12 7.3l1.7-3.8h3.8l-2.8 7.3"/></svg><span>My badges</span></a>
+  <a href="{{ include.root }}#tv" data-side="tv"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6.5" width="18" height="12.5" rx="2.5"/><path d="m8.5 3 3.5 3.5L15.5 3M10.5 10.5v5l4-2.5Z"/></svg><span>Jurtu TV</span></a>
+  <a href="{{ include.root }}#random" data-side="random"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3.5"/><path d="M8.5 8.5h.01M15.5 15.5h.01M12 12h.01M15.5 8.5h.01M8.5 15.5h.01"/></svg><span>Random game</span></a>
+
+  <p class="side-h">Categories</p>
+  <a href="{{ include.root }}#sports" data-side="sports" data-cat="sports" data-title="Sports games" data-blurb="Ski, golf, pool, ping pong, fishing and more."><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="m12 8 3.4 2.5-1.3 4H9.9l-1.3-4ZM12 3.5V8m3.4 2.5 4.3-1.4m-5.6 5.4 2.6 3.7m-6.8-3.7-2.6 3.7m1.3-8.1L4.3 9.1"/></svg><span>Sports</span></a>
+  <a href="{{ include.root }}#racing" data-side="racing" data-cat="racing" data-title="Racing games" data-blurb="Cars, motorbikes and race starts. Floor it!"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 21V3.5"/><path d="M5.5 4h13l-2.6 4.5 2.6 4.5h-13"/><path d="M9.5 4v9M13.5 4v9M5.5 8.5h11.4" opacity=".55"/></svg><span>Racing</span></a>
+  <a href="{{ include.root }}#action" data-side="action" data-cat="action" data-title="Action games" data-blurb="Fast games for quick fingers."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 2.5 5 13.5h6.2L10 21.5l8.5-11h-6.2Z"/></svg><span>Action</span></a>
+  <a href="{{ include.root }}#arcade" data-side="arcade" data-cat="arcade" data-title="Arcade classics" data-blurb="Snake, Breakout, Invaders and the other old favourites."><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="6.5" r="2.5"/><path d="M12 9v5.5M4 17.5a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v1A1.5 1.5 0 0 1 18.5 20h-13A1.5 1.5 0 0 1 4 18.5Z"/></svg><span>Arcade classics</span></a>
+  <a href="{{ include.root }}#puzzle" data-side="puzzle" data-cat="puzzle" data-title="Puzzle and strategy games" data-blurb="Words, quizzes, memory and clever plans."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7.5h3.5a2 2 0 1 1 4 0H16V11a2 2 0 1 1 0 4v3.5H5Z"/></svg><span>Puzzle &amp; strategy</span></a>
+  <a href="{{ include.root }}#3d" data-side="3d" data-cat="3d" data-title="3D games" data-blurb="Full 3D worlds, right in your browser."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9Z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9"/></svg><span>3D games</span></a>
+  <a href="{{ include.root }}#friends" data-side="friends" data-cat="friends" data-title="Play with friends" data-blurb="Race, duel and quiz your friends."><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 19.5a6 6 0 0 1 12 0"/><circle cx="16.5" cy="9" r="2.6"/><path d="M15.8 14a4.8 4.8 0 0 1 5.2 4.8"/></svg><span>With friends</span></a>
+  <a href="{{ include.root }}#winter" data-side="winter" data-cat="winter" data-title="Snow and winter games" data-blurb="Skiing, sleighs and snowy mountains."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9M9.5 4.5 12 6l2.5-1.5M9.5 19.5 12 18l2.5 1.5"/></svg><span>Snow &amp; winter</span></a>
+
+  <p class="side-h">More</p>
+  <a href="{{ include.root }}utlendingaleikurinn/"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.4 3.4 5.4 3.4 8.5s-1 6.1-3.4 8.5c-2.4-2.4-3.4-5.4-3.4-8.5s1-6.1 3.4-8.5Z"/></svg><span>Quiz with friends</span></a>
+  <a href="{{ include.root }}games/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5C10 5 7.5 4.5 4 4.8v13.5c3.5-.3 6 .2 8 1.7 2-1.5 4.5-2 8-1.7V4.8c-3.5-.3-6 .2-8 1.7ZM12 6.5V20"/></svg><span>Game guides</span></a>
+  <a href="{{ include.root }}whats-new.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15ZM10 20.5a2 2 0 0 0 4 0"/></svg><span>What's new</span></a>
+  <a href="{{ include.root }}about.html"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.7h.01"/></svg><span>About</span></a>
+  <a href="{{ include.root }}contact.html"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="m4 7 8 6 8-6"/></svg><span>Contact</span></a>
+</nav>
+<div class="side-dim" id="sidedim" hidden></div>
