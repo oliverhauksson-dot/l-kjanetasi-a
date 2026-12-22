@@ -1,28 +1,31 @@
 /* Zombie Detention, small test: everything that is drawn.
-   The canteen was built and lit in Blender (light maps + colour table), so the browser only has to look the light up.
+   Each room was built and lit in Blender (light maps + colour table), so the browser only has to look the light up.
    Characters are vertex tables: every frame of every walk is stored in a texture and picked in the vertex shader, so a
-   whole horde is one draw call per kind of zombie. Shadows are the same shapes pressed flat along the sun, painted with
-   the floor's own colour without sunlight, so they never look darker than a real shadow would. */
+   whole horde is one draw call per kind of zombie. Their light comes from one small light map of the whole school.
+   Shadows are the same shapes pressed flat along the sun. They only mark the floor (in the stencil), and the marked floor is
+   then painted again without sunlight, so a shadow never looks darker than a real one would.
+   Walls south of you sink down, or you would only see their backs. */
 function createWorld(canvas, base) {
-  const T = THREE, D = window.ZOMBIE_DATA, ROOM = D.room;
+  const T = THREE, D = window.ZOMBIE_DATA, MAP = window.ZOMBIE_MAP, WX = MAP.x1 - MAP.x0, WZ = MAP.z1 - MAP.z0;
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.outputColorSpace = T.LinearSRGBColorSpace; // The colour table already gives finished screen colours.
   renderer.setClearColor(0x05060a, 1);
   renderer.autoClear = true;
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(31.9, 16 / 9, 1, 60);
   const SUN = new T.Vector3(1, .40, -.22).normalize(); // Points at the sun.
-  const X = ROOM.X, Y = ROOM.Y;
 
   // ---------- files
-  const wait = [], loader = new T.TextureLoader();
+  const wait = [], loader = new T.TextureLoader(), all = [];
+  const small = matchMedia('(pointer: coarse)').matches || (navigator.deviceMemory || 8) <= 4; // Little memory: keep the pictures of the walls and tables smaller.
   let done = 0, total = 0, onLoad = () => {};
-  function tex(name, srgb, mips = true) {
+  function tex(name, srgb, max = 0) {
     total++;
-    const t = new T.Texture();
+    const t = new T.Texture(), mips = true; all.push(t);
     wait.push(new Promise((ok, bad) => loader.load(base + name, (l) => {
-      t.image = l.image; t.colorSpace = srgb ? T.SRGBColorSpace : T.NoColorSpace; t.generateMipmaps = mips;
+      t.image = l.image; if (small && max && l.image.width > max) { const c = document.createElement('canvas'); c.width = max; c.height = Math.round(l.image.height * max / l.image.width); const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(l.image, 0, 0, c.width, c.height); t.image = c; }
+      t.colorSpace = srgb ? T.SRGBColorSpace : T.NoColorSpace; t.generateMipmaps = mips;
       t.minFilter = mips ? T.LinearMipmapLinearFilter : T.LinearFilter; t.magFilter = T.LinearFilter;
-      t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); t.needsUpdate = true; done++; onLoad(done / total); ok();
+      t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); t.needsUpdate = true; done++; onLoad(done / total * .75); ok();
     }, undefined, () => bad(new Error('Could not load ' + name)))));
     return t;
   }
@@ -58,18 +61,22 @@ function createWorld(canvas, base) {
   }
 
   // ---------- shared shader parts
-  const LM = ROOM.range;
+  // Where there is floor (rooms and doorways). Zombies coming in through a dark door are not drawn before they are inside.
+  const inside = new T.DataTexture(new Uint8Array(Math.round(WX * 8) * Math.round(WZ * 8)), Math.round(WX * 8), Math.round(WZ * 8), T.RedFormat); inside.magFilter = inside.minFilter = T.LinearFilter; inside.unpackAlignment = 1;
+  { const d = inside.image, fill = (x0, z0, x1, z1) => { for (let j = Math.max(0, Math.round((MAP.z1 - z1) * 8)); j < Math.min(d.height, Math.round((MAP.z1 - z0) * 8)); j++) for (let i = Math.max(0, Math.round((x0 - MAP.x0) * 8)); i < Math.min(d.width, Math.round((x1 - MAP.x0) * 8)); i++) d.data[j * d.width + i] = 255; };
+    for (const o of MAP.rooms) fill(o.x - o.X - .3, o.z - o.Y - .3, o.x + o.X + .3, o.z + o.Y + .3); inside.needsUpdate = true; }
   const U = { // Uniforms that every material shares (the same objects, so one change reaches all).
     lut: { value: lut }, res: { value: new T.Vector2(1, 1) }, time: { value: 0 }, sunDir: { value: SUN }, fine: { value: 1 },
     flash: { value: new T.Vector4(0, 0, 0, 0) }, flashCol: { value: new T.Vector3(1, .55, .18) },
-    tAmb: { value: tex('floor-amb.webp') }, tSun: { value: tex('floor-sun.webp') }, tFloor: { value: tex('floor.webp', true) }, tWet: { value: tex('floor-wet.webp') },
-    rAmb: { value: LM.floor_amb }, rSun: { value: LM.floor_sun }, sign: { value: 1 }, dim: { value: 0 },
+    tAmb: { value: tex('world-amb.webp') }, tSun: { value: tex('world-sun.webp', false, 1280) }, tIn: { value: inside },
+    lampPos: { value: [0, 0, 0].map(() => new T.Vector3(0, -99, 0)) }, lampCol: { value: [0, 0, 0].map(() => new T.Vector3()) },
+    rAmb: { value: MAP.amb }, rSun: { value: MAP.sun }, sign: { value: 1 }, dim: { value: 0 }, you: { value: new T.Vector2() },
   };
   const COMMON = `
     precision highp float; precision highp sampler3D;
     uniform sampler3D lut; uniform vec2 res; uniform float time, fine, sign, dim; uniform vec4 flash; uniform vec3 flashCol, sunDir;
-    uniform sampler2D tAmb, tSun, tFloor, tWet; uniform float rAmb, rSun;
-    vec2 floorUv(vec2 p){ return vec2(p.x + ${X.toFixed(1)}, ${Y.toFixed(1)} - p.y) / vec2(${(2 * X).toFixed(1)}, ${(2 * Y).toFixed(1)}); }
+    uniform sampler2D tAmb, tSun, tIn; uniform float rAmb, rSun;
+    vec2 floorUv(vec2 p){ return vec2(p.x - ${MAP.x0.toFixed(2)}, ${MAP.z1.toFixed(2)} - p.y) / vec2(${WX.toFixed(2)}, ${WZ.toFixed(2)}); }
     vec3 un(vec3 c, float r){ return c * c * r; }`;
   const FRAG = `
     vec3 grade(vec3 c){
@@ -79,49 +86,71 @@ function createWorld(canvas, base) {
       return mix(c, vec3(c.g * .5, 0., 0.) + c * vec3(1.05, .55, .55), dim);
     }
     vec3 flashAt(vec3 p){ vec3 d = p - flash.xyz; return flashCol * flash.w / (1. + dot(d, d) * 1.6); }
-    float inRoom(vec3 p){ return step(abs(p.x), ${(X + .16).toFixed(2)}) * step(${(-Y - .16).toFixed(2)}, p.z); }`;
+    float inRoom(vec3 p){ return step(.5, texture(tIn, floorUv(p.xz)).r); }`;
   const mat = (vs, fs, u = {}, o = {}) => new T.ShaderMaterial({ glslVersion: T.GLSL3, uniforms: { ...U, ...u }, vertexShader: COMMON + vs, fragmentShader: COMMON + FRAG + '\nout vec4 col;\n' + fs, ...o });
 
-  // The signs and the windows as seen in the wet floor: follow the mirrored view line to the wall and look what is there.
+  // ---------- the rooms
+  // The neon signs as seen in the wet floor: follow the mirrored view line to the north wall and look what hangs there.
   const REFLECT = `
+    uniform vec4 signAt[NS]; uniform vec3 signCol[NS]; uniform float northWall, cut;
     float slab(vec2 p, vec2 c, vec2 h, float s){ vec2 d = abs(p - c) - h; return (1. - smoothstep(0., s, d.x)) * (1. - smoothstep(0., s, d.y)); }
     vec3 mirror(vec3 p, vec3 n, float blur){
       vec3 r = reflect(normalize(p - cameraPosition), n), o = vec3(0.);
-      if (r.z < -.02) { float t = (-${Y.toFixed(1)} - p.z) / r.z; vec2 h = (p + r * t).xy; float s = .12 + t * blur;
-        o += vec3(1., .04, .34) * 5. * slab(h, vec2(5., 2.25), vec2(1.5, .16), s) / (1. + s * 1.5);
-        o += vec3(.02, .62, 1.) * 4.5 * sign * slab(h, vec2(-6.2, 2.3), vec2(1.5, .13), s) / (1. + s * 1.5);
-        o += vec3(.5, .8, .9) * .8 * slab(h, vec2(9.2, 1.2), vec2(.35, .7), s) / (1. + s * 1.5); }
+      if (r.z < -.02 && cut > 2.) { float t = (northWall - p.z) / r.z; vec2 h = (p + r * t).xy; float s = .12 + t * blur;
+        for (int i = 0; i < NS; i++) { vec3 c = signCol[i]; o += c * 4.8 * (c.r < .05 && c.b > .9 ? sign : 1.) * slab(h, signAt[i].xy, signAt[i].zw, s) / (1. + s * 1.5); } }
       return o;
     }`;
   const FLOORFS = (sun) => `
-    in vec3 wp; ${REFLECT}
+    uniform sampler2D tFloor, tWet, tA, tS; uniform float rA, rS; in vec3 wp; in vec2 vu; ${REFLECT}
     void main(){
-      if (inRoom(wp) < .5) discard;
-      vec2 uv = floorUv(wp.xz); vec3 a = texture(tFloor, uv).rgb; vec3 l = un(texture(tAmb, uv).rgb, rAmb)${sun ? ' + un(texture(tSun, uv).rgb, rSun)' : ''} + flashAt(wp);
+      vec3 a = texture(tFloor, vu).rgb; vec3 l = un(texture(tA, vu).rgb, rA)${sun ? ' + un(texture(tS, vu).rgb, rS)' : ''} + flashAt(wp);
       vec3 c = a * l;
-      if (fine > .5) { float w = texture(tWet, uv).r; vec3 n = normalize(vec3((a.r - .25) * .05, 1., (a.g - .25) * .05)); c += mirror(wp, n, mix(.5, .10, w)) * mix(.035, .22, w); }
+      if (fine > .5) { float w = texture(tWet, vu).r; vec3 n = normalize(vec3((a.r - .25) * .05, 1., (a.g - .25) * .05)); c += mirror(wp, n, mix(.5, .10, w)) * mix(.035, .22, w); }
       col = vec4(grade(c), 1.);
     }`;
-  const FLATVS = 'out vec3 wp; void main(){ vec4 p = modelMatrix * vec4(position, 1.); wp = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }';
-  const plane = new T.PlaneGeometry(2 * X, 2 * Y).rotateX(-Math.PI / 2);
-  const floor = new T.Mesh(plane, mat(FLATVS, FLOORFS(true))); floor.renderOrder = -10; scene.add(floor);
-
-  // Walls, tables and everything else that stands still.
-  const props = new T.Mesh(geometry(ROOM.props), mat(
-    'out vec2 vu; out vec3 wp; void main(){ vu = uv; vec4 p = modelMatrix * vec4(position, 1.); wp = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }',
-    'uniform sampler2D tAlb, tA, tS; uniform float rA, rS; in vec2 vu; in vec3 wp; void main(){ vec3 c = texture(tAlb, vu).rgb * (un(texture(tA, vu).rgb, rA) + un(texture(tS, vu).rgb, rS) + flashAt(wp)); col = vec4(grade(c), 1.); }',
-    { tAlb: { value: tex('props.webp', true) }, tA: { value: tex('props-amb.webp') }, tS: { value: tex('props-sun.webp') }, rA: { value: LM.props_amb }, rS: { value: LM.props_sun } }));
-  scene.add(props);
-  const neon = new T.Mesh(geometry(ROOM.neon), mat('out vec3 vc; void main(){ vc = color; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-    'in vec3 vc; void main(){ float s = vc.r > .5 ? 1. : sign; col = vec4(grade(vc * 5.2 * s), 1.); }', {}, { vertexColors: true }));
-  scene.add(neon);
-  // Sunset behind the windows.
-  const sky = new T.Mesh(new T.PlaneGeometry(14, 2.6), mat('out vec2 vu; void main(){ vu = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-    'in vec2 vu; void main(){ col = vec4(grade(mix(vec3(5.5, 1.9, .55), vec3(2.2, .5, .75), vu.y)), 1.); }'));
-  sky.rotation.y = -Math.PI / 2; sky.position.set(X + .42, 1.4, 0); scene.add(sky);
+  const ROOMVS = 'out vec2 vu; out vec3 wp; void main(){ vu = uv; vec4 p = modelMatrix * vec4(position, 1.); wp = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }';
+  const sillGeo = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), sill = mat(ROOMVS, 'in vec3 wp; void main(){ vec3 l = un(textureLod(tAmb, floorUv(wp.xz), 1.).rgb, rAmb) + vec3(.03, .04, .06); col = vec4(grade(vec3(.17, .16, .15) * (l + flashAt(wp))), 1.); }');
+  const LOW = .28, HIGH = 2.95, rooms = MAP.rooms.map((o) => {
+    const at = new T.Group(); at.position.set(o.x, 0, o.z); scene.add(at); const cutAt = { value: HIGH }, defs = { NS: o.signs.length };
+    // Doorways: middle x and z, half width, half depth. They get a floor, and nothing hangs over them when the wall is down.
+    const doors = [...o.doors.north.map((x) => [x, -o.Y - .3, .85, .3]), ...o.doors.west.map((z) => [-o.X - .3, z, .3, .85]), ...o.doors.east.map((z) => [o.X + .3, z, .3, .85]), ...o.dark.map(([x, z, dx, dz]) => dz ? [x, -o.Y - .15, .85, .15] : [-Math.sign(dx) * (o.X + .15), z, .15, .85])];
+    for (const [x, z, w, d] of doors) { const m = new T.Mesh(sillGeo, sill); m.position.set(x, 0, z); m.scale.set(w * 2, 1, d * 2); m.renderOrder = -9.5; at.add(m); }
+    const u = { tFloor: { value: tex(o.name + '-floor.webp', true, 1536) }, tWet: { value: tex(o.name + '-wet.webp', false, 640) }, tA: { value: tex(o.name + '-amb.webp') }, tS: { value: tex(o.name + '-sun.webp', false, 1024) }, rA: { value: o.range.amb }, rS: { value: o.range.sun },
+      signAt: { value: o.signs.map((s) => new T.Vector4(o.x + s[0], s[1], s[2], s[3])) }, signCol: { value: o.signs.map((s) => new T.Vector3(s[4], s[5], s[6])) }, northWall: { value: o.z - o.Y }, cut: cutAt };
+    // The floor. A long hall is stored as strips above each other.
+    const g = new T.BufferGeometry(), v = [], q = [], ix = []; for (let k = 0; k < o.rows; k++) { const x0 = -o.X + 2 * o.X * k / o.rows, x1 = x0 + 2 * o.X / o.rows, i = k * 4; v.push(x0, 0, o.Y, x1, 0, o.Y, x1, 0, -o.Y, x0, 0, -o.Y); const a = 1 - (k + 1) / o.rows, b = 1 - k / o.rows; q.push(0, a, 1, a, 1, b, 0, b); ix.push(i, i + 1, i + 2, i, i + 2, i + 3); }
+    g.setAttribute('position', new T.Float32BufferAttribute(v, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(q, 2)); g.setIndex(ix);
+    const floor = new T.Mesh(g, mat(ROOMVS, FLOORFS(true), u, { defines: defs })); floor.renderOrder = -10; at.add(floor);
+    const shaded = new T.Mesh(g, mat(ROOMVS, FLOORFS(false), u, { defines: defs, stencilWrite: true, stencilRef: 1, stencilFunc: T.EqualStencilFunc })); shaded.renderOrder = -8.5; at.add(shaded);
+    // Walls, tables and everything else that stands still. "cut" presses the walls down, but keeps the order of their layers.
+    at.add(new T.Mesh(geometry(o.props), mat(
+      `uniform float cut; out vec2 vu; out vec3 wp; void main(){ vu = uv; vec3 q = position; if (cut < 2.9 && (q.z < ${(1.15 - o.Y).toFixed(2)} || abs(q.x) > ${(o.X - .02).toFixed(2)}) && q.y > cut) q.y = cut + (q.y - cut) * .004; vec4 p = modelMatrix * vec4(q, 1.); wp = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }`,
+      `uniform sampler2D tAlb, tPA, tPS; uniform float rPA, rPS, cut; uniform vec2 you; uniform vec4 door[${doors.length}]; in vec2 vu; in vec3 wp;
+      void main(){ if (wp.y > (cut < 2.3 ? .1 : 2.2)) for (int i = 0; i < ${doors.length}; i++) { vec2 e = abs(wp.xz - door[i].xy) - door[i].zw; if (max(e.x, e.y) < .0 && (cut < 2.3 || distance(you, door[i].xy) < 1.7)) discard; } vec3 c = texture(tAlb, vu).rgb * (un(texture(tPA, vu).rgb, rPA) + un(texture(tPS, vu).rgb, rPS) + flashAt(wp)); col = vec4(grade(c), 1.); }`,
+      { cut: cutAt, door: { value: doors.map(([x, z, w, d]) => new T.Vector4(o.x + x, o.z + z, w === .85 ? w : .42, d === .85 ? d : .42)) }, tAlb: { value: tex(o.name + '-props.webp', true, 1280) }, tPA: { value: tex(o.name + '-pamb.webp', false, 768) }, tPS: { value: tex(o.name + '-psun.webp', false, 768) }, rPA: { value: o.range.pamb }, rPS: { value: o.range.psun } })));
+    const lit = new T.Mesh(geometry(o.neon), mat('out vec3 vc; void main(){ vc = color; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+      'in vec3 vc; void main(){ float s = vc.r < .05 && vc.b > .9 ? sign : 1.; col = vec4(grade(vc * 5.2 * s), 1.); }', {}, { vertexColors: true })); at.add(lit);
+    const signs = new T.Group(); at.add(signs);
+    for (const [x, y, w, , cr, cg, cb] of o.signs) if (w > .5) { // A soft halo around each sign.
+      const m = new T.Mesh(new T.PlaneGeometry(w * 2 + 2, 2), mat('out vec2 q; void main(){ q = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+        `in vec2 q; void main(){ vec2 e = max(abs(q) - vec2(.62, .12), 0.) / vec2(.38, .88); float s = max(0., 1. - length(e)); col = vec4(vec3(${Math.min(1, cr + .03).toFixed(2)}, ${Math.min(1, cg + .05).toFixed(2)}, ${Math.min(1, cb + .08).toFixed(2)}) * s * s * s * .42 ${cr < .05 && cb > .9 ? '* sign' : ''}, 1.); }`, {}, { transparent: true, depthWrite: false, blending: T.AdditiveBlending }));
+      m.position.set(x, y, -o.Y + .3); m.rotation.x = -.38; m.renderOrder = 4; signs.add(m); }
+    if (o.name === 'canteen') { // Sunset behind the canteen's windows.
+      const sky = new T.Mesh(new T.PlaneGeometry(14, 2.6), mat('out vec2 vu; void main(){ vu = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', 'in vec2 vu; void main(){ col = vec4(grade(mix(vec3(5.5, 1.9, .55), vec3(2.2, .5, .75), vu.y)), 1.); }'));
+      sky.rotation.y = -Math.PI / 2; sky.position.set(o.X + .28, 1.4, 0); signs.add(sky); }
+    return { ...o, at, cutAt, lit, signs };
+  });
+  const LAMPS = MAP.rooms.flatMap((o) => o.signs.filter((s) => s[2] > .5).map((s) => ({ p: new T.Vector3(o.x + s[0], 2.1, o.z - o.Y + .6), c: new T.Vector3(s[4], s[5] + .05, s[6] + .08), flicker: s[4] < .05 && s[6] > .9 })));
+  // Which walls are in the way, and which three signs light the characters.
+  function lookFrom(x, z, dt) {
+    U.you.value.set(x, z);
+    for (const o of rooms) { const want = o.z - o.Y > z - .1 ? LOW : HIGH, c = o.cutAt; c.value += (want - c.value) * Math.min(1, dt * 11); if (Math.abs(want - c.value) < .01) c.value = want; o.lit.visible = o.signs.visible = c.value > 2.2; }
+    LAMPS.sort((a, b) => (a.p.x - x) ** 2 + (a.p.z - z) ** 2 - (b.p.x - x) ** 2 - (b.p.z - z) ** 2);
+    for (let i = 0; i < 3; i++) { U.lampPos.value[i].copy(LAMPS[i].p); U.lampCol.value[i].copy(LAMPS[i].c).multiplyScalar(LAMPS[i].flicker ? U.sign.value : 1); }
+  }
 
   // ---------- characters
-  const MAX = 110, dummy = new T.Object3D(), M4 = new T.Matrix4();
+  const MAX = 110, dummy = new T.Object3D(), M4 = new T.Matrix4(), Q = new T.Quaternion(), UP = new T.Vector3(0, 1, 0), V1 = new T.Vector3(), V2 = new T.Vector3();
   const VAT = `
     uniform highp sampler2D tPos, tNor; uniform vec3 lo, hi; in float vid, low; in vec4 anim, more;
     vec3 at(float r){ return lo + texelFetch(tPos, ivec2(int(vid + .5), int(r + .5)), 0).xyz * (hi - lo); }
@@ -134,19 +163,18 @@ function createWorld(canvas, base) {
     void main(){ vu = uv; hurt = anim.w; gone = more.w; vec3 n = mix(nt(anim.x), nt(anim.y), anim.z); if (more.y > .001) n = mix(n, nt(more.x), more.y); n = yaw(n, more.z * low);
       vec4 p = instanceMatrix * vec4(pose(), 1.); wp = p.xyz; vn = mat3(instanceMatrix) * n; gl_Position = projectionMatrix * viewMatrix * p; }`;
   const CHARFS = `
-    uniform sampler2D tAlb, tN; uniform vec3 eye; in vec2 vu; in vec3 wp, vn; in float hurt, gone;
+    uniform sampler2D tAlb, tN; uniform vec3 eye, lampPos[3], lampCol[3]; in vec2 vu; in vec3 wp, vn; in float hurt, gone;
     void main(){
       if (inRoom(wp) < .5) discard;
       vec4 a = texture(tAlb, vu); vec3 n = normalize(vn);
       if (fine > .5) { vec3 dx = dFdx(wp), dy = dFdy(wp); vec2 ux = dFdx(vu), uy = dFdy(vu); vec3 t = dx * uy.y - dy * ux.y, b = dy * ux.x - dx * uy.x; float k = inversesqrt(max(dot(t, t), dot(b, b)) + 1e-12);
         vec3 m = texture(tN, vu).xyz * 2. - 1.; n = normalize(t * k * m.x * 1.4 + b * k * m.y * 1.4 + n * m.z); }
-      vec2 f = floorUv(wp.xz); vec3 amb = un(textureLod(tAmb, f, 4.).rgb, rAmb);
+      vec2 f = floorUv(wp.xz); vec3 amb = un(textureLod(tAmb, f, 1.).rgb, rAmb);
       vec2 g = floorUv(wp.xz - sunDir.xz / sunDir.y * wp.y); vec3 sl = un(textureLod(tSun, g, 0.).rgb, rSun); float sv = smoothstep(.12, .75, sl.r) * step(0., min(g.x, g.y)) ;
       if (g.x > 1. || g.y > 1. || g.x < 0. || g.y < 0.) sv = .35;
       vec3 v = normalize(cameraPosition - wp), h = normalize(v + sunDir); float nl = max(dot(n, sunDir), 0.);
       vec3 l = amb * mix(.55, 1.45, n.y * .5 + .5) + vec3(.10, .13, .20) * (.6 + .4 * n.y) + vec3(1., .42, .20) * 3.9 * nl * sv;
-      vec3 pd = vec3(5., 2.1, -6.4) - wp; float pl = dot(pd, pd); l += vec3(1., .08, .45) * 2.6 * max(dot(n, pd) / sqrt(pl), 0.) / (1. + pl * .45);
-      pd = vec3(-6.2, 2.1, -6.4) - wp; pl = dot(pd, pd); l += vec3(.06, .7, 1.) * 2.2 * sign * max(dot(n, pd) / sqrt(pl), 0.) / (1. + pl * .45);
+      for (int i = 0; i < 3; i++) { vec3 pd = lampPos[i] - wp; float pl = dot(pd, pd); l += lampCol[i] * 2.4 * max(dot(n, pd) / sqrt(pl), 0.) / (1. + pl * .45); }
       vec3 fd = flash.xyz - wp; l += flashAt(wp) * max(dot(n, normalize(fd)), .15) * 1.4;
       float rim = pow(1. - max(dot(n, v), 0.), 3.); l += (vec3(.25, .42, .75) + vec3(1., .42, .2) * sv) * rim * .8;
       vec3 c = a.rgb * l + vec3(1., .5, .28) * pow(max(dot(n, h), 0.), 28.) * sv * .5;
@@ -167,7 +195,7 @@ function createWorld(canvas, base) {
     const anim = new T.InstancedBufferAttribute(new Float32Array(max * 4), 4), more = new T.InstancedBufferAttribute(new Float32Array(max * 4), 4);
     anim.setUsage(T.DynamicDrawUsage); more.setUsage(T.DynamicDrawUsage); geo.setAttribute('anim', anim); geo.setAttribute('more', more);
     const u = { tPos: { value: tp }, tNor: { value: tn }, lo: { value: new T.Vector3(...g.lo) }, hi: { value: new T.Vector3(...g.hi) }, tAlb: { value: tex(name + '.webp', true) }, tN: { value: tex(name + '-n.webp') }, eye: { value: new T.Vector3(...eye) } };
-    const mesh = new T.InstancedMesh(geo, mat(CHARVS, CHARFS, u), max), shade = new T.InstancedMesh(geo, mat(SHADOWVS, FLOORFS(false), u, { side: T.DoubleSide }), max);
+    const mesh = new T.InstancedMesh(geo, mat(CHARVS, CHARFS, u), max), shade = new T.InstancedMesh(geo, mat(SHADOWVS, 'in vec3 wp; void main(){ col = vec4(0.); }', u, { side: T.DoubleSide, colorWrite: false, depthWrite: false, stencilWrite: true, stencilRef: 1, stencilZPass: T.ReplaceStencilOp }), max);
     shade.instanceMatrix = mesh.instanceMatrix; mesh.instanceMatrix.setUsage(T.DynamicDrawUsage); mesh.frustumCulled = shade.frustumCulled = false; shade.renderOrder = -9;
     mesh.count = shade.count = 0; scene.add(shade, mesh);
     chars[name] = { mesh, shade, anim, more, count: 0, max, meta: g };
@@ -203,26 +231,21 @@ function createWorld(canvas, base) {
   const SOFT = 'void main(){ float d = length(q); if (d > 1.) discard; float s = 1. - d; ';
   const blob = quads(160, true, SOFT + 'if (inRoom(wp) < .5) discard; col = vec4(0., 0., .02, s * s * k.a * 1.15); }', T.NormalBlending); blob.m.renderOrder = -8;
   const glow = quads(600, false, SOFT + 'if (inRoom(wp) < .5) discard; col = vec4(k.rgb * s * s * k.a, 1.); }', T.AdditiveBlending); glow.m.renderOrder = 6;
-  const puffs = quads(260, false, SOFT + 'vec3 l = .35 + un(textureLod(tAmb, floorUv(wp.xz), 3.).rgb, rAmb) + un(textureLod(tSun, floorUv(wp.xz), 2.).rgb, rSun) * .5; col = vec4(grade(k.rgb * l), smoothstep(0., .7, s) * k.a); }', T.NormalBlending); puffs.m.renderOrder = 5;
+  const puffs = quads(260, false, SOFT + 'vec3 l = .35 + un(textureLod(tAmb, floorUv(wp.xz), 0.).rgb, rAmb) + un(textureLod(tSun, floorUv(wp.xz), .5).rgb, rSun) * .5; col = vec4(grade(k.rgb * l), smoothstep(0., .7, s) * k.a); }', T.NormalBlending); puffs.m.renderOrder = 5;
   const rings = quads(24, true, 'void main(){ float d = length(q); float r = smoothstep(.80, .97, d) * (1. - smoothstep(.97, 1., d)) + .13 * step(d, .97) * d * d; col = vec4(k.rgb * r * k.a, 1.); }', T.AdditiveBlending); rings.m.renderOrder = -7;
   // Dust in the sunbeams.
   const motes = quads(150, false, 'void main(){ float d = length(q); if (d > 1.) discard; vec2 f = floorUv(wp.xz - sunDir.xz / sunDir.y * wp.y); float s = un(textureLod(tSun, f, 0.).rgb, rSun).r; col = vec4(vec3(1., .62, .34) * (1. - d) * s * k.a, 1.); }', T.AdditiveBlending); motes.m.renderOrder = 7;
-  const mote = Array.from({ length: 150 }, () => [Math.random() * 2 * X - X, .3 + Math.random() * 2.2, Math.random() * 2 * Y - Y, Math.random() * 6.28, .008 + Math.random() * .014]);
-  // Neon halo around the signs.
-  const halo = (x, y, z, w, h, c, key) => { const m = new T.Mesh(new T.PlaneGeometry(w, h), mat('out vec2 q; void main(){ q = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-    `in vec2 q; void main(){ vec2 e = max(abs(q) - vec2(.62, .12), 0.) / vec2(.38, .88); float s = max(0., 1. - length(e)); col = vec4(vec3(${c}) * s * s * s * .42 ${key ? '* sign' : ''}, 1.); }`, {}, { transparent: true, depthWrite: false, blending: T.AdditiveBlending })); m.position.set(x, y, z); m.rotation.x = -.38; m.renderOrder = 4; scene.add(m); };
-  halo(5, 2.25, -Y + .3, 5, 2.1, '1., .10, .42'); halo(-6.2, 2.3, -Y + .3, 5, 1.8, '.05, .62, 1.', true);
-
+  const mote = Array.from({ length: 150 }, () => [Math.random() * 20, .3 + Math.random() * 2.2, Math.random() * 14, Math.random() * 6.28, .008 + Math.random() * .014]);
   // ---------- slime, drops, guns
   const LIT = `
-    vec3 light(vec3 p, vec3 n, out float sv){ vec3 a = un(textureLod(tAmb, floorUv(p.xz), 3.).rgb, rAmb); vec2 g = floorUv(p.xz - sunDir.xz / sunDir.y * p.y); sv = smoothstep(.12, .75, un(textureLod(tSun, g, 0.).rgb, rSun).r);
+    vec3 light(vec3 p, vec3 n, out float sv){ vec3 a = un(textureLod(tAmb, floorUv(p.xz), 0.).rgb, rAmb); vec2 g = floorUv(p.xz - sunDir.xz / sunDir.y * p.y); sv = smoothstep(.12, .75, un(textureLod(tSun, g, 0.).rgb, rSun).r);
       return a * mix(.6, 1.4, n.y * .5 + .5) + vec3(.10, .13, .2) + vec3(1., .42, .2) * 3.9 * max(dot(n, sunDir), 0.) * sv + flashAt(p) * 1.2; }`;
   const INVS = 'in vec3 tint; out vec3 vn, wp, vc; void main(){ vc = tint; vec4 p = instanceMatrix * vec4(position, 1.); wp = p.xyz; vn = normalize(mat3(instanceMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * p; }';
-  const SLIMEFS = LIT + REFLECT + `
+  const SLIMEFS = LIT + `
     in vec3 vn, wp, vc; void main(){ if (inRoom(wp) < .5) discard; vec3 n = normalize(vn), v = normalize(cameraPosition - wp), h = normalize(v + sunDir); float sv; vec3 l = light(wp, n, sv);
-      float wob = textureLod(tWet, wp.xz * vec2(.31, .43), 1.).r; vec3 b = mix(vec3(.07, .46, .02), vec3(.27, .82, .05), wob * .75 + .25 * n.y) * vc;
+      float wob = .5 + .5 * sin(wp.x * 5.1 + sin(wp.z * 3.7) * 1.6) * sin(wp.z * 4.3 + sin(wp.x * 2.9) * 1.8); vec3 b = mix(vec3(.07, .46, .02), vec3(.27, .82, .05), wob * .75 + .25 * n.y) * vc;
       vec3 c = b * (l + vec3(.10, .16, .05)) + vec3(1., .75, .55) * pow(max(dot(n, h), 0.), 90.) * (sv * 2.6 + .3) + vec3(.8, .95, 1.) * pow(max(dot(n, normalize(v + vec3(-.1, 1., -.25))), 0.), 160.) * 1.5;
-      if (fine > .5) c += mirror(wp, n, .25) * .10; col = vec4(grade(c), 1.); }`;
+      col = vec4(grade(c), 1.); }`;
   const splats = [0, 1, 2, 3].map((i) => instanced(geometry(D.items['splat' + i]), 40, SLIMEFS, -6));
   function instanced(geo, max, fs, order = 0) {
     const g = new T.InstancedBufferGeometry(); for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]); g.setIndex(geo.index);
@@ -232,6 +255,8 @@ function createWorld(canvas, base) {
   const drops = instanced(new T.IcosahedronGeometry(1, 2), 420, SLIMEFS);
   const SOLIDFS = LIT + 'in vec3 vn, wp, vc; void main(){ vec3 n = normalize(vn); float sv; vec3 c = vc * light(wp, n, sv); if (vc.r > 1.5) c = vc; col = vec4(grade(c), 1.); }';
   const bits = instanced(new T.BoxGeometry(1, 1, 1), 160, SOLIDFS);
+  const plates = instanced(new T.BoxGeometry(1, 1, 1), 40, SOLIDFS, -5); // Metal strips on the floor in the doorways.
+  function plate(x, z, w, d) { M4.compose(V2.set(x, -.02, z), Q.identity(), dummy.scale.set(w, .05, d)); plates.m.setMatrixAt(plates.n, M4); plates.tint.setXYZ(plates.n++, .13, .14, .15); plates.m.count = plates.n; }
   const guns = {};
   for (const k of ['staple', 'chalk']) {
     guns[k] = new T.Mesh(geometry(D.items[k]), mat('out vec3 vn, wp, vc; void main(){ vc = color; vec4 p = modelMatrix * vec4(position, 1.); wp = p.xyz; vn = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * p; }',
@@ -240,7 +265,6 @@ function createWorld(canvas, base) {
   }
   const laser = new T.Mesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0, 0, -.5), mat('out vec2 q; void main(){ q = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     'in vec2 q; void main(){ float s = 1. - abs(q.x * 2. - 1.); col = vec4(vec3(1., .05, .06) * s * mix(1., .45, q.y), 1.); }', {}, { transparent: true, depthWrite: false, blending: T.AdditiveBlending })); laser.renderOrder = 3; scene.add(laser);
-  const Q = new T.Quaternion(), UP = new T.Vector3(0, 1, 0), V1 = new T.Vector3(), V2 = new T.Vector3();
   function put(q, x, y, z, sx, sy, sz, dx = 0, dy = 1, dz = 0, r = 1, g = 1, b = 1) { // Long side (sy) along dx, dy, dz.
     if (q.n >= q.max) return; Q.setFromUnitVectors(UP, V1.set(dx, dy, dz).normalize()); M4.compose(V2.set(x, y, z), Q, dummy.scale.set(sx, sy, sz)); q.m.setMatrixAt(q.n, M4); q.tint.setXYZ(q.n++, r, g, b);
   }
@@ -268,14 +292,17 @@ function createWorld(canvas, base) {
   function pointAt(px, py, height) { // Where on a flat plane at this height the mouse points.
     ndc.set(px / W * 2 - 1, 1 - py / H * 2); ray.setFromCamera(ndc, camera); const o = ray.ray.origin, d = ray.ray.direction, t = (height - o.y) / d.y; return { x: o.x + d.x * t, z: o.z + d.z * t };
   }
+  const wrap = (v, c, w) => v - Math.round((v - c) / w) * w;
+  const spot = new T.Vector3(), sees = (x, z) => { spot.set(x, 1, z).project(camera); return Math.abs(spot.x) < 1.1 && Math.abs(spot.y) < 1.15; }; // Is this place on the screen?
   function draw(dt) {
     U.time.value += dt; const t = U.time.value; U.sign.value = Math.sin(t * 1.7) > .93 && Math.sin(t * 47) > 0 ? .25 : 1;
     for (const s of splats) s.n = 0;
     for (const p of pools) if (p) { p.t += dt; const k = p.size * Math.min(1, .35 + .65 * Math.sqrt(p.t / p.grow)), s = splats[p.kind]; M4.compose(V2.set(p.x, .004, p.z), Q.setFromAxisAngle(UP, p.rot), dummy.scale.set(k, Math.min(1.2, k * 1.3), k)); s.m.setMatrixAt(s.n++, M4); }
     for (const s of splats) send(s);
-    motes.n = 0; if (U.fine.value) for (const m of mote) quad(motes, m[0] + Math.sin(t * .13 + m[3]) * .8, m[1] + Math.sin(t * .21 + m[3] * 2) * .3, m[2] + Math.cos(t * .11 + m[3]) * .8, m[4], .10 + .08 * Math.sin(t + m[3])); flush(motes);
+    motes.n = 0; if (U.fine.value) for (const m of mote) quad(motes, wrap(m[0] + Math.sin(t * .13 + m[3]) * .8, cam.x, 20), m[1] + Math.sin(t * .21 + m[3] * 2) * .3, wrap(m[2] + Math.cos(t * .11 + m[3]) * .8, cam.z, 14), m[4], .10 + .08 * Math.sin(t + m[3])); flush(motes);
     renderer.render(scene, camera);
   }
   return { scene, camera, renderer, cam, U, chars, guns, laser, glow, puffs, rings, drops, bits, begin, add, end, quad, flush, put, send, splat, pools, size, view, pointAt, draw,
-    ready: () => Promise.all(wait), progress: (f) => { onLoad = f; }, get ratio() { return ratio; }, room: ROOM, clear() { pools.length = 0; nextSplat = 0; } };
+    ready: async () => { await Promise.all(wait); for (let i = 0; i < all.length; i++) { renderer.initTexture(all[i]); onLoad(.75 + .25 * (i + 1) / all.length); await new Promise((r) => setTimeout(r)); } }, // Hand every picture to the graphics chip now, or each new room would stutter.
+    lookFrom, plate, rooms, sees, progress: (f) => { onLoad = f; }, get ratio() { return ratio; }, map: MAP, clear() { pools.length = 0; nextSplat = 0; } };
 }

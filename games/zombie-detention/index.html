@@ -26,7 +26,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--teal);outline-o
 body.ready[data-mode=title] #title,body[data-mode=pause] #paused,body[data-mode=over] #over{display:flex}
 #title{background:linear-gradient(#0a111800 30%,#0a1118cc 78%);justify-content:flex-end;padding-bottom:max(5vh,20px)}
 #paused,#over{background:#0a1118b8}
-h1{margin:0;font-size:clamp(46px,10.5vw,118px);line-height:1}
+h1{margin:0;font-size:clamp(44px,9.4vw,108px);line-height:1;text-align:center;text-wrap:balance}
 h2{margin:0;font-size:clamp(38px,7vw,72px);line-height:1.05}
 p{margin:0;max-width:46ch;text-wrap:balance}
 .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
@@ -42,6 +42,7 @@ body[data-mode=play] #hud,body[data-mode=pause] #hud{display:block}
 #stam{height:8px;margin-top:6px}#stam i{background:var(--teal)}#stam.low i{background:#5c7c88}
 #hpn{position:absolute;left:8px;top:-3px;font-weight:700;font-size:15px;color:#fff}
 #clock{position:absolute;top:10px;left:50%;transform:translateX(-50%);font-size:34px;line-height:1.1}
+#place{position:absolute;top:50px;left:50%;transform:translateX(-50%);font-size:14px;color:var(--dim);white-space:nowrap}
 #count{position:absolute;right:76px;top:14px;text-align:right;line-height:1.1;font-size:15px}
 #count b{font-size:26px;font-weight:700;margin-right:6px}
 #combo{color:var(--slime);height:20px}
@@ -69,7 +70,7 @@ input[type=range]{grid-column:1/-1;width:100%;height:34px;margin:0;accent-color:
 #loading{position:fixed;inset:0;display:grid;place-content:center;gap:14px;text-align:center;background:var(--night);padding:20px;transition:opacity .4s}
 #loading .bar{width:min(300px,70vw);margin:auto}#loading .bar i{transform:scaleX(0);background:var(--pink)}
 .ready #loading{opacity:0;pointer-events:none}
-@media(max-width:600px){#clock{font-size:26px;top:14px}#life{left:12px;width:36vw}#count{right:68px}#count b{font-size:22px}#pause{right:10px}.stats{gap:20px}}
+@media(max-width:600px){#clock{font-size:26px;top:14px}#place{top:45px;font-size:13px}#life{left:12px;width:36vw}#count{right:68px}#count b{font-size:22px}#pause{right:10px}.stats{gap:20px}}
 .touch #guns{display:none}
 @media(max-width:380px){#count{font-size:0}}
 @media(max-height:460px){#title{gap:8px;padding-bottom:12px}h1{font-size:56px}.how{font-size:14px}.screen{gap:10px}}
@@ -81,6 +82,7 @@ input[type=range]{grid-column:1/-1;width:100%;height:34px;margin:0;accent-color:
 <div id="hud">
   <div id="life"><div class="bar"><i id="hp"></i></div><span id="hpn">100</span><div class="bar" id="stam"><i id="st"></i></div></div>
   <div id="clock" class="neon blue"><span id="time">0:00</span></div>
+  <div id="place">Canteen</div>
   <div id="count"><b id="kills">0</b>slimed<div id="combo"></div></div>
   <button id="pause" aria-label="Pause"></button>
   <div id="guns"><button id="g1" class="on"><span>1</span>Staple gun</button><button id="g2"><span>2</span>Chalk blaster</button></div>
@@ -89,7 +91,7 @@ input[type=range]{grid-column:1/-1;width:100%;height:34px;margin:0;accent-color:
 </div>
 <div id="title" class="screen">
   <h1 class="neon blue">Zombie Detention</h1>
-  <p>A small test of the canteen. Stay alive as long as you can.</p>
+  <p>You are locked in the school. Stay alive as long as you can.</p>
   <div class="how mouse"><span><b>WASD</b> move</span><span><b>Mouse</b> aim, hold to shoot</span><span><b>Space</b> dash</span><span><b>1 and 2</b> change weapon</span></div>
   <div class="how thumb"><span><b>Left thumb</b> move</span><span><b>Right thumb</b> aim and shoot</span><span><b>Dash</b> gets you out of trouble</span></div>
   <div class="row"><button id="play" class="big">Play</button><button id="tune1" class="plain">Sliders</button><button id="sound" class="plain" aria-pressed="true">Sound is on</button></div>
@@ -97,9 +99,10 @@ input[type=range]{grid-column:1/-1;width:100%;height:34px;margin:0;accent-color:
 <div id="paused" class="screen"><h2 class="neon">Paused</h2><div class="row"><button id="resume" class="big">Keep playing</button><button id="tune2" class="plain">Sliders</button><button id="restart" class="plain">Start over</button></div></div>
 <div id="over" class="screen"><h2 class="neon">They got you</h2><div class="stats"><span><b id="oTime">0:00</b>alive</span><span><b id="oKills">0</b>slimed</span><span><b id="oBest">0</b>best in a row</span></div><div class="row"><button id="again" class="big">Play again</button><button id="tune3" class="plain">Sliders</button></div></div>
 <div id="tune" hidden><div role="dialog" aria-label="Sliders"><h3>Sliders</h3><div id="sliders"></div><label>Graphics<button id="gfx" class="plain">Best</button></label><div id="fps">Measuring speed</div><div class="row"><button id="normal" class="plain">Back to normal</button><button id="tuneClose" class="big">Done</button></div></div></div>
-<div id="loading"><div class="neon blue" style="font-size:40px">Zombie Detention</div><div class="bar"><i id="bar"></i></div><div id="load">Opening the canteen</div></div>
+<div id="loading"><div class="neon blue" style="font-size:40px">Zombie Detention</div><div class="bar"><i id="bar"></i></div><div id="load">Unlocking the school</div></div>
 <script src="../wingsuit/three.min.js"></script>
 <script src="data.js"></script>
+<script src="map.js"></script>
 <script src="world.js"></script>
 <script src="sounds.js"></script>
 <script src="sound.js"></script>
