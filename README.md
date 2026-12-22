@@ -95,15 +95,18 @@ and every viewer's browser checks a tape again (with the picture off) before sho
 the score it claims is never shown, so a made-up score cannot get on TV.
 
 There are three channels: Snake, Sleigh Ride and Ski Runner (`CHANNELS` in `js/tv.js`). Each shows the best run of
-today, or of the last day somebody played. Only players with a leaderboard name get on TV. The server keeps the three
-best runs per game per day for a week, and a game's newest day for as long as there is no newer one
-(`leaderboard/README.md`). The demo runs in `tv/demo.json` (played by a bot) are only for a game that no player has a
+today. The TV changes every day: on a day nobody has played a game yet, its channel shows another of the runs the
+server keeps ("Today's pick"), a different one each day and the same one for every visitor, and the TV starts on
+another channel each day. Days are UTC. With only one run saved for a game, its channel has nothing to change to. Only
+players with a leaderboard name get on TV. The server keeps up to three best runs per game per day, and the newest 30
+runs of each game (`leaderboard/README.md`). The demo runs in `tv/demo.json` (played by a bot) are only for a game that no player has a
 run of yet: once a player's run is there, the bot never comes back on that channel. A player's own run is also kept on
 their device (`arcade:tv-mine`), so their TV shows it even if the server could not be reached.
 
 A game with a crown (Snake, `js/crown.js`) has one more run on its channel: the run that won the crown, with a crown
 by the name and "The run that took the crown from OLIVER". The server keeps it for as long as the one who won it is
-number 1, and it takes turns with the best run of the day ("The crown's run" in `js/tv.js` and `leaderboard/worker.js`).
+number 1. On the day it was won it takes turns with the best run of the day, and after that it is one of the runs that
+come by on days nobody plays ("The crown's run" in `js/tv.js` and `leaderboard/worker.js`).
 
 **Putting another game on TV.** A game can be on TV when playing the same tape twice always gives the same game:
 
