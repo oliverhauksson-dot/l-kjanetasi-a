@@ -1,6 +1,6 @@
 Sounds in Zombie Detention
 
-All weapon, slime, bell and step sounds were made with a script for this game. The zombie voices are mixed and changed from:
+All weapon, slime, bell and step sounds and the small tunes were made with a script for this game. The loudspeaker is spoken by Flite (2). The zombie voices are mixed and changed from:
 
 1. Freedoom (https://freedoom.github.io/), used under this licence:
 

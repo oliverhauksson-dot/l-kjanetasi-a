@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Zombie Detention</title>
-<meta name="claude:search" content="A small playable test of a top-down 3D zombie survival game set in the canteen of a made-up Icelandic ghost school. The player moves, aims, dashes and fires a staple gun and a chalk blaster at zombies that burst into green slime. Works with mouse and keyboard or two thumbs on a phone, and has sliders for speed and difficulty.">
+<meta name="claude:search" content="A small playable test of a top-down 3D zombie game set in a made-up school with eight rooms. In the mission the player finds keys and fuses, turns the power back on, beats a boss and runs for the exit, with a staple gun and a chalk blaster against zombies that burst into green slime. There is also an endless survive mode. Works with mouse and keyboard or two thumbs on a phone, and has sliders for speed and difficulty.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600;700&family=Tilt+Neon&display=swap">
 <style>
@@ -23,9 +23,11 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--teal);outline-o
 .plain{border:1.5px solid var(--line);background:#0e1a22d9;border-radius:10px;padding:9px 16px}
 .plain:hover{border-color:var(--teal)}
 .screen{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;padding:20px;overflow:auto}
-body.ready[data-mode=title] #title,body[data-mode=pause] #paused,body[data-mode=over] #over{display:flex}
+body.ready[data-mode=title] #title,body[data-mode=pause] #paused,body[data-mode=over] #over,body[data-mode=passed] #passed{display:flex}
 #title{background:linear-gradient(#0a111800 30%,#0a1118cc 78%);justify-content:flex-end;padding-bottom:max(5vh,20px)}
 #paused,#over{background:#0a1118b8}
+#passed{background:linear-gradient(#0a111800,#0a1118cc 26%,#0a1118cc 78%,#0a111800)}
+.neon.gold{color:#fff3cf;text-shadow:0 0 .08em #ffd45e,0 0 .35em #f0a000,0 0 .9em #9a5b00}
 h1{margin:0;font-size:clamp(44px,9.4vw,108px);line-height:1;text-align:center;text-wrap:balance}
 h2{margin:0;font-size:clamp(38px,7vw,72px);line-height:1.05}
 p{margin:0;max-width:46ch;text-wrap:balance}
@@ -35,14 +37,33 @@ p{margin:0;max-width:46ch;text-wrap:balance}
 .touch .mouse,body:not(.touch) .thumb{display:none!important}
 #hud{position:fixed;inset:0;pointer-events:none;display:none;text-shadow:0 1px 4px #000c}
 body[data-mode=play] #hud,body[data-mode=pause] #hud{display:block}
-#life{position:absolute;left:18px;top:16px;width:min(300px,40vw)}
+#life{position:absolute;left:18px;bottom:18px;width:236px}
+#map{position:absolute;left:18px;bottom:64px;width:236px;height:158px;border-radius:12px;background:#0a1118c4;box-shadow:0 0 0 1.5px #ffffff2e}
+#left{position:absolute;top:72px;left:50%;transform:translateX(-50%);font-size:46px;line-height:1.1}
+#task{position:absolute;top:78px;left:50%;transform:translateX(-50%);width:min(420px,60vw);text-align:center}
+#task .bar{height:12px;margin-top:3px}
+#tell{position:absolute;bottom:80px;left:50%;transform:translateX(-50%);width:min(620px,calc(100vw - 560px));display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
+#say{background:#0a1118c4;border-radius:9px;padding:7px 14px;font-weight:500;line-height:1.35;max-width:430px;text-wrap:balance}
+#say b{color:var(--teal);font-weight:700}
+#goal{font-size:21px;font-weight:700;line-height:1.25;text-wrap:balance;text-shadow:0 2px 6px #000,0 0 2px #000}
+#goal.new{animation:pop .5s cubic-bezier(.2,1.6,.4,1)}
+@keyframes pop{from{transform:scale(1.35);opacity:0}}
+#card{position:absolute;right:26px;bottom:150px;text-align:right;animation:slide .7s cubic-bezier(.2,.8,.2,1)}
+#card span{display:block;color:var(--jacket);font-size:19px;font-weight:700}
+#card div{font-size:clamp(26px,3.6vw,46px);line-height:1.05}
+@keyframes slide{from{transform:translateX(60px);opacity:0}}
+#goals{list-style:none;margin:0;padding:0;display:grid;gap:5px;text-align:left;color:var(--dim)}
+#goals li::before{content:"";display:inline-block;width:15px;height:15px;margin-right:10px;border-radius:50%;border:2px solid #6b7a82;vertical-align:-2px}
+#goals .ok{color:#fff}#goals .ok::before{background:var(--slime);border-color:var(--slime)}
+#medal{font-size:26px;font-weight:700;padding:6px 22px;border-radius:99px;color:#231600;background:#cd8a4e}
+#medal[data-n="2"]{background:#cfd8dc}#medal[data-n="3"]{background:#ffc93c}
 .bar{height:16px;border-radius:5px;background:#0a1118b3;overflow:hidden;box-shadow:0 0 0 1.5px #ffffff2e}
 .bar i{display:block;height:100%;transform-origin:left;background:var(--slime)}
 .danger #hp{background:#ff4b3e}
 #stam{height:8px;margin-top:6px}#stam i{background:var(--teal)}#stam.low i{background:#5c7c88}
 #hpn{position:absolute;left:8px;top:-3px;font-weight:700;font-size:15px;color:#fff}
 #clock{position:absolute;top:10px;left:50%;transform:translateX(-50%);font-size:34px;line-height:1.1}
-#place{position:absolute;top:50px;left:50%;transform:translateX(-50%);font-size:14px;color:var(--dim);white-space:nowrap}
+#place{position:absolute;top:48px;left:50%;transform:translateX(-50%);font-size:14px;color:var(--dim);white-space:nowrap}
 #count{position:absolute;right:76px;top:14px;text-align:right;line-height:1.1;font-size:15px}
 #count b{font-size:26px;font-weight:700;margin-right:6px}
 #combo{color:var(--slime);height:20px}
@@ -52,6 +73,7 @@ body[data-mode=play] #hud,body[data-mode=pause] #hud{display:block}
 #guns button{pointer-events:auto;padding:8px 16px;border-radius:9px;background:#0a111899;color:var(--dim);border:1.5px solid transparent}
 #guns .on{color:#fff;border-color:var(--jacket);background:#0a1118d9}
 #guns span{color:var(--jacket);margin-right:7px}
+#guns svg{width:19px;height:12px;margin-left:8px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linejoin:round}
 .pad{position:absolute;pointer-events:auto;border-radius:50%;background:#0a11188c;border:2px solid #ffffff52;display:grid;place-items:center;font-weight:700}
 #dash{right:22px;bottom:24px;width:92px;height:92px;border-color:var(--teal);font-size:18px}
 #swap{right:126px;bottom:22px;width:70px;height:70px;border-color:var(--jacket);font-size:14px}
@@ -70,11 +92,15 @@ input[type=range]{grid-column:1/-1;width:100%;height:34px;margin:0;accent-color:
 #loading{position:fixed;inset:0;display:grid;place-content:center;gap:14px;text-align:center;background:var(--night);padding:20px;transition:opacity .4s}
 #loading .bar{width:min(300px,70vw);margin:auto}#loading .bar i{transform:scaleX(0);background:var(--pink)}
 .ready #loading{opacity:0;pointer-events:none}
-@media(max-width:600px){#clock{font-size:26px;top:14px}#place{top:45px;font-size:13px}#life{left:12px;width:36vw}#count{right:68px}#count b{font-size:22px}#pause{right:10px}.stats{gap:20px}}
+@media(max-width:1000px){#tell{width:min(520px,60vw);bottom:auto;top:78px}#task{top:auto;bottom:84px}#left{top:auto;bottom:100px}#goal{font-size:19px}#map{width:180px;height:122px}#life{width:180px}}
+.touch #life{bottom:auto;top:16px;width:min(200px,36vw)}.touch #map{bottom:auto;top:62px;width:min(150px,36vw);height:100px}
+.touch #tell{bottom:auto;top:74px;width:min(440px,46vw)}.touch #task{top:auto;bottom:20px;width:min(300px,34vw)}.touch #left{top:auto;bottom:24px}.touch #card{bottom:140px}
+@media(max-width:600px){#tell,.touch #tell{top:176px;width:calc(100vw - 24px)}#map,.touch #map{left:12px}#card{right:12px;max-width:80vw}.touch #task{bottom:132px;width:60vw}.touch #left{bottom:132px}#goal{font-size:18px}#clock{font-size:26px;top:14px}#place{top:45px;font-size:13px}#life{left:12px}#count{right:68px}#count b{font-size:22px}#pause{right:10px}.stats{gap:20px}}
 .touch #guns{display:none}
 @media(max-width:380px){#count{font-size:0}}
 @media(max-height:460px){#title{gap:8px;padding-bottom:12px}h1{font-size:56px}.how{font-size:14px}.screen{gap:10px}}
-@media(prefers-reduced-motion:reduce){#loading{transition:none}}
+@media(max-height:460px){#goals{font-size:14px}#medal{font-size:19px;padding:3px 16px}#passed h2,#over h2{font-size:40px}.stats b{font-size:28px}}
+@media(prefers-reduced-motion:reduce){#loading{transition:none}#goal.new,#card{animation:none}}
 </style>
 </head>
 <body data-mode="title">
@@ -83,21 +109,27 @@ input[type=range]{grid-column:1/-1;width:100%;height:34px;margin:0;accent-color:
   <div id="life"><div class="bar"><i id="hp"></i></div><span id="hpn">100</span><div class="bar" id="stam"><i id="st"></i></div></div>
   <div id="clock" class="neon blue"><span id="time">0:00</span></div>
   <div id="place">Canteen</div>
+  <canvas id="map" aria-label="Map of the school"></canvas>
+  <div id="tell"><div id="goal" role="status" hidden></div><div id="say" hidden><b>Loudspeaker</b> <span id="sayText"></span></div></div>
+  <div id="task" hidden><span id="taskName"></span><div class="bar"><i id="taskBar"></i></div></div>
+  <div id="left" class="neon" hidden></div>
+  <div id="card" hidden><span>Mission 1</span><div class="neon blue">Get out of detention</div></div>
   <div id="count"><b id="kills">0</b>slimed<div id="combo"></div></div>
   <button id="pause" aria-label="Pause"></button>
-  <div id="guns"><button id="g1" class="on"><span>1</span>Staple gun</button><button id="g2"><span>2</span>Chalk blaster</button></div>
+  <div id="guns"><button id="g1" class="on"><span>1</span>Staple gun<svg viewBox="0 0 19 12" aria-hidden="true"><path d="M2 11V2h15v9"/></svg></button><button id="g2"><span>2</span>Chalk blaster</button></div>
   <button id="dash" class="pad thumb">Dash</button><button id="swap" class="pad thumb"><span>Chalk</span></button>
   <div id="sl" class="stick" hidden><i></i></div><div id="sr" class="stick" hidden><i></i></div>
 </div>
 <div id="title" class="screen">
   <h1 class="neon blue">Zombie Detention</h1>
-  <p>You are locked in the school. Stay alive as long as you can.</p>
+  <p>The teachers are zombies, and you are still in detention. Find a way out.</p>
   <div class="how mouse"><span><b>WASD</b> move</span><span><b>Mouse</b> aim, hold to shoot</span><span><b>Space</b> dash</span><span><b>1 and 2</b> change weapon</span></div>
   <div class="how thumb"><span><b>Left thumb</b> move</span><span><b>Right thumb</b> aim and shoot</span><span><b>Dash</b> gets you out of trouble</span></div>
-  <div class="row"><button id="play" class="big">Play</button><button id="tune1" class="plain">Sliders</button><button id="sound" class="plain" aria-pressed="true">Sound is on</button></div>
+  <div class="row"><button id="play" class="big">Start mission</button><button id="survive" class="plain">Just survive</button><button id="tune1" class="plain">Sliders</button><button id="sound" class="plain" aria-pressed="true">Sound is on</button></div>
 </div>
 <div id="paused" class="screen"><h2 class="neon">Paused</h2><div class="row"><button id="resume" class="big">Keep playing</button><button id="tune2" class="plain">Sliders</button><button id="restart" class="plain">Start over</button></div></div>
-<div id="over" class="screen"><h2 class="neon">They got you</h2><div class="stats"><span><b id="oTime">0:00</b>alive</span><span><b id="oKills">0</b>slimed</span><span><b id="oBest">0</b>best in a row</span></div><div class="row"><button id="again" class="big">Play again</button><button id="tune3" class="plain">Sliders</button></div></div>
+<div id="over" class="screen"><h2 class="neon" id="oTitle">They got you</h2><p id="oWhy" hidden></p><div class="stats"><span><b id="oTime">0:00</b>alive</span><span><b id="oKills">0</b>slimed</span><span><b id="oBest">0</b>best in a row</span></div><div class="row"><button id="again" class="big">Play again</button><button id="fresh" class="plain" hidden>Start over</button><button id="tune3" class="plain">Sliders</button></div></div>
+<div id="passed" class="screen"><h2 class="neon gold">Mission passed</h2><div id="medal">Gold</div><ul id="goals"></ul><div class="stats"><span><b id="pTime">0:00</b>time</span><span><b id="pKills">0</b>slimed</span><span><b id="pBest">0</b>best in a row</span></div><div class="row"><button id="pAgain" class="big">Play again</button><button id="pSurvive" class="plain">Just survive</button><button id="tune4" class="plain">Sliders</button></div></div>
 <div id="tune" hidden><div role="dialog" aria-label="Sliders"><h3>Sliders</h3><div id="sliders"></div><label>Graphics<button id="gfx" class="plain">Best</button></label><div id="fps">Measuring speed</div><div class="row"><button id="normal" class="plain">Back to normal</button><button id="tuneClose" class="big">Done</button></div></div></div>
 <div id="loading"><div class="neon blue" style="font-size:40px">Zombie Detention</div><div class="bar"><i id="bar"></i></div><div id="load">Unlocking the school</div></div>
 <script src="../wingsuit/three.min.js"></script>
@@ -106,6 +138,7 @@ input[type=range]{grid-column:1/-1;width:100%;height:34px;margin:0;accent-color:
 <script src="world.js"></script>
 <script src="sounds.js"></script>
 <script src="sound.js"></script>
+<script src="mission.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

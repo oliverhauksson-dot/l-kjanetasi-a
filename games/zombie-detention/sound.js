@@ -3,7 +3,7 @@
    side, get quieter with distance, and get duller too, as they do behind a corner. */
 function createSound() {
   const BANK = window.ZOMBIE_SOUNDS, last = {}, before = {}, live = [], ear = { x: 0, z: 0 };
-  let ac = null, out = null, limiter = null, buffer = null, shift = 0, on = true, volume = 1, air = null;
+  let ac = null, out = null, limiter = null, buffer = null, shift = 0, on = true, volume = 1, air = null, talk = 0;
 
   // Unpacked while the game loads, before there is any click, so the first shot is not late.
   const ready = (async () => {
@@ -34,7 +34,7 @@ function createSound() {
     const list = BANK.at[name], t = ac.currentTime; if (!list || t - (last[name] ?? -9) < (o.gap ?? .03)) return false;
     for (let i = live.length - 1; i >= 0; i--) if (live[i].end < t) live.splice(i, 1);
     if (live.length > 30 || live.reduce((n, l) => n + (l.group === (o.group || name)), 0) >= (o.most ?? 6)) return false;
-    let vol = o.vol ?? 1, dull = 0, pan = 0;
+    let vol = o.vol ?? 1, dull = 0, pan = 0; if (o.group === 'speaker') talk = t + list[0][1]; else if (t < talk) vol *= .55; // Everything else makes room for the loudspeaker.
     if (o.x !== undefined) { const dx = o.x - ear.x, dz = o.z - ear.z, d = Math.hypot(dx, dz); vol /= 1 + (d / 6.5) ** 2; dull = Math.min(1, Math.max(0, (d - 5) / 14)); pan = Math.max(-.75, Math.min(.75, dx / 9)); if (vol < .015) return false; }
     let i = Math.floor(Math.random() * list.length); if (list.length > 1 && i === before[name]) i = (i + 1) % list.length; before[name] = i; last[name] = t;
     const [at, len] = list[i], rate = (o.rate ?? 1) * (1 + (Math.random() - .5) * (o.vary ?? .1)), s = ac.createBufferSource(), g = ac.createGain(); s.buffer = buffer; s.playbackRate.value = rate; g.gain.value = vol; let node = s;
@@ -42,5 +42,6 @@ function createSound() {
     node.connect(g); if (pan && ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = pan; g.connect(p); p.connect(out); } else g.connect(out);
     s.start(t, at + shift, len); live.push({ end: t + len / rate, group: o.group || name }); return true;
   }
-  return { start, play, ready, ear, get on() { return on; }, set(v) { on = v; level(); }, volume(v) { volume = v; level(); }, get context() { return ac; }, get out() { return limiter; }, get buffer() { return buffer; } };
+  const length = (name) => BANK?.at[name]?.[0][1] ?? 0;
+  return { start, play, length, ready, ear, get on() { return on; }, set(v) { on = v; level(); }, volume(v) { volume = v; level(); }, get context() { return ac; }, get out() { return limiter; }, get buffer() { return buffer; } };
 }
