@@ -111,6 +111,7 @@ noscript p { text-align: center; padding: 30px 16px; }
 .utl-total li span { font-weight: 600; }
 .utl-total li b { float: right; }
 .utl-total li.me { background: var(--gold); color: var(--on); }
+.utl-total li.me::marker { color: var(--gold); } /* The number is outside the gold row, on the dark page. */
 .utl-row2 { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .utl-row2 .btn { justify-self: auto; }
 .utl-big { font: 34px/1.2 var(--display); color: var(--cyan); text-align: center; }

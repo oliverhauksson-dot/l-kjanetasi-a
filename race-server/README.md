@@ -13,7 +13,8 @@ Until this is set up, the game still works. Only FRIENDS says "Can't reach the r
 The same Worker also runs the quiz rooms of **Útlendingaleikurinn** (jurtu.com/utlendingaleikurinn): `quiz.js`, at
 `wss://pocketarcade.net/api/race/quiz/<CODE>`. They need no extra setup: Cloudflare builds them together with the race
 rooms when `main` changes (the `v2` migration in `wrangler.toml` makes their room class the first time). A quiz room
-holds up to 8 players, keeps nothing after it empties, and has no leaderboard. One 7-question game of 8 players uses
+holds up to 8 players and has no leaderboard. An empty room waits 3 minutes, so a player who lost the internet can come back to
+their name and points. After that nothing is kept. One 7-question game of 8 players uses
 roughly 150 of the 100,000 free Durable Object requests a day.
 
 To try the quiz rooms on a computer: `npx wrangler dev --var DEV:1` in this folder, `python3 serve.py` in the

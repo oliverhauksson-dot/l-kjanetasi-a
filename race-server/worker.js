@@ -40,18 +40,22 @@ const TRACKS = 3; // Harbour City, Pine Valley, Dune Lights.
 const LAPS = 3;
 const RACE_MAX = 20 * 60 * 1000; // A race that is still going after 20 minutes ends by itself.
 const AFTER_FIRST = 60 * 1000; // After the winner crosses the line, the others have 60 seconds to finish.
-const FLOOD = 40; // Messages one player may send in a second (a car sends 10).
+const FLOOD = 40; // Messages from one player in a second that are all passed on (a car sends 10). Car positions above that are skipped.
+const FLOOD_MAX = 1000; // More than this in a second and the player is cut off.
 
 // Names that are refused (the same idea as leaderboard/worker.js). Checked after removing spaces and look-alike digits.
 const LONG = ['FUCK', 'SHIT', 'CUNT', 'BITCH', 'DICK', 'COCK', 'PUSSY', 'WHORE', 'SLUT', 'FAG', 'NIGG', 'NIGA', 'RETARD',
   'PENIS', 'VAGINA', 'BOOB', 'PORN', 'NAZI', 'HITLER', 'KKK', 'WANK', 'TWAT', 'BASTARD', 'ASSHOLE', 'DILDO',
-  'KUNTA', 'TYPPI', 'HORA', 'HELVIT', 'DJOFULL', 'FOKK'];
+  'KUNTA', 'TYPPI', 'HELVIT', 'DJOFULL', 'FOKK'];
 const SHORT = ['ASS', 'TIT', 'TITS', 'SEX', 'CUM', 'FAP', 'GAY', 'HOMO', 'PISS', 'POO', 'POOP', 'JEW', 'KYS', 'FU', 'STFU', 'WTF', 'RAPE'];
 function rude(name) {
   const flat = name.replace(/[ _-]/g, '').replace(/0/g, 'O').replace(/1/g, 'I').replace(/3/g, 'E').replace(/4/g, 'A').replace(/5/g, 'S').replace(/7/g, 'T').replace(/8/g, 'B');
-  return SHORT.includes(flat) || LONG.some((w) => flat.includes(w));
+  // HORA is refused, but not in THORA, THORARINN and HORATIO (real names). A 6 or a 9 can stand for a G.
+  return SHORT.includes(flat) || /(?<!T)HORA(?!TI)/.test(flat) || /NIGG[AEU]|FAGGOT/.test(flat.replace(/[69]/g, 'G')) || LONG.some((w) => flat.includes(w));
 }
-const cleanName = (v) => String(v || '').toUpperCase().replace(/[^A-Z0-9 _-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 12);
+// Icelandic and accented letters become plain ones, as in js/arcade.js: ÞÓRA is THORA and ÓLIVER is OLIVER.
+const plainName = (v) => String(v || '').toUpperCase().replace(/Þ/g, 'TH').replace(/Æ/g, 'AE').replace(/Ð/g, 'D').replace(/Ø/g, 'O').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const cleanName = (v) => plainName(v).replace(/[^A-Z0-9 _-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 12);
 const num = (v, lo, hi) => (typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi ? v : null);
 
 export default {
@@ -138,10 +142,14 @@ export class RaceRoom extends DurableObject {
   async webSocketMessage(ws, msg) {
     const me = ws.deserializeAttachment(), r = this.room;
     if (!me || !r || typeof msg !== 'string' || msg.length > 400) return;
-    // Too many messages: that player is cut off.
+    // Too many messages in a second. After a few seconds of bad signal a phone's waiting messages all come at once: then the
+    // extra car positions are skipped (they are old) and the rest still counts, like a finish. Only a real flood is cut off.
     const sec = Math.floor(Date.now() / 1000), f = this.flood.get(me.id);
     if (!f || f.sec !== sec) this.flood.set(me.id, { sec, n: 1 });
-    else if (++f.n > FLOOD) { try { ws.close(4001, 'too fast'); } catch (e) {} return; }
+    else if (++f.n > FLOOD) {
+      if (f.n > FLOOD_MAX) { try { ws.close(4001, 'too fast'); } catch (e) {} return; }
+      if (msg[0] === '[') return;
+    }
 
     if (msg[0] === '[') {
       // A car: passed on to the others in the race, as it is (after checking it is just a few numbers).
