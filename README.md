@@ -1,6 +1,6 @@
 # jurtu.com
 
-Twenty-five retro games in one web page: Snake, Ski Runner, Breakout, Memory, Pong, Snap Grid, Invaders, Sleigh Ride, Maze Muncher, Rhythm Jumper, Police Chase, Endless Ski, Tower Defense, Fishing, Stack Tower, Minigolf, Word Guesser, Higher or Lower, Pool, Apex GP, Ping Pong, Territory.io, Flip Rider, Start Lights and Smoothie Slice.
+Twenty-seven games in one web page: Snake, Ski Runner, Breakout, Memory, Pong, Snap Grid, Invaders, Sleigh Ride, Maze Muncher, Rhythm Jumper, Police Chase, Endless Ski, Tower Defense, Fishing, Stack Tower, Minigolf, Word Guesser, Higher or Lower, Pool, Apex GP, Ping Pong, Territory.io, Flip Rider, Start Lights, Smoothie Slice, Wingsuit and Bug Band.
 
 Play it at https://jurtu.com. Best scores are saved in your browser, and every game has a public all-time top 10 leaderboard (it never resets) that also shows your own place.
 
@@ -49,6 +49,7 @@ Plain HTML, CSS and JavaScript. There is no build step: GitHub Pages serves thes
 - `js/crown.js`: the world champion's crown. The number 1 of Snake's all-time top 10 gets the line "NAME is world champion in Snake" in the game by itself, a player who takes the top spot is told "You took the Snake crown from NAME!", and the old champion gets a "You lost your crown" box the next time they open the front page. Only Snake has a crown: to give another game one, add its id to `GAMES` in that file and to `CROWNS` in `leaderboard/worker.js`, and draw the line in the game (see `drawChamp` in `js/games/snake.js`).
 - `higher-or-lower-questions.txt`: the cards for Higher or Lower (see above).
 - `js/games/*.js`: one file per game. A game file is only downloaded when someone opens that game.
+- `js/games/bugband.js`: Bug Band, the song guessing game. All its music is in that file as notes, in the list at the top (`LIST`), and the browser plays it live, so there are no sound files. A new song is one line there: its title, who wrote it and when, how well known it is, its speed, its groove, the notes and the chords (how to write them is explained above the list). Only add songs that are free to use, which means the composer died more than 70 years ago or is unknown. Songs from the charts need a licence, and the preview clips of Apple, Spotify and Deezer are not licensed for games. Christmas songs only come up from 14 November to 6 January.
 - `js/vendor/three.module.min.js`: three.js, the 3D engine Police Chase, Endless Ski, Minigolf and Pool use (MIT license, see `three-LICENSE.txt`). Only downloaded when one of those games is opened.
 - `js/countdowns.js`: the countdown badges under the title on the front page (none right now; there is an example in the file). Each one goes away by itself a few days after its date. If a date moves, change it at the top of that file.
 - `js/season.js`, `css/xmas.css`: the Christmas decorations (northern lights, snow, fairy lights, Santa's sleigh, tree, a live countdown to Christmas Eve, snowy hills). They turn on by themselves from 14 November to 6 January. Add `?xmas` to the address to see them on any other day.

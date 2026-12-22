@@ -973,6 +973,7 @@
     higherlower: 'Tap HIGHER or LOWER', pool: 'Drag on the table to aim, pull the power bar to shoot', gp: 'Steer with ◀ ▶, brake with BRAKE',
     pingpong: 'Slide left and right, your bat swings by itself', lights: 'Tap the moment the lights go out', slice: 'Swipe to slice the fruit, not the chillies',
     ladder: 'Tap the letters to make the next word', ski: 'Hold a side to steer, swipe up and let go to jump',
+    bugband: 'Tap the ticket with the right song',
     fliprider: 'Left buttons lean, right buttons brake and gas', territory: 'Drag to steer, loop back to your land to capture it',
   };
   const tipEl = document.createElement('div'); tipEl.className = 'tip'; tipEl.hidden = true; tipEl.setAttribute('aria-hidden', 'true');
