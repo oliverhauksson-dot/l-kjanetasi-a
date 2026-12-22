@@ -1,6 +1,6 @@
 /* Dunk Duel. Loaded on demand by js/arcade.js the first time the game is opened.
    1 on 1 basketball seen from the side: two stars, two hoops, 60 seconds, and a different court every match.
-   A quick match, two players on one keyboard, or a knockout cup with all 16 teams.
+   A quick match against the computer, or a knockout cup with all 16 teams.
    Drawn on the canvas with plain JavaScript (no engine), so it runs on phones and school Chromebooks.
 
    Screens (game.phase): menu -> pick (your star, then the rival) -> vs -> play -> result.
@@ -15,8 +15,8 @@
    - SUPER, when your bar is full: every star has one of four (see SUPERS).
    A shot from behind the 3-point line is worth 3, everything else 2. A draw goes on until the next basket.
 
-   Keys, 1 player: A D or arrows move, W S or up down jump / fake, Space X or L shoot / steal, Shift or two quick taps dash, Z or K super.
-   Keys, 2 players: player 1 A D, W S, B or Space, V super. Player 2 arrows, L or Enter, K super.
+   Keys: A D or arrows move, W S or up down jump / fake, Space B X or L shoot / steal, E steal, Shift C or two quick taps dash,
+   Z V or K super.
    Phone: buttons on the screen, held sideways (the whole court) or upright (the picture follows the ball).
 
    Sizes are in court units: the court is 960 wide, the floor line the feet stand on is y = FLOOR. Up is minus. */
@@ -226,12 +226,12 @@
   const game = {
     get W() { layout(); return view.W; }, get H() { return view.H; },
     color: 'var(--amber)', title: 'Dunk Duel', label: 'Points', quietScore: true, TUNE, CHARS, LEVELS, PLACES, setCourt, court: () => court, canLeap,
-    intro: 'Pick a star and play 1 on 1, against the computer or a friend.',
+    intro: 'Pick a star and play 1 on 1, against the computer, or win the knockout cup.',
     hint: 'Hold <kbd>Space</kbd> to jump and let go in the green. <kbd>A</kbd><kbd>D</kbd> move, <kbd>E</kbd> steal, <kbd>W</kbd> block or fake, <kbd>Shift</kbd> dash, <kbd>Z</kbd> super.',
 
     reset() {
-      this.keys = new Set(); this.taps = {}; this.t = 0; this.fx = []; this.texts = []; this.shakeP = 0; this.freeze = 0; this.slow = 1; this.slowT = 0; this.flash = 0; this.hype = 0.15;
-      this.mode = 1; this.cam = { x: COURT / 2, k: 1, tk: 1 }; this.sel = 0; this.ui = [];
+      this.keys = new Set(); this.tap = null; this.tapDash = 0; this.t = 0; this.fx = []; this.texts = []; this.shakeP = 0; this.freeze = 0; this.slow = 1; this.slowT = 0; this.flash = 0; this.hype = 0.15;
+      this.cam = { x: COURT / 2, k: 1, tk: 1 }; this.sel = 0; this.ui = [];
       this.toMenu();
     },
     stop() { if (this.keys) this.keys.clear(); fingers.clear(); },
@@ -241,7 +241,7 @@
       this.start(a, b, [1, 1]); this.go('menu'); this.play = 'play'; this.tipOff();
     },
     // cup: you are picking a star for a new knockout cup.
-    openPick(mode, cup = false) { this.mode = mode; this.cup = cup; this.go('pick'); this.who = 0; this.sel = save.me; },
+    openPick(cup = false) { this.cup = cup; this.go('pick'); this.who = 0; this.sel = save.me; },
     choose(ci) {
       A.click();
       if (this.cup) { save.me = ci; save.cup = newCup(ci); keep(); this.go('cup'); A.whoosh(); A.cheer(0.5); return; }
@@ -249,12 +249,12 @@
       save.foe = ci; keep(); this.match();
     },
     // The knockout cup: on with the one you were in, or a new one.
-    openCup() { if (save.cup && !save.cup.done) { this.mode = 1; this.cup = true; this.go('cup'); } else this.openPick(1, true); },
+    openCup() { if (save.cup && !save.cup.done) { this.cup = true; this.go('cup'); } else this.openPick(true); },
     match() {
       this.demo = false; randomCourt();
       const c = save.cup;
       if (this.cup) this.start(c.me, cupFoe(c), [null, mixLevel(CLIMB[c.level][round(c)])]);
-      else this.start(save.me, save.foe, [null, this.mode === 1 ? save.level : null]);
+      else this.start(save.me, save.foe, [null, save.level]);
       this.go('vs'); A.whoosh(); A.cheer(0.6);
     },
     start(a, b, levels) {
@@ -291,27 +291,20 @@
       stepFx(this, dt);
     },
     inputs(dt) {
-      for (const p of this.p) { if (p.ai) think(this, p, this.p[1 - p.i], dt); else p.inp = this.human(p.i); }
+      for (const p of this.p) { if (p.ai) think(this, p, this.p[1 - p.i], dt); else p.inp = this.human(); }
       if (this.play !== 'play') { // Between baskets nobody can act, the players walk back by themselves.
         for (const p of this.p) { p.inp.act = p.inp.jump = p.inp.sup = false; p.inp.dash = 0; if (this.play === 'reset') this.walkBack(p); }
       }
     },
     // What this player's keys and buttons say.
-    human(i) {
-      const k = this.keys, on = (...c) => c.some((x) => k.has(x)), one = this.mode === 1, inp = NOKEYS(), T = i === 0 ? touch : NOKEYS();
-      if (i === 0) {
-        inp.l = on('KeyA') || (one && on('ArrowLeft')); inp.r = on('KeyD') || (one && on('ArrowRight'));
-        inp.jump = on('KeyW', 'KeyS') || (one && on('ArrowUp', 'ArrowDown'));
-        inp.act = on('KeyB', 'Space') || (one && on('KeyX', 'KeyL', 'KeyJ', 'Enter'));
-        inp.steal = on('KeyE'); inp.sup = on('KeyV') || (one && on('KeyZ', 'KeyK'));
-        if (on('ShiftLeft') || (one && on('ShiftRight', 'KeyC'))) inp.dash = 2;
-      } else {
-        inp.l = on('ArrowLeft'); inp.r = on('ArrowRight'); inp.jump = on('ArrowUp', 'ArrowDown');
-        inp.act = on('KeyL', 'Enter'); inp.sup = on('KeyK'); if (on('ShiftRight')) inp.dash = 2;
-      }
-      for (const n of ['l', 'r', 'jump', 'act', 'sup']) inp[n] = inp[n] || T[n];
-      if (T.dash) inp.dash = T.dash;
-      if (this.tapDash && this.tapDash[i]) { inp.dash = this.tapDash[i]; this.tapDash[i] = 0; }
+    human() {
+      const k = this.keys, on = (...c) => c.some((x) => k.has(x)), inp = NOKEYS();
+      inp.l = on('KeyA', 'ArrowLeft'); inp.r = on('KeyD', 'ArrowRight'); inp.jump = on('KeyW', 'KeyS', 'ArrowUp', 'ArrowDown');
+      inp.act = on('Space', 'KeyB', 'KeyX', 'KeyL', 'KeyJ', 'Enter'); inp.steal = on('KeyE'); inp.sup = on('KeyZ', 'KeyV', 'KeyK');
+      if (on('ShiftLeft', 'ShiftRight', 'KeyC')) inp.dash = 2;
+      for (const n of ['l', 'r', 'jump', 'act', 'sup']) inp[n] = inp[n] || touch[n];
+      if (touch.dash) inp.dash = touch.dash;
+      if (this.tapDash) { inp.dash = this.tapDash; this.tapDash = 0; }
       return inp;
     },
     walkBack(p) {
@@ -353,7 +346,7 @@
       if (done) {
         const w = a > b ? 0 : 1; this.winner = w; this.go('result'); this.play = 'done'; this.hype = 1; this.ball.live = true;
         mood(this.p[w], 'happy', 99); mood(this.p[1 - w], 'sad', 99); this.p[w].state = 'party'; this.p[w].t = 0;
-        const won = this.mode === 2 || w === 0; A.win(won); A.cheer(1.2); if (this.mode === 1 && w === 0) { save.wins++; keep(); }
+        A.win(w === 0); A.cheer(1.2); if (w === 0) { save.wins++; keep(); }
         if (this.cup) cupResult(save.cup, this.score);
         confetti(this, 90, [kitOf(this.p[w].c), this.p[w].c.kit.b, '#ffffff']);
         if (this.onEnd) this.onEnd(this);
@@ -373,7 +366,7 @@
       this.text('+' + pts, HOOPS[side].x - HOOPS[side].d * 60, RIM_Y - 40, light(kitOf(w.c), 0.3), 46, 1.1);
       if (shot.fire) { this.shake(9); burst(this, HOOPS[side].x, RIM_Y, 26, ['#ffd23f', '#ff7b1c', '#fff2c2'], 330); }
       A.cheer(pts === 3 ? 1 : 0.75);
-      if (Arcade.setScore && this.mode === 1 && !this.demo) Arcade.setScore(this.score[0]);
+      if (Arcade.setScore && !this.demo) Arcade.setScore(this.score[0]);
     },
     charge(p, n) { if (this.demo || p.giant > 0) return; const was = p.power; p.power = clamp(p.power + n, 0, 100); if (was < 100 && p.power >= 100) { if (!p.ai) A.ready(); this.text('SUPER READY', p.x, p.y - 160, '#ffd23f', 20, 1); } },
     say(text, color = '#fff', hold = 0.9) { this.banner = { text, color, t: 0, hold }; },
@@ -386,7 +379,7 @@
       let x = COURT / 2;
       if (view.tall) {
         const o = b.owner, room = half - 90; x = o ? o.x + clamp((o.hoop.x - o.x) * 0.5, -room, room) : b.x;
-        if (!this.demo && this.mode === 1 && o !== me) x = clamp(lerp(x, me.x, 0.3), me.x - room, me.x + room);
+        if (!this.demo && o !== me) x = clamp(lerp(x, me.x, 0.3), me.x - room, me.x + room);
       }
       x = clamp(x, half - 40, COURT + 40 - half); if (half * 2 > COURT + 80) x = COURT / 2;
       c.x = lerp(c.x, x, 1 - Math.exp(-dt * 4.5)); c.k = lerp(c.k, c.tk, 1 - Math.exp(-dt * 9)); c.tk = lerp(c.tk, 1, 1 - Math.exp(-dt * 3));
@@ -1294,8 +1287,8 @@
   // The first few times, tell a player who is stuck behind the other one that they can leap over.
   function leapHint(g, G0, p) {
     if (p.ai || save.leaps >= 6 || G0.phase !== 'play' || !canLeap(G0, p, G0.p[1 - p.i])) return;
-    const x = clamp(p.x, 90, COURT - 90), y = p.y - 178 * S(p) + Math.sin(G0.t * 9) * 3, w = 158, thumbs = FINGERS && G0.mode === 1; g.fillStyle = LINE; rr(g, x - w / 2 - 3, y - 19, w + 6, 40, 13); g.fill(); g.fillStyle = '#8a5cff'; rr(g, x - w / 2, y - 16, w, 32, 10); g.fill();
-    if (thumbs) { word(g, 'TAP OVER!', x, y + 1, 19, '#fff', { line: 4 }); return; }
+    const x = clamp(p.x, 90, COURT - 90), y = p.y - 178 * S(p) + Math.sin(G0.t * 9) * 3, w = 158; g.fillStyle = LINE; rr(g, x - w / 2 - 3, y - 19, w + 6, 40, 13); g.fill(); g.fillStyle = '#8a5cff'; rr(g, x - w / 2, y - 16, w, 32, 10); g.fill();
+    if (FINGERS) { word(g, 'TAP OVER!', x, y + 1, 19, '#fff', { line: 4 }); return; }
     g.fillStyle = '#fff'; rr(g, x - w / 2 + 6, y - 11, 24, 22, 6); g.fill(); if (p.i) { g.save(); g.translate(x - w / 2 + 18, y); g.strokeStyle = '#3a2470'; g.lineWidth = 4; g.lineCap = 'round'; g.beginPath(); g.moveTo(0, 7); g.lineTo(0, -7); g.moveTo(-6, -1); g.lineTo(0, -7); g.lineTo(6, -1); g.stroke(); g.restore(); } else word(g, 'W', x - w / 2 + 18, y + 1, 17, '#3a2470', { line: 0 }); word(g, 'JUMP OVER', x + 14, y + 1, 18, '#fff', { line: 4 });
   }
   // The shot meter: fills up while you hold. Let go inside the green.
@@ -1396,7 +1389,7 @@
     }
     // The buttons.
     const bh = tall ? 66 : 50, by = tall ? H - 158 : H - 62, menu = () => { A.click(); G0.toMenu(); };
-    const fresh = () => { if (live && c.res.length && !(G0.sure > G0.t)) { A.click(); G0.sure = G0.t + 3; return; } A.click(); G0.sure = 0; G0.openPick(1, true); }, freshText = live && G0.sure > G0.t ? 'SURE?' : 'NEW CUP';
+    const fresh = () => { if (live && c.res.length && !(G0.sure > G0.t)) { A.click(); G0.sure = G0.t + 3; return; } A.click(); G0.sure = 0; G0.openPick(true); }, freshText = live && G0.sure > G0.t ? 'SURE?' : 'NEW CUP';
     if (live) { const foe = CHARS[cupFoe(c)], go = () => { A.click(); G0.match(); }, x = tall ? 20 : W / 2 - 170; button(g, G0, 'play', x, by, tall ? W - 40 : 340, bh, 'PLAY ' + foe.name.toUpperCase(), go, { px: tall ? 28 : 21 }); if (tall) { button(g, G0, 'new', 20, by + bh + 16, (W - 56) / 2, 54, freshText, fresh, { col: '#6b46d8', px: 22 }); button(g, G0, 'menu', 36 + (W - 56) / 2, by + bh + 16, (W - 56) / 2, 54, 'MENU', menu, { col: '#5a5080', px: 22 }); } else { button(g, G0, 'new', W - 164, by, 144, bh, freshText, fresh, { col: '#6b46d8', px: 21 }); button(g, G0, 'menu', 20, by, 144, bh, 'MENU', menu, { col: '#5a5080', px: 21 }); } }
     else { const bw = tall ? W - 40 : 300; button(g, G0, 'new', tall ? 20 : W / 2 - bw - 8, by, bw, bh, 'NEW CUP', fresh, { px: 26 }); button(g, G0, 'menu', tall ? 20 : W / 2 + 8, tall ? by + bh + 16 : by, bw, tall ? 54 : bh, 'MENU', menu, { col: '#5a5080', px: 24 }); }
   }
@@ -1414,7 +1407,7 @@
     // The way there.
     const lw = tall ? W - 60 : Math.min(420, W * 0.46), lh = tall ? Math.min(52, (H - fy - 172) / 4) : 52, y0 = tall ? fy + 62 : y + 112;
     for (let r = 0; r < 4; r++) { const f = field(c, r), i = f.indexOf(c.me), foe = CHARS[f[i ^ 1]], m = c.res[r][i >> 1], a = clamp((t - 0.5 - r * 0.15) / 0.2, 0, 1), yy = y0 + r * lh; g.globalAlpha = a; g.fillStyle = 'rgba(14,8,34,0.72)'; rr(g, x - lw / 2, yy, lw, lh - 7, 11); g.fill(); g.save(); rr(g, x + lw / 2 - 152, yy, 52, lh - 7, 4); g.clip(); headAt(g, foe, x + lw / 2 - 128, yy + lh - 8, Math.min(0.74, (lh - 7) / 56), -1, 'sad'); g.restore(); word(g, ROUNDS[r], x - lw / 2 + 16, yy + (lh - 7) / 2 + 1, tall ? 19 : 18, '#fff', { align: 'left', line: 3 }); word(g, foe.code, x + lw / 2 - 192, yy + (lh - 7) / 2 + 1, 18, light(kitOf(foe), 0.4), { line: 3 }); word(g, m[i % 2] + ' : ' + m[1 - i % 2], x + lw / 2 - 48, yy + (lh - 7) / 2 + 1, 23, '#ffd23f', { line: 4 }); g.globalAlpha = 1; }
-    const by = tall ? H - 88 : H - 66, bw = tall ? (W - 76) / 2 : (lw - 16) / 2, bx = x - (bw * 2 + 16) / 2; button(g, G0, 'new', bx, by, bw, tall ? 62 : 50, 'NEW CUP', () => { A.click(); G0.openPick(1, true); }, { px: 24 }); button(g, G0, 'menu', bx + bw + 16, by, bw, tall ? 62 : 50, 'MENU', () => { A.click(); G0.toMenu(); }, { col: '#5a5080', px: 24 });
+    const by = tall ? H - 88 : H - 66, bw = tall ? (W - 76) / 2 : (lw - 16) / 2, bx = x - (bw * 2 + 16) / 2; button(g, G0, 'new', bx, by, bw, tall ? 62 : 50, 'NEW CUP', () => { A.click(); G0.openPick(true); }, { px: 24 }); button(g, G0, 'menu', bx + bw + 16, by, bw, tall ? 62 : 50, 'MENU', () => { A.click(); G0.toMenu(); }, { col: '#5a5080', px: 24 });
   }
 
 
@@ -1443,7 +1436,7 @@
     }
     // Two quick taps on an arrow: a dash.
     const dir = t.r ? 1 : t.l ? -1 : 0, wd = was.r ? 1 : was.l ? -1 : 0;
-    if (dir && dir !== wd) { if (dir === lastPad && g.t - padAt < 0.28 && g.t - padUp < 0.2) g.tapDash = { 0: dir }; lastPad = dir; padAt = g.t; } if (!dir && wd) padUp = g.t;
+    if (dir && dir !== wd) { if (dir === lastPad && g.t - padAt < 0.28 && g.t - padUp < 0.2) g.tapDash = dir; lastPad = dir; padAt = g.t; } if (!dir && wd) padUp = g.t;
     touch = t;
   }
   function icon(g, kind, s) {
@@ -1505,23 +1498,22 @@
     const W = view.W, H = view.H, mid = W / 2, tall = view.tall; dim(g, 0.45);
     const y = tall ? H * 0.2 : 96; g.save(); g.translate(mid, y); g.rotate(-0.04); word(g, 'DUNK', -((tall ? 0 : 4) + (tall ? 0 : 112)), tall ? -44 : 0, tall ? 104 : 96, '#ffd23f', { line: 18, drop: 6 }); word(g, 'DUEL', tall ? 0 : 120, tall ? 52 : 0, tall ? 104 : 96, '#ff6a2b', { line: 18, drop: 6 }); g.restore();
     const w = tall ? Math.min(400, W - 60) : 330, h = tall ? 78 : 66, y0 = tall ? H * 0.37 : 186; let row = y0;
-    const cup = save.cup && !save.cup.done ? 'Carry on: ' + ROUNDS[round(save.cup)].toLowerCase() : save.cups ? 'Cups won: ' + save.cups : '16 teams, 4 rounds, 1 trophy', two = !FINGERS || G0.keyed, half = two ? (w - 14) / 2 : w;
+    const cup = save.cup && !save.cup.done ? 'Carry on: ' + ROUNDS[round(save.cup)].toLowerCase() : save.cups ? 'Cups won: ' + save.cups : '16 teams, 4 rounds, 1 trophy';
     button(g, G0, 'cup', mid - w / 2, row, w, h, 'KNOCKOUT CUP', () => { A.click(); G0.openCup(); }, { sub: cup }); row += h + 20;
-    button(g, G0, 'one', mid - w / 2, row, half, h, 'QUICK MATCH', () => { A.click(); G0.openPick(1); }, { col: '#2f8fff', sub: 'Pick your rival', px: two ? (tall ? 25 : 21) : 0 });
-    if (two) button(g, G0, 'two', mid + 7, row, half, h, '2 PLAYERS', () => { A.click(); G0.openPick(2); }, { col: '#2f8fff', sub: 'Same keyboard', px: tall ? 25 : 21 }); row += h + 20;
+    button(g, G0, 'one', mid - w / 2, row, w, h, 'QUICK MATCH', () => { A.click(); G0.openPick(); }, { col: '#2f8fff', sub: 'Pick your rival' }); row += h + 20;
     button(g, G0, 'level', mid - w / 2, row, w, 52, 'LEVEL: ' + LEVELS[save.level].name, () => { A.click(); save.level = (save.level + 1) % 3; keep(); }, { col: '#6b46d8', px: 23 }); row += 52 + 24;
     if (tall) { // Upright there is room for how to play.
       const x = 34, w2 = W - 68, y1 = Math.max(row + 10, H * 0.6), rows = [['SHOOT', 'Hold it to jump, let go in the green', '#ff7a1c'], ['STEAL', 'The same button, without the ball', '#2f9cff'], ['BLOCK', 'Jump up. With the ball it is a fake', '#8a5cff'], ['OVER', 'BLOCK, when your rival got past you', '#8a5cff'], ['DASH', 'Or two quick taps on an arrow', '#5a5080'], ['SUPER', 'When your yellow bar is full', '#ffc21c']], rh = Math.min(62, (H - y1 - 74) / 6);
       if (rh > 30) rows.forEach(([a, b, col], i) => { const yy = y1 + i * rh; g.fillStyle = 'rgba(30,19,66,0.9)'; rr(g, x, yy, w2, rh - 8, 12); g.fill(); g.fillStyle = col; rr(g, x + 6, yy + 6, 104, rh - 20, 9); g.fill(); word(g, a, x + 58, yy + (rh - 8) / 2 + 1, 19, '#fff', { line: 4 }); word(g, b, x + 126, yy + (rh - 8) / 2 + 1, 19, '#efe9ff', { align: 'left', line: 0 }); });
     } else if (FINGERS) { word(g, tall ? 'Hold SHOOT to jump, let go in the green' : 'Hold SHOOT to jump and let go in the green. Two quick taps on an arrow is a dash.', mid, row + 14, 17, '#fff', { line: 4 }); }
-    else { const L = [['MOVE', 'A D'], ['SHOOT', 'SPACE'], ['STEAL', 'E'], ['BLOCK / FAKE', 'W'], ['DASH', 'SHIFT'], ['SUPER', 'Z']]; const cw = Math.min(150, (W - 40) / 6); L.forEach(([a, b], i) => { const x = mid + (i - 2.5) * cw; g.fillStyle = 'rgba(14,8,34,0.72)'; rr(g, x - cw / 2 + 5, row, cw - 10, 62, 12); g.fill(); word(g, b, x, row + 23, 22, '#ffd23f'); word(g, a, x, row + 46, 14, '#fff', { line: 3 }); }); word(g, 'Two players:  1  A D W  B  E  V     2  arrows  L  K', mid, row + 84, 15, '#cfc6ff', { line: 3 }); }
+    else { const L = [['MOVE', 'A D'], ['SHOOT', 'SPACE'], ['STEAL', 'E'], ['BLOCK / FAKE', 'W'], ['DASH', 'SHIFT'], ['SUPER', 'Z']]; const cw = Math.min(150, (W - 40) / 6); L.forEach(([a, b], i) => { const x = mid + (i - 2.5) * cw; g.fillStyle = 'rgba(14,8,34,0.72)'; rr(g, x - cw / 2 + 5, row, cw - 10, 62, 12); g.fill(); word(g, b, x, row + 23, 22, '#ffd23f'); word(g, a, x, row + 46, 14, '#fff', { line: 3 }); }); word(g, 'The arrow keys work too', mid, row + 84, 15, '#cfc6ff', { line: 3 }); }
   }
   const demoPose = (t) => { const s = Math.sin(t * 3); return { ...REST, hip: -37 + s, ax: -12, bx: 13, nx: 27, ny: -52 - Math.abs(Math.sin(t * 7)) * 8, fx: -2 + 20, fy: -58 + s }; };
   function drawPick(g, G0) {
     const W = view.W, H = view.H, tall = view.tall, c = CHARS[G0.sel < N ? G0.sel : G0.shown || 0]; if (G0.sel < N) G0.shown = G0.sel;
     let bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, '#1b1242'); bg.addColorStop(1, '#3a1f66'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
     g.save(); g.globalAlpha = 0.5; const kit = kitOf(c); g.fillStyle = kit; g.beginPath(); if (tall) { g.moveTo(0, 74); g.lineTo(W, 40); g.lineTo(W, H * 0.36); g.lineTo(0, H * 0.42); } else { g.moveTo(0, 0); g.lineTo(W * 0.4, 0); g.lineTo(W * 0.31, H); g.lineTo(0, H); } g.fill(); g.restore();
-    const two = G0.mode === 2, title = G0.cup ? 'PICK YOUR TEAM' : G0.who === 0 ? (two ? 'PLAYER 1: PICK YOUR STAR' : 'PICK YOUR STAR') : two ? 'PLAYER 2: PICK YOUR STAR' : 'PICK YOUR RIVAL';
+    const title = G0.cup ? 'PICK YOUR TEAM' : G0.who === 0 ? 'PICK YOUR STAR' : 'PICK YOUR RIVAL';
     const px = tall ? 128 : W * 0.175, fy = tall ? H * 0.355 : 288, sc = Math.min(1.75, (fy - (tall ? 66 : 18)) / (140 * c.s));
     g.fillStyle = 'rgba(14,8,34,0.4)'; oval(g, px, fy + 3, 76, 14); g.fill(); g.save(); g.translate(px, fy); g.scale(sc * c.s, sc * c.s); const t = G0.t, u = Math.abs(Math.sin(t * 7));
     drawBody(g, c, demoPose(t), 'normal', { blink: Math.sin(t * 1.3) > 0.985, lx: 0.3, between: () => drawBall(g, 27, -13 - u * 30, t * 2) }); g.restore();
@@ -1545,7 +1537,7 @@
     });
     const by = gy + rows * (ch + gap + 4) + (tall ? 14 : 8), bh = tall ? 62 : 50; const back = () => { A.click(); if (G0.who === 1) { G0.who = 0; G0.sel = save.me; } else G0.toMenu(); };
     button(g, G0, 'back', gx, by, 130, bh, 'BACK', back, { col: '#5a5080', px: 22 }); const can = G0.shown ?? 0;
-    button(g, G0, 'go', gx + gw - (gw - 144), by, gw - 144, bh, G0.cup ? 'ENTER AS ' + CHARS[can].short : G0.who === 0 ? 'PICK ' + CHARS[can].short : (two ? 'PICK ' : 'PLAY AGAINST ') + CHARS[can].short, () => { if (G0.who === 1 && can === save.me) { A.tone(150, 0.2, 'square', 0.04); return; } G0.choose(can); }, { px: 22 });
+    button(g, G0, 'go', gx + gw - (gw - 144), by, gw - 144, bh, G0.cup ? 'ENTER AS ' + CHARS[can].short : G0.who === 0 ? 'PICK ' + CHARS[can].short : 'PLAY AGAINST ' + CHARS[can].short, () => { if (G0.who === 1 && can === save.me) { A.tone(150, 0.2, 'square', 0.04); return; } G0.choose(can); }, { px: 22 });
   }
   function wrap(g, text, x, y, w, px) { g.font = '600 ' + px + 'px system-ui, sans-serif'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = '#efe9ff'; let line = ''; for (const t of text.split(' ')) { if (g.measureText(line + t).width > w && line) { g.fillText(line.trim(), x, y); y += px * 1.25; line = ''; } line += t + ' '; } g.fillText(line.trim(), x, y); }
   function drawVs(g, G0) {
@@ -1570,12 +1562,12 @@
     const w = Math.min(470, W - 40), h = tall ? 430 : 372, x = W / 2 - w / 2, y = lerp(-h, tall ? H * 0.24 : 92, k), P = G0.p, won = P[G0.winner]; dim(g, 0.4 * k);
     g.fillStyle = LINE; rr(g, x - 4, y - 4, w + 8, h + 12, 24); g.fill(); g.fillStyle = '#241a4a'; rr(g, x, y, w, h, 20); g.fill(); const kit = kitOf(won.c); g.save(); rr(g, x, y, w, h, 20); g.clip(); g.fillStyle = kit; g.fillRect(x, y, w, 88); g.fillStyle = 'rgba(255,255,255,0.15)'; g.fillRect(x, y, w, 40); g.restore();
     const c = G0.cup && save.cup, sub = !c ? '' : c.done === 2 ? 'YOU WON THE CUP!' : c.done ? 'OUT IN THE ' + ROUNDS[c.out] : 'THROUGH TO THE ' + ROUNDS[round(c)];
-    word(g, G0.mode === 1 ? (G0.winner === 0 ? 'YOU WIN!' : 'YOU LOSE') : won.c.short + ' WINS!', W / 2, y + (sub ? 34 : 45), sub ? 44 : 50, '#fff', { line: 10 }); if (sub) word(g, sub, W / 2, y + 69, 19, '#ffe9a0', { line: 5 });
+    word(g, G0.winner === 0 ? 'YOU WIN!' : 'YOU LOSE', W / 2, y + (sub ? 34 : 45), sub ? 44 : 50, '#fff', { line: 10 }); if (sub) word(g, sub, W / 2, y + 69, 19, '#ffe9a0', { line: 5 });
     headAt(g, P[0].c, x + 74, y + 178, 1.12, 1, P[0].mood); headAt(g, P[1].c, x + w - 74, y + 178, 1.12, -1, P[1].mood); word(g, G0.score[0] + ' : ' + G0.score[1], W / 2, y + 138, 60, '#fff', { line: 11 });
     [['3-POINTERS', 'threes'], ['DUNKS', 'dunks'], ['STEALS', 'steals'], ['BLOCKS', 'blocks']].forEach(([n, s], i) => { const yy = y + 204 + i * 25; g.fillStyle = i % 2 ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.1)'; rr(g, x + 60, yy - 12, w - 120, 24, 7); g.fill(); word(g, n, W / 2, yy, 15, '#cfc6ff', { line: 3 }); word(g, P[0].stat[s], x + 92, yy, 18, '#fff', { line: 3 }); word(g, P[1].stat[s], x + w - 92, yy, 18, '#fff', { line: 3 }); });
     const bw = (w - 62) / 2, by = y + h - 68;
     if (c) button(g, G0, 'on', x + 24, by, w - 48, 50, c.done === 2 ? 'LIFT THE TROPHY' : 'SEE THE BRACKET', () => { A.click(); if (c.done === 2) { G0.go('champ'); A.win(true); A.cheer(1.4); } else { G0.go('cup'); A.whoosh(); } }, { px: 25 });
-    else { button(g, G0, 'again', x + 24, by, bw, 50, 'REMATCH', () => { A.click(); G0.match(); }, { px: 24 }); button(g, G0, 'pick', x + 38 + bw, by, bw, 50, 'NEW STARS', () => { A.click(); G0.openPick(G0.mode); }, { col: '#6b46d8', px: 24 }); }
+    else { button(g, G0, 'again', x + 24, by, bw, 50, 'REMATCH', () => { A.click(); G0.match(); }, { px: 24 }); button(g, G0, 'pick', x + 38 + bw, by, bw, 50, 'NEW STARS', () => { A.click(); G0.openPick(); }, { col: '#6b46d8', px: 24 }); }
     if (tall) word(g, 'Green shots: ' + P[0].stat.green, W / 2, by - 24, 15, '#5dff8f', { line: 3 });
   }
 
@@ -1587,16 +1579,15 @@
         drawWorld(g, this);
         if (view.tall) { const y = view.top + view.h; const c = g.createLinearGradient(0, y, 0, view.H); c.addColorStop(0, '#2a1d58'); c.addColorStop(1, '#140c30'); g.fillStyle = c; g.fillRect(0, y, view.W, view.H - y); g.fillStyle = LINE; g.fillRect(0, y - 2, view.W, 5); }
         if (this.phase === 'menu') drawMenu(g, this); else if (this.phase === 'vs') drawVs(g, this);
-        else { drawScore(g, this); if (this.phase === 'play') { if (FINGERS && this.mode === 1) drawPads(g, this); drawBanner(g, this); } else drawResult(g, this); }
+        else { drawScore(g, this); if (this.phase === 'play') { if (FINGERS) drawPads(g, this); drawBanner(g, this); } else drawResult(g, this); }
       }
       if (old.length && this.sel >= this.ui.length) this.sel = 0; g.restore();
     },
     key(e, down) {
       const c = e.code; if (down && !e.repeat) {
-        this.keyed = true;
         // Two quick presses the same way: a dash.
-        const who = { KeyA: [0, -1], KeyD: [0, 1], ArrowLeft: [this.mode === 1 ? 0 : 1, -1], ArrowRight: [this.mode === 1 ? 0 : 1, 1] }[c];
-        if (who && this.phase === 'play') { const l = this.taps[who[0]]; if (l && l.c === c && this.t - l.t < 0.27) { this.tapDash = this.tapDash || {}; this.tapDash[who[0]] = who[1]; } this.taps[who[0]] = { c, t: this.t }; }
+        const dir = { KeyA: -1, ArrowLeft: -1, KeyD: 1, ArrowRight: 1 }[c];
+        if (dir && this.phase === 'play') { if (this.tap && this.tap.c === c && this.t - this.tap.t < 0.27) this.tapDash = dir; this.tap = { c, t: this.t }; }
       }
       if (/^(Meta|OS|Control|Alt)/.test(c)) { this.keys.clear(); return; } // While Cmd is down a Mac doesn't say which keys were let go.
       if (down) this.keys.add(c); else this.keys.delete(c); if (!down || e.repeat && !/Arrow|Key[WASD]/.test(c)) return;
