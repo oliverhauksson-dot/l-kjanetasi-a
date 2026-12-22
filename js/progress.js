@@ -83,7 +83,7 @@
     ['ridersecret', '💎', 'Secret route', 'Find a secret gem in Flip Rider.', () => !!P.flags.ridersecret],
     ['lightspro', '🚦', 'Pro driver', 'Average under 230 ms in a Start Lights race.', () => !!P.flags.lightspro],
     ['lightsfast', '⚡', 'Lightning start', 'Average under 180 ms in a Start Lights race.', () => !!P.flags.lightsfast],
-    ['onebug', '🦗', 'Golden ear', 'Name a song with only the cricket playing in Bug Band.', () => !!P.flags.onebug],
+    ['onebug', '🦗', 'Golden ear', 'Name a song with only the cricket playing in Song Guesser.', () => !!P.flags.onebug],
     ['sliceblast', '🥤', 'Blender Blast', 'Fill the smoothie cup in Smoothie Slice.', () => !!P.flags.sliceblast],
     ['slicecombo', '🍉', 'Fruit salad', 'Slice 10 fruit in one swipe in Smoothie Slice.', () => !!P.flags.slicecombo],
     ['slice100', '🍓', 'Juice master', 'Score 100 in Smoothie Slice Classic.', () => !!P.flags.slice100],

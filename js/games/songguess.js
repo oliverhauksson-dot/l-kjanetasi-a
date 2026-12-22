@@ -1,4 +1,4 @@
-/* Bug Band. Loaded on demand by js/arcade.js the first time the game is opened.
+/* Song Guesser. Loaded on demand by js/arcade.js the first time the game is opened.
    Guess the tune from its first notes. A band of five bugs plays it on a stage in the grass at night: the cricket starts
    alone with 3 notes, and every bug you bring in (spider on bass, moth on mushroom keys, beetle on drums, snail on horn)
    plays more of the tune but makes the song worth less. Four tickets, one is right. A wrong one blows out one of your
@@ -606,7 +606,7 @@
   }
 
   // While another box is up (paused, game over) or the game is closed nothing calls update, so the music is stopped here.
-  const mine = () => { const c = Arcade.current(); return !!c && c.id === 'bugband' && Arcade.playing(); };
+  const mine = () => { const c = Arcade.current(); return !!c && c.id === 'songguess' && Arcade.playing(); };
   setInterval(() => { if (band.take && (!mine() || (sfx.ac && sfx.ac.state !== 'running'))) { band.stop(); if (S) S.cut = true; } }, 120);
 
   function update(dt) {
@@ -873,8 +873,8 @@
   let down = false;
   const hit = (x, y) => [...S.zones].reverse().find((z) => x >= z.r[0] && y >= z.r[1] && x <= z.r[0] + z.r[2] && y <= z.r[1] + z.r[3]);
   const over4 = (x, y) => { const i = layout().tiles.findIndex((r) => x >= r[0] && y >= r[1] && x <= r[0] + r[2] && y <= r[1] + r[3]); return i >= 0 && S.phase === 'listen' && S.tiles[i] && !S.tiles[i].gone ? i : null; };
-  Arcade.register('bugband', {
-    color: 'var(--gold)', title: 'Bug Band', label: 'Score', quietScore: true,
+  Arcade.register('songguess', {
+    color: 'var(--gold)', title: 'Song Guesser', label: 'Score', quietScore: true,
     hint: 'Pick the right ticket: tap it or press <kbd>1</kbd> to <kbd>4</kbd>. <kbd>Space</kbd> plays the tune again, <kbd>→</kbd> brings in the next bug.',
     get W() { return layout().W; }, get H() { return layout().H; },
     reset() { band.stop(); newShow(); }, update, draw,
@@ -895,7 +895,7 @@
       else if (e.code === 'ArrowRight' || e.code === 'KeyM') { if (S.phase === 'reveal') onward(); else moreBugs(); }
     },
     stop() { band.stop(); S = null; L = null; fits.clear(); },
-    shareText: (s) => 'I got ' + s.score + ' points guessing songs in Bug Band on jurtu.com. Can you beat it?',
+    shareText: (s) => 'I got ' + s.score + ' points in Song Guesser on jurtu.com. Can you beat it?',
     // For tests: the songs, the band and the show that is on.
     debug: { SONGS, arrange, band, show: () => S },
   });

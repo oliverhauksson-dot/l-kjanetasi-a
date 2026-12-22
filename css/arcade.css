@@ -1196,15 +1196,17 @@ html.touchui.lock .toasts { top: auto; bottom: max(14px, env(safe-area-inset-bot
 @media (max-width: 759px) and (prefers-reduced-motion: reduce) { .boards #btabs, .boards.picking #btabs { transition: none; } }
 @media (max-width: 400px) { .top5 .tile { width: 116px; } } /* A bit of the third game shows, so it is clear that the top 5 slides. */
 
-/* ---------- Big screens (1360 px and wider): the front page sits on the left, next to the sidebar, and Jurtu TV gets
+/* ---------- Big screens (1180 px and wider, where the full sidebar shows; it was 1360 px at first, too wide for a Mac's
+   Safari window that is not full screen): the front page sits on the left, next to the sidebar, and Jurtu TV gets
    a column of its own on the right, in the room the page left empty there. Its top is level with the top 5 (the
    third row of the page: the title and the search box come first), and it goes down with the page (sticky), so it
    stays in view while the rows of games scroll by. It is the same box as on smaller screens, only stacked: the screen on top, then
    the game, player and score, then PLAY, then the channels by name. Narrower screens keep one column with
    the TV between the rows. Here the TV stays while searching or with a category picked too, as it is beside the
    games and not above them (on smaller screens it steps aside then, so the games come up). ---------- */
-@media (min-width: 1360px) {
+@media (min-width: 1180px) {
   .wrap { max-width: 1180px; margin: 0; }
+  html.xmas .marquee > p { max-width: min(60ch, calc(100% - 120px)); } /* Room for the Christmas tree at the right of the title. */
   .wrap > :is(.boards, .profile) { width: 100%; max-width: 860px; } /* The Leaderboard and My badges keep their width. */
   #home { grid-template-columns: minmax(0, 1fr) 320px; column-gap: 28px; }
   #home > * { grid-column: 1; }
