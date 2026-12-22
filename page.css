@@ -25,7 +25,9 @@ a:hover { color: #fff; }
 .muted { color: var(--muted); font-size: 13px; }
 /* The menu at the top of every page (_includes/nav.html): the back button on the left, the links on the right. */
 .topnav { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; }
-.topnav .back { margin-right: auto; }
+/* All of the button's look is said again here, because on the game pages css/arcade.css has its own look for the links of
+   this menu and its own width for back buttons, and those would squash it. */
+.topnav .back { margin: 0 auto 0 0; min-width: 0; padding: 11px 13px; color: var(--ink); letter-spacing: normal; text-shadow: none; }
 .topnav a:not(.back) { font: 10px/1 var(--display); letter-spacing: .5px; color: var(--muted); text-decoration: none; padding: 9px 0; }
 .topnav a:not(.back):hover { color: #fff; }
 .play { font: 14px/1 var(--display); color: var(--on); background: var(--ink); text-decoration: none; border-radius: 8px; padding: 17px 22px; justify-self: start; box-shadow: 0 10px 24px -10px rgba(127, 178, 255, .8); transition: transform .15s, filter .15s; }
@@ -63,3 +65,36 @@ table.facts { width: 100%; border-collapse: collapse; font-size: 13px; line-heig
 .facts .star { color: var(--gold); font-size: 11px; }
 .facts .cap { display: block; color: var(--muted); font-size: 12px; }
 @media (max-width: 380px) { table.facts { font-size: 12px; } .facts th, .facts td { padding-inline: 6px; } .facts td { overflow-wrap: anywhere; } .facts .cap { font-size: 11px; } }
+
+/* The Game guides page (games/index.html): a wider page with a picture card for every guide (_includes/guide-card.html).
+   Phones get two cards beside each other with only the picture and the name, so the page stays short. */
+main.wide { max-width: 1080px; }
+.gfind {
+  justify-self: start; width: min(100%, 340px); font: 16px/1.2 var(--body); color: var(--ink); /* 16px: iPhones zoom in on smaller boxes. */
+  background: rgba(11, 16, 38, .75); border: 1px solid var(--edge); border-radius: 10px; padding: 12px 14px;
+}
+.gfind::placeholder { color: var(--muted); }
+.gfind:focus { outline: none; border-color: var(--cyan); box-shadow: 0 0 0 3px rgba(127, 178, 255, .25); }
+.gfind[hidden], .guides[hidden], .guides li[hidden], .gnone[hidden] { display: none; }
+.gnone { color: var(--muted); }
+.guides { display: grid; gap: 14px; }
+.guides ul { list-style: none; padding: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.guides li { max-width: none; display: grid; }
+.guide {
+  display: grid; align-content: start; overflow: hidden; color: var(--muted); text-decoration: none;
+  background: rgba(11, 16, 38, .72); border: 1px solid var(--edge); border-radius: 12px; transition: border-color .15s, transform .15s;
+}
+.guide img { display: block; width: 100%; height: auto; aspect-ratio: 480 / 268; object-fit: cover; }
+.guide span { padding: 10px 11px 12px; }
+.guide b { display: block; font: 11px/1.35 var(--display); color: var(--ink); }
+.guide small { display: none; font-size: 13px; line-height: 1.45; margin-top: 6px; }
+.guide:hover { color: var(--ice); border-color: var(--cyan); }
+.guide:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+@media (min-width: 620px) {
+  .guides ul { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
+  .guide span { padding: 12px 14px 15px; }
+  .guide b { font-size: 13px; }
+  .guide small { display: block; }
+  .guide:hover { transform: translateY(-2px); }
+}
+@media (prefers-reduced-motion: reduce) { .guide, .guide:hover { transition: none; transform: none; } }

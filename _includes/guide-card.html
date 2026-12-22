@@ -1,0 +1,1 @@
+<li><a class="guide" href="{% if include.page %}{{ include.page }}{% endif %}{% unless include.page %}{{ include.id }}{% endunless %}.html"><img src="../images/guides/{{ include.id }}.jpg" alt="" width="480" height="268" loading="lazy" decoding="async"><span><b>{{ include.name }}</b><small>{{ include.text }}</small></span></a></li>
