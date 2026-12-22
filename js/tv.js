@@ -580,7 +580,9 @@
   /* The loop: runs only while the TV can be seen. */
   let watching = !calmMq.matches; // With "reduce motion" the TV waits for a press on a channel.
   let inView = !('IntersectionObserver' in window), looping = false, last = 0, ambN = 0;
-  const visible = () => inView && !document.hidden && !sect.hidden && home && !home.hidden && !el('signin-pop') && !home.classList.contains('searching');
+  // While searching the TV steps aside on smaller screens (css/arcade.css), but stays on in the column on a big one:
+  // it plays whenever it has a box on the page.
+  const visible = () => inView && !document.hidden && !sect.hidden && home && !home.hidden && !el('signin-pop') && sect.getClientRects().length > 0;
   function frame(t) {
     looping = false;
     if (!visible() || !watching) return;
