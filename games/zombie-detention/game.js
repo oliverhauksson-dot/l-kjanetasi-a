@@ -11,7 +11,6 @@
 
   // ---------- the sliders
   const TUNE = [
-    ['crowd', 'How many', 1, .3, 3, 'Zombies'], ['zspeed', 'How fast', 1, .5, 2], ['life', 'How much life', 1, .3, 3], ['hurt', 'How hard they hit', 1, 0, 3],
     ['speed', 'Your speed', 1, .6, 1.6, 'You'], ['damage', 'Your damage', 1, .4, 3], ['zoom', 'Camera distance', 1, .7, 1.4, 'Camera and sound'], ['angle', 'Camera angle', 56, 45, 72], ['volume', 'Sound volume', 1, 0, 1.2],
   ];
   const tune = {}; let saved = {};
@@ -98,7 +97,6 @@
     for (let i = 0; i < 90; i++) { const a = rnd(0, TAU), l = rnd(7, 17), x = me.x + Math.cos(a) * l, z = me.z + Math.sin(a) * l; if (x < MAP.x0 || x > MAP.x1 || z < MAP.z0 || z > MAP.z1) continue; const c = cell(x, z); if (!solid[c] && dist[c] * CELL > 9 && dist[c] * CELL < 24 && !W.sees(x, z)) return { x, z }; }
     return doors[0] || null;
   }
-  const most = () => Math.round(quality.cap * clamp(tune.crowd, 1, 1.6)); // More than this at once would be too slow for this device.
   const heat = () => (M?.on ? M.heat : V?.on ? V.heat : 0); // How wild it gets: follows the mission or the wave.
   function spawn(kind, at, s = {}) { // s: how much stronger than normal (waves).
     const k = KIND[kind], d = at ? { x: at[0], z: at[1] } : source(); if (!d) return null; const door = d.ex !== undefined;
@@ -143,7 +141,7 @@
   const puff = (x, y, z, vx, vy, vz, s, life, a, c, grow = 1) => { if (puffs.length < 240) puffs.push({ x, y, z, vx, vy, vz, s, life, a, c, grow, t: 0 }); };
   function goo(x, y, z, dx, dz, n, force) { for (let i = 0; i < n; i++) { const a = rnd(0, TAU), f = rnd(.2, 1) * force; drop(x, y, z, dx * f + Math.cos(a) * f * .6, rnd(.5, 3.4), dz * f + Math.sin(a) * f * .6, rnd(.018, .062), 0); } }
   function hit(z, dmg, dx, dz, push, y = 1.2) {
-    if (z.dead || (z.climb > 0 && z.y < -.6)) return; z.hp -= dmg * tune.damage * st.perk.dmg / tune.life; z.hurt = 1; const big = z.k.big || 0, m = [1, .35, .05][big]; z.kx += dx * push * m; z.kz += dz * push * m; goo(z.x - dx * .1, y * z.size, z.z - dz * .1, dx, dz, 5, 2.6); S.play('hit', { x: z.x, z: z.z, vol: .4, gap: .035, most: 5 });
+    if (z.dead || (z.climb > 0 && z.y < -.6)) return; z.hp -= dmg * tune.damage * st.perk.dmg; z.hurt = 1; const big = z.k.big || 0, m = [1, .35, .05][big]; z.kx += dx * push * m; z.kz += dz * push * m; goo(z.x - dx * .1, y * z.size, z.z - dz * .1, dx, dz, 5, 2.6); S.play('hit', { x: z.x, z: z.z, vol: .4, gap: .035, most: 5 });
     if (z.hp <= 0) {
       z.dead = .001; z.fall = 0; st.kills++; st.combo++; st.comboT = 2.2; st.best = Math.max(st.best, st.combo); me.hp = Math.min(me.max, me.hp + st.perk.leech * (me.hp > 0)); if (st.perk.burst && Math.random() < st.perk.burst) burst(z); st.score += z.k.score * Math.min(5, 1 + Math.floor(st.combo / 8)); S.play('splat', { x: z.x, z: z.z, vol: .8, most: 5 }); S.play(big ? 'cookdie' : 'die', { x: z.x, z: z.z, vol: big > 1 ? 1.4 : .75, rate: big > 1 ? .72 : z.kind === 'walkB' ? 1.22 : z.kind === 'coach' ? 1.08 : 1, most: 4 }); goo(z.x, 1.1 * z.size, z.z, dx, dz, [20, 34, 110][big], big > 1 ? 7 : 4); W.splat(z.x + dx * .25, z.z + dz * .25, rnd(.55, .8) * [1, 1.6, 3][big]);
       if (big > 1) { st.slow = 1.3; for (let i = 0; i < 12; i++) { const a = rnd(0, TAU), l = rnd(.8, 3.4); W.splat(z.x + Math.cos(a) * l, z.z + Math.sin(a) * l, rnd(.25, .7)); } }
@@ -153,7 +151,7 @@
     }
   }
   function burst(z) { rings.push({ x: z.x, z: z.z, t: 0, len: .45, r: 2.6, c: [.45, 1, .15] }); goo(z.x, .9, z.z, 0, 0, 26, 6); for (const o of [...zs]) { const dx = o.x - z.x, dz = o.z - z.z, d = Math.hypot(dx, dz); if (o !== z && !o.dead && d < 2.5) late.push({ z: o, t: .07, dx: dx / (d || 1), dz: dz / (d || 1) }); } }
-  function hurtMe(d, x, z) { if (me.safe > 0 || mode !== 'play' || me.gone) return; me.hp -= d * tune.hurt; me.hurt = 1; me.safe = .35; W.cam.shake = Math.max(W.cam.shake, .14); S.play('hurt', { vol: .9, gap: .2 }); const a = Math.hypot(me.x - x, me.z - z) || 1; me.vx += (me.x - x) / a * 3; me.vz += (me.z - z) / a * 3; if (navigator.vibrate && touch) navigator.vibrate(30); if (me.hp <= 0) finish(); }
+  function hurtMe(d, x, z) { if (me.safe > 0 || mode !== 'play' || me.gone) return; me.hp -= d; me.hurt = 1; me.safe = .35; W.cam.shake = Math.max(W.cam.shake, .14); S.play('hurt', { vol: .9, gap: .2 }); const a = Math.hypot(me.x - x, me.z - z) || 1; me.vx += (me.x - x) / a * 3; me.vz += (me.z - z) / a * 3; if (navigator.vibrate && touch) navigator.vibrate(30); if (me.hp <= 0) finish(); }
   const HANDS = W.chars.player.meta.hands, SIZE = 1.08, hand = HANDS[0][0].map((v) => v * SIZE); // Right hand: to the side, forward, up.
   function muzzle() { // The gun sits in the right hand, a little to the side, and points where you look.
     const hx = hand[0], hy = hand[2] + (HANDS[2] + (HANDS[1] - HANDS[2]) * me.move) * SIZE, lz = -hand[1] + me.kick * .07, s = Math.sin(me.dir), c = Math.cos(me.dir);
@@ -192,8 +190,8 @@
     if (sp > .3) { let a = turn(me.dir, Math.atan2(-me.vx, -me.vz)), back = 1; if (Math.abs(a) > 1.75) { a = turn(0, a + Math.PI); back = -1; } me.legs += turn(me.legs, clamp(a, -1.45, 1.45)) * Math.min(1, dt * 14); me.phase += back * sp / 2.75 * dt; if (Math.floor(me.phase * 2) !== me.foot) { me.foot = Math.floor(me.phase * 2); if (me.dash <= 0) S.play('step', { vol: .55, gap: .09 }); } } else me.legs += (0 - me.legs) * Math.min(1, dt * 8);
     st.held = fire; if (fire && me.cool <= 0 && me.dash <= 0) shoot();
     // more and more zombies
-    const hot = heat(), cap = Math.round(clamp((11 + hot * .5) * tune.crowd, 3, most()));
-    if (!V.on && !me.gone && (st.spawn -= dt) <= 0 && zs.length < cap) { const q = Math.random(), t = hot; let k = q < .5 ? 'walkA' : 'walkB'; const n = (w) => zs.reduce((s, z) => s + (z.kind === w), 0); if (t > 14 && q < .10 && n('cook') < 1 + t / 60) k = 'cook'; else if (t > 28 && q > .88 && n('coach') < 1 + t / 70) k = 'coach'; if (!st.cook && t > 14) { st.cook = 1; k = 'cook'; } if (!st.coach && t > 28) { st.coach = 1; k = 'coach'; } spawn(k); st.spawn = Math.max(.15, 1 - hot / 125) / tune.crowd * rnd(.6, 1.4); }
+    const hot = heat(), cap = Math.round(Math.min(11 + hot * .5, quality.cap));
+    if (!V.on && !me.gone && (st.spawn -= dt) <= 0 && zs.length < cap) { const q = Math.random(), t = hot; let k = q < .5 ? 'walkA' : 'walkB'; const n = (w) => zs.reduce((s, z) => s + (z.kind === w), 0); if (t > 14 && q < .10 && n('cook') < 1 + t / 60) k = 'cook'; else if (t > 28 && q > .88 && n('coach') < 1 + t / 70) k = 'coach'; if (!st.cook && t > 14) { st.cook = 1; k = 'cook'; } if (!st.coach && t > 28) { st.coach = 1; k = 'coach'; } spawn(k); st.spawn = Math.max(.15, 1 - hot / 125) * rnd(.6, 1.4); }
     if ((flowT -= dt) <= 0) { flowT = .22; flow(me.x, me.z); }
     S.ear.x = me.x; S.ear.z = me.z; zombies(dt); things(dt); M.tick(dt); V.tick(dt);
   }
@@ -217,10 +215,10 @@
       if (z.climb > 0) { climb(z, dt); z.phase += dt * .6; continue; }
       if ((z.lost = far(z.x, z.z) > 32 && !z.enter && z.kind !== 'boss' && !z.keep ? z.lost + dt : 0) > 3) { z.gone = true; V.back(); continue; } // Too far behind: it comes back somewhere closer.
       if (d < 7 || z.keep || (z.kind === 'boss' && !V.on)) z.away = 0; else if ((z.away = (z.away || 0) + dt) > (V.on ? 14 : 22)) { const q = source(); if (q) { z.away = 0; const door = q.ex !== undefined && !q.climb; Object.assign(z, { x: q.x, z: q.z, act: 0, see: false, enter: door ? 1.3 : 0, ex: q.ex || 0, ez: q.ez || 0, climb: q.climb ? 1.5 : 0, edge: q.climb ? q : null }); if (z.climb) climb(z, 0); continue; } } // Too long on its way, or stuck behind something: it takes a short cut.
-      if (z.enter > 0) { const s = Math.min(z.enter, z.v * tune.zspeed * dt); z.enter -= s; z.x += z.ex * s; z.z += z.ez * s; z.phase += s / (z.k.stride * z.size); if (z.enter <= 0) z.enter = 0; continue; }
+      if (z.enter > 0) { const s = Math.min(z.enter, z.v * dt); z.enter -= s; z.x += z.ex * s; z.z += z.ez * s; z.phase += s / (z.k.stride * z.size); if (z.enter <= 0) z.enter = 0; continue; }
       if ((z.seeT -= dt) <= 0) { z.seeT = .3; z.see = clear(z.x, z.z, me.x, me.z); }
       let gx, gz; if (z.see || (d < 2.6 && far(z.x, z.z) < d + .9)) { gx = dx / d; gz = dz / d; } else [gx, gz] = downhill(z);
-      let v = z.v * tune.zspeed * (z.mad > 0 ? 1.85 : 1); const w = Math.sin(st.t * 1.3 + z.wob) * (z.kind === 'coach' ? .1 : .32) * Math.min(1, d / 3), c = Math.cos(w), s = Math.sin(w); [gx, gz] = [gx * c - gz * s, gx * s + gz * c];
+      let v = z.v * (z.mad > 0 ? 1.85 : 1); const w = Math.sin(st.t * 1.3 + z.wob) * (z.kind === 'coach' ? .1 : .32) * Math.min(1, d / 3), c = Math.cos(w), s = Math.sin(w); [gx, gz] = [gx * c - gz * s, gx * s + gz * c];
       if (z.act > 0) {
         z.act -= dt; const p = 1 - z.act / z.actLen; v *= z.move; z.dir += turn(z.dir, Math.atan2(-dx, -dz)) * Math.min(1, dt * 5);
         if (!z.did && p > z.when) { z.did = true;
@@ -332,21 +330,16 @@
     board: () => { me.gone = true; document.body.classList.add('gone'); me.vx = me.vz = 0; S.play('gear', { vol: .8 }); }, // You are in the helicopter.
     wind: (p, dt, k) => { for (const z of zs) { const dx = z.x - p.x, dz = z.z - p.z, d = Math.hypot(dx, dz) || 1; if (d < 4.2) { z.kx += dx / d * 26 * k * dt; z.kz += dz / d * 26 * k * dt; } } for (let i = 0; i < 2; i++) { const a = rnd(0, TAU), v = rnd(4, 8) * k; puff(p.x + Math.cos(a) * 1.4, .12, p.z + Math.sin(a) * 1.4, Math.cos(a) * v, .2, Math.sin(a) * v, rnd(.2, .4), rnd(.5, 1), .16 * k, [.62, .58, .55], 3); } },
     ring: (p, c, r = 1.6) => rings.push({ x: p.x, z: p.z, t: 0, len: .6, r, c }) });
-  V = createWaves({ S, M, spawn, get me() { return me; }, get zs() { return zs; }, get perk() { return st.perk; }, get cap() { return most(); }, get crowd() { return tune.crowd; }, wave: (n) => { st.score += n; st.slow = .7; }, cards: (v) => { mouse.down = false; wantDash = false; if (v) screen('cards'); else { S.start(); screen('play'); last = performance.now(); hud(true); canvas.focus(); } }, supply: () => milk(items.filter((i) => i.stays).length < 12 ? 2 : 0) });
+  V = createWaves({ S, M, spawn, get me() { return me; }, get zs() { return zs; }, get perk() { return st.perk; }, get cap() { return quality.cap; }, wave: (n) => { st.score += n; st.slow = .7; }, cards: (v) => { mouse.down = false; wantDash = false; if (v) screen('cards'); else { S.start(); screen('play'); last = performance.now(); hud(true); canvas.focus(); } }, supply: () => milk(items.filter((i) => i.stays).length < 12 ? 2 : 0) });
   $('play').onclick = () => begin('mission'); $('play2').onclick = () => begin('roof'); $('waves').onclick = () => begin('waves'); $('again').onclick = retry; $('fresh').onclick = () => begin(); for (const id of ['menu1', 'menu2', 'menu3']) $(id).onclick = title; $('resume').onclick = () => pause(false); $('restart').onclick = () => begin();
   const snd = () => { $('sound').textContent = S.on ? 'Sound is on' : 'Sound is off'; $('sound').setAttribute('aria-pressed', S.on); }; $('sound').onclick = () => { S.set(!S.on); snd(); }; snd();
   $('sliders').innerHTML = TUNE.map(([k, n, , a, b, head]) => `${head ? `<h4>${head}</h4>` : ''}<label for="t-${k}">${n}<output id="o-${k}"></output><input id="t-${k}" type="range" min="${a}" max="${b}" step="${k === 'angle' ? 1 : .05}"></label>`).join('');
-  const normal = () => ['speed', 'zspeed', 'crowd', 'life', 'damage', 'hurt'].every((k) => Math.abs(tune[k] - 1) < .01); // A run with other settings, even for a moment, does not count for the leaderboard.
+  const normal = () => ['speed', 'damage'].every((k) => Math.abs(tune[k] - 1) < .01); // A run with other settings, even for a moment, does not count for the leaderboard.
   const label = (k) => { $('t-' + k).value = tune[k]; $('o-' + k).textContent = k === 'angle' ? Math.round(tune[k]) + '°' : Math.round(tune[k] * 100) + '%'; if (k === 'volume') S.volume(tune[k]); };
   const keep = () => { try { localStorage.setItem('zombie-detention:tune', JSON.stringify(tune)); } catch { /* Not saved, still works. */ } };
   for (const [k] of TUNE) { label(k); $('t-' + k).oninput = (e) => { tune[k] = +e.target.value; label(k); keep(); fair = fair && normal(); }; }
   $('normal').onclick = () => { for (const [k, , d] of TUNE) { tune[k] = d; label(k); } keep(); };
-  for (const id of ['tune1', 'tune2', 'tune3', 'tune4']) $(id).onclick = () => { $('tune').hidden = false; $('sliders').querySelector('input').focus(); }; $('tuneClose').onclick = () => { $('tune').hidden = true; crowd(); };
-  let crowdWas = tune.crowd;
-  function crowd() { // Another number of zombies counts at once, also in the middle of a game: the ones furthest away leave first.
-    const k = tune.crowd / crowdWas; crowdWas = tune.crowd; if (k === 1 || mode === 'title') return; V.crowd(k); if (k > 1) { st.spawn = 0; return; }
-    const l = zs.filter((z) => !z.dead && !z.keep && z.kind !== 'boss').sort((a, b) => Math.hypot(b.x - me.x, b.z - me.z) - Math.hypot(a.x - me.x, a.z - me.z)); for (const z of l.slice(0, Math.floor(l.length * (1 - k)))) z.gone = true; zs = zs.filter((z) => !z.gone); show(0);
-  }
+  for (const id of ['tune1', 'tune2', 'tune3', 'tune4']) $(id).onclick = () => { $('tune').hidden = false; $('sliders').querySelector('input').focus(); }; $('tuneClose').onclick = () => { $('tune').hidden = true; };
 
   // ---------- as sharp as the screen, unless that is too slow
   const LEVELS = [{ r: 3, fine: 1, cap: 70 }, { r: 2, fine: 1, cap: 60 }, { r: 1.5, fine: 1, cap: 50 }, { r: 1, fine: 1, cap: 45 }, { r: 1, fine: 0, cap: 38 }, { r: .75, fine: 0, cap: 30 }], quality = { level: 0, cap: 60, auto: true };
