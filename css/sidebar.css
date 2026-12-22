@@ -145,5 +145,5 @@
 @media (max-width: 560px) { .cathead h2 { font-size: 18px; } }
 
 /* While a category is picked, the front page shows only its games: the other boxes step aside. */
-#home.browsing > :is(.tv, .liked, .about), #home.browsing > [data-cats]:not(.incat) { display: none !important; }
+#home.browsing > :is(.tvcol, .liked, .about), #home.browsing > [data-cats]:not(.incat) { display: none !important; }
 .menu > .card.out { display: none; }
