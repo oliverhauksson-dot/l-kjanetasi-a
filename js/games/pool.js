@@ -2,7 +2,7 @@
    A real-size 8-foot pool table in a games room, drawn in 3D with three.js (js/vendor, only downloaded for the 3D games).
    Three ways to play: 8-ball against the computer (Easy, Medium or Hard), 2 players on one device, and Practice.
    Only games against the computer give points for the leaderboard: points for every ball you pot, a big bonus for a win,
-   more on Hard and for winning in fewer turns.
+   more on Hard and for winning in fewer shots.
 
    The ball physics are worked out here, not by three.js, in metres and seconds:
    - a ball slides on the cloth until its spin matches its speed, then rolls (so backspin brings the white ball back,
@@ -534,12 +534,15 @@
     W, H, color: 'var(--lime)', title: 'Pool', label: 'Points', quietScore: true,
     ownQuality: 1, lowest: false, // The shell leaves the picture quality to this game (see quality()); lowest: it can't go lighter.
     hint: 'Drag on the table to aim, then pull the power bar down and let go. The cue ball button adds spin. Or <kbd>←</kbd><kbd>→</kbd> aim (<kbd>Shift</kbd> for fine), hold <kbd>Space</kbd> for power, <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> spin, <kbd>V</kbd> view. Camera: drag up or down to tilt, <kbd>+</kbd><kbd>−</kbd> or the mouse wheel to zoom, <kbd>Q</kbd><kbd>E</kbd> to tilt. <kbd>P</kbd> to pause',
+    // Shown at game over where the top 10 would be, when there is no score to save (a 2 player game).
+    noScore: ['2 players', 'Points only count in games against the computer.'],
     // Closing the game gives the 3D picture's memory back (see Arcade.free3d). draw() builds it again next time.
     stop() { if (G) { lastQ = G.q; if (Arcade.free3d) Arcade.free3d(G.r); G = null; } },
     reset() {
       this.t = 0; this.keys = {}; this.drag = null; this.spinOpen = false; this.ask = false; this.fast = false;
       this.view = this.view || '3d'; this.cam = null; this.lookYaw = 0;
-      if (this.camZoom === undefined) { this.camZoom = 1; this.camTilt = 0.21; } // Your own camera height and zoom, kept between games. this.ending = null; this.charge = null;
+      if (this.camZoom === undefined) { this.camZoom = 1; this.camTilt = 0.21; } // Your own camera height and zoom, kept between games.
+      this.ending = null; this.charge = null;
       this.aim = { a: 0, p: 0, sx: 0, sy: 0 };
       if (last) this.begin(last.mode, last.level); else this.toMenu();
     },
@@ -575,9 +578,10 @@
       const left = this.B.filter((b) => b.on && inGroup(b.n, pl.group)).map((b) => b.n);
       return left.length ? left : [8];
     },
-    startTurn(first) {
+    // Before every shot. again: the same player shoots again, so the balls potted in this turn (run) keep counting.
+    startTurn(first, again) {
       const pl = this.pl();
-      this.aim.p = 0; this.aim.sx = 0; this.aim.sy = 0; this.charge = null; this.drag = null; this.fast = false; this.run = 0;
+      this.aim.p = 0; this.aim.sx = 0; this.aim.sy = 0; this.charge = null; this.drag = null; this.fast = false; if (!again) this.run = 0;
       // The computer starts from its easiest pot (or the nearest ball). A player's cue stays where it was:
       // the game never aims for you (Oliver: it made the game too easy).
       const c = this.B[0];
@@ -589,7 +593,7 @@
           if (t) this.aim.a = Math.atan2(t.x - c.x, -(t.z - c.z));
         }
       } else if (this.brk) this.aim.a = (Math.random() - 0.5) * 0.02;
-      if (this.mode === 'cpu' && !pl.cpu) this.turns++;
+      if (this.mode === 'cpu' && !pl.cpu) this.turns++; // Counts shots: potting and shooting again is one more.
       if (this.cpuTurn()) {
         this.phase = 'think'; this.thinkT = 0;
         this.S = { B: this.B, pl, opp: this.players[1 - this.turn], open: this.open, brk: this.brk, inHand: this.inHand, kitchen: this.kitchen, level: this.level };
@@ -652,7 +656,7 @@
         const np = this.pl();
         Arcade.banner(this.mode === 'cpu' ? (np.cpu ? "COMPUTER'S TURN" : 'YOUR TURN') : np.name + "'S TURN", { sub: wasBreak ? 'The table is open' : '', color: '#5ce1e6', hold: 650 });
       }
-      this.startTurn();
+      this.startTurn(false, j.keep);
     },
     putBack() {
       const s = freeSpot(this.B, 0, HEAD + 0.2);
@@ -662,7 +666,7 @@
     end(winner, j) {
       const w = this.players[winner];
       this.phase = 'end'; this.endT = 2.2;
-      let title, msg, score = 0;
+      let title, msg, score = null; // null: a 2 player game has no score to save or to challenge a friend with.
       if (this.mode === 'cpu') {
         const mult = LEVEL_MULT[this.level];
         if (!w.cpu) {
@@ -670,7 +674,7 @@
           this.points += bonus; setScore(this.points);
           Arcade.stat('poolwin'); if (this.level === 2) Arcade.stat('poolhard');
           title = 'YOU WIN!';
-          msg = 'You beat the ' + LEVELS[this.level].name.toLowerCase() + ' computer in ' + this.turns + (this.turns === 1 ? ' turn' : ' turns') + '. Points: ' + this.points + '.';
+          msg = 'You beat the ' + LEVELS[this.level].name.toLowerCase() + ' computer in ' + this.turns + (this.turns === 1 ? ' shot' : ' shots') + '. Points: ' + this.points + '.';
           Arcade.banner('YOU WIN!', { sub: '+' + bonus + ' bonus', color: '#ffd56b', style: 'slam', hold: 1600 });
         } else {
           msg = (j.win ? 'The computer potted the 8-ball.' : j.why + ': the computer wins.') + ' Points: ' + this.points + '.';
@@ -719,7 +723,10 @@
     },
     zoom(f) { this.camZoom = clamp(this.camZoom * f, 0.6, 1.6); },
     toggleView() { this.view = this.view === '3d' ? 'top' : '3d'; if (G) G.dirty = true; },
+    // The game paused or the finger was taken away: a shot that is being pulled back is put down, not played.
+    cancel() { if (this.phase === 'aim') this.aim.p = 0; this.charge = null; this.drag = null; },
     press(down) {
+      if (down && this.drag && this.drag.kind === 'power') this.aim.p = 0; // Another finger landed: the pull is over.
       if (down) { this.drag = this.pinch ? null : { from: null }; return; }
       const d = this.drag; this.drag = null;
       if (!d || !d.from) return;

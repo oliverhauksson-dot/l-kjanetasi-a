@@ -349,6 +349,7 @@
         ai.serveX = (Math.random() - 0.5) * 0.9; ai.tx = ai.serveX; ai.tz = -TL - 0.28; ai.serveT = 1.1 + Math.random() * 0.6; ai.react = 0;
       } else { ai.tx = 0; ai.tz = -TL - 0.55; ai.react = 0; }
       this.bat.pz = null; // Where your bat goes to meet the next ball (see planBat). None yet: it waits behind the table.
+      if (s === 'p') this.bat.tx = clamp(this.bat.tx, -0.9, 0.9); // You serve from where the bat is. Further out beside the table no serve can land.
       this.placeHeld();
     },
     // A ball waiting to be served sits in the server's hand.

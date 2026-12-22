@@ -366,6 +366,7 @@
       store.set('gptrack', this.ti); store.set('gpmode', this.mode === 'tt' ? 1 : 0);
       if (Arcade.best) Arcade.best(this.boardId);
       this.t = 0; this.cars = []; this.bestLap = null; this.lightsT = 0; this.lights = 0; this.jump = 0; this.radio = {};
+      this.fingers.clear(); this.btn = {};
       const mk = carState;
       if (this.mode === 'tt') {
         const me = this.me = mk(ME, false);
@@ -434,7 +435,7 @@
     // Lap counting, lap times and the finish.
     laps(c) {
       const tr = this.tr, total = this.totalLaps();
-      if (c.finished) return;
+      if (c.finished || c.dnf) return; // dnf: a friends race ran out of time. The car still drives home, but that is no finish.
       const done = Math.floor(c.prog / tr.L);
       if (this.mode === 'tt' && !c.timed && c.prog >= 0) { c.timed = true; c.lapStart = this.t - c.prog / Math.max(1, c.v); c.clean = true; c.laps = 0; return; }
       if (done > c.laps && c.prog >= 0) {
@@ -624,7 +625,8 @@
       }
       const p = c.pit;
       let toBox = c.box * DS - c.s; if (toBox < -tr.L / 2) toBox += tr.L;
-      if (p.stage === 'in' && c.v < 0.4 && Math.abs(toBox) < 1.2) { p.stage = 'stop'; p.t = 0; p.f0 = c.fuel; p.need = TYRE_STOP + FILL_TIME * (1 - c.fuel); c.v = 0; sfx.tone(660, 0.1, 'square', 0.05); }
+      // A car that came in too fast slides past its box: it is served where it stops (it can't go back).
+      if (p.stage === 'in' && c.v < 0.4 && toBox < 1.2) { p.stage = 'stop'; p.t = 0; p.f0 = c.fuel; p.need = TYRE_STOP + FILL_TIME * (1 - c.fuel); c.v = 0; sfx.tone(660, 0.1, 'square', 0.05); }
       if (p.stage === 'stop') {
         p.t += dt; c.v = 0;
         c.fuel = Math.min(1, p.f0 + (1 - p.f0) * p.t / Math.max(0.1, p.need - 0.2));
@@ -808,9 +810,10 @@
     // A finger or click on the game: buttons in the menu, on the results and while racing.
     touch(kind, id, p) {
       if (kind === 'down') this.keyGas = false;
+      if (kind === 'gone') this.fingers.delete(id); // The phone took the finger away (a system gesture): nothing is pressed.
+      if (kind === 'up') this.fingers.delete(id); // On every screen: a thumb that lifts on the results must not brake in the next race.
       if (this.phase === 'race' || this.phase === 'grid' || this.phase === 'done') {
-        if (kind === 'up') { this.fingers.delete(id); }
-        else {
+        if (kind !== 'up' && kind !== 'gone') {
           const b = this.ui.find((u) => u.hold && p.x >= u.x && p.x <= u.x + u.w && p.y >= u.y && p.y <= u.y + u.h);
           if (b) this.fingers.set(id, b.hold); else if (kind === 'down') this.fingers.set(id, null);
           if (kind === 'down' && b === undefined) {
@@ -818,16 +821,19 @@
             if (t) t.tap();
           }
         }
-        this.btn = {}; for (const v of this.fingers.values()) if (v) this.btn[v] = true;
+        this.holdBtns();
         return;
       }
       if (kind === 'down') this.downAt = p;
+      if (kind === 'gone') this.downAt = null;
       if (kind !== 'up' || !this.downAt) return;
       const t = this.ui.find((u) => u.tap && p.x >= u.x - 4 && p.x <= u.x + u.w + 4 && p.y >= u.y - 4 && p.y <= u.y + u.h + 4);
       this.downAt = null;
       if (t) t.tap();
       else if (this.phase === 'results') this.end();
     },
+    // Which buttons are held now, from the fingers that are down.
+    holdBtns() { this.btn = {}; for (const v of this.fingers.values()) if (v) this.btn[v] = true; },
     fingers: new Map(), ui: [],
     askTilt() {
       if (this.tilt) { this.tilt = false; store.set('gptilt', 0); return; }
@@ -2410,7 +2416,7 @@
     const toGame = (e) => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; };
     cv.addEventListener('pointerdown', (e) => { if (mine()) game.touch('down', e.pointerId, toGame(e)); });
     cv.addEventListener('pointermove', (e) => { if (mine() && (game.fingers.has(e.pointerId) || game.downAt)) game.touch('move', e.pointerId, toGame(e)); });
-    const up = (e) => { if (mine()) game.touch('up', e.pointerId, toGame(e)); else game.fingers.delete(e.pointerId); };
+    const up = (e) => { if (mine()) game.touch(e.type === 'pointercancel' ? 'gone' : 'up', e.pointerId, toGame(e)); else { game.fingers.delete(e.pointerId); game.holdBtns(); } }; // Lifted while paused: let go of the button too.
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   }
 

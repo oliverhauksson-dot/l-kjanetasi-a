@@ -233,6 +233,8 @@
     const k = (t % b.period) / b.period;
     if (k < 0.55) return 0; if (k < 0.68) return (k - 0.55) / 0.13; if (k < 0.84) return 1; return 1 - (k - 0.84) / 0.16;
   }
+  // The drawbridge that is going up under a resting ball (or has just rolled it onto the bank), if any.
+  const liftedBy = (b, Hl, t) => Hl.bridges.find((br) => b.x > br.x0 && b.x < br.x1 && b.z > br.z0 && b.z < br.z1 + 0.5 && lift(br, t) > 0.04);
   // The highest surface under a point that a ball whose bottom is at foot can stand on. Its height goes in GY.
   function ground(Hl, x, z, foot, t) {
     let best = null, by = -Infinity;
@@ -366,7 +368,8 @@
     b.ls += b.lv * dt; p = b.ls / rho;
     b.x = loopX(L, p); b.y = L.y + L.R - rho * Math.cos(p); b.z = L.z + rho * Math.sin(p);
     if (p >= TAU) { b.loop = null; b.x = L.x + L.off; b.z = L.z + 0.05; b.y = L.y + R; b.vx = 0; b.vz = b.lv; b.vy = 0; b.air = false; return; }
-    if (p <= 0) { b.loop = null; b.x = L.x; b.z = L.z - 0.05; b.y = L.y + R; b.vx = 0; b.vz = b.lv; b.vy = 0; b.air = false; return; }
+    // Rolled back out at the bottom. A ball that runs out of speed down there is let go too: the friction would hold it in the loop's mouth.
+    if (p <= 0 || (p < 0.1 && Math.abs(b.lv) < 0.1)) { b.loop = null; b.x = L.x; b.z = L.z - 0.05; b.y = L.y + R; b.vx = 0; b.vz = Math.min(b.lv, 0); b.vy = 0; b.air = false; return; }
     if (p > Math.PI / 2 && p < 1.5 * Math.PI && b.lv * b.lv / rho < -GRAV * Math.cos(p)) {
       b.loop = null; b.air = true; b.vz = b.lv * Math.cos(p); b.vy = b.lv * Math.sin(p); b.vx = 0;
     }
@@ -621,6 +624,7 @@
       if (!d || !d.from || d.button) return;
       if (d.aiming && this.canPutt() && this.aim.p >= 0.04) this.swingStart();
     },
+    cancel() { this.drag = null; }, // Paused, or the phone took the finger away, while pulling back: no putt.
     point(p) {
       const d = this.drag;
       if (!d) return;
@@ -768,6 +772,7 @@
       // A soft tick that rises in pitch as you pull back harder.
       const step = Math.floor(this.aim.p * 12);
       if (step !== this.pstep) { if (this.canPutt() && this.pstep !== undefined) sfx.tone(260 + this.aim.p * 700, 0.03, 'sine', 0.03); this.pstep = step; }
+      let br;
       this.budget = 2; // The bots try at most two putts in their heads each step, so a slow phone doesn't stutter.
       for (const p of this.players) {
         const b = p.ball;
@@ -803,7 +808,13 @@
           // When your ball stops, the aim turns toward the next turn of the hole, to help a little.
           if (p.you && b.rest && !p.done) { const to = Hl.route[Math.min(nearest(Hl, b) + 1, Hl.route.length - 1)]; this.aim.a = Math.atan2(to[0] - b.x, to[2] - b.z); }
         } else if (p.shots >= MAX_SHOTS) this.settle(p);
-        else if (collide(b, Hl, this.t, null, true)) b.rest = false; // A spinning bar or a puck knocked a resting ball.
+        else if ((br = liftedBy(b, Hl, this.t))) {
+          // The bridge goes up under a resting ball: it rolls down to the hinge, onto the castle side (x: clear of the castle walls).
+          // A putt planned or started from the old spot is called off.
+          b.x = clamp(b.x, -1.7, 1.7); b.z = Math.min(br.z1 + 0.5, b.z + 14 * dt);
+          b.y = R + Math.max(0, br.z1 - b.z) * Math.tan(Math.min(0.6, lift(br, this.t) * 1.25));
+          p.plan = p.club = null;
+        } else if (collide(b, Hl, this.t, null, true)) b.rest = false; // A spinning bar or a puck knocked a resting ball.
         else if (!p.you || this.auto) this.think(p);
       }
       for (const p of this.players) { for (const tr of p.trail) tr.life -= dt; if (p.trail.length) p.trail = p.trail.filter((tr) => tr.life > 0); }

@@ -506,12 +506,13 @@
     { name: 'SEATBELT', hand: 1, at: [-0.6, 0.12, -0.06] },
   ];
   /* Park challenges: one for every section of the park, picked at random from its list. kind is what counts
-     (see chal() in the game), need how much of it. Spins count in half turns: spin4 is a 720. */
+     (see chal() in the game), need how much of it. Spins count in half turns: spin4 is a 720.
+     A halfpipe has room for about 4 hits at normal speed, and a rail garden for about 4 seconds of rails. */
   const CHALLENGES = {
-    rails: [['GRIND 4 RAILS OR BOXES', 'grind', 4], ['SLIDE RAILS FOR 5 SECONDS', 'grindT', 5], ['SPIN ONTO A RAIL', 'spinOn', 1], ['LAND 3 GRABS', 'grab', 3]],
+    rails: [['GRIND 4 RAILS OR BOXES', 'grind', 4], ['SLIDE RAILS FOR 2 SECONDS', 'grindT', 2], ['SPIN ONTO A RAIL', 'spinOn', 1], ['LAND 3 GRABS', 'grab', 3]],
     jumps: [['LAND 3 GRABS', 'grab', 3], ['LAND A 720', 'spin4', 1], ['LAND A FLIP WITH A GRAB', 'flipgrab', 1], ['2 PERFECT POPS', 'perfect', 2], ['LAND 2 SHIFTIES', 'shifty', 2]],
     gap: [['CLEAR THE GAP WITH A GRAB', 'gapgrab', 1], ['CLEAR THE GAP WITH A 360', 'gapspin', 1], ['CLEAR THE GAP WITH A SHIFTY', 'gapshifty', 1]],
-    pipe: [['6 CLEAN HITS IN THE PIPE', 'pipehit', 6], ['LAND A 540 IN THE PIPE', 'pipe540', 1], ['LAND 4 GRABS IN THE PIPE', 'grab', 4]],
+    pipe: [['3 CLEAN HITS IN THE PIPE', 'pipehit', 3], ['LAND A 540 IN THE PIPE', 'pipe540', 1], ['LAND 4 GRABS IN THE PIPE', 'grab', 4]],
     street: [['SLIDE A HANDRAIL', 'hand', 1], ['CLEAR A STAIR GAP', 'stairs', 1], ['GRIND 3 RAILS OR LEDGES', 'grind', 3]],
     walls: [['RIDE 3 WALLS', 'wall', 3], ['LAND A BACKFLIP', 'backflip', 1], ['LAND A 540', 'spin3', 1]],
     village: [['ROOFTOP RUN', 'roofrun', 1], ['2 ROOF GAPS', 'roofgap', 2]],
@@ -1493,6 +1494,7 @@
     get H() { return H; },
     color: 'var(--violet)', title: 'Endless Ski', label: 'Score',
     ownQuality: 1, lowest: false, // The shell leaves the picture quality to this game (see setQuality()); lowest: it can't go lighter.
+    twoThumbs: 'steer', // Swapping thumbs keeps you steering: when one lifts and the other is still down, that one takes over.
     quietScore: true, // The score goes up every metre, so coins and jumps get their own sounds instead.
     intro: 'Pick skis or a snowboard and your outfit, start with a ski jump, then ski down an endless 3D terrain park. Grind rails, slide handrails down the street stairs, fly out of the halfpipe, ski over the village rooftops and hit the mega jump. Grab, spin and flip, land clean, and beat the park challenge in every section. Stay off the fence.',
     hint: '<kbd>←</kbd> <kbd>→</kbd> to steer and spin. Hold <kbd>Space</kbd>, let go to jump. In the air: <kbd>W</kbd> <kbd>S</kbd> to flip, hold <kbd>1</kbd>-<kbd>9</kbd> or <kbd>E</kbd> to grab, <kbd>Z</kbd> for a shifty. On the snow: <kbd>W</kbd> tuck, <kbd>S</kbd> brake. <kbd>V</kbd> camera, <kbd>P</kbd> pause. Phone: hold a side to steer, swipe up and lift to jump, swipe in the air to flip, hold GRAB to grab, tap it for a shifty',
@@ -1506,14 +1508,14 @@
       this.d = 0.5; this.x = center(this.d); this.vx = 0; this.v = 0;
       this.go = false; this.gateT = 3; this.locker = null; this.tapP = null; // Waiting at the top of the ski jump: see gate().
       this.y = this.inrunY(this.d); this.vy = 0; this.air = false; this.airT = 0; this.spin = 0;
-      this.flip = 0; this.sw = false; this.airSw = false; this.ollie = false; this.fromRail = false; this.jumpCd = 0; this.jumpQ = 0; this.boost = 0; this.boostT = 0;
+      this.flip = 0; this.sw = false; this.airSw = false; this.ollie = false; this.fromRail = false; this.jumpQ = 0; this.boost = 0; this.boostT = 0;
       this.swapT = 0; this.look = 0; this.up = this.down = false; this.flipTouch = 0;
       this.plan = []; this.planD = PARK_AT; this.order = []; this.sections = 0;
       this.chunks = []; this.nextChunk = -CL; this.grind = null; this.grindT = 0; this.wasPark = false; this.bump = 0;
       this.lastG = this.y;
       this.parts = []; this.sparks = []; this.pops = []; this.trail = []; this.trailD = -1;
       this.coins = 0; this.bonus = 0; this.score = 0; this.t = 0; this.crash = null; this.shake = 0; this.sndT = 0; this.km = 0;
-      this.left = this.right = this.touch = false; this.tx = W / 2;
+      this.left = this.right = this.touch = false; this.tx = W / 2; this.thumb = this.swiper = null; this.swipeT = -1;
       this.cam = null; this.lean = 0; this.edge = 0; this.crouch = 0.3; this.mult = 1; this.multT = 0; this.grab = ''; this.grabI = 0; this.grabSide = 1; this.gk = 0;
       this.pipeAir = null; this.pipeTilt = 0; this.stairFrom = null;
       // Charged jumps, grabs and park challenges (see CHARGE_T, GRAB_MIN and CHAL_PTS at the top).
@@ -1532,7 +1534,10 @@
     },
 
     // Closing the game gives the 3D picture's memory back (see Arcade.free3d). draw() builds it again next time, on a new canvas.
-    stop() { locked = false; if (S) { lastQ = S.q; forgetScene(); if (Arcade.free3d) Arcade.free3d(S.renderer); S = null; glCanvas = document.createElement('canvas'); } },
+    stop() {
+      if (this.locker) this.closeLocker(); // Leaving the game from the locker keeps the new outfit.
+      locked = false; if (S) { lastQ = S.q; forgetScene(); if (Arcade.free3d) Arcade.free3d(S.renderer); S = null; glCanvas = document.createElement('canvas'); }
+    },
 
     key(e, down) {
       if (e.code === 'KeyV' && down && !e.repeat) { this.nextCam(); return; }
@@ -1545,14 +1550,28 @@
       if (e.code === 'Space') { if (down && !e.repeat) this.pressJump(); else if (!down) this.releaseJump(); }
       if (GRAB_KEYS[e.code] !== undefined && !(down && e.repeat)) this.grabInput(e.code, down, GRAB_KEYS[e.code]);
     },
-    press(down) { this.touch = down && this.go; if (!down) { this.flipTouch = 0; this.brakeTouch = false; this.releaseJump(); } },
+    // thumb is the finger that steers now, swiper the one whose swipe is charging a jump, flipping or braking. A swipe ends
+    // when its own finger lifts, so a quick tap with the other thumb doesn't pop the jump (see also the end of this file).
+    press(down, e) {
+      this.touch = down && this.go;
+      if (down) { this.thumb = e ? e.pointerId : null; this.swipeT = -1; }
+      else if (this.swiper === null || this.swiper === this.thumb) this.endSwipe();
+    },
+    endSwipe() { this.swiper = null; this.flipTouch = 0; this.brakeTouch = false; this.releaseJump(); },
+    // Paused, or the phone took the finger away: a jump that was charging is dropped, not popped.
+    cancel() { this.charging = false; this.charge = 0; this.endSwipe(); },
     // On a phone: swipe up and keep your finger down to charge a jump, lift it to pop. In the air, swipe up (front flip)
     // or down (back flip) and keep the finger down to keep flipping.
     swipe(dx, dy) {
-      if (!this.go) { if (!this.locker && dy < -Math.abs(dx)) this.drop(); return; }
+      if (!this.go) { if (!this.locker && dy < -Math.abs(dx)) { this.drop(); this.swipeT = this.t; } return; }
       if (Math.abs(dy) < Math.abs(dx)) return;
-      if (this.air && !this.grind) this.flipTouch = dy < 0 ? 1 : -1;
-      else if (dy < 0) { if (!this.charging) this.pressJump(); }
+      // A long swipe comes in as several short ones. When the first of them dropped in, or popped a jump at once (off the
+      // ski jump or a rail), the rest of the same swipe must not go on into a front flip.
+      if (dy < 0 && this.swipeT >= 0 && this.t - this.swipeT < 0.3) return;
+      this.swiper = this.thumb;
+      // The skis skip over tiny bumps all the time: a hair off the snow still counts as on it, or the swipe wouldn't jump.
+      if (this.air && !this.grind && this.y - this.ground(this.x, this.d) > 0.1) this.flipTouch = dy < 0 ? 1 : -1;
+      else if (dy < 0) { if (!this.charging) { this.pressJump(); if (!this.charging) this.swipeT = this.t; } }
       else { this.switchUp(); if (!this.grind) this.brakeTouch = true; } // Swipe down and hold on the snow: brake.
     },
     point(p) { this.tx = p.x; this.tapP = p; },
@@ -1568,7 +1587,7 @@
       if (!this.locker && g !== this.gateBeep) { this.gateBeep = g; if (g > 0 && g < 4) snd.note(g === 1 ? 660 : 520, 0.12, 'square', 0.03); }
     },
     drop() {
-      if (this.go) return;
+      if (this.go || !S) return;
       if (this.locker) this.closeLocker();
       this.go = true; this.v = 4; this.t = 0; snd.note(880, 0.3, 'square', 0.035);
     },
@@ -2060,6 +2079,7 @@
     },
 
     update(dt) {
+      if (!S) return; // Still downloading the 3D engine: the gate stays shut until there is something to see.
       if (!this.go) { this.gateUpdate(dt); this.moveBits(dt); return; }
       this.t += dt;
       if (this.crash) {
@@ -2095,7 +2115,7 @@
       this.fallT += dt;
       if (this.crash) return;
       this.bump = Math.max(0, (this.bump || 0) - dt);
-      this.jumpCd = Math.max(0, this.jumpCd - dt); this.jumpQ = Math.max(0, this.jumpQ - dt);
+      this.jumpQ = Math.max(0, this.jumpQ - dt);
       this.boost *= Math.exp(-BOOST_FADE * dt); this.boostT = Math.max(0, this.boostT - dt);
       this.swapT = Math.max(0, this.swapT - dt);
       const pitch = (this.pitchLock ? 0 : (this.up ? 1 : 0) - (this.down ? 1 : 0)) || this.flipTouch;
@@ -2215,7 +2235,12 @@
           }
           else { this.y = g; if (gv < this.v * 0.5 || sticky) this.vy = gv; } // Stepping up the side of a kicker is not a launch.
         }
-        if (this.air) { this.airT += dt; this.vy -= G * (this.jumpFlight ? JUMP_GLIDE : 1) * dt; this.y += this.vy * dt; } // Off the ski jump you glide.
+        if (this.air && !this.sj.done && this.d > JUMP_LIP && this.d < JUMP_LIP + 3) this.jumpFlight = true; // Hopped a little early, but flying off the edge all the same.
+        if (this.air) {
+          const was = this.airT; this.airT += dt;
+          if (was <= 0.25 && this.airT > 0.25) this.airs++; // A real jump, not one of the little bumps in the snow.
+          this.vy -= G * (this.jumpFlight ? JUMP_GLIDE : 1) * dt; this.y += this.vy * dt; // Off the ski jump you glide.
+        }
         if (!pipe) this.pipeTilt *= Math.exp(-8 * dt);
         // Come down on a rail, or ride onto a box, and you start sliding. Ride into a rail and it knocks you aside.
         const f = this.railAt(this.x, this.d);
@@ -2315,7 +2340,7 @@
       this.vx = Math.tan(clamp(h, -hm, hm)) * v;
     },
     takeoff(ollie) {
-      this.air = true; this.airT = 0; this.ollie = ollie; this.airSw = this.sw; this.airs++;
+      this.air = true; this.airT = 0; this.ollie = ollie; this.airSw = this.sw;
       this.lipK = false; this.perfect = false; this.grabs = []; this.grabOn = -1; this.grabHeldT = 0;
       this.shiftyT = -1; this.shifties = 0; this.tw = 0;
       this.pitchLock = this.up || this.down; // Holding W to tuck (or S to brake) into a jump doesn't flip you: press it again in the air.
@@ -2346,7 +2371,7 @@
       // after flying off a kicker's lip. Let go a moment too early in the air, and the hop happens as soon as you touch down.
       const g = this.ground(this.x, this.d), near = this.air && !this.ollie && !this.fromRail && this.y - g < 0.6 && this.airT < 0.5;
       const late = this.air && this.lipK && !this.ollie && this.airT < LATE_POP;
-      if ((this.air && !near && !late) || this.jumpCd > 0) { this.jumpQ = 0.25; this.jumpQc = c; return; }
+      if (this.air && !near && !late) { this.jumpQ = 0.25; this.jumpQc = c; return; }
       this.jumpQ = 0;
       const k = this.air ? null : this.kickerAt(this.x, this.d);
       const atLip = late || (k && LIP_TYPES.includes(k.type) && k.d + k.len - this.d < LIP_WIN);
@@ -2503,7 +2528,7 @@
       const wasSw = this.airSw, out = this.fromRail && n !== 0, perfect = this.perfect;
       this.endGrab(); const grabs = this.grabs; this.grabs = []; this.perfect = false; this.lipK = false;
       const twisted = Math.abs(this.tw) > SHIFTY_OFF, shifties = this.shifties; this.shiftyT = -1; this.tw = 0; this.shifties = 0;
-      this.spin = this.flip = 0; this.airT = 0; this.fromRail = false; this.ollie = false; this.flipTouch = 0; this.jumpCd = 0.08;
+      this.spin = this.flip = 0; this.airT = 0; this.fromRail = false; this.ollie = false; this.flipTouch = 0;
       const pa = this.pipeAir, sf = this.stairFrom; this.pipeAir = null; this.stairFrom = null;
       if (offF > 0.22) return this.hit('the snow head first');
       if (Math.abs(n) % 2) this.sw = !this.sw;
@@ -2629,7 +2654,18 @@
       // Match the game screen's size, but stay under about a million pixels so phones keep up.
       // A phone that can't keep up (under about 38 frames a second for 3 seconds) gets a lighter picture.
       const now = (document.timeline && document.timeline.currentTime) || performance.now(), fdt = Math.min(0.1, (now - (s.last || now)) / 1000); s.last = now;
-      if (fdt > 0 && this.go) { s.watch += fdt; s.lag = s.lag * 0.97 + fdt * 0.03; if (s.watch > 3 && s.lag > 1 / 38 && s.q > -1) { setQuality(s.q - 1); if (Arcade.gfx) Arcade.gfx.keep('ski', s.q); } }
+      // But a phone in battery saving draws 30 frames a second whatever happens: when a lighter picture is no quicker, the
+      // picture it started with comes back. top and slow: the quality and the speed it had before the first step down.
+      if (fdt > 0 && this.go) {
+        s.watch += fdt; s.lag = s.lag * 0.97 + fdt * 0.03;
+        if (s.watch > 3 && s.lag > 1 / 38 && !s.steady) {
+          const was = s.q;
+          if (s.top === undefined) { s.top = s.q; s.slow = s.lag; }
+          if (s.q < 1 && s.q < s.top && s.lag < 1 / 28 && s.lag > s.slow * 0.85) { s.steady = true; setQuality(s.top); }
+          else if (s.q > -1) setQuality(s.q - 1);
+          if (s.q !== was && Arcade.gfx) Arcade.gfx.keep('ski', s.q);
+        }
+      }
       const cw = ctx.canvas.width, chh = ctx.canvas.height, k = Math.min(1, Math.sqrt(s.pixels / (cw * chh)));
       const rw = Math.round(cw * k), rh = Math.round(chh * k);
       if (glCanvas.width !== rw || glCanvas.height !== rh) s.renderer.setSize(rw, rh, false);
@@ -3103,6 +3139,10 @@
       ski.btnT = -1; ski.grabInput('touch', false);
     };
     window.addEventListener('pointerup', up, true); window.addEventListener('pointercancel', up, true);
+    // Swipe up with one thumb and hold, steer with the other, lift the first: the shell only follows the steering thumb by
+    // then, so the end of the swipe is caught here.
+    const lift = (e) => { if (e.pointerId === ski.swiper && e.pointerId !== ski.thumb && mine()) { if (e.type === 'pointerup') ski.endSwipe(); else ski.cancel(); } };
+    window.addEventListener('pointerup', lift); window.addEventListener('pointercancel', lift);
   }
 
   import(THREE_URL).then((m) => { T = m; }).catch(() => { failed = true; });

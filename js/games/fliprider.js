@@ -41,7 +41,9 @@
   const KEY = 'arcade:fliprider-levels';
   const GHOST = 'arcade:fliprider-ghost-';
   const GHOST_FPS = 20;
-  const TOUCH = typeof matchMedia === 'function' && (matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window);
+  // A phone or tablet. A laptop with a touchscreen has a mouse and keys too, so it is told the keys; the thumb buttons
+  // come up there at the first real touch (see touchy).
+  const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 
   // The bikes. top: top speed at the tyre (px/s), engine: how hard it pulls, spin: how fast it turns (handling),
   // stab: how steady it is (holds its angle in the air, soaks up landings). price: coins to buy it.
@@ -1307,8 +1309,10 @@
         }
         this.stuck = inp.gas && Math.hypot(B.vx, B.vy) < 12 ? this.stuck + dt : 0;
         if (this.stuck > 3) { this.stuck = 0; this.crash('stuck'); }
-        // Also stuck: holding gas for 4 seconds without getting anywhere (say, hooked on a moving platform).
-        if (!(B.x < (this.progX ?? -1e9) + 40)) { this.progX = B.x; this.noProg = 0; } else if (inp.gas) this.noProg += dt;
+        // Also stuck: holding gas for 4 seconds without getting anywhere (say, hooked on a moving platform). Riding back
+        // for a coin is getting somewhere too, so far enough back counts. (The widest platform moves 140 px.)
+        const from = this.progX ?? -1e9;
+        if (!(B.x < from + 40 && B.x > from - 160)) { this.progX = B.x; this.noProg = 0; } else if (inp.gas) this.noProg += dt;
         if (this.noProg > 4) { this.noProg = 0; this.progX = -1e9; this.crash('stuck'); return; }
         if (B.y > L.deathY || L.pits.some((p) => B.x > p.x1 && B.x < p.x2 && B.y > p.y)) this.crash('fall');
       }
@@ -1942,7 +1946,7 @@
     },
     // The main menu.
     drawTitle() {
-      const mt = this.menuT || 0, list = Object.keys(THEMES), th = THEMES[list[Math.floor(mt / 7) % list.length]];
+      const mt = this.menuT || 0, list = LOADER.worlds, th = THEMES[list[Math.floor(mt / 7) % list.length]];
       drawBackdrop(th, { x: mt * 90, y: -40, z: 1 }, mt);
       const sh = ctx.createLinearGradient(0, 0, 0, H); sh.addColorStop(0, 'rgba(13,10,21,0.25)'); sh.addColorStop(0.6, 'rgba(13,10,21,0.45)'); sh.addColorStop(1, 'rgba(13,10,21,0.8)');
       ctx.fillStyle = sh; ctx.fillRect(0, 0, W, H);
@@ -2634,12 +2638,15 @@
     g.globalCompositeOperation = 'source-over';
   }
   function roundRectG(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
-  // The loading screen paints every world's pictures once, one world a frame, so nothing stutters later.
+  // The loading screen paints the pictures of the worlds you can ride now, and of the next one, so nothing stutters later.
+  // One world is about 45 MB on an iPad, so the others wait until you get there (they are painted when they are first drawn).
+  // Every world's little tile for the level map is painted here too.
   // Small steps, so the loading bar moves smoothly while the pictures are painted.
-  const LOADER = { done: false, steps: Object.keys(THEMES).flatMap((name) => {
+  const WORLDS = [...new Set(LEVELS.slice(0, Object.keys(loadSave().lv).length + 2).map((lv) => lv.theme))];
+  const LOADER = { done: false, worlds: WORLDS, steps: Object.keys(THEMES).map((name) => () => tileArt(name)).concat(WORLDS.flatMap((name) => {
     const th = THEMES[name];
-    return [() => { skyArt(th); tileArt(name); }, () => layerImg(th, 'far', th.farKind, th.far, 0.4), () => layerImg(th, 'mid', th.midKind, th.mid, 0.25), () => layerImg(th, 'near', th.nearKind, th.near, 0.12)];
-  }) };
+    return [() => skyArt(th), () => layerImg(th, 'far', th.farKind, th.far, 0.4), () => layerImg(th, 'mid', th.midKind, th.mid, 0.25), () => layerImg(th, 'near', th.nearKind, th.near, 0.12)];
+  })) };
   // The picture on a level's tile on the map.
   function tileArt(theme) {
     const th = THEMES[theme];
