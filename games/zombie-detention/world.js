@@ -1,10 +1,10 @@
-/* Draugaskóli, small test: everything that is drawn.
+/* Zombie Detention, small test: everything that is drawn.
    The canteen was built and lit in Blender (light maps + colour table), so the browser only has to look the light up.
    Characters are vertex tables: every frame of every walk is stored in a texture and picked in the vertex shader, so a
    whole horde is one draw call per kind of zombie. Shadows are the same shapes pressed flat along the sun, painted with
    the floor's own colour without sunlight, so they never look darker than a real shadow would. */
 function createWorld(canvas, base) {
-  const T = THREE, D = window.DRAUGASKOLI, ROOM = D.room;
+  const T = THREE, D = window.ZOMBIE_DATA, ROOM = D.room;
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.outputColorSpace = T.LinearSRGBColorSpace; // The colour table already gives finished screen colours.
   renderer.setClearColor(0x05060a, 1);
@@ -251,12 +251,13 @@ function createWorld(canvas, base) {
 
   // ---------- camera and screen
   const cam = { x: 0, z: 1, dist: 14.5, shake: 0 }; let ratio = 1, W = 1, H = 1;
-  const DIR = new T.Vector3(0, 11.25, 9.22).normalize();
+  const DIR = new T.Vector3();
   function size(r) {
     if (r) ratio = r; W = Math.max(1, canvas.clientWidth); H = Math.max(1, canvas.clientHeight); renderer.setPixelRatio(ratio); renderer.setSize(W, H, false);
     camera.aspect = W / H; camera.updateProjectionMatrix(); renderer.getDrawingBufferSize(U.res.value);
   }
-  function view(zoom) {
+  function view(zoom, angle) {
+    const up = T.MathUtils.degToRad(angle); DIR.set(0, Math.sin(up), Math.cos(up));
     const a = camera.aspect, k = 2 * Math.tan(T.MathUtils.degToRad(camera.fov / 2)); // Narrow screens stand further back, so you still see what is coming.
     cam.dist = Math.max(15.4, 7 / (k * a)) * zoom;
     const s = cam.shake, t = U.time.value * 40; camera.position.set(cam.x, .35, cam.z).addScaledVector(DIR, cam.dist);

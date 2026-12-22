@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Draugaskóli test</title>
+<title>Zombie Detention</title>
 <meta name="claude:search" content="A small playable test of a top-down 3D zombie survival game set in the canteen of a made-up Icelandic ghost school. The player moves, aims, dashes and fires a staple gun and a chalk blaster at zombies that burst into green slime. Works with mouse and keyboard or two thumbs on a phone, and has sliders for speed and difficulty.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600;700&family=Tilt+Neon&display=swap">
@@ -88,7 +88,7 @@ input[type=range]{grid-column:1/-1;width:100%;height:34px;margin:0;accent-color:
   <div id="sl" class="stick" hidden><i></i></div><div id="sr" class="stick" hidden><i></i></div>
 </div>
 <div id="title" class="screen">
-  <h1 class="neon blue">Draugaskóli</h1>
+  <h1 class="neon blue">Zombie Detention</h1>
   <p>A small test of the canteen. Stay alive as long as you can.</p>
   <div class="how mouse"><span><b>WASD</b> move</span><span><b>Mouse</b> aim, hold to shoot</span><span><b>Space</b> dash</span><span><b>1 and 2</b> change weapon</span></div>
   <div class="how thumb"><span><b>Left thumb</b> move</span><span><b>Right thumb</b> aim and shoot</span><span><b>Dash</b> gets you out of trouble</span></div>
@@ -97,10 +97,11 @@ input[type=range]{grid-column:1/-1;width:100%;height:34px;margin:0;accent-color:
 <div id="paused" class="screen"><h2 class="neon">Paused</h2><div class="row"><button id="resume" class="big">Keep playing</button><button id="tune2" class="plain">Sliders</button><button id="restart" class="plain">Start over</button></div></div>
 <div id="over" class="screen"><h2 class="neon">They got you</h2><div class="stats"><span><b id="oTime">0:00</b>alive</span><span><b id="oKills">0</b>slimed</span><span><b id="oBest">0</b>best in a row</span></div><div class="row"><button id="again" class="big">Play again</button><button id="tune3" class="plain">Sliders</button></div></div>
 <div id="tune" hidden><div role="dialog" aria-label="Sliders"><h3>Sliders</h3><div id="sliders"></div><label>Graphics<button id="gfx" class="plain">Best</button></label><div id="fps">Measuring speed</div><div class="row"><button id="normal" class="plain">Back to normal</button><button id="tuneClose" class="big">Done</button></div></div></div>
-<div id="loading"><div class="neon blue" style="font-size:40px">Draugaskóli</div><div class="bar"><i id="bar"></i></div><div id="load">Opening the canteen</div></div>
+<div id="loading"><div class="neon blue" style="font-size:40px">Zombie Detention</div><div class="bar"><i id="bar"></i></div><div id="load">Opening the canteen</div></div>
 <script src="../wingsuit/three.min.js"></script>
 <script src="data.js"></script>
 <script src="world.js"></script>
+<script src="sounds.js"></script>
 <script src="sound.js"></script>
 <script src="game.js"></script>
 </body>
