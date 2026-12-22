@@ -9,7 +9,7 @@ function createWorld(canvas, base) {
   const T = THREE, PLAN = window.GRIDLOCK_PLAN, PARTS = window.GRIDLOCK_PARTS, MEN = window.GRIDLOCK_PEOPLE, LIGHT = window.GRIDLOCK_LIGHT, ROOF = PLAN.roof;
   const renderer = new T.WebGLRenderer({ canvas, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
   renderer.outputColorSpace = T.LinearSRGBColorSpace; renderer.setClearColor(0x000000, 1); renderer.autoClear = false; renderer.info.autoReset = false;
-  const scene = new T.Scene(), camera = new T.PerspectiveCamera(32, 16 / 9, 1.5, 120), city = new T.Group(), roof = new T.Group(); scene.add(city, roof); roof.visible = false;
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera(40, 16 / 9, 1.5, 120), city = new T.Group(), roof = new T.Group(); scene.add(city, roof); roof.visible = false;
   const small = matchMedia('(pointer: coarse)').matches, tight = (navigator.deviceMemory || 8) <= 4; // Little memory: smaller pictures.
 
   // ---------- files
@@ -68,6 +68,9 @@ function createWorld(canvas, base) {
       return o / (1. + .22 * max(o.r, max(o.g, o.b))); }
     vec3 glint(vec3 p, vec3 n, vec3 v, float e){ vec3 o = vec3(0.); int m = fine > .5 ? ${LAMPS} : 2; // Shine of the lights that move.
       for (int i = 0; i < m; i++) { vec3 d = lp[i].xyz - p; float q = dot(d, d), r = lp[i].w; if (q > r * r) continue; o += lc[i] * pow(max(dot(n, normalize(v + d * inversesqrt(q + 1e-4))), 0.), e) * max(0., 1. - q / (r * r)) / (1. + q * .35); } return o; }
+    vec3 haze(vec3 c, vec3 p){ // Damp night air: far things fade, and near a lamp the air has the lamp's colour.
+      vec2 q = areaUv(p.xz); float d = distance(cameraPosition, p), f = 1. - exp(-max(0., d - 13.) * .034), in_ = step(0., min(q.x, q.y)) * step(max(q.x, q.y), 1.); vec3 l = side(clamp(q, 0., 1.), 0.) * in_; l /= 1. + .5 * max(l.r, max(l.g, l.b));
+      return c * (1. - f * .62) + (l * .075 + vec3(.0034, .0040, .0040)) * (f * .85 + .10); }
     vec3 mirrored(vec3 p, vec3 r){ // What a shiny thing at p shows in direction r: lamps near there, dark sky, far windows.
       vec2 q = areaUv(p.xz + r.xz * (1.2 + 3.4 * (1. - abs(r.y)))); vec3 s = side(q, 0.) * .55 + side(q, r.x > 0. ? 2. : 1.) * abs(r.x) * .5 + side(q, r.z > 0. ? 4. : 3.) * abs(r.z) * .5; s = s / (1. + .42 * max(s.r, max(s.g, s.b)));
       vec2 g = vec2(atan(r.z, r.x) * 7. + p.x * .22, r.y * 9. + p.z * .05), c = floor(g), f = fract(g) - .5; float h = hash(c + 3.), w = smoothstep(.40, .28, abs(f.x)) * smoothstep(.34, .22, abs(f.y)) * step(.72, h) * smoothstep(.75, .45, r.y) * smoothstep(-.02, .12, r.y);
@@ -122,7 +125,7 @@ function createWorld(canvas, base) {
       vec3 geo = n;
       if (lay == 16) { vec4 q = texture(tA, vu${o.mirror ? ', 1.' : ''}); if (q.a < .5) discard; a = q.rgb * vt.rgb; rough = .5; }
       else if (lay == 17) { a = vt.rgb; rough = .06; shine = 1.; }
-      else if (lay == 18) { vec3 d = texture(tT, vec3(vu, 8.)).rgb * 2.; float dust = noise(lq.xz * 2.3) * .6 + noise(lq.xz * 7.1 + lq.y * 5.) * .4; a = vt.rgb * mix(vec3(1.), d, .22); a = mix(a, vec3(.20, .17, .14), smoothstep(.42, .85, dust) * .22 * (.4 + .6 * max(n.y, 0.))); rough = .12 + .30 * smoothstep(.35, .8, dust); shine = .9; }
+      else if (lay == 18) { vec3 d = texture(tT, vec3(vu, 8.)).rgb * 2.; float dust = noise(lq.xz * 2.3) * .6 + noise(lq.xz * 7.1 + lq.y * 5.) * .4; a = vt.rgb * mix(vec3(1.), d, .22); a = mix(a, vec3(.20, .17, .14), smoothstep(.30, .75, dust) * .42 * (.4 + .6 * max(n.y, 0.))); a *= .50; a = mix(a, vec3(.070, .034, .018), smoothstep(.62, .74, noise(lq.xz * 3.1 + lq.y * 2.3) * .42 + noise(lq.xz * 13. + lq.y * 11.) * .38 + noise(lq.zx * 31. + lq.y * 23.) * .20 + .10 * (1. - smoothstep(.2, .8, lq.y))) * .75); rough = .24 + .40 * smoothstep(.30, .75, dust); shine = .55; }
       else { a = texture(tT, vec3(vu, vi.x)${o.mirror ? ', 1.5' : ''}).rgb * 2. * vt.rgb;
         ${o.mirror ? '' : `if (fine > .5) { vec3 dx = dFdx(wp), dy = dFdy(wp); vec2 ux = dFdx(vu), uy = dFdy(vu); vec3 t = dx * uy.y - dy * ux.y, b = dy * ux.x - dx * uy.x; float k = inversesqrt(max(dot(t, t), dot(b, b)) + 1e-14); vec3 m = texture(tB, vec3(vu, vi.x)).xyz; rough = m.z; m.xy = m.xy * 2. - 1.; n = normalize(n + (t * m.x - b * m.y) * k * (lay == 8 || lay == 15 ? .45 : 1.3)); }`}
         shine = lay == 15 ? .8 : lay == 8 ? .45 : lay == 13 || lay == 12 ? .25 : .05; }
@@ -138,14 +141,15 @@ function createWorld(canvas, base) {
       if (lay == 17 || lay == 18) { vec3 r = reflect(-v, n); c += mirrored(lq, r) * (lay == 17 ? .12 + 1.1 * f : (.075 + .9 * f) * (1.25 - rough)) * ao_; }`}
       float fl = vi.y < 22. ? step(.12, fract(sin(floor(time * (9. + vi.y)) * 12.9 + vi.y) * 4375.5)) * .8 + .2 : 1.;
       c += a * vt.a * 10. * fl * power;
-      if (low > .01) c = mix(c, vec3(.010, .015, .024) + key * .035 * step(.5, geo.y), low * .94);
-      col = vec4(c, 1.); }`;
+      if (lq.y > 5.) { float up = max(geo.y, 0.) * smoothstep(5., 6., lq.y); c = mix(c, vec3(dot(c, vec3(.33))) * vec3(1.05, 1., .92), up * .75) * (1. - .62 * up); } // Roofs lie above the lamps.
+      if (low > .01) c = mix(c, a * .030 + vec3(.0020, .0020, .0019), low * .95);
+      ${o.mirror ? '' : 'c = haze(c, wp);'} col = vec4(c, 1.); }`;
   // ---------- the city
   const quads4 = [], TOW = PLAN.buildings.findIndex((b) => b[9] === 'tower');
   PLAN.buildings.forEach(([x0, z0, x1, z1, H, m, r, g, b], i) => {
     const s = [4, 3, 2.4, 3, 3, 4][m], t = [r, g, b], side = (n, p, q, sh) => { const L = Math.hypot(q[0] - p[0], q[1] - p[1]); quads4.push({ p: [[p[0], 0, p[1]], [q[0], 0, q[1]], [q[0], H, q[1]], [p[0], H, p[1]]], uv: [[0, 0], [L / s, 0], [L / s, -H / s], [0, -H / s]], n, lay: m, t: t.map((v) => v * .62), b: i, sh: i * 5 + sh, wall: true }); };
     side([0, 0, 1], [x0, z1], [x1, z1], 0); side([0, 0, -1], [x1, z0], [x0, z0], 1); side([-1, 0, 0], [x0, z0], [x0, z1], 2); side([1, 0, 0], [x1, z1], [x1, z0], 3);
-    if (i !== TOW) quads4.push({ p: [[x0, H, z1], [x1, H, z1], [x1, H, z0], [x0, H, z0]], uv: [[x0 / 4, z1 / 4], [x1 / 4, z1 / 4], [x1 / 4, z0 / 4], [x0 / 4, z0 / 4]], n: [0, 1, 0], lay: 5, t: [.16, .16, .17], b: i, sh: i * 5 + 4 });
+    if (i !== TOW) quads4.push({ p: [[x0, H, z1], [x1, H, z1], [x1, H, z0], [x0, H, z0]], uv: [[x0 / 4, z1 / 4], [x1 / 4, z1 / 4], [x1 / 4, z0 / 4], [x0 / 4, z0 / 4]], n: [0, 1, 0], lay: 5, t: [.085, .085, .088], b: i, sh: i * 5 + 4 });
   });
   const cityRows = PLAN.things.filter((r) => !(r[13] === TOW && r[4] >= 39)), blockOf = (x, z) => Math.max(0, Math.min(11, Math.floor((x + 66) / 11))) + 12 * Math.max(0, Math.min(7, Math.floor((z + 48) / 11.8)));
   const blocks = soup(cityRows, blockOf, quads4), worldMat = mat(WORLDVS({}), WORLDFS({}), {}), mirrorMat = mat(WORLDVS({ mirror: 1 }), WORLDFS({ mirror: 1 }), {}, { side: T.BackSide });
@@ -162,7 +166,7 @@ function createWorld(canvas, base) {
     void main(){ int lay = int(vk.x + .5); vec2 w = lq.xz; float wetk = vk.y * wetness; vec3 a, n = vec3(0., 1., 0.); float alpha = 1.;
       float big = noise(w * .21) * .6 + noise(w * .55 + 7.) * .4;
       ${pic ? 'vec4 q = texture(tA, vu); alpha = q.a * va; if (alpha < .02) discard; a = q.rgb * vt; float rough = .5; vec2 s = vec2(0.);' : `vec3 t = vec3(w / SIZE[lay], vk.x); a = texture(tT, t).rgb * 2. * vt * (.72 + .56 * big); vec3 m = texture(tB, t).xyz; vec2 s = m.xy * 2. - 1.; float rough = m.z;`}
-      float pud = noise(w * .30 + 3.1) * .60 + noise(w * 1.05 + 9.) * .28 + noise(w * 3.6) * .07 + (1. - rough) * .16, wet = smoothstep(.555, .600, pud) * min(wetk, 1.), damp = clamp(wetk, 0., 1.) * (.55 + .45 * smoothstep(.36, .56, pud));
+      float pud = noise(w * .30 + 3.1) * .60 + noise(w * 1.05 + 9.) * .28 + noise(w * 3.6) * .07 + (1. - rough) * .16, wet = smoothstep(.600, .640, pud) * min(wetk, 1.), damp = clamp(wetk, 0., 1.) * (.55 + .45 * smoothstep(.36, .56, pud));
       if (vk.y > 2.5) { wet = 1.; damp = 1.; s = vec2(noise(w * 1.4 + time * .5), noise(w * 1.6 - time * .4)) * .5 - .25; }
       vec2 rip = (vec2(noise(w * 5. + time * .35), noise(w * 5. + 40. - time * .3)) - .5) * .016; ${pic ? 'wet *= 1. - gloss * .3;' : ''}
       n = normalize(vec3(s.x * mix(1.5, .0, wet) + rip.x * wet, 1., -s.y * mix(1.5, .0, wet) + rip.y * wet)); if (vk.y > 2.5) n = normalize(vec3(s.x * .1, 1., -s.y * .1)); a *= mix(mix(1., .60, damp * .75), .34, wet);
@@ -170,11 +174,11 @@ function createWorld(canvas, base) {
       vec3 c = a * l * (.95 + .85 * (n.x + n.z));
       if (wetk > .01) { vec2 o = n.xz * vec2(.16, .24) * (vk.y > 2.5 ? .5 : 1.), r = gl_FragCoord.xy / res + o; vec3 m = vec3(0.);
         if (wet > .01) m += min(textureLod(tM, r, .4).rgb, 14.) * wet * .46;
-        if (wet < .99) { vec3 k = textureLod(tM, r + vec2(0., .012), 3.).rgb * .34 + textureLod(tM, r + vec2(0., -.022), 3.6).rgb * .26 + textureLod(tM, r + vec2(0., .055), 4.).rgb * .22 + textureLod(tM, r + vec2(0., -.065), 4.4).rgb * .18; m += min(k, 6.) * (1. - wet) * damp * .13 * (.55 + 1.1 * (1. - rough)); }
+        if (wet < .99) { vec3 k = textureLod(tM, r + vec2(0., .012), 3.).rgb * .34 + textureLod(tM, r + vec2(0., -.022), 3.6).rgb * .26 + textureLod(tM, r + vec2(0., .055), 4.).rgb * .22 + textureLod(tM, r + vec2(0., -.065), 4.4).rgb * .18; m += min(k, 6.) * (1. - wet) * damp * .10 * (.55 + 1.1 * (1. - rough)); }
         c += m ${pic ? '* mix(1., 1.3, gloss)' : ''}; if (fine > .5) c += glint(wp, n, v, mix(26., 420., wet)) * mix(.10, 1.4, wet) * damp; }
       ${pic ? '' : 'float mist = smoothstep(.40, .80, noise(w * .11 + time * .035) * .62 + noise(w * .31 - time * .05) * .38); c = mix(c, still * .13 + vec3(.004, .006, .011), mist * .26);'}
       ${pic ? 'c += (l * .35 + .01) * gloss * pow(max(dot(normalize(vec3(.12 * sin(w.x * 17.), 1., .12 * cos(w.y * 19.))), normalize(normalize(cameraPosition - wp) + vec3(.2, .9, -.3))), 0.), 60.);' : ''}
-      col = vec4(c, alpha); }`;
+      c = haze(c, wp); col = vec4(c, alpha); }`;
   const GROUNDVS = 'in vec2 kind; in vec3 tone; out vec3 wp, lq, vt; flat out vec2 vk; void main(){ lq = position; vt = tone; vk = kind; vec4 p = modelMatrix * vec4(position, 1.); wp = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }';
   const cityGround = new T.Mesh(flat(GV, GN, GT, GI), mat(GROUNDVS, GROUNDFS(false), {}, { depthFunc: T.AlwaysDepth })); cityGround.renderOrder = -11; city.add(cityGround);
   // Flat pictures on the ground: road paint, cracks, paper, and the green mess that zombies leave behind.
@@ -195,10 +199,12 @@ function createWorld(canvas, base) {
   let onRoof = false;
   function zone(up) { onRoof = up; roof.visible = up; city.position.y = up ? -ROOF.h : 0; city.updateMatrixWorld(true); for (const m of cityMeshes) m.matrixWorld.copy(city.matrixWorld); const p = up ? onTop : inCity; for (const k in here) here[k].value = p[k].value; U.wetness.value = up ? .55 : 1; clear(); }
 
-  // ---------- which buildings are in the way: the ones south of you are pressed down, or you would only see their backs
+  // ---------- the camera stands south-east of you, so the streets run slantwise. Buildings between it and you are pressed down.
+  const YAW = .66, TURN = [Math.sin(YAW), Math.cos(YAW)], LOOK = [[0, 0], [3.2, 0], [-3.2, 0], [0, 3], [0, -2.5]].map(([a, b]) => [a * TURN[1] + b * TURN[0], b * TURN[1] - a * TURN[0]]); let steep = 1.2;
+  const between = (b, x, z, far) => { let lo = 0, hi = far; for (const [p, d, a, c] of [[x, TURN[0], b[0], b[2]], [z, TURN[1], b[1], b[3]]]) { lo = Math.max(lo, (a - p) / d); hi = Math.min(hi, (c - p) / d); } return lo < hi; };
   const full = PLAN.buildings.map((b) => b[4] + .6), cut = full.slice();
   function lookFrom(x, z, dt) {
-    PLAN.buildings.forEach((b, i) => { const want = !onRoof && b[1] > z - .7 && b[1] < z + 24 ? .75 : full[i]; cut[i] += (want - cut[i]) * Math.min(1, dt * 9); if (Math.abs(want - cut[i]) < .02) cut[i] = want; cutData[(i + 1) * 4] = cut[i]; }); tCut.needsUpdate = true;
+    PLAN.buildings.forEach((b, i) => { const want = !onRoof && LOOK.some(([a, c]) => between(b, x + a, z + c, (full[i] - 1) / steep)) ? .75 : full[i]; cut[i] += (want - cut[i]) * Math.min(1, dt * 9); if (Math.abs(want - cut[i]) < .02) cut[i] = want; cutData[(i + 1) * 4] = cut[i]; }); tCut.needsUpdate = true;
   }
 
   // ---------- people
@@ -210,12 +216,12 @@ function createWorld(canvas, base) {
   const MANVS = VAT + `centroid out vec2 vu; centroid out vec3 wp, vn; out vec3 t1, t2; out float hurt, burn; void main(){ vu = uv; hurt = anim.w; burn = more.w; t1 = c1.rgb; t2 = c2.rgb; vec3 n = mix(nt(anim.x), nt(anim.y), anim.z); if (more.y > .001) n = mix(n, nt(more.x), more.y); n = yaw(n, more.z * low); vec4 p = instanceMatrix * vec4(pose(), 1.); wp = p.xyz; vn = mat3(instanceMatrix) * n; p.y *= flip; gl_Position = projectionMatrix * viewMatrix * p; }`;
   const MANCAST = VAT + 'uniform mat4 torchMat; void main(){ gl_Position = torchMat * instanceMatrix * vec4(pose(), 1.); }', CAST = 'void main(){ col = vec4(1.); }';
   const MANFS = `uniform sampler2D tAlb, tN; uniform vec3 eye; uniform float hero; centroid in vec2 vu; centroid in vec3 wp, vn; in vec3 t1, t2; in float hurt, burn;
-    void main(){ if (wp.y < -.02) discard; vec4 a = texture(tAlb, vu); vec3 m = texture(tN, vu).xyz, n = normalize(vn); float top = smoothstep(.62, .9, m.z), bot = 1. - smoothstep(.1, .38, m.z); vec3 al = a.rgb * mix(mix(vec3(1.), t1, top), t2, bot);
+    void main(){ if (wp.y < -.02) discard; vec4 a = texture(tAlb, vu); vec3 m = texture(tN, vu).xyz, n = normalize(vn); float top = smoothstep(.62, .9, m.z), bot = 1. - smoothstep(.1, .38, m.z); vec3 al = a.rgb * mix(mix(vec3(1.), t1, top), t2, bot); if (hero < .5) al = mix(vec3(dot(al, vec3(.3, .59, .11))) * vec3(1.10, 1., .86), al, .68) * .82;
       if (fine > .5) { vec3 dx = dFdx(wp), dy = dFdy(wp); vec2 ux = dFdx(vu), uy = dFdy(vu); vec3 t = dx * uy.y - dy * ux.y, b = dy * ux.x - dx * uy.x; float k = inversesqrt(max(dot(t, t), dot(b, b)) + 1e-14); vec2 q = m.xy * 2. - 1.; n = normalize(n + (t * q.x - b * q.y) * k * 1.2); }
       vec3 key, from, l = around(wp, n, key, from) * 1.25; float g = .42 + .58 * smoothstep(0., 1.1, wp.y); l = l * g + extra(wp, n, .12) * 1.15;
       vec3 v = normalize(cameraPosition - wp), h = normalize(v + from); float f = pow(1. - max(dot(normalize(vn), v), 0.), 3.);
-      l = l * 1.18 + vec3(.050, .056, .074) * max(dot(n, vec3(-.25, .80, .55)), 0.); vec3 c = al * l + (key * pow(max(dot(n, h), 0.), 18.) * .22 + glint(wp, n, v, 22.) * .2) * (1. - .7 * max(top * (1. - hero), bot)) + (key * .10 + vec3(.006, .010, .020) + hero * vec3(.05, .05, .05)) * f;
-      c += eye * smoothstep(.45, .9, 1. - a.a) * 14.; c = mix(c, vec3(1.6, 1.5, 1.2), hurt * .45); c = mix(c, al * .10 + vec3(1., .22, .03) * pow(noise(vu * 40. + time * 3.), 4.) * 5., burn); col = vec4(c, 1.); }`;
+      l = l * 1.18 + vec3(.070, .080, .080) * (1. + hero * .35) * max(dot(n, vec3(.35, .80, .45)), 0.); vec3 c = al * l + (key * pow(max(dot(n, h), 0.), 18.) * .22 + glint(wp, n, v, 22.) * .2) * (1. - .7 * max(top * (1. - hero), bot)) + (key * .16 + vec3(.030, .036, .034) + hero * vec3(.04, .04, .04)) * f;
+      c += eye * smoothstep(.45, .9, 1. - a.a) * 14.; c = mix(c, vec3(1.1, .55, .38), hurt * .22); c = mix(c, al * .10 + vec3(1., .22, .03) * pow(noise(vu * 40. + time * 3.), 4.) * 5., burn); col = vec4(c, 1.); }`;
   // The shadow of a person, thrown on the ground by the nearest street lamp.
   const SHADEVS = VAT + 'out float k; void main(){ vec4 p = instanceMatrix * vec4(pose(), 1.); float y = clamp(p.y, 0., lamp.z - 1.5); p.xz += (p.xz - lamp.xy) * y / (lamp.z - y); k = lamp.w * (1. - .35 * y / 1.8); p.y = .006; gl_Position = projectionMatrix * viewMatrix * p; }';
   const people = {};
@@ -287,8 +293,8 @@ function createWorld(canvas, base) {
   const eye = new T.PerspectiveCamera(66, 1, .35, 18), castCity = mat('uniform mat4 torchMat; void main(){ gl_Position = torchMat * modelMatrix * vec4(position, 1.); }', CAST, {}, { colorWrite: false, side: T.DoubleSide }), castLoose = mat('uniform mat4 torchMat; void main(){ gl_Position = torchMat * instanceMatrix * vec4(position, 1.); }', CAST, {}, { colorWrite: false });
   const air = new T.Mesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0, 0, -.5), mat('out vec3 wp; void main(){ vec4 p = modelMatrix * vec4(position, 1.); wp = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }', 'in vec3 wp; void main(){ vec3 d = wp - torch.xyz; float l = length(d.xz); float c = dot(normalize(vec3(d.x, 0., d.z)), normalize(vec3(torchTo.x, 0., torchTo.z))); float t = smoothstep(.885, .985, c) * smoothstep(.3, 1.4, l) * pow(max(0., 1. - l / torch.w), 1.7); if (t < .003) discard; float s = beam(vec3(wp.x, 1.25, wp.z), 2.2) * .5 + beam(vec3(wp.x, .7, wp.z), 2.2) * .5; col = vec4(torchCol * t * s * (.022 + .034 * noise(wp.xz * 1.3 + time * .25)), 1.); }', {}, { uni: here, transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide })); air.frustumCulled = false; air.renderOrder = 4.4; scene.add(air);
   // Soft cones of light under the street lamps.
-  { const lit = PLAN.things.filter((r) => PLAN.kinds[r[0]] === 'lamp' && r[9] !== 0), g = new T.InstancedBufferGeometry(), c = new T.CylinderGeometry(.14, 3.0, 5.2, 40, 1, true).translate(0, 2.65, 0); g.setAttribute('position', c.attributes.position); g.setAttribute('normal', c.attributes.normal); g.setIndex(c.index); const at = new Float32Array(lit.length * 4); lit.forEach((r, i) => at.set([r[1] - Math.sin(r[3]) * 1.6, 0, r[2] - Math.cos(r[3]) * 1.6, 1], i * 4)); g.setAttribute('a', new T.InstancedBufferAttribute(at, 4));
-    const m = new T.Mesh(g, mat('in vec4 a; out float y; out vec3 n, v; void main(){ y = position.y / 5.25; n = normal; vec4 p = modelMatrix * vec4(position + a.xyz, 1.); v = cameraPosition - p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }', 'in float y; in vec3 n, v; void main(){ float f = abs(dot(normalize(n), normalize(v))); col = vec4(vec3(1., .56, .24) * f * f * pow(y, 1.9) * .22, 1.); }', {}, { transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.FrontSide })); m.frustumCulled = false; m.renderOrder = 4.5; city.add(m); }
+  { const lit = PLAN.lights.filter((l) => l[0] === 'street' && l[2] > 5), g = new T.InstancedBufferGeometry(), c = new T.CylinderGeometry(.20, 3.6, 6.9, 40, 1, true).translate(0, 3.55, 0); g.setAttribute('position', c.attributes.position); g.setAttribute('normal', c.attributes.normal); g.setIndex(c.index); const at = new Float32Array(lit.length * 4), hue = new Float32Array(lit.length * 3); lit.forEach((l, i) => { at.set([l[1], 0, l[3], 1], i * 4); hue.set(l.slice(4, 7), i * 3); }); g.setAttribute('a', new T.InstancedBufferAttribute(at, 4)); g.setAttribute('hue', new T.InstancedBufferAttribute(hue, 3));
+    const m = new T.Mesh(g, mat('in vec4 a; in vec3 hue; out float y; out vec3 n, v, tint; void main(){ tint = hue; y = position.y / 7.; n = normal; vec4 p = modelMatrix * vec4(position + a.xyz, 1.); v = cameraPosition - p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }', 'in float y; in vec3 n, v, tint; void main(){ float f = abs(dot(normalize(n), normalize(v))); col = vec4(tint * f * f * pow(y, 1.7) * .15, 1.); }', {}, { transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.FrontSide })); m.frustumCulled = false; m.renderOrder = 4.5; city.add(m); }
   // The green mess on the ground. New spots take the place of the oldest.
   const mess = decals(170, here, -9.4, scene), spots = []; let nextSpot = 0; const GOO = [PICN.indexOf('goo'), PICN.indexOf('goo2')], SOOT = PICN.indexOf('oil');
   function splat(x, z, size, kind = 0) { spots[nextSpot++ % 170] = { x, z, size, r: Math.random() * 6.28, t: 0, pic: kind ? SOOT : GOO[Math.random() < .5 ? 0 : 1], kind }; }
@@ -308,14 +314,15 @@ function createWorld(canvas, base) {
       col = vec4(clamp(1. - s * .135, 0., 1.), -p.z, 0., 1.); }`, { d: { value: null }, lens: { value: new T.Vector4() }, px: { value: new T.Vector2() } });
   const calm = pass('uniform sampler2D t; uniform vec2 px; void main(){ vec2 m = texture(t, q).rg; float s = 0., w = 0.; for (int y = -2; y < 2; y++) for (int x = -2; x < 2; x++) { vec2 c = texture(t, q + (vec2(x, y) + .5) * px).rg; float k = max(0., 1. - abs(c.g - m.g) * 5.) + .001; s += c.r * k; w += k; } col = vec4(s / w, m.g, 0., 1.); }', { t: { value: null }, px: { value: new T.Vector2() } });
   const white = new T.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); white.needsUpdate = true;
-  const F = { ao: { value: white }, crisp: { value: .35 }, t: { value: null }, b: { value: null }, lut: { value: lut }, glow: { value: .16 }, expo: { value: 3.25 }, dim: { value: 0 }, red: { value: 0 }, white: { value: 0 }, fade: { value: 0 }, time: U.time, res: U.res };
+  const F = { ao: { value: white }, crisp: { value: .35 }, t: { value: null }, b: { value: null }, lut: { value: lut }, glow: { value: .16 }, expo: { value: 3.05 }, dim: { value: 0 }, red: { value: 0 }, white: { value: 0 }, fade: { value: 0 }, time: U.time, res: U.res };
   const final = pass(`uniform sampler2D t, b, ao; uniform float crisp; uniform sampler3D lut; uniform float glow, expo, dim, red, white, fade, time; uniform vec2 res;
     vec3 see(vec2 u){ vec3 c = max(texture(t, u).rgb, 0.); return c / (1. + max(c.r, max(c.g, c.b))); }
+    float h2(vec2 p){ vec3 k = fract(vec3(p.xyx) * .1031); k += dot(k, k.yzx + 33.33); return fract((k.x + k.y) * k.z); } float nz(vec2 p){ vec2 i = floor(p), f = p - i; f = f * f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1., 0.)), f.x), mix(h2(i + vec2(0., 1.)), h2(i + 1.), f.x), f.y); }
     void main(){ vec2 o = 1. / res; vec3 m = see(q), e1 = see(q + vec2(o.x, 0.)), e2 = see(q - vec2(o.x, 0.)), e3 = see(q + vec2(0., o.y)), e4 = see(q - vec2(0., o.y)), lo = min(m, min(min(e1, e2), min(e3, e4))), hi = max(m, max(max(e1, e2), max(e3, e4)));
-      vec3 c = clamp(m + (m * 4. - e1 - e2 - e3 - e4) * crisp, lo, hi); c = c / max(1. - max(c.r, max(c.g, c.b)), .004); float dark = texture(ao, q).r; c *= mix(dark, 1., smoothstep(.8, 4., max(c.r, max(c.g, c.b)))); c += texture(b, q).rgb * glow; vec2 e = q - .5; float v = length(e * vec2(1.05, 1.)); c *= expo * (1. - .55 * smoothstep(.30, .86, v));
-      vec3 g = clamp((log2(c + 1e-6) + 10.) / 16.5, 0., 1.); c = texture(lut, g * (31. / 32.) + .5 / 32.).rgb; float y = dot(c, vec3(.3, .59, .11)); c = mix(vec3(y), c, 1.20); c = mix(c, c * c * (3. - 2. * c), .42); c += vec3(-.004, 0., .010) * (1. - y) * (1. - y);
-      c = mix(c, vec3(y * .9, y * .35, y * .32), dim); c = mix(c, vec3(.55, .02, .02), red * smoothstep(.28, .75, v)); c = mix(c, vec3(1., .96, .88), white); c *= 1. - fade;
-      float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy + fract(time * 7.) * 61., vec2(.06711056, .00583715)))); col = vec4(c + (n - .5) * (2.2 / 255.), 1.); }`, F);
+      vec3 c = clamp(m + (m * 4. - e1 - e2 - e3 - e4) * crisp, lo, hi); c = c / max(1. - max(c.r, max(c.g, c.b)), .004); float dark = texture(ao, q).r; c *= mix(dark, 1., smoothstep(.8, 4., max(c.r, max(c.g, c.b)))); c += texture(b, q).rgb * glow; vec2 e = q - .5; float v = length(e * vec2(1.05, 1.)); c *= expo * (1. - .62 * smoothstep(.28, .86, v));
+      vec3 g = clamp((log2(c + 1e-6) + 10.) / 16.5, 0., 1.); c = texture(lut, g * (31. / 32.) + .5 / 32.).rgb; float y = dot(c, vec3(.3, .59, .11)); c = mix(vec3(y), c, 1.02); c = mix(c, c * c * (3. - 2. * c), .34); c += vec3(-.002, .003, .004) * (1. - y) * (1. - y);
+      c = mix(c, vec3(y * .9, y * .35, y * .32), dim); if (red > .004) { vec2 a = q * vec2(res.x / res.y, 1.); float s = nz(a * 5.) * .52 + nz(a * 13. + 7.) * .30 + nz(a * 41.) * .18 + (max(abs(e.x), abs(e.y)) - .485) * 2.6 + red * .36; c = mix(c, vec3(.20, .006, .005) * (.40 + 1.2 * nz(a * 9. + 3.)), smoothstep(.56, .66, s) * .93); } c = mix(c, vec3(1., .96, .88), white); c *= 1. - fade;
+      float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy + fract(time * 7.) * 61., vec2(.06711056, .00583715)))); col = vec4(c + (n - .5) * (5. / 255.), 1.); }`, F);
   let main = null, mirror = null, aoA = null, aoB = null, aoOn = true, castOn = true, glowT = [], ratio = 1, W = 1, H = 1, msaa = 4, mirrorOn = true, glowOn = true; const PX = new T.Vector2();
   function size(o = {}) {
     ratio = o.r ?? ratio; msaa = o.msaa ?? msaa; mirrorOn = o.mirror ?? mirrorOn; glowOn = o.glow ?? glowOn; aoOn = o.ao ?? aoOn; castOn = o.cast ?? castOn; W = Math.max(1, canvas.clientWidth); H = Math.max(1, canvas.clientHeight); renderer.setPixelRatio(ratio); renderer.setSize(W, H, false); camera.aspect = W / H; camera.updateProjectionMatrix(); renderer.getDrawingBufferSize(PX); U.res.value.copy(PX);
@@ -325,20 +332,22 @@ function createWorld(canvas, base) {
   let fresh = true;
   // ---------- camera
   const cam = { x: 0, z: 0, dist: 20, shake: 0, y: 0 }, DIR = new T.Vector3(), sway = new T.Vector2();
-  function view(zoom, angle) { const u = T.MathUtils.degToRad(angle); DIR.set(0, Math.sin(u), Math.cos(u)); const k = 2 * Math.tan(T.MathUtils.degToRad(camera.fov / 2)); cam.dist = Math.max(20, 9.4 / (k * camera.aspect)) * zoom; const s = cam.shake, t = U.time.value * 40; camera.position.set(cam.x, .6 + cam.y, cam.z).addScaledVector(DIR, cam.dist); camera.lookAt(cam.x, .6 + cam.y, cam.z); camera.position.x += Math.sin(t * 1.3) * s; camera.position.y += Math.sin(t * 1.7 + 2) * s; camera.updateMatrixWorld(); }
+  function view(zoom, angle) { const u = T.MathUtils.degToRad(angle); DIR.set(TURN[0] * Math.cos(u), Math.sin(u), TURN[1] * Math.cos(u)); steep = Math.tan(u); const k = 2 * Math.tan(T.MathUtils.degToRad(camera.fov / 2)); cam.dist = Math.max(18.5, 9.2 / (k * camera.aspect)) * zoom; const s = cam.shake, t = U.time.value * 40; camera.position.set(cam.x, .6 + cam.y, cam.z).addScaledVector(DIR, cam.dist); camera.lookAt(cam.x, .6 + cam.y, cam.z); camera.position.x += Math.sin(t * 1.3) * s; camera.position.y += Math.sin(t * 1.7 + 2) * s; camera.updateMatrixWorld(); }
   const ray = new T.Raycaster(), ndc = new T.Vector2(), spot = new T.Vector3();
   function pointAt(px, py, h) { ndc.set(px / W * 2 - 1, 1 - py / H * 2); ray.setFromCamera(ndc, camera); const o = ray.ray.origin, d = ray.ray.direction, t = (h - o.y) / d.y; return { x: o.x + d.x * t, z: o.z + d.z * t }; }
   const sees = (x, z, m = 1.05, y = 1) => { spot.set(x, y, z).project(camera); return Math.abs(spot.x) < m && Math.abs(spot.y) < m + .06; }, screen = (x, y, z) => { spot.set(x, y, z).project(camera); return { x: (spot.x + 1) / 2 * W, y: (1 - spot.y) / 2 * H }; };
   const you = { x: 0, z: 0 }; const fr = new T.Frustum(), PV = new T.Matrix4();
   function ambience(t) { // Fires, police lights and steam that belong to the city itself.
-    if (onRoof) return; const near = (x, z, d) => Math.abs(x - cam.x) < d && Math.abs(z - cam.z) < d * .8;
-    for (const f of fires) if (near(f.x, f.z, 22)) { const w = .8 + .2 * Math.sin(t * 11 + f.i * 5) * Math.sin(t * 7.3 + f.i); for (let k = 0; k < 3; k++) put(flames, f.x + (k - 1) * .42 * f.s, f.y - .1, f.z + (k % 2) * .16, .62 * f.s, .8, .85 * f.s * (k === 1 ? 1.25 : .9), 0, 0, f.i * .37 + k * .21); put(glow, f.x, f.y + .5, f.z, 2.2 * f.s, .12 * w, 1, .34, .06); lamp(f.x, f.y + .9, f.z, .62 * f.s * w, .20 * f.s * w, .035 * f.s * w, 6 * Math.max(.7, f.s)); const u = (t * .32 + f.i * .7) % 1; for (let k = 0; k < 3; k++) { const v = (u + k / 3) % 1; put(smoke, f.x + Math.sin(f.i + k * 2 + v * 2) * .5 * v, f.y + .9 * f.s + v * 3.4, f.z, (.35 + v * 1.1) * f.s, .30 * Math.sin(v * 3.14), .12, .11, .11, k * .3 + f.i, 0); } const e = (t * .9 + f.i) % 1; put(glow, f.x + Math.sin(f.i * 9 + Math.floor(t * .9 + f.i) * 5) * .5, f.y + .6 + e * 2.4, f.z, .05, (1 - e) * 7, 1, .4, .06); }
-    for (const p of police) if (near(p.x, p.z, 20)) { const a = Math.floor(t * 5.2) % 4, L = Math.cos(p.r) * .38, Z = -Math.sin(p.r) * .38; if (a < 2) { lamp(p.x + L, p.y + .1, p.z + Z, .10, .25, 2.4, 9); put(glow, p.x + L, p.y, p.z + Z, .9, .8, .06, .2, 1); } else { lamp(p.x - L, p.y + .1, p.z - Z, 2.4, .10, .06, 9); put(glow, p.x - L, p.y, p.z - Z, .9, .8, 1, .05, .03); } }
+    if (onRoof) return; const near = (x, z, d) => Math.abs(x - cam.x) < d && Math.abs(z - cam.z) < d;
+    for (const f of fires) if (near(f.x, f.z, 27)) { const w = .8 + .2 * Math.sin(t * 11 + f.i * 5) * Math.sin(t * 7.3 + f.i); for (let k = 0; k < 3; k++) put(flames, f.x + (k - 1) * .42 * f.s, f.y - .1, f.z + (k % 2) * .16, .62 * f.s, .8, .85 * f.s * (k === 1 ? 1.25 : .9), 0, 0, f.i * .37 + k * .21); put(glow, f.x, f.y + .5, f.z, 2.2 * f.s, .12 * w, 1, .34, .06); lamp(f.x, f.y + .9, f.z, .62 * f.s * w, .20 * f.s * w, .035 * f.s * w, 6 * Math.max(.7, f.s)); const u = (t * .32 + f.i * .7) % 1; for (let k = 0; k < 3; k++) { const v = (u + k / 3) % 1; put(smoke, f.x + Math.sin(f.i + k * 2 + v * 2) * .5 * v, f.y + .9 * f.s + v * 3.4, f.z, (.35 + v * 1.1) * f.s, .30 * Math.sin(v * 3.14), .12, .11, .11, k * .3 + f.i, 0); } const e = (t * .9 + f.i) % 1; put(glow, f.x + Math.sin(f.i * 9 + Math.floor(t * .9 + f.i) * 5) * .5, f.y + .6 + e * 2.4, f.z, .05, (1 - e) * 7, 1, .4, .06); }
+    for (const l of posts) if (near(l.x, l.z, 27)) { put(glow, l.x, l.y - .15, l.z, .75, 1.3, l.r, l.g, l.b); put(glow, l.x, l.y - 1., l.z, 4.4, .055, l.r, l.g, l.b); }
+    for (const p of police) if (near(p.x, p.z, 26)) { const a = Math.floor(t * 5.2) % 4, L = Math.cos(p.r) * .38, Z = -Math.sin(p.r) * .38; if (a < 2) { lamp(p.x + L, p.y + .1, p.z + Z, .10, .25, 2.4, 9); put(glow, p.x + L, p.y, p.z + Z, .9, .8, .06, .2, 1); } else { lamp(p.x - L, p.y + .1, p.z - Z, 2.4, .10, .06, 9); put(glow, p.x - L, p.y, p.z - Z, .9, .8, 1, .05, .03); } }
   }
+  const posts = PLAN.lights.filter((l) => l[0] === 'street' && l[2] > 5).map(([, x, y, z, r, g, b]) => ({ x, y, z, r, g, b }));
   const steam = PLAN.marks.filter((m) => PICN[m[0]] === 'hole').map((m, i) => ({ x: m[1], z: m[2], i }));
   function draw(dt) {
     U.time.value += dt; const t = U.time.value; ambience(t);
-    if (!onRoof) for (const s of steam) if (s.i % 3 !== 1 && Math.abs(s.x - cam.x) < 18 && Math.abs(s.z - cam.z) < 15) for (let k = 0; k < 6; k++) { const v = (t * .22 + k / 6 + s.i * .13) % 1; put(smoke, s.x + Math.sin(t * .4 + k * 2.1 + s.i) * .3 * v + v * .7, .1 + v * 2.6, s.z - v * .3, .25 + v * .95, .20 * Math.sin(v * 3.14), .8, .82, .85, k * .17 + s.i, .3); }
+    if (!onRoof) for (const s of steam) if (s.i % 3 !== 1 && Math.abs(s.x - cam.x) < 24 && Math.abs(s.z - cam.z) < 24) for (let k = 0; k < 6; k++) { const v = (t * .22 + k / 6 + s.i * .13) % 1; put(smoke, s.x + Math.sin(t * .4 + k * 2.1 + s.i) * .3 * v + v * .7, .1 + v * 2.6, s.z - v * .3, .25 + v * .95, .20 * Math.sin(v * 3.14), .8, .82, .85, k * .17 + s.i, .3); }
     let m = 0; for (const s of spots) if (s) { s.t += dt; const k = s.size * Math.min(1, .4 + .6 * Math.sqrt(s.t / .2)); mess.set(m++, s.pic, s.x, s.z, k, k, s.r, s.kind ? .75 : .96, s.kind ? 0 : 1, s.kind ? .3 : 1); } mess.send(m);
     for (const l of lamps) l.d = ((l.x - you.x) ** 2 + (l.z - you.z) ** 2 * 1.3 + 4) / (l.r + l.g + l.b); lamps.sort((a, b) => a.d - b.d); for (let i = 0; i < LAMPS; i++) { const l = lamps[i]; if (l) { U.lp.value[i].set(l.x, l.y, l.z, l.reach); U.lc.value[i].set(l.r, l.g, l.b); } else { U.lp.value[i].set(0, -99, 0, 1); U.lc.value[i].set(0, 0, 0); } }
     for (const k in people) { const c = people[k]; c.mesh.count = c.shade.count = c.n; if (c.ghost) c.ghost.count = c.n; if (!c.n) continue; c.mesh.instanceMatrix.needsUpdate = true; for (const a in c.at) c.at[a].needsUpdate = true; }
@@ -362,10 +371,10 @@ function createWorld(canvas, base) {
     renderer.setRenderTarget(main); renderer.clear(); renderer.render(scene, camera);
     if (glowOn) { let src = main.texture, w = PX.x, h = PX.y; glowT.forEach((g, i) => { down.uniforms.t.value = src; down.uniforms.px.value.set(1 / w, 1 / h); down.uniforms.first.value = i ? 0 : 1; run(down, g); src = g.texture; w = g.width; h = g.height; }); for (let i = glowT.length - 1; i > 0; i--) { up.uniforms.t.value = glowT[i].texture; up.uniforms.px.value.set(1 / glowT[i].width, 1 / glowT[i].height); up.uniforms.k.value = 1.0; run(up, glowT[i - 1]); } }
     if (aoOn) { const u = nearness.uniforms, k = Math.tan(T.MathUtils.degToRad(camera.fov / 2)); u.d.value = main.depthTexture; u.lens.value.set(camera.near, camera.far, k * camera.aspect, k); u.px.value.set(1 / PX.x, 1 / PX.y); run(nearness, aoA); calm.uniforms.t.value = aoA.texture; calm.uniforms.px.value.set(1 / aoA.width, 1 / aoA.height); run(calm, aoB); } F.ao.value = aoOn ? aoB.texture : white; F.crisp.value = ratio < 1 ? .30 : .16;
-    F.t.value = main.texture; F.b.value = glowT[0].texture; F.glow.value = glowOn ? .085 : 0; run(final, null);
+    F.t.value = main.texture; F.b.value = glowT[0].texture; F.glow.value = glowOn ? .115 : 0; run(final, null);
   }
   let wasRoof = false;
-  return { scene, camera, renderer, cam, U, F, people, loose, glow, smoke, drops, lines, rings, under, flames, put, line, thing, lamp, torch, begin, add, lampFor, splat, clear, size, view, pointAt, sees, screen, draw, lookFrom, zone, part, you, cut, stock, PLAN, ROOF, small,
+  return { scene, camera, renderer, cam, U, F, people, loose, glow, smoke, drops, lines, rings, under, flames, put, line, thing, lamp, torch, begin, add, lampFor, splat, clear, size, view, pointAt, sees, screen, draw, lookFrom, turn: (x, y) => [x * TURN[1] + y * TURN[0], y * TURN[1] - x * TURN[0]], zone, part, you, cut, stock, PLAN, ROOF, small,
     ready: async () => { await Promise.all(wait); for (let i = 0; i < all.length; i++) { renderer.initTexture(all[i]); onLoad(.7 + .25 * (i + 1) / all.length); await new Promise((r) => setTimeout(r)); } },
-    warm() { lookFrom(0, 0, 9); view(1, 56); begin(); for (const k in people) add(k, 0, 0, 0, 1, { r0: 0, r1: 0, f: 0 }); thing('barrel', 0, 0, 0, 0); torch({ x: 0, y: 1.3, z: 0, dx: 0, dz: -1 }); draw(0); begin(); torch(null); onLoad(1); }, progress: (f) => { onLoad = f; }, get ratio() { return ratio; }, get onRoof() { return onRoof; }, get W() { return W; }, get H() { return H; } };
+    warm() { lookFrom(0, 0, 9); view(1, 50); begin(); for (const k in people) add(k, 0, 0, 0, 1, { r0: 0, r1: 0, f: 0 }); thing('barrel', 0, 0, 0, 0); torch({ x: 0, y: 1.3, z: 0, dx: 0, dz: -1 }); draw(0); begin(); torch(null); onLoad(1); }, progress: (f) => { onLoad = f; }, get ratio() { return ratio; }, get onRoof() { return onRoof; }, get W() { return W; }, get H() { return H; } };
 }
