@@ -149,14 +149,13 @@
 <script src="js/previews.js?v={{ site.time | date: '%s' }}" defer></script>
 <script src="js/likes.js?v={{ site.time | date: '%s' }}" defer></script>
 <script src="js/ticker.js?v={{ site.time | date: '%s' }}" defer></script>
-<script src="js/line-spiral.js?v={{ site.time | date: '%s' }}" defer></script>
 <script src="js/neon-logo.js?v={{ site.time | date: '%s' }}" defer></script>
 <script src="js/glow.js?v={{ site.time | date: '%s' }}" defer></script>
 <script src="js/tv.js?v={{ site.time | date: '%s' }}" defer></script>
 </head>
 <body>
-<!-- The spiral of light behind the page: js/glow.js draws it here. Take this line out to switch it off. -->
-<div class="spiral" id="spiral" aria-hidden="true"></div>
+<!-- The spiral of light behind the page is switched off (oliver, December 2026). To bring it back, put this line here
+     again: <div class="spiral" id="spiral" aria-hidden="true"></div> and the js/line-spiral.js script tag above. -->
 <main class="wrap">
 <!-- The menu at the top and the sidebar stay outside #home, so they are still there on the Leaderboard and My badges screens. -->
 {% include nav.html root="" %}

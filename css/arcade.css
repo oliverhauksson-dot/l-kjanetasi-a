@@ -720,6 +720,12 @@ html.xmas .card::after { right: 50px; top: 18px; } /* The Christmas snowflake mo
 .card .pvcap b { font: 14px/1.3 var(--display); color: var(--ink); text-shadow: 0 1px 8px rgba(5, 6, 14, .9); }
 .card .pvcap i { flex: none; font: 9px/1 var(--display); font-style: normal; color: var(--on); background: var(--ink); border-radius: 6px; padding: 7px 9px; }
 html.xmas .card::before { z-index: 4; } /* The Christmas snow stays on top of the clip. */
+/* The same clip in the picture of a tile (the top 5 and the rows of games), under its place, NEW or ▲. */
+.tile { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.tile .pv { position: absolute; inset: 0; z-index: 1; overflow: hidden; background: var(--bg); opacity: 0; transition: opacity .25s; pointer-events: none; }
+.tile.previewing .pv { opacity: 1; }
+.tile .pv video { display: block; width: 100%; height: 100%; object-fit: cover; }
+.tpic > i { z-index: 2; }
 
 /* ---------- Jurtu TV (js/tv.js) ----------
    A new box of its own between the Daily Challenge and the games: a small screen that plays the best runs of the day,
@@ -1189,3 +1195,42 @@ html.touchui.lock .toasts { top: auto; bottom: max(14px, env(safe-area-inset-bot
 }
 @media (max-width: 759px) and (prefers-reduced-motion: reduce) { .boards #btabs, .boards.picking #btabs { transition: none; } }
 @media (max-width: 400px) { .top5 .tile { width: 116px; } } /* A bit of the third game shows, so it is clear that the top 5 slides. */
+
+/* ---------- Big screens (1360 px and wider): the front page sits on the left, next to the sidebar, and Jurtu TV gets
+   a column of its own on the right, in the room the page left empty there. Its top is level with the top 5 (the
+   third row of the page: the title and the search box come first), and it goes down with the page (sticky), so it
+   stays in view while the rows of games scroll by. It is the same box as on smaller screens, only stacked: the screen on top, then
+   the game, player and score, then PLAY, then the channels by name. Narrower screens keep one column with
+   the TV between the rows. Here the TV stays while searching or with a category picked too, as it is beside the
+   games and not above them (on smaller screens it steps aside then, so the games come up). ---------- */
+@media (min-width: 1360px) {
+  .wrap { max-width: 1180px; margin: 0; }
+  .wrap > :is(.boards, .profile) { width: 100%; max-width: 860px; } /* The Leaderboard and My badges keep their width. */
+  #home { grid-template-columns: minmax(0, 1fr) 320px; column-gap: 28px; }
+  #home > * { grid-column: 1; }
+  #home > .tv {
+    grid-column: 2; grid-row: 3 / span 4; align-self: start; position: sticky; top: 16px; /* Row 3: level with the top 5. */
+    grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: "tag" "set" "info"; padding: 16px 18px 18px;
+    /* As long as the top 5 to the Daily Challenge (--tvlen, from js/tv.js), but never longer than the window, so the
+       channels at the bottom stay in view while it goes down with the page. The screen gets the extra room. */
+    min-height: min(var(--tvlen, 0px), calc(100vh - 32px));
+  }
+  .tv .tvtag { margin: 0 0 12px; font-size: 9px; letter-spacing: .5px; white-space: nowrap; } /* "JURTU TV · BEST RUNS OF THE DAY" on one line. */
+  .tv .tvset { width: 100%; margin: 0 0 14px; align-self: stretch; grid-template-rows: minmax(0, 1fr) auto; align-content: stretch; }
+  .tv .tvscreen { aspect-ratio: auto; min-height: 213px; } /* At least 4:3 (284 px wide), taller when the box is longer. */
+  .tv .tvinfo { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "game score" "who score" "btns btns"; column-gap: 14px; align-items: start; }
+  .tv .tvgame { grid-area: game; font-size: 17px; margin: 0 0 6px; }
+  .tv .tvwho { grid-area: who; }
+  .tv .tvwho span { min-height: 3em; } /* Room for two lines, so nothing under the box moves between channels. */
+  .tv .tvscore { grid-area: score; margin: 0; flex-direction: column; align-items: flex-end; gap: 6px; }
+  /* PLAY across the box, and under it the channels by name, one under the other (oliver: "under it Snake, Ski Runner
+     and Sleigh Ride, and you click that"). */
+  .tv .tvbtns { grid-area: btns; display: flex; flex-direction: column; gap: 6px; margin-top: 14px; }
+  .tv .tvplay { order: -1; width: 100%; margin: 0 0 6px; padding: 15px 10px; overflow: hidden; text-overflow: ellipsis; }
+  .tv .tvchs { margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .tv .tvchs button { width: 100%; height: 38px; padding: 0 12px 0 8px; justify-content: flex-start; gap: 10px; font-size: 11px; text-align: left; }
+  .tv .tvchs button i { width: 22px; height: 22px; font-size: 12px; flex: none; }
+  .tv .tvplay span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* Just "PLAY": the name is right above it. */
+  .tv .tvchs button span { position: static; width: auto; height: auto; overflow: hidden; clip-path: none; text-overflow: ellipsis; white-space: nowrap; }
+  html #home:is(.searching, .browsing) > .tv { display: grid !important; }
+}
