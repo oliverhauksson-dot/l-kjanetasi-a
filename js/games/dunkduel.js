@@ -1,8 +1,10 @@
 /* Dunk Duel. Loaded on demand by js/arcade.js the first time the game is opened.
-   1 on 1 basketball seen from the side: two made-up stars, two hoops, 60 seconds, and a different court every match.
+   1 on 1 basketball seen from the side: two stars, two hoops, 60 seconds, and a different court every match.
+   A quick match, two players on one keyboard, or a knockout cup with all 16 teams.
    Drawn on the canvas with plain JavaScript (no engine), so it runs on phones and school Chromebooks.
 
-   Screens (game.phase): menu -> pick (your star, then the rival) -> vs -> tip -> play -> scored -> reset -> play ... -> result.
+   Screens (game.phase): menu -> pick (your star, then the rival) -> vs -> play -> result.
+   In the cup: menu -> pick (your star) -> cup (the bracket) -> vs -> play -> result -> cup ... -> champ (the trophy).
 
    How it plays:
    - SHOOT with the ball: hold to jump, let go in the green for a perfect shot. A quick tap shoots for you, but not as well.
@@ -38,37 +40,49 @@
   // The knobs for how the game feels. 1 is normal. The try-out page has a slider for each.
   const TUNE = { run: 1, jump: 1, dash: 1, green: 1, float: 1, steal: 1, cpu: 1, shake: 1 };
 
-  /* ---------- The stars (all made up: names, faces, teams and colours) ----------
-     st: shooting, dunking, speed, defense, 1 to 10. s: how tall. kit: a the shirt, b the trim, c the dark colour.
-     look: hair, extras and face. sig: the signature move (see SIGS). sup: the super (see SUPERS).
-     They play the way the biggest stars play these days, but they are nobody real: keep it that way, the site is public. */
+  /* ---------- The 16 teams, one star each ----------
+     Joke versions of real teams and their stars: only the names are a nod. No real logos, uniforms, shirt numbers or faces,
+     and it should stay that way, because the site is public. Every name a player can see is in this list (and nowhere else),
+     so renaming a team or a star is one line here.
+     code: three letters for the bracket. st: shooting, dunking, speed, defense, 1 to 10. s: how tall.
+     kit: a the shirt, b the trim, c the dark colour, ui: the colour on cards and scoreboards when the shirt is too pale or too
+     dark for it. look: hair, extras and face. sig: the signature move (see SIGS). sup: the super (see SUPERS). */
   const CHARS = [
-    { name: 'Marlo Finch', short: 'MARLO', team: 'Harbor Tides', role: 'Deep shooter', num: 47, s: 0.95, st: [10, 4, 8, 5], sig: 'deep', sup: 'rain',
-      kit: { a: '#12b8ae', b: '#ffffff', c: '#0a3f52' }, skin: '#9a6440', hair: '#1d1512', look: { hair: 'twists', brow: 1, band: '#ffffff', mouth: 'smile' } },
-    { name: 'Dax Ember', short: 'DAX', team: 'Lava City', role: 'High flyer', num: 88, s: 1.03, st: [5, 10, 7, 4], sig: 'bounce', sup: 'fly',
-      kit: { a: '#ef4a23', b: '#ffc53d', c: '#3a0f12' }, skin: '#6d4229', hair: '#f3d27a', look: { hair: 'hawk', brow: 2, mouth: 'grin', goatee: true, sleeve: '#1b1b22' } },
-    { name: 'Otto Stone', short: 'OTTO', team: 'Iron Bears', role: 'Power dunker', num: 66, s: 1.15, st: [2, 9, 4, 6], sig: 'train', sup: 'giant',
-      kit: { a: '#27407a', b: '#c9d3e0', c: '#141d38' }, skin: '#eebd98', hair: '#b4562a', look: { hair: 'bald', brow: 3, beard: 2, mouth: 'flat' } },
-    { name: 'Rico Santoro', short: 'RICO', team: 'Midnight Owls', role: 'Step-back scorer', num: 70, s: 1.03, st: [8, 5, 5, 5], sig: 'step', sup: 'rain',
-      kit: { a: '#2b2a3a', b: '#f2b632', c: '#14131d' }, skin: '#c98d62', hair: '#17131a', look: { hair: 'mess', brow: 2, band: '#f2b632', mouth: 'smirk' } },
-    { name: 'Nils Halden', short: 'NILS', team: 'Frost Giants', role: 'Giant who does it all', num: 91, s: 1.24, st: [6, 6, 3, 9], sig: 'long', sup: 'giant',
-      kit: { a: '#e9f4fb', b: '#4aa8e0', c: '#24567f' }, skin: '#f4cdae', hair: '#e2bd6a', look: { hair: 'manbun', brow: 2, beard: 1, mouth: 'smirk' } },
-    { name: 'Theo Lark', short: 'THEO', team: 'Volt Lizards', role: 'Smooth scorer', num: 43, s: 1.0, st: [7, 5, 6, 7], sig: 'mid', sup: 'heist',
-      kit: { a: '#9bd42a', b: '#1f3a1c', c: '#2c4a14' }, skin: '#a86f48', hair: '#1a1310', look: { hair: 'flat', brow: 1, glasses: '#1f2a44', mouth: 'smile' } },
-    { name: 'Milo Brandt', short: 'MILO', team: 'Copper Coyotes', role: 'Big man, soft touch', num: 62, s: 1.18, st: [8, 5, 3, 7], sig: 'touch', sup: 'giant',
-      kit: { a: '#b5623a', b: '#ffe6c4', c: '#4a2314' }, skin: '#f3c7a4', hair: '#c4622d', look: { hair: 'curls', brow: 2, blush: true, mouth: 'flat' } },
-    { name: 'Zip Calloway', short: 'ZIP', team: 'Neon Foxes', role: 'Speedster', num: 58, s: 0.9, st: [8, 5, 10, 5], sig: 'turbo', sup: 'heist',
-      kit: { a: '#7b35e8', b: '#ff5fc0', c: '#28104f' }, skin: '#7d4c2f', hair: '#201018', look: { hair: 'dreads', tip: '#ff5fc0', brow: 1, goggles: '#ffe14d', mouth: 'grin' } },
-    { name: 'Juno Vale', short: 'JUNO', team: 'Solar Jets', role: 'Young all-rounder', num: 72, s: 1.0, st: [6, 7, 6, 6], sig: 'hot', sup: 'fly',
-      kit: { a: '#ffc51f', b: '#1c2f6b', c: '#1c2f6b' }, skin: '#b97a50', hair: '#3a1d12', look: { hair: 'puff', brow: 1, lashes: true, mouth: 'smile', band: '#1c2f6b' } },
-    { name: 'Kira Bloom', short: 'KIRA', team: 'Cherry Blasters', role: 'Clutch guard', num: 55, s: 0.92, st: [9, 5, 8, 5], sig: 'clutch', sup: 'rain',
-      kit: { a: '#d81e4a', b: '#ffe9d6', c: '#4c0b20' }, skin: '#f1c6a2', hair: '#1c1620', look: { hair: 'buns', tip: '#ff4d6d', brow: 1, lashes: true, mouth: 'smile', blush: true } },
-    { name: 'Silas Venn', short: 'SILAS', team: 'Jade Vipers', role: 'Lockdown defender', num: 64, s: 1.0, st: [5, 5, 6, 9], sig: 'claws', sup: 'heist',
-      kit: { a: '#1d9d57', b: '#d8f25a', c: '#0f2b20' }, skin: '#5b3622', hair: '#15100e', look: { hair: 'rows', brow: 2, mouth: 'smirk', paint: '#d8f25a', sleeve: '#d8f25a' } },
-    { name: 'Gus Rowe', short: 'GUS', team: 'Sky Pilots', role: 'The veteran', num: 95, s: 1.07, st: [6, 7, 5, 6], sig: 'chase', sup: 'fly',
-      kit: { a: '#2f8fe8', b: '#ffffff', c: '#123a6b' }, skin: '#7a4a2c', hair: '#b9b6bd', look: { hair: 'fro', brow: 3, stache: true, mouth: 'smile' } },
+    { name: 'Lebrund Jaime', short: 'LEBRUND', code: 'PHI', team: 'Philadelphia 67ers', role: 'The veteran', num: 67, s: 1.08, st: [6, 8, 5, 6], sig: 'chase', sup: 'fly',
+      kit: { a: '#2e6be6', b: '#ffffff', c: '#122a66' }, skin: '#7a4a2c', hair: '#1d1512', look: { hair: 'fade', brow: 3, band: '#ff4d5e', beard: 2, mouth: 'smile' } },
+    { name: 'Luca Donutsic', short: 'LUCA', code: 'LA', team: 'Los Angeles Bakers', role: 'Step-back scorer', num: 99, s: 1.05, st: [8, 5, 5, 5], sig: 'step', sup: 'rain',
+      kit: { a: '#7a3fd6', b: '#ffcf3a', c: '#2c1160' }, skin: '#f1c6a2', hair: '#5d3c22', look: { hair: 'short', brow: 2, beard: 1, blush: true, mouth: 'smirk' } },
+    { name: 'Viktor Wembanyolo', short: 'VIKTOR', code: 'SA', team: 'San Antonio Spoons', role: 'Giant who does it all', num: 84, s: 1.26, st: [6, 6, 3, 9], sig: 'long', sup: 'giant',
+      kit: { a: '#e6ebf2', b: '#39404f', c: '#262b38', ui: '#8593a8' }, skin: '#8a5a3a', hair: '#1a1310', look: { hair: 'flat', brow: 1, mouth: 'smile', sleeve: '#39404f' } },
+    { name: 'Yannis Antetojumpo', short: 'YANNIS', code: 'MIA', team: 'Miami Heaters', role: 'Power dunker', num: 43, s: 1.16, st: [3, 10, 5, 7], sig: 'train', sup: 'giant',
+      kit: { a: '#2a2230', b: '#ff5a3c', c: '#120c18', ui: '#c9304a' }, skin: '#6d4229', hair: '#17110f', look: { hair: 'fade', brow: 3, beard: 1, mouth: 'grin' } },
+    { name: 'Nikolai Jokesic', short: 'NIKOLAI', code: 'DEN', team: 'Denver Nougats', role: 'Big man, soft touch', num: 51, s: 1.18, st: [8, 5, 3, 7], sig: 'touch', sup: 'giant',
+      kit: { a: '#f6e6bd', b: '#24508c', c: '#1b3560', ui: '#c1922f' }, skin: '#f5cdae', hair: '#a8733f', look: { hair: 'short', brow: 2, blush: true, mouth: 'flat' } },
+    { name: 'Shy Gorgeous', short: 'SHY', code: 'OKC', team: 'Oklahoma City Thumpers', role: 'Smooth and slippery', num: 20, s: 1.04, st: [7, 5, 6, 6], sig: 'slip', sup: 'heist',
+      kit: { a: '#31b2ee', b: '#ffffff', c: '#0e4263' }, skin: '#9a6440', hair: '#1a1310', look: { hair: 'rows', brow: 1, glasses: '#ff8a2e', mouth: 'smirk' } },
+    { name: 'Antony Edwood', short: 'ANTONY', code: 'MIN', team: 'Minnesota Timberpups', role: 'High flyer', num: 55, s: 1.03, st: [5, 10, 7, 4], sig: 'bounce', sup: 'fly',
+      kit: { a: '#17877f', b: '#c8f06a', c: '#0b3a3a' }, skin: '#6d4229', hair: '#2a1a12', look: { hair: 'hawk', brow: 2, mouth: 'grin', goatee: true, sleeve: '#1b1b22' } },
+    { name: 'Jaylon Brunchson', short: 'JAYLON', code: 'NY', team: 'New York Picks', role: 'Clutch guard', num: 19, s: 0.93, st: [9, 5, 8, 6], sig: 'clutch', sup: 'rain',
+      kit: { a: '#ff7f1a', b: '#1d49b0', c: '#14307a' }, skin: '#8f5c3b', hair: '#17110f', look: { hair: 'fade', brow: 3, beard: 1, stache: true, sleeve: '#1d49b0', mouth: 'smirk' } },
+    { name: 'Cabe Cunninghoop', short: 'CABE', code: 'DET', team: 'Detroit Pretzels', role: 'Tough shot maker', num: 22, s: 1.07, st: [7, 6, 5, 6], sig: 'tough', sup: 'heist',
+      kit: { a: '#96512a', b: '#ffe6b0', c: '#40200f' }, skin: '#b97a50', hair: '#1d1512', look: { hair: 'twists', brow: 2, mouth: 'smile' } },
+    { name: 'Kelvin Duranto', short: 'KELVIN', code: 'HOU', team: 'Houston Pockets', role: 'Shoots over anyone', num: 53, s: 1.17, st: [8, 5, 4, 5], sig: 'over', sup: 'rain',
+      kit: { a: '#e8392f', b: '#ffffff', c: '#4f0f12' }, skin: '#6f4429', hair: '#1a1310', look: { hair: 'fro', brow: 1, goatee: true, mouth: 'flat' } },
+    { name: 'Donnie Mitchello', short: 'DONNIE', code: 'CLE', team: 'Cleveland Cavemen', role: 'Speedster', num: 54, s: 0.96, st: [8, 5, 10, 5], sig: 'turbo', sup: 'fly',
+      kit: { a: '#a32650', b: '#ffc65a', c: '#3d0d20' }, skin: '#7d4c2f', hair: '#17110f', look: { hair: 'fade', brow: 1, beard: 1, goggles: '#ffc65a', mouth: 'grin' } },
+    { name: 'Stefan Curly', short: 'STEFAN', code: 'SF', team: 'San Francisco Worriers', role: 'Deep shooter', num: 40, s: 0.95, st: [10, 4, 8, 6], sig: 'deep', sup: 'rain',
+      kit: { a: '#ffd21f', b: '#2456c9', c: '#1a3a8a', ui: '#e0ac00' }, skin: '#c08a60', hair: '#2f1c12', look: { hair: 'curls', brow: 1, goatee: true, mouth: 'smile' } },
+    { name: 'Jaysen Tatertot', short: 'JAYSEN', code: 'BOS', team: 'Boston Celery', role: 'All-round scorer', num: 60, s: 1.09, st: [7, 6, 5, 6], sig: 'board', sup: 'fly',
+      kit: { a: '#36a64c', b: '#f3ffd6', c: '#12471f' }, skin: '#a86f48', hair: '#1a1310', look: { hair: 'fade', brow: 2, goatee: true, sleeve: '#f3ffd6', mouth: 'smirk' } },
+    { name: 'Devon Cooker', short: 'DEVON', code: 'PHX', team: 'Phoenix Buns', role: 'Mid-range master', num: 31, s: 1.02, st: [9, 5, 6, 5], sig: 'mid', sup: 'rain',
+      kit: { a: '#ff8fbd', b: '#7a3b1d', c: '#5a2340', ui: '#e8609a' }, skin: '#d9a273', hair: '#241712', look: { hair: 'short', brow: 2, stache: true, mouth: 'flat' } },
+    { name: 'Hooper Flag', short: 'HOOPER', code: 'DAL', team: 'Dallas Mavericats', role: 'Young all-rounder', num: 52, s: 1.08, st: [6, 7, 6, 6], sig: 'hot', sup: 'fly',
+      kit: { a: '#24407e', b: '#9fe0ff', c: '#101f42', ui: '#4b5f96' }, skin: '#f4cdae', hair: '#c48a45', look: { hair: 'mess', brow: 1, mouth: 'smile' } },
+    { name: 'Kawaii Lenard', short: 'KAWAII', code: 'TOR', team: 'Toronto Tractors', role: 'Lockdown defender', num: 29, s: 1.04, st: [5, 5, 6, 9], sig: 'claws', sup: 'heist',
+      kit: { a: '#b5269c', b: '#ffe14d', c: '#430b3a' }, skin: '#8f5c3b', hair: '#15100e', look: { hair: 'dreads', tip: '#ffe14d', brow: 2, blush: true, goatee: true, mouth: 'flat' } },
   ];
   const N = CHARS.length;
+  const kitOf = (c) => c.kit.ui || c.kit.a; // The team's colour on cards, scoreboards and in the crowd.
   // The signature move of each star. Most make the green bigger at the right moment.
   const SIGS = {
     deep: { name: 'LOGO RANGE', text: 'Big green, even from half court.' },
@@ -83,6 +97,10 @@
     clutch: { name: 'CLUTCH', text: 'Huge green in the last 15 seconds.' },
     claws: { name: 'STICKY HANDS', text: 'The best at stealing the ball.' },
     chase: { name: 'CHASE DOWN', text: 'Runs faster without the ball.' },
+    slip: { name: 'SLIPPERY', text: 'Very hard to steal from.' },
+    tough: { name: 'TOUGH SHOT', text: 'A hand in the face changes nothing.' },
+    over: { name: 'OVER THE TOP', text: 'Jump shots are very hard to block.' },
+    board: { name: 'BOARD KING', text: 'Grabs loose balls from further away.' },
   };
   const STAT = ['SHOOT', 'DUNK', 'SPEED', 'DEFENSE'];
   // ball: true needs the ball, false needs the rival to have it, null works any time.
@@ -132,7 +150,7 @@
     let d = null; try { d = JSON.parse(localStorage.getItem(SAVE) || 'null'); } catch (e) { d = null; }
     d = d && typeof d === 'object' ? d : {};
     const ok = (v, n, or) => (Number.isInteger(v) && v >= 0 && v < n ? v : or);
-    return { me: ok(d.me, CHARS.length, 0), foe: ok(d.foe, CHARS.length, 1), level: ok(d.level, 3, 0), wins: Number(d.wins) || 0, leaps: Number(d.leaps) || 0 };
+    return { me: ok(d.me, CHARS.length, 0), foe: ok(d.foe, CHARS.length, 1), level: ok(d.level, 3, 0), wins: Number(d.wins) || 0, leaps: Number(d.leaps) || 0, cups: Number(d.cups) || 0, cup: d.cup || null };
   })();
   const keep = () => { try { localStorage.setItem(SAVE, JSON.stringify(save)); } catch (e) { /* Private mode: nothing is kept. */ } };
 
@@ -186,7 +204,7 @@
   const NOKEYS = () => ({ l: false, r: false, jump: false, act: false, steal: false, dash: 0, sup: false });
   function makePlayer(i, ci, level) {
     const c = CHARS[ci], [sho, dnk, spd, def] = c.st;
-    return { i, ci, c, hoop: HOOPS[1 - i], own: HOOPS[i], ai: level === null || level === undefined ? null : { lv: LEVELS[level], t: 0, plan: null, seen: null, wait: 0, steal: 1 },
+    return { i, ci, c, hoop: HOOPS[1 - i], own: HOOPS[i], ai: level === null || level === undefined ? null : { lv: typeof level === 'object' ? level : LEVELS[level], t: 0, plan: null, seen: null, wait: 0, steal: 1 },
       x: COURT / 2 + (i ? 130 : -130), y: FLOOR, vx: 0, vy: 0, face: i ? -1 : 1, ground: true,
       state: 'free', t: 0, size: c.s * 1.12, grow: 1, giant: 0,
       top: 232 + spd * 9, jv: (610 + def * 2 + dnk * 5) * (1 + Math.sqrt(G / 1800)) / 2, window: 0.015 + sho * 0.0045, dunkR: dunkRange(c, dnk), thief: 0.15 + def * 0.022 + (c.sig === 'claws' ? 0.06 : 0), hot: false, steppedT: 9,
@@ -219,18 +237,24 @@
     stop() { if (this.keys) this.keys.clear(); fingers.clear(); },
     go(phase) { this.phase = phase; this.wait = 0; this.sel = 0; this.ui = []; fingers.clear(); },
     toMenu() {
-      this.demo = true; randomCourt(); const a = Math.floor(rnd(N)), b = (a + 1 + Math.floor(rnd(N - 1))) % N;
+      this.demo = true; this.cup = false; randomCourt(); const a = Math.floor(rnd(N)), b = (a + 1 + Math.floor(rnd(N - 1))) % N;
       this.start(a, b, [1, 1]); this.go('menu'); this.play = 'play'; this.tipOff();
     },
-    openPick(mode) { this.mode = mode; this.go('pick'); this.who = 0; this.sel = save.me; },
+    // cup: you are picking a star for a new knockout cup.
+    openPick(mode, cup = false) { this.mode = mode; this.cup = cup; this.go('pick'); this.who = 0; this.sel = save.me; },
     choose(ci) {
       A.click();
+      if (this.cup) { save.me = ci; save.cup = newCup(ci); keep(); this.go('cup'); A.whoosh(); A.cheer(0.5); return; }
       if (this.who === 0) { save.me = ci; this.who = 1; this.sel = save.foe === ci ? (ci + 1) % N : save.foe; keep(); return; }
       save.foe = ci; keep(); this.match();
     },
+    // The knockout cup: on with the one you were in, or a new one.
+    openCup() { if (save.cup && !save.cup.done) { this.mode = 1; this.cup = true; this.go('cup'); } else this.openPick(1, true); },
     match() {
       this.demo = false; randomCourt();
-      this.start(save.me, save.foe, [null, this.mode === 1 ? save.level : null]);
+      const c = save.cup;
+      if (this.cup) this.start(c.me, cupFoe(c), [null, mixLevel(CLIMB[c.level][round(c)])]);
+      else this.start(save.me, save.foe, [null, this.mode === 1 ? save.level : null]);
       this.go('vs'); A.whoosh(); A.cheer(0.6);
     },
     start(a, b, levels) {
@@ -252,6 +276,7 @@
       this.shakeP *= Math.exp(-dt * 9); this.flash = Math.max(0, this.flash - dt * 3.2); this.hype = lerp(this.hype, 0.15, 1 - Math.exp(-dt * 0.9));
       if (this.phase === 'vs') { this.wait += dt; if (this.wait > 2.4) { this.go('play'); this.tipOff(); A.whistle(); } return; }
       if (this.phase === 'pick') { for (const p of this.p) { p.t += dt; } return; }
+      if (this.phase === 'cup' || this.phase === 'champ') { this.wait += dt; return; }
       if (this.freeze > 0) { this.freeze -= dt; stepFx(this, dt * 0.2); return; }
       if (this.slowT > 0) { this.slowT -= dt; dt *= this.slow; }
       this.camera(dt);
@@ -329,7 +354,8 @@
         const w = a > b ? 0 : 1; this.winner = w; this.go('result'); this.play = 'done'; this.hype = 1; this.ball.live = true;
         mood(this.p[w], 'happy', 99); mood(this.p[1 - w], 'sad', 99); this.p[w].state = 'party'; this.p[w].t = 0;
         const won = this.mode === 2 || w === 0; A.win(won); A.cheer(1.2); if (this.mode === 1 && w === 0) { save.wins++; keep(); }
-        confetti(this, 90, [this.p[w].c.kit.a, this.p[w].c.kit.b, '#ffffff']);
+        if (this.cup) cupResult(save.cup, this.score);
+        confetti(this, 90, [kitOf(this.p[w].c), this.p[w].c.kit.b, '#ffffff']);
         if (this.onEnd) this.onEnd(this);
         return true;
       }
@@ -344,7 +370,7 @@
       this.score[w.i] += pts; w.hot = true; this.next = l.i; this.play = 'scored'; this.wait = 0; this.last = w.i; this.hype = 1;
       this.charge(w, 9); this.charge(l, 9); w.stat.pts += pts; if (pts === 3) w.stat.threes++;
       mood(w, 'happy', 1.6); mood(l, 'sad', 1.2);
-      this.text('+' + pts, HOOPS[side].x - HOOPS[side].d * 60, RIM_Y - 40, w.c.kit.a, 46, 1.1);
+      this.text('+' + pts, HOOPS[side].x - HOOPS[side].d * 60, RIM_Y - 40, light(kitOf(w.c), 0.3), 46, 1.1);
       if (shot.fire) { this.shake(9); burst(this, HOOPS[side].x, RIM_Y, 26, ['#ffd23f', '#ff7b1c', '#fff2c2'], 330); }
       A.cheer(pts === 3 ? 1 : 0.75);
       if (Arcade.setScore && this.mode === 1 && !this.demo) Arcade.setScore(this.score[0]);
@@ -506,7 +532,7 @@
     if (['dash', 'dunk', 'hang', 'heist'].includes(q.state) || (q.state === 'shot' && q.t > 0.12)) return;
     p.hit = true;
     const safe = 1.25 - (q.c.st[0] + q.c.st[2]) * 0.03; // Quick hands: shooters and fast players are harder to steal from.
-    if (Math.random() < p.thief * safe * TUNE.steal * (q.state === 'fake' ? 1.3 : 1) * (p.giant > 0 ? 1.4 : 1) * (q.ai && !p.ai ? q.ai.lv.loose : 1)) {
+    if (Math.random() < p.thief * safe * (q.c.sig === 'slip' ? 0.62 : 1) * TUNE.steal * (q.state === 'fake' ? 1.3 : 1) * (p.giant > 0 ? 1.4 : 1) * (q.ai && !p.ai ? q.ai.lv.loose : 1)) {
       drop(g, q, -p.face * rnd(150, 260), -rnd(200, 300)); g.freeze = 0.05; A.slap(); mood(q, 'shock', 0.8); mood(p, 'happy', 0.8);
       p.stat.steals++; g.charge(p, 12); g.text('STEAL!', p.x, p.y - 150, '#7dffb0', 26); spark(g, b.x, b.y, 8, '#fff'); q.slowed = 0.35;
       if (q.state === 'fake' || q.state === 'shot') q.state = 'free';
@@ -526,7 +552,7 @@
   // How big the green is right now (seconds either side of the top of the jump). Far away and with a hand in the face it shrinks.
   function green(p, q) {
     const far = toHoop(p); let w = p.window * TUNE.green * (p.c.sig === 'deep' ? 1.05 : clamp(1.36 - far / 900, 0.42, 1.15));
-    if (guarded(p, q)) w *= 0.62;
+    if (p.c.sig !== 'tough' && guarded(p, q)) w *= 0.62;
     return w * (signature(p) ? 1.55 : 1);
   }
   // Is this star's signature move on right now? (Only the ones that make the green bigger.)
@@ -550,7 +576,7 @@
   function release(g, p, q, t) {
     const b = g.ball, w = green(p, q), off = t - apex(p), e = Math.abs(off) / w, h = p.hoop, far = toHoop(p), perfect = e <= 1;
     let miss = 0;
-    if (!perfect) miss = Math.sign(off) * Math.min(78, 10 + (e - 1) * 13 + (guarded(p, q) ? 5 : 0)) * (p.c.sig === 'touch' ? 0.62 : 1) + rnd(-3, 3);
+    if (!perfect) miss = Math.sign(off) * Math.min(78, 10 + (e - 1) * 13 + (p.c.sig !== 'tough' && guarded(p, q) ? 5 : 0)) * (p.c.sig === 'touch' ? 0.62 : 1) + rnd(-3, 3);
     if (!perfect) p.steppedT = 9;
     b.owner = null; b.x = p.x + p.face * 12 * S(p); b.y = p.y - HAND * S(p); b.no = p; b.noT = 0.5; b.trail.length = 0;
     launch(b, h.x + miss * h.d, RIM_Y);
@@ -592,7 +618,7 @@
       b.owner = null; b.x = p.hoop.x; b.y = RIM_Y - 9; b.vx = 0; b.vy = 640; b.no = p; b.noT = 0.6; b.shot = { by: p.i, pts: p.fly ? 3 : 2, t: 0, clean: true, down: false, dunk: true, fire: p.fly };
       p.state = 'hang'; p.t = 0; p.stat.dunks++; g.freeze = p.fly ? 0.12 : 0.075; g.shake(p.fly ? 17 : 11); g.flash = p.fly ? 0.8 : 0.45; g.cam.tk = p.fly ? 1.16 : 1.09; g.nets[n].rim = 1; g.nets[n].vy = 260;
       A.slam(); burst(g, p.hoop.x, RIM_Y, p.fly ? 30 : 16, [p.c.kit.a, p.c.kit.b, '#fff'], 300);
-      g.say(p.fly ? 'SKY DUNK!' : pick(['SLAM!', 'BOOM!', 'THROW IT DOWN!', 'RIM ROCKER!']), p.c.kit.a === '#e9f4fb' ? '#8fd3ff' : p.c.kit.a, 0.6);
+      g.say(p.fly ? 'SKY DUNK!' : pick(['SLAM!', 'BOOM!', 'THROW IT DOWN!', 'RIM ROCKER!']), light(kitOf(p.c), 0.3), 0.6);
     } else {
       b.owner = null; b.x = p.x + p.face * 14; b.y = p.y - HAND * S(p); b.no = p; b.noT = 0.5; b.trail.length = 0;
       launch(b, p.hoop.x + rnd(-13, 13) * (guarded(p, q) ? 1.9 : 1), RIM_Y, -0.02); b.shot = { by: p.i, pts: 2, t: 0, clean: true, down: false }; g.last = 0; p.state = 'free'; p.vx = p.face * 60; p.vy = -60;
@@ -647,13 +673,13 @@
     if (b.fire) flame(g, b.x, b.y, 2);
     if (!b.live) return;
     // Blocks: a hand on a shot that is still on its way up.
-    if (b.shot && b.shot.clean && !b.shot.fire && !b.shot.dunk && b.shot.t < 0.32) for (const q of g.p) if (q.i !== b.shot.by && (q.state === 'block' || (q.giant > 0 && q.state === 'free')) && handNear(q, b)) { blocked(g, q, g.p[b.shot.by]); return; }
+    if (b.shot && b.shot.clean && !b.shot.fire && !b.shot.dunk && b.shot.t < 0.32) for (const q of g.p) if (q.i !== b.shot.by && (q.state === 'block' || (q.giant > 0 && q.state === 'free')) && handNear(q, b, g.p[b.shot.by].c.sig === 'over' ? 6 : 16)) { blocked(g, q, g.p[b.shot.by]); return; }
     // Picking it up, from the floor or out of the air: a shot can't be caught until it has touched something.
     if (b.shot && b.shot.clean) return;
     let who = null, near = 1e9;
     for (const p of g.p) {
       if (b.no === p || ['stun', 'dunk', 'layup', 'hang', 'heist', 'leap'].includes(p.state) || g.play !== 'play') continue;
-      const s = S(p), d = Math.min(Math.hypot(b.x - p.x, Math.max(0, p.y - 82 * s - b.y, b.y - p.y)) / (42 * s), Math.hypot(b.x - p.x - p.face * 8, b.y - (p.y - 122 * s)) / ((p.ground ? 24 : 36) * s));
+      const s = S(p) * (p.c.sig === 'board' ? 1.2 : 1), d = Math.min(Math.hypot(b.x - p.x, Math.max(0, p.y - 82 * s - b.y, b.y - p.y)) / (42 * s), Math.hypot(b.x - p.x - p.face * 8, b.y - (p.y - 122 * s)) / ((p.ground ? 24 : 36) * s));
       if (d < 1 && d < near) { near = d; who = p; }
     }
     if (who) { take(g, who); if (who.state === 'swipe' || who.state === 'block' || who.state === 'shot') who.state = 'free'; }
@@ -887,7 +913,7 @@
     g.strokeStyle = kit.b; g.lineWidth = 3.2; g.beginPath(); g.moveTo(-14, 4); g.quadraticCurveTo(-12.5, -14, -16, -28); g.moveTo(14, 4); g.quadraticCurveTo(13, -14, 16.5, -28); g.stroke();
     g.fillStyle = kit.b; g.fillRect(-14, -1.4, 28, 4.6);
     g.fillStyle = sk; g.beginPath(); g.moveTo(-4, -36); g.quadraticCurveTo(3, -25, 11, -36); g.fill(); g.strokeStyle = kit.b; g.lineWidth = 2; g.stroke(); g.restore();
-    g.scale(face, 1); g.font = F(16); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 3; g.strokeStyle = kit.c; g.strokeText(c.num, 1.5 * face, -13); g.fillStyle = kit.a === '#e9f4fb' ? '#ffffff' : kit.b; g.fillText(c.num, 1.5 * face, -13); g.restore();
+    g.scale(face, 1); g.font = F(16); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 3; g.strokeStyle = kit.c; g.strokeText(c.num, 1.5 * face, -13); g.fillStyle = kit.b; g.fillText(c.num, 1.5 * face, -13); g.restore();
     // Neck and head.
     const [nx, ny] = at(3, -33); g.save(); g.translate(nx, ny); g.rotate(o.lean * 0.4 + o.head); drawHead(g, c, m, extra); g.restore();
     if (extra.between) extra.between();
@@ -949,6 +975,10 @@
     if (L.hair === 'hawk') { g.fillStyle = 'rgba(30,18,14,0.5)'; g.beginPath(); cap(-28, -38); g.fill(); blob(() => { g.moveTo(-20, -40); g.quadraticCurveTo(-26, -52, -17, -58); g.lineTo(-12, -54); g.lineTo(-7, -64); g.lineTo(-1, -57); g.lineTo(6, -66); g.lineTo(10, -57); g.lineTo(18, -61); g.quadraticCurveTo(24, -50, 21, -41); g.quadraticCurveTo(2, -49, -20, -40); }, hair); g.strokeStyle = dark(hair, 0.25); g.lineWidth = 2; g.beginPath(); g.moveTo(-10, -47); g.lineTo(-8, -55); g.moveTo(2, -49); g.lineTo(5, -58); g.moveTo(13, -47); g.lineTo(15, -54); g.stroke(); }
     if (L.hair === 'bald') { g.fillStyle = 'rgba(255,255,255,0.5)'; oval(g, 7, -45, 7, 2.6, 0.12); g.fill(); g.strokeStyle = hair; g.lineWidth = 4; g.beginPath(); g.moveTo(-15.5, -28); g.lineTo(-16, -14); g.stroke(); }
     if (L.hair === 'dreads') { blob(() => cap(-28, -37), hair); for (let i = 0; i < 6; i++) { g.strokeStyle = i % 2 ? hi : hatch; g.lineWidth = 3; g.beginPath(); g.moveTo(-18 + i * 7, -39); g.quadraticCurveTo(-14 + i * 6, -48, -8 + i * 5, -51); g.stroke(); } }
+    // Cut close, with a sharp line at the front and the sides shaved.
+    if (L.hair === 'fade') { g.fillStyle = hair; g.globalAlpha = 0.45; g.beginPath(); g.moveTo(-22.5, -20); g.quadraticCurveTo(-24, -34, -18, -42); g.lineTo(-10, -38); g.lineTo(-12.5, -28); g.lineTo(-17, -27); g.closePath(); g.fill(); g.globalAlpha = 1; blob(() => { g.moveTo(-22.8, -31); g.bezierCurveTo(-23, -54, 24, -57, 25, -35); g.lineTo(21.5, -38.5); g.quadraticCurveTo(9, -43, -5, -40); g.lineTo(-9.5, -38.5); g.lineTo(-11.5, -31.5); g.closePath(); }, hair, 2.2); g.strokeStyle = hi; g.lineWidth = 1.7; for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(-13 + i * 8.6, -42.5 - (i % 2)); g.quadraticCurveTo(-10 + i * 8.4, -46.5, -6 + i * 7.6, -46.5); g.stroke(); } }
+    // Straight hair, combed to the side.
+    if (L.hair === 'short') { blob(() => { g.moveTo(-22.8, -19); g.quadraticCurveTo(-28, -40, -20, -48); g.quadraticCurveTo(-8, -59, 10, -57); g.quadraticCurveTo(25, -57, 27.5, -45); g.quadraticCurveTo(27, -39, 24, -35); g.quadraticCurveTo(21, -41, 14, -41.5); g.quadraticCurveTo(2, -42, -6, -37); g.quadraticCurveTo(-9.5, -33, -11, -27); g.quadraticCurveTo(-16, -29, -18, -19); g.closePath(); }, hair); g.strokeStyle = hi; g.lineWidth = 2.1; g.beginPath(); g.moveTo(-14, -42); g.quadraticCurveTo(-2, -52, 21, -48.5); g.moveTo(-5, -42); g.quadraticCurveTo(6, -48, 20, -44.5); g.moveTo(-19.5, -38); g.quadraticCurveTo(-18, -45, -11, -49); g.stroke(); }
     if (L.hair === 'puff') { blob(() => cap(-26, -39), hair); g.strokeStyle = hi; g.lineWidth = 2; for (let i = 0; i < 5; i++) { g.beginPath(); g.moveTo(20 - i * 7, -41); g.quadraticCurveTo(8 - i * 5, -50, -14, -44); g.stroke(); } }
     if (L.hair === 'manbun') { blob(() => cap(-24, -39), hair); g.strokeStyle = dark(hair, 0.2); g.lineWidth = 1.8; for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(18 - i * 8, -40.5); g.quadraticCurveTo(2 - i * 5, -51, -18, -46); g.stroke(); } }
     if (L.hair === 'rows') { blob(() => cap(-27, -38), hair, 2.2); g.strokeStyle = hi; g.lineWidth = 2.4; for (let i = 0; i < 5; i++) { g.beginPath(); g.moveTo(21 - i * 7, -38.5 - (i % 2)); g.quadraticCurveTo(8 - i * 6, -53 + i, -20, -34 + i * 0.5); g.stroke(); } }
@@ -982,7 +1012,6 @@
   // A fixed set of dice, so a place looks the same every time it is painted.
   function dice(seed) { let s = seed; return (a = 0, b = 1) => { s = (Math.imul(s, 1103515245) + 12345) & 0x7fffffff; return a + (s / 0x7fffffff) * (b - a); }; }
   const SKINS = ['#f1c6a2', '#d99e73', '#a86c44', '#7a4a2e', '#523020'], SHIRTS = ['#e9e4f5', '#5a6cc9', '#c94f6d', '#e3a93c', '#3f9c8c', '#7d5bc0', '#39405f'];
-  const kitOf = (c) => (c.kit.a === '#e9f4fb' ? '#4aa8e0' : c.kit.a); // White shirts get their second colour, or nothing would show.
   function fade(g, y0, y1, stops) { const c = g.createLinearGradient(0, y0, 0, y1); stops.forEach((s, i) => c.addColorStop(i / (stops.length - 1), s)); g.fillStyle = c; g.fillRect(0, Math.min(y0, y1), WIDE, Math.abs(y1 - y0)); }
   function glow(g, x, y, r, col, k = 1) { const c = g.createRadialGradient(x, y, 0, x, y, r); c.addColorStop(0, col); c.addColorStop(1, 'rgba(0,0,0,0)'); g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = k; g.fillStyle = c; g.fillRect(x - r, y - r, r * 2, r * 2); g.restore(); }
   const shape = (g, pts, col) => { g.fillStyle = col; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.fill(); };
@@ -1254,7 +1283,7 @@
     hoopFront(g, 0, G0.nets[0]); hoopFront(g, 1, G0.nets[1]);
     drawFx(g, G0, true); weather(g, G0);
     if (!G0.demo) for (const p of G0.p) { meter(g, G0, p); leapHint(g, G0, p); }
-    for (const t of G0.texts) { const q = t.t / t.life, s = q < 0.18 ? lerp(0.4, 1.15, q / 0.18) : lerp(1.15, 1, clamp((q - 0.18) / 0.1, 0, 1)); g.globalAlpha = clamp((1 - q) * 3, 0, 1); g.save(); g.translate(clamp(t.x, 60, COURT - 60), t.y - q * 26); g.scale(s, s); word(g, t.text, 0, 0, t.size, t.color === '#e9f4fb' ? '#8fd3ff' : t.color); g.restore(); g.globalAlpha = 1; }
+    for (const t of G0.texts) { const q = t.t / t.life, s = q < 0.18 ? lerp(0.4, 1.15, q / 0.18) : lerp(1.15, 1, clamp((q - 0.18) / 0.1, 0, 1)); g.globalAlpha = clamp((1 - q) * 3, 0, 1); g.save(); g.translate(clamp(t.x, 60, COURT - 60), t.y - q * 26); g.scale(s, s); word(g, t.text, 0, 0, t.size, t.color); g.restore(); g.globalAlpha = 1; }
     g.restore();
     if (G0.flash > 0) { g.fillStyle = 'rgba(255,250,235,' + (G0.flash * 0.45).toFixed(3) + ')'; g.fillRect(0, 0, v.W, v.top + v.h); }
   }
@@ -1277,6 +1306,117 @@
     g.fillStyle = '#ffb62e'; g.fillRect(x - R, Y(best + w * 2.2), R * 2, Math.max(3, Y(best - w * 2.2) - Y(best + w * 2.2))); g.fillStyle = '#2fe676'; g.fillRect(x - R, Y(best + w), R * 2, Math.max(4, Y(best - w) - Y(best + w))); g.restore();
     const t = Y(p.t), hot = Math.abs(p.t - best) <= w; g.fillStyle = hot ? '#d9ffe6' : '#fff'; g.strokeStyle = LINE; g.lineWidth = 2.6; rr(g, x - R - 6, t - 4, R * 2 + 12, 8, 4); g.stroke(); g.fill();
   }
+  /* ---------- The knockout cup ----------
+     16 teams, four rounds, lose once and you are out. It is kept on this device (save.cup), so it can be finished another day.
+     me: your star. level: the level the cup was started on. draw: the 16 stars, two and two play each other.
+     res: the results round by round, [points, points] for each match. done: 0 still going, 1 knocked out, 2 won. */
+  const ROUNDS = ['ROUND OF 16', 'QUARTER-FINAL', 'SEMI-FINAL', 'FINAL'];
+  // How good the computer is in each round, for each level the cup can be started on. 0 is Rookie, 1 Pro and 2 Legend, and a
+  // number between two of them is a mix.
+  const CLIMB = [[0, 0.25, 0.5, 0.8], [0.6, 0.85, 1.1, 1.4], [1.3, 1.6, 1.8, 2]];
+  function mixLevel(v) { const i = Math.min(1, Math.floor(v)), out = {}; for (const k in LEVELS[i]) if (k !== 'name') out[k] = lerp(LEVELS[i][k], LEVELS[i + 1][k], v - i); return out; }
+
+  function newCup(me) {
+    const draw = CHARS.map((c, i) => i); for (let i = N - 1; i > 0; i--) { const j = Math.floor(rnd(i + 1)); [draw[i], draw[j]] = [draw[j], draw[i]]; }
+    return { me, level: save.level, draw, res: [], done: 0 };
+  }
+  // Who is still in when round r starts, top to bottom.
+  function field(c, r) { let f = c.draw; for (let k = 0; k < r; k++) f = c.res[k].map(([a, b], i) => f[i * 2 + (a > b ? 0 : 1)]); return f; }
+  const round = (c) => Math.min(3, c.res.length);
+  function cupFoe(c) { const f = field(c, round(c)); return f[f.indexOf(c.me) ^ 1]; }
+  // A match between two computer teams: the better one wins a little more often.
+  function guess(a, b) {
+    const sum = (i) => CHARS[i].st.reduce((n, v) => n + v, 0), first = Math.random() < clamp(0.5 + (sum(a) - sum(b)) * 0.03, 0.3, 0.7), low = 6 + Math.floor(rnd(9)), high = low + 1 + Math.floor(rnd(7));
+    return first ? [high, low] : [low, high];
+  }
+  // Your match is over: write it down, and the other matches of the round with it. If you are out, the rest of the cup is played too.
+  function cupResult(c, score) {
+    const r = c.res.length, f = field(c, r), all = (q) => q.filter((v, i) => i % 2 === 0).map((a, i) => guess(a, q[i * 2 + 1])), res = all(f), at = f.indexOf(c.me), won = score[0] > score[1];
+    res[at >> 1] = at % 2 ? [score[1], score[0]] : [score[0], score[1]]; c.res.push(res);
+    if (!won) { c.done = 1; while (c.res.length < 4) c.res.push(all(field(c, c.res.length))); } else if (r === 3) { c.done = 2; save.cups++; }
+    c.out = won ? -1 : r; keep();
+  }
+  // What came out of the device's memory might be broken or from an older version.
+  function goodCup(c) {
+    try {
+      const ok = c && c.draw.length === N && new Set(c.draw).size === N && c.draw.every((i) => CHARS[i]) && c.draw.includes(c.me) && LEVELS[c.level] && c.done === 0 && c.res.length < 4 && c.res.every((r, k) => r.length === 8 >> k && r.every((m) => m.length === 2 && m[0] >= 0 && m[1] >= 0 && m[0] !== m[1]));
+      return ok && field(c, c.res.length).includes(c.me) ? c : null;
+    } catch (e) { return null; }
+  }
+  save.cup = goodCup(save.cup);
+
+  // The trophy: (0, 0) is the middle of its foot, about 100 high.
+  function trophy(g, x, y, s) {
+    g.save(); g.translate(x, y); g.scale(s, s); g.lineJoin = g.lineCap = 'round';
+    const part2 = (path, col) => { g.beginPath(); path(); g.strokeStyle = LINE; g.lineWidth = 6; g.stroke(); g.fillStyle = col; g.fill(); };
+    for (const d of [-1, 1]) { g.beginPath(); g.moveTo(d * 23, -76); g.bezierCurveTo(d * 50, -82, d * 46, -46, d * 15, -42); g.strokeStyle = LINE; g.lineWidth = 12; g.stroke(); g.strokeStyle = '#e8a51c'; g.lineWidth = 6.4; g.stroke(); }
+    part2(() => { g.rect(-24, -13, 48, 13); }, '#4b2a7c'); part2(() => { g.moveTo(-15, -13); g.lineTo(-6, -24); g.lineTo(-6, -36); g.lineTo(6, -36); g.lineTo(6, -24); g.lineTo(15, -13); g.closePath(); }, '#e8a51c');
+    drawBall(g, 0, -88, 0.5);
+    part2(() => { g.moveTo(-28, -84); g.lineTo(28, -84); g.bezierCurveTo(27, -52, 16, -34, 0, -34); g.bezierCurveTo(-16, -34, -27, -52, -28, -84); g.closePath(); }, '#ffcf3a');
+    g.fillStyle = 'rgba(255,255,255,0.55)'; g.beginPath(); g.moveTo(-20, -79); g.lineTo(-12, -79); g.quadraticCurveTo(-11, -56, -5, -43); g.quadraticCurveTo(-18, -54, -20, -79); g.fill();
+    g.fillStyle = '#e8a51c'; g.beginPath(); g.moveTo(28, -84); g.bezierCurveTo(27, -52, 16, -34, 0, -34); g.bezierCurveTo(12, -46, 17, -60, 17, -84); g.fill(); g.fillStyle = '#ffe9a0'; rr(g, -30, -87, 60, 7, 3.5); g.strokeStyle = LINE; g.lineWidth = 3; g.stroke(); g.fill();
+    g.restore();
+  }
+  // The dark stage with beams of light behind the bracket and the trophy.
+  function stage(g, t, col) {
+    const W = view.W, H = view.H, bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#1b1242'); bg.addColorStop(1, mix('#3a1f66', col, 0.25)); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    g.save(); g.translate(W / 2, view.tall ? H * 0.3 : -30); for (let i = 0; i < 12; i++) { const a = i / 12 * TAU + t * 0.06; g.fillStyle = i % 2 ? 'rgba(255,255,255,0.022)' : 'rgba(255,220,120,0.05)'; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(a) * 1500, Math.sin(a) * 1500); g.lineTo(Math.cos(a + 0.26) * 1500, Math.sin(a + 0.26) * 1500); g.fill(); } g.restore();
+  }
+  // One team in the bracket.
+  function slot(g, G0, x, y, w, h, who, pts, o) {
+    g.save(); g.translate(x + w / 2, y + h / 2);
+    if (who < 0 || o.pop <= 0) { g.fillStyle = 'rgba(14,8,34,0.55)'; g.strokeStyle = 'rgba(255,255,255,0.2)'; g.lineWidth = 2; rr(g, -w / 2, -h / 2, w, h, 9); g.fill(); g.stroke(); g.restore(); return; }
+    const c = CHARS[who], kit = kitOf(c), tall = view.tall, k = o.pop < 1 ? lerp(1.35, 1, ease(o.pop)) : o.next ? 1.03 + Math.sin(G0.t * 5) * 0.02 : 1; g.scale(k, k); g.translate(-w / 2, -h / 2); g.globalAlpha = Math.min(1, o.pop * 2);
+    g.fillStyle = LINE; rr(g, -2.5, -2.5, w + 5, h + 7, 11); g.fill(); g.fillStyle = kit; rr(g, 0, 0, w, h, 9); g.fill(); g.fillStyle = 'rgba(255,255,255,0.16)'; rr(g, 0, 0, w, h * 0.46, 9); g.fill();
+    const band = tall ? 20 : 0, hs = Math.min((h - band - 2) / 58, tall ? (pts === '' ? 0.8 : 0.7) : 0.72), hx = tall ? (pts === '' ? w / 2 : w * 0.33) : w * 0.19; if (tall) { g.fillStyle = dark(kit, 0.45); g.save(); rr(g, 0, 0, w, h, 9); g.clip(); g.fillRect(0, h - band, w, band); g.restore(); }
+    g.save(); g.beginPath(); g.rect(0, -30, w, h - band + 30); g.clip(); headAt(g, c, hx, h - band - 2, hs, o.flip ? -1 : 1, o.lost ? 'sad' : o.me ? 'happy' : 'normal'); g.restore();
+    word(g, c.code, tall ? w / 2 : w * 0.38, tall ? h - band / 2 + 0.5 : h / 2 + 1, tall ? 16 : Math.min(20, w * 0.15), '#fff', { align: tall ? 'center' : 'left', line: 4 });
+    if (pts !== '') word(g, pts, w - (tall ? 15 : w * 0.14), tall ? (h - band) / 2 + 2 : h / 2 + 1, tall ? 21 : Math.min(24, w * 0.18), o.lost ? '#cfc6ff' : '#ffd23f', { line: 5 });
+    if (o.lost) { g.fillStyle = 'rgba(16,10,38,0.6)'; rr(g, 0, 0, w, h, 9); g.fill(); }
+    if (o.me || o.next || o.gold) { g.strokeStyle = o.gold ? '#ffd23f' : o.me ? '#ffffff' : '#ff8a5c'; g.lineWidth = 3.4; rr(g, 0, 0, w, h, 9); g.stroke(); }
+    g.restore();
+  }
+  function drawCup(g, G0) {
+    const W = view.W, H = view.H, tall = view.tall, c = save.cup, now = round(c), live = !c.done, t = G0.wait; stage(g, G0.t, kitOf(CHARS[c.me]));
+    const champ = live ? -1 : field(c, 4)[0], ty = tall ? 46 : 34; word(g, live ? ROUNDS[now] : 'KNOCKED OUT', W / 2, ty, tall ? 46 : 40, '#fff', { line: 10 });
+    word(g, live ? LEVELS[c.level].name + ' CUP' : 'THE CUP GOES TO ' + CHARS[champ].name.toUpperCase(), W / 2, ty + (tall ? 38 : 33), tall ? 19 : 18, '#ffd23f', { line: 4 });
+    // Where every team goes. Seven columns: the left half of the draw, the final in the middle, the right half.
+    const m = tall ? 8 : 14, top = tall ? 118 : 88, end = H - (tall ? 182 : 76), cw = (W - m * 2) / 7, rh = (end - top) / 8, w = cw - (tall ? 7 : 16), h = Math.min(tall ? 84 : 41, rh - (tall ? 8 : 5)), mid = (top + end) / 2;
+    const place = (r, i) => { // The middle of slot i of round r.
+      if (r === 3) return [W / 2, mid + (i ? 1 : -1) * (h / 2 + (tall ? 20 : 16))]; const half = 8 >> r, right = i >= half, n = 1 << r, j = i % half, y = top + (j * n + n / 2) * rh + (r ? 0 : (j % 2 ? -1 : 1) * (tall ? 2 : 1.5));
+      return [m + cw * ((right ? 6 - r : r) + 0.5), y];
+    };
+    g.lineCap = g.lineJoin = 'round'; const fields = [0, 1, 2, 3].map((r) => (r <= c.res.length ? field(c, r) : null));
+    for (let r = 0; r < 3; r++) for (let i = 0; i < 16 >> r; i++) { const [x, y] = place(r, i), [x2, y2] = place(r + 1, i >> 1), d = i >= 8 >> r ? -1 : 1, xm = x + d * (w / 2 + (cw - w) / 2), mine = fields[r + 1] && fields[r][i] === c.me && fields[r + 1][i >> 1] === c.me; g.strokeStyle = mine ? '#ffd23f' : 'rgba(255,255,255,0.22)'; g.lineWidth = mine ? 4 : 2.5; g.beginPath(); g.moveTo(x + d * w / 2, y); g.lineTo(xm, y); g.lineTo(xm, y2); g.lineTo(x2 - d * w / 2, y2); g.stroke(); }
+    const newest = live ? now : 3, fy = mid - h - (tall ? 38 : 27), ts = tall ? clamp((rh * 2 - h / 2 - 8) / 112, 0.6, 1.3) : clamp((fy - 13 - top) / 106, 0.5, 1.05); trophy(g, W / 2, tall ? top + ts * 108 : fy - 14, ts); word(g, 'FINAL', W / 2, fy, tall ? 22 : 17, '#ffd23f', { line: 4 });
+    for (let r = 0; r < 4; r++) for (let i = 0; i < 16 >> r; i++) {
+      const [x, y] = place(r, i), who = fields[r] ? fields[r][i] : -1, res = c.res[r], pts = res ? res[i >> 1][i % 2] : '', lost = !!res && res[i >> 1][i % 2] < res[i >> 1][1 - i % 2], me = who === c.me, cur = live && r === now;
+      const pop = r === newest || (!live && r > c.out) ? clamp((t - 0.25 - (r - (live ? now : c.out + 1)) * 0.5 - i * (r ? 0.1 : 0.045)) / 0.22, 0, 1) : 1;
+      slot(g, G0, x - w / 2, y - h / 2, w, h, who, pts, { lost, me: me && !lost, next: cur && who >= 0 && fields[r][i ^ 1] === c.me, gold: r === 3 && who === champ && !lost && !live, pop, flip: r < 3 ? i >= 8 >> r : i === 1 });
+    }
+    // The buttons.
+    const bh = tall ? 66 : 50, by = tall ? H - 158 : H - 62, menu = () => { A.click(); G0.toMenu(); };
+    const fresh = () => { if (live && c.res.length && !(G0.sure > G0.t)) { A.click(); G0.sure = G0.t + 3; return; } A.click(); G0.sure = 0; G0.openPick(1, true); }, freshText = live && G0.sure > G0.t ? 'SURE?' : 'NEW CUP';
+    if (live) { const foe = CHARS[cupFoe(c)], go = () => { A.click(); G0.match(); }, x = tall ? 20 : W / 2 - 170; button(g, G0, 'play', x, by, tall ? W - 40 : 340, bh, 'PLAY ' + foe.name.toUpperCase(), go, { px: tall ? 28 : 21 }); if (tall) { button(g, G0, 'new', 20, by + bh + 16, (W - 56) / 2, 54, freshText, fresh, { col: '#6b46d8', px: 22 }); button(g, G0, 'menu', 36 + (W - 56) / 2, by + bh + 16, (W - 56) / 2, 54, 'MENU', menu, { col: '#5a5080', px: 22 }); } else { button(g, G0, 'new', W - 164, by, 144, bh, freshText, fresh, { col: '#6b46d8', px: 21 }); button(g, G0, 'menu', 20, by, 144, bh, 'MENU', menu, { col: '#5a5080', px: 21 }); } }
+    else { const bw = tall ? W - 40 : 300; button(g, G0, 'new', tall ? 20 : W / 2 - bw - 8, by, bw, bh, 'NEW CUP', fresh, { px: 26 }); button(g, G0, 'menu', tall ? 20 : W / 2 + 8, tall ? by + bh + 16 : by, bw, tall ? 54 : bh, 'MENU', menu, { col: '#5a5080', px: 24 }); }
+  }
+  // You won it.
+  function drawChamp(g, G0) {
+    const W = view.W, H = view.H, tall = view.tall, c = save.cup, me = CHARS[c.me], kit = kitOf(me), t = G0.wait; stage(g, G0.t, kit);
+    const px = tall ? W / 2 : W * 0.27, fy = tall ? H * 0.585 : H - 56, room = tall ? H * 0.585 - 128 : H - 74, sc = Math.min(tall ? 2.1 : 2, room / (230 * me.s)), rise = ease(clamp(t / 0.5, 0, 1)), s = sc * me.s, hop = Math.abs(Math.sin(t * 4.2)) * 7;
+    const c2 = g.createRadialGradient(px, fy - 190 * sc, 10, px, fy - 190 * sc, 260); c2.addColorStop(0, 'rgba(255,220,120,0.5)'); c2.addColorStop(1, 'rgba(255,220,120,0)'); g.fillStyle = c2; g.fillRect(px - 270, fy - 190 * sc - 270, 540, 540);
+    g.fillStyle = LINE; rr(g, px - 113, fy - 3, 226, 80, 12); g.fill(); g.fillStyle = dark(kit, 0.15); rr(g, px - 110, fy, 220, 80, 10); g.fill(); g.fillStyle = light(kit, 0.25); rr(g, px - 110, fy, 220, 12, 6); g.fill(); if (tall) { g.fillStyle = dark(mix('#3a1f66', kit, 0.25), 0.35); g.fillRect(0, fy + 48, W, H); } word(g, '1', px, fy + 32, 32, '#ffd23f');
+    g.save(); g.translate(px, fy - hop + (1 - rise) * 60); g.scale(s, s); g.globalAlpha = rise; drawBody(g, me, { ...REST, nx: 0, ny: -133, fx: 25, fy: -133, ax: -11, bx: 12, hip: -37 + Math.sin(t * 8.4), head: -0.12 }, 'happy', { between: () => trophy(g, 12, -127, 0.78) }); g.restore();
+    // Paper falling all the time.
+    const cols = [kit, me.kit.b, '#ffd23f', '#ffffff']; for (let i = 0; i < 70; i++) { const v = 70 + (i * 37) % 80, y = ((i * 97) % (H + 40) + t * v) % (H + 40) - 20, x = (i * 173) % W + Math.sin(t * 1.6 + i) * 16; g.save(); g.translate(x, y); g.rotate(t * (i % 5 - 2) + i); g.fillStyle = cols[i % 4]; const q = Math.abs(Math.cos(t * 5 + i)); g.fillRect(-5, -3 * q - 0.6, 10, 6 * q + 1.2); g.restore(); }
+    const x = tall ? W / 2 : W * 0.71, y = tall ? 52 : 74, k = clamp(t / 0.3, 0, 1); g.save(); g.translate(x, y); g.scale(lerp(2, 1, ease(k)), lerp(2, 1, ease(k))); g.globalAlpha = k; g.rotate(-0.03); word(g, 'CHAMPION!', 0, 0, tall ? 72 : 68, '#ffd23f', { line: 14, drop: 5 }); g.restore();
+    word(g, me.name.toUpperCase(), x, y + 54, 28, '#fff'); if (!tall) word(g, me.team + ' win the ' + LEVELS[c.level].name.toLowerCase() + ' cup', x, y + 82, 17, light(kit, 0.6), { line: 4 });
+    // The way there.
+    const lw = tall ? W - 60 : Math.min(420, W * 0.46), lh = tall ? Math.min(52, (H - fy - 172) / 4) : 52, y0 = tall ? fy + 62 : y + 112;
+    for (let r = 0; r < 4; r++) { const f = field(c, r), i = f.indexOf(c.me), foe = CHARS[f[i ^ 1]], m = c.res[r][i >> 1], a = clamp((t - 0.5 - r * 0.15) / 0.2, 0, 1), yy = y0 + r * lh; g.globalAlpha = a; g.fillStyle = 'rgba(14,8,34,0.72)'; rr(g, x - lw / 2, yy, lw, lh - 7, 11); g.fill(); g.save(); rr(g, x + lw / 2 - 152, yy, 52, lh - 7, 4); g.clip(); headAt(g, foe, x + lw / 2 - 128, yy + lh - 8, Math.min(0.74, (lh - 7) / 56), -1, 'sad'); g.restore(); word(g, ROUNDS[r], x - lw / 2 + 16, yy + (lh - 7) / 2 + 1, tall ? 19 : 18, '#fff', { align: 'left', line: 3 }); word(g, foe.code, x + lw / 2 - 192, yy + (lh - 7) / 2 + 1, 18, light(kitOf(foe), 0.4), { line: 3 }); word(g, m[i % 2] + ' : ' + m[1 - i % 2], x + lw / 2 - 48, yy + (lh - 7) / 2 + 1, 23, '#ffd23f', { line: 4 }); g.globalAlpha = 1; }
+    const by = tall ? H - 88 : H - 66, bw = tall ? (W - 76) / 2 : (lw - 16) / 2, bx = x - (bw * 2 + 16) / 2; button(g, G0, 'new', bx, by, bw, tall ? 62 : 50, 'NEW CUP', () => { A.click(); G0.openPick(1, true); }, { px: 24 }); button(g, G0, 'menu', bx + bw + 16, by, bw, tall ? 62 : 50, 'MENU', () => { A.click(); G0.toMenu(); }, { col: '#5a5080', px: 24 });
+  }
+
 
   /* ---------- Buttons, on the screen and for fingers ---------- */
   const fingers = new Map(); // pointerId -> where that finger is.
@@ -1333,7 +1473,7 @@
   function drawScore(g, G0) {
     const W = view.W, mid = W / 2, tall = view.tall, w = tall ? 190 : 214, y = tall ? 16 : 10, h = 46;
     G0.p.forEach((p, i) => {
-      const s = i ? 1 : -1, x = i ? mid + 46 : mid - 46 - w, c = p.c, kit = c.kit.a === '#e9f4fb' ? '#4aa8e0' : c.kit.a;
+      const s = i ? 1 : -1, x = i ? mid + 46 : mid - 46 - w, c = p.c, kit = kitOf(c);
       g.fillStyle = LINE; rr(g, x - 3, y - 3, w + 6, h + 6, 13); g.fill(); g.fillStyle = kit; rr(g, x, y, w, h, 10); g.fill(); g.fillStyle = 'rgba(255,255,255,0.17)'; rr(g, x, y, w, h * 0.45, 10); g.fill();
       g.save(); rr(g, x, y - 26, w, h + 26, 10); g.clip(); headAt(g, c, i ? x + w - 28 : x + 28, y + 52, 0.8, -s, p.mood); g.restore();
       word(g, c.short, i ? x + w - 60 : x + 60, y + 17, 20, '#fff', { align: i ? 'right' : 'left' });
@@ -1365,8 +1505,10 @@
     const W = view.W, H = view.H, mid = W / 2, tall = view.tall; dim(g, 0.45);
     const y = tall ? H * 0.2 : 96; g.save(); g.translate(mid, y); g.rotate(-0.04); word(g, 'DUNK', -((tall ? 0 : 4) + (tall ? 0 : 112)), tall ? -44 : 0, tall ? 104 : 96, '#ffd23f', { line: 18, drop: 6 }); word(g, 'DUEL', tall ? 0 : 120, tall ? 52 : 0, tall ? 104 : 96, '#ff6a2b', { line: 18, drop: 6 }); g.restore();
     const w = tall ? Math.min(400, W - 60) : 330, h = tall ? 78 : 66, y0 = tall ? H * 0.37 : 186; let row = y0;
-    button(g, G0, 'one', mid - w / 2, row, w, h, '1 PLAYER', () => { A.click(); G0.openPick(1); }, { sub: 'Against the computer' }); row += h + 20;
-    if (!FINGERS || G0.keyed) { button(g, G0, 'two', mid - w / 2, row, w, h, '2 PLAYERS', () => { A.click(); G0.openPick(2); }, { col: '#2f8fff', sub: 'Same keyboard' }); row += h + 20; }
+    const cup = save.cup && !save.cup.done ? 'Carry on: ' + ROUNDS[round(save.cup)].toLowerCase() : save.cups ? 'Cups won: ' + save.cups : '16 teams, 4 rounds, 1 trophy', two = !FINGERS || G0.keyed, half = two ? (w - 14) / 2 : w;
+    button(g, G0, 'cup', mid - w / 2, row, w, h, 'KNOCKOUT CUP', () => { A.click(); G0.openCup(); }, { sub: cup }); row += h + 20;
+    button(g, G0, 'one', mid - w / 2, row, half, h, 'QUICK MATCH', () => { A.click(); G0.openPick(1); }, { col: '#2f8fff', sub: 'Pick your rival', px: two ? (tall ? 25 : 21) : 0 });
+    if (two) button(g, G0, 'two', mid + 7, row, half, h, '2 PLAYERS', () => { A.click(); G0.openPick(2); }, { col: '#2f8fff', sub: 'Same keyboard', px: tall ? 25 : 21 }); row += h + 20;
     button(g, G0, 'level', mid - w / 2, row, w, 52, 'LEVEL: ' + LEVELS[save.level].name, () => { A.click(); save.level = (save.level + 1) % 3; keep(); }, { col: '#6b46d8', px: 23 }); row += 52 + 24;
     if (tall) { // Upright there is room for how to play.
       const x = 34, w2 = W - 68, y1 = Math.max(row + 10, H * 0.6), rows = [['SHOOT', 'Hold it to jump, let go in the green', '#ff7a1c'], ['STEAL', 'The same button, without the ball', '#2f9cff'], ['BLOCK', 'Jump up. With the ball it is a fake', '#8a5cff'], ['OVER', 'BLOCK, when your rival got past you', '#8a5cff'], ['DASH', 'Or two quick taps on an arrow', '#5a5080'], ['SUPER', 'When your yellow bar is full', '#ffc21c']], rh = Math.min(62, (H - y1 - 74) / 6);
@@ -1378,44 +1520,45 @@
   function drawPick(g, G0) {
     const W = view.W, H = view.H, tall = view.tall, c = CHARS[G0.sel < N ? G0.sel : G0.shown || 0]; if (G0.sel < N) G0.shown = G0.sel;
     let bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, '#1b1242'); bg.addColorStop(1, '#3a1f66'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
-    g.save(); g.globalAlpha = 0.5; const kit = c.kit.a === '#e9f4fb' ? '#4aa8e0' : c.kit.a; g.fillStyle = kit; g.beginPath(); if (tall) { g.moveTo(0, 74); g.lineTo(W, 40); g.lineTo(W, H * 0.36); g.lineTo(0, H * 0.42); } else { g.moveTo(0, 0); g.lineTo(W * 0.4, 0); g.lineTo(W * 0.31, H); g.lineTo(0, H); } g.fill(); g.restore();
-    const two = G0.mode === 2, title = G0.who === 0 ? (two ? 'PLAYER 1: PICK YOUR STAR' : 'PICK YOUR STAR') : two ? 'PLAYER 2: PICK YOUR STAR' : 'PICK YOUR RIVAL';
+    g.save(); g.globalAlpha = 0.5; const kit = kitOf(c); g.fillStyle = kit; g.beginPath(); if (tall) { g.moveTo(0, 74); g.lineTo(W, 40); g.lineTo(W, H * 0.36); g.lineTo(0, H * 0.42); } else { g.moveTo(0, 0); g.lineTo(W * 0.4, 0); g.lineTo(W * 0.31, H); g.lineTo(0, H); } g.fill(); g.restore();
+    const two = G0.mode === 2, title = G0.cup ? 'PICK YOUR TEAM' : G0.who === 0 ? (two ? 'PLAYER 1: PICK YOUR STAR' : 'PICK YOUR STAR') : two ? 'PLAYER 2: PICK YOUR STAR' : 'PICK YOUR RIVAL';
     const px = tall ? 128 : W * 0.175, fy = tall ? H * 0.355 : 288, sc = Math.min(1.75, (fy - (tall ? 66 : 18)) / (140 * c.s));
     g.fillStyle = 'rgba(14,8,34,0.4)'; oval(g, px, fy + 3, 76, 14); g.fill(); g.save(); g.translate(px, fy); g.scale(sc * c.s, sc * c.s); const t = G0.t, u = Math.abs(Math.sin(t * 7));
     drawBody(g, c, demoPose(t), 'normal', { blink: Math.sin(t * 1.3) > 0.985, lx: 0.3, between: () => drawBall(g, 27, -13 - u * 30, t * 2) }); g.restore();
     // Name, team and what they are good at.
     const ix = tall ? 262 : 22, iw = tall ? W - 284 : W * 0.29, iy = tall ? 88 : 312, al = { align: 'left' };
-    word(g, c.name.toUpperCase(), ix, iy + 6, tall ? 29 : 26, '#fff', al); word(g, c.role, ix, iy + 31, 16, light(kit, 0.68), { ...al, line: 3 });
+    word(g, c.name.toUpperCase(), ix, iy + 6, Math.min(tall ? 29 : 26, iw / (c.name.length * 0.56)), '#fff', al); word(g, c.team, ix, iy + 31, Math.min(17, iw / (c.team.length * 0.52)), light(kit, 0.68), { ...al, line: 3 });
     c.st.forEach((v, i) => { const y = iy + 54 + i * (tall ? 23 : 18); word(g, STAT[i], ix, y, 13.5, '#fff', { ...al, line: 3 }); for (let k = 0; k < 10; k++) { g.fillStyle = k < v ? '#ffd23f' : 'rgba(255,255,255,0.16)'; rr(g, ix + 74 + k * (iw - 78) / 10, y - 6, (iw - 78) / 10 - 2.5, 11, 3); g.fill(); } });
     // The signature move, then the super.
     const sy = iy + (tall ? 154 : 137), S0 = SUPERS[c.sup], S1 = SIGS[c.sig], gap2 = tall ? 58 : 50;
     word(g, S1.name, ix, sy, 17, '#5dff8f', { ...al, line: 4 }); wrap(g, S1.text, ix, sy + 17, iw, 13);
     word(g, S0.name, ix, sy + gap2, 17, '#ffd23f', { ...al, line: 4 }); wrap(g, S0.text, ix, sy + gap2 + 17, iw, 13);
     // The cards.
-    const gx = tall ? 20 : W * 0.4 + 12, gw = W - gx - 20, gy = tall ? H * 0.46 : 72, cols = 4, rows = Math.ceil(N / cols), gap = tall ? 12 : 10, cw = (gw - gap * 3) / 4, ch = tall ? Math.min(136, H * 0.112) : 112;
+    const gx = tall ? 20 : W * 0.4 + 12, gw = W - gx - 20, gy = tall ? H * 0.46 : 72, cols = 4, rows = Math.ceil(N / cols), gap = tall ? 12 : 9, cw = (gw - gap * 3) / 4, ch = Math.min(136, (H - gy - (tall ? 100 : 72)) / rows - gap - 4);
     word(g, title, tall ? W / 2 : gx + gw / 2, tall ? 38 : 42, tall ? 30 : 32, '#fff');
     CHARS.forEach((q, i) => {
-      const x = gx + (i % cols) * (cw + gap), y = gy + Math.floor(i / cols) * (ch + gap + 4), on = G0.sel === i, k = q.kit.a === '#e9f4fb' ? '#4aa8e0' : q.kit.a, taken = G0.who === 1 && i === save.me;
+      const x = gx + (i % cols) * (cw + gap), y = gy + Math.floor(i / cols) * (ch + gap + 4), on = G0.sel === i, k = kitOf(q), taken = G0.who === 1 && i === save.me;
       G0.ui.push({ id: 'c' + i, x, y, w: cw, h: ch, fn: () => { if (taken) { A.tone(150, 0.2, 'square', 0.04); return; } G0.choose(i); }, card: true });
       g.save(); g.globalAlpha = taken ? 0.35 : 1; g.fillStyle = LINE; rr(g, x - 3, y - 3, cw + 6, ch + 10, 15); g.fill(); g.fillStyle = dark(k, 0.35); rr(g, x, y, cw, ch, 12); g.fill(); g.save(); rr(g, x, y, cw, ch - 26, 12); g.clip(); bg = g.createLinearGradient(0, y, 0, y + ch); bg.addColorStop(0, light(k, 0.12)); bg.addColorStop(1, dark(k, 0.2)); g.fillStyle = bg; g.fillRect(x, y, cw, ch);
       const hs = Math.min(cw / 62, (ch - 32) / 74); g.fillStyle = q.kit.a; g.strokeStyle = LINE; g.lineWidth = 3; g.beginPath(); g.moveTo(x + cw / 2 - 34 * hs, y + ch); g.quadraticCurveTo(x + cw / 2 - 30 * hs, y + ch - 26 - 12 * hs, x + cw / 2, y + ch - 26 - 11 * hs); g.quadraticCurveTo(x + cw / 2 + 30 * hs, y + ch - 26 - 12 * hs, x + cw / 2 + 34 * hs, y + ch); g.closePath(); g.stroke(); g.fill(); headAt(g, q, x + cw / 2 - 1, y + ch - 26 - 7 * hs, hs * (on ? 1.05 : 1), 1, on ? 'happy' : 'normal'); g.restore();
-      word(g, q.short, x + cw / 2, y + ch - 12, 17, '#fff'); if (on) { g.strokeStyle = '#fff'; g.lineWidth = 4; rr(g, x, y, cw, ch, 12); g.stroke(); } if (taken) { g.globalAlpha = 1; word(g, 'YOU', x + cw / 2, y + ch / 2 - 14, 24, '#ffd23f'); } g.restore();
+      word(g, q.short, x + cw / 2, y + ch - 12, 17, '#fff'); word(g, q.code, x + 7, y + 13, 13, light(k, 0.55), { align: 'left', line: 3 }); if (on) { g.strokeStyle = '#fff'; g.lineWidth = 4; rr(g, x, y, cw, ch, 12); g.stroke(); } if (taken) { g.globalAlpha = 1; word(g, 'YOU', x + cw / 2, y + ch / 2 - 14, 24, '#ffd23f'); } g.restore();
     });
     const by = gy + rows * (ch + gap + 4) + (tall ? 14 : 8), bh = tall ? 62 : 50; const back = () => { A.click(); if (G0.who === 1) { G0.who = 0; G0.sel = save.me; } else G0.toMenu(); };
     button(g, G0, 'back', gx, by, 130, bh, 'BACK', back, { col: '#5a5080', px: 22 }); const can = G0.shown ?? 0;
-    button(g, G0, 'go', gx + gw - (gw - 144), by, gw - 144, bh, G0.who === 0 ? 'PICK ' + CHARS[can].short : (two ? 'PICK ' : 'PLAY AGAINST ') + CHARS[can].short, () => { if (G0.who === 1 && can === save.me) { A.tone(150, 0.2, 'square', 0.04); return; } G0.choose(can); }, { px: 22 });
+    button(g, G0, 'go', gx + gw - (gw - 144), by, gw - 144, bh, G0.cup ? 'ENTER AS ' + CHARS[can].short : G0.who === 0 ? 'PICK ' + CHARS[can].short : (two ? 'PICK ' : 'PLAY AGAINST ') + CHARS[can].short, () => { if (G0.who === 1 && can === save.me) { A.tone(150, 0.2, 'square', 0.04); return; } G0.choose(can); }, { px: 22 });
   }
   function wrap(g, text, x, y, w, px) { g.font = '600 ' + px + 'px system-ui, sans-serif'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = '#efe9ff'; let line = ''; for (const t of text.split(' ')) { if (g.measureText(line + t).width > w && line) { g.fillText(line.trim(), x, y); y += px * 1.25; line = ''; } line += t + ' '; } g.fillText(line.trim(), x, y); }
   function drawVs(g, G0) {
     const W = view.W, H = view.H, k = ease(clamp(G0.wait / 0.4, 0, 1)), out = clamp((G0.wait - 2.15) / 0.25, 0, 1), tall = view.tall;
     G0.p.forEach((p, i) => {
-      const s = i ? 1 : -1, off = (1 - k + out) * (tall ? W : W * 0.6) * s, kit = p.c.kit.a === '#e9f4fb' ? '#4aa8e0' : p.c.kit.a; g.save(); g.translate(off, 0); g.beginPath();
+      const s = i ? 1 : -1, off = (1 - k + out) * (tall ? W : W * 0.6) * s, kit = kitOf(p.c); g.save(); g.translate(off, 0); g.beginPath();
       if (tall) { if (i) { g.moveTo(0, H * 0.54); g.lineTo(W, H * 0.46); g.lineTo(W, H); g.lineTo(0, H); } else { g.moveTo(0, 0); g.lineTo(W, 0); g.lineTo(W, H * 0.46); g.lineTo(0, H * 0.54); } } else if (i) { g.moveTo(W * 0.54, 0); g.lineTo(W, 0); g.lineTo(W, H); g.lineTo(W * 0.46, H); } else { g.moveTo(0, 0); g.lineTo(W * 0.54, 0); g.lineTo(W * 0.46, H); g.lineTo(0, H); }
       g.closePath(); g.save(); g.clip(); const c = g.createLinearGradient(0, 0, 0, H); c.addColorStop(0, dark(kit, 0.1)); c.addColorStop(1, dark(kit, 0.6)); g.fillStyle = c; g.fillRect(0, 0, W, H); g.globalAlpha = 0.12; word(g, p.c.num, tall ? W * (i ? 0.75 : 0.25) : W * (i ? 0.78 : 0.22), tall ? H * (i ? 0.75 : 0.22) : H * 0.42, 330, '#fff', { line: 0 }); g.globalAlpha = 1;
       const x = tall ? W * (i ? 0.7 : 0.3) : W * (i ? 0.77 : 0.23), y = tall ? H * (i ? 0.93 : 0.43) : H * 0.86; g.save(); g.translate(x, y); const q = Math.min(2.5, (tall ? H * 0.43 - 150 : 330) / ((p.c.look.hair === 'fro' ? 158 : 142) * p.c.s)); g.scale(-s * q * p.c.s, q * p.c.s); drawBody(g, p.c, { ...REST, nx: 14, ny: -52, fx: 20, fy: -46, ax: -15, bx: 15, hip: -36 + Math.sin(G0.wait * 5) }, 'focus', { face: -s, lx: 0.5 }); g.restore();
-      const tx = tall ? W * (i ? 0.27 : 0.73) : x, ty = tall ? H * (i ? 0.8 : 0.24) : H * 0.13; word(g, p.c.short, tx, ty, tall ? 50 : 54, '#fff', { line: 11 }); word(g, p.c.team.toUpperCase(), tx, ty + 40, 20, light(kit, 0.6)); if (p.ai) word(g, p.ai.lv.name, tx, ty + 66, 17, '#ffd23f'); g.restore(); g.restore();
+      const tx = tall ? W * (i ? 0.27 : 0.73) : x, ty = tall ? H * (i ? 0.8 : 0.24) : H * 0.13; const [first, last] = p.c.name.toUpperCase().split(' '), room = tall ? W * 0.46 : W * 0.38; word(g, first, tx, ty - 40, 26, light(kit, 0.6)); word(g, last, tx, ty, Math.min(52, room / (last.length * 0.6)), '#fff', { line: 11 }); word(g, p.c.team.toUpperCase(), tx, ty + 38, Math.min(20, room / (p.c.team.length * 0.6)), light(kit, 0.6)); word(g, p.c.role, tx, ty + 62, 16, '#ffd23f', { line: 4 }); g.restore(); g.restore();
     });
     const v = clamp((G0.wait - 0.35) / 0.2, 0, 1) * (1 - out); if (v > 0) { g.save(); g.translate(W / 2, H / 2); const s = lerp(3, 1, v); g.scale(s, s); g.globalAlpha = v; g.rotate(-0.1); word(g, 'VS', 0, 0, 110, '#ffd23f', { line: 20, drop: 6 }); g.restore(); g.globalAlpha = 1; }
+    if (G0.cup && v > 0) { const name = ROUNDS[round(save.cup)], y = tall ? H / 2 - 96 : 34; g.globalAlpha = v; g.fillStyle = LINE; rr(g, W / 2 - 113, y - 22, 226, 48, 15); g.fill(); g.fillStyle = '#ffd23f'; rr(g, W / 2 - 110, y - 19, 220, 38, 12); g.fill(); word(g, name, W / 2, y + 1, 24, '#fff'); g.globalAlpha = 1; }
     // Which court it is this time, and what is special about it.
     const c = clamp((G0.wait - 0.6) / 0.25, 0, 1) * (1 - out); if (c > 0) {
       const notes = court.notes.join(' · '), h = notes ? 62 : 42, w = Math.min(W - 24, notes.length > 26 ? 440 : 340), y = tall ? H / 2 + 74 : H - h - 16 + (1 - ease(c)) * 90;
@@ -1425,18 +1568,21 @@
   function drawResult(g, G0) {
     const W = view.W, H = view.H, tall = view.tall, k = ease(clamp((G0.wait - 0.7) / 0.35, 0, 1)); if (k <= 0) { G0.ui = []; return; }
     const w = Math.min(470, W - 40), h = tall ? 430 : 372, x = W / 2 - w / 2, y = lerp(-h, tall ? H * 0.24 : 92, k), P = G0.p, won = P[G0.winner]; dim(g, 0.4 * k);
-    g.fillStyle = LINE; rr(g, x - 4, y - 4, w + 8, h + 12, 24); g.fill(); g.fillStyle = '#241a4a'; rr(g, x, y, w, h, 20); g.fill(); const kit = won.c.kit.a === '#e9f4fb' ? '#4aa8e0' : won.c.kit.a; g.save(); rr(g, x, y, w, h, 20); g.clip(); g.fillStyle = kit; g.fillRect(x, y, w, 88); g.fillStyle = 'rgba(255,255,255,0.15)'; g.fillRect(x, y, w, 40); g.restore();
-    word(g, G0.mode === 1 ? (G0.winner === 0 ? 'YOU WIN!' : 'YOU LOSE') : won.c.short + ' WINS!', W / 2, y + 45, 50, '#fff', { line: 10 });
+    g.fillStyle = LINE; rr(g, x - 4, y - 4, w + 8, h + 12, 24); g.fill(); g.fillStyle = '#241a4a'; rr(g, x, y, w, h, 20); g.fill(); const kit = kitOf(won.c); g.save(); rr(g, x, y, w, h, 20); g.clip(); g.fillStyle = kit; g.fillRect(x, y, w, 88); g.fillStyle = 'rgba(255,255,255,0.15)'; g.fillRect(x, y, w, 40); g.restore();
+    const c = G0.cup && save.cup, sub = !c ? '' : c.done === 2 ? 'YOU WON THE CUP!' : c.done ? 'OUT IN THE ' + ROUNDS[c.out] : 'THROUGH TO THE ' + ROUNDS[round(c)];
+    word(g, G0.mode === 1 ? (G0.winner === 0 ? 'YOU WIN!' : 'YOU LOSE') : won.c.short + ' WINS!', W / 2, y + (sub ? 34 : 45), sub ? 44 : 50, '#fff', { line: 10 }); if (sub) word(g, sub, W / 2, y + 69, 19, '#ffe9a0', { line: 5 });
     headAt(g, P[0].c, x + 74, y + 178, 1.12, 1, P[0].mood); headAt(g, P[1].c, x + w - 74, y + 178, 1.12, -1, P[1].mood); word(g, G0.score[0] + ' : ' + G0.score[1], W / 2, y + 138, 60, '#fff', { line: 11 });
     [['3-POINTERS', 'threes'], ['DUNKS', 'dunks'], ['STEALS', 'steals'], ['BLOCKS', 'blocks']].forEach(([n, s], i) => { const yy = y + 204 + i * 25; g.fillStyle = i % 2 ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.1)'; rr(g, x + 60, yy - 12, w - 120, 24, 7); g.fill(); word(g, n, W / 2, yy, 15, '#cfc6ff', { line: 3 }); word(g, P[0].stat[s], x + 92, yy, 18, '#fff', { line: 3 }); word(g, P[1].stat[s], x + w - 92, yy, 18, '#fff', { line: 3 }); });
-    const bw = (w - 62) / 2, by = y + h - 68; button(g, G0, 'again', x + 24, by, bw, 50, 'REMATCH', () => { A.click(); G0.match(); }, { px: 24 }); button(g, G0, 'pick', x + 38 + bw, by, bw, 50, 'NEW STARS', () => { A.click(); G0.openPick(G0.mode); }, { col: '#6b46d8', px: 24 });
+    const bw = (w - 62) / 2, by = y + h - 68;
+    if (c) button(g, G0, 'on', x + 24, by, w - 48, 50, c.done === 2 ? 'LIFT THE TROPHY' : 'SEE THE BRACKET', () => { A.click(); if (c.done === 2) { G0.go('champ'); A.win(true); A.cheer(1.4); } else { G0.go('cup'); A.whoosh(); } }, { px: 25 });
+    else { button(g, G0, 'again', x + 24, by, bw, 50, 'REMATCH', () => { A.click(); G0.match(); }, { px: 24 }); button(g, G0, 'pick', x + 38 + bw, by, bw, 50, 'NEW STARS', () => { A.click(); G0.openPick(G0.mode); }, { col: '#6b46d8', px: 24 }); }
     if (tall) word(g, 'Green shots: ' + P[0].stat.green, W / 2, by - 24, 15, '#5dff8f', { line: 3 });
   }
 
   Object.assign(game, {
     draw() {
       layout(); const g = ctx; g.save(); g.fillStyle = '#160f33'; g.fillRect(0, 0, view.W, view.H); const old = this.ui; this.ui = [];
-      if (this.phase === 'pick') drawPick(g, this);
+      if (this.phase === 'pick') drawPick(g, this); else if (this.phase === 'cup') drawCup(g, this); else if (this.phase === 'champ') drawChamp(g, this);
       else {
         drawWorld(g, this);
         if (view.tall) { const y = view.top + view.h; const c = g.createLinearGradient(0, y, 0, view.H); c.addColorStop(0, '#2a1d58'); c.addColorStop(1, '#140c30'); g.fillStyle = c; g.fillRect(0, y, view.W, view.H - y); g.fillStyle = LINE; g.fillRect(0, y - 2, view.W, 5); }
@@ -1454,7 +1600,7 @@
       }
       if (/^(Meta|OS|Control|Alt)/.test(c)) { this.keys.clear(); return; } // While Cmd is down a Mac doesn't say which keys were let go.
       if (down) this.keys.add(c); else this.keys.delete(c); if (!down || e.repeat && !/Arrow|Key[WASD]/.test(c)) return;
-      if (!['menu', 'pick', 'result'].includes(this.phase) || !this.ui.length || this.tooSoon()) return;
+      if (!['menu', 'pick', 'result', 'cup', 'champ'].includes(this.phase) || !this.ui.length || this.tooSoon()) return;
       const n = this.ui.length, pickIt = ['Enter', 'Space', 'KeyB', 'KeyX', 'KeyL'].includes(c), dx = { ArrowLeft: -1, KeyA: -1, ArrowRight: 1, KeyD: 1 }[c] || 0, dy = { ArrowUp: -1, KeyW: -1, ArrowDown: 1, KeyS: 1 }[c] || 0;
       if (this.phase === 'pick') {
         if (c === 'Backspace') { this.ui.find((u) => u.id === 'back').fn(); return; }
@@ -1465,7 +1611,7 @@
       if (pickIt) { this.ui[this.sel].fn(); return; } const d = dx || dy; if (d) { this.sel = (this.sel + d + n) % n; A.tone(440, 0.04, 'triangle', 0.04); }
     },
     // Someone who is still hammering the steal button must not skip the result.
-    tooSoon() { return this.phase === 'result' && this.wait < 1.7; },
+    tooSoon() { return this.wait < ({ result: 1.7, cup: 0.6, champ: 1.2 }[this.phase] || 0); },
     // Fingers and the mouse. The page tells the game about each one by itself, so both thumbs work at once.
     finger(kind, id, x, y) {
       if (kind === 'up') { fingers.delete(id); return; } if (kind === 'move') { const f = fingers.get(id); if (f) { f.x = x; f.y = y; } return; }
