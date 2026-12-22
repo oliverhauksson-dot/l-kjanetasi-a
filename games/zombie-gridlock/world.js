@@ -10,7 +10,7 @@ function createWorld(canvas, base) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
   renderer.outputColorSpace = T.LinearSRGBColorSpace; renderer.setClearColor(0x000000, 1); renderer.autoClear = false; renderer.info.autoReset = false;
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(32, 16 / 9, 1.5, 120), city = new T.Group(), roof = new T.Group(); scene.add(city, roof); roof.visible = false;
-  const small = matchMedia('(pointer: coarse)').matches || (navigator.deviceMemory || 8) <= 4; // Little memory: smaller pictures.
+  const small = matchMedia('(pointer: coarse)').matches, tight = (navigator.deviceMemory || 8) <= 4; // Little memory: smaller pictures.
 
   // ---------- files
   const wait = [], loader = new T.ImageLoader(), all = []; let done = 0, total = 0, onLoad = () => {};
@@ -20,12 +20,12 @@ function createWorld(canvas, base) {
   function tex(name, srgb, max = 0, mips = true) {
     const t = new T.Texture(); all.push(t); t.flipY = false; t.premultiplyAlpha = false; t.colorSpace = srgb ? T.SRGBColorSpace : T.NoColorSpace; t.generateMipmaps = mips; t.minFilter = mips ? T.LinearMipmapLinearFilter : T.LinearFilter; t.magFilter = T.LinearFilter;
     t.anisotropy = mips ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 1;
-    wait.push(picture(name).then((im) => { t.image = im; if (small && max && im.width > max) { const c = document.createElement('canvas'); c.width = max; c.height = Math.round(im.height * max / im.width); const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height); t.image = c; } t.needsUpdate = true; }));
+    wait.push(picture(name).then((im) => { t.image = im; if (tight && max && im.width > max) { const c = document.createElement('canvas'); c.width = max; c.height = Math.round(im.height * max / im.width); const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height); t.image = c; } t.needsUpdate = true; }));
     return t;
   }
   function stack(name, srgb) { // Sixteen pictures above each other in one file become the sixteen layers of one texture.
     const t = new T.DataArrayTexture(new Uint8Array(16 * 4), 1, 1, 4); t.format = T.RGBAFormat; t.wrapS = t.wrapT = T.RepeatWrapping; t.colorSpace = srgb ? T.SRGBColorSpace : T.NoColorSpace; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); all.push(t);
-    wait.push(picture(name).then((im) => { const s = small ? im.width / 2 : im.width, d = new Uint8Array(s * s * 4 * 16), c = document.createElement('canvas'); c.width = c.height = s; const x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high'; for (let i = 0; i < 16; i++) { x.drawImage(im, 0, i * im.width, im.width, im.width, 0, 0, s, s); d.set(x.getImageData(0, 0, s, s).data, i * s * s * 4); } t.image = { data: d, width: s, height: s, depth: 16 }; t.needsUpdate = true; }));
+    wait.push(picture(name).then((im) => { const s = tight ? im.width / 2 : im.width, d = new Uint8Array(s * s * 4 * 16), c = document.createElement('canvas'); c.width = c.height = s; const x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high'; for (let i = 0; i < 16; i++) { x.drawImage(im, 0, i * im.width, im.width, im.width, 0, 0, s, s); d.set(x.getImageData(0, 0, s, s).data, i * s * s * 4); } t.image = { data: d, width: s, height: s, depth: 16 }; t.needsUpdate = true; }));
     return t;
   }
   const lut = new T.Data3DTexture(new Uint8Array(32 * 32 * 32 * 4), 32, 32, 32); lut.format = T.RGBAFormat; lut.minFilter = lut.magFilter = T.LinearFilter; lut.unpackAlignment = 1;
@@ -187,14 +187,14 @@ function createWorld(canvas, base) {
     vec3 at(float r){ return texelFetch(tPos, ivec2(int(vid + .5), int(r + .5)), 0).xyz; } vec3 nt(float r){ return texelFetch(tNor, ivec2(int(vid + .5), int(r + .5)), 0).xyz; }
     vec3 yaw(vec3 p, float a){ float s = sin(a), c = cos(a); return vec3(c * p.x + s * p.z, p.y, -s * p.x + c * p.z); }
     vec3 pose(){ vec3 p = mix(at(anim.x), at(anim.y), anim.z); if (more.y > .001) p = mix(p, at(more.x), more.y); return yaw(p, more.z * low); }`;
-  const MANVS = VAT + `out vec2 vu; out vec3 wp, vn, t1, t2; out float hurt, burn; void main(){ vu = uv; hurt = anim.w; burn = more.w; t1 = c1.rgb; t2 = c2.rgb; vec3 n = mix(nt(anim.x), nt(anim.y), anim.z); if (more.y > .001) n = mix(n, nt(more.x), more.y); n = yaw(n, more.z * low); vec4 p = instanceMatrix * vec4(pose(), 1.); wp = p.xyz; vn = mat3(instanceMatrix) * n; gl_Position = projectionMatrix * viewMatrix * p; }`;
-  const MANFS = `uniform sampler2D tAlb, tN; uniform vec3 eye; uniform float hero; in vec2 vu; in vec3 wp, vn, t1, t2; in float hurt, burn;
+  const MANVS = VAT + `centroid out vec2 vu; centroid out vec3 wp, vn; out vec3 t1, t2; out float hurt, burn; void main(){ vu = uv; hurt = anim.w; burn = more.w; t1 = c1.rgb; t2 = c2.rgb; vec3 n = mix(nt(anim.x), nt(anim.y), anim.z); if (more.y > .001) n = mix(n, nt(more.x), more.y); n = yaw(n, more.z * low); vec4 p = instanceMatrix * vec4(pose(), 1.); wp = p.xyz; vn = mat3(instanceMatrix) * n; gl_Position = projectionMatrix * viewMatrix * p; }`;
+  const MANFS = `uniform sampler2D tAlb, tN; uniform vec3 eye; uniform float hero; centroid in vec2 vu; centroid in vec3 wp, vn; in vec3 t1, t2; in float hurt, burn;
     void main(){ if (wp.y < -.02) discard; vec4 a = texture(tAlb, vu); vec3 m = texture(tN, vu).xyz, n = normalize(vn); float top = smoothstep(.62, .9, m.z), bot = 1. - smoothstep(.1, .38, m.z); vec3 al = a.rgb * mix(mix(vec3(1.), t1, top), t2, bot);
       if (fine > .5) { vec3 dx = dFdx(wp), dy = dFdy(wp); vec2 ux = dFdx(vu), uy = dFdy(vu); vec3 t = dx * uy.y - dy * ux.y, b = dy * ux.x - dx * uy.x; float k = inversesqrt(max(dot(t, t), dot(b, b)) + 1e-14); vec2 q = m.xy * 2. - 1.; n = normalize(n + (t * q.x - b * q.y) * k * 1.2); }
       vec3 key, from, l = around(wp, n, key, from) * 1.25; float g = .55 + .45 * smoothstep(0., 1.0, wp.y); l = l * g + extra(wp, n, .3) * 1.1;
       vec3 v = normalize(cameraPosition - wp), h = normalize(v + from); float f = pow(1. - max(dot(normalize(vn), v), 0.), 3.);
-      vec3 c = al * l + key * pow(max(dot(n, h), 0.), 24.) * .30 + (key * .30 + vec3(.014, .024, .045) + hero * vec3(.03, .04, .05)) * f;
-      c += eye * (1. - a.a) * 9.; c = mix(c, vec3(1.6, 1.5, 1.2), hurt * .45); c = mix(c, al * .10 + vec3(1., .22, .03) * pow(noise(vu * 40. + time * 3.), 4.) * 5., burn); col = vec4(c, 1.); }`;
+      vec3 c = al * l + key * pow(max(dot(n, h), 0.), 24.) * .30 + (key * .10 + vec3(.006, .010, .020) + hero * vec3(.05, .05, .05)) * f;
+      c += eye * smoothstep(.45, .9, 1. - a.a) * 14.; c = mix(c, vec3(1.6, 1.5, 1.2), hurt * .45); c = mix(c, al * .10 + vec3(1., .22, .03) * pow(noise(vu * 40. + time * 3.), 4.) * 5., burn); col = vec4(c, 1.); }`;
   // The shadow of a person, thrown on the ground by the nearest street lamp.
   const SHADEVS = VAT + 'out float k; void main(){ vec4 p = instanceMatrix * vec4(pose(), 1.); float y = clamp(p.y, 0., lamp.z - 1.5); p.xz += (p.xz - lamp.xy) * y / (lamp.z - y); k = lamp.w * (1. - .35 * y / 1.8); p.y = .006; gl_Position = projectionMatrix * viewMatrix * p; }';
   const people = {};
@@ -209,7 +209,7 @@ function createWorld(canvas, base) {
     const u = { tPos: { value: tp }, tNor: { value: tn }, tAlb: { value: tex(name + '.webp', true) }, tN: { value: tex(name + '-n.webp') }, eye: { value: new T.Vector3(...eye) }, hero: { value: name === 'hero' ? 1 : 0 } };
     const mesh = new T.InstancedMesh(geo, mat(MANVS, MANFS, u, { uni: here, ...(name === 'hero' ? { stencilWrite: true, stencilRef: 2, stencilZPass: T.ReplaceStencilOp } : {}) }), max), shade = new T.InstancedMesh(geo, mat(SHADEVS, 'in float k; void main(){ col = vec4(0., 0., 0., k); }', u, { uni: here, side: T.DoubleSide, transparent: true, depthWrite: false, stencilWrite: true, stencilRef: 1, stencilFunc: T.NotEqualStencilFunc, stencilZPass: T.ReplaceStencilOp }), max);
     // Behind something: only the outline shows.
-    const ghost = name === 'hero' ? new T.InstancedMesh(geo, mat(MANVS, 'in vec3 wp, vn; void main(){ if (wp.y < .1) discard; float f = 1. - abs(dot(normalize(vn), normalize(cameraPosition - wp))); col = vec4(vec3(1., .42, .06) * (.10 + 1.1 * f * f), 1.); }', u, { uni: here, transparent: true, blending: T.AdditiveBlending, depthWrite: false, depthFunc: T.GreaterDepth, stencilWrite: true, stencilRef: 2, stencilFunc: T.NotEqualStencilFunc }), 1) : null;
+    const ghost = name === 'hero' ? new T.InstancedMesh(geo, mat(MANVS, 'centroid in vec3 wp, vn; void main(){ if (wp.y < .1) discard; float f = 1. - abs(dot(normalize(vn), normalize(cameraPosition - wp))); col = vec4(vec3(1., .42, .06) * (.10 + 1.1 * f * f), 1.); }', u, { uni: here, transparent: true, blending: T.AdditiveBlending, depthWrite: false, depthFunc: T.GreaterDepth, stencilWrite: true, stencilRef: 2, stencilFunc: T.NotEqualStencilFunc }), 1) : null;
     for (const o of [mesh, shade, ghost]) if (o) { o.instanceMatrix = mesh.instanceMatrix; o.frustumCulled = false; o.count = 0; scene.add(o); } mesh.instanceMatrix.setUsage(T.DynamicDrawUsage); shade.renderOrder = -9; if (ghost) ghost.renderOrder = 3;
     people[name] = { mesh, shade, ghost, at, max, n: 0, clips: g.clips, hand: g.hand, left: g.left };
   }
