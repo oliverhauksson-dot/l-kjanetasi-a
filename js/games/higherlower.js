@@ -79,16 +79,18 @@
     return { title, topics: usable, skipped };
   }
 
-  let quiz = null, quizError = '';
+  let quiz = null, quizError = '', ready = null;
   // Asks the server every time if the file changed (no-cache), so a new week's questions show up right away.
-  const ready = fetch((Arcade.root || '') + FILE, { cache: 'no-cache' }) // From the site's top folder, also on the game's own page.
+  // If it could not load (no internet for a moment), the next time the game is opened asks again.
+  const ask = () => ready || (ready = fetch((Arcade.root || '') + FILE, { cache: 'no-cache' }) // From the site's top folder, also on the game's own page.
     .then((r) => { if (!r.ok) throw new Error(r.status); return r.text(); })
     .then((text) => {
       quiz = parse(text);
       if (quiz.skipped.length) console.warn('Higher or Lower skipped these lines in ' + FILE + ':', quiz.skipped);
       if (!quiz.topics.length) quizError = 'There are no questions yet. Every TOPIC in ' + FILE + ' needs at least 2 cards.';
     })
-    .catch(() => { quizError = 'The questions could not load. Check your connection and try again.'; });
+    .catch(() => { quizError = 'The questions could not load. Check your connection and try again.'; ready = null; }));
+  ask();
 
   // A Commons file name becomes a 250 pixel wide picture, and its credit links to the file's page on Commons.
   // A wide or big photo on a sharp screen (most phones) asks for 500 pixels, so it does not look blurry.
@@ -132,10 +134,11 @@
       const box = $('#mem'); box.className = 'hl'; box.onclick = null; box.innerHTML = '';
       this.box = box;
       const run = this.run = {}; // A new run (Play again) makes the old one's waiting steps do nothing.
+      if (!quiz && !ready) quizError = '';
       if (quiz || quizError) this.begin();
       else {
         box.append(el('p', 'hlmsg', 'Loading the questions...'));
-        ready.then(() => { if (this.run === run) this.begin(); });
+        ask().then(() => { if (this.run === run) this.begin(); });
       }
     },
     begin() {

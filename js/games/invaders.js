@@ -32,8 +32,9 @@
       if (e.code === 'ArrowRight' || e.code === 'KeyD') { this.right = down; this.target = null; }
       if (e.code === 'Space' && down) this.fire();
     },
+    twoThumbs: 'fire', // One thumb moves the ship and the other one shoots.
     point(p) { this.target = p.x; },
-    tap() { this.fire(); },
+    press(down) { if (down) this.fire(); }, // On the way down, not with tap(): a click while the mouse moves is not a tap.
     update(dt) {
       if (this.target !== null) this.px += clamp(this.target - 16 - this.px, -400 * dt, 400 * dt);
       if (this.left) this.px -= 300 * dt;

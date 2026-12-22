@@ -635,7 +635,8 @@
       return true;
     },
     allowed() { return sfx.on && save.set.music; },
-    latency() { const ac = this.ac; return ac ? (ac.outputLatency || 0) + (ac.baseLatency || 0) - save.set.offset / 1000 : 0; },
+    // How much earlier than the runner the notes are sent out, so they are heard on time. + on Audio delay sends them even earlier.
+    latency() { const ac = this.ac; return ac ? (ac.outputLatency || 0) + (ac.baseLatency || 0) + save.set.offset / 1000 : 0; },
     // Starts a song from position x (in 16ths) at game time t. w: the world (for its tempo changes and cues).
     start(song, w, x, t, menu) {
       this.stop();
@@ -659,13 +660,14 @@
     // Called every game step with the runner's position and the game time. Returns a small time correction (seconds)
     // that keeps the game in step with the sound card.
     update(x, t, w) {
+      if (this.on && !this.allowed()) this.stop(); // SOUND OFF was pressed in the middle of a song.
       if (!this.on || !this.bus || this.ac.state !== 'running') return 0;
       const ac = this.ac, now = ac.currentTime;
       if (this.next < x - 1) this.next = Math.ceil(x); // after a pause, don't play the missed notes
       let drift = (now - this.anchor) - t; // > 0: the sound is ahead of the game.
       if (Math.abs(drift) > 0.15) { this.anchor = now - t; drift = 0; }
       const lat = this.latency();
-      const horizon = now + 0.12;
+      const horizon = now + 0.12 + Math.max(0, -lat); // With a minus delay the notes go out late, so they are planned further ahead.
       for (let guard = 0; guard < 64; guard++) {
         const n = this.next;
         const tn = this.anchor + t + timeBetween(w, x, Math.max(x, n)) - lat;
@@ -921,10 +923,13 @@
   const KEY = 'arcade:rhythm-save';
   const DEF_SET = { music: true, sfx: true, fx: true, shake: true, offset: 0 };
   const save = (() => {
-    const d = { coins: 0, lv: [], chars: [0], trails: [0], char: 0, trail: 0, combo: 0, ebest: 0, set: Object.assign({}, DEF_SET) };
+    const d = { ver: 2, coins: 0, lv: [], chars: [0], trails: [0], char: 0, trail: 0, combo: 0, ebest: 0, set: Object.assign({}, DEF_SET) };
     try {
       const v = JSON.parse(localStorage.getItem(KEY) || 'null');
-      if (v && typeof v === 'object') { Object.assign(d, v); d.set = Object.assign({}, DEF_SET, v.set || {}); }
+      if (v && typeof v === 'object') {
+        Object.assign(d, v); d.set = Object.assign({}, DEF_SET, v.set || {});
+        if (!v.ver) d.set.offset = Math.abs(d.set.offset); // Before version 2, minus on Audio delay did what + does now.
+      }
     } catch (e) {}
     if (!Array.isArray(d.lv)) d.lv = [];
     for (let i = 0; i < LEVELS.length; i++) d.lv[i] = Object.assign({ best: 0, pbest: 0, done: false, pdone: false, coins: 0, att: 0, score: 0, combo: 0 }, d.lv[i] || {});
@@ -957,7 +962,12 @@
       if (again) { this.start(again.kind, again.li); return; }
       this.goMenu('menu');
     },
-    stop() { music.stop(); this.again = null; this.run = null; if (this.mode === 'play') this.mode = 'menu'; },
+    // Leaving with ◀ BACK in the middle of a run: the coins and the best Endless score are kept.
+    stop() {
+      if (this.run && this.run.kind === 'endless') save.ebest = Math.max(save.ebest, this.run.score);
+      writeSave(); music.stop(); this.again = null;
+      this.run = null; if (this.mode === 'play') this.mode = 'menu';
+    },
 
     /* ----- Loading: builds the 15 levels and the pictures, with a real progress bar ----- */
     loadStep() {
@@ -1079,14 +1089,16 @@
     },
     restart() {
       const r = this.run; if (!r) return;
+      if (r.kind === 'endless' && r.state === 'dead') { this.afterDeath(); return; } // The score first: it is saved with the Game over box.
       fx.click();
       if (r.kind === 'endless') { this.start('endless'); return; }
       this.spawn(null);
     },
     home(toLevels) {
       const r = this.run;
+      if (r && r.kind === 'endless' && r.state === 'dead') { this.afterDeath(); return; }
       music.stop();
-      if (r && r.kind === 'endless' && r.state !== 'dead' && r.score > 0) save.ebest = Math.max(save.ebest, r.score);
+      if (r && r.kind === 'endless' && r.score > 0) save.ebest = Math.max(save.ebest, r.score);
       writeSave();
       this.goMenu(toLevels && r && r.kind !== 'endless' ? 'levels' : 'menu');
     },
@@ -1115,7 +1127,7 @@
         const r = this.run;
         if (e.code === 'KeyR') this.restart();
         else if (e.code === 'KeyM' || e.code === 'KeyH') this.home(true);
-        else if (e.code === 'Enter' || (jumpKey && r && r.state !== 'go')) this.activate();
+        else if (e.code === 'Enter' || e.code === 'Space' || (jumpKey && r && r.state === 'done')) this.activate(); // In the pause menu ↑ and W move the highlight.
         else this.moveSel(e.code);
         return;
       }
@@ -1145,8 +1157,9 @@
       const b = list[clamp(this.sel, 0, list.length - 1)];
       if (b) b.act();
     },
-    press(down) {
+    press(down, e) {
       sfx.unlock();
+      if (down && e && e.target !== ctx.canvas) { this.jumpDown(); return; } // A tap beside the picture: no point() comes for it.
       if (down) this.pendPress = true; else { this.pendPress = false; this.release(); }
     },
     hit(q, b) { return q.x >= b.x && q.x <= b.x + b.w && q.y >= b.y && q.y <= b.y + b.h; },
@@ -1198,6 +1211,7 @@
         return;
       }
       let corr = 0;
+      if (!music.on && music.allowed() && sfx.ac && sfx.ac.state === 'running') music.start(r.song, r.w, r.p.x, r.p.t); // SOUND ON again: the song goes on from here.
       if (music.on && sfx.ac && sfx.ac.state === 'running') corr = music.update(r.p.x, r.p.t, r.w);
       r.acc += dt + corr;
       while (r.acc >= STEP && r.state === 'go') { r.acc -= STEP; this.tick(r); }
@@ -1279,6 +1293,7 @@
       this.burst(r, o.x, o.y, GOLD, 10, 3);
       r.coinsRun++;
       if (r.kind === 'practice') return;
+      setTimeout(writeSave, 0); // Right away, so the coin is kept if the page is closed in the middle of the run.
       r.score += 50;
       if (r.kind === 'endless') { save.coins++; setScore(r.score); }
       else {

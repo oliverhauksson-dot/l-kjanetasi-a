@@ -106,6 +106,8 @@
       if (this.drag) { const t = this.target(); if (t) this.place(t.i, t.r, t.c); }
       this.drag = null;
     },
+    // The game paused or the finger was taken away: the piece goes back to the tray instead of dropping where it hangs.
+    cancel() { this.drag = null; this.down = false; },
     point(p) {
       this.pos = p;
       if (this.down && !this.drag && !this.end) {
@@ -168,6 +170,8 @@
       if (t) {
         const p = this.tray[t.i];
         ctx.globalAlpha = 0.4; this.piece(p.m, p.c, OX + t.c * CS, OY + t.r * CS, CS); ctx.globalAlpha = 1;
+      } else if (this.sel && !this.drag) { // Picked with the keyboard and it doesn't fit here: show in red where it is.
+        ctx.globalAlpha = 0.7; this.piece(this.tray[this.sel.i].m, '#ff4d5e', OX + this.sel.c * CS, OY + this.sel.r * CS, CS); ctx.globalAlpha = 1;
       }
       this.flash.forEach((f) => {
         const k = f.t / 0.3, s = CS * (0.4 + 0.6 * k);
