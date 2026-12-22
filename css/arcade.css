@@ -1195,3 +1195,34 @@ html.touchui.lock .toasts { top: auto; bottom: max(14px, env(safe-area-inset-bot
 }
 @media (max-width: 759px) and (prefers-reduced-motion: reduce) { .boards #btabs, .boards.picking #btabs { transition: none; } }
 @media (max-width: 400px) { .top5 .tile { width: 116px; } } /* A bit of the third game shows, so it is clear that the top 5 slides. */
+
+/* ---------- Big screens (1360 px and wider): the front page sits on the left, next to the sidebar, and Jurtu TV gets
+   a column of its own on the right, in the room the page left empty there. It stays in view (sticky) while the top 5
+   and the rows of games scroll by. It is the same box as on smaller screens, only stacked: the screen on top, then
+   the game, player and score, then the channel keys beside PLAY (as on a phone). Narrower screens keep one column with
+   the TV between the rows. Here the TV stays while searching or with a category picked too, as it is beside the
+   games and not above them (on smaller screens it steps aside then, so the games come up). ---------- */
+@media (min-width: 1360px) {
+  .wrap { max-width: 1180px; margin: 0; }
+  .wrap > :is(.boards, .profile) { width: 100%; max-width: 860px; } /* The Leaderboard and My badges keep their width. */
+  #home { grid-template-columns: minmax(0, 1fr) 320px; column-gap: 28px; }
+  #home > * { grid-column: 1; }
+  #home > .tv {
+    grid-column: 2; grid-row: 1 / span 6; align-self: start; position: sticky; top: 16px;
+    grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; grid-template-areas: "tag" "set" "info"; padding: 16px 18px 18px;
+  }
+  .tv .tvtag { margin: 0 0 12px; font-size: 9px; letter-spacing: .5px; white-space: nowrap; } /* "JURTU TV · BEST RUNS OF THE DAY" on one line. */
+  .tv .tvset { width: 100%; margin: 0 0 14px; align-self: start; }
+  .tv .tvinfo { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "game score" "who score" "btns btns"; column-gap: 14px; align-items: start; }
+  .tv .tvgame { grid-area: game; font-size: 17px; margin: 0 0 6px; }
+  .tv .tvwho { grid-area: who; }
+  .tv .tvwho span { min-height: 3em; } /* Room for two lines, so nothing under the box moves between channels. */
+  .tv .tvscore { grid-area: score; margin: 0; flex-direction: column; align-items: flex-end; gap: 6px; }
+  .tv .tvbtns { grid-area: btns; display: flex; align-items: stretch; gap: 8px; margin-top: 14px; }
+  .tv .tvchs { margin: 0; padding: 0; display: flex; gap: 6px; }
+  .tv .tvchs button { width: 40px; height: 44px; padding: 0; justify-content: center; }
+  .tv .tvchs button i { width: 22px; height: 22px; font-size: 13px; }
+  .tv .tvchs button span, .tv .tvplay span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .tv .tvplay { flex: 1; min-width: 0; margin: 0; padding: 0 10px; position: relative; overflow: hidden; }
+  html #home:is(.searching, .browsing) > .tv { display: grid !important; }
+}
