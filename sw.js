@@ -19,8 +19,8 @@ const CORE = ['./', 'css/arcade.css', 'css/xmas.css', 'js/arcade.js', 'js/vendor
   'fonts/press-start-2p.woff2', 'fonts/ibm-plex-mono-400.woff2', 'fonts/ibm-plex-mono-600.woff2',
   'manifest.webmanifest', 'icons/icon-192.png',
   ...GAMES.filter((g) => !GAMES3D.includes(g)).map((g) => 'js/games/' + g + '.js')];
-// The spiral behind the front page and the glowing jurtu.com (js/glow.js).
-CORE.push('js/line-spiral.js', 'js/neon-logo.js', 'js/glow.js', 'fonts/archivo-logo.woff2');
+// The glowing jurtu.com (js/glow.js). The spiral behind the page (js/line-spiral.js) is switched off.
+CORE.push('js/neon-logo.js', 'js/glow.js', 'fonts/archivo-logo.woff2');
 // The site's letters (fonts/fonts.css).
 CORE.push('fonts/archivo-wide-700.woff2');
 // The random game button, the thumbs up and the moving previews on the front page (the preview clips themselves are not saved).

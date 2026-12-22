@@ -1,5 +1,6 @@
 /* Christmas on jurtu.com: northern lights, falling snow, fairy lights, Santa's sleigh, a little tree with a gold star,
-   snow on the game cards, a live countdown to Christmas Eve and snowy hills.
+   snow on the game cards and snowy hills. The live countdown to Christmas Eve under the title is switched off
+   (COUNTDOWN below: true brings it back).
    It shows by itself from 14 November to 6 January. The rest of the year this file does nothing.
    To look at it on any other day, add ?xmas to the address (jurtu.com/?xmas). ?xmas=off hides it.
    The styles are in css/xmas.css, which is only downloaded while the decorations are on. */
@@ -9,6 +10,8 @@
   const ask = new URLSearchParams(location.search).get('xmas');
   const inSeason = (month === 10 && day >= 14) || month === 11 || (month === 0 && day <= 6);
   if (ask === 'off' || (ask === null && !inSeason)) return;
+
+  const COUNTDOWN = false; // oliver took the big countdown off the front page (22 Dec 2026), so the games come sooner.
 
   const el = (tag, cls, html) => {
     const e = document.createElement(tag);
@@ -137,7 +140,7 @@
     document.body.prepend(aurora());
     document.body.append(sleigh());
     const title = document.querySelector('.marquee h1');
-    if (title) { title.parentNode.append(tree()); title.closest('.marquee').after(countdown()); }
+    if (title) { title.parentNode.append(tree()); if (COUNTDOWN) title.closest('.marquee').after(countdown()); }
     snow();
   }
 
