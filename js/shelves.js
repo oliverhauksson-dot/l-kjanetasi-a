@@ -1,6 +1,8 @@
 /* The front page's rows of games, like the big game sites have, instead of one long list of every game:
    - Top 5 most played: the five games played most in the last 30 days (the counts js/popular.js gets from the
      leaderboard server and saves as "arcade:plays"), with their place 1 to 5.
+   - Trending this week: the games played this week (the last 7 days), the ones that went up most since the week
+     before first, marked ▲. It shows once the server sends weekly counts and at least TREND_MIN games were played.
    - A row for each kind of game in the sidebar (_includes/nav.html): Recently played and New games near the top,
      then Sports, Racing, Action... further down. Each row slides sideways and has an "All" link that shows that
      kind's whole list (js/sidebar.js). The order in each row is the most played first, as in the big list.
@@ -14,6 +16,7 @@
   const home = $('home'), menu = $('menu'), side = $('side'), top = $('top5'), shelfA = $('shelvesA'), shelfB = $('shelvesB');
   if (!A || !home || !menu || !top || !shelfA || !shelfB) return;
   const TOP = 5;
+  const TREND = 10, TREND_MIN = 3; // Trending this week: at most 10 games, and no row with fewer than 3.
   const today = new Date().toISOString().slice(0, 10); // The same day js/popular.js uses for data-new.
   const cards = () => [...menu.querySelectorAll('.card[data-game]')];
   const load = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
@@ -38,11 +41,12 @@
   }
 
   // One tile: the picture and the name. A click on it is a click on the game's card.
-  function tile(card, rank) {
+  function tile(card, rank, up) {
     const gid = card.dataset.game, b = document.createElement('button');
     b.type = 'button'; b.className = 'tile'; b.dataset.for = gid;
     const pic = document.createElement('span'); pic.className = 'tpic'; pic.append(art(card));
     if (rank) { const r = document.createElement('i'); r.className = 'trank r' + rank; r.textContent = rank; pic.append(r); }
+    else if (up) { const u = document.createElement('i'); u.className = 'tup'; u.textContent = '▲'; u.title = 'Played more than last week'; pic.append(u); }
     else if (isNew(card)) { const n = document.createElement('i'); n.className = 'tnew'; n.textContent = 'NEW'; pic.append(n); }
     const name = document.createElement('span'); name.className = 'tname'; name.textContent = card.querySelector('h2').textContent;
     b.append(pic, name);
@@ -95,26 +99,50 @@
     return all.filter((c) => (c.dataset.cats || '').split(' ').includes(key));
   }
 
-  function row(def) {
-    const key = def.dataset.cat, games = members(key);
-    if (!games.length) return null;
+  // A row: its heading (an icon and a name), arrows, an "All" link if it has one, and the tiles.
+  function shelf(key, icon, title, tiles, href) {
     const sec = document.createElement('section'); sec.className = 'shelf'; sec.dataset.row = key;
     const head = document.createElement('div'); head.className = 'shelf-h';
     const h = document.createElement('h2');
-    const icon = def.querySelector('svg'); if (icon) h.append(icon.cloneNode(true));
-    h.append(def.dataset.title || def.textContent.trim());
-    const all = document.createElement('a'); all.className = 'shelf-all'; all.href = def.getAttribute('href'); all.dataset.go = '';
-    all.textContent = 'All ' + games.length + ' ›';
+    if (icon) h.append(icon.cloneNode(true));
+    h.append(title);
     const strip = document.createElement('div'); strip.className = 'strip';
-    games.forEach((c) => strip.append(tile(c)));
-    head.append(h, ...arrows(strip), all);
+    strip.append(...tiles);
+    head.append(h, ...arrows(strip));
+    if (href) {
+      const all = document.createElement('a'); all.className = 'shelf-all'; all.href = href; all.dataset.go = '';
+      all.textContent = 'All ' + tiles.length + ' ›';
+      head.append(all);
+    }
     sec.append(head, strip);
     return sec;
+  }
+
+  function row(def) {
+    const games = members(def.dataset.cat);
+    if (!games.length) return null;
+    return shelf(def.dataset.cat, def.querySelector('svg'), def.dataset.title || def.textContent.trim(), games.map((c) => tile(c)), def.getAttribute('href'));
+  }
+
+  // Trending this week: every game played in the last 7 days, the biggest rise since the 7 days before first, then the
+  // most played. Nothing before the server sends weekly counts (an older leaderboard server doesn't).
+  const TREND_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 17 6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>';
+  function trending() {
+    const saved = load('arcade:plays'), week = saved && saved.week, last = (saved && saved.lastweek) || {};
+    if (!week || typeof week !== 'object') return null;
+    const all = cards(), n = (o, c) => Number(o[c.dataset.game]) || 0;
+    const list = all.filter((c) => n(week, c) > 0)
+      .sort((x, y) => (n(week, y) - n(last, y)) - (n(week, x) - n(last, x)) || n(week, y) - n(week, x) || all.indexOf(x) - all.indexOf(y))
+      .slice(0, TREND);
+    if (list.length < TREND_MIN) return null;
+    const icon = document.createElement('span'); icon.innerHTML = TREND_ICON;
+    return shelf('trending', icon.firstChild, 'Trending this week', list.map((c) => tile(c, 0, n(week, c) > n(last, c))));
   }
 
   function paintRows() {
     const defs = side ? [...side.querySelectorAll('a[data-cat]')] : [];
     const a = [], b = [];
+    const hot = trending(); if (hot) a.push(hot); // Right under the top 5.
     defs.forEach((def) => {
       const key = def.dataset.cat;
       if (key === 'all') return; // That is the big list itself.
@@ -155,8 +183,12 @@
   home.classList.add('has-shelves');
   // The first play counts on this device just came in: the top 5 and the rows are put right once. Later counts wait
   // for the next visit, so nothing moves under a finger (js/popular.js does the same with the big list).
-  document.addEventListener('arcade-plays', () => {
-    if (fromCounts) return;
+  document.addEventListener('arcade-plays', (e) => {
+    if (fromCounts) {
+      // Weekly counts for the first time (the server just got them): Trending this week comes in once.
+      if (e.detail && e.detail.week && !shelfA.querySelector('[data-row="trending"]')) setTimeout(paintRows, 0);
+      return;
+    }
     paintTop();
     setTimeout(paintRows, 0); // Once js/popular.js has put the big list in the new order.
   });
