@@ -29,7 +29,7 @@
   };
   const ORDER = ['classic', 'rush', 'relax'];
   const INK = '#1d1b26', GRAPE = '#6658D3', SUN = '#ffd23f', ROSE = '#ff4f9a';
-  const TOUCH = typeof matchMedia === 'function' && (matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window);
+  const TOUCH = Arcade.touch; // Only for the texts. A laptop with a touch screen counts as a computer: there you must hold the button.
 
   // A chunky font for the big words (Lilita One, served from this site). Until it has loaded the fallback is used.
   const BIG = '"Lilita One", "Arial Black", Impact, sans-serif';

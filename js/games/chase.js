@@ -11,7 +11,13 @@
 
   let T = null, failed = false;
   const here = document.currentScript ? document.currentScript.src : location.href;
-  import(new URL('../vendor/three.module.min.js', here).href).then((m) => { T = m; }, () => { failed = true; });
+  // Asked for again each time the game is opened, until it is there. The ?again is for browsers that remember a failed import.
+  let tries = 0;
+  const load3d = () => {
+    failed = false;
+    import(new URL('../vendor/three.module.min.js', here).href + (tries++ ? '?again=' + tries : '')).then((m) => { T = m; }, () => { failed = true; });
+  };
+  load3d();
 
   // The city is a 7 x 7 grid of blocks with roads between them and round the outside.
   const ROAD = 80, BLOCK = 200, PITCH = ROAD + BLOCK, NB = 7, WORLD = ROAD + NB * PITCH;
@@ -361,7 +367,7 @@
   }
 
   const chase = {
-    W: 400, H: 560, color: 'var(--pink)', title: 'Police Chase', label: 'Score',
+    W: 400, H: 560, color: 'var(--pink)', title: 'Police Chase', label: 'Score', twoThumbs: 'steer',
     ownQuality: 1, lowest: false, // The shell leaves the picture quality to this game (see quality()); lowest: it can't go lighter.
     quietScore: true, // The score ticks up every moment you survive, so coins get their own sound instead of a beep.
     intro: "Don't let the police catch you! Drive round the city, grab coins and speed boosts, and make the police crash into each other. They catch you 3 times and it's over.",
@@ -370,6 +376,7 @@
     // Closing the game gives the 3D picture's memory back (see Arcade.free3d). draw() builds it again next time.
     stop() { if (G) { lastQ = G.q; if (Arcade.free3d) Arcade.free3d(G.r); G = null; } },
     reset() {
+      if (failed && !T) load3d();
       this.t = 0; this.clock = 0; this.bonus = 0; this.score = 0; this.lives = LIVES;
       const sx = ROAD + 3 * PITCH - ROAD / 2, sy = ROAD + 3 * PITCH - ROAD / 2; // The middle crossing of the city.
       this.pl = { x: sx, y: sy, a: -Math.PI / 2, vx: 0, vy: 0, speed: 0, slide: 0, safe: 0, boost: 0 };
@@ -377,7 +384,7 @@
       this.cops = []; this.coins = []; this.power = null; this.powerAt = 8;
       this.puffs = []; this.pops = []; this.rings = []; // rings: looks only, a gold ring where a coin was picked up.
       this.bigS = { s: 2.6, a: 0 }; tween(this.bigS, { s: 1, a: 1 }, 600, { ease: 'bounce' }); // GET AWAY! drops in.
-      this.keys = {}; this.stick = { down: false, base: null, x: 0, y: 0 };
+      this.keys = {}; this.stick = { down: false, id: 0, base: null, bases: {}, x: 0, y: 0 };
       this.freeze = 0; this.siren = 0; this.sirenHi = false;
       this.field = new Int16Array(GN * GN); this.fieldAt = 0; this.map();
       while (this.coins.length < 7) this.addCoin();
@@ -391,11 +398,17 @@
       const k = { ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r' }[e.code];
       if (k) this.keys[k] = down;
     },
-    press(down) { this.stick.down = down; if (!down) this.stick.base = null; },
+    // Every finger has its own middle for the stick (base). When the second thumb lifts and the first one is still down,
+    // the shell hands the stick back to it, and it still points the way it did.
+    press(down, e) {
+      const s = this.stick;
+      s.down = down; s.base = null; s.id = e ? e.pointerId : 0;
+      if (down && e && e.type === 'pointerdown') delete s.bases[s.id]; // It just landed: a new middle.
+    },
     point(p) {
       const s = this.stick;
       if (!s.down) return;
-      if (!s.base) s.base = { x: p.x, y: p.y };
+      if (!s.base) s.base = s.bases[s.id] = s.bases[s.id] || { x: p.x, y: p.y };
       let dx = (p.x - s.base.x) / 40, dy = (p.y - s.base.y) / 40;
       const m = Math.hypot(dx, dy);
       if (m > 1) { dx /= m; dy /= m; }

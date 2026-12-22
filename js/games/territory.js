@@ -28,7 +28,7 @@
 (() => {
   const { ctx, clamp, setScore, over, sfx, shake, calm } = Arcade;
 
-  const TOUCH = typeof matchMedia === 'function' && (matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window);
+  const TOUCH = Arcade.touch; // Only for the texts. A laptop with a touch screen counts as a computer: it has the arrow keys.
   // A wide screen (a computer, a phone held sideways) gets a wide game; a phone held upright a tall one.
   const WIDE = typeof innerWidth === 'number' && innerWidth > innerHeight * 1.1;
   // A phone held sideways is short, so it gets a smaller wide game (everything in it looks bigger).
@@ -811,7 +811,7 @@
 
   /* ---------- The game ---------- */
   const game = {
-    W, H, color: 'var(--cyan)', title: 'Territory.io', label: 'Points', quietScore: true, noBoard: true,
+    W, H, color: 'var(--cyan)', title: 'Territory.io', label: 'Points', quietScore: true, noBoard: true, twoThumbs: 'steer',
     hint: TOUCH
       ? 'Drag to steer. Loop back to your land to capture. Keep your trail safe!'
       : '<kbd>←</kbd><kbd>↑</kbd><kbd>→</kbd><kbd>↓</kbd> or <kbd>WASD</kbd> to steer (or drag). Leave your land, loop back to capture it. <kbd>P</kbd> pause, <kbd>R</kbd> restart, <kbd>M</kbd> menu',
@@ -909,6 +909,7 @@
         this.addCoins(bonus);
         if (m === 10) Arcade.stat('terr10');
       }
+      r.peak = Math.max(r.peak, p); // Before finish(): the box shows the land that won the map.
       if (p >= WIN_PCT && this.phase === 'play') this.finish(true);
     },
     humanKO(v) {
@@ -945,11 +946,14 @@
     /* ----- Input ----- */
     turn(d) {
       if (this.phase !== 'play' || this.confirm || !human || !human.alive) return;
-      world.waiting = false;
-      const p = human, last = p.q.length ? p.q[p.q.length - 1] : p.d;
+      const p = human;
+      // The first press starts the run and can go any way: the square hasn't moved yet, so there is no U-turn.
+      if (world.waiting) { world.waiting = false; p.d = d; p.q.length = 0; return; }
+      const last = p.q.length ? p.q[p.q.length - 1] : p.d;
       if (d === last || d === ((last + 2) & 3)) return;
-      // Just left the middle of a cell: turn right away, so it feels instant.
-      if (!p.q.length && p.prog < 0.22 && inb(p.x + DX[d], p.y + DY[d])) { p.d = d; p.prog = 0; return; }
+      // Just left the middle of a cell: turn right away, so it feels instant. Not when your own trail is there: in a quick
+      // turn back beside the trail the second turn comes in the same cell, so it waits for the next one.
+      if (!p.q.length && p.prog < 0.22 && okDir(p, d)) { p.d = d; p.prog = 0; return; }
       if (p.q.length < 2) p.q.push(d);
     },
     key(e, down) {
@@ -1012,8 +1016,7 @@
       if (this.phase === 'play' && !this.confirm) {
         const b = hudButtons();
         if (inside(p, b.pause) || inside(p, b.restart) || inside(p, b.menu)) return;
-        this.stick = { ox: p.x, oy: p.y, kx: 0, ky: 0, d: -1 };
-        world.waiting = false;
+        this.stick = { ox: p.x, oy: p.y, kx: 0, ky: 0, d: -1 }; // The run starts with the first turn(), once we know which way.
       }
     },
     tap() {

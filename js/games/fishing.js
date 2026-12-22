@@ -243,7 +243,7 @@
     press(down) { this.input(down); },
     input(down) {
       if (down === this.held) return;
-      this.held = down;
+      this.held = down; this.heldT = 0;
       if (down) this.onPress(); else this.onRelease();
     },
     onPress() {
@@ -401,6 +401,7 @@
     /* ---------- Update ---------- */
     update(dt) {
       this.t += dt;
+      if (this.held) this.heldT += dt;
       const busy = ['fight', 'lift', 'show', 'lost'].includes(this.state);
       if (this.left > 0) {
         this.left = Math.max(0, this.left - dt);
@@ -423,7 +424,10 @@
       for (const f of this.fish) if (f.kind === 'gold' && Math.random() < dt * 4) this.parts.push({ x: f.x + rand(-10, 10), y: f.y + rand(-6, 6), vx: 0, vy: -10, life: 0.6, c: '#fff4b0', s: 2, star: true });
 
       const s = this.state, L = this.lure;
-      if (s === 'charge') {
+      if (s === 'aim') {
+        // Holding since just before the rod was ready counts too. A short tap that only closes the catch card doesn't cast.
+        if (this.held && this.heldT > 0.3) { this.state = 'charge'; this.charge = 0; this.chargeT = 0; }
+      } else if (s === 'charge') {
         // The power swings up and down while you hold, so you have to let go at the right time.
         this.chargeT += dt; this.charge = 1 - Math.abs(1 - (this.chargeT * 0.9) % 2);
       } else if (s === 'fly') {
