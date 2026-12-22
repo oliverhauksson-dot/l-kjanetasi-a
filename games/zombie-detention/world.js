@@ -1,10 +1,11 @@
-/* Zombie Detention, small test: everything that is drawn.
+/* Zombie Detention, everything that is drawn.
    Each room was built and lit in Blender (light maps + colour table), so the browser only has to look the light up.
    Characters are vertex tables: every frame of every walk is stored in a texture and picked in the vertex shader, so a
    whole horde is one draw call per kind of zombie. Their light comes from one small light map of the whole school.
    Shadows are the same shapes pressed flat along the sun. They only mark the floor (in the stencil), and the marked floor is
    then painted again without sunlight, so a shadow never looks darker than a real one would.
-   Walls south of you sink down, or you would only see their backs. */
+   Walls south of you sink down, or you would only see their backs.
+   The roof is a room of its own, next to the school on the map: zone(true) shows it, with the street far below. */
 function createWorld(canvas, base) {
   const T = THREE, D = window.ZOMBIE_DATA, MAP = window.ZOMBIE_MAP, WX = MAP.x1 - MAP.x0, WZ = MAP.z1 - MAP.z0;
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -64,17 +65,17 @@ function createWorld(canvas, base) {
   // Where there is floor (rooms and doorways). Zombies coming in through a dark door are not drawn before they are inside.
   const inside = new T.DataTexture(new Uint8Array(Math.round(WX * 8) * Math.round(WZ * 8)), Math.round(WX * 8), Math.round(WZ * 8), T.RedFormat); inside.magFilter = inside.minFilter = T.LinearFilter; inside.unpackAlignment = 1;
   { const d = inside.image, fill = (x0, z0, x1, z1) => { for (let j = Math.max(0, Math.round((MAP.z1 - z1) * 8)); j < Math.min(d.height, Math.round((MAP.z1 - z0) * 8)); j++) for (let i = Math.max(0, Math.round((x0 - MAP.x0) * 8)); i < Math.min(d.width, Math.round((x1 - MAP.x0) * 8)); i++) d.data[j * d.width + i] = 255; };
-    for (const o of MAP.rooms) fill(o.x - o.X - .3, o.z - o.Y - .3, o.x + o.X + .3, o.z + o.Y + .3); inside.needsUpdate = true; }
+    for (const o of MAP.rooms) { const e = o.open ? 1.6 : .3; fill(o.x - o.X - e, o.z - o.Y - e, o.x + o.X + e, o.z + o.Y + e); } inside.needsUpdate = true; }
   const U = { // Uniforms that every material shares (the same objects, so one change reaches all).
     lut: { value: lut }, res: { value: new T.Vector2(1, 1) }, time: { value: 0 }, sunDir: { value: SUN }, fine: { value: 1 },
     flash: { value: new T.Vector4(0, 0, 0, 0) }, flashCol: { value: new T.Vector3(1, .55, .18) },
     tAmb: { value: tex('world-amb.webp') }, tSun: { value: tex('world-sun.webp', false, 1280) }, tIn: { value: inside },
     lampPos: { value: [0, 0, 0].map(() => new T.Vector3(0, -99, 0)) }, lampCol: { value: [0, 0, 0].map(() => new T.Vector3()) },
-    rAmb: { value: MAP.amb }, rSun: { value: MAP.sun }, sign: { value: 1 }, dim: { value: 0 }, you: { value: new T.Vector2() },
+    rAmb: { value: MAP.amb }, rSun: { value: MAP.sun }, sign: { value: 1 }, dim: { value: 0 }, white: { value: 0 }, you: { value: new T.Vector2() },
   };
   const COMMON = `
     precision highp float; precision highp sampler3D;
-    uniform sampler3D lut; uniform vec2 res; uniform float time, fine, sign, dim; uniform vec4 flash; uniform vec3 flashCol, sunDir;
+    uniform sampler3D lut; uniform vec2 res; uniform float time, fine, sign, dim, white; uniform vec4 flash; uniform vec3 flashCol, sunDir;
     uniform sampler2D tAmb, tSun, tIn; uniform float rAmb, rSun;
     vec2 floorUv(vec2 p){ return vec2(p.x - ${MAP.x0.toFixed(2)}, ${MAP.z1.toFixed(2)} - p.y) / vec2(${WX.toFixed(2)}, ${WZ.toFixed(2)}); }
     vec3 un(vec3 c, float r){ return c * c * r; }`;
@@ -83,7 +84,7 @@ function createWorld(canvas, base) {
       vec2 q = gl_FragCoord.xy / res - .5; float v = 1. - .42 * smoothstep(.28, .85, length(q * vec2(1.05, 1.)));
       c = max(c, 0.) * v; vec3 e = clamp((log2(c + 1e-6) + 10.) / 16.5, 0., 1.);
       c = texture(lut, e * (31. / 32.) + .5 / 32.).rgb;
-      return mix(c, vec3(c.g * .5, 0., 0.) + c * vec3(1.05, .55, .55), dim);
+      return mix(mix(c, vec3(c.g * .5, 0., 0.) + c * vec3(1.05, .55, .55), dim), vec3(1., .96, .86), white);
     }
     vec3 flashAt(vec3 p){ vec3 d = p - flash.xyz; return flashCol * flash.w / (1. + dot(d, d) * 1.6); }
     float inRoom(vec3 p){ return step(.5, texture(tIn, floorUv(p.xz)).r); }`;
@@ -115,7 +116,7 @@ function createWorld(canvas, base) {
     // Doorways: middle x and z, half width, half depth. They get a floor, and nothing hangs over them when the wall is down.
     const doors = [...o.doors.north.map((x) => [x, -o.Y - .3, .85, .3]), ...o.doors.west.map((z) => [-o.X - .3, z, .3, .85]), ...o.doors.east.map((z) => [o.X + .3, z, .3, .85]), ...o.dark.map(([x, z, dx, dz]) => dz ? [x, -o.Y - .15, .85, .15] : [-Math.sign(dx) * (o.X + .15), z, .15, .85])];
     for (const [x, z, w, d] of doors) { const m = new T.Mesh(sillGeo, sill); m.position.set(x, 0, z); m.scale.set(w * 2, 1, d * 2); m.renderOrder = -9.5; at.add(m); }
-    const u = { tFloor: { value: tex(o.name + '-floor.webp', true, 1536) }, tWet: { value: tex(o.name + '-wet.webp', false, 640) }, tA: { value: tex(o.name + '-amb.webp') }, tS: { value: tex(o.name + '-sun.webp', false, 1024) }, rA: { value: o.range.amb }, rS: { value: o.range.sun },
+    if (!doors.length) doors.push([0, -999, .1, .1]); const u = { tFloor: { value: tex(o.name + '-floor.webp', true, 1536) }, tWet: { value: tex(o.name + '-wet.webp', false, 640) }, tA: { value: tex(o.name + '-amb.webp') }, tS: { value: tex(o.name + '-sun.webp', false, 1024) }, rA: { value: o.range.amb }, rS: { value: o.range.sun },
       signAt: { value: o.signs.map((s) => new T.Vector4(o.x + s[0], s[1], s[2], s[3])) }, signCol: { value: o.signs.map((s) => new T.Vector3(s[4], s[5], s[6])) }, northWall: { value: o.z - o.Y }, cut: cutAt };
     // The floor. A long hall is stored as strips above each other.
     const g = new T.BufferGeometry(), v = [], q = [], ix = []; for (let k = 0; k < o.rows; k++) { const x0 = -o.X + 2 * o.X * k / o.rows, x1 = x0 + 2 * o.X / o.rows, i = k * 4; v.push(x0, 0, o.Y, x1, 0, o.Y, x1, 0, -o.Y, x0, 0, -o.Y); const a = 1 - (k + 1) / o.rows, b = 1 - k / o.rows; q.push(0, a, 1, a, 1, b, 0, b); ix.push(i, i + 1, i + 2, i, i + 2, i + 3); }
@@ -138,13 +139,17 @@ function createWorld(canvas, base) {
     if (o.name === 'canteen') { // Sunset behind the canteen's windows.
       const sky = new T.Mesh(new T.PlaneGeometry(14, 2.6), mat('out vec2 vu; void main(){ vu = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', 'in vec2 vu; void main(){ col = vec4(grade(mix(vec3(5.5, 1.9, .55), vec3(2.2, .5, .75), vu.y)), 1.); }'));
       sky.rotation.y = -Math.PI / 2; sky.position.set(o.X + .28, 1.4, 0); signs.add(sky); }
-    return { ...o, at, cutAt, lit, signs };
+    at.visible = !o.open; return { ...o, at, cutAt, lit, signs };
   });
+  // The street below the roof: one picture on a flat plane, drawn from the camera's angle.
+  const roof = rooms.find((o) => o.open), Y = MAP.yard, street = new T.Mesh(new T.PlaneGeometry(Y.x * 2, Y.y1 - Y.y0).rotateX(-Math.PI / 2), mat('out vec2 q; void main(){ q = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', `uniform sampler2D tStreet; in vec2 q; void main(){ vec3 c = un(texture(tStreet, q).rgb, ${Y.r.toFixed(2)}); col = vec4(grade(c * .85 + vec3(.012, .016, .030)), 1.); }`, { tStreet: { value: tex('roof-yard.webp', false, 1280) } }));
+  street.position.set(roof.x, Y.h, roof.z - (Y.y0 + Y.y1) / 2); street.visible = false; scene.add(street); let onRoof = false;
+  function zone(up) { onRoof = up; for (const o of rooms) o.at.visible = !!o.open === up; street.visible = up; plates.m.visible = !up; pools.length = 0; nextSplat = 0; }
   const LAMPS = MAP.rooms.flatMap((o) => o.signs.filter((s) => s[2] > .5).map((s) => ({ p: new T.Vector3(o.x + s[0], 2.1, o.z - o.Y + .6), c: new T.Vector3(s[4], s[5] + .05, s[6] + .08), flicker: s[4] < .05 && s[6] > .9 })));
   // Which walls are in the way, and which three signs light the characters.
   function lookFrom(x, z, dt) {
     U.you.value.set(x, z);
-    for (const o of rooms) { const want = o.z - o.Y > z - .1 ? LOW : HIGH, c = o.cutAt; c.value += (want - c.value) * Math.min(1, dt * 11); if (Math.abs(want - c.value) < .01) c.value = want; o.lit.visible = o.signs.visible = c.value > 2.2; }
+    for (const o of rooms) { const want = !o.open && o.z - o.Y > z - .1 ? LOW : HIGH, c = o.cutAt; c.value += (want - c.value) * Math.min(1, dt * 11); if (Math.abs(want - c.value) < .01) c.value = want; o.lit.visible = o.signs.visible = c.value > 2.2; }
     LAMPS.sort((a, b) => (a.p.x - x) ** 2 + (a.p.z - z) ** 2 - (b.p.x - x) ** 2 - (b.p.z - z) ** 2);
     for (let i = 0; i < 3; i++) { U.lampPos.value[i].copy(LAMPS[i].p); U.lampCol.value[i].copy(LAMPS[i].c).multiplyScalar(LAMPS[i].flicker ? U.sign.value : 1); }
   }
@@ -206,11 +211,11 @@ function createWorld(canvas, base) {
   function begin() { for (const k in chars) chars[k].count = 0; glow.n = blob.n = staples.n = 0; }
   function add(kind, x, z, dir, scale, a) {
     const c = chars[kind]; if (c.count >= c.max) return;
-    const i = c.count++; dummy.position.set(x, 0, z); dummy.rotation.set(a.lean || 0, dir, 0, 'YXZ'); dummy.scale.setScalar(scale); dummy.updateMatrix(); c.mesh.setMatrixAt(i, dummy.matrix);
+    const i = c.count++; dummy.position.set(x, a.y || 0, z); dummy.rotation.set(a.lean || 0, dir, 0, 'YXZ'); dummy.scale.setScalar(scale); dummy.updateMatrix(); c.mesh.setMatrixAt(i, dummy.matrix);
     c.anim.setXYZW(i, a.r0, a.r1, a.f, a.hurt || 0); c.more.setXYZW(i, a.act || 0, a.actW || 0, a.legs || 0, a.squash || 0);
     if (!(a.squash > .3)) {
-      quad(blob, x, .014, z, .62 * scale, .5);
-      if (kind !== 'player') quad(glow, x - Math.sin(dir) * .2 * scale, 1.78 * scale, z - Math.cos(dir) * .2 * scale, a.mad ? .46 : .30, a.mad ? .55 : .26, a.mad ? 1 : 1, a.mad ? .12 : .62, a.mad ? .05 : .08);
+      if (!a.y) quad(blob, x, .014, z, .62 * scale, .5);
+      if (kind !== 'player') quad(glow, x - Math.sin(dir) * .2 * scale, 1.78 * scale + (a.y || 0), z - Math.cos(dir) * .2 * scale, a.mad ? .46 : .30, a.mad ? .55 : .26, a.mad ? 1 : 1, a.mad ? .12 : .62, a.mad ? .05 : .08);
     }
   }
   function end() {
@@ -259,11 +264,15 @@ function createWorld(canvas, base) {
   function plate(x, z, w, d) { M4.compose(V2.set(x, -.02, z), Q.identity(), dummy.scale.set(w, .05, d)); plates.m.setMatrixAt(plates.n, M4); plates.tint.setXYZ(plates.n++, .13, .14, .15); plates.m.count = plates.n; }
   // Things made in Blender that lie or stand somewhere: the two guns and what you look for on the mission.
   const guns = {}, props = {}, shapes = {};
-  for (const [k, put, shape] of [['staple', guns, 'staple'], ['chalk', guns, 'chalk'], ['keys', props, 'keys'], ['fuse0', props, 'fuse'], ['fuse1', props, 'fuse'], ['fuse2', props, 'fuse'], ['power', props, 'power']]) {
+  for (const [k, put, shape] of [['staple', guns, 'staple'], ['chalk', guns, 'chalk'], ['keys', props, 'keys'], ['fuse0', props, 'fuse'], ['fuse1', props, 'fuse'], ['fuse2', props, 'fuse'], ['power', props, 'power'], ...[0, 1, 2, 3, 4, 5].map((i) => ['gear' + i, props, 'gear']), ['lift', props, 'lift'], ['door0', props, 'liftdoor'], ['door1', props, 'liftdoor'], ['heli', props, 'heli'], ['rotor', props, 'rotor'], ['tail', props, 'tailr']]) {
     put[k] = new T.Mesh(shapes[shape] = shapes[shape] || geometry(D.items[shape]), mat('out vec3 vn, wp, vc; void main(){ vc = color; vec4 p = modelMatrix * vec4(position, 1.); wp = p.xyz; vn = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * p; }',
       LIT + 'in vec3 vn, wp, vc; void main(){ vec3 n = normalize(vn); float sv; vec3 l = light(wp, n, sv); vec3 h = normalize(normalize(cameraPosition - wp) + sunDir); col = vec4(grade(vc * l + vec3(1., .6, .4) * pow(max(dot(n, h), 0.), 50.) * (sv * 2. + .25)), 1.); }', {}, { vertexColors: true }));
     put[k].visible = false; scene.add(put[k]);
   }
+  // The helicopter: the body, both rotors and a thin grey disc where the blades turn too fast to see.
+  const heli = new T.Group(), disc = new T.Mesh(new T.CircleGeometry(3.4, 48).rotateX(-Math.PI / 2), mat('out vec2 q; void main(){ q = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', 'in vec2 q; void main(){ float d = length(q) / 3.4, a = atan(q.y, q.x) * 2. + time * 9.; col = vec4(grade(vec3(.30, .32, .36)), (.10 + .10 * pow(.5 + .5 * sin(a), 3.) + .20 * smoothstep(.90, .97, d)) * (1. - smoothstep(.985, 1., d))); }', {}, { transparent: true, depthWrite: false, side: T.DoubleSide })); disc.renderOrder = 9;
+  heli.add(props.heli, props.rotor, props.tail, disc); props.rotor.position.set(0, 2.62, .1); disc.position.set(0, 2.66, .1); props.tail.position.set(.14, 1.98, 4.6); for (const k of ['heli', 'rotor', 'tail']) props[k].visible = true; heli.visible = false; scene.add(heli);
+  function fly(o) { heli.visible = !!o; if (!o) return; const t = U.time.value; heli.position.set(o.x, o.y, o.z); heli.rotation.set(o.pitch || 0, o.dir, o.roll || 0, 'YXZ'); props.rotor.rotation.y = t * 31; props.tail.rotation.x = t * 40; }
   // Staples: a flat bar with two legs that point forward. Bright while they fly, plain metal once they are stuck.
   const bars = [[.17, .026, .03, 0, 0], [.026, .026, .15, -.072, -.075], [.026, .026, .15, .072, -.075]].map(([w, h, d, x, z]) => new T.BoxGeometry(w, h, d).translate(x, 0, z)), U3 = new T.BufferGeometry();
   for (const k of ['position', 'normal']) { const a = bars.map((b) => b.attributes[k].array), f = new Float32Array(a.reduce((n, b) => n + b.length, 0)); let o = 0; for (const b of a) { f.set(b, o); o += b.length; } U3.setAttribute(k, new T.BufferAttribute(f, 3)); }
@@ -274,7 +283,7 @@ function createWorld(canvas, base) {
   const flat = (geo, vs, fs, order, o = {}) => { const c = { value: new T.Vector3() }, m = new T.Mesh(geo, mat('out vec2 q; out vec3 vn; void main(){ q = uv; vn = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }' + vs, 'uniform vec3 tone; in vec2 q; in vec3 vn; ' + fs, { tone: c }, o)); m.renderOrder = order; m.visible = false; m.tone = c.value; scene.add(m); return m; };
   const shine = { transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide };
   const arrowDown = new T.ExtrudeGeometry(new T.Shape([[-.13, .36], [-.13, .02], [-.34, .02], [0, -.36], [.34, .02], [.13, .02], [.13, .36]].map((p) => new T.Vector2(...p))), { depth: .14, bevelEnabled: false }).translate(0, 0, -.07);
-  const marks = [0, 1, 2].map(() => ({ beam: flat(new T.CylinderGeometry(1, 1, 1, 40, 1, true).translate(0, .5, 0), '', 'void main(){ float s = 1. - q.y; col = vec4(tone * s * s * .55, 1.); }', 4, shine),
+  const marks = [0, 1, 2, 3, 4, 5].map(() => ({ beam: flat(new T.CylinderGeometry(1, 1, 1, 40, 1, true).translate(0, .5, 0), '', 'void main(){ float s = 1. - q.y; col = vec4(tone * s * s * .55, 1.); }', 4, shine),
     tip: flat(arrowDown, '', 'void main(){ col = vec4(tone * (normalize(vn).z > .3 ? 1. : .42), 1.); }', 8) }));
   const chev = new T.BufferGeometry(); chev.setAttribute('position', new T.Float32BufferAttribute([0, 0, -.34, .30, 0, .14, 0, 0, -.02, -.30, 0, .14], 3)); chev.setAttribute('uv', new T.Float32BufferAttribute([0, 0, 0, 0, 0, 0, 0, 0], 2)); chev.setAttribute('normal', new T.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); chev.setIndex([0, 2, 1, 0, 3, 2]);
   const guide = flat(chev, '', 'void main(){ col = vec4(tone, .9); }', -6.5, { transparent: true, depthWrite: false, side: T.DoubleSide });
@@ -321,7 +330,7 @@ function createWorld(canvas, base) {
     motes.n = 0; if (U.fine.value) for (const m of mote) quad(motes, wrap(m[0] + Math.sin(t * .13 + m[3]) * .8, cam.x, 20), m[1] + Math.sin(t * .21 + m[3] * 2) * .3, wrap(m[2] + Math.cos(t * .11 + m[3]) * .8, cam.z, 14), m[4], .10 + .08 * Math.sin(t + m[3])); flush(motes);
     renderer.render(scene, camera);
   }
-  return { scene, camera, renderer, cam, U, chars, guns, laser, glow, puffs, rings, drops, bits, props, staples, staple, mark, point, begin, add, end, quad, flush, put, send, splat, pools, size, view, pointAt, draw,
+  return { scene, camera, renderer, cam, U, chars, guns, laser, glow, blob, puffs, rings, drops, bits, props, staples, staple, mark, point, begin, add, end, quad, flush, put, send, splat, pools, size, view, pointAt, draw,
     ready: async () => { await Promise.all(wait); for (let i = 0; i < all.length; i++) { renderer.initTexture(all[i]); onLoad(.75 + .25 * (i + 1) / all.length); await new Promise((r) => setTimeout(r)); } }, // Hand every picture to the graphics chip now, or each new room would stutter.
-    lookFrom, plate, rooms, sees, progress: (f) => { onLoad = f; }, get ratio() { return ratio; }, map: MAP, clear() { pools.length = 0; nextSplat = 0; } };
+    lookFrom, plate, rooms, sees, zone, fly, get onRoof() { return onRoof; }, progress: (f) => { onLoad = f; }, get ratio() { return ratio; }, map: MAP, clear() { pools.length = 0; nextSplat = 0; } };
 }

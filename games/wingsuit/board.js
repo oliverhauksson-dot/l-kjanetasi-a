@@ -7,8 +7,9 @@
 //   at the next sync on any jurtu.com page, and so does this file when the page opens.
 // - arcade:counted: one play a day is counted for "most played", like js/popular.js does for the other games.
 // Every run is sent at most once: started() gives each flight a number, and ended() does nothing for a number it has seen.
-function createBoard(){
- const GAME='wingsuit',API=/(^|\.)jurtu\.com$/.test(location.hostname)?'https://pocketarcade.net':'';
+// Zombie Detention's wave mode uses it too: createBoard('zombies','/') (its page is one folder deeper, so the links start at '/').
+function createBoard(GAME='wingsuit',HOME='../'){
+ const API=/(^|\.)jurtu\.com$/.test(location.hostname)?'https://pocketarcade.net':'';
  const OFFLINE='The leaderboard is offline right now.',LATER='No internet: your score goes on the board when you are back online.';
  const read=k=>{try{return localStorage.getItem(k)}catch{return null}};
  const write=(k,v)=>{try{localStorage.setItem(k,v)}catch{}};
@@ -62,7 +63,7 @@ function createBoard(){
    el.appendChild(ol)
   }
   if(form)el.appendChild(form);
-  const a=document.createElement('a');a.href='../?board='+GAME;a.textContent='Full leaderboard ↗';el.appendChild(a);
+  const a=document.createElement('a');a.href=HOME+'?board='+GAME;a.textContent='Full leaderboard ↗';el.appendChild(a);
   el.hidden=false
  }
  const where=()=>mine?'You are #'+mine.rank.toLocaleString('en-US')+' of all time  ·  best '+fmt(mine.score):'';
@@ -101,7 +102,7 @@ function createBoard(){
   if(w){const r=await api('/api/scores',{game:GAME,name:me.name,pin:me.pin,score:w.score});if(r.error===OFFLINE||/Slow down/.test(r.error||''))outbox.add(w.score);else if(!r.error)return took(r.data)}
   const r=await api(url(me&&me.name));if(r.error)return;
   took(r.data);
-  // A best on this device that never reached the board (it was refused before the server knew Wingsuit, or this
+  // A best on this device that never reached the board (it was refused before the server knew the game, or this
   // device's player played before picking a name): send it now. The server still checks it like any other score.
   const best=siteBest();
   if(me&&best>(mine?mine.score:0)){const s=await api('/api/scores',{game:GAME,name:me.name,pin:me.pin,score:best});if(!s.error)took(s.data)}

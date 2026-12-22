@@ -58,6 +58,7 @@ const GAMES = {
   slice: { max: 30000 }, // Smoothie Slice, Classic: 1 a fruit, as many again for a combo, 10 for a golden apple, all doubled in a Blender Blast. A bot that never misses gets about 1,500 in 5 minutes.
   slicerush: { max: 1500 }, // Smoothie Slice, 60-Second Rush: with every fruit sliced and all of them in combos, a round is about 750.
   wingsuit: { max: 10000000 }, // Wingsuit (games/wingsuit/scoring.js): 1 to 25 points a metre flown, by how close to the rock, plus 1,000 a near miss and 5,000 a cave, times a combo of up to x5. Endless, so like Endless Ski the cap is ten million.
+  zombies: { max: 3000000 }, // Zombie Detention, the wave mode (games/zombie-detention/waves.js): 10 to 500 points a zombie, times a combo of up to x5, plus 150 x wave for each wave. Endless, so the cap is generous.
   gp: { max: 0 }, // Apex GP has no board of its own (max 0 refuses every score), only one per track below. This line lets its plays be counted.
   // Apex GP: the fastest lap on each track, in hundredths of a second (6812 = 1:08.12). Lower is better.
   // The min is well below the best lap the game allows, so only made-up times are refused.

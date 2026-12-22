@@ -42,6 +42,13 @@ function createSound() {
     node.connect(g); if (pan && ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = pan; g.connect(p); p.connect(out); } else g.connect(out);
     s.start(t, at + shift, len); live.push({ end: t + len / rate, group: o.group || name }); return true;
   }
+  // A sound that goes on and on: loop('heli', loudness). 0 fades it out.
+  const loops = {};
+  function loop(name, vol) {
+    let l = loops[name]; if (!ac || !buffer || !BANK.at[name] || (!l && !vol)) return;
+    if (!l) { const [at, len] = BANK.at[name][0], s = ac.createBufferSource(), g = ac.createGain(); s.buffer = buffer; s.loop = true; s.loopStart = at + shift; s.loopEnd = at + shift + len; g.gain.value = 0; s.connect(g); g.connect(out); s.start(0, at + shift); l = loops[name] = { s, g, vol: 0 }; }
+    if (Math.abs(vol - l.vol) < .01 && vol) return; l.vol = vol; l.g.gain.setTargetAtTime(vol, ac.currentTime, vol ? .15 : .35); if (!vol) { l.s.stop(ac.currentTime + 2); delete loops[name]; }
+  }
   const length = (name) => BANK?.at[name]?.[0][1] ?? 0;
-  return { start, play, length, ready, ear, get on() { return on; }, set(v) { on = v; level(); }, volume(v) { volume = v; level(); }, get context() { return ac; }, get out() { return limiter; }, get buffer() { return buffer; } };
+  return { start, play, loop, length, ready, ear, get on() { return on; }, set(v) { on = v; level(); }, volume(v) { volume = v; level(); }, get context() { return ac; }, get out() { return limiter; }, get buffer() { return buffer; } };
 }
