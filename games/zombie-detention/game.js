@@ -190,7 +190,7 @@
     // more and more zombies
     const hot = heat(), cap = Math.round(clamp((11 + hot * .5) * tune.crowd, 3, quality.cap));
     if (!V.on && !me.gone && (st.spawn -= dt) <= 0 && zs.length < cap) { const q = Math.random(), t = hot; let k = q < .5 ? 'walkA' : 'walkB'; const n = (w) => zs.reduce((s, z) => s + (z.kind === w), 0); if (t > 14 && q < .10 && n('cook') < 1 + t / 60) k = 'cook'; else if (t > 28 && q > .88 && n('coach') < 1 + t / 70) k = 'coach'; if (!st.cook && t > 14) { st.cook = 1; k = 'cook'; } if (!st.coach && t > 28) { st.coach = 1; k = 'coach'; } spawn(k); st.spawn = Math.max(.15, 1 - hot / 125) / tune.crowd * rnd(.6, 1.4); }
-    if ((flowT -= dt) <= 0) { flowT = .22; flow(me.x, me.z); if (M.on && mode === 'play') M.find(); }
+    if ((flowT -= dt) <= 0) { flowT = .22; flow(me.x, me.z); }
     S.ear.x = me.x; S.ear.z = me.z; zombies(dt); things(dt); M.tick(dt); V.tick(dt);
   }
   function assist(dir) { // Phones: help the aim a little when a zombie is almost in line.
@@ -297,13 +297,13 @@
     kindOfRun = kind; document.body.classList.remove('gone'); S.start(); M.stop(); V.stop(); reset(); fair = normal(); W.zone(false);
     const at = kind === 'mission' ? null : kind === 'roof' ? M.deal() : M.anywhere(ROOMS.filter((o) => !o.open)[Math.floor(Math.random() * 8)], 2); if (at) { me.x = at.x; me.z = at.z; } flow(me.x, me.z); W.cam.x = me.x; W.cam.z = me.z - 1; S.play('bell', { vol: .55 });
     if (!at) for (const [k, ...p] of [['walkA', -8, 1], ['walkB', 8.6, -1.2], ['walkA', -1, -5.6], ['walkB', 1.4, -4.4], ['walkA', -8.6, 5.2]]) spawn(k, p);
-    if (kind === 'waves') V.start(); else { M.start(kind === 'roof' ? 2 : 1); M.find(); } board?.started(); mouse.down = false; wantDash = false; screen('play'); hud(true); canvas.focus();
+    if (kind === 'waves') V.start(); else { M.start(kind === 'roof' ? 2 : 1); } board?.started(); mouse.down = false; wantDash = false; screen('play'); hud(true); canvas.focus();
   }
   function travel(p, up) { // To the roof, with the lift: dark for a moment, and nobody comes along.
     Object.assign(me, { x: p.x, z: p.z, vx: 0, vz: 0, dash: 0, safe: 1.5 }); zs = []; shots = []; lobs = []; pools = []; bits = []; puffs = []; rings = []; stuck = { wall: [], floor: [], w: 0, f: 0 }; W.zone(up); flow(me.x, me.z); W.cam.x = me.x; W.cam.z = me.z - 1; st.spawn = 1.5; const f = $('fade'); f.hidden = false; f.style.animation = 'none'; void f.offsetWidth; f.style.animation = ''; setTimeout(() => { f.hidden = true; }, 1300);
   }
   function retry() { // The mission goes on from the start of the job you were doing.
-    if (!M.on) return begin(); const p = M.again(), keep = st; W.U.dim.value = W.U.white.value = 0; slow = 1; freeze = 0; if (W.onRoof !== M.up) W.zone(M.up); zs = []; shots = []; lobs = []; pools = []; Object.assign(me, { x: p.x, z: p.z, vx: 0, vz: 0, hp: me.max, stam: 100, dash: 0, hurt: 0, safe: 1.5, sticky: 0 }); st = keep; st.combo = 0; st.spawn = 1.2; st.slow = 0; flow(me.x, me.z); if (W.onRoof) milk(2); M.back(); M.find(); W.cam.x = me.x; W.cam.z = me.z - 1; mouse.down = false; wantDash = false; S.start(); screen('play'); hud(true); canvas.focus();
+    if (!M.on) return begin(); const p = M.again(), keep = st; W.U.dim.value = W.U.white.value = 0; slow = 1; freeze = 0; if (W.onRoof !== M.up) W.zone(M.up); zs = []; shots = []; lobs = []; pools = []; Object.assign(me, { x: p.x, z: p.z, vx: 0, vz: 0, hp: me.max, stam: 100, dash: 0, hurt: 0, safe: 1.5, sticky: 0 }); st = keep; st.combo = 0; st.spawn = 1.2; st.slow = 0; flow(me.x, me.z); if (W.onRoof) milk(2); M.back(); W.cam.x = me.x; W.cam.z = me.z - 1; mouse.down = false; wantDash = false; S.start(); screen('play'); hud(true); canvas.focus();
   }
   function milk(n) { // Milk in random places, not too far away.
     for (let i = 0; i < 300 && n > 0; i++) { const a = rnd(0, TAU), l = rnd(4, 15), x = me.x + Math.cos(a) * l, z = me.z + Math.sin(a) * l; if (x < MAP.x0 || x > MAP.x1 || z < MAP.z0 || z > MAP.z1) continue; const c = cell(x, z); if (solid[c] || dist[c] * CELL > 20) continue; n--; items.push({ x, z, t: -1e5, stays: true }); }
@@ -321,10 +321,10 @@
     if (board) return board.ended(st.score); $('mine').hidden = false; $('mine').innerHTML = `<h3>Best on this device</h3><ol>${l.map((o) => `<li${o === now ? ' class="me"' : ''}><b>${Number(o.score).toLocaleString('en-US')}</b><span>wave ${Number(o.wave)}</span></li>`).join('')}</ol>`;
   }
   function passed(tries) {
-    slow = .3; const two = M.which === 2; screen('passed'); hud(true); const goals = two ? [[st.t <= 240, 'Out in 4 minutes or less'], [tries === 0, 'No second tries'], [st.kills >= 200, '200 zombies slimed']] : [[st.t <= 240, 'Out in 4 minutes or less'], [tries === 0, 'No second tries'], [st.kills >= 100, '100 zombies slimed']], n = goals.filter((o) => o[0]).length; $('medal').textContent = ['Bronze', 'Bronze', 'Silver', 'Gold'][n]; $('medal').dataset.n = n; $('goals').innerHTML = goals.map(([ok, s]) => `<li class="${ok ? 'ok' : ''}">${s}</li>`).join('');
+    slow = .3; const two = M.which === 2; screen('passed'); hud(true); const goals = two ? [[st.t <= 300, 'Out in 5 minutes or less'], [tries === 0, 'No second tries'], [st.kills >= 200, '200 zombies slimed']] : [[st.t <= 300, 'Out in 5 minutes or less'], [tries === 0, 'No second tries'], [st.kills >= 100, '100 zombies slimed']], n = goals.filter((o) => o[0]).length; $('medal').textContent = ['Bronze', 'Bronze', 'Silver', 'Gold'][n]; $('medal').dataset.n = n; $('goals').innerHTML = goals.map(([ok, s]) => `<li class="${ok ? 'ok' : ''}">${s}</li>`).join('');
     $('pTime').textContent = clock(st.t); $('pKills').textContent = st.kills; $('pBest').textContent = st.best; $('pAgain').textContent = two ? 'Play again' : 'Next mission'; $('pAgain').onclick = () => begin('roof'); $('pOther').textContent = two ? 'Waves' : 'Play again'; $('pOther').onclick = () => begin(two ? 'waves' : 'mission');
   }
-  M = createMission({ W, S, MAP, ROOMS, LIFT, GW, GH, CELL, solid, dist, cell, far, roomAt, get me() { return me; }, spawn, fail: (why) => { if (mode === 'play') finish(why); }, passed, travel, aims: () => V?.aims(), heal: (n) => { me.hp = Math.min(me.max, me.hp + n); },
+  M = createMission({ W, S, MAP, ROOMS, LIFT, GW, GH, CELL, solid, cell, roomAt, get me() { return me; }, spawn, fail: (why) => { if (mode === 'play') finish(why); }, passed, travel, aims: () => V?.aims(), heal: (n) => { me.hp = Math.min(me.max, me.hp + n); },
     board: () => { me.gone = true; document.body.classList.add('gone'); me.vx = me.vz = 0; S.play('gear', { vol: .8 }); }, // You are in the helicopter.
     wind: (p, dt, k) => { for (const z of zs) { const dx = z.x - p.x, dz = z.z - p.z, d = Math.hypot(dx, dz) || 1; if (d < 4.2) { z.kx += dx / d * 26 * k * dt; z.kz += dz / d * 26 * k * dt; } } for (let i = 0; i < 2; i++) { const a = rnd(0, TAU), v = rnd(4, 8) * k; puff(p.x + Math.cos(a) * 1.4, .12, p.z + Math.sin(a) * 1.4, Math.cos(a) * v, .2, Math.sin(a) * v, rnd(.2, .4), rnd(.5, 1), .16 * k, [.62, .58, .55], 3); } },
     ring: (p, c, r = 1.6) => rings.push({ x: p.x, z: p.z, t: 0, len: .6, r, c }) });

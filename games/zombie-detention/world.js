@@ -279,18 +279,15 @@ function createWorld(canvas, base) {
   { let o = 0; const ix = []; for (const b of bars) { for (const i of b.index.array) ix.push(i + o); o += b.attributes.position.count; } U3.setIndex(ix); }
   const staples = instanced(U3, 560, LIT + 'in vec3 vn, wp, vc; void main(){ if (inRoom(wp) < .5) discard; vec3 n = normalize(vn); float sv; vec3 l = light(wp, n, sv), h = normalize(normalize(cameraPosition - wp) + vec3(.1, 1., .2)); vec3 c = vc * (l + .25) + vec3(.9, .95, 1.) * pow(max(dot(n, h), 0.), 22.) * .9; if (vc.r > 1.5) c = vc; col = vec4(grade(c), 1.); }');
   function staple(x, y, z, dir, pitch = 0, roll = 0, s = 1, hot = 0) { if (staples.n >= staples.max) return; dummy.position.set(x, y, z); dummy.rotation.set(pitch, dir, roll, 'YXZ'); dummy.scale.setScalar(s); dummy.updateMatrix(); staples.m.setMatrixAt(staples.n, dummy.matrix); const c = hot ? 2.6 : .8; staples.tint.setXYZ(staples.n++, c, c, c * 1.05); }
-  // Mission markers: a column of light, a bobbing arrow above it, and an arrow on the floor that shows the way.
+  // Markers: a column of light where you have to stand, and a bobbing arrow above the last zombies of a wave.
   const flat = (geo, vs, fs, order, o = {}) => { const c = { value: new T.Vector3() }, m = new T.Mesh(geo, mat('out vec2 q; out vec3 vn; void main(){ q = uv; vn = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }' + vs, 'uniform vec3 tone; in vec2 q; in vec3 vn; ' + fs, { tone: c }, o)); m.renderOrder = order; m.visible = false; m.tone = c.value; scene.add(m); return m; };
   const shine = { transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide };
   const arrowDown = new T.ExtrudeGeometry(new T.Shape([[-.13, .36], [-.13, .02], [-.34, .02], [0, -.36], [.34, .02], [.13, .02], [.13, .36]].map((p) => new T.Vector2(...p))), { depth: .14, bevelEnabled: false }).translate(0, 0, -.07);
   const marks = [0, 1, 2, 3, 4, 5].map(() => ({ beam: flat(new T.CylinderGeometry(1, 1, 1, 40, 1, true).translate(0, .5, 0), '', 'void main(){ float s = 1. - q.y; col = vec4(tone * s * s * .55, 1.); }', 4, shine),
     tip: flat(arrowDown, '', 'void main(){ col = vec4(tone * (normalize(vn).z > .3 ? 1. : .42), 1.); }', 8) }));
-  const chev = new T.BufferGeometry(); chev.setAttribute('position', new T.Float32BufferAttribute([0, 0, -.34, .30, 0, .14, 0, 0, -.02, -.30, 0, .14], 3)); chev.setAttribute('uv', new T.Float32BufferAttribute([0, 0, 0, 0, 0, 0, 0, 0], 2)); chev.setAttribute('normal', new T.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); chev.setIndex([0, 2, 1, 0, 3, 2]);
-  const guide = flat(chev, '', 'void main(){ col = vec4(tone, .9); }', -6.5, { transparent: true, depthWrite: false, side: T.DoubleSide });
-  function mark(i, o) { // o = { x, z, c: colour, r: size of the column (0 = none), y: height of the arrow } or nothing.
-    const m = marks[i]; m.beam.visible = !!o && o.r > 0; m.tip.visible = !!o; if (!o) return; const t = U.time.value; m.beam.position.set(o.x, .02, o.z); m.beam.scale.set(o.r, 1.5 + .1 * Math.sin(t * 2), o.r); m.beam.tone.set(...o.c); m.tip.position.set(o.x, o.y + .12 * Math.sin(t * 4), o.z); m.tip.rotation.set(-.5, Math.sin(t * 1.5) * .5, 0); m.tip.tone.set(...o.c); if (o.r > 0) quad(rings, o.x, .025, o.z, o.r, .9, ...o.c);
+  function mark(i, o) { // o = { x, z, c: colour, r: size of the column (0 = none), y: height of the arrow (left out = no arrow) } or nothing.
+    const m = marks[i]; m.beam.visible = !!o && o.r > 0; m.tip.visible = !!o && !!o.y; if (!o) return; const t = U.time.value; m.beam.position.set(o.x, .02, o.z); m.beam.scale.set(o.r, 1.5 + .1 * Math.sin(t * 2), o.r); m.beam.tone.set(...o.c); if (o.y) m.tip.position.set(o.x, o.y + .12 * Math.sin(t * 4), o.z); m.tip.rotation.set(-.5, Math.sin(t * 1.5) * .5, 0); m.tip.tone.set(...o.c); if (o.r > 0) quad(rings, o.x, .025, o.z, o.r, .9, ...o.c);
   }
-  function point(x, z, dir, c) { guide.visible = !!c; if (c) { guide.position.set(x, .03, z); guide.rotation.y = dir; guide.tone.set(...c); } }
   const laser = new T.Mesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0, 0, -.5), mat('out vec2 q; void main(){ q = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     'in vec2 q; void main(){ float s = 1. - abs(q.x * 2. - 1.); col = vec4(vec3(1., .05, .06) * s * mix(1., .45, q.y), 1.); }', {}, { transparent: true, depthWrite: false, blending: T.AdditiveBlending })); laser.renderOrder = 3; scene.add(laser);
   function put(q, x, y, z, sx, sy, sz, dx = 0, dy = 1, dz = 0, r = 1, g = 1, b = 1) { // Long side (sy) along dx, dy, dz.
@@ -330,7 +327,7 @@ function createWorld(canvas, base) {
     motes.n = 0; if (U.fine.value) for (const m of mote) quad(motes, wrap(m[0] + Math.sin(t * .13 + m[3]) * .8, cam.x, 20), m[1] + Math.sin(t * .21 + m[3] * 2) * .3, wrap(m[2] + Math.cos(t * .11 + m[3]) * .8, cam.z, 14), m[4], .10 + .08 * Math.sin(t + m[3])); flush(motes);
     renderer.render(scene, camera);
   }
-  return { scene, camera, renderer, cam, U, chars, guns, laser, glow, blob, puffs, rings, drops, bits, props, staples, staple, mark, point, begin, add, end, quad, flush, put, send, splat, pools, size, view, pointAt, draw,
+  return { scene, camera, renderer, cam, U, chars, guns, laser, glow, blob, puffs, rings, drops, bits, props, staples, staple, mark, begin, add, end, quad, flush, put, send, splat, pools, size, view, pointAt, draw,
     ready: async () => { await Promise.all(wait); for (let i = 0; i < all.length; i++) { renderer.initTexture(all[i]); onLoad(.75 + .25 * (i + 1) / all.length); await new Promise((r) => setTimeout(r)); } }, // Hand every picture to the graphics chip now, or each new room would stutter.
     lookFrom, plate, rooms, sees, zone, fly, get onRoof() { return onRoof; }, progress: (f) => { onLoad = f; }, get ratio() { return ratio; }, map: MAP, clear() { pools.length = 0; nextSplat = 0; } };
 }
