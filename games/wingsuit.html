@@ -61,9 +61,9 @@ kbd{font:700 .95em monospace;color:white;box-shadow:0 2px 0 #ffffff42}
 #stats{color:white}#runRecords{color:#b9cede}
 #hint aside{display:grid;justify-items:start;gap:14px}
 #retry{background:var(--gold);padding:1.1em 1.4em;color:var(--ink);text-shadow:none;letter-spacing:.1em;cursor:pointer;font-size:clamp(11px,1vw,18px)}
-#back,#quit{padding:.45em 0;background:none;clip-path:none;color:#d5e7f7;letter-spacing:.08em}#back:hover,#quit:hover{color:var(--gold)}
+#back,#quit,#sound{padding:.45em 0;background:none;clip-path:none;color:#d5e7f7;letter-spacing:.08em}#back:hover,#quit:hover,#sound:hover{color:var(--gold)}
 #pause{background:#041222cf;z-index:4}
-#pause>div{display:grid;gap:3vh;justify-items:center}
+#pause>div{display:grid;gap:3vh;justify-items:center}#pause span{display:flex;gap:2em}
 #pause h2{font:900 italic clamp(36px,6vw,96px)/1 Arial;margin:0;letter-spacing:-.06em}
 #pause p{font:500 clamp(13px,1.15vw,19px)/1.55 Arial;text-align:center;margin:0}
 #muted{position:absolute;right:4%;bottom:5%;color:var(--gold)}
@@ -84,7 +84,9 @@ kbd{font:700 .95em monospace;color:white;box-shadow:0 2px 0 #ffffff42}
 }
 #arcadeHome{pointer-events:auto;color:inherit;text-decoration:none;font:700 12px monospace;letter-spacing:.08em;display:inline-block;margin-top:2vh;padding:7px 0}
 #arcadeHome:hover{color:var(--gold)}
-#touch,#touchGuide{display:none}#skip{pointer-events:auto;cursor:pointer}
+#touch,#touchGuide{display:none}#skip,#retry{pointer-events:auto;cursor:pointer}
+/* Both listen for a tap (flight.js), and an iPhone would flash them grey on every one. */
+canvas,#retry{-webkit-tap-highlight-color:transparent}
 #loading{position:absolute;inset:0;display:grid;place-items:center;text-align:center;background:#091826;pointer-events:auto;z-index:8;font:700 15px monospace;color:#ffca43}
 #loading a{display:block;margin-top:1rem;color:white}
 @media(pointer:coarse),(hover:none){
@@ -99,7 +101,7 @@ kbd{font:700 .95em monospace;color:white;box-shadow:0 2px 0 #ffffff42}
  footer,#start span,#start:after{display:none}
  #home{padding:0 5%}#homeBest{margin-top:1vh}#arcadeHome{margin-top:0}
  #hint{bottom:1%;font-size:10px}#introCopy p{display:none}
- #pause p{max-width:88vw}
+ #pause p{max-width:88vw}#sound,#quit{padding:.9em 1.2em}
  #muted{bottom:24%}
 }
 /* The leaderboard (board.js): the world record on the home screen, and the board in the crash panel. */
@@ -134,7 +136,7 @@ kbd{font:700 .95em monospace;color:white;box-shadow:0 2px 0 #ffffff42}
 <aside><b id="retry">Tap, click or Space to retry ↗</b><button id="back">Esc &nbsp; Main menu</button></aside></section>
 <div id="pause" hidden><div><small>High Alpine</small><h2>PAUSED</h2>
 <p>Pass within 3 m and pull clear for 1,000 points.<br>Clear a cave for 5,000. Chain bonuses within 5 seconds for up to ×5.</p>
-<button id="resume">Resume &nbsp; / &nbsp; Esc</button><button id="quit">Main menu</button></div></div>
+<button id="resume">Resume &nbsp; / &nbsp; Esc</button><span><button id="sound">Sound on</button><button id="quit">Main menu</button></span></div></div>
 <b id="muted" hidden>Muted</b></div>
 <script src="wingsuit/controls.js?v={{ site.time | date: '%s' }}"></script>
 <script src="wingsuit/three.min.js?v={{ site.time | date: '%s' }}"></script>

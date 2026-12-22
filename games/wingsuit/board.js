@@ -6,14 +6,19 @@
 // - arcade:outbox: scores that could not be sent (offline, or the page closed mid-flight). js/arcade.js sends them
 //   at the next sync on any jurtu.com page, and so does this file when the page opens.
 // - arcade:counted: one play a day is counted for "most played", like js/popular.js does for the other games.
+// - arcade:progress: a finished flight keeps the daily streak going and counts as a game, like js/progress.js does.
 // Every run is sent at most once: started() gives each flight a number, and ended() does nothing for a number it has seen.
 function createBoard(){
  const GAME='wingsuit',API=/(^|\.)jurtu\.com$/.test(location.hostname)?'https://pocketarcade.net':'';
- const OFFLINE='The leaderboard is offline right now.',LATER='No internet: your score goes on the board when you are back online.';
+ const OFFLINE='The leaderboard is offline right now.',LATER='No internet: your score goes on the board when you are back online.',
+  BUSY='The leaderboard is busy. Your score is kept and sent later.';
  const read=k=>{try{return localStorage.getItem(k)}catch{return null}};
  const write=(k,v)=>{try{localStorage.setItem(k,v)}catch{}};
  const readJSON=(k,d)=>{try{const v=JSON.parse(read(k));return v??d}catch{return d}};
- const cleanName=v=>String(v||'').toUpperCase().replace(/[^A-Z0-9 _-]/g,'').replace(/\s+/g,' ').trim().slice(0,12);
+ const AGAIN=/offline right now|Slow down|Server error|Too many wrong PINs/; // Answers that mean "try this score again later", as in js/arcade.js.
+ // Icelandic and accented letters become plain ones, as in js/arcade.js: ÞÓRA is THORA (she used to become RA).
+ const plainName=v=>String(v||'').toUpperCase().replace(/Þ/g,'TH').replace(/Æ/g,'AE').replace(/Ð/g,'D').replace(/Ø/g,'O').normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+ const cleanName=v=>plainName(v).replace(/[^A-Z0-9 _-]/g,'').replace(/\s+/g,' ').trim().slice(0,12);
  const fmt=n=>Math.floor(n).toLocaleString('en-US');
  const $=id=>document.getElementById(id);
  const player=()=>{const name=read('arcade:name')||'',pin=read('arcade:pin')||'';return name&&/^[0-9]{4}$/.test(pin)?{name,pin}:null};
@@ -32,12 +37,14 @@ function createBoard(){
  function keepBest(score){if(score>siteBest())write('arcade:'+GAME,String(score))}
  const outbox={
   load(){const l=readJSON('arcade:outbox',[]);return Array.isArray(l)?l:[]},
-  add(score){ // The same rule as js/arcade.js: only the best waiting score of a game is kept.
-   const list=this.load(),same=list.find(o=>o.game===GAME);
+  // The same rules as js/arcade.js: only the best waiting score of a game is kept for each name, and by says whose it is, so
+  // on a shared phone nobody's score is sent under someone else's name. (Older entries don't say.)
+  add(score,by){
+   const list=this.load(),same=list.find(o=>o.game===GAME&&(o.by||by)===by);
    if(same&&same.score>=score)return;
-   write('arcade:outbox',JSON.stringify(list.filter(o=>o!==same).concat([{game:GAME,score,lower:false}]).slice(-30)))
+   write('arcade:outbox',JSON.stringify(list.filter(o=>o!==same).concat([{game:GAME,score,lower:false,by}]).slice(-30)))
   },
-  take(){const list=this.load(),w=list.find(o=>o.game===GAME);if(w)write('arcade:outbox',JSON.stringify(list.filter(o=>o!==w)));return w}
+  take(by){const list=this.load(),w=list.find(o=>o.game===GAME&&(o.by||by)===by);if(w)write('arcade:outbox',JSON.stringify(list.filter(o=>o!==w)));return w}
  };
  const url=name=>'/api/scores?game='+GAME+'&all=1&name='+encodeURIComponent(name||'');
  function took(data){
@@ -92,13 +99,13 @@ function createBoard(){
    try{localStorage.removeItem('arcade:pin')}catch{}
    if(id===ask)panel([['','The PIN saved on this device is wrong. Type it again.']],nameForm(score,id));return
   }
-  if(r.error===OFFLINE||/Slow down/.test(r.error)){outbox.add(score);if(id===ask)panel([['',r.error===OFFLINE?LATER:r.error+' It is kept and sent later.']]);return}
+  if(AGAIN.test(r.error)){outbox.add(score,me.name);if(id===ask)panel([['',r.error===OFFLINE?LATER:BUSY]]);return}
   if(id===ask)panel([['',r.error]])
  }
  // Scores that waited (offline, or the page closed mid-flight) go first, then the board is read.
  async function boot(){
-  const me=player(),w=me&&outbox.take();
-  if(w){const r=await api('/api/scores',{game:GAME,name:me.name,pin:me.pin,score:w.score});if(r.error===OFFLINE||/Slow down/.test(r.error||''))outbox.add(w.score);else if(!r.error)return took(r.data)}
+  const me=player(),w=me&&outbox.take(me.name);
+  if(w){const r=await api('/api/scores',{game:GAME,name:me.name,pin:me.pin,score:w.score});if(AGAIN.test(r.error||''))outbox.add(w.score,me.name);else if(!r.error)return took(r.data)}
   const r=await api(url(me&&me.name));if(r.error)return;
   took(r.data);
   // A best on this device that never reached the board (it was refused before the server knew Wingsuit, or this
@@ -122,12 +129,23 @@ function createBoard(){
   if(!(score>=1))return;
   keepBest(score);
   const me=player(),id=++ask;
-  if(leaving){if(me&&!(mine&&score<=mine.score))outbox.add(score);return}
+  if(leaving){if(me&&!(mine&&score<=mine.score))outbox.add(score,me.name);return}
   if(!me){panel([['','Save your score: pick a name and a 4-digit PIN. Already have one? Type it with your PIN.']],nameForm(score,id));return}
-  // The server keeps only a name's best, so a lower score is not sent (that also keeps under its limit of 20 in 10 minutes).
+  // The server keeps only a name's best, so a lower score is not sent (that also stays well under its limit for one internet address).
   if(mine&&score<=mine.score){panel([['',where()]]);return}
   panel([['','Saving as '+me.name+'...']]);
   send(score,me,id)
+ }
+ // A flight that ended in a crash counts for the daily streak and the games finished (js/progress.js, countDay), so a day
+ // with only Wingsuit keeps the streak. A flight that was given up doesn't count, as in the other games.
+ function finished(){
+  const day=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  const now=new Date(),today=day(now),yesterday=day(new Date(now.getFullYear(),now.getMonth(),now.getDate()-1,12));
+  const p=readJSON('arcade:progress',{}),s=p.streak||{n:0,best:0,last:''};
+  if(s.last!==today){s.n=s.last===yesterday?s.n+1:1;s.last=today;s.best=Math.max(s.best||0,s.n)}
+  p.streak=s;p.total=(p.total||0)+1;
+  p.played=p.played||{};p.played[GAME]=(p.played[GAME]||0)+1;
+  write('arcade:progress',JSON.stringify(p))
  }
  // Clicks and keys in the box must not reach the game (a click anywhere retries, Space and R restart).
  const box=$('board');
@@ -136,5 +154,5 @@ function createBoard(){
   for(const type of ['click','pointerdown','keydown'])box.addEventListener(type,e=>e.stopPropagation())
  }
  countPlay();boot();
- return {started,ended,siteBest}
+ return {started,ended,finished,siteBest}
 }
