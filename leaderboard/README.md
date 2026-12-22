@@ -155,20 +155,21 @@ the game's own code (`js/tv.js`), so what you see is the real run.
 
 - Only games marked `tv: true` in `GAMES` are on TV (Snake, Sleigh Ride and Ski Runner), and only players with a name
   and PIN. The main `README.md` says what a game needs before it can be marked.
-- The Worker keeps one tape per name per game per day, for the 3 best names (`TV_KEEP`), and deletes days older than a
-  week (`TV_DAYS`), except a game's newest day: that one stays however old it gets, until someone plays the game again.
-  So the table never holds more than 3 x 7 runs per game. One tape can be at most 120,000 letters (`TAPE_MAX`); a
+- The Worker keeps one tape per name per game per day, for the 3 best names (`TV_KEEP`), and the newest 30 runs of each
+  game (`TV_RUNS`), however old they are. Older ones are deleted when a new run of that game comes in. One tape can be at most 120,000 letters (`TAPE_MAX`); a
   normal one is 1,000 to 10,000.
 - The Worker cannot check that a run is real. Every browser does that instead: it plays the tape with the picture off
   and only shows it if it ends with the score it says. So a made-up score is never shown. The worst a cheater can do
   is take one of a day's three places with a tape that nobody gets to see.
-- Before anyone has played today, the TV shows the newest day there is. The demo runs in `tv/demo.json` (played by a
+- Before anyone has played a game today, the TV shows one of its older runs, a different one each day. That is what the
+  30 runs are for: the list in the answer to `GET /api/plays` has all of them. The demo runs in `tv/demo.json` (played by a
   bot) are only for a game that no player has a run of yet: after a game's first run by a player, its bot never
   comes back.
 
 **The crown's run.** The run that won Snake's crown (see "The crown" below) is kept apart from the day's runs, in
-table `crowntapes` (one row per game), so it does not go after a week. The TV shows it with a crown and "The run that
-took the crown from OLIVER" for as long as the one who won it is number 1. The score and the run reach the Worker
+table `crowntapes` (one row per game), so it is not deleted with them. The TV shows it with a crown and "The run that
+took the crown from OLIVER": on the day it was won, and now and then on days nobody plays, for as long as the one who
+won it is number 1. The score and the run reach the Worker
 apart, so the copy is made when the second of the two arrives. When the crown changes hands the old row goes at once;
 if the new champion's run never arrives, the TV has no crown run until the next change. A champion who beats their
 own record keeps the crown, and the TV keeps the run that won it. The Worker makes the table by itself.
