@@ -2,6 +2,7 @@
    Memory, Rhythm Jumper and Territory.io: every name with a y in it). Games with a word that starts with it come first
    ("po": Pong, Ping Pong, Police Chase, Pool). The words about each game don't count, so a search finds what it says.
    While searching, the top 5 and the rows of games step aside and the results show right under the box.
+   The first letter brings the box up to the top of the screen, so the games found are in view without scrolling.
    When no name has it, the closest names show instead, under "Did you mean:" ("snaek" shows Snake, "pinpong" Ping
    Pong): a letter or two wrong, missing, extra or swapped round still finds the game. Enter opens the first one.
    It reads the cards straight from the page, so a new game card is searchable without changing this file. */
@@ -70,9 +71,22 @@
     const mean = document.getElementById('gmean'); if (mean) mean.hidden = !near.length;
   };
 
-  box.addEventListener('input', filter);
+  // Searching brings the search box up to the top of the screen, so the games it finds are the first thing in view,
+  // with no scrolling down to them. Once for each search: not again on every letter, or while the box is cleared.
+  let lifted = false;
+  const lift = () => {
+    const bar = box.closest('.gsearch') || box, top = bar.getBoundingClientRect().top;
+    if (top >= 0 && top <= 90) return; // Already at the top.
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    bar.scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' }); // .gsearch keeps 14 px above it (css/sidebar.css).
+  };
+  box.addEventListener('input', () => {
+    filter();
+    if (!box.value.trim()) { lifted = false; return; }
+    if (!lifted) { lifted = true; lift(); }
+  });
   box.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && box.value) { box.value = ''; filter(); }
+    if (e.key === 'Escape' && box.value) { box.value = ''; filter(); lifted = false; }
     // Enter opens the first game that is shown (the first one on the screen, so the lowest order).
     if (e.key === 'Enter') {
       const shown = [...menu.querySelectorAll('[data-game]:not([hidden])')];
