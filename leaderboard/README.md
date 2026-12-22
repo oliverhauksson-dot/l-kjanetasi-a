@@ -70,20 +70,31 @@ because the code is public on GitHub. It is a secret kept in Cloudflare.
 above with Variable name `PLAUSIBLE_KEY` and the key as Value. The Worker asks Plausible for the numbers, so the key never
 reaches a browser. The site's name in Plausible is `jurtu.com` in worker.js; a variable `PLAUSIBLE_SITE` changes it.
 
+**A secret for the scrambled addresses (one time, optional):** the Worker never keeps a visitor's internet address, only a
+scrambled copy that changes every day, to count things like wrong PINs and one play per visitor. There are only about 4
+billion addresses, so someone who stole the database could try them all and find the real ones. A secret mixed in stops that.
+Do the same steps as above with Variable name `VISITOR_KEY` and any long random text as Value (30 letters or more; you never
+have to type it again, so nobody needs to remember it). Everything works without it too. On the day you set or
+change it, that day's limits start over and people who already played are counted a second time in "Players today". The
+Worker also wipes the scrambled address from older likes as new ones come in, by itself, with or without the secret.
+
 Good to know:
 
-- Never put `ADMIN_KEY` or `PLAUSIBLE_KEY` in `wrangler.toml` or anywhere else in the repository. A secret set in Cloudflare stays there
+- Never put `ADMIN_KEY`, `PLAUSIBLE_KEY` or `VISITOR_KEY` in `wrangler.toml` or anywhere else in the repository. A secret set in Cloudflare stays there
   when the Worker updates, as long as no file here uses the same name.
 - To change the password, do the steps again with a new value. Pages that are open lock themselves.
-- Without the secret, or with one shorter than 12 letters, the admin part refuses everyone.
+- Without `ADMIN_KEY`, or with one shorter than 12 letters, the admin part refuses everyone.
 - Wrong passwords: 3 in 15 minutes from one visitor, 15 in 15 minutes from everyone together, then nobody gets in
   until the 15 minutes have passed (also not with the right password). So nobody can guess it by trying.
 - The page never saves the password in the browser. Closing or reloading the page, or **Lock**, forgets it, and it
   asks again. Let your browser's or phone's password manager remember it for you.
 - **Remove** takes a score off a board. It waits under "Removed scores" for 30 days and can be put back with one tap.
 - **Ban** takes a name off every board and locks it for good: nobody can use it again with any PIN, until the ban is lifted.
+- A name that is off a game's board is off Jurtu TV for that game too. A browser that has the front page open, or had it open
+  in the last 10 minutes, can still show it for a while.
 - **Reset the PIN** is for a player who forgot theirs. The scores stay. The next person to type the name picks a new
-  PIN, so tell the player to do it right away.
+  PIN, so tell the player to do it right away. A device that is still signed in with the old PIN does not take the name
+  back by opening the site, but it does if it sets a new best score before the player has picked the new PIN.
 - "Players today" counts internet addresses that opened a game, so a whole school behind one address counts as one.
 - Crashes: when a game stops with an error the player sees "Oops!", and the site tells the Worker which game and what
   the error said (`POST /api/oops`). One visitor counts once per game per day. Nothing about the player is kept.
@@ -123,14 +134,27 @@ DELETE FROM best WHERE game = 'snake' AND name = 'BADNAME';
 ```
 
 To take the name off every board: `DELETE FROM best WHERE name = 'BADNAME';`
+The name is then off Jurtu TV too, by itself.
 If the name ever was number 1 in Snake, also run `DELETE FROM crowns WHERE name = 'BADNAME' OR was = 'BADNAME';` and `DELETE FROM crowntapes WHERE name = 'BADNAME' OR was = 'BADNAME';` (see "The crown" below).
 To also free up the name for someone else: `DELETE FROM players WHERE name = 'BADNAME';`
+
+## Deleting everything saved about a player
+
+contact.html says a player can ask for this. The scores: **Take off every board** on the admin page, or the two lines above.
+The copy of their badges, streak and best scores: `DELETE FROM profiles WHERE name = 'NAME';` in the D1 **Console**. Then
+free the name: `DELETE FROM players WHERE name = 'NAME';`. Ask them to press **Switch player** first on every device where they
+use the name, because a device that is still signed in sends its copy up again.
+
+## Blocking words
+
 To block a word in names, add it to `LONG` (blocked anywhere in a name) or `SHORT` (blocked only as the whole name) at the top of `worker.js`.
+A name that was taken before a word was blocked stays on the boards until you ban it.
 
 ## Cheating
 
-Nobody can use someone else's name without its PIN, and one visitor gets only 10 wrong PINs an hour (one name gets 50 from everyone), so guessing a PIN takes days.
-There are no real accounts, so a determined cheater can still send a fake score. The Worker refuses scores higher than a very good player can reach (each game has a maximum at the top of `worker.js`; raise one if real players hit it), names with rude words, scores sent from other websites, and more than 20 scores from one visitor in 10 minutes. That stops almost everyone.
+Nobody can use someone else's name without its PIN, and one visitor gets only 10 wrong PINs an hour for one name, and 40 for all names together (one name gets 50 from everyone), so guessing a PIN takes days.
+There are no real accounts, so a determined cheater can still send a fake score. The Worker refuses scores higher than a very good player can reach (each game has a maximum at the top of `worker.js`; raise one if real players hit it), names with rude words, scores sent from other websites, and more than 200 scores from one visitor in 10 minutes. That stops almost everyone.
+A visitor is one internet address. A whole school or family shares one, so these numbers are not as low as they would be for one player.
 
 ## Likes (thumbs up)
 
@@ -176,7 +200,8 @@ own record keeps the crown, and the TV keeps the run that won it. The Worker mak
 
 To see what is on: `SELECT game, day, name, score FROM tapes ORDER BY day DESC, game, score DESC;` in the D1 console,
 and `SELECT game, name, score, was FROM crowntapes;` for the crown's run.
-To take a run off: `DELETE FROM tapes WHERE game = 'snake' AND name = 'BADNAME';` and, if it is the crown's run,
+A run is only shown while its name is on that game's board, so **Remove** and **Ban** on the admin page take it off the TV.
+To take off only a run: `DELETE FROM tapes WHERE game = 'snake' AND name = 'BADNAME';` and, if it is the crown's run,
 `DELETE FROM crowntapes WHERE name = 'BADNAME';`
 
 ## The record strip (news)

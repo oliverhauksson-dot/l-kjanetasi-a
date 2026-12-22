@@ -591,6 +591,7 @@
     if (!game) return;
     try {
       const r = await call('board', { game });
+      if ($('boardgame').value !== game) return; // Another board was picked meanwhile.
       boardRows = r.rows;
       ul.textContent = '';
       $('boardsay').textContent = r.total > r.rows.length ? 'The first ' + r.rows.length + ' of ' + r.total + ' names.' : r.total === 1 ? 'The only name on the board.' : 'All ' + r.total + ' names on the board, not only the top 10.';

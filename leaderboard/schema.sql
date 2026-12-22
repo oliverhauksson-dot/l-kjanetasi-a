@@ -90,7 +90,7 @@ CREATE TABLE IF NOT EXISTS oopsed (
 
 -- Thumbs up (POST /api/likes). worker.js makes these three tables by itself too.
 -- One row per like. dev is a scrambled copy of the device's own random id (different for every game), who is the same
--- hashed visitor as in played.
+-- hashed visitor as in played. who is only needed on the day of the like, and is emptied after that.
 CREATE TABLE IF NOT EXISTS likes (
   game TEXT NOT NULL,
   dev TEXT NOT NULL,
