@@ -626,7 +626,7 @@
   /* On a big screen the TV is in the column on the right, level with the top 5 (css/arcade.css). There it is as long
      as from the top of the top 5 to the bottom of the Daily Challenge (oliver, 2026-12-22), and the screen takes the
      extra room: the games on TV are as tall as wide or taller, so they show bigger. CSS keeps it within the window. */
-  const big = matchMedia('(min-width: 1360px)'), top5 = el('top5'), daily = el('daily');
+  const big = matchMedia('(min-width: 1180px)'), top5 = el('top5'), daily = el('daily');
   let lenAsk = 0;
   function length() {
     lenAsk = 0;
