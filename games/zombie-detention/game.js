@@ -82,7 +82,7 @@
     boss: { body: 'cook', hp: 1500, v: [1.45, 1.45], r: .62, size: [1.72, 1.72], stride: 1.35, bite: 20, score: 500, big: 2 },
     coach: { hp: 95, v: [2.7, 3.1], r: .35, size: [1.08, 1.12], stride: 2.6, bite: 12, score: 30 },
   };
-  const GUN = { staple: { name: 'Staple gun', gap: .115, dmg: 15, push: 1.1 }, chalk: { name: 'Chalk blaster', gap: .72, dmg: 15, push: 6.5, n: 8 } };
+  const GUN = { staple: { name: 'Staple gun', gap: .34, dmg: 50, push: 2.6 }, chalk: { name: 'Chalk blaster', gap: .72, dmg: 15, push: 6.5, n: 8 } };
   let me, zs, late = [], shots, lobs, pools, bits, puffs, rings, items, stuck, st, mode = 'title', slow = 1, freeze = 0, flowT = 0, M = null, V = null, kindOfRun = 'mission', fair = true;
   function reset() {
     me = { x: 0, z: 1.2, vx: 0, vz: 0, dir: 0, hp: 100, max: 100, stam: 100, dash: 0, dashX: 0, dashZ: 0, phase: 0, legs: 0, move: 0, gun: 'staple', cool: 0, kick: 0, hurt: 0, safe: 0, sticky: 0 };
@@ -161,9 +161,12 @@
   function aimed(s, len, range) { // From the hand to the tip of the gun, and then as far as the walls allow.
     const l = reach(s.x, s.z, s.fx, s.fz, range + len); s.wall = l < range + len; const o = Math.min(len, Math.max(0, l - .02)); s.x += s.fx * o; s.z += s.fz * o; s.left = Math.max(.02, l - o); return s;
   }
+  function lever() { // The handle of the staple gun: down when it shoots, up again, and already on its way down for the next one while you hold the button.
+    const k = 1 - clamp(me.cool / (GUN.staple.gap / st.perk.rate), 0, 1); return k < .5 ? Math.pow(1 - k / .5, 1.6) : k > .72 && k < 1 && st.held ? Math.pow((k - .72) / .28, 2) * .75 : 0;
+  }
   function shoot() {
     const g = GUN[me.gun], P = st.perk, m = muzzle(), len = me.gun === 'staple' ? .66 : .55; me.cool = g.gap / (me.gun === 'staple' ? P.rate : 1); const tx = m.x + m.fx * len, tz = m.z + m.fz * len;
-    if (me.gun === 'staple') { me.kick = 1; for (let i = 0; i <= P.multi; i++) { const a = rnd(-.018, .018) + (i - P.multi / 2) * .085, fx = m.fx * Math.cos(a) - m.fz * Math.sin(a), fz = m.fz * Math.cos(a) + m.fx * Math.sin(a); shots.push(aimed({ x: m.x, z: m.z, y: m.y, fx, fz, v: 25, g, chalk: 0, spin: rnd(-.5, .5), more: P.pierce, seen: P.pierce ? new Set() : null }, len, 17)); } S.play('staple', { vol: .32, vary: .06, most: 5 }); W.cam.shake = Math.max(W.cam.shake, .018); W.U.flash.value.set(tx, m.y, tz, 1.1); W.U.flashCol.value.set(1, .82, .55); }
+    if (me.gun === 'staple') { me.kick = 1.5; for (let i = 0; i <= P.multi; i++) { const a = rnd(-.018, .018) + (i - P.multi / 2) * .085, fx = m.fx * Math.cos(a) - m.fz * Math.sin(a), fz = m.fz * Math.cos(a) + m.fx * Math.sin(a); shots.push(aimed({ x: m.x, z: m.z, y: m.y, fx, fz, v: 28, g, chalk: 0, spin: rnd(-.5, .5), more: P.pierce, seen: P.pierce ? new Set() : null }, len, 17)); } S.play('staple', { vol: .55, vary: .06, most: 4 }); W.cam.shake = Math.max(W.cam.shake, .035); W.U.flash.value.set(tx, m.y, tz, .35); W.U.flashCol.value.set(.9, .95, 1); }
     else { me.kick = 2.4; const n = g.n + P.chalk; for (let i = 0; i < n; i++) { const a = (i / (n - 1) - .5) * (.62 + P.chalk * .022) + rnd(-.04, .04), fx = m.fx * Math.cos(a) - m.fz * Math.sin(a), fz = m.fz * Math.cos(a) + m.fx * Math.sin(a); shots.push(aimed({ x: m.x, z: m.z, y: m.y, fx, fz, v: rnd(22, 27), g, chalk: 1 }, len, rnd(5, 6.4))); } for (let i = 0; i < 16; i++) { const a = rnd(-.38, .38), fx = m.fx * Math.cos(a) - m.fz * Math.sin(a), fz = m.fz * Math.cos(a) + m.fx * Math.sin(a), v = rnd(1.5, 7.5); puff(tx, m.y, tz, fx * v, rnd(-.2, .5), fz * v, rnd(.10, .22), rnd(.45, .95), rnd(.25, .5), [.95, .95, .98], 3.2); } S.play('chalk', { vol: .85 }); W.cam.shake = Math.max(W.cam.shake, .10); W.U.flash.value.set(tx, m.y, tz, 3.4); W.U.flashCol.value.set(.9, .95, 1); me.vx -= m.fx * 1.8; me.vz -= m.fz * 1.8; }
   }
 
@@ -186,7 +189,7 @@
     me.x += me.vx * dt; me.z += me.vz * dt; collide(me, .32);
     const sp = Math.hypot(me.vx, me.vz); me.move += (clamp(sp / 3.2, 0, 1) - me.move) * Math.min(1, dt * 14);
     if (sp > .3) { let a = turn(me.dir, Math.atan2(-me.vx, -me.vz)), back = 1; if (Math.abs(a) > 1.75) { a = turn(0, a + Math.PI); back = -1; } me.legs += turn(me.legs, clamp(a, -1.45, 1.45)) * Math.min(1, dt * 14); me.phase += back * sp / 2.75 * dt; if (Math.floor(me.phase * 2) !== me.foot) { me.foot = Math.floor(me.phase * 2); if (me.dash <= 0) S.play('step', { vol: .55, gap: .09 }); } } else me.legs += (0 - me.legs) * Math.min(1, dt * 8);
-    if (fire && me.cool <= 0 && me.dash <= 0) shoot();
+    st.held = fire; if (fire && me.cool <= 0 && me.dash <= 0) shoot();
     // more and more zombies
     const hot = heat(), cap = Math.round(clamp((11 + hot * .5) * tune.crowd, 3, quality.cap));
     if (!V.on && !me.gone && (st.spawn -= dt) <= 0 && zs.length < cap) { const q = Math.random(), t = hot; let k = q < .5 ? 'walkA' : 'walkB'; const n = (w) => zs.reduce((s, z) => s + (z.kind === w), 0); if (t > 14 && q < .10 && n('cook') < 1 + t / 60) k = 'cook'; else if (t > 28 && q > .88 && n('coach') < 1 + t / 70) k = 'coach'; if (!st.cook && t > 14) { st.cook = 1; k = 'cook'; } if (!st.coach && t > 28) { st.coach = 1; k = 'coach'; } spawn(k); st.spawn = Math.max(.15, 1 - hot / 125) / tune.crowd * rnd(.6, 1.4); }
@@ -258,17 +261,17 @@
   function show(dt) {
     W.begin(); rows(me.phase); Object.assign(pose, { act: 16, actW: 1 - me.move, legs: me.legs * me.move, squash: 0, hurt: me.hurt * .5, lean: 0, mad: false, y: 0 }); if (!me.gone) W.add('player', me.x, me.z, me.dir, SIZE, pose);
     for (const z of zs) { rows(z.phase); const t = z.act > 0 ? 1 - z.act / z.actLen : 0; Object.assign(pose, { act: ROWS + t * (ACTS - 1), actW: z.act > 0 ? clamp(Math.min(t, 1 - t) * 7, 0, 1) : 0, legs: 0, squash: z.dead ? z.fall : 0, hurt: z.dead ? 1 : z.hurt, lean: clamp(Math.hypot(z.kx, z.kz) * .05, 0, .45), mad: z.mad > 0, y: z.climb > 0 ? z.y : 0 }); if (z.climb > 0) { pose.act = ROWS + 5; pose.actW = .85; } W.add(z.k.body || z.kind, z.x, z.z, z.dir, z.size, pose);
-      if (!z.dead && z.pins.length) { const c = Math.cos(z.dir), s = Math.sin(z.dir); for (const p of z.pins) W.staple(z.x + p.x * c + p.z * s, p.y, z.z - p.x * s + p.z * c, z.dir + p.f, 0, p.roll, 1); } }
-    for (const s of stuck.wall) if (s.room < 0 || W.rooms[s.room].cutAt.value > 2.3) W.staple(s.x, s.y, s.z, s.dir, 0, s.roll, 1); for (const s of stuck.floor) W.staple(s.x, .02, s.z, s.dir, 0, s.roll, 1);
+      if (!z.dead && z.pins.length) { const c = Math.cos(z.dir), s = Math.sin(z.dir); for (const p of z.pins) W.staple(z.x + p.x * c + p.z * s, p.y, z.z - p.x * s + p.z * c, z.dir + p.f, 0, p.roll, 1.35); } }
+    for (const s of stuck.wall) if (s.room < 0 || W.rooms[s.room].cutAt.value > 2.3) W.staple(s.x, s.y, s.z, s.dir, 0, s.roll, 1.35); for (const s of stuck.floor) W.staple(s.x, .025, s.z, s.dir, 0, s.roll, 1.35);
     const D = W.drops, B = W.bits; D.n = B.n = 0; W.puffs.n = W.rings.n = 0;
     for (const b of bits) { if (b.c) W.staple(b.x, b.y, b.z, b.t * 20, b.t * 11, 0, 1); else { const v = Math.hypot(b.vx, b.vy, b.vz) + .01; W.put(D, b.x, b.y, b.z, b.s, b.s * (1 + v * .28), b.s, b.vx / v, b.vy / v, b.vz / v); } }
-    for (const s of shots) if (s.chalk) W.put(B, s.x, s.y, s.z, .035, .11, .035, s.fx, 0, s.fz, 1.4, 1.4, 1.45); else { W.staple(s.x, s.y, s.z, Math.atan2(-s.fx, -s.fz), 0, s.spin, 1.3, 1); W.put(B, s.x - s.fx * .42, s.y, s.z - s.fz * .42, .010, .5, .010, s.fx, 0, s.fz, 1.7, 1.5, 1.1); W.quad(W.glow, s.x, s.y, s.z, .20, .35, .9, .8, .6); }
+    for (const s of shots) if (s.chalk) W.put(B, s.x, s.y, s.z, .035, .11, .035, s.fx, 0, s.fz, 1.4, 1.4, 1.45); else { W.staple(s.x, s.y, s.z, Math.atan2(-s.fx, -s.fz), 0, s.spin, 1.7, 1); W.put(B, s.x - s.fx * .42, s.y, s.z - s.fz * .42, .010, .5, .010, s.fx, 0, s.fz, 1.7, 1.5, 1.1); W.quad(W.glow, s.x, s.y, s.z, .20, .35, .9, .8, .6); }
     for (const l of lobs) { const t = l.t / l.len, x = l.x0 + (l.x - l.x0) * t, z = l.z0 + (l.z - l.z0) * t, y = 1.9 * (1 - t) + 3.6 * t * (1 - t) + .05; W.put(D, x, y, z, .17, .19, .17, Math.sin(l.t * 9), 1, Math.cos(l.t * 9)); W.put(D, x - .12, y + .08, z, .08, .08, .08); W.quad(W.rings, l.x, .02, l.z, 1.15, .35 + .5 * t, .35, 1, .15); }
     for (const p of pools) W.quad(W.rings, p.x, .07, p.z, p.r, Math.min(1, p.t) * .22, .4, 1, .2);
     for (const r of rings) { const t = r.t / r.len; W.quad(W.rings, r.x, .03, r.z, r.r * Math.sqrt(t), (1 - t) * .9, ...r.c); }
     for (const i of items) { const y = .42 + Math.sin(i.t * 3) * .06; if (i.t < 14 || Math.sin(i.t * 14) > 0) { W.put(B, i.x, y, i.z, .15, .27, .15, .15, 1, .1, .95, .97, 1); W.put(B, i.x, y + .02, i.z, .155, .09, .155, .15, 1, .1, .06, .32, .85); W.quad(W.glow, i.x, y, i.z, .55, .35, .3, .7, 1); W.quad(W.rings, i.x, .02, i.z, .42, .8, .3, .75, 1); } }
     for (const p of puffs) { const t = p.t / p.life; W.quad(W.puffs, p.x, p.y, p.z, p.s * (1 + p.grow * t), p.a * (1 - t), ...p.c); }
-    const m = muzzle(), f = W.U.flash.value; for (const k in W.guns) W.guns[k].visible = k === me.gun && !me.gone; const g = W.guns[me.gun]; g.position.set(m.x, m.y, m.z); g.rotation.set(Math.max(0, me.kick) * .05, me.dir, 0, 'YXZ'); g.scale.setScalar(me.gun === 'staple' ? 1.34 : 1.1);
+    const m = muzzle(), f = W.U.flash.value; for (const k in W.guns) W.guns[k].visible = k === me.gun && !me.gone; const g = W.guns[me.gun]; g.position.set(m.x, m.y, m.z); g.rotation.set(Math.max(0, me.kick) * .05, me.dir, 0, 'YXZ'); g.scale.setScalar(me.gun === 'staple' ? 1.3 : 1.1); if (me.gun === 'staple') W.squeeze(lever());
     if (f.w > .25) { W.quad(W.glow, f.x, f.y, f.z, .22 + f.w * .10, Math.min(1, f.w * .5), ...W.U.flashCol.value.toArray()); W.quad(W.glow, f.x, f.y, f.z, .10, 1, 1, .95, .8); }
     let far = reach(m.x, m.z, m.fx, m.fz, 13); for (const z of zs) { if (z.dead) continue; const ex = z.x - m.x, ez = z.z - m.z, a = ex * m.fx + ez * m.fz; if (a > 0 && a < far && Math.abs(ex * m.fz - ez * m.fx) < z.k.r) far = a - .15; }
     W.laser.visible = mode === 'play' && !me.gone; const tip = me.gun === 'staple' ? .68 : .5; W.laser.position.set(m.x + m.fx * tip, m.y + .03, m.z + m.fz * tip); W.laser.rotation.set(0, me.dir, 0); W.laser.scale.set(.028, 1, Math.max(.1, far - tip));

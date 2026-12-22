@@ -264,11 +264,13 @@ function createWorld(canvas, base) {
   function plate(x, z, w, d) { M4.compose(V2.set(x, -.02, z), Q.identity(), dummy.scale.set(w, .05, d)); plates.m.setMatrixAt(plates.n, M4); plates.tint.setXYZ(plates.n++, .13, .14, .15); plates.m.count = plates.n; }
   // Things made in Blender that lie or stand somewhere: the two guns and what you look for on the mission.
   const guns = {}, props = {}, shapes = {};
-  for (const [k, put, shape] of [['staple', guns, 'staple'], ['chalk', guns, 'chalk'], ['keys', props, 'keys'], ['fuse0', props, 'fuse'], ['fuse1', props, 'fuse'], ['fuse2', props, 'fuse'], ['power', props, 'power'], ...[0, 1, 2, 3, 4, 5].map((i) => ['gear' + i, props, 'gear']), ['lift', props, 'lift'], ['door0', props, 'liftdoor'], ['door1', props, 'liftdoor'], ['heli', props, 'heli'], ['rotor', props, 'rotor'], ['tail', props, 'tailr']]) {
+  for (const [k, put, shape] of [['staple', guns, 'staple'], ['lever', props, 'lever'], ['chalk', guns, 'chalk'], ['keys', props, 'keys'], ['fuse0', props, 'fuse'], ['fuse1', props, 'fuse'], ['fuse2', props, 'fuse'], ['power', props, 'power'], ...[0, 1, 2, 3, 4, 5].map((i) => ['gear' + i, props, 'gear']), ['lift', props, 'lift'], ['door0', props, 'liftdoor'], ['door1', props, 'liftdoor'], ['heli', props, 'heli'], ['rotor', props, 'rotor'], ['tail', props, 'tailr']]) {
     put[k] = new T.Mesh(shapes[shape] = shapes[shape] || geometry(D.items[shape]), mat('out vec3 vn, wp, vc; void main(){ vc = color; vec4 p = modelMatrix * vec4(position, 1.); wp = p.xyz; vn = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * p; }',
       LIT + 'in vec3 vn, wp, vc; void main(){ vec3 n = normalize(vn); float sv; vec3 l = light(wp, n, sv); vec3 h = normalize(normalize(cameraPosition - wp) + sunDir); col = vec4(grade(vc * l + vec3(1., .6, .4) * pow(max(dot(n, h), 0.), 50.) * (sv * 2. + .25)), 1.); }', {}, { vertexColors: true }));
     put[k].visible = false; scene.add(put[k]);
   }
+  guns.staple.add(props.lever); props.lever.position.set(0, .115, -.325); props.lever.visible = true; // The handle turns on its hinge: squeeze(0) = open, squeeze(1) = pressed all the way down.
+  const squeeze = (k) => { props.lever.rotation.x = -.10 + .235 * k; };
   // The helicopter: the body, both rotors and a thin grey disc where the blades turn too fast to see.
   const heli = new T.Group(), disc = new T.Mesh(new T.CircleGeometry(3.4, 48).rotateX(-Math.PI / 2), mat('out vec2 q; void main(){ q = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', 'in vec2 q; void main(){ float d = length(q) / 3.4, a = atan(q.y, q.x) * 2. + time * 9.; col = vec4(grade(vec3(.30, .32, .36)), (.10 + .10 * pow(.5 + .5 * sin(a), 3.) + .20 * smoothstep(.90, .97, d)) * (1. - smoothstep(.985, 1., d))); }', {}, { transparent: true, depthWrite: false, side: T.DoubleSide })); disc.renderOrder = 9;
   heli.add(props.heli, props.rotor, props.tail, disc); props.rotor.position.set(0, 2.62, .1); disc.position.set(0, 2.66, .1); props.tail.position.set(.14, 1.98, 4.6); for (const k of ['heli', 'rotor', 'tail']) props[k].visible = true; heli.visible = false; scene.add(heli);
@@ -327,7 +329,7 @@ function createWorld(canvas, base) {
     motes.n = 0; if (U.fine.value) for (const m of mote) quad(motes, wrap(m[0] + Math.sin(t * .13 + m[3]) * .8, cam.x, 20), m[1] + Math.sin(t * .21 + m[3] * 2) * .3, wrap(m[2] + Math.cos(t * .11 + m[3]) * .8, cam.z, 14), m[4], .10 + .08 * Math.sin(t + m[3])); flush(motes);
     renderer.render(scene, camera);
   }
-  return { scene, camera, renderer, cam, U, chars, guns, laser, glow, blob, puffs, rings, drops, bits, props, staples, staple, mark, begin, add, end, quad, flush, put, send, splat, pools, size, view, pointAt, draw,
+  return { scene, camera, renderer, cam, U, chars, guns, laser, glow, blob, puffs, rings, drops, bits, props, staples, staple, squeeze, mark, begin, add, end, quad, flush, put, send, splat, pools, size, view, pointAt, draw,
     ready: async () => { await Promise.all(wait); for (let i = 0; i < all.length; i++) { renderer.initTexture(all[i]); onLoad(.75 + .25 * (i + 1) / all.length); await new Promise((r) => setTimeout(r)); } }, // Hand every picture to the graphics chip now, or each new room would stutter.
     lookFrom, plate, rooms, sees, zone, fly, get onRoof() { return onRoof; }, progress: (f) => { onLoad = f; }, get ratio() { return ratio; }, map: MAP, clear() { pools.length = 0; nextSplat = 0; } };
 }
