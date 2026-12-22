@@ -1197,8 +1197,9 @@ html.touchui.lock .toasts { top: auto; bottom: max(14px, env(safe-area-inset-bot
 @media (max-width: 400px) { .top5 .tile { width: 116px; } } /* A bit of the third game shows, so it is clear that the top 5 slides. */
 
 /* ---------- Big screens (1360 px and wider): the front page sits on the left, next to the sidebar, and Jurtu TV gets
-   a column of its own on the right, in the room the page left empty there. It stays in view (sticky) while the top 5
-   and the rows of games scroll by. It is the same box as on smaller screens, only stacked: the screen on top, then
+   a column of its own on the right, in the room the page left empty there. Its top is level with the top 5 (the
+   third row of the page: the title and the search box come first), and it goes down with the page (sticky), so it
+   stays in view while the rows of games scroll by. It is the same box as on smaller screens, only stacked: the screen on top, then
    the game, player and score, then the channel keys beside PLAY (as on a phone). Narrower screens keep one column with
    the TV between the rows. Here the TV stays while searching or with a category picked too, as it is beside the
    games and not above them (on smaller screens it steps aside then, so the games come up). ---------- */
@@ -1208,7 +1209,7 @@ html.touchui.lock .toasts { top: auto; bottom: max(14px, env(safe-area-inset-bot
   #home { grid-template-columns: minmax(0, 1fr) 320px; column-gap: 28px; }
   #home > * { grid-column: 1; }
   #home > .tv {
-    grid-column: 2; grid-row: 1 / span 6; align-self: start; position: sticky; top: 16px;
+    grid-column: 2; grid-row: 3 / span 4; align-self: start; position: sticky; top: 16px; /* Row 3: level with the top 5. */
     grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; grid-template-areas: "tag" "set" "info"; padding: 16px 18px 18px;
   }
   .tv .tvtag { margin: 0 0 12px; font-size: 9px; letter-spacing: .5px; white-space: nowrap; } /* "JURTU TV · BEST RUNS OF THE DAY" on one line. */
