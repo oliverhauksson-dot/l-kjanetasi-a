@@ -18,6 +18,9 @@
   let P = fresh();
   try { P = Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(P)); } catch (e) {} };
+  // Read again before anything is added: the site can be open in two tabs, or this page can be one the browser kept while
+  // the player was on a game's own page. Writing the old copy back would throw away the badges earned there.
+  const reload = () => { try { const s = localStorage.getItem(KEY); if (s) P = Object.assign(fresh(), JSON.parse(s)); } catch (e) {} };
 
   // The player's own calendar day (not UTC), so a streak follows their own midnight.
   const localDay = (d = new Date()) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -154,15 +157,18 @@
     paintChal(d);
   });
 
-  A.on('over', (d) => {
+  // The streak: the first finished game of a day adds one, or starts again at 1 after a missed day. True if it went up.
+  function countDay() {
     const day = localDay();
-    // The streak: the first finished game of a day adds one, or starts again at 1 after a missed day.
-    let streakUp = false;
-    if (P.streak.last !== day) {
-      P.streak.n = P.streak.last === dayBefore(day) ? P.streak.n + 1 : 1;
-      P.streak.last = day; P.streak.best = Math.max(P.streak.best, P.streak.n);
-      streakUp = true;
-    }
+    if (P.streak.last === day) return false;
+    P.streak.n = P.streak.last === dayBefore(day) ? P.streak.n + 1 : 1;
+    P.streak.last = day; P.streak.best = Math.max(P.streak.best, P.streak.n);
+    return true;
+  }
+
+  A.on('over', (d) => {
+    reload();
+    const streakUp = countDay();
     P.total++;
     P.played[d.id] = (P.played[d.id] || 0) + 1;
     if (d.better && d.prev !== null) P.bests++;
@@ -193,24 +199,29 @@
   });
 
   A.on('saved', (d) => {
+    reload();
     P.saved++;
     if (d.me && d.me.rank <= 10) P.flags.top10 = true;
     if (d.me && d.me.rank === 1) P.flags.number1 = true;
     announce(check());
   });
-  A.on('shared', () => { P.sent++; announce(check()); });
+  A.on('shared', () => { reload(); P.sent++; announce(check()); });
   A.on('stat', (d) => {
+    reload();
     if (d.kind === 'word') P.words += d.n;
     else if (d.kind === 'ladderday') { // Word Ladder: today's Daily ladder was solved on the first try. n is the day.
       if (!Array.isArray(P.ladderDays)) P.ladderDays = [];
       if (!P.ladderDays.includes(String(d.n))) { P.ladderDays.push(String(d.n)); P.ladderDays = P.ladderDays.slice(-400); }
     }
     else P.flags[d.kind] = true;
+    // Rhythm Jumper's levels end on a screen of their own, not with a game over, so a finished level is counted here.
+    if (d.kind === 'rjfirst') { countDay(); P.total++; P.played.rhythm = (P.played.rhythm || 0) + 1; }
     save();
     // Shown at game over, so nothing pops up while you play.
     check().forEach((bid) => { const b = badge(bid); waiting.push([b[1], 'Badge unlocked: ' + b[2], b[3]]); });
   });
-  A.on('home', () => { paintHome(); flush(); });
+  A.on('home', () => { reload(); paintHome(); flush(); });
+  window.addEventListener('pageshow', (e) => { if (e.persisted) { reload(); paintHome(); } });
 
   /* ---------- Front page: streak and profile buttons ---------- */
   const streakBtn = $('#streak'), profBtn = $('#profopen');
@@ -258,9 +269,10 @@
       list.appendChild(li);
     });
     home.hidden = true; $('#boards').hidden = true; $('#game').hidden = true; prof.hidden = false;
+    if (A.pageStep) A.pageStep(); // The phone's back button then goes back to the games.
     window.scrollTo(0, 0);
   }
-  function closeProfile() { prof.hidden = true; home.hidden = false; paintHome(); profBtn.focus(); }
+  function closeProfile() { if (A.pageStepDone) A.pageStepDone(); prof.hidden = true; home.hidden = false; paintHome(); profBtn.focus(); }
   if (prof) { // The profile page is only on the front page.
     streakBtn.addEventListener('click', openProfile);
     profBtn.addEventListener('click', openProfile);

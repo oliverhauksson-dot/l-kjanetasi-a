@@ -185,7 +185,7 @@ html.lock, html.lock body { overflow: hidden; }
   background: #0d0a15; box-shadow: 0 0 0 6px #0b1026, 0 26px 60px -34px rgba(47, 107, 255, .7);
 }
 .stage canvas { display: block; width: 100%; height: auto; touch-action: none; }
-.hint { margin: 0; color: var(--muted); font-size: 13px; text-align: center; }
+.hint { margin: 0; max-width: none; color: var(--muted); font-size: 13px; text-align: center; }
 .hint kbd { font: 12px var(--body); color: var(--ink); border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; }
 /* The menu at the top of the front page (_includes/nav.html). The same links are in the footer. */
 .topnav { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px 18px; }
@@ -311,6 +311,19 @@ input.pin::placeholder { -webkit-text-security: none; }
 }
 .hlb.hi { background: var(--lime); }
 .hlb.lo { background: var(--pink); }
+/* Small phones held upright (iPhone SE): HIGHER and LOWER must always fit, because the screen can't scroll during a game. */
+@media (max-height: 640px) and (orientation: portrait) {
+  .hl { padding: 10px 12px; gap: 8px; min-height: 0; }
+  .hltitle, .hlask { display: none; }
+  .hlc { gap: 4px; padding-bottom: 8px; }
+  .hln { min-height: 0; font-size: 14px; line-height: 1.2; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; }
+}
+@media (max-height: 500px) and (orientation: portrait) {
+  .hlc { min-height: 0; }
+  .hln { font-size: 13px; -webkit-line-clamp: 3; }
+  .hlc.wide .hlimg { width: auto; height: 64px; }
+  .hlc.large .hlimg, .hlc.large .hle { width: 64px; }
+}
 /* A phone turned sideways (or any short window): smaller cards, so the cards and both buttons fit without scrolling. */
 @media (max-height: 520px) and (orientation: landscape) {
   .hl { min-height: 0; padding: 10px 12px; gap: 8px; --hlgap: 10px; }
@@ -1116,7 +1129,7 @@ html.touchui.lock .toasts { top: auto; bottom: max(14px, env(safe-area-inset-bot
 .tile:active .tpic { transform: scale(.97); }
 .tile:focus-visible .tpic { outline: 3px solid var(--amber); outline-offset: 2px; }
 .tname {
-  font: 10px/1.4 var(--display); color: var(--ink); overflow: hidden;
+  font: 10px/1.4 var(--display); color: var(--ink); overflow: hidden; padding-bottom: .25em; margin-bottom: -.25em; /* Room for the tails of g, y and p. */
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
 }
 .tnew, .tup {
@@ -1227,12 +1240,15 @@ html.touchui.lock .toasts { top: auto; bottom: max(14px, env(safe-area-inset-bot
     grid-column: 2; grid-row: 3 / span 4; align-self: start; position: sticky; top: 16px; /* Row 3: level with the top 5. */
     grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: "tag" "set" "info"; padding: 16px 18px 18px;
     /* As long as the top 5 to the Daily Challenge (--tvlen, from js/tv.js), but never longer than the window, so the
-       channels at the bottom stay in view while it goes down with the page. The screen gets the extra room. */
-    min-height: min(var(--tvlen, 0px), calc(100vh - 32px));
+       channels at the bottom stay in view while it goes down with the page. The screen gets the extra room.
+       72 px: 16 above it, and the record strip with a little air below. */
+    min-height: min(var(--tvlen, 0px), calc(100vh - 72px));
   }
   .tv .tvtag { margin: 0 0 12px; font-size: 9px; letter-spacing: .5px; white-space: nowrap; } /* "JURTU TV · BEST RUNS OF THE DAY" on one line. */
   .tv .tvset { width: 100%; margin: 0 0 14px; align-self: stretch; grid-template-rows: minmax(0, 1fr) auto; align-content: stretch; }
-  .tv .tvscreen { aspect-ratio: auto; min-height: calc((var(--tvw) - 38px) * .75); } /* At least 4:3, taller when the box is longer. */
+  /* At least 4:3 (less in a low window, so the channels still fit), taller when the box is longer. contain: the picture in
+     it, which has its height in pixels, must not hold the box open when the window gets smaller. */
+  .tv .tvscreen { aspect-ratio: auto; contain: size; min-height: clamp(130px, calc(100vh - 440px), calc((var(--tvw) - 38px) * .75)); }
   .tv .tvinfo { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "game score" "who score" "btns btns"; column-gap: 14px; align-items: start; }
   .tv .tvgame { grid-area: game; font-size: 17px; margin: 0 0 6px; }
   .tv .tvwho { grid-area: who; }
@@ -1246,6 +1262,9 @@ html.touchui.lock .toasts { top: auto; bottom: max(14px, env(safe-area-inset-bot
   .tv .tvchs button { width: 100%; height: 38px; padding: 0 12px 0 8px; justify-content: flex-start; gap: 10px; font-size: 11px; text-align: left; }
   .tv .tvchs button i { width: 22px; height: 22px; font-size: 12px; flex: none; }
   .tv .tvplay span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* Just "PLAY": the name is right above it. */
-  .tv .tvchs button span { position: static; width: auto; height: auto; overflow: hidden; clip-path: none; text-overflow: ellipsis; white-space: nowrap; }
+  .tv .tvchs button span { position: static; width: auto; height: auto; overflow: hidden; clip-path: none; text-overflow: ellipsis; white-space: nowrap; padding-bottom: .25em; margin-bottom: -.25em; }
   html #home:is(.searching, .browsing) > .tv { display: grid !important; }
+  /* A short list (Recently played with nothing in it): the last row takes the spare height beside the TV, not the heading. */
+  #home.browsing { grid-template-rows: repeat(5, auto) 1fr; }
+  #home.browsing > .site-foot { align-content: start; }
 }

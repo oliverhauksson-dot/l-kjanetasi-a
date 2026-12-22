@@ -584,6 +584,8 @@
       show(c, tape, copy);
       return;
     }
+    // None of the players' runs can be played here: the bot's run, if it hasn't been tried yet (demos is set after this).
+    if (!demos) { await getDemos(); if (my !== token) return; if (demos[gid]) { tune(ch); return; } }
     // Nothing to show for this game: the channel goes, and the next one comes on.
     chans = chans.filter((g) => g !== gid);
     tune(ch);

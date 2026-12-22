@@ -134,5 +134,6 @@ self.addEventListener('message', (e) => {
 function offlinePage(url) {
   const game = url.pathname.match(/\/games\/([a-z]+)(\.html)?$/);
   if (game && GAMES.includes(game[1])) return Response.redirect(HOME + '?play=' + game[1], 302);
-  return caches.match(HOME);
+  // Sent there, not just shown there: the front page's own files are found from its own address, not from /games/ or /quiz/.
+  return caches.match(HOME).then((hit) => (!hit ? Response.error() : url.pathname === new URL(HOME).pathname ? hit : Response.redirect(HOME, 302)));
 }

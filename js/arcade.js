@@ -3,10 +3,14 @@
    A game file calls Arcade.register(id, game) with an object that has reset() and either
    update(dt) + draw() for canvas games, or dom: true for games built from HTML (Memory).
    Optional input hooks: key(e, down), press(down, e), point({x, y}), swipe(dx, dy), tap(), stop().
+   cancel(): the game pauses, the window loses focus, or the phone takes the finger away, while the player is holding
+   something (a pulled-back putter, a puzzle piece). Drop it without acting on it. The usual press(false) comes right after.
    Optional flags: lowerWins (fewer is better), quietScore (no sound when the score goes up), typing (P doesn't pause),
    noBoard (no leaderboard: Word Ladder, Territory.io; a card with data-noboard gets no tab on the Leaderboard page),
    shareText(s) (the "Challenge a friend" message, or null for the usual one),
    square (a dom game whose board is square, so it shrinks to fit a short full screen),
+   Two fingers: the newest finger plays and older ones are ignored. twoThumbs: 'steer' (hold to steer: when a thumb lifts and
+   the other is still down, that one takes over) or 'fire' (the first finger moves, the others only press) changes that.
    boardId (a game with several leaderboards, like Apex GP with one per track: the board the next score goes on),
    bestLabel (the word in front of the best score, instead of Best / Fewest),
    tape (a number: runs of this game can be recorded for Jurtu TV, see "Jurtu TV: recording a run" below; raise the
@@ -89,7 +93,7 @@
     }
     return layer;
   }
-  // When a game is closed its cached drawings are given back (Flip Rider alone held about 150 MB of them).
+  // When a game is closed its cached drawings are given back (Flip Rider alone holds 150 MB of them, and more with every level open).
   // A game never keeps a cached drawing in a variable of its own: it asks cached() every time it draws.
   function freeLayers() { layers.forEach((layer) => { layer.width = 0; layer.height = 0; }); layers.clear(); }
 
@@ -338,6 +342,8 @@
     scoreTw = uiTween({ s: 1.45 }, { s: 1 }, 380, { ease: 'back', update: (o) => { scoreEl.style.transform = 'scale(' + o.s + ')'; } });
   }
   function paintSound() { $$('.sound').forEach((b) => { b.textContent = sfx.on ? 'SOUND ON' : 'SOUND OFF'; b.setAttribute('aria-pressed', String(sfx.on)); }); }
+  // The browser can keep this page while the player is in Wingsuit, which has the same setting: read it again when it comes back.
+  window.addEventListener('pageshow', (e) => { if (e.persisted) { sfx.on = store.get('sound') !== 0; paintSound(); } });
   $$('.sound').forEach((b) => b.addEventListener('click', () => { sfx.on = !sfx.on; store.set('sound', sfx.on ? 1 : 0); sfx.unlock(); paintSound(); b.blur(); }));
   paintSound();
 
@@ -413,7 +419,11 @@
   // Every name belongs to one player: the first player to use it claims it with a 4-digit PIN. The name and PIN are kept
   // on this device, so scores save by themselves; on another device the player types the same name and PIN.
   const OFFLINE = 'The leaderboard is offline right now. Try again later.';
-  const cleanName = (v) => String(v || '').toUpperCase().replace(/[^A-Z0-9 _-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 12);
+  const AGAIN = /offline right now|Slow down|Server error|Too many wrong PINs/; // Answers that mean "try this score again later". Any other error is final.
+  // Icelandic and accented letters become plain ones: ÞÓRA is THORA and ÓLIVER is OLIVER (they used to be dropped: RA, LIVER).
+  // leaderboard/worker.js does the same.
+  const plainName = (v) => String(v || '').toUpperCase().replace(/Þ/g, 'TH').replace(/Æ/g, 'AE').replace(/Ð/g, 'D').replace(/Ø/g, 'O').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const cleanName = (v) => plainName(v).replace(/[^A-Z0-9 _-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 12);
   const player = {
     get() {
       try {
@@ -509,6 +519,9 @@
     async show(gid, g, score) {
       const ask = ++this.ask;
       this.g = g;
+      // A new best goes in the outbox first: if the player starts the next game before the leaderboard has answered,
+      // the sync a few seconds later still sends it.
+      if (store.get(gid) === score) this.later(gid, g, score);
       const { data, error } = await api(boardUrl(gid));
       if (ask !== this.ask) return;
       if (error || !Array.isArray(data.scores)) {
@@ -520,7 +533,7 @@
       const beats = (best) => (g.lowerWins ? score < best : score > best);
       const fits = score >= (this.MIN[gid] ?? 1) && (!data.me || beats(data.me.score));
       paintBoard(this.el, this.title, data, gid); told(gid, data);
-      if (!fits) return;
+      if (!fits) { outbox.drop(gid, score); return; }
       const me = player.get();
       if (me) this.autoSave(gid, score, me, ask); else this.askName(gid, score, ask);
     },
@@ -534,19 +547,20 @@
     // No internet at game over: with a name on this device, the score waits in the outbox and is sent at the next sync.
     later(gid, g, score) {
       if (!player.get() || score < (this.MIN[gid] ?? 1)) return false;
-      outbox.add({ game: gid, score, lower: !!g.lowerWins });
+      outbox.add({ game: gid, score, lower: !!g.lowerWins, by: player.get().name });
       return true;
     },
     // Signed in on this device: the score saves by itself.
     async autoSave(gid, score, me, ask) {
       const msg = document.createElement('p'); msg.className = 'lbmsg'; msg.textContent = 'Saving as ' + me.name + '...';
       this.el.insertBefore(msg, this.el.querySelector('ol'));
-      const { data, error, taken } = await this.save(gid, score, me.name, me.pin);
-      if (ask !== this.ask) return;
+      const g = this.g, { data, error, taken } = await this.save(gid, score, me.name, me.pin);
+      if (!error || !AGAIN.test(error)) outbox.drop(gid, score); else this.later(gid, g, score);
+      if (ask !== this.ask) { if (!error) { told(gid, data, true); emit('saved', { id: gid, me: data.me }); } return; } // The player is already in the next game.
       if (!error) { paintBoard(this.el, this.title, data, gid); told(gid, data, true); emit('saved', { id: gid, me: data.me }); return; }
       msg.remove();
       if (taken) { player.forget(); paintWho(); this.askName(gid, score, ask, 'The PIN saved on this device is wrong. Type it again.'); return; }
-      const p = document.createElement('p'); p.className = 'lbmsg'; p.textContent = error === OFFLINE && this.later(gid, this.g, score) ? LATER : error;
+      const p = document.createElement('p'); p.className = 'lbmsg'; p.textContent = error === OFFLINE ? LATER : /wrong PINs/.test(error) ? error + ' Your score is kept.' : AGAIN.test(error) ? BUSY : error;
       this.el.insertBefore(p, this.el.querySelector('ol'));
     },
     askName(gid, score, ask, note) {
@@ -568,7 +582,7 @@
 
   /* ---------- Your name, under the Daily Challenge ---------- */
   const who = $('#who');
-  let whoNote = '';
+  let whoNote = '', whoLeft = ''; // whoLeft: the name that was just let go of with "Switch player".
   function paintWho() {
     if (!who) return;
     who.textContent = '';
@@ -577,9 +591,9 @@
       const p = document.createElement('p');
       p.append('Playing as ');
       const b = document.createElement('b'); b.textContent = me.name; p.append(b, '. Your scores and badges save by themselves, on every device where you use this name.');
-      const change = document.createElement('button'); change.className = 'link'; change.textContent = 'Change name';
+      const change = document.createElement('button'); change.className = 'link'; change.textContent = 'Switch player';
       // Saves this device's latest scores with the old name one last time before letting go of its PIN.
-      change.addEventListener('click', () => { sync(me); player.forget(); whoNote = ''; paintWho(); });
+      change.addEventListener('click', () => { sync(me); player.forget(); whoNote = ''; whoLeft = me.name; paintWho(); });
       who.append(p, change);
       if (whoNote) { const n = document.createElement('p'); n.className = 'lbmsg'; n.textContent = whoNote; who.appendChild(n); }
       return;
@@ -591,14 +605,20 @@
       const { error } = await signIn(name, pin);
       return error || null;
     });
-    who.append(tag, form, help);
+    who.append(tag);
+    if (whoLeft) {
+      const n = document.createElement('p'); n.className = 'lbmsg';
+      n.textContent = whoLeft + '\'s scores, streak and badges are kept with that name and its PIN. A new name starts from zero.';
+      who.append(n);
+    }
+    who.append(form, help);
   }
   // Signs in with a leaderboard name and PIN: a new name is claimed, a taken one needs its PIN (POST /api/name).
   // Used by the box under the Daily Challenge and by the "Don't forget to sign in" popup.
   async function signIn(name, pin) {
     const { data, error } = await api('/api/name', { name, pin });
     if (error) return { error };
-    player.set(data.name, pin);
+    player.set(data.name, pin); whoLeft = '';
     whoNote = data.created ? 'Name saved! Remember your PIN for your other devices.' : 'Welcome back, ' + data.name + '! Your scores and badges from your other devices are on their way.';
     paintWho(); sync();
     return { data };
@@ -696,6 +716,7 @@
   // Scores that couldn't go on the leaderboard because the internet was down wait in "arcade:outbox" and are sent at the next sync.
   // Endless Ski outfits unlock from the best Ski score, so they come along by themselves.
   const LATER = 'No internet right now. Your score will go on the leaderboard when you\'re back online.';
+  const BUSY = 'The leaderboard is busy. Your score is kept and goes up the next time you play.';
   const LOWER = ['memory', 'minigolf', 'gp']; // Fewer is better. The Apex GP tracks are read from its card, and the server sends its own list too.
   const isObj = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
   const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
@@ -736,7 +757,10 @@
     const sa = isObj(a.streak) ? a.streak : {}, sb = isObj(b.streak) ? b.streak : {};
     const la = String(sa.last || ''), lb = String(sb.last || '');
     const s = la > lb ? sa : lb > la ? sb : num(sa.n) >= num(sb.n) ? sa : sb; // The streak that was played most recently.
-    out.streak = { n: num(s.n), best: Math.max(num(sa.best), num(sb.best), num(s.n)), last: String(s.last || '') };
+    // A streak that runs right into the newer one is the same streak: 30 days on the phone up to yesterday and 1 day here today make 31.
+    const o = s === sa ? sb : sa, dayNo = (d) => Math.round(Date.parse(String(d) + 'T12:00:00Z') / 864e5), gap = dayNo(s.last) - dayNo(o.last);
+    const n = gap >= 0 && gap <= num(s.n) ? Math.max(num(s.n), num(o.n) + gap) : num(s.n);
+    out.streak = { n, best: Math.max(num(sa.best), num(sb.best), n), last: String(s.last || '') };
     ['total', 'bests', 'words', 'saved', 'sent', 'beat'].forEach((k) => { out[k] = Math.max(num(a[k]), num(b[k])); });
     const most = (x, y) => { const o = {}; [x, y].forEach((m) => { if (isObj(m)) for (const [k, v] of Object.entries(m)) o[k] = Math.max(o[k] || 0, num(v)); }); return o; };
     out.played = most(a.played, b.played);
@@ -765,11 +789,16 @@
   }
   const outbox = {
     load() { const l = readJSON('arcade:outbox', []); return Array.isArray(l) ? l : []; },
-    // Keeps only the best waiting score for each board, and at most 30.
+    // Keeps only the best waiting score for each board and name, and at most 30. by: whose score it is (older entries don't say).
     add(s) {
-      const list = this.load(), same = list.find((o) => o.game === s.game);
+      const list = this.load(), same = list.find((o) => o.game === s.game && (o.by || s.by) === s.by);
       if (same && (s.lower ? same.score <= s.score : same.score >= s.score)) return;
       writeJSON('arcade:outbox', list.filter((o) => o !== same).concat([s]).slice(-30));
+    },
+    // The leaderboard has this score (or doesn't want it): it no longer has to wait.
+    drop(gid, score) {
+      const me = (player.get() || {}).name, list = this.load(), left = list.filter((o) => !(o.game === gid && o.score === score && (!o.by || o.by === me)));
+      if (left.length < list.length) writeJSON('arcade:outbox', left);
     },
   };
   async function sendOutbox(me) {
@@ -777,13 +806,17 @@
     if (!list.length) return;
     const left = [];
     for (const s of list) {
+      if (s.by && s.by !== me.name) { left.push(s); continue; } // Another player's, on a shared device: it waits until they are back.
       // A score from an old Daily Challenge (from before the daily became Word Ladder) goes on the game's own board.
-      const { error } = await api('/api/scores', { game: s.game, name: me.name, pin: me.pin, score: s.score });
-      if (error === OFFLINE || /Slow down/.test(error || '')) left.push(s); // Try again next time. Anything else (a refused score) is dropped.
+      const { data, error } = await api('/api/scores', { game: s.game, name: me.name, pin: me.pin, score: s.score });
+      if (error && AGAIN.test(error)) left.push(s); // Try again next time. Anything else (a refused score) is dropped.
+      else if (!error && Array.isArray(data.scores)) { told(s.game, data, true); emit('saved', { id: s.game, me: data.me }); }
     }
     const added = outbox.load().filter((o) => !list.some((s) => s.game === o.game && s.score === o.score));
     writeJSON('arcade:outbox', left.concat(added).slice(-30));
   }
+  // Saves of a game's own (levels, bikes, coins) that stay on this device: each name on a shared device has its own.
+  const OWN_SAVES = ['arcade:fliprider-levels'];
   async function syncOnce(me) {
     if (!me) return;
     await sendOutbox(me);
@@ -796,6 +829,11 @@
     // From here to writeLocal nothing waits, so a game can't save something in between that gets lost.
     const before = JSON.stringify(collect());
     const mine = swap ? { best: {}, progress: {}, fish: [] } : collect();
+    if (swap) OWN_SAVES.forEach((k) => { try {
+      const now = localStorage.getItem(k), was = localStorage.getItem(k + '@' + me.name);
+      if (now) localStorage.setItem(k + '@' + owner, now);
+      if (was) localStorage.setItem(k, was); else localStorage.removeItem(k);
+    } catch (e) {} });
     const both = merge(mine, server, low);
     writeLocal(both, swap);
     try { localStorage.setItem('arcade:synced-as', me.name); } catch (e) {}
@@ -819,6 +857,7 @@
   ['over', 'saved', 'shared'].forEach((t) => on(t, syncSoon));
   // Coming back to the tab or the home screen app: get what was played on another device in the meantime.
   document.addEventListener('visibilitychange', () => { if (!document.hidden && player.get() && Date.now() - lastSync > 30000) sync(); });
+  window.addEventListener('online', () => { if (player.get()) sync(); }); // The internet is back: send what was waiting.
 
   /* ---------- Leaderboard page ---------- */
   const boards = $('#boards'), blist = $('#blist'), btabs = $('#btabs');
@@ -857,13 +896,18 @@
     if (start && (subBoards().some((b) => b.id === start) || (startCard && !startCard.dataset.boards))) tab = start;
     if (!tab && btabs.firstElementChild) tab = btabs.firstElementChild.dataset.tab;
     home.hidden = true; screen.hidden = true; $('#profile').hidden = true; boards.hidden = false;
+    pageStep();
     window.scrollTo(0, 0);
     loadTab();
   }
   function subBoards() {
     return [...$c('.menu [data-boards]')].flatMap((card) => card.dataset.boards.split(',').map((b) => { const [bid, name] = b.split(':'); return { id: bid, name, card }; }));
   }
-  function closeBoards() { boardAsk++; boards.hidden = true; home.hidden = false; refreshMenu(); $('#lbopen').focus(); }
+  // A history step for the Leaderboard and My badges screens, so the phone's back button goes back to the games
+  // (js/sidebar.js closes the screen when that happens) instead of leaving the site.
+  const pageStep = () => { if (!(history.state && history.state.arcadePage)) { try { history.pushState({ arcadePage: 1 }, ''); } catch (e) {} } };
+  const pageStepDone = () => { if (history.state && history.state.arcadePage) { try { history.replaceState(null, ''); } catch (e) {} } };
+  function closeBoards() { pageStepDone(); boardAsk++; boards.hidden = true; home.hidden = false; refreshMenu(); $('#lbopen').focus(); }
   if (boards) { // The leaderboard page is only on the front page.
     $('#lbopen').addEventListener('click', () => openBoards());
     $('#bback').addEventListener('click', closeBoards);
@@ -965,13 +1009,13 @@
   }
   // The tip over the game: how to play with fingers, and on a phone held the wrong way for this game, to turn it.
   const TIPS = {
-    runner: 'Tap anywhere to jump, hold to jump higher', breakout: 'Drag left and right to move',
+    runner: 'Tap anywhere to jump, hold to jump higher', breakout: 'Drag anywhere to move',
     memory: 'Tap two cards to find a pair', pong: 'Drag up and down to move your bat', snapgrid: 'Drag a piece onto the grid',
-    invaders: 'Drag to move, tap to fire', flappy: 'Tap anywhere to fly up', muncher: 'Swipe to move', rhythm: 'Tap to jump, hold to keep jumping',
+    invaders: 'Drag anywhere to move, tap to fire', flappy: 'Tap anywhere to fly up', muncher: 'Swipe to move', rhythm: 'Tap anywhere to jump, hold to keep jumping',
     chase: 'Drag anywhere to drive', tower: 'Tap the grass to build, tap a tower to upgrade', fishing: 'Hold to cast, tap to hook, hold to reel',
     stack: 'Tap anywhere to drop the block', minigolf: 'Pull back and let go to putt', words: 'Tap the letters to make a word',
     higherlower: 'Tap HIGHER or LOWER', pool: 'Drag on the table to aim, pull the power bar to shoot', gp: 'Steer with ◀ ▶, brake with BRAKE',
-    pingpong: 'Slide left and right, your bat swings by itself', lights: 'Tap the moment the lights go out', slice: 'Swipe to slice the fruit, not the chillies',
+    pingpong: 'Slide left and right, your bat swings by itself', lights: 'Tap the moment the lights turn green', slice: 'Swipe to slice the fruit, not the chillies',
     ladder: 'Tap the letters to make the next word', ski: 'Hold a side to steer, swipe up and let go to jump',
     fliprider: 'Left buttons lean, right buttons brake and gas', territory: 'Drag to steer, loop back to your land to capture it',
   };
@@ -998,31 +1042,35 @@
   window.addEventListener('resize', () => { if (!tipEl.hidden && tipWide !== null && (innerWidth > innerHeight) !== tipWide) hideTip(); }); // Turned: the advice is old.
   // Sleigh Ride and Ski Runner wait for the first tap before they move (on a phone the run used to be over before the
   // player had found the game). Nothing is recorded while waiting, so a run on Jurtu TV plays back the same.
-  const READY = { flappy: 'TAP TO FLY', runner: 'TAP TO START' };
+  // Sleigh Ride waits on computers too: the sleigh is on the ground in under a second. (Ski Runner gives three.)
+  const READY = touch ? { flappy: 'TAP TO FLY', runner: 'TAP TO START' } : { flappy: 'PRESS SPACE TO FLY' };
+  const READY_KEYS = ['Space', 'ArrowUp', 'KeyW']; // The keys both games fly and jump with. Any other key keeps waiting.
   const readyEl = document.createElement('div'); readyEl.className = 'ready'; readyEl.hidden = true; readyEl.setAttribute('aria-hidden', 'true');
   stage.insertBefore(readyEl, ov);
   let waitTap = false;
-  function waitFor() { waitTap = touch && !!READY[id] && !!game && !game.dom; readyEl.hidden = !waitTap; if (waitTap) readyEl.textContent = READY[id]; }
+  function waitFor() { waitTap = !!READY[id] && !!game && !game.dom; readyEl.hidden = !waitTap; if (waitTap) readyEl.textContent = READY[id]; }
   function endWait() { waitTap = false; readyEl.hidden = true; }
   // In games played with one tap (fly, jump, drop, cast), a tap anywhere on the game screen counts, not only on the
   // game itself: beside a small game, or on the side of a phone held sideways, where the thumbs are.
   // Snake and Maze Muncher take a swipe anywhere on the screen the same way: a swipe can then start high up, away
   // from the bottom edge of an iPhone, where a swipe up goes to the home screen and leaves Safari.
-  const ANYWHERE = new Set(['flappy', 'runner', 'stack', 'fishing']), SWIPE_ANYWHERE = new Set(['snake', 'muncher']);
+  // Breakout and Invaders take a drag anywhere: under the game is where the thumb rests, and there it doesn't cover the game.
+  const ANYWHERE = new Set(['flappy', 'runner', 'stack', 'fishing', 'rhythm']), SWIPE_ANYWHERE = new Set(['snake', 'muncher']);
+  const DRAG_ANYWHERE = new Set(['breakout', 'invaders']);
   let anyFinger = null, anySwipe = null;
   screen.addEventListener('pointerdown', (e) => {
     if (!touch || phase !== 'play' || !game || e.target === cv) return;
     if (e.target.closest && e.target.closest('button, a, input, .ov, .lb, .next, .hud')) return;
+    if (DRAG_ANYWHERE.has(id)) { cvDown(e); return; }
+    // The newest finger plays, here too: a second thumb that lands before the first one lifts is not lost.
     if (SWIPE_ANYWHERE.has(id) && (game.swipe || game.tap)) {
-      if (anySwipe !== null || swipeStart) return;
       e.preventDefault();
-      anySwipe = e.pointerId; swipeStart = { x: e.clientX, y: e.clientY, moved: false };
+      finger = null; anySwipe = e.pointerId; swipeStart = { x: e.clientX, y: e.clientY, moved: false };
       return;
     }
     if (!game.press || !ANYWHERE.has(id)) return;
-    if (anyFinger !== null || fingerDown) return;
     e.preventDefault();
-    anyFinger = e.pointerId; fingerDown = true;
+    finger = null; anyFinger = e.pointerId; fingerDown = true;
     feed('press', true, e);
   });
   document.addEventListener('pointermove', (e) => {
@@ -1033,7 +1081,7 @@
   const anyUp = (e) => {
     if (e.pointerId === anySwipe) {
       anySwipe = null;
-      if (phase === 'play' && game && game.tap && swipeStart && !swipeStart.moved) feed('tap');
+      if (phase === 'play' && game && game.tap && swipeStart && !swipeStart.moved && e.type !== 'pointercancel') feed('tap');
       swipeStart = null;
       return;
     }
@@ -1048,7 +1096,9 @@
   // player saw the score) or Challenge a friend (opening the share sheet). For a moment after the game ends those two
   // buttons don't react to fingers.
   let overAt = -1e9;
-  const overGuard = () => touch && performance.now() - overAt < 700;
+  // Computers: Space is the key in many games and also "Play again", so a last tap on it must not skip the score either.
+  const justOver = () => phase === 'over' && performance.now() - overAt < 700;
+  const overGuard = () => touch && justOver();
   // The same after ◀: a second quick tap would land on the front page and open whatever game card is under the finger.
   let closedAt = -1e9;
   document.addEventListener('click', (e) => { if (touch && screen.hidden && performance.now() - closedAt < 450) { e.preventDefault(); e.stopPropagation(); } }, true);
@@ -1087,7 +1137,7 @@
   // Every key, tap and drag goes to the game through here, so a recorded run can note it.
   // kind: 'key' (event, down), 'press' (down, event), 'point' ({ x, y }), 'swipe' (dx, dy) or 'tap'.
   function feed(kind, a, b) {
-    if (waitTap && !(kind === 'press' && !a) && !(kind === 'key' && !b)) endWait();
+    if (waitTap && (kind === 'key' ? b && !a.repeat && READY_KEYS.includes(a.code) : kind !== 'press' || a)) endWait();
     const h = { lag: -1 };
     if (tape) {
       // Positions are rounded to a 16th of a game pixel and swipes to a quarter, and the game gets the rounded ones.
@@ -1201,7 +1251,8 @@
   try { window.adsbygoogle.push({ preloadAdBreaks: 'on', sound: 'on' }); } catch (e) {} // adConfig: have the next ad ready, so it shows without a wait.
   function againWithAd() {
     gamesSinceAd++;
-    if (gamesSinceAd < AD_EVERY || Date.now() - lastAd < AD_GAP) { startGame(); return; }
+    // loaded: Google's script sets it when it is there. With an ad blocker, a school filter or no internet there is nothing to wait for.
+    if (gamesSinceAd < AD_EVERY || Date.now() - lastAd < AD_GAP || !window.adsbygoogle.loaded) { startGame(); return; }
     let done = false, showing = false;
     const which = game;
     // Only start the next game if the player is still on this game's Game Over screen (not back on the front page).
@@ -1220,7 +1271,8 @@
       });
     } catch (e) { go(); return; }
     // If Google's script isn't there (blocked, offline, not approved yet), nothing answers: start the game anyway.
-    setTimeout(() => { if (!showing) go(); }, 1200);
+    // It is asked again only after another AD_EVERY games, so a script that never answers doesn't slow down every Play again.
+    setTimeout(() => { if (!showing && !done) { gamesSinceAd = 0; go(); } }, 1200);
   }
 
   // "New best!" pops in with a bounce after the Game Over box arrives.
@@ -1245,7 +1297,13 @@
     id = gid;
     daily = day || null;
     if (!daily) Math.random = realRandom;
-    try { game = await load(gid); } catch (e) { game = null; setFull(false); alert('Sorry, that game could not load. Check your connection and try again.'); return; }
+    try { game = await load(gid); } catch (e) {
+      if (id !== gid) return; // Another game was picked in the meantime.
+      game = null;
+      if (screen.hidden) setFull(false); else closeGame(); // From Play next: the old Game Over box can't stay up without a game.
+      alert('Sorry, that game could not load. Check your connection and try again.');
+      return;
+    }
     if (id !== gid) return; // Another game was picked while this one was loading.
     showScreen(true);
     // A history step for the open game, so the phone's back swipe (or Android's back button) closes the game
@@ -1368,6 +1426,10 @@
     setFull(true); openGame(dailyGame(day), day);
   }
   if (dailyBox) $('#dplay').addEventListener('click', openDaily);
+  // The page can stay open past midnight (a tab, the home screen app): then the box shows the new day's ladder.
+  const newDay = () => { if (dailyBox && !document.hidden && !home.hidden && dailyShown && dailyShown !== today()) paintDaily(); };
+  document.addEventListener('visibilitychange', newDay);
+  setInterval(newDay, 60000);
 
   /* ---------- Full screen ---------- */
   // Uses the browser's Fullscreen API. Where that is missing (iPhone Safari), the game screen is
@@ -1477,48 +1539,73 @@
       if (GAME_KEYS.includes(e.code) && !game.dom) e.preventDefault();
       if (game.key) { held.set(e.code, e.key); feed('key', e, true); }
     } else if (!ov.hidden && !onButton && (e.code === 'Space' || e.code === 'Enter')) {
-      e.preventDefault(); if (!e.repeat && ovAction) ovAction();
+      e.preventDefault(); if (!e.repeat && ovAction && !justOver()) ovAction();
     } else if (e.code === 'KeyP' && phase === 'paused') play();
   });
-  document.addEventListener('keyup', (e) => { held.delete(e.code); if (phase === 'play' && game && game.key) feed('key', e, false); });
+  document.addEventListener('keyup', (e) => {
+    // On a Mac no "up" comes for a key that is let go while Cmd is down, so everything is let go when Cmd comes up.
+    if (e.key === 'Meta') { if (phase === 'play') letGo(); return; }
+    held.delete(e.code); if (phase === 'play' && game && game.key) feed('key', e, false);
+  });
   // Keys and fingers that are down when the game pauses (or the window loses focus) never send their "up" to the game,
   // so the game would keep steering, holding or dragging after it resumes. Let go of them all here.
   const held = new Map();
   let fingerDown = false;
   function letGo() {
     if (!game) return;
+    if (game.cancel) game.cancel(); // What the player was holding is dropped, not let go of (see cancel() at the top).
     if (game.key) held.forEach((key, code) => feed('key', { code, key, repeat: false, preventDefault() {} }, false));
     held.clear();
     if (fingerDown && game.press) feed('press', false);
-    fingerDown = false; swipeStart = null; anyFinger = null; anySwipe = null;
+    noFingers();
   }
+  function noFingers() { fingerDown = false; swipeStart = null; finger = null; fingers.clear(); anyFinger = null; anySwipe = null; }
   window.addEventListener('blur', () => { if (phase === 'play') letGo(); });
 
   const toGame = (e) => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * game.W, y: (e.clientY - r.top) / r.height * game.H }; };
   let swipeStart = null;
-  cv.addEventListener('pointerdown', (e) => {
+  // finger: the one that plays (the newest that landed on the game). The others are ignored, except in games with twoThumbs.
+  // fingers: where every finger on the game is, for the thumb that takes over in a 'steer' game.
+  let finger = null;
+  const fingers = new Map();
+  const cvDown = (e) => {
     if (phase !== 'play') return;
     e.preventDefault();
     // Keep getting this finger's events even if it slides off the game screen, so a held jump or drag always ends.
     try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+    if (game.twoThumbs === 'fire' && finger !== null && e.pointerId !== finger) { feed('press', true, e); return; } // The first finger keeps moving the ship.
+    finger = e.pointerId; anyFinger = anySwipe = null; fingers.set(e.pointerId, e);
     fingerDown = true;
     if (game.press) feed('press', true, e); // e: for a game that times the tap itself (Start Lights).
     if (game.point) feed('point', toGame(e));
     if (game.swipe || game.tap) swipeStart = { x: e.clientX, y: e.clientY, moved: false };
-  });
+  };
+  cv.addEventListener('pointerdown', cvDown);
   cv.addEventListener('pointermove', (e) => {
-    if (phase !== 'play') return;
+    if (fingers.has(e.pointerId)) fingers.set(e.pointerId, e);
+    if (phase !== 'play' || (finger !== null && e.pointerId !== finger)) return;
     if (game.point) feed('point', toGame(e));
     if (swipeStart) {
       const dx = e.clientX - swipeStart.x, dy = e.clientY - swipeStart.y;
       if (Math.max(Math.abs(dx), Math.abs(dy)) > 24) { if (game.swipe) feed('swipe', dx, dy); swipeStart = { x: e.clientX, y: e.clientY, moved: true }; }
     }
   });
-  const release = () => {
-    const was = fingerDown; fingerDown = false;
-    if (phase === 'play' && game && game.tap && swipeStart && !swipeStart.moved) feed('tap');
+  const release = (e) => {
+    fingers.delete(e.pointerId);
+    if (e.pointerId !== finger) return;
+    finger = null;
+    const was = fingerDown, gone = e.type === 'pointercancel'; fingerDown = false; // gone: the phone took the finger away, the player didn't lift it.
+    if (gone && was && phase === 'play' && game && game.cancel) game.cancel();
+    if (phase === 'play' && game && game.tap && swipeStart && !swipeStart.moved && !gone) feed('tap');
     swipeStart = null;
     if (was && phase === 'play' && game && game.press) feed('press', false);
+    if (phase === 'play' && game && game.twoThumbs === 'steer' && fingers.size) { // The other thumb is still down: it steers now.
+      const other = [...fingers.values()].pop();
+      finger = other.pointerId; fingerDown = true;
+      if (game.press) feed('press', true, other);
+      if (game.point) feed('point', toGame(other));
+      if (game.swipe || game.tap) swipeStart = { x: other.clientX, y: other.clientY, moved: true };
+    }
   };
   cv.addEventListener('pointerup', release);
   cv.addEventListener('pointercancel', release);
@@ -1573,6 +1660,8 @@
     fmt,
     // For js/ticker.js: opens the Leaderboard page on one board (a game, or an Apex GP track). Front page only.
     boards: (bid) => { if (boards) openBoards(bid); },
+    // For js/progress.js: the My badges screen gets a step in the browser's history too.
+    pageStep, pageStepDone,
   };
 
   /* ---------- Add to home screen ---------- */

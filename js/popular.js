@@ -17,6 +17,7 @@
   // Once per game per day from this browser, so the server isn't asked again and again.
   const A = window.Arcade;
   if (A && A.on) A.on('open', (d) => {
+    if (d.id === 'ladder') return; // The Daily Challenge is not one of the games the server counts.
     const day = today(), sent = load('arcade:counted');
     const games = sent && sent.day === day ? sent.games : [];
     if (games.includes(d.id)) return;
