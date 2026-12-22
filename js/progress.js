@@ -26,7 +26,9 @@
   const localDay = (d = new Date()) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   const dayBefore = (day) => { const d = new Date(day + 'T12:00:00'); d.setDate(d.getDate() - 1); return localDay(d); };
   // The streak as it stands today: still alive if the last game was today or yesterday.
-  const liveStreak = () => (P.streak.last === localDay() || P.streak.last === dayBefore(localDay()) ? P.streak.n : 0);
+  // A streak played "tomorrow" is a clock that was a day ahead, or a flight west just after midnight: that day counts as today.
+  const playedToday = () => P.streak.last === localDay() || P.streak.last === localDay(new Date(Date.now() + 864e5));
+  const liveStreak = () => (playedToday() || P.streak.last === dayBefore(localDay()) ? P.streak.n : 0);
 
   /* ---------- Badges ---------- */
   // [id, emoji, name, how to get it, test]. Add a new badge by adding a line here.
@@ -71,8 +73,8 @@
     ['poolwin', '🎱', 'Pool champ', 'Beat the computer in Pool.', () => !!P.flags.poolwin],
     ['poolhard', '🎯', 'Cue master', 'Beat the Hard computer in Pool.', () => !!P.flags.poolhard],
     ['poolrun', '⚡', 'On a roll', 'Pot 4 of your balls in one turn in Pool.', () => !!P.flags.poolrun],
-    ['ppgame', '🏓', 'Game point', 'Win a game against the computer in Ping Pong.', () => !!P.flags.ppgame],
-    ['ppwin', '🥇', 'Table tennis champ', 'Beat the computer in a Ping Pong match.', () => !!P.flags.ppwin],
+    ['ppgame', '🏓', 'Game point', 'Win a game against the computer in Ping Pong at 50% or harder.', () => !!P.flags.ppgame],
+    ['ppwin', '🥇', 'Table tennis champ', 'Beat the computer in a Ping Pong match at 50% or harder.', () => !!P.flags.ppwin],
     ['pprally', '🔁', 'Long rally', 'Win a point after a rally of 12 shots or more in Ping Pong.', () => !!P.flags.pprally],
     ['skichal', '🎿', 'Challenge accepted', 'Beat a park challenge in Endless Ski.', () => !!P.flags.skichal],
     ['skichal5', '🏔️', 'Park boss', 'Beat 5 park challenges in one run of Endless Ski.', () => !!P.flags.skichal5],
@@ -146,7 +148,7 @@
     chalBox.hidden = !forThis(d);
     if (chalBox.hidden) return;
     chalBox.textContent = '';
-    const what = (d.label || 'score').toLowerCase();
+    const what = d.id === 'higherlower' ? 'run' : (d.label || 'score').toLowerCase(); // That game's label is "In a row".
     chalBox.append(el('span', 'ticon', chal.won ? '🏆' : '⚔️'), el('span', '', chal.won
       ? 'You beat ' + chal.from + '! Send them a challenge back.'
       : 'Challenge: beat ' + chal.from + '\'s ' + what + ' of ' + show(chal.score) + (chal.board !== chal.gid ? ' (' + (timed() ? chal.board.replace(/^gp/, '') + ' track' : boardName()) + ')' : '') + (timed() ? '' : d.lowerWins ? ' (fewer is better)' : '') + '.'));
@@ -160,7 +162,7 @@
   // The streak: the first finished game of a day adds one, or starts again at 1 after a missed day. True if it went up.
   function countDay() {
     const day = localDay();
-    if (P.streak.last === day) return false;
+    if (playedToday()) return false;
     P.streak.n = P.streak.last === dayBefore(day) ? P.streak.n + 1 : 1;
     P.streak.last = day; P.streak.best = Math.max(P.streak.best, P.streak.n);
     return true;
@@ -222,6 +224,7 @@
   });
   A.on('home', () => { reload(); paintHome(); flush(); });
   window.addEventListener('pageshow', (e) => { if (e.persisted) { reload(); paintHome(); } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { reload(); paintHome(); } }); // A page left open: it can be another day now.
 
   /* ---------- Front page: streak and profile buttons ---------- */
   const streakBtn = $('#streak'), profBtn = $('#profopen');
@@ -231,7 +234,7 @@
     streakBtn.textContent = n ? '🔥 ' + n + '-DAY STREAK' : '🔥 START A STREAK';
     streakBtn.classList.toggle('cold', !n);
     streakBtn.title = !n ? 'Finish a game today to start a streak.'
-      : P.streak.last === localDay() ? 'You played today. Come back tomorrow!' : 'Play a game today to keep your streak!';
+      : playedToday() ? 'You played today. Come back tomorrow!' : 'Play a game today to keep your streak!';
     profBtn.textContent = '🏅 MY BADGES ' + Object.keys(P.badges).filter((b) => badge(b)).length + '/' + BADGES.length;
   }
 
@@ -243,7 +246,7 @@
     $('#pname').textContent = me ? 'Playing as ' + me.name : 'No leaderboard name yet. Pick one in the Daily Challenge box.';
     const n = liveStreak();
     const nudge = !P.total ? 'Finish any game to start your first streak.'
-      : P.streak.last === localDay() ? 'You played today. Come back tomorrow to make it ' + (n + 1) + '!'
+      : playedToday() ? 'You played today. Come back tomorrow to make it ' + (n + 1) + '!'
         : n ? 'Play a game today to keep your ' + n + '-day streak!' : 'Your streak ended. Play a game today to start a new one.';
     $('#pnudge').textContent = nudge;
     const stats = $('#pstats'); stats.textContent = '';

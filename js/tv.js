@@ -33,6 +33,7 @@
   const CHANNELS = ['snake', 'flappy', 'runner']; // The games on TV, in channel order: Snake, Sleigh Ride, Ski Runner.
   const KEEP = 3; // The server keeps this many runs per game per day (TV_KEEP in leaderboard/worker.js).
   const MAX_FRAMES = 300000; // About 80 minutes at 60 frames a second. A longer run is not sent.
+  const MAX_INPUT = 1000000; // Bytes of keys, taps and drags in one run, unzipped. A real run is far below it.
   const MAX_CHARS = 120000; // The same limit as TAPE_MAX in leaderboard/worker.js.
   const load = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
   const keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
@@ -50,6 +51,23 @@
   let canZip = false;
   try { canZip = !!(new CompressionStream('deflate-raw') && new DecompressionStream('deflate-raw')); } catch (e) {}
   const through = async (u8, stream) => new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(stream)).arrayBuffer());
+  // Unzips a run piece by piece and stops when it gets bigger than any real run. A small made-up file can unzip to
+  // hundreds of megabytes, and that would freeze the front page for everyone who gets it.
+  async function inflate(u8, max) {
+    const reader = new Blob([u8]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader(), parts = [];
+    let n = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      n += value.length;
+      if (n > max) { reader.cancel().catch(() => {}); throw new Error('too big'); }
+      parts.push(value);
+    }
+    const out = new Uint8Array(n);
+    let at = 0;
+    for (const p of parts) { out.set(p, at); at += p.length; }
+    return out;
+  }
   const zig = (n) => (n >= 0 ? n * 2 : -n * 2 - 1), zag = (n) => (n % 2 ? -(n + 1) / 2 : n / 2);
 
   function eventBytes(list) {
@@ -97,7 +115,7 @@
     let F = unb64(t.f), E = unb64(t.e);
     if (t.z) {
       if (!canZip) throw new Error('cannot unzip');
-      [F, E] = await Promise.all([through(F, new DecompressionStream('deflate-raw')), through(E, new DecompressionStream('deflate-raw'))]);
+      [F, E] = await Promise.all([inflate(F, MAX_FRAMES), inflate(E, MAX_INPUT)]);
     }
     if (F.length !== t.n || F.length > MAX_FRAMES) throw new Error('wrong length');
     let total = 0; for (let i = 0; i < F.length; i++) total += F[i];

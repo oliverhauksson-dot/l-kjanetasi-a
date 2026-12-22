@@ -11,6 +11,8 @@
    Change CACHE (v1 -> v2) only if you want every phone to throw away its saved copy.
    The two --- lines at the very top tell GitHub Pages to fill in the list of games from _data/games.json. */
 const CACHE = 'arcade-v1';
+// The time the site was published. It makes this file new at every update, so the offline copy of all the games is refreshed too.
+const BUILT = "{{ site.time | date: '%s' }}";
 const GAMES = [{% for g in site.data.games %}{% unless g.standalone %}'{{ g.id }}', {% endunless %}{% endfor %}'ladder']; // From _data/games.json. Word Ladder is only the Daily Challenge, so it is not in that list.
 // The 3D games: the ones with "three": true in _data/games.json. Offline they are no use without three.js, so their code is saved with it.
 const GAMES3D = [{% for g in site.data.games %}{% if g.three %}'{{ g.id }}', {% endif %}{% endfor %}];
@@ -53,8 +55,9 @@ async function version() {
 // Everything in css/ and js/ is asked for with ?v=, as the pages do; only js/vendor/ and the fonts are not.
 async function save(c, u, v) {
   try {
-    const key = new URL(u, self.location).href;
-    const res = await fetch(key + (/^(css|js)\//.test(u) && !u.startsWith('js/vendor/') ? v : ''));
+    const key = new URL(u, self.location).href, old = await c.match(key), tag = old && old.headers.get('etag');
+    // Saved before: only ask if it has changed. (When it hasn't, the answer is a short "no", 304, and the saved copy stays.)
+    const res = await fetch(key + (/^(css|js)\//.test(u) && !u.startsWith('js/vendor/') ? v : ''), tag ? { headers: { 'If-None-Match': tag } } : {});
     if (res.status === 200 && res.type === 'basic') await c.put(key, res);
   } catch (e) { /* One missing file must not stop the rest from being saved. */ }
 }

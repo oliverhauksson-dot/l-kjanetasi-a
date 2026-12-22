@@ -208,6 +208,16 @@ html.lock, html.lock body { overflow: hidden; }
 .ovrow { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
 .ov button.alt { background: transparent; color: var(--c); box-shadow: inset 0 0 0 2px var(--c); }
 .ov button.alt { line-height: 1.5; padding-block: 11px; } /* "Challenge a friend" can wrap onto two lines on a small phone. */
+/* On a phone the game can be so low or narrow (Flip Rider upright, Smoothie Slice sideways) that the box needs smaller words
+   and gaps to fit. Only then: in a bigger game the words keep their size. What still doesn't fit can be scrolled to. */
+.ov { container-type: size; }
+@media (max-width: 480px), (max-height: 480px) { .ov { gap: 8px; padding: 8px 10px; place-content: safe center; overflow-y: auto; } }
+@container (max-height: 240px) or (max-width: 240px) {
+  .ov h3 { font-size: 14px; line-height: 1.2; }
+  .ov p { font-size: 12px; line-height: 1.3; }
+  .ov button, .ov button.alt { font-size: 11px; padding: 13px 12px; }
+  .ovrow { gap: 6px; }
+}
 .ov button:active { transform: translateY(2px); box-shadow: 0 2px 0 rgba(0,0,0,.45); }
 
 /* Leaderboard under the game screen, shown at game over. */
@@ -216,7 +226,7 @@ html.lock, html.lock body { overflow: hidden; }
   background: var(--glass); border: 1px solid var(--edge); border-radius: 12px; padding: 16px;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .07);
 }
-.lb h4 { font: 11px/1 var(--display); margin: 0; color: var(--muted); letter-spacing: 1px; }
+.lb h4 { font: 11px/1.4 var(--display); margin: 0; color: var(--muted); letter-spacing: 1px; }
 .lb p { color: var(--muted); font-size: 13px; margin: 0; }
 .lb ol { list-style: none; margin: 0; padding: 0; text-align: left; max-height: 260px; overflow-y: auto; position: relative; }
 .lb p.lbme { color: var(--c); }
@@ -454,6 +464,7 @@ input.pin::placeholder { -webkit-text-security: none; }
   opacity: 0; transform: translateY(-16px) scale(.96); transition: opacity .35s, transform .35s cubic-bezier(.2, .9, .3, 1.3);
 }
 .toast.in { opacity: 1; transform: none; }
+html.lock:has(#ov[hidden]) .toast.in { opacity: 0; } /* Not over a game that is running. */
 .toast b { display: block; font: 10px/1.4 var(--display); color: var(--gold); margin-bottom: 3px; }
 .toast span { font-size: 13px; color: var(--ink); }
 .ticon { font-size: 26px; line-height: 1; }
@@ -607,6 +618,11 @@ input.pin::placeholder { -webkit-text-security: none; }
 #dplay, .pplay { min-width: 107.2px; }
 .lbname input { height: 36px; }
 .lbname button { min-width: 116px; }
+@media (max-width: 460px) { /* Phones: the name gets a row of its own, so all 12 letters can be seen. */
+  .lbname { flex-wrap: wrap; }
+  .lbname input:not(.pin) { flex: 1 1 100%; }
+  .lbname input.pin { flex: 1 1 0; width: 0; }
+}
 .marquee h1 .tagline { width: 31.2em; max-width: 100%; padding-right: 20.5%; } /* 30 letters at 1.04em each */
 .daily > div:not(.who) > .dtag { word-spacing: .73em; } /* these two lines have many spaces, and a pixel space was a whole letter wide */
 .party .dtag { word-spacing: .62em; }
@@ -659,9 +675,9 @@ html:root .marquee h1.lit { background: none; filter: none; }
 }
 .gsearch .rnd:hover { background: rgba(127, 178, 255, .26); border-color: var(--cyan); }
 .gsearch .rnd:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
-#gsearch { padding-right: 152px; }
+#gsearch { padding-right: 182px; }
 /* A narrow phone: just RANDOM, so "Search games..." still fits beside it. */
-@media (max-width: 420px) { .gsearch .rnd span { display: none; } #gsearch { padding-right: 108px; } }
+@media (max-width: 420px) { .gsearch .rnd span { display: none; } #gsearch { padding-right: 130px; } #gsearch:placeholder-shown { padding-right: 108px; } }
 
 /* The thumbs up in the top right corner of a game card (js/likes.js). The round button is 32px; the box around it
    is 44px so a finger hits it easily. The game's name never reaches this corner (its padding-right keeps it clear). */
@@ -994,6 +1010,9 @@ html.touchui .game.full .hud h2 { order: 1; flex: 1 1 0; min-width: 0; font-size
 html.touchui .game.full .hud .stat { order: 2; flex: none; gap: 3px; }
 html.touchui .game.full .hud .stat span { font-size: 9px; letter-spacing: 0; white-space: nowrap; }
 html.touchui .game.full .hud .stat b { font-size: 14px; }
+/* Small phones: scores of 6 and 7 digits still leave room for the sound button. */
+@media (max-width: 374px) { html.touchui .game.full .hud { gap: 5px; } html.touchui .game.full .hud .stat b { font-size: 12px; } }
+@media (max-width: 340px) { html.touchui .game.full .hud .stat b { font-size: 10px; } }
 /* A tablet: a bit bigger. */
 @media (min-width: 700px) and (min-height: 600px) {
   html.touchui .game.full .hud .back, html.touchui .game.full .hud .sound, html.touchui .game.full .hud .pausebtn { width: 50px; height: 50px; background-size: 24px 24px; }
