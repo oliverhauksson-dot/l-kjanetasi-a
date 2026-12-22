@@ -121,9 +121,9 @@
      speed: running speed. react: seconds before it reacts. err: how far off its shot timing is (seconds). jump: how often it
      goes for a block. bite: how often it falls for a pump fake. steal: seconds between tries. smart: how often it fakes and dashes. */
   const LEVELS = [
-    { name: 'ROOKIE', leap: 0.35, hold: 0.55, speed: 0.72, react: 0.36, err: 0.17, jump: 0.25, bite: 0.9, steal: 2.6, smart: 0.2 },
-    { name: 'PRO', leap: 0.9, hold: 0.32, speed: 0.93, react: 0.21, err: 0.115, jump: 0.62, bite: 0.55, steal: 1.15, smart: 0.5 },
-    { name: 'LEGEND', leap: 1.8, hold: 0.14, speed: 1, react: 0.13, err: 0.07, jump: 0.85, bite: 0.28, steal: 0.8, smart: 0.8 },
+    { name: 'ROOKIE', leap: 0.35, hold: 0.55, tell: 0.16, loose: 1.7, speed: 0.72, react: 0.36, err: 0.17, jump: 0.25, bite: 0.9, steal: 2.6, smart: 0.2 },
+    { name: 'PRO', leap: 0.9, hold: 0.32, tell: 0.08, loose: 1.4, speed: 0.93, react: 0.21, err: 0.115, jump: 0.62, bite: 0.55, steal: 1.15, smart: 0.5 },
+    { name: 'LEGEND', leap: 1.8, hold: 0.14, tell: 0.03, loose: 1.15, speed: 1, react: 0.13, err: 0.07, jump: 0.85, bite: 0.28, steal: 0.8, smart: 0.8 },
   ];
 
   /* ---------- Saved on this device ---------- */
@@ -183,14 +183,14 @@
   };
 
   /* ---------- A player ---------- */
-  const NOKEYS = () => ({ l: false, r: false, jump: false, act: false, dash: 0, sup: false });
+  const NOKEYS = () => ({ l: false, r: false, jump: false, act: false, steal: false, dash: 0, sup: false });
   function makePlayer(i, ci, level) {
     const c = CHARS[ci], [sho, dnk, spd, def] = c.st;
     return { i, ci, c, hoop: HOOPS[1 - i], own: HOOPS[i], ai: level === null || level === undefined ? null : { lv: LEVELS[level], t: 0, plan: null, seen: null, wait: 0, steal: 1 },
       x: COURT / 2 + (i ? 130 : -130), y: FLOOR, vx: 0, vy: 0, face: i ? -1 : 1, ground: true,
       state: 'free', t: 0, size: c.s * 1.12, grow: 1, giant: 0,
       top: 232 + spd * 9, jv: (610 + def * 2 + dnk * 5) * (1 + Math.sqrt(G / 1800)) / 2, window: 0.015 + sho * 0.0045, dunkR: dunkRange(c, dnk), thief: 0.15 + def * 0.022 + (c.sig === 'claws' ? 0.06 : 0), hot: false, steppedT: 9,
-      power: 0, cStep: 0, cSteal: 0, cJump: 0, dashDir: 0, air: 0, press: 0, slowed: 0,
+      power: 0, cStep: 0, cSteal: 0, cJump: 0, dashDir: 0, air: 0, press: 0, grab: 0, slowed: 0,
       inp: NOKEYS(), was: NOKEYS(),
       run: 0, drib: 0.5, pose: null, squash: 0, blink: rnd(2, 5), mood: 'normal', moodT: 0, ghosts: [],
       stat: { pts: 0, threes: 0, dunks: 0, steals: 0, blocks: 0, green: 0 } };
@@ -209,7 +209,7 @@
     get W() { layout(); return view.W; }, get H() { return view.H; },
     color: 'var(--amber)', title: 'Dunk Duel', label: 'Points', quietScore: true, TUNE, CHARS, LEVELS, PLACES, setCourt, court: () => court, canLeap,
     intro: 'Pick a star and play 1 on 1, against the computer or a friend.',
-    hint: 'Hold <kbd>Space</kbd> to jump and let go in the green. <kbd>A</kbd><kbd>D</kbd> move, <kbd>W</kbd> block or fake, <kbd>Shift</kbd> dash, <kbd>Z</kbd> super.',
+    hint: 'Hold <kbd>Space</kbd> to jump and let go in the green. <kbd>A</kbd><kbd>D</kbd> move, <kbd>E</kbd> steal, <kbd>W</kbd> block or fake, <kbd>Shift</kbd> dash, <kbd>Z</kbd> super.',
 
     reset() {
       this.keys = new Set(); this.taps = {}; this.t = 0; this.fx = []; this.texts = []; this.shakeP = 0; this.freeze = 0; this.slow = 1; this.slowT = 0; this.flash = 0; this.hype = 0.15;
@@ -278,7 +278,7 @@
         inp.l = on('KeyA') || (one && on('ArrowLeft')); inp.r = on('KeyD') || (one && on('ArrowRight'));
         inp.jump = on('KeyW', 'KeyS') || (one && on('ArrowUp', 'ArrowDown'));
         inp.act = on('KeyB', 'Space') || (one && on('KeyX', 'KeyL', 'KeyJ', 'Enter'));
-        inp.sup = on('KeyV') || (one && on('KeyZ', 'KeyK', 'KeyE'));
+        inp.steal = on('KeyE'); inp.sup = on('KeyV') || (one && on('KeyZ', 'KeyK'));
         if (on('ShiftLeft') || (one && on('ShiftRight', 'KeyC'))) inp.dash = 2;
       } else {
         inp.l = on('ArrowLeft'); inp.r = on('ArrowRight'); inp.jump = on('ArrowUp', 'ArrowDown');
@@ -393,6 +393,7 @@
     const actDown = inp.act && !was.act, actUp = !inp.act && was.act, jumpDown = inp.jump && !was.jump, supDown = inp.sup && !was.sup;
     // A press a moment too early (still landing, still reaching) is remembered for a tenth of a second.
     if (actDown) p.press = 0.12; else p.press -= dt;
+    if (inp.steal && !was.steal) p.grab = 0.12; else p.grab -= dt; // E only ever steals, so it can't turn into a shot by accident.
     if (live && supDown && p.power >= 100 && superMove(g, p, q)) { p.was = Object.assign(NOKEYS(), inp); return; }
 
     const top = p.top * TUNE.run * (p.ai ? lerp(p.ai.lv.speed, 1, clamp(TUNE.cpu - 1, 0, 1)) : 1) * (mine ? 0.93 : 1) * (p.slowed > 0 ? 0.45 : 1) * (g.play === 'reset' ? 1.75 : 1) * (p.c.sig === 'chase' && !mine ? 1.1 : 1);
@@ -407,9 +408,9 @@
       // With the ball you face where you go. Without it you keep your eyes on the rival.
       if (mine) { if (dir) p.face = dir; } else if (p.ground) { const look = b.owner ? b.owner.x : b.x; if (Math.abs(look - p.x) > 12) p.face = Math.sign(look - p.x); }
       if (live && inp.dash && !was.dash && p.cStep <= 0) dash(g, p, q, Math.abs(inp.dash) === 1 ? inp.dash : dir || p.face);
-      else if (p.press > 0 && live) {
+      else if ((p.press > 0 || (p.grab > 0 && !mine)) && live) {
         if (mine) { if (p.ground) { p.press = 0; shoot(g, p, q); } }
-        else if (p.cSteal <= 0) { p.press = 0; p.state = 'swipe'; p.t = 0; p.hit = false; p.cSteal = 0.62; p.vx += p.face * 150; A.swipe(); }
+        else if (p.cSteal <= 0) { p.press = p.grab = 0; p.state = 'swipe'; p.t = 0; p.hit = false; p.cSteal = 0.62; p.vx += p.face * 150; A.swipe(); }
       } else if (jumpDown && live && p.ground) {
         if (mine) { p.state = 'fake'; p.t = 0; A.squeak(); mood(p, 'focus', 0.4); }
         else if (p.cJump <= 0 && canLeap(g, p, q)) startLeap(g, p);
@@ -456,7 +457,7 @@
     const lo = HOOPS[0].x - 22, hi = HOOPS[1].x + 22;
     if (p.x < lo) { p.x = lo; p.vx = Math.max(0, p.vx); } else if (p.x > hi) { p.x = hi; p.vx = Math.min(0, p.vx); }
     for (const s of p.ghosts) s.a -= dt * 2.4; p.ghosts = p.ghosts.filter((s) => s.a > 0);
-    p.was = { l: inp.l, r: inp.r, jump: inp.jump, act: inp.act, dash: inp.dash, sup: inp.sup };
+    p.was = { l: inp.l, r: inp.r, jump: inp.jump, act: inp.act, steal: inp.steal, dash: inp.dash, sup: inp.sup };
   }
   // The rival got past: they stand between you and your own hoop, with the ball or closer to it. Then BLOCK leaps over them.
   const isPast = (p, q) => (q.x - p.x) * p.own.d > 0;
@@ -505,7 +506,7 @@
     if (['dash', 'dunk', 'hang', 'heist'].includes(q.state) || (q.state === 'shot' && q.t > 0.12)) return;
     p.hit = true;
     const safe = 1.25 - (q.c.st[0] + q.c.st[2]) * 0.03; // Quick hands: shooters and fast players are harder to steal from.
-    if (Math.random() < p.thief * safe * TUNE.steal * (q.state === 'fake' ? 1.3 : 1) * (p.giant > 0 ? 1.4 : 1)) {
+    if (Math.random() < p.thief * safe * TUNE.steal * (q.state === 'fake' ? 1.3 : 1) * (p.giant > 0 ? 1.4 : 1) * (q.ai && !p.ai ? q.ai.lv.loose : 1)) {
       drop(g, q, -p.face * rnd(150, 260), -rnd(200, 300)); g.freeze = 0.05; A.slap(); mood(q, 'shock', 0.8); mood(p, 'happy', 0.8);
       p.stat.steals++; g.charge(p, 12); g.text('STEAL!', p.x, p.y - 150, '#7dffb0', 26); spark(g, b.x, b.y, 8, '#fff'); q.slowed = 0.35;
       if (q.state === 'fake' || q.state === 'shot') q.state = 'free';
@@ -515,7 +516,9 @@
   /* ---------- Shooting ---------- */
   function shoot(g, p, q) {
     const far = toHoop(p), side = (p.hoop.x - p.x) * p.hoop.d, toward = p.vx * p.hoop.d; // side > 0: in front of the hoop.
-    if (far < Math.max(p.dunkR, 0) && (toward > 40 || far < 74)) { startDunk(g, p, 'dunk'); return; }
+    // Standing in front of the computer stops its dunk: it has to shoot over you or get round you first.
+    const wall = p.ai && !g.demo && q.ground && !['stun', 'hang', 'leap'].includes(q.state) && (q.x - p.x) * p.hoop.d > 0 && Math.abs(q.x - p.x) < 135;
+    if (!wall && far < Math.max(p.dunkR, 0) && (toward > 40 || far < 74)) { startDunk(g, p, 'dunk'); return; }
     if (far < 88 && (side > 0 || far < 30)) { startDunk(g, p, 'layup'); return; }
     p.state = 'shot'; p.t = 0; p.face = Math.sign(p.hoop.x - p.x) || p.face; p.held = true; p.tap = null; p.vx *= 0.55; p.jumped = false; p.let = false; mood(p, 'focus', 0.8);
     if (signature(p) && !g.demo) g.text(SIGS[p.c.sig].name, p.x, p.y - 190 * S(p), '#ffd23f', 18, 0.7);
@@ -567,7 +570,7 @@
     p.state = kind; p.t = 0; p.from = { x: p.x, y: p.y }; p.face = Math.sign(p.hoop.x - p.x) || p.hoop.d; p.ground = false; p.squash = -0.6;
     const far = toHoop(p), top = RIM_Y + HAND * S(p); // Feet when the ball is right above the rim.
     p.to = kind === 'dunk' ? { x: p.hoop.x - p.hoop.d * 42 * S(p), y: Math.min(FLOOR - 40, top - 16) } : { x: p.hoop.x - p.hoop.d * 60, y: Math.min(FLOOR - 70, top + 4) };
-    p.time = (kind === 'dunk' ? 0.3 : 0.26) + far * 0.0011; p.fly = false; p.challenged = false; mood(p, 'focus', 1); A.jump(); A.whoosh(0.6); dust(g, p.x, FLOOR, 6, -p.face);
+    p.time = (kind === 'dunk' ? 0.3 : 0.26) + far * 0.0011 + (p.ai && !g.demo ? p.ai.lv.tell : 0); p.fly = false; p.challenged = false; mood(p, 'focus', 1); A.jump(); A.whoosh(0.6); dust(g, p.x, FLOOR, 6, -p.face);
   }
   function stepDunk(g, p, q, dt) {
     const b = g.ball, k = clamp(p.t / p.time, 0, 1), dunk = p.state === 'dunk';
@@ -575,11 +578,12 @@
     p.x = lerp(p.from.x, p.to.x, k); p.y = lerp(p.from.y, p.to.y, e) - Math.sin(k * Math.PI) * (dunk ? 16 : 6);
     if (p.fly) { p.ghosts.push({ x: p.x, y: p.y, at: p.t, a: 0.45, pose: { ...p.pose }, face: p.face }); if (p.ghosts.length > 9) p.ghosts.shift(); flame(g, p.x, p.y - 50, 2); }
     // A rival in the air with a hand on the ball: a block, or a poster.
-    if (b.owner === p && !p.challenged && k > 0.25 && q.state === 'block' && handNear(q, b, 26)) {
+    if (b.owner === p && !p.challenged && k > 0.25 && q.state === 'block' && (handNear(q, b, 26) || (!q.ai && q.y < FLOOR - 26 && Math.abs(q.x - p.x) < 66 * S(q)))) {
       p.challenged = true;
-      const chance = p.fly ? 0 : clamp(0.6 + (q.c.st[3] - p.c.st[1]) * 0.05 + (dunk ? 0 : 0.2) + (q.giant > 0 ? 0.4 : 0), 0.15, 0.95);
+      // A person who jumps in time nearly always gets it. Between two computers the better star does.
+      const chance = p.fly ? 0 : q.ai ? clamp(0.6 + (q.c.st[3] - p.c.st[1]) * 0.05 + (dunk ? 0 : 0.2) + (q.giant > 0 ? 0.4 : 0), 0.15, 0.95) : clamp(0.93 + (q.c.st[3] - p.c.st[1]) * 0.015, 0.84, 0.98);
       if (Math.random() < chance) { blocked(g, q, p); p.state = 'free'; p.vy = 0; p.vx = -p.face * 90; return; }
-      stun(g, q, 1.1, p.face * 160); q.ground = false; q.vy = -120; g.text('POSTER!', q.x, q.y - 130, '#ff7a3c', 30); g.charge(p, 8);
+      stun(g, q, q.ai ? 1.1 : 0.6, p.face * 160); q.ground = false; q.vy = -120; g.text('POSTER!', q.x, q.y - 130, '#ff7a3c', 30); g.charge(p, 8);
     }
     if (p.fly && k > 0.2 && Math.abs(q.x - p.x) < 58 && Math.abs(q.y - p.y) < 90 && q.state !== 'stun') { stun(g, q, 1.1, p.face * 260); g.shake(5); A.slap(); }
     if (k < 1) return;
@@ -1368,7 +1372,7 @@
       const x = 34, w2 = W - 68, y1 = Math.max(row + 10, H * 0.6), rows = [['SHOOT', 'Hold it to jump, let go in the green', '#ff7a1c'], ['STEAL', 'The same button, without the ball', '#2f9cff'], ['BLOCK', 'Jump up. With the ball it is a fake', '#8a5cff'], ['OVER', 'BLOCK, when your rival got past you', '#8a5cff'], ['DASH', 'Or two quick taps on an arrow', '#5a5080'], ['SUPER', 'When your yellow bar is full', '#ffc21c']], rh = Math.min(62, (H - y1 - 74) / 6);
       if (rh > 30) rows.forEach(([a, b, col], i) => { const yy = y1 + i * rh; g.fillStyle = 'rgba(30,19,66,0.9)'; rr(g, x, yy, w2, rh - 8, 12); g.fill(); g.fillStyle = col; rr(g, x + 6, yy + 6, 104, rh - 20, 9); g.fill(); word(g, a, x + 58, yy + (rh - 8) / 2 + 1, 19, '#fff', { line: 4 }); word(g, b, x + 126, yy + (rh - 8) / 2 + 1, 19, '#efe9ff', { align: 'left', line: 0 }); });
     } else if (FINGERS) { word(g, tall ? 'Hold SHOOT to jump, let go in the green' : 'Hold SHOOT to jump and let go in the green. Two quick taps on an arrow is a dash.', mid, row + 14, 17, '#fff', { line: 4 }); }
-    else { const L = [['MOVE', 'A D'], ['SHOOT / STEAL', 'SPACE'], ['BLOCK / FAKE', 'W'], ['DASH', 'SHIFT'], ['SUPER', 'Z']]; const cw = Math.min(172, (W - 40) / 5); L.forEach(([a, b], i) => { const x = mid + (i - 2) * cw; g.fillStyle = 'rgba(14,8,34,0.72)'; rr(g, x - cw / 2 + 5, row, cw - 10, 62, 12); g.fill(); word(g, b, x, row + 23, 22, '#ffd23f'); word(g, a, x, row + 46, 14, '#fff', { line: 3 }); }); word(g, 'Two players:  1  A D W  B  V     2  arrows  L  K', mid, row + 84, 15, '#cfc6ff', { line: 3 }); }
+    else { const L = [['MOVE', 'A D'], ['SHOOT', 'SPACE'], ['STEAL', 'E'], ['BLOCK / FAKE', 'W'], ['DASH', 'SHIFT'], ['SUPER', 'Z']]; const cw = Math.min(150, (W - 40) / 6); L.forEach(([a, b], i) => { const x = mid + (i - 2.5) * cw; g.fillStyle = 'rgba(14,8,34,0.72)'; rr(g, x - cw / 2 + 5, row, cw - 10, 62, 12); g.fill(); word(g, b, x, row + 23, 22, '#ffd23f'); word(g, a, x, row + 46, 14, '#fff', { line: 3 }); }); word(g, 'Two players:  1  A D W  B  E  V     2  arrows  L  K', mid, row + 84, 15, '#cfc6ff', { line: 3 }); }
   }
   const demoPose = (t) => { const s = Math.sin(t * 3); return { ...REST, hip: -37 + s, ax: -12, bx: 13, nx: 27, ny: -52 - Math.abs(Math.sin(t * 7)) * 8, fx: -2 + 20, fy: -58 + s }; };
   function drawPick(g, G0) {
