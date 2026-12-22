@@ -71,15 +71,15 @@
   const N = CHARS.length;
   // The signature move of each star. Most make the green bigger at the right moment.
   const SIGS = {
-    deep: { name: 'LOGO RANGE', text: 'The green stays big, even from half court.' },
-    bounce: { name: 'BOUNCE', text: 'Takes off for a dunk from further away.' },
-    train: { name: 'FREIGHT TRAIN', text: 'Runs with the ball and shoves you aside.' },
+    deep: { name: 'LOGO RANGE', text: 'Big green, even from half court.' },
+    bounce: { name: 'BOUNCE', text: 'Dunks from further away.' },
+    train: { name: 'FREIGHT TRAIN', text: 'Shoves you aside with the ball.' },
     step: { name: 'STEP BACK', text: 'Dash back, then shoot: big green.' },
-    long: { name: 'LONG ARMS', text: 'Blocks shots nobody else can reach.' },
+    long: { name: 'LONG ARMS', text: 'Blocks what others can\'t reach.' },
     mid: { name: 'MIDDY', text: 'Big green from the middle range.' },
-    touch: { name: 'SOFT TOUCH', text: 'Shots that are a bit off still roll in.' },
-    turbo: { name: 'TURBO', text: 'Can dash again almost right away.' },
-    hot: { name: 'HOT HAND', text: 'Score, and the green grows until you miss.' },
+    touch: { name: 'SOFT TOUCH', text: 'Shots a bit off still roll in.' },
+    turbo: { name: 'TURBO', text: 'Can dash again right away.' },
+    hot: { name: 'HOT HAND', text: 'Score: big green until you miss.' },
     clutch: { name: 'CLUTCH', text: 'Huge green in the last 15 seconds.' },
     claws: { name: 'STICKY HANDS', text: 'The best at stealing the ball.' },
     chase: { name: 'CHASE DOWN', text: 'Runs faster without the ball.' },
@@ -87,10 +87,10 @@
   const STAT = ['SHOOT', 'DUNK', 'SPEED', 'DEFENSE'];
   // ball: true needs the ball, false needs the rival to have it, null works any time.
   const SUPERS = {
-    rain: { name: 'FIRE RAIN', ball: true, text: 'A burning 3 from anywhere. It never misses.' },
-    fly: { name: 'SKY DUNK', ball: true, text: 'Fly to the hoop from anywhere and slam it.' },
-    giant: { name: 'GIANT', ball: null, text: 'Grow huge for 6 seconds and block everything.' },
-    heist: { name: 'HEIST', ball: false, text: 'Flash across the court and take the ball.' },
+    rain: { name: 'FIRE RAIN', ball: true, text: 'A burning 3 that never misses.' },
+    fly: { name: 'SKY DUNK', ball: true, text: 'Fly in from anywhere and slam it.' },
+    giant: { name: 'GIANT', ball: null, text: 'Huge for 6 seconds, blocks it all.' },
+    heist: { name: 'HEIST', ball: false, text: 'Flash over and take the ball.' },
   };
 
   /* ---------- The courts ----------
@@ -207,7 +207,7 @@
   /* ---------- The game ---------- */
   const game = {
     get W() { layout(); return view.W; }, get H() { return view.H; },
-    color: 'var(--amber)', title: 'Dunk Duel', label: 'Points', quietScore: true, TUNE, CHARS, LEVELS, PLACES, setCourt,
+    color: 'var(--amber)', title: 'Dunk Duel', label: 'Points', quietScore: true, TUNE, CHARS, LEVELS, PLACES, setCourt, court: () => court,
     intro: 'Pick a star and play 1 on 1, against the computer or a friend.',
     hint: 'Hold <kbd>Space</kbd> to jump and let go in the green. <kbd>A</kbd><kbd>D</kbd> move, <kbd>W</kbd> block or fake, <kbd>Shift</kbd> dash, <kbd>Z</kbd> super.',
 
@@ -316,7 +316,7 @@
       }
       // Time is up: a shot that is in the air still counts.
       if (this.clock <= 0 && !this.golden) {
-        const flying = (b.shot && !b.shot.down) || (b.owner && (b.owner.state === 'dunk' || (b.owner.state === 'shot' && !b.owner.ground)));
+        const flying = (b.shot && !b.shot.down) || (b.owner && (b.owner.state === 'dunk' || b.owner.state === 'layup' || (b.owner.state === 'shot' && !b.owner.ground)));
         if (!this.buzzer) { this.buzzer = true; A.buzzer(); if (flying) this.slowdown(0.45, 1.2); }
         if (!flying) this.over();
       }
@@ -372,7 +372,7 @@
     const b = g.ball; if (b.shot && !b.shot.down) g.p[b.shot.by].hot = false; b.owner = p; b.shot = null; b.fire = false; b.trail.length = 0; b.stuck = 0; b.vr = 0;
     if (!quiet && g.last !== p.i + 10) g.shotClock = SHOT_CLOCK;
     g.last = p.i + 10; p.drib = 0.5; if (!quiet) A.slap && A.bounce(0.4);
-    if (p.ai) { p.ai.plan = null; p.ai.wait = 0; }
+    if (p.ai) { p.ai.plan = null; p.ai.wait = 0; p.ai.late = false; }
   }
   function drop(g, p, vx, vy) {
     const b = g.ball; if (b.owner !== p) return;
@@ -432,6 +432,7 @@
     } else if (p.state === 'block') {
       p.vx += clamp(dir * top * 0.75 - p.vx, -900 * dt, 900 * dt);
     } else if (p.state === 'shot') {
+      if (b.owner === p && (p.hoop.x - p.x) * p.hoop.d < 66) { p.x = p.hoop.x - p.hoop.d * 66; p.vx = 0; } // A jump shot stops in front of the hoop, not inside it.
       stepShot(g, p, q, dt, actUp, inp.act);
     } else if (p.state === 'dunk' || p.state === 'layup') {
       stepDunk(g, p, q, dt);
@@ -464,7 +465,7 @@
     if (['dunk', 'layup', 'hang', 'heist', 'stun'].includes(a.state) || ['dunk', 'layup', 'hang', 'heist', 'stun'].includes(b.state)) return;
     if (Math.abs(a.y - b.y) > 70) return;
     if ([[a, b], [b, a]].some(([p, q]) => p.state === 'dash' && g.ball.owner === p && ['swipe', 'block'].includes(q.state))) return; // A dash slips past a rival who is reaching or in the air.
-    const gap = 26 * (S(a) + S(b)), d = b.x - a.x, over = gap - Math.abs(d); if (over <= 0) return;
+    const gap = 29 * (S(a) + S(b)), d = b.x - a.x, over = gap - Math.abs(d); if (over <= 0) return;
     const push = (p) => p.size * p.grow * (p.c.sig === 'train' && g.ball.owner === p ? 3 : 1);
     const dir = d === 0 ? (a.i ? -1 : 1) : Math.sign(d), wa = push(b), wb = push(a), sum = wa + wb;
     a.x -= dir * over * wa / sum; b.x += dir * over * wb / sum;
@@ -527,7 +528,7 @@
     b.owner = null; b.x = p.x + p.face * 12 * S(p); b.y = p.y - HAND * S(p); b.no = p; b.noT = 0.5; b.trail.length = 0;
     launch(b, h.x + miss * h.d, RIM_Y);
     b.shot = { by: p.i, pts: far > THREE ? 3 : 2, t: 0, clean: true, down: false, perfect }; b.fire = false; b.vr = -p.face * 9;
-    p.let = true; A.hiss(0.1, 0.05, 1400, 1, 'bandpass', 2600);
+    p.let = true; g.last = 0; A.hiss(0.1, 0.05, 1400, 1, 'bandpass', 2600); // last = 0: whoever gets the rebound has a full shot clock.
     if (!g.demo) g.text(perfect ? 'PERFECT' : off < 0 ? (e < 2 ? 'BIT EARLY' : 'EARLY') : (e < 2 ? 'BIT LATE' : 'LATE'), p.x, p.y - 172 * S(p), perfect ? '#5dff8f' : e < 2 ? '#ffd23f' : '#ff7a6b', perfect ? 26 : 19);
     if (perfect) { p.stat.green++; g.charge(p, 4); spark(g, b.x, b.y, 10, '#5dff8f'); }
   }
@@ -541,7 +542,7 @@
   function startDunk(g, p, kind) {
     p.state = kind; p.t = 0; p.from = { x: p.x, y: p.y }; p.face = Math.sign(p.hoop.x - p.x) || p.hoop.d; p.ground = false; p.squash = -0.6;
     const far = toHoop(p), top = RIM_Y + HAND * S(p); // Feet when the ball is right above the rim.
-    p.to = kind === 'dunk' ? { x: p.hoop.x - p.hoop.d * 42 * S(p), y: Math.min(FLOOR - 40, top - 16) } : { x: p.x + clamp(p.hoop.x - p.hoop.d * 60 - p.x, -60, 60), y: Math.min(FLOOR - 70, top + 4) };
+    p.to = kind === 'dunk' ? { x: p.hoop.x - p.hoop.d * 42 * S(p), y: Math.min(FLOOR - 40, top - 16) } : { x: p.hoop.x - p.hoop.d * 60, y: Math.min(FLOOR - 70, top + 4) };
     p.time = (kind === 'dunk' ? 0.3 : 0.26) + far * 0.0011; p.fly = false; p.challenged = false; mood(p, 'focus', 1); A.jump(); A.whoosh(0.6); dust(g, p.x, FLOOR, 6, -p.face);
   }
   function stepDunk(g, p, q, dt) {
@@ -641,6 +642,9 @@
           if (s && s.clean && !s.dunk) { spark(g, h.x, RIM_Y + 20, 8, '#fff'); }
         }
         if (b.inNet > 0) { b.inNet -= dt; b.x = lerp(b.x, h.x, 0.02); continue; }
+        if (b.fire && b.shot && b.shot.clean) continue; // FIRE RAIN never misses: nothing gets in its way.
+        // From below it bounces back down off the rim and the net.
+        if (y0 > RIM_Y && b.y <= RIM_Y && b.vy < 0 && Math.abs(b.x - h.x) < RIM_R - 3) { b.y = RIM_Y + 1; b.vy *= -0.4; b.vx -= h.d * 60; touchRim(g, b, 0.4, n); continue; }
         // The two ends of the rim, then the backboard.
         for (const e of [-1, 1]) {
           const rx = h.x + e * RIM_R, dx = b.x - rx, dy = b.y - RIM_Y, d = Math.hypot(dx, dy), r = BALL_R + 2.5;
@@ -688,7 +692,8 @@
       else if (p.state === 'free' && a.wait <= 0) {
         const goShoot = () => { inp.act = true; a.rel = apex(p) + bell() * lv.err * (2 - hard) + 0.004; a.wait = 0.05; };
         if (p.power >= 100 && (p.c.sup === 'rain' || p.c.sup === 'fly' || (p.c.sup === 'giant' && Math.random() < dt))) { if (Math.random() < dt * 3) inp.sup = true; }
-        if (pl.drive) {
+        if (g.shotClock < 2.2 && !p.ai.late) { p.ai.late = true; goShoot(); } // Better a bad shot than no shot.
+        else if (pl.drive) {
           move(h.x);
           if (p.dunkR && far < p.dunkR * 0.86) goShoot(); else if (!p.dunkR && far < 82) goShoot();
           else if (close && pl.moves > 0 && p.cStep <= 0 && Math.random() < dt * 6 * lv.smart) { inp.dash = p.c.sig === 'step' ? -h.d : 2; pl.moves--; if (p.c.sig === 'step') { pl.drive = false; pl.spot = far + 60; a.t = pl.until; a.wait = 0.2; } }
@@ -1409,8 +1414,9 @@
         const who = { KeyA: [0, -1], KeyD: [0, 1], ArrowLeft: [this.mode === 1 ? 0 : 1, -1], ArrowRight: [this.mode === 1 ? 0 : 1, 1] }[c];
         if (who && this.phase === 'play') { const l = this.taps[who[0]]; if (l && l.c === c && this.t - l.t < 0.27) { this.tapDash = this.tapDash || {}; this.tapDash[who[0]] = who[1]; } this.taps[who[0]] = { c, t: this.t }; }
       }
+      if (/^(Meta|OS|Control|Alt)/.test(c)) { this.keys.clear(); return; } // While Cmd is down a Mac doesn't say which keys were let go.
       if (down) this.keys.add(c); else this.keys.delete(c); if (!down || e.repeat && !/Arrow|Key[WASD]/.test(c)) return;
-      if (!['menu', 'pick', 'result'].includes(this.phase) || !this.ui.length) return;
+      if (!['menu', 'pick', 'result'].includes(this.phase) || !this.ui.length || this.tooSoon()) return;
       const n = this.ui.length, pickIt = ['Enter', 'Space', 'KeyB', 'KeyX', 'KeyL'].includes(c), dx = { ArrowLeft: -1, KeyA: -1, ArrowRight: 1, KeyD: 1 }[c] || 0, dy = { ArrowUp: -1, KeyW: -1, ArrowDown: 1, KeyS: 1 }[c] || 0;
       if (this.phase === 'pick') {
         if (c === 'Backspace') { this.ui.find((u) => u.id === 'back').fn(); return; }
@@ -1420,11 +1426,13 @@
       }
       if (pickIt) { this.ui[this.sel].fn(); return; } const d = dx || dy; if (d) { this.sel = (this.sel + d + n) % n; A.tone(440, 0.04, 'triangle', 0.04); }
     },
+    // Someone who is still hammering the steal button must not skip the result.
+    tooSoon() { return this.phase === 'result' && this.wait < 1.7; },
     // Fingers and the mouse. The page tells the game about each one by itself, so both thumbs work at once.
     finger(kind, id, x, y) {
       if (kind === 'up') { fingers.delete(id); return; } if (kind === 'move') { const f = fingers.get(id); if (f) { f.x = x; f.y = y; } return; }
       if (this.phase === 'play') { fingers.set(id, { x, y }); return; }
-      const i = this.ui.findIndex((u) => x >= u.x && x <= u.x + u.w && y >= u.y && y <= u.y + u.h); if (i < 0) return;
+      if (this.tooSoon()) return; const i = this.ui.findIndex((u) => x >= u.x && x <= u.x + u.w && y >= u.y && y <= u.y + u.h); if (i < 0) return;
       const u = this.ui[i]; if (u.card && this.sel !== i) { this.sel = i; A.tone(520, 0.05, 'triangle', 0.05); return; } const sel = this.sel; if (this.phase !== 'pick') this.sel = i; else if (!u.card) this.sel = sel; u.fn();
     },
   });
