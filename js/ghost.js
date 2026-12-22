@@ -12,9 +12,11 @@
    Which ghost: the next one up from your own best score, so there is always one that is just a bit better than you.
    Once you have beaten it, the next one comes. A ghost you picked yourself stays until you beat it.
 
-   How it fits in: js/arcade.js tells about a run with 'start', 'frame' and 'over', and asks with 'fit' how much room
-   the ghost needs. The board stands beside the game when there is room there (computers, tablets and phones held
-   sideways) and under it otherwise. If there is no run to race (offline, or nobody has one yet) nothing shows.
+   How it fits in: js/arcade.js tells about a run with 'start', 'frame' and 'over', and with 'fit' how much room there is.
+   The board stands beside the game when there is room there (computers, tablets and most phones held sideways) and under
+   it otherwise. It only takes room the game leaves free: where there is none (a small phone held sideways, a window that
+   is nearly square) no ghost shows, until the phone is turned or the window gets bigger. If there is no run to race
+   (offline, or nobody has one yet) nothing shows.
    Anything that goes wrong in here only makes the ghost go away: the game itself never notices. */
 (() => {
   const A = window.Arcade;
@@ -22,8 +24,9 @@
   const VERSION = document.currentScript ? new URL(document.currentScript.src).search : '';
   const KEY = 'arcade:ghost'; // { off: 1, pick: { snake: 'OLIVER' } }
   // Sizes in pixels, for 'fit' below. SIDE: the least room beside the game. LOWEST, HIGHEST: the ghost's board under the
-  // game. WORDS: the height of the words under the ghost's board when it stands beside. GAP: between the two boards.
-  const SIDE = 124, WIDEST = 340, LOWEST = 84, HIGHEST = 150, WORDS = 150, GAP = 20;
+  // game. WORDS: the height of the words under the ghost's board when it stands beside. TALK: the width of the words beside
+  // it when it is under the game. GAP: between the two boards.
+  const SIDE = 124, WIDEST = 340, LOWEST = 84, HIGHEST = 150, WORDS = 150, TALK = 150, GAP = 20;
   const ICON = '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M5 0h4v1h2v1h1v2h1v10h-2v-1h-1v-1H9v1H8v1H6v-1H5v-1H4v1H3v1H1V4h1V2h1V1h2z"/><path class="eye" d="M4 4h2v3H4zM9 4h2v3H9z"/></svg>';
 
   let saved = {};
@@ -36,6 +39,7 @@
   let gid = null, game = null; // The game being played, or null when it has no ghost.
   let run = null, G = null; // Whose run it is, and the run itself once it is ready to play: { S, P, T } from js/tv.js.
   let phase = 'off'; // 'off', 'find' (looking for a ghost), 'ready' (waiting for the first move), 'race' or 'over'.
+  let small = false; // Whether the game is too small for a line about the race in the Game Over box.
   let raced = 0, base = 0, mine = 0, won = false, frames = 0, said = ''; // raced: seconds since the player's first move. base: the ghost's own clock at its first move.
   let token = 0;
   const dead = new Set(); // Runs that could not be fetched or played. They are tried again the next time the game is opened, or when a fresh list comes.
@@ -44,7 +48,7 @@
   const whose = (r) => (r.name === me() ? 'your own ghost' : r.name + '\'s ghost');
 
   /* ---------- Which ghost ---------- */
-  const list = () => (window.JurtuTV ? window.JurtuTV.ghosts(gid).filter((r) => !dead.has(idOf(r))) : []); // The best first.
+  const list = () => (window.JurtuTV ? window.JurtuTV.ghosts(gid, (r) => dead.has(idOf(r))) : []); // The best first.
   function choose() {
     const all = list(), picked = all.find((r) => r.name === saved.pick[gid]);
     if (picked) return picked;
@@ -66,13 +70,15 @@
     const my = ++token;
     try {
       await tv();
-      const fresh = A.plays();
-      if (my !== token) return;
-      if (!list().length) await fresh; // Nothing known on this device yet: wait for the server's answer.
+      let fresh = A.plays();
       for (;;) {
         if (my !== token) return;
         const r = choose();
-        if (!r) break;
+        if (!r) { // Nothing on this device, or only runs that are gone by now: wait for the server's answer, once.
+          if (!fresh) break;
+          await fresh; fresh = null;
+          continue;
+        }
         if (!G || idOf(G.run) !== idOf(r)) {
           run = r; G = null; words();
           const g = await window.JurtuTV.ghost(r, ctx);
@@ -87,7 +93,7 @@
         if (phase === 'find') phase = 'ready';
         if (box.hidden) {
           show(true);
-          if (raced && !box.classList.contains('beside')) break; // It would go under the game and push it up in the middle of a run: next time.
+          if (raced && !beside()) { show(false); break; } // It would go under the game and push it up in the middle of a run: next time.
         }
         if (phase === 'race') follow();
         size(); draw(); words();
@@ -96,7 +102,12 @@
     } catch (e) { /* No ghost this time. */ }
     if (my === token) none();
   }
-  function none() { token++; run = null; G = null; phase = 'off'; show(false); }
+  function none() {
+    // Under the game in the middle of a run: only the box's insides go, or the game would jump.
+    const keep = gid && phase === 'race' && !box.hidden && !beside();
+    token++; run = null; G = null; phase = 'off';
+    if (keep) box.classList.add('gone'); else show(false);
+  }
 
   /* ---------- The race ---------- */
   A.on('start', (d) => {
@@ -120,21 +131,22 @@
       if (!G) return; // Still being fetched.
       follow();
       if (frames++ % 2 === 0) draw();
-      if (!won && mine > G.T.score) { won = true; A.sfx.win(); }
+      if (!won && mine > G.T.score) { won = true; if (seen()) A.sfx.win(); }
       const now = mine + '|' + G.S.score + '|' + G.P.ended;
       if (now !== said) { said = now; words(); } // Only when a number changed.
     } catch (e) { none(); }
   });
   function follow() { while (!G.P.ended && G.P.time < base + raced && G.P.step()); }
   A.on('over', (d) => {
-    if (d.id !== gid || phase === 'off' || phase === 'over') return;
-    const raceOn = phase === 'race' && G;
+    if (d.id !== gid || phase === 'over') return;
+    if (phase === 'off') { if (!beside()) box.hidden = true; return; }
+    const raceOn = phase === 'race' && G && seen();
     phase = 'over'; token++;
     if (Number.isInteger(d.score)) mine = d.score;
     if (raceOn) {
       const theirs = G.S.score, final = G.T.score, gap = Math.abs(mine - theirs);
       won = mine > final;
-      const line = document.createElement('span'); line.className = 'ghost-line';
+      const line = document.createElement('span'); line.className = 'ghost-line'; line.hidden = small;
       line.textContent = won ? 'You beat ' + whose(run) + ' (' + final + ')!'
         : G.P.ended ? cap(whose(run)) + ' got ' + final + '.'
         : mine > theirs ? 'You were ' + gap + ' ahead of ' + whose(run) + '.'
@@ -148,7 +160,7 @@
       draw();
     }
     words();
-    if (!box.classList.contains('beside')) box.hidden = true; // Play next and the top 10 go there now.
+    if (!G || !beside()) box.hidden = true; // Under the game is where Play next and the top 10 go now.
   });
   const cap = (s) => s[0].toUpperCase() + s.slice(1);
   document.addEventListener('arcade-plays', () => dead.clear());
@@ -165,14 +177,17 @@
       '<p class="gtag">' + ICON + '<span>GHOST</span></p>' +
       '<p class="gwho"><span></span><b></b></p>' +
       '<p class="glead"></p>' +
-      '<div class="gbtns"><button type="button" class="gdown" aria-label="An easier ghost">◀</button><button type="button" class="gup" aria-label="A better ghost">▶</button><button type="button" class="goff" aria-label="Turn the ghost off">OFF</button></div>' +
+      '<div class="gbtns"><button type="button" class="gdown" aria-label="Previous ghost">◀</button><button type="button" class="gup" aria-label="Next ghost">▶</button><button type="button" class="goff" aria-label="Turn the ghost off">OFF</button></div>' +
       '</div>' +
       '<button type="button" class="gon">' + ICON + 'RACE A GHOST</button>';
     const q = (s) => box.querySelector(s);
     ui = { cv: q('canvas'), end: q('.gend'), name: q('.gwho span'), num: q('.gwho b'), lead: q('.glead'), down: q('.gdown'), up: q('.gup'), off: q('.goff'), on: q('.gon') };
     ctx = ui.cv.getContext('2d', { alpha: false });
     document.getElementById('stage').after(box);
-    const press = (b, fn) => b.addEventListener('click', () => { b.blur(); if (phase !== 'race' && phase !== 'over') fn(); });
+    // A button that was clicked or tapped lets go of the keyboard again, so the arrows steer the snake. With Tab and Enter
+    // it keeps it, and Enter and Space then press the button and don't start the game.
+    const press = (b, fn) => b.addEventListener('click', (e) => { if (e.detail) b.blur(); if (phase !== 'race' && phase !== 'over') fn(); });
+    box.addEventListener('keydown', (e) => { if (e.code === 'Space' || e.code === 'Enter') e.stopPropagation(); });
     const step = (by) => {
       const all = list(), i = all.findIndex((r) => run && r.name === run.name);
       if (all.length < 2) return;
@@ -194,6 +209,8 @@
     if (!on) screen.classList.remove('raced');
     if (gid) A.fit();
   }
+  const beside = () => box.classList.contains('beside');
+  const seen = () => !box.hidden && !box.classList.contains('noroom');
   const put = (el, text) => { if (el.textContent !== text) el.textContent = text; };
   function words() {
     if (!box || phase === 'off') return;
@@ -218,24 +235,26 @@
     ui.up.hidden = ui.down.hidden = !several;
   }
 
-  // How big and where. The game gets as much room as before: the ghost only takes what is left beside it, or under it.
-  // Only when both are too small (a window that is nearly square) does the game give up a little height.
+  // How big and where. The game gets as much room as without a ghost: the ghost only takes what is left beside it, or
+  // under it. Too little in both places: no ghost for now.
   A.on('fit', (d) => {
-    if (!box || box.hidden || d.game !== game) return;
-    const shape = game.W / game.H, board = Math.min(d.w, d.h * shape), side = Math.floor((d.w - board) / 2) - GAP - 4;
-    const beside = side >= SIDE;
-    if (!beside && phase === 'over') { box.hidden = true; screen.classList.remove('raced'); return; } // Turned or resized at game over: Play next and the top 10 are under the game.
-    box.classList.toggle('beside', beside); screen.classList.toggle('raced', beside);
+    if (!box || d.game !== game) return;
+    const shape = game.W / game.H, h = Math.max(d.h, 160 / shape), board = Math.min(d.w, h * shape); // The game is never smaller than 160 (js/arcade.js).
+    // Turned or resized at game over: the top 10 is there now, so the game can be small, and its buttons need the room.
+    small = board < 260;
+    if (phase === 'over') document.querySelectorAll('#ovp .ghost-line').forEach((el) => { el.hidden = small; });
+    if (box.hidden) return;
+    const side = Math.floor((d.w - board) / 2) - GAP - 4, under = h - board / shape - d.gap - 8, by = side >= SIDE;
+    const no = !by && (under < LOWEST || phase === 'over'); // At game over, Play next and the top 10 are under the game.
+    box.classList.toggle('beside', by); box.classList.toggle('noroom', no); screen.classList.toggle('raced', by);
+    if (no) return;
     let w;
-    if (beside) {
+    if (by) {
       w = Math.max(96, Math.min(side, WIDEST, board / shape - WORDS));
       box.style.setProperty('--gx', Math.round(board / 2 + GAP) + 'px');
       box.style.setProperty('--gmax', Math.min(side, WIDEST) + 'px');
-    } else {
-      w = Math.max(LOWEST, Math.min(HIGHEST, d.h - board / shape - d.gap - 8));
-      d.under = (phase === 'off' ? 40 : w) + d.gap + 8;
-    }
-    box.classList.toggle('low', !beside && w < 104); box.classList.toggle('big', beside && w >= 200);
+    } else w = Math.max(LOWEST, Math.min(HIGHEST, under, d.w - 16 - TALK));
+    box.classList.toggle('low', !by && w < 104); box.classList.toggle('big', by && w >= 200);
     box.style.setProperty('--gw', Math.floor(w) + 'px');
     size(Math.floor(w)); draw();
   });

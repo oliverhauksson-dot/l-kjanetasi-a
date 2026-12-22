@@ -1388,7 +1388,7 @@
       const cs = getComputedStyle(screen), gap = parseFloat(cs.rowGap) || 0;
       let h = screen.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 12; // 12 = the frame around the stage
       [...screen.children].forEach((el) => {
-        if (el === stage || el.hidden || el.classList.contains('ghost')) return; // The ghost says itself what it needs (below).
+        if (el === stage || el.hidden || el.classList.contains('ghost')) return; // The ghost only takes what the game leaves free.
         if (touch && !el.offsetParent) return; // Phones and tablets: the bar down the side (fixed) and the hidden keyboard line take no height.
         h -= el.offsetHeight + gap;
       });
@@ -1403,11 +1403,9 @@
     }
     let scale = 1;
     if (isFull()) {
-      // The ghost's board (js/ghost.js) stands beside the game when there is room there. If not it goes under the game,
-      // and says in `under` how much height it takes.
-      const cs = getComputedStyle(screen), at = { game, w: screen.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), h: room(), gap: parseFloat(cs.rowGap) || 0, under: 0 };
-      emit('fit', at);
-      const w = Math.max(160, Math.floor((at.h - at.under) * game.W / game.H));
+      const h = room(), w = Math.max(160, Math.floor(h * game.W / game.H)), cs = getComputedStyle(screen);
+      // For js/ghost.js: its board goes in the room that the game leaves free.
+      emit('fit', { game, w: screen.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), h, gap: parseFloat(cs.rowGap) || 0 });
       stage.style.maxWidth = w + 'px';
       scale = Math.max(1, cv.clientWidth / game.W);
     } else stage.style.maxWidth = game.W + 'px';
@@ -1577,7 +1575,7 @@
     // For js/crown.js: asks the leaderboard for a game's top 10 (with the place of the name on this device). The answer
     // also goes to everyone listening to 'board'. Resolves to the answer, or null when the leaderboard can't be reached.
     scores: async (gid) => { const { data, error } = await api(boardUrl(gid)); if (error || !data || !Array.isArray(data.scores)) return null; told(gid, data); return data; },
-    fit, // For js/ghost.js: lays the game screen out again (it asks for room through 'fit').
+    fit, // For js/ghost.js: lays the game screen out again (it hears through 'fit' how much room there is).
     root: ROOT, // The site's top folder, for files a game reads (like the Higher or Lower questions).
     // For games with a board per track: show the best score for that board at the top of the game screen.
     best: (bid) => { bestEl.textContent = fmtBest(bid); },

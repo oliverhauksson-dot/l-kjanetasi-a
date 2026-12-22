@@ -354,12 +354,14 @@
     } catch (e) { return null; }
   }
   // Gets a run ready to be played on ctx, by the copy of its game for that use. tape is null when the run could not be
-  // had, copy is null when it can't be played on this device or is not real.
-  async function ready(c, ctx, use) {
+  // had, copy is null when it can't be played on this device or is not real. wanted: says no once nobody waits for it any
+  // more (the TV is on another channel), so the rest is not loaded.
+  async function ready(c, ctx, use, wanted = () => true) {
     const tape = await tapeOf(c);
-    if (!tape) return { tape: null, copy: null };
+    if (!tape || !wanted()) return { tape: null, copy: null };
     let copy = null;
     try { copy = await copyOf(c.game, tape.coarse, ctx, use); } catch (e) { copy = null; }
+    if (!wanted()) return { tape, copy: null };
     if (copy && tape.gv < copy.game.tape) known(c, false); // From before the game's rules changed: it is not asked for again.
     if (!copy || copy.game.tape !== tape.gv) return { tape, copy: null };
     if (known(c) !== 1 && !known(c, await check(tape))) return { tape, copy: null };
@@ -369,17 +371,23 @@
   /* ---------- A ghost to race ----------
      For js/ghost.js. ghosts: the runs a player can race in a game, the best first: of every name its best run, from the
      ones the TV has (the best of the day, the crown's run and, once there are more, older days).
+     skip: says which runs to leave out (the ones that could not be had), so that a name's next run counts instead.
      ghost: gets one of them ready on ctx: { S: the copy of the game, P: its player, T: the run }, or null. */
-  function ghosts(gid) {
+  function ghosts(gid, skip = () => false) {
     const list = rows.filter((r) => r.game === gid && typeof r.name === 'string' && r.name && Number.isInteger(r.score)).map((r) => Object.assign({}, r, { from: 'server', name: short(r.name) }));
     const own = mine()[gid], k = crownRun(gid), best = new Map();
     if (own && own.tape) list.unshift(Object.assign({}, own, { from: 'mine' }));
     if (k) list.unshift(k); // First, so that of two equal runs the one with the crown stays.
-    for (const r of list) if (known(r) !== 0 && (!best.has(r.name) || beats(r.score, best.get(r.name).score))) best.set(r.name, r);
+    for (const r of list) if (known(r) !== 0 && !skip(r) && (!best.has(r.name) || beats(r.score, best.get(r.name).score))) best.set(r.name, r);
     return [...best.values()].sort((a, b) => (beats(a.score, b.score) ? -1 : beats(b.score, a.score) ? 1 : 0));
   }
   async function ghost(c, ctx) {
     const { tape, copy } = await ready(c, ctx, 'ghost');
+    if (tape && tape.score !== c.score) { // The server has that name's best run of the day, and they did better since the list was made.
+      const r = rows.find((x) => x && x.game === c.game && x.day === c.day && short(x.name) === c.name);
+      if (r) r.score = tape.score;
+      return null;
+    }
     return tape && copy ? { S: copy, P: player(copy, tape), T: tape } : null;
   }
 
@@ -610,7 +618,7 @@
     for (let n = 0; n < list.length; n++) {
       const c = list[n];
       if (known(c) === 0) continue;
-      const { tape, copy } = await ready(c, ctx, 'screen'); if (my !== token) return;
+      const { tape, copy } = await ready(c, ctx, 'screen', () => my === token); if (my !== token) return;
       if (!tape) { if (c.from !== 'demo' && !demos) { await getDemos(); if (my !== token) return; list = list.concat(choices(gid).filter((x) => x.from === 'demo')); } continue; }
       if (!copy) continue;
       const wait = 520 - (performance.now() - tuneAt);

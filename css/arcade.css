@@ -1025,6 +1025,7 @@ html.touchui.lock .toasts { top: auto; bottom: max(14px, env(safe-area-inset-bot
    .beside: on the right of the game, level with its top. The game and the ghost share one row of the game screen's grid
    (.raced on the game screen), and the ghost doesn't count for the size of that row, so the game stays where it was.
    Otherwise it is a low box right under the game, always as high as the ghost's board, so nothing moves when a run starts.
+   .noroom: there is no room for it anywhere now, and the game doesn't get smaller for it.
    Before the first move the buttons show (pick another ghost, turn it off); during a run only the score and the gap. */
 .ghost {
   --ghost: #c3d5ff; --gw: 120px;
@@ -1064,7 +1065,9 @@ html.touchui .gbtns button { min-height: 40px; }
 .ghost.asleep .gview, .ghost.asleep .gwords { display: none; }
 .ghost.asleep .gon { display: inline-flex; }
 .ghost.gone { visibility: hidden; } /* Its room stays, so the game doesn't jump when the run starts. */
+.ghost.noroom { display: none; }
 .game.raced .stage, .ghost.beside { grid-row: 2; grid-column: 1; }
+.game.raced:has(> .chal:not([hidden])) .stage, .game:has(> .chal:not([hidden])) .ghost.beside { grid-row: 3; } /* A friend's challenge stands above the game. */
 .ghost.beside {
   position: absolute; top: 0; left: calc(50% + var(--gx, 0px)); width: var(--gmax, var(--gw)); max-width: none; height: auto; margin: 0;
   flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 12px;
@@ -1080,9 +1083,11 @@ html.touchui .gbtns button { min-height: 40px; }
 .ghost.beside .gon { padding: 0 10px; }
 @media (orientation: landscape) and (max-height: 520px) {
   html.touchui .game.raced .stage, html.touchui .ghost.beside { grid-row: 1; } /* The bar with the buttons is down the side here, so the game is the first row. */
+  html.touchui .game.raced:has(> .chal:not([hidden])) .stage, html.touchui .game:has(> .chal:not([hidden])) .ghost.beside { grid-row: 2; }
 }
 /* The line about the race in the Game Over box. */
 .ov .ghost-line { display: block; margin-top: 6px; color: #c3d5ff; }
+.ov .ghost-line[hidden] { display: none; }
 
 /* ---------- Phones: the front page ----------
    The games are tiles, two a row: the picture, the name and the best score (the words about each game are on its
