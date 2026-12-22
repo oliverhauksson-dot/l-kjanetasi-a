@@ -623,6 +623,23 @@
     chans = CHANNELS.filter((g) => A.card(g)); paintChips();
   });
   document.addEventListener('jurtu-tv', () => { chans = CHANNELS.filter((g) => A.card(g)); paintChips(); });
+  /* On a big screen the TV is in the column on the right, level with the top 5 (css/arcade.css). There it is as long
+     as from the top of the top 5 to the bottom of the Daily Challenge (oliver, 2026-12-22), and the screen takes the
+     extra room: the games on TV are as tall as wide or taller, so they show bigger. CSS keeps it within the window. */
+  const big = matchMedia('(min-width: 1360px)'), top5 = el('top5'), daily = el('daily');
+  let lenAsk = 0;
+  function length() {
+    lenAsk = 0;
+    const on = big.matches && top5 && daily && top5.getClientRects().length > 0 && daily.getClientRects().length > 0;
+    const len = on ? Math.round(daily.getBoundingClientRect().bottom - top5.getBoundingClientRect().top) : 0;
+    if (len > 0) sect.style.setProperty('--tvlen', len + 'px'); else sect.style.removeProperty('--tvlen');
+  }
+  const relength = () => { if (!lenAsk) lenAsk = requestAnimationFrame(length); };
+  if ('ResizeObserver' in window) { const ro = new ResizeObserver(relength); [home, top5, daily].forEach((e) => { if (e) ro.observe(e); }); }
+  if (big.addEventListener) big.addEventListener('change', relength);
+  if (home) new MutationObserver(relength).observe(home, { attributes: true, attributeFilter: ['hidden', 'class'] });
+  relength();
+
   paintInfo();
   setTimeout(resend, 4000); // Well after the page's own first requests.
   if (!watching) {

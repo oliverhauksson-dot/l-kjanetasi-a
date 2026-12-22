@@ -1210,10 +1210,14 @@ html.touchui.lock .toasts { top: auto; bottom: max(14px, env(safe-area-inset-bot
   #home > * { grid-column: 1; }
   #home > .tv {
     grid-column: 2; grid-row: 3 / span 4; align-self: start; position: sticky; top: 16px; /* Row 3: level with the top 5. */
-    grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; grid-template-areas: "tag" "set" "info"; padding: 16px 18px 18px;
+    grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: "tag" "set" "info"; padding: 16px 18px 18px;
+    /* As long as the top 5 to the Daily Challenge (--tvlen, from js/tv.js), but never longer than the window, so the
+       channels at the bottom stay in view while it goes down with the page. The screen gets the extra room. */
+    min-height: min(var(--tvlen, 0px), calc(100vh - 32px));
   }
   .tv .tvtag { margin: 0 0 12px; font-size: 9px; letter-spacing: .5px; white-space: nowrap; } /* "JURTU TV · BEST RUNS OF THE DAY" on one line. */
-  .tv .tvset { width: 100%; margin: 0 0 14px; align-self: start; }
+  .tv .tvset { width: 100%; margin: 0 0 14px; align-self: stretch; grid-template-rows: minmax(0, 1fr) auto; align-content: stretch; }
+  .tv .tvscreen { aspect-ratio: auto; min-height: 213px; } /* At least 4:3 (284 px wide), taller when the box is longer. */
   .tv .tvinfo { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "game score" "who score" "btns btns"; column-gap: 14px; align-items: start; }
   .tv .tvgame { grid-area: game; font-size: 17px; margin: 0 0 6px; }
   .tv .tvwho { grid-area: who; }
