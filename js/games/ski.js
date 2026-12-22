@@ -1000,6 +1000,7 @@
         .replace('#include <project_vertex>', '#include <project_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz; vU = aU;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPos; varying float vU; uniform float sparkle; uniform float relief; uniform sampler2D snowMap;\nfloat glintHash(vec3 p){ return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }')
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        #ifndef PLAIN
         {
           // The run is groomed: corduroy ridges down the fall line, in passes of the groomer a few metres wide. Beside it the snow
           // is lumpy and blown by the wind. Small bumps fade out where they get too fine to see, so they don't flicker far away.
@@ -1010,8 +1011,10 @@
           vec3 dn = vec3(small.x + broad.x + groomed * fine * 0.17 * cos(vU * 33.0), 0.0, small.y + broad.y);
           normal = normalize(normal + (viewMatrix * vec4(dn, 0.0)).xyz * relief);
           diffuseColor.rgb *= 1.0 - groomed * (0.04 * fine * (0.5 + 0.5 * sin(vU * 33.0)) + 0.03 * glintHash(vec3(floor(pass), 3.0, 1.0)));
-        }`)
-        .replace('#include <tonemapping_fragment>', `{
+        }
+        #endif`)
+        .replace('#include <tonemapping_fragment>', `#ifndef PLAIN
+        {
           vec2 cell = floor(vWPos.xz * 5.0); vec2 inCell = fract(vWPos.xz * 5.0) - 0.5;
           vec3 toCam = normalize(cameraPosition - vWPos);
           float pick = glintHash(vec3(cell, floor(toCam.x * 9.0) + floor(toCam.z * 9.0) * 7.0));
@@ -1020,6 +1023,7 @@
           float near = smoothstep(55.0, 6.0, length(cameraPosition - vWPos));
           gl_FragColor.rgb += vec3(1.0, 0.98, 0.92) * step(0.975, pick) * spot * snowy * near * sparkle * 2.2;
         }
+        #endif
         #include <tonemapping_fragment>`);
     };
     const tiles = [];
@@ -1206,6 +1210,7 @@
     Object.assign(sh.camera, { left: -half, right: half, top: half, bottom: -half }); sh.camera.updateProjectionMatrix(); s.shadeAhead = half * 0.62;
     if (sh.mapSize.x !== size) { sh.mapSize.set(size, size); if (sh.map) { sh.map.dispose(); sh.map = null; } }
     s.sun.castShadow = q >= 1;
+    if (!!s.groundMat.defines.PLAIN !== q < 0) { if (q < 0) s.groundMat.defines.PLAIN = 1; else delete s.groundMat.defines.PLAIN; s.groundMat.needsUpdate = true; } // Extra low: smooth snow, no bumps or glints.
     s.pixels = q === 2 ? 1e6 : q === 1 ? 6e5 : q === 0 ? 4.2e5 : 1.4e5;
     s.crowdBody.visible = s.crowdHead.visible = q >= 0; // The extra-low quality has no crowd by the park.
     ski.lowest = q <= -1;
@@ -1871,7 +1876,7 @@
     color: 'var(--violet)', title: 'Endless Ski', label: 'Score',
     ownQuality: 1, lowest: false, // The shell leaves the picture quality to this game (see setQuality()); lowest: it can't go lighter.
     quietScore: true, // The score goes up every metre, so coins and jumps get their own sounds instead.
-    intro: 'Pick skis or a snowboard and your outfit, start with a ski jump, then ski down an endless 3D terrain park. Grind rails, slide handrails down the street stairs, fly out of the halfpipe, ski over the village rooftops and hit the mega jump. Grab, spin and flip, land clean, and beat the park challenge in every section. Stay off the fence.',
+    intro: 'Pick skis or a snowboard and your outfit, start with a ski jump, then ski down an endless 3D terrain park with real physics. Grind rails, fly out of the halfpipe, ski over the village rooftops and send the mega jump. Throw your spins and flips at the lip, land on the steep part, and beat the park challenge in every section. Stay off the fence.',
     hint: '<kbd>←</kbd> <kbd>→</kbd> to steer and spin. Hold <kbd>Space</kbd>, let go to jump. In the air: <kbd>W</kbd> <kbd>S</kbd> to flip, hold <kbd>1</kbd>-<kbd>9</kbd> or <kbd>E</kbd> to grab, <kbd>Z</kbd> for a shifty. On the snow: <kbd>W</kbd> tuck, <kbd>S</kbd> brake. <kbd>V</kbd> camera, <kbd>P</kbd> pause. Phone: hold a side to steer, swipe up and lift to jump, swipe in the air to flip, hold GRAB to grab, tap it for a shifty',
 
     reset() {
@@ -1892,7 +1897,7 @@
       this.coins = 0; this.bonus = 0; this.score = 0; this.t = 0; this.crash = null; this.shake = 0; this.sndT = 0; this.km = 0;
       this.left = this.right = this.touch = false; this.tx = W / 2;
       this.cam = null; this.lean = 0; this.edge = 0; this.crouch = 0.3; this.mult = 1; this.multT = 0; this.grab = ''; this.grabI = 0; this.grabSide = 1; this.gk = 0;
-      this.pipeAir = null; this.pipeTilt = 0; this.stairFrom = null; this.body = null; this.note = null; this.camAir = 0;
+      this.pipeAir = null; this.pipeTilt = 0; this.stairFrom = null; this.body = null; this.note = null; this.camAir = 0; this.lookDown = 0;
       // Charged jumps, grabs and park challenges (see CHARGE_T, GRAB_MIN and CHAL_PTS at the top).
       this.charging = false; this.charge = 0; this.jumpQc = 0; this.lipK = false; this.perfect = false;
       this.grabBy = null; this.grabWant = -1; this.grabOn = -1; this.grabHeldT = 0; this.grabs = []; this.grabCycle = 0; this.grabbed = 0; this.airs = 0;
@@ -3093,6 +3098,7 @@
       const head = Math.atan2(this.vx, this.v) * 0.6, k = Math.min(1, dt * 4);
       const CV = CAMS[this.camK || 0];
       this.camAir += ((this.air && !this.crash ? clamp(this.airT * 1.4, 0, 1) : 0) - this.camAir) * Math.min(1, dt * 3);
+      this.lookDown += ((!this.go || this.onInrun(this.x, this.d) ? 0 : 1) - this.lookDown) * Math.min(1, dt * 2.5); // On the ski jump you look ahead, on the slopes more down at the snow.
       const far = CV.back * (W > H ? 1 : 1.12) + 1.5 * this.camAir, tx = this.x - Math.sin(head) * far, td = this.d - Math.cos(head) * far, ty = Math.max(this.y, this.ground(tx, td)) + CV.up + 0.7 * this.camAir; // ground: stay above the roofs behind you too.
       if (!this.cam) this.cam = { x: tx, y: ty, d: td, h: head };
       const c = this.cam;
@@ -3352,7 +3358,9 @@
       const lookD = this.d + Math.cos(c.h) * 26, lookX = this.x + Math.sin(c.h) * 26;
       // Look down at the snow ahead when it drops away steeply, like off the ski jump.
       const lookG = this.ground(lookX, lookD) + 2;
-      cam.lookAt(lookX, this.go ? clamp(lookG, this.y - 16, this.y - (W > H ? 5.1 : 4.4)) : this.y - (this.locker ? 3 : 1.2), -lookD);
+      // At the top of the ski jump you stay a bit under the middle of the picture, however steep it is there.
+      const lookJ = c.y - Math.tan(Math.atan((c.y - this.y - 0.9) / Math.max(1, this.d - c.d)) - 0.15) * (lookD - c.d);
+      cam.lookAt(lookX, lookJ + (this.y + clamp(lookG - this.y, -16, W > H ? -5.1 : -4.4) - lookJ) * this.lookDown, -lookD);
       cam.rotateZ(-this.lean * 0.05);
       cam.aspect = W / H; cam.fov = (W > H ? 50 : 64) + CAMS[this.camK || 0].fov + clamp(this.v - 14, 0, 30) * 0.3;
       if (this.locker) {
@@ -3485,7 +3493,7 @@
       ctx.textBaseline = 'top';
       const text = (str, x, y, size, color, align) => {
         ctx.font = font(size); ctx.textAlign = align;
-        ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(2.4, size * 0.24); ctx.strokeStyle = 'rgba(14,22,44,0.5)'; ctx.strokeText(str, x, y + 0.5); // A dark edge, to read on white snow.
+        if (color !== '#1b2140') { ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(2.4, size * 0.24); ctx.strokeStyle = 'rgba(14,22,44,0.5)'; ctx.strokeText(str, x, y + 0.5); } // A dark edge, to read on white snow.
         ctx.fillStyle = color; ctx.fillText(str, x, y);
       };
       // The same in the middle, made smaller if it is too wide.
