@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Zombie Gridlock</title>
+<meta name="claude:search" content="A top-down 3D zombie shooter in a wet city at night. Find six gears before the 18 minute clock runs out, take the lift up the tower, hold the roof for six minutes and get into the helicopter. Kills give levels, levels give upgrade cards and guns, and every try is a new day. Works with mouse and keyboard or two thumbs on a phone.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&family=Overpass:wght@600;700;900&display=swap">
+<style>
+:root{color-scheme:dark;--ink:#f6efe2;--dim:#b7b3aa;--night:#0b0d12;--panel:#14171e;--line:#3a3f4b;--amber:#ffa726;--red:#e8402f;--go:#4fd968;--blue:#4aa8ff;--gold:#ffd23e}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--night);color:var(--ink);font:700 16px/1.4 Overpass,system-ui,sans-serif;overflow:hidden;overscroll-behavior:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#game{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:0}
+body[data-mode=play]:not(.touch) #game{cursor:crosshair}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation;min-height:44px;text-align:inherit}
+button:disabled{opacity:.42;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--amber);outline-offset:3px}
+[hidden]{display:none!important}
+h1,h2,h3,p,ul{margin:0;padding:0}ul{list-style:none}
+.sign{font-family:Bungee,Overpass,sans-serif;font-weight:400;line-height:1}
+.bar{position:relative;height:14px;border-radius:3px;background:#07090dc9;overflow:hidden;box-shadow:0 0 0 2px #07090d}
+.bar i{display:block;height:100%;transform-origin:left}
+.touch .mouse,body:not(.touch) .thumb{display:none!important}
+
+#hud{position:fixed;inset:0;padding:max(14px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));pointer-events:none;display:none;text-shadow:0 2px 3px #000,0 0 2px #000}
+body[data-mode=play] #hud,body[data-mode=pause] #hud,body[data-mode=cards] #hud{display:block}
+.gone #me,.gone #right,.gone .pad{visibility:hidden}
+#me{position:absolute;left:max(16px,env(safe-area-inset-left));display:grid;grid-template-columns:76px 230px;gap:0 10px}
+#face{width:76px;height:76px;border-radius:5px;background:#1b2130 center/cover url(face.webp);box-shadow:0 0 0 3px #07090d,0 0 0 5px var(--amber);transition:box-shadow .2s}
+.danger #face{box-shadow:0 0 0 3px #07090d,0 0 0 5px var(--red)}
+#bars{display:grid;gap:6px;align-content:end;grid-template-columns:1fr}
+#lvl{font-size:19px;line-height:1.1;letter-spacing:.02em}
+#bars .hp{height:18px}#hp{background:var(--go)}.danger #hp{background:var(--red)}#bars .st{height:9px}#st{background:var(--gold)}.running #st{background:#fff}#bars .xp{height:9px}#xp{background:var(--blue)}
+#hpn{position:absolute;right:6px;top:0;font-size:13px;line-height:19px;color:#fff}
+#streak{grid-column:1/-1;margin-top:12px;display:flex;align-items:center;gap:10px}
+#streakN{font-size:30px;color:var(--gold)}#streak .bar{width:84px;height:6px}#streakT{background:var(--gold)}
+#clock{position:absolute;left:50%;transform:translateX(-50%);text-align:center}
+#time{font-size:42px;letter-spacing:.02em;font-variant-numeric:tabular-nums}
+.late #time{color:#ff6a55;animation:late 1s infinite}@keyframes late{50%{opacity:.5}}
+#boss{width:min(340px,60vw);margin:8px auto 0}#bossBar{background:var(--red)}
+#right{position:absolute;right:max(76px,calc(env(safe-area-inset-right) + 76px));text-align:right;display:grid;gap:3px;justify-items:end}
+#count{font-size:34px;display:flex;align-items:center;gap:8px;color:var(--gold)}#count svg{width:34px;height:34px;fill:var(--gold)}#count.new{animation:pop .5s cubic-bezier(.2,1.6,.4,1)}#count:has(#gears:empty){display:none}
+@keyframes pop{from{transform:scale(1.7)}}
+#gun{font-size:16px}
+#kit{display:flex;align-items:center;gap:6px;pointer-events:auto;min-height:32px;opacity:.45}#kit:not([data-n="0"]){opacity:1}#kit svg,.pad svg{width:24px;height:24px}#kit kbd{font:inherit;font-size:13px;border:2px solid #fff9;border-radius:4px;padding:0 6px;line-height:19px}
+#what{display:none}
+#pause{position:absolute;right:max(16px,env(safe-area-inset-right));width:46px;height:46px;border-radius:5px;background:#07090da6;pointer-events:auto;display:grid;place-items:center}
+#pause::before{content:"";width:15px;height:18px;border:solid var(--ink);border-width:0 5px}
+#say{position:absolute;left:50%;bottom:max(26px,env(safe-area-inset-bottom));transform:translateX(-50%);max-width:min(560px,calc(100vw - 32px));width:max-content;background:#07090dd9;border-radius:5px;padding:9px 16px;text-align:center;text-wrap:balance;font-size:18px;line-height:1.3;text-shadow:none}
+#say.radio{border-left:5px solid var(--amber)}
+#big{position:absolute;left:0;right:0;top:19vh;text-align:center;animation:big 3.4s both;padding:0 12px}#bigT{font-size:clamp(38px,7.4vw,92px);color:var(--ink);text-shadow:0 .05em 0 #a42417,0 .09em .12em #000}#bigS{font-size:clamp(17px,2.1vw,26px);margin-top:.5em}
+@keyframes big{0%{opacity:0;transform:scale(1.35)}9%{opacity:1;transform:none}85%{opacity:1}100%{opacity:0}}
+#tags{position:absolute;inset:0;overflow:hidden}
+.tag{position:absolute;left:-19px;top:-38px;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:#07090dd9;color:var(--gold);box-shadow:0 0 0 2.5px currentColor}
+.tag svg{width:25px;height:25px;fill:currentColor}.tag::after{content:"";position:absolute;bottom:-9px;border:6px solid transparent;border-top-color:currentColor;border-bottom:0}
+.tag.no{color:#ff5a47}.tag.ok{color:var(--go)}
+.pad{position:absolute;pointer-events:auto;border-radius:50%;background:#07090d99;box-shadow:inset 0 0 0 2.5px #fff7;display:grid;place-items:center;width:74px;height:74px;font-size:15px}
+#bRun{right:max(24px,env(safe-area-inset-right));bottom:max(150px,calc(env(safe-area-inset-bottom) + 150px))}.running #bRun{box-shadow:inset 0 0 0 4px var(--gold);color:var(--gold)}
+#bKit{left:max(24px,env(safe-area-inset-left));bottom:max(150px,calc(env(safe-area-inset-bottom) + 150px));width:62px;height:62px}#bKit[data-n="0"]{display:none}
+.stick{position:absolute;left:-60px;top:-60px;width:120px;height:120px;border-radius:50%;border:2px solid #ffffff4d;background:#07090d40}.stick i{position:absolute;left:32px;top:32px;width:52px;height:52px;border-radius:50%;background:#ffffff80}
+
+.screen{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:safe center;gap:18px;padding:22px;overflow:auto}
+body.ready[data-mode=title] #title,body[data-mode=pause] #paused,body[data-mode=over] #over,body[data-mode=won] #over,body[data-mode=cards] #cards{display:flex}
+#title{align-items:flex-start;justify-content:safe center;padding-left:clamp(20px,7vw,110px);background:linear-gradient(90deg,#0b0d12f2,#0b0d12b8 36%,#0b0d1200 74%);gap:26px}
+h1{font-size:clamp(46px,8.6vw,124px);line-height:.88;color:var(--ink);text-shadow:0 .045em 0 #a42417,0 .1em .16em #000}h1 b{display:block;font-weight:400;color:var(--amber);text-shadow:0 .045em 0 #7a3a00,0 .1em .16em #000}
+.menu{display:grid;gap:2px;justify-items:start}
+.menu button{font-family:Bungee,Overpass,sans-serif;font-weight:400;font-size:clamp(21px,2.5vw,30px);line-height:1.1;padding:7px 14px 5px;margin-left:-14px;border-radius:5px;display:flex;align-items:baseline;gap:12px}
+.menu button:not(:disabled):hover,.menu button:focus-visible{background:var(--amber);color:#1c0f00}
+.menu small,.note{font:600 15px/1.35 Overpass,sans-serif;color:var(--dim)}.menu button:hover small,.menu button:focus-visible small{color:inherit}
+#paused,#cards{background:#0b0d12c4}#over{background:#0b0d12a6}#over.out{background:linear-gradient(#0b0d1240,#0b0d12c4)}
+h2{font-size:clamp(34px,5.4vw,68px);text-align:center}
+.go{background:var(--amber);color:#1c0f00;border-radius:5px;padding:11px 26px 9px;font-size:20px;min-height:52px}.go:hover{background:#ffc05e}
+.plain{border-radius:5px;padding:9px 18px 7px;background:#232832;min-height:46px}.plain:not(:disabled):hover{background:#343b49}
+.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+#cLevel{color:var(--blue);font-size:clamp(28px,4vw,48px)}
+#hand{display:flex;gap:16px;justify-content:center;width:min(900px,100%)}
+.kort{position:relative;flex:1;max-width:280px;display:flex;flex-direction:column;align-items:center;gap:9px;padding:0 16px 14px;border-radius:7px;background:#f1e8d6;color:#1b1a17;text-align:center;line-height:1.3;overflow:hidden;box-shadow:0 10px 30px #000a}
+.kort small{align-self:stretch;margin:0 -16px 6px;padding:7px 0 4px;background:var(--c);color:#14100a;font-size:14px;font-weight:900}
+.kort svg{width:74px;height:74px;fill:none;stroke:#1b1a17;stroke-width:3;stroke-linejoin:round;stroke-linecap:round}
+.kort b{font:400 21px/1.08 Bungee,Overpass,sans-serif}.kort span{flex:1;font-size:16px;font-weight:600}.kort u{text-decoration:none;color:#b3261a;font-weight:700}
+.kort i{font-style:normal;font-size:14px;min-height:18px;display:flex;gap:4px;align-items:center;color:#7d5a00}.kort s{width:12px;height:12px;border-radius:2px;background:#1b1a17}.kort .new{background:var(--c)}.kort .no{background:#cdc3af}
+.kort em{position:absolute;right:8px;top:5px;font-style:normal;font-size:14px;color:#14100a}
+.kort.keep{box-shadow:0 0 0 5px var(--gold),0 10px 30px #000a}
+.kort:hover,.kort:focus-visible{background:#fff9ea;transform:translateY(-6px);outline:0}#hand.in .kort{animation:deal .32s cubic-bezier(.2,.9,.3,1.1) both}#hand.in .kort:nth-child(2){animation-delay:.05s}#hand.in .kort:nth-child(3){animation-delay:.1s}@keyframes deal{from{transform:translateY(60px) rotate(3deg);opacity:0}}
+#mine{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;max-width:680px}#mine li{background:#232832;border-left:5px solid var(--c,#555);border-radius:4px;padding:5px 11px 3px;font-size:15px}
+.paper{display:grid;grid-template-columns:1fr 1fr;gap:0 34px;background:#f1e8d6;color:#1b1a17;border-radius:7px;padding:24px 28px;width:min(720px,100%);box-shadow:0 14px 50px #000b}
+.paper>header{grid-column:1/-1;display:flex;justify-content:space-between;align-items:baseline;gap:14px;border-bottom:4px solid #1b1a17;padding-bottom:8px;margin-bottom:10px;flex-wrap:wrap}.paper h2{text-align:left;font-size:clamp(30px,4.6vw,50px);color:#b3261a}.out .paper h2{color:#1d7a35}#oDay{font-size:22px}#oWhy{grid-column:1/-1;margin-bottom:8px}
+#sheet{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:16px}#sheet td{padding:3px 0}#sheet td:last-child{text-align:right;font-weight:900}#sheet .line td{border-top:2px solid #1b1a1740;padding-top:7px}#sheet .sum td{font-size:22px;font-weight:900}#sheet .first td{color:#1d7a35}
+#side{display:grid;gap:14px;align-content:start}#kept h3{font-size:16px;margin-bottom:5px}#kept li{border-left:5px solid #d79a00;padding-left:10px;margin-bottom:4px}#kept p{font-weight:600}#new2{display:grid;gap:4px}#fresh li{background:#1d7a35;color:#fff;border-radius:4px;padding:6px 11px 4px;margin-bottom:4px}
+#fade{position:fixed;inset:0;background:#000;pointer-events:none;animation:fade 1.2s both}@keyframes fade{0%,30%{opacity:1}100%{opacity:0}}
+#panel{position:fixed;inset:0;background:#0b0d12c4;display:grid;place-items:center;padding:14px;overflow:auto;z-index:5}
+#panel>div{width:min(560px,100%);background:var(--panel);border-radius:7px;padding:24px;display:grid;gap:14px}
+#panel h3{font-size:26px}#panel section{display:grid;gap:10px}#pHow li{display:grid;grid-template-columns:120px 1fr;gap:12px;font-weight:600}#pHow li b{color:var(--amber)}#pHow p{font-weight:600}
+#pChal li{display:grid;grid-template-columns:200px 1fr;gap:12px;border-left:5px solid #4a505e;padding:4px 0 2px 12px;font-weight:600;color:var(--dim)}#pChal li b{color:var(--ink)}#pChal .ok{border-color:var(--go)}
+#pSet label{display:grid;grid-template-columns:1fr auto;align-items:center}#pSet output{color:var(--amber)}input[type=range]{grid-column:1/-1;width:100%;height:34px;margin:0;accent-color:var(--amber)}#fps{color:var(--dim);font-size:14px;font-weight:600}
+#loading{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:20px;text-align:center;background:var(--night);padding:20px;transition:opacity .5s}#loading .bar{width:min(320px,70vw)}#loadBar{transform:scaleX(0);background:var(--amber)}.ready #loading{opacity:0;pointer-events:none}
+
+.touch #me{grid-template-columns:54px 150px}.touch #face{width:54px;height:54px}.touch #bars{gap:4px}.touch #lvl{font-size:15px}.touch #bars .hp{height:15px}.touch #hpn{line-height:16px;font-size:12px}.touch #bars .st,.touch #bars .xp{height:7px}.touch #time{font-size:32px}.touch #kit{display:none}.touch #say{bottom:auto;top:132px;font-size:16px;max-width:min(440px,calc(100vw - 32px))}
+@media(max-width:760px){#me{grid-template-columns:50px 132px}#face{width:50px;height:50px}#bars{gap:4px}#lvl{font-size:15px}#bars .hp{height:15px}#hpn{line-height:16px;font-size:12px}#bars .st,#bars .xp{height:7px}#clock,.touch #clock{top:78px}#time,.touch #time{font-size:32px}#count{font-size:26px}#count svg{width:26px;height:26px}#gun{font-size:14px;max-width:120px}#say,.touch #say{bottom:auto;top:128px;font-size:16px}
+ #hand{flex-direction:column;align-items:center;gap:9px}.kort{display:grid;grid-template-columns:62px 1fr;width:min(430px,100%);max-width:none;padding:0 14px 10px 0;gap:1px 12px;text-align:left}.kort small{grid-column:1/-1;margin:0 -14px 5px 0;padding:4px 0 2px 14px}.kort svg{width:44px;height:44px;margin-left:14px;grid-row:2/5}.kort b{font-size:18px}.kort span{font-size:15px}.kort i{min-height:0}.kort i:empty{display:none}
+ #cards{gap:12px}.paper{grid-template-columns:1fr;padding:18px;gap:12px}#title{justify-content:flex-end;padding-bottom:max(34px,env(safe-area-inset-bottom));background:linear-gradient(#0b0d1200 10%,#0b0d12d9 56%)}.menu small{display:none}#pHow li{grid-template-columns:96px 1fr}#pChal li{grid-template-columns:1fr;gap:0}}
+@media(max-height:480px){#title{gap:10px;justify-content:safe center;background:linear-gradient(90deg,#0b0d12f2,#0b0d12b8 46%,#0b0d1200 84%)}h1{font-size:44px}.menu{grid-template-columns:auto auto;gap:0 20px}.menu button{font-size:18px;padding:5px 12px 3px;margin-left:-12px}.menu small{display:none}#cards{gap:8px;padding:10px}#cLevel{font-size:22px}#hand{flex-direction:row;gap:10px}.kort{display:flex;flex-direction:column;padding:0 10px 8px;gap:3px;text-align:center}.kort small{margin:0 -10px 3px;padding:4px 0 2px}.kort svg{width:38px;height:38px;margin:0}.kort b{font-size:16px}.kort span{font-size:14px;line-height:1.2}#clock,.touch #clock{top:max(10px,env(safe-area-inset-top))}.touch #say{top:64px}#bRun{bottom:auto;top:38vh;width:64px;height:64px}#bKit{bottom:auto;top:38vh}.paper{padding:14px 20px;grid-template-columns:1fr 1fr}#sheet{font-size:14px}#sheet td{padding:1px 0}#sheet .sum td{font-size:17px}#big{top:26vh}}
+@media(prefers-reduced-motion:reduce){#loading{transition:none}#hand.in .kort,#count.new,.late #time{animation:none}}
+</style>
+</head>
+<body data-mode="title">
+<canvas id="game" tabindex="0" aria-label="The game"></canvas>
+<div id="hud">
+  <div id="tags" aria-hidden="true"></div>
+  <div id="me"><div id="face"></div><div id="bars"><div id="lvl">Level <span id="lv">1</span></div><div class="bar hp"><i id="hp"></i><span id="hpn">100</span></div><div class="bar st"><i id="st"></i></div><div class="bar xp"><i id="xp"></i></div></div><div id="streak" hidden><span id="streakN" class="sign">0</span><span>without a hit<span class="bar" style="display:block"><i id="streakT"></i></span></span></div></div>
+  <div id="clock"><div id="time" class="sign">18:00</div><div id="boss" class="bar" hidden><i id="bossBar"></i></div></div>
+  <div id="right"><div id="count" class="sign"><span id="gears">0/6</span><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M10.4 2h3.2l.5 2.9 2 .8 2.4-1.7 2.3 2.3-1.7 2.4.8 2 2.9.5v3.2l-2.9.5-.8 2 1.7 2.4-2.3 2.3-2.4-1.7-2 .8-.5 2.9h-3.2l-.5-2.9-2-.8-2.4 1.7-2.3-2.3 1.7-2.4-.8-2L1.2 14v-3.2l2.9-.5.8-2-1.7-2.4 2.3-2.3 2.4 1.7 2-.8zM12 8.9a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8z"/></svg></div><div id="gun">Pistol</div><button id="kit" data-n="0" aria-label="Use the medkit"><kbd>E</kbd><span id="kitN">0</span><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="20" height="15" rx="2" fill="#f6efe2"/><path d="M8 6V3h8v3" fill="none" stroke="#f6efe2" stroke-width="2"/><path d="M12 9.5v8M8 13.5h8" stroke="#d92b1c" stroke-width="3.2"/></svg></button><span id="what"></span></div>
+  <button id="pause" aria-label="Pause"></button>
+  <div id="big" hidden role="status"><div id="bigT" class="sign"></div><div id="bigS"></div></div>
+  <div id="say" hidden role="status"><span id="sayText"></span></div>
+  <button id="bRun" class="pad thumb">Sprint</button><button id="bKit" class="pad thumb" data-n="0" aria-label="Use the medkit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18" stroke="#4fd968" stroke-width="6"/></svg></button>
+  <div id="sl" class="stick" hidden><i></i></div><div id="sr" class="stick" hidden><i></i></div>
+</div>
+<div id="title" class="screen">
+  <h1 class="sign">Zombie <b>Gridlock</b></h1>
+  <div class="menu"><button id="cont" hidden><span>Continue</span><small>Day <span id="contN">2</span></small></button><button id="new"><span>New game</span></button><button id="rushB" disabled><span>Rush hour</span><small id="rushNote">Get out once to open this</small></button><button id="chal"><span>Challenges</span><small id="chalN">0 of 6</small></button><button id="how"><span>How to play</span></button><button id="set1"><span>Settings</span></button></div>
+</div>
+<div id="paused" class="screen"><h2 class="sign" id="pDay">Day 1</h2><ul id="mine"></ul><div class="row"><button id="resume" class="go">Keep playing</button><button id="set2" class="plain">Settings</button><button id="restart" class="plain">Start this day over</button><button id="menu1" class="plain">Main menu</button></div></div>
+<div id="cards" class="screen"><h2 class="sign" id="cLevel">Level 2</h2><div id="hand"></div><div class="row"><button id="redraw" class="plain">New cards, <span id="redrawN">3</span> left<span class="mouse"> (R)</span></button><button id="skip" class="plain">Skip<span class="mouse"> (X)</span></button></div></div>
+<div id="over" class="screen"><div class="paper"><header><h2 class="sign" id="oTitle">You died</h2><span id="oDay" class="sign">Day 1</span></header><p id="oWhy"></p><table id="sheet"></table><div id="side"><ul id="fresh" hidden></ul><div id="kept"></div></div></div><div class="row"><button id="next" class="go">Day <span id="nextN">2</span></button><button id="menu2" class="plain">Main menu</button></div></div>
+<div id="fade" hidden></div>
+<div id="panel" hidden><div role="dialog" aria-modal="true" aria-label="Menu">
+  <section id="pHow"><h3 class="sign">How to play</h3><p>Find six gears before the time runs out. Bring them to the lift at the tower on the building site. Hold the roof for six minutes and get into the helicopter.</p><ul class="mouse"><li><b>WASD</b>Move</li><li><b>Mouse</b>Aim, hold to shoot</li><li><b>Shift or Space</b>Sprint on and off</li><li><b>E</b>Use a medkit</li><li><b>1, 2, 3</b>Take a card</li></ul><ul class="thumb"><li><b>Left thumb</b>Move</li><li><b>Right thumb</b>Aim and shoot</li><li><b>Sprint</b>On and off</li><li><b>Green cross</b>Use a medkit</li></ul><p>Shoot the red barrels when a crowd stands next to them. When you die, the next day starts. Cards with a yellow edge stay with you.</p></section>
+  <section id="pSet" hidden><h3 class="sign">Settings</h3><div id="sliders"></div><label>Sound<button id="sound" class="plain" aria-pressed="true">On</button></label><label>Graphics<button id="gfx" class="plain">Best</button></label><div id="fps">The speed shows here while you play</div></section>
+  <section id="pChal" hidden><h3 class="sign">Challenges</h3><ul id="chalL" style="display:grid;gap:9px"></ul></section>
+  <div class="row"><button id="close" class="go">Close</button></div></div></div>
+<div id="loading"><div class="sign" style="font-size:clamp(28px,6vw,54px)">Zombie Gridlock</div><div class="bar"><i id="loadBar"></i></div><div id="load">Loading the city</div></div>
+<script src="../wingsuit/three.min.js"></script>
+<script src="parts.js"></script>
+<script src="plan.js"></script>
+<script src="light.js"></script>
+<script src="people.js"></script>
+<script src="world.js"></script>
+<script src="sounds.js"></script>
+<script src="sound.js"></script>
+<script src="cards.js"></script>
+<script src="rules.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
