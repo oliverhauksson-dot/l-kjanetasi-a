@@ -27,9 +27,9 @@
   /* The whole run is one endless terrain park, built from sections one after another. It starts after the ski jump. */
   const PARK_AT = 330;
   const inPark = (d) => d >= PARK_AT;
-  const FENCE = FLOOR - 0.9;
-  const LIFT_SPAN = 48;
-  const MAX_FANS = 700; // Metres between chairlift towers. // The safety fence along both sides of the park.
+  const FENCE = FLOOR - 0.9; // The safety fence along both sides of the park.
+  const LIFT_SPAN = 48; // Metres between chairlift towers.
+  const MAX_FANS = 700;
   const HIP_THROW = 5.5; // How hard a side hit throws you towards the middle.
   /* The halfpipe. Going up a wall costs speed and coming down it gives it back, like a ball in a bowl. On the flat you steer at
      the next wall (PIPE_LINE radians across the hill, turning PIPE_TURN a second), and at the coping you pump (PIPE_PUMP m/s)
@@ -111,11 +111,12 @@
   // Rollers: bumpy stretches that come and go. Hit a crest fast and you take off.
   /* ---------- The ski jump ----------
      Every run starts on a ski jump, and only there. You start at the top of a tall in-run on stilts, speed down it
-     in the tracks, and fly off the lip (press Space right at the edge to fly further). Ski jumpers glide: the air
-     carries part of their weight (JUMP_GLIDE), and the closer to the edge they push off the
-     sooner they are lying flat over their skis (up to JUMP_LIFT more). The landing hill below is
+     in the tracks, and fly off the lip (press Space right at the edge to fly further). Ski jumpers fly: with the
+     speed squared, the air lifts them square to their path (FLY_LIFT) and holds them back along it (FLY_DRAG), so they
+     come down at little over the speed they left with. The closer to the edge they push off, the better
+     they lie over their skis (up to FLY_BEST more lift). The landing hill below is
      steeper than the rest of the mountain, then the outrun flattens out into the terrain park. */
-  const JUMP_LIP = 76, JUMP_HILL = 200, JUMP_K = 95, JUMP_HS = 110, JUMP_GLIDE = 0.9, JUMP_LIFT = 0.14, JUMP_TOP = -16;
+  const JUMP_LIP = 76, JUMP_HILL = 200, JUMP_K = 95, JUMP_HS = 110, JUMP_TOP = -16, FLY_LIFT = 0.0046, FLY_DRAG = 0.006, FLY_BEST = 0.0018;
   const smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
   // How steep the landing hill is (as a drop per metre), s metres past the lip.
   function hillSlope(s) {
@@ -185,10 +186,12 @@
   // How steep the mountain is at d, as a drop per metre, without the bumps: the plain slope, the drops and the ski jump's hill.
   const pitchAt = (d) => SLOPE + dropAt(d + 0.5) - dropAt(d - 0.5) - hillDrop(d + 0.5) + hillDrop(d - 0.5);
   const level = (d) => clamp(d / 5000, 0, 1);
-  // The speed a standing skier settles at on the plain slope: 61 km/h at the top, up to 97 as the snow gets harder and faster.
-  const cruise = (d) => 17 + 10 * (1 - Math.exp(-Math.max(0, d) / 3500));
+  // The speed a standing skier settles at on the plain slope: 61 km/h at the top, up to 97 as the snow gets harder and faster,
+  // and after 4 km a little more with every kilometre, up to 104.
+  const cruise = (d) => 17 + 10 * (1 - Math.exp(-Math.max(0, d) / 3500)) + clamp((d - 4000) / 2500, 0, 2);
   const SIN0 = SLOPE / Math.hypot(1, SLOPE), COS0 = 1 / Math.hypot(1, SLOPE);
   const dragK = (d) => (G * (SIN0 - MU * COS0)) / (cruise(d) * cruise(d)); // The air drag that gives that speed.
+  const scrub = (d, v) => 0.5 * Math.max(0, v - 1.15 * cruise(d)); // Well over it, a skier who isn't in a tuck lets the skis skid a little to keep it in hand.
 
   /* ---------- Building jumps ----------
      Jumps are planned the way a park crew does it. It takes the speed you come in with (want), and picks the angle of the kicker so
@@ -234,10 +237,10 @@
     { at: 0.00, top: '#1f5fb8', hor: '#b5d3ee', fog: '#c3d8ec', sun: '#fff1d8', sunI: 3.7, hs: '#a9caf5', hg: '#8ea4c8', hI: 1.35, elev: 0.56, az: 0.95, night: 0, exp: 0.98, cl: '#ffffff', cov: 0.36 },
     { at: 0.30, top: '#2a66b8', hor: '#c6d9ea', fog: '#cbdae8', sun: '#ffe9c4', sunI: 3.6, hs: '#aec9ef', hg: '#8e9fc0', hI: 1.25, elev: 0.38, az: 0.85, night: 0, exp: 1.0, cl: '#fffaf2', cov: 0.42 },
     { at: 0.42, top: '#3f62ab', hor: '#ffd9ae', fog: '#ead2bf', sun: '#ffc07c', sunI: 3.5, hs: '#a9b6e2', hg: '#7a7c9c', hI: 1.05, elev: 0.2, az: 0.62, night: 0, exp: 1.0, cl: '#ffe3c6', cov: 0.46 },
-    { at: 0.52, top: '#28346f', hor: '#ff9a62', fog: '#b98d98', sun: '#ff8148', sunI: 2.4, hs: '#8c8fc6', hg: '#4d4a70', hI: 0.95, elev: 0.07, az: 0.42, night: 0, exp: 1.05, cl: '#ffa27c', cov: 0.45 },
+    { at: 0.52, top: '#28346f', hor: '#ffa56a', fog: '#a596a6', sun: '#ff9355', sunI: 2.5, hs: '#8aa0d0', hg: '#46506f', hI: 0.95, elev: 0.07, az: 0.42, night: 0, exp: 1.05, cl: '#ffa27c', cov: 0.45 },
     { at: 0.62, top: '#03050f', hor: '#13204a', fog: '#111a38', sun: '#a9bcff', sunI: 0.7, hs: '#3c4d7e', hg: '#12141f', hI: 0.55, elev: 0.6, az: -0.5, night: 1, exp: 1.2, cl: '#1b2340', cov: 0.22 },
     { at: 0.86, top: '#03050f', hor: '#13204a', fog: '#111a38', sun: '#a9bcff', sunI: 0.7, hs: '#3c4d7e', hg: '#12141f', hI: 0.55, elev: 0.6, az: -0.5, night: 1, exp: 1.2, cl: '#1b2340', cov: 0.22 },
-    { at: 0.94, top: '#35508f', hor: '#f7bfae', fog: '#cfbecb', sun: '#ffb48c', sunI: 2.4, hs: '#a9b2de', hg: '#585878', hI: 1.0, elev: 0.1, az: -0.6, night: 0, exp: 1.05, cl: '#f6c4bc', cov: 0.4 },
+    { at: 0.94, top: '#35508f', hor: '#f7c6ae', fog: '#c6bfcb', sun: '#ffbd92', sunI: 2.5, hs: '#a4b6de', hg: '#566079', hI: 1.0, elev: 0.1, az: -0.6, night: 0, exp: 1.05, cl: '#f6c4bc', cov: 0.4 },
   ];
   SKY.push({ ...SKY[0], at: 1 });
 
@@ -754,7 +757,7 @@
       if (P && !mine) hand = mix3(hand, at3(0.5, 0.12, -0.02), gk); // The free hand goes up for balance.
       if (mine) { // To its spot on the ski, which may be tipped up towards it.
         const own = J.sk[mine[0] >= 0 ? i : 1 - i], base = B ? J.deck : own, z0 = -mine[2];
-        const spot = B ? rot(V3(mine[0], base.p.y + mine[1] - 0.04, mine[2])) : plus(plus(own.p, own.f, z0), plus(V3(0, 0, 0), own.n, mine[1] - 0.08));
+        const spot = B ? rot(V3(mine[0], base.p.y + mine[1] - 0.04, mine[2])) : plus(plus(own.p, own.f, z0), own.n, mine[1] - 0.08);
         if (!B) spot.x += s * (mine[0] >= 0 ? 0.05 : -0.05);
         hand = mix3(hand, spot, gk);
       }
@@ -791,7 +794,7 @@
         aim(sk.poles[i], mix3(a, t, 0.5), d, J.fwd); sk.poles[i].scale.set(1, len3(minus(t, a)), 1); aim(sk.baskets[i], plus(J.hands[i], d, 0.93), d, J.fwd);
       }
     }
-    if (B) { const D = J.deck, sd = cross3(D.f, D.n); aim(sk.deck, plus(D.p, D.n, 0.004), D.n, D.f); sk.deckBase.position.copy(sk.deck.position); sk.deckBase.quaternion.copy(sk.deck.quaternion); void sd; }
+    if (B) { const D = J.deck; aim(sk.deck, plus(D.p, D.n, 0.004), D.n, D.f); sk.deckBase.position.copy(sk.deck.position); sk.deckBase.quaternion.copy(sk.deck.quaternion); }
     const low = 0.05 + 0.1 * F.long, u = unit(axis);
     aim(sk.pelvis, plus(J.pel, V3(0, -0.02, 0)), u, J.pfwd || J.fwd); sk.pelvis.scale.set(0.155 * (0.6 + 0.4 * F.leg), 0.12, 0.125 * (0.6 + 0.4 * F.leg));
     bone(sk.torso, plus(J.pel, u, -0.01), J.neck, J.fwd, 1.1 * F.top, 0.84 * F.top);
@@ -799,7 +802,7 @@
     aim(sk.belt, plus(J.pel, u, -0.005 - low), u, J.fwd); sk.belt.scale.set(1.1 * F.top, 0.022, 0.9 * F.top);
     const fr = 0.133 * F.top; aim(sk.zip, plus(plus(mix3(J.pel, J.neck, 0.45), J.fwd, fr), u, 0), u, J.fwd); sk.zip.scale.set(1, SPINE * 0.8, 1);
     aim(sk.hood, plus(plus(J.neck, u, -0.03), J.fwd, -0.1), plus(u, J.fwd, -1.1), J.fwd); sk.hood.scale.set(1, 0.7, 0.85);
-    aim(sk.head, J.head, J.hup || u, J.hfwd || J.fwd); void side;
+    aim(sk.head, J.head, J.hup || u, J.hfwd || J.fwd);
   }
 
   /* ---------- Falling ----------
@@ -862,7 +865,7 @@
       const up = u(minus(P[1], P[0])), fwd = u(cross3(up, minus(P[10], P[9]))), pf = u(cross3(up, minus(P[4], P[3])));
       const J = { pel: P[0], neck: P[1], fwd, pfwd: pf, head: P[2], hup: u(minus(P[2], P[1])), hfwd: fwd, hips: [P[3], P[4]], knees: [P[5], P[6]], ankles: [P[7], P[8]], shs: [P[9], P[10]], els: [P[11], P[12]], hands: [P[13], P[14]], tips: [], sk: [], bootUp: [] };
       for (let i = 0; i < 2; i++) {
-        const shin = u(minus(J.knees[i], J.ankles[i])), f = u(minus(cross3(shin, cross3(pf, shin)), V3(0, 0, 0)));
+        const shin = u(minus(J.knees[i], J.ankles[i])), f = u(cross3(shin, cross3(pf, shin)));
         J.bootUp.push(shin); J.sk.push({ p: plus(J.ankles[i], shin, -0.12), f: len3(f) > 0.1 ? f : pf, n: shin });
         const h = u(minus(J.hands[i], J.els[i])), tip = plus(J.hands[i], u(plus(h, V3(0, -0.5, 0.2))), 1.12); tip.y = Math.max(tip.y, this.ground(g, tip.x, tip.z) + 0.02); J.tips.push(tip);
       }
@@ -883,17 +886,20 @@
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
     renderer.toneMapping = T.NeutralToneMapping;
     const scene = new T.Scene();
-    scene.fog = new T.FogExp2('#d9e4ef', 0.0027);
+    scene.fog = new T.FogExp2('#d9e4ef', 0.002);
     const camera = new T.PerspectiveCamera(66, W / H, 0.2, 1600);
 
     const hemi = new T.HemisphereLight('#d2e2ff', '#8d93a6', 1.2); scene.add(hemi);
     const sun = new T.DirectionalLight('#fff1dc', 3);
+    // Shadows fade out towards the edge of the area that has them, instead of stopping in a line.
+    const SC = T.ShaderChunk, SK = 'shadowmap_pars_fragment';
+    if (!SC[SK].includes('edgeFade')) SC[SK] = SC[SK].replace('return shadow;', 'vec2 edgeFade = abs(shadowCoord.xy * 2.0 - 1.0); return mix(shadow, 1.0, smoothstep(0.7, 0.98, max(edgeFade.x, edgeFade.y)));');
     sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
     Object.assign(sun.shadow.camera, { left: -40, right: 40, top: 40, bottom: -40, near: 1, far: 300 });
     sun.shadow.camera.updateProjectionMatrix();
-    sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.04;
+    sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.09;
     scene.add(sun, sun.target);
-    const lamp = new T.SpotLight('#ffe7c0', 0, 90, 0.6, 0.9, 1); // Head torch at night.
+    const lamp = new T.SpotLight('#fff3df', 0, 90, 0.6, 0.9, 1); // Head torch at night.
     scene.add(lamp, lamp.target);
 
     // Sky: a big ball around the camera, coloured from the horizon up, with the sun (or moon) painted in,
@@ -1032,6 +1038,9 @@
     // (At the extra-low quality the forest's trees are simpler shapes: a third of the triangles.)
     const forest = new T.InstancedMesh(lastQ < 0 ? pineGeo(3, 4) : pineGeo(6, 5), treeMat, 7000);
     forest.count = 0; forest.frustumCulled = false; scene.add(forest);
+    // At the best quality the trees near you do throw shadows: simple cones that only the sun sees.
+    const shade = new T.InstancedMesh(merged([{ geo: new T.ConeGeometry(1.25, 5.2, 6), m: at(0, 3.4, 0), color: '#ffffff' }]), new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), 1500);
+    shade.count = 0; shade.frustumCulled = false; shade.castShadow = true; scene.add(shade);
     const rocks = new T.InstancedMesh(rockGeo(), new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true }), 400);
     const coins = new T.InstancedMesh(new T.CylinderGeometry(0.42, 0.42, 0.08, 20).rotateX(Math.PI / 2),
       new T.MeshStandardMaterial({ color: '#ffc531', metalness: 0.35, roughness: 0.3, emissive: '#ff9d00', emissiveIntensity: 0.45 }), 400);
@@ -1082,12 +1091,12 @@
     const dyeMat = dye('#1c62d6'), dyeMat2 = dye('#e0306a');
     const railMat = new T.MeshStandardMaterial({ color: '#e8433a', metalness: 0.6, roughness: 0.3 });
     const legMat = new T.MeshStandardMaterial({ color: '#4a5266', metalness: 0.4, roughness: 0.5 });
-    const bannerMat = new T.MeshStandardMaterial({ map: bannerTexture(), roughness: 0.7, emissive: '#ffffff', emissiveIntensity: 0.15 });
+    const parkMap = bannerTexture(), bannerMat = new T.MeshStandardMaterial({ map: parkMap, roughness: 0.7, emissive: '#ffffff', emissiveMap: parkMap, emissiveIntensity: 0.35 });
     const bannerSide = new T.MeshStandardMaterial({ color: '#1b2350', roughness: 0.7 });
     // One banner for each park section, each in its own colour.
     const banners = {};
     for (const [text, col] of [['RAIL GARDEN', '#14405a'], ['JUMP LINE', '#5a2a10'], ['GAP JUMP', '#0f4a3a'], ['WALL RIDE', '#4a2a5a'], ['MEGA JUMP', '#5a1030'], ['SKI VILLAGE', '#6a1f1f'], ['HALFPIPE', '#123a6a'], ['STREET', '#3a3f4a']])
-      banners[text] = new T.MeshStandardMaterial({ map: bannerTexture(text, col), roughness: 0.7, emissive: '#ffffff', emissiveIntensity: 0.15 });
+      { const map = bannerTexture(text, col); banners[text] = new T.MeshStandardMaterial({ map, roughness: 0.7, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: 0.35 }); }
     const railMat2 = new T.MeshStandardMaterial({ color: '#2fd6a0', metalness: 0.6, roughness: 0.3 });
     const tubeMat = new T.MeshStandardMaterial({ color: '#ff7a1a', metalness: 0.1, roughness: 0.45 });
     const handMat = new T.MeshStandardMaterial({ color: '#ffd23f', metalness: 0.5, roughness: 0.35 });
@@ -1168,7 +1177,7 @@
     })).mat;
     for (const k of Object.keys(boards)) boards[k].draw();
 
-    S = { groundMat, dyeMat, dyeMat2, relief, renderer, scene, camera, hemi, sun, lamp, sky, skyMat, stars, aurora, auroraMat, peaks, ranges, tiles, trees, forest, rocks, coins, flags, rampMat, railMat, legMat, bannerMat, bannerSide, banners, railMat2, tubeMat, handMat, fencePosts, fenceNet, lightPoles, lampMat, lamps, glow, towers, cables, chairs, boothGlow, boothGlow2, wallMat, crowdBody, crowdHead, speakers, feats: [], skier, blob, tracks, spray, sparks, flakes, box1, icicle, clock, spire, houseMat, winMat, bulbMat, smoke, snowmen, cableMat, iceMat, starMat, treeMat, sjBoard, distBoard: (t, c) => { const m = distBoard(t, c); boards[t].draw(); return m; }, sjMesh: null, built: '', sparkle, q: 2, lag: 1 / 60, watch: 0, last: null };
+    S = { shade, groundMat, dyeMat, dyeMat2, relief, renderer, scene, camera, hemi, sun, lamp, sky, skyMat, stars, aurora, auroraMat, peaks, ranges, tiles, trees, forest, rocks, coins, flags, rampMat, railMat, legMat, bannerMat, bannerSide, banners, railMat2, tubeMat, handMat, fencePosts, fenceNet, lightPoles, lampMat, lamps, glow, towers, cables, chairs, boothGlow, boothGlow2, wallMat, crowdBody, crowdHead, speakers, feats: [], skier, blob, tracks, spray, sparks, flakes, box1, icicle, clock, spire, houseMat, winMat, bulbMat, smoke, snowmen, cableMat, iceMat, starMat, treeMat, sjBoard, distBoard: (t, c) => { const m = distBoard(t, c); boards[t].draw(); return m; }, sjMesh: null, built: '', sparkle, q: 2, lag: 1 / 60, watch: 0, last: null };
     // Metal, goggles and helmets reflect the sky and the snow.
     if (lastQ >= 0) try {
       const env = shineMap(renderer); S.env = env; S.shiny = [railMat, railMat2, handMat, legMat, tubeMat, cableMat, iceMat, winMat, skier.M.lens, skier.M.helmet, skier.M.skis, skier.metal];
@@ -1193,6 +1202,8 @@
   function setQuality(q) {
     const s = S, sh = s.sun.shadow, size = q === 2 && !coarse ? 2048 : 1024;
     s.q = q; s.watch = 0; s.lag = 1 / 60;
+    const half = size > 1024 ? 56 : 42;
+    Object.assign(sh.camera, { left: -half, right: half, top: half, bottom: -half }); sh.camera.updateProjectionMatrix(); s.shadeAhead = half * 0.62;
     if (sh.mapSize.x !== size) { sh.mapSize.set(size, size); if (sh.map) { sh.map.dispose(); sh.map = null; } }
     s.sun.castShadow = q >= 1;
     s.pixels = q === 2 ? 1e6 : q === 1 ? 6e5 : q === 0 ? 4.2e5 : 1.4e5;
@@ -1349,7 +1360,7 @@
     const across = (s, w, a = -1, b = 1) => { const q = []; for (let i = 0; i <= 8; i++) q.push([f.w * (a + (b - a) * (i / 8)) * 0.985, s]); line(q, w); };
     const down = (o, a, b, w) => { const q = [], m2 = Math.max(4, Math.ceil(((b - a) * f.len) / 1.5)); for (let i = 0; i <= m2; i++) q.push([o, a + ((b - a) * i) / m2]); line(q, w); };
     if (LIP_TYPES.includes(f.type)) { across(1 - 0.16 / f.len, 0.13); across(1 - 0.75 / f.len, 0.05); for (const e of [-1, 1]) down(e * (f.w - 0.12), 0.25, 1, 0.05); }
-    else if (long && f.type !== 'x') {
+    else if (long) {
       const kn = Math.max(f.kn, 0.02); across(kn, 0.1);
       for (const e of [-1, 1]) { down(e * (f.w - 0.15), kn, 0.96, 0.05); for (let m2 = kn * f.len + 5; m2 < f.len * 0.95; m2 += 5) across(m2 / f.len, 0.05, e > 0 ? 0.62 : -1, e > 0 ? 1 : -0.62); }
       if (f.type === 'deck') across(0.3 / f.len, 0.13);
@@ -1417,46 +1428,49 @@
     m.feat = f;
     return m;
   }
-  // Quads into one mesh with a colour per corner, for the halfpipe and the stairs.
-  function quadMesh(build) {
-    const pos = [], col = [], c = new T.Color();
-    build((a, b, e, g, cl) => { c.set(cl); for (const p of [a, b, e, a, e, g]) { pos.push(p[0], p[1], p[2]); col.push(c.r, c.g, c.b); } });
+  // Quads into one mesh with a colour per corner, for the stairs.
+  function quadMesh(build, mat = S.rampMat) {
+    const pos = [], col = [], aU = [], c = new T.Color();
+    build((a, b, e, g, cl) => { c.set(cl); for (const p of [a, b, e, a, e, g]) { pos.push(p[0], p[1], p[2]); col.push(c.r, c.g, c.b); aU.push(p[0] - center(-p[2])); } });
     const geo = new T.BufferGeometry();
-    geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new T.Float32BufferAttribute(col, 3));
+    geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new T.Float32BufferAttribute(col, 3)); geo.setAttribute('aU', new T.Float32BufferAttribute(aU, 1));
     geo.computeVertexNormals();
-    const m = new T.Mesh(geo, S.rampMat); m.castShadow = m.receiveShadow = true;
+    const m = new T.Mesh(geo, mat); m.castShadow = m.receiveShadow = true;
     return m;
   }
-  // The halfpipe's two walls: snow curving up to a blue coping, a flat deck, and the outside wall down to the snow.
+  // The halfpipe's two walls: cut snow curving up to the coping, with a line of blue dye along it, a flat deck, and the outside wall down.
   function pipeMesh(f) {
-    const prof = [], N = 12;
-    for (let i = 0; i <= N; i++) { const t = (i / N) * Math.PI / 2; prof.push([f.R * Math.sin(t), i === N ? '#2fb5ff' : i > N - 3 ? '#e4ecf8' : '#f4f7fd']); }
-    prof.push([f.R + 0.12, '#2fb5ff'], [f.R + f.deck, '#f7f9fe'], [f.R + f.deck + 0.01, '#b9c7e2']);
-    return quadMesh((quad) => {
-      for (let d = f.d; d < f.d + f.len - 0.01; d += 2) {
-        const d2 = Math.min(d + 2, f.d + f.len);
-        for (const side of [-1, 1]) {
-          const P = (a, dd, down) => { const u = side * (f.hw + a), x = center(dd) + u; return [x, height(x, dd) + (down ? -0.4 : pipeWall(f, u, dd)) + 0.01, -dd]; };
-          for (let i = 0; i + 1 < prof.length; i++) {
-            const [a0] = prof[i], [a1, cl] = prof[i + 1], last = i + 2 === prof.length;
-            quad(P(a0, d, 0), P(a0, d2, 0), P(a1, d2, last), P(a1, d, last), cl);
-          }
-        }
+    const prof = [], N = 14, white = new T.Color('#f8fafd'), cut = new T.Color('#dfe8f6'), dyeC = new T.Color('#3f86e6');
+    for (let i = 0; i <= N; i++) { const t = (i / N) * Math.PI / 2; prof.push([f.R * Math.sin(t), f.hw + f.R * t, i > N - 2 ? cut : white, 0]); }
+    prof.push([f.R + 0.02, f.hw + f.R * 1.6, dyeC, 0], [f.R + 0.13, f.hw + f.R * 1.62, dyeC, 0], [f.R + 0.14, 60, white, 0], [f.R + f.deck, 60, white, 0], [f.R + f.deck + 0.5, 60, cut, -1.2], [f.R + f.deck + 1.6, 60, white, -9]);
+    const pos = [], col = [], aU = [], idx = [], n = Math.max(1, Math.round(f.len / 2)), C = prof.length;
+    for (const side of [-1, 1]) {
+      const st = pos.length / 3;
+      for (let j = 0; j <= n; j++) for (const [a, u2, c, down] of prof) {
+        const dd = f.d + (j / n) * f.len, u = side * (f.hw + a), x = center(dd) + u, top = pipeWall(f, side * Math.min(f.hw + a, f.hw + f.R + f.deck - 0.05), Math.min(dd, f.d + f.len - 0.001));
+        pos.push(x, height(x, dd) + (down < -5 ? -0.2 : Math.max(-0.2, top + down)) + 0.012, -dd); col.push(c.r, c.g, c.b); aU.push(u2);
       }
-    });
+      for (let j = 0; j < n; j++) for (let i = 0; i < C - 1; i++) { const a = st + j * C + i; if (side > 0) idx.push(a, a + 1, a + C, a + 1, a + C + 1, a + C); else idx.push(a, a + C, a + 1, a + 1, a + C, a + C + 1); }
+    }
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setAttribute('aU', new T.Float32BufferAttribute(aU, 1));
+    g.setIndex(idx); g.computeVertexNormals();
+    const m = new T.Mesh(g, S.groundMat); m.castShadow = m.receiveShadow = true;
+    return m;
   }
-  // The street: a concrete ramp up to a snowy platform, then the steps down, with low walls along the sides.
+  // The street: a snow ramp up to a snowy platform with concrete sides, then the concrete steps down.
   function stairsMesh(f) {
-    return quadMesh((quad) => {
-      const n = 90, P = (s, sd, up) => { const d = f.d + s * f.len, x = center(d) + f.u + sd * f.w; return [x, height(x, d) + (up ? lift(f, s) : -0.3), -d]; };
-      for (let i = 0; i < n; i++) {
-        const s0 = i / n, s1 = (i + 1) / n, stairs = s0 >= STAIR_TOP, edge = stairs && lift(f, s1) < lift(f, s0) - 0.01;
-        quad(P(s0, -1, 1), P(s0, 1, 1), P(s1, 1, 1), P(s1, -1, 1), edge ? '#ffd23f' : stairs ? '#c9ced8' : '#f2f5fb');
-        quad(P(s0, -1, 0), P(s0, -1, 1), P(s1, -1, 1), P(s1, -1, 0), '#8e96a6');
-        quad(P(s0, 1, 1), P(s0, 1, 0), P(s1, 1, 0), P(s1, 1, 1), '#8e96a6');
-      }
-      quad(P(0, 1, 1), P(0, -1, 1), P(0, -1, 0), P(0, 1, 0), '#8e96a6');
-    });
+    const n = 90, P = (s, sd, up) => { const d = f.d + s * f.len, x = center(d) + f.u + sd * f.w; return [x, height(x, d) + (up ? lift(f, s) : -0.3), -d]; };
+    const each = (fn) => { for (let i = 0; i < n; i++) fn(i / n, (i + 1) / n, i / n >= STAIR_TOP); }, g = new T.Group();
+    g.add(quadMesh((quad) => each((s0, s1, stairs) => { if (!stairs) quad(P(s0, -1, 1), P(s0, 1, 1), P(s1, 1, 1), P(s1, -1, 1), '#f5f8fd'); }), S.groundMat));
+    g.add(quadMesh((quad) => {
+      each((s0, s1, stairs) => {
+        const edge = stairs && lift(f, s1) < lift(f, s0) - 0.01, wall = stairs ? '#8e96a6' : '#a3abba';
+        if (stairs) quad(P(s0, -1, 1), P(s0, 1, 1), P(s1, 1, 1), P(s1, -1, 1), edge ? '#ffd23f' : '#c9ced8');
+        quad(P(s0, -1, 0), P(s0, -1, 1), P(s1, -1, 1), P(s1, -1, 0), wall); quad(P(s0, 1, 1), P(s0, 1, 0), P(s1, 1, 0), P(s1, 1, 1), wall);
+      });
+    }));
+    return g;
   }
   // A house: walls with windows, doors, lanterns and wooden trim, a snowy roof with icicles and
   // a string of coloured lights, a chimney, and for the church a tower with a clock and a spire.
@@ -1841,7 +1855,7 @@
     const g = c.getContext('2d');
     g.fillStyle = col; g.fillRect(0, 0, 1024, 64);
     g.fillStyle = '#ffd23f'; g.fillRect(0, 0, 1024, 5); g.fillRect(0, 59, 1024, 5);
-    g.font = 'bold 40px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = '800 38px "Archivo Wide", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
     for (let i = 0; i < 3; i++) { g.fillStyle = i === 1 ? '#ffffff' : '#7fe3ff'; g.fillText(i === 1 ? word : '★  ★  ★', 170 + i * 342, 34); }
     const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4;
     return t;
@@ -1865,7 +1879,7 @@
       ph = ph.map(() => rand(0, 6.3)); SEED = (Math.random() * 1e9) | 0; DROPS = [];
       // The ski jump: its lip stands 4 m over the snow, and the in-run rises behind it.
       this.sj = { lipY: height(center(JUMP_LIP), JUMP_LIP) + 4, done: false, dist: null, mesh: null };
-      this.jumpFlight = false; this.sjLift = 0;
+      this.jumpFlight = false; this.sjLift = this.sjA = 0;
       this.d = 0.5; this.x = center(this.d); this.vx = 0; this.v = 0;
       this.go = false; this.gateT = 3; this.locker = null; this.tapP = null; // Waiting at the top of the ski jump: see gate().
       this.y = this.inrunY(this.d); this.vy = 0; this.air = false; this.airT = 0; this.spin = 0;
@@ -1976,7 +1990,7 @@
     // Where the buttons are, in game screen pixels.
     gateLayout() {
       const wide = W > H;
-      if (!this.locker) return { outfit: { x: W / 2 - 80, y: H * (wide ? 0.6 : 0.62), w: 160, h: 32 } };
+      if (!this.locker) return { outfit: { x: W / 2 - 80, y: H - (wide ? 52 : 84), w: 160, h: 32 } };
       const p = wide ? { x: W * 0.5, y: 14, w: W * 0.5 - 14, h: H - 28 } : { x: 10, y: H * 0.46, w: W - 20, h: H * 0.54 - 10 };
       const top = p.y + (wide ? 50 : 44), foot = 52, rh = Math.min(42, (p.h - (top - p.y) - foot - 8) / SLOTS.length);
       const rows = SLOTS.map((_, i) => ({ x: p.x + 8, y: top + i * rh, w: p.w - 16, h: rh - 4 }));
@@ -2076,7 +2090,7 @@
        down the hill as it is planned so far, from the last place it was asked about (or the last landing). */
     speedAt(d) {
       let v = this.trapV, at = this.trapD;
-      for (; at < d; at += 2) { const p = pitchAt(at), l = Math.hypot(1, p); v = Math.max(8, v + ((G * p - MU * G) / l - dragK(at) * v * v - 0.3) * 2 * l / v); }
+      for (; at < d; at += 2) { const p = pitchAt(at), l = Math.hypot(1, p); v = Math.max(8, v + ((G * p - MU * G) / l - dragK(at) * v * v - scrub(at, v) - 0.3) * 2 * l / v); }
       this.trapV = v; this.trapD = at;
       return v;
     },
@@ -2245,8 +2259,9 @@
       });
       const end = k - GAP; V.endD = end;
       // Behind the hotel the snow is piled up nearly to the roof, and runs out into a landing.
-      addDrop(end + 2, end + 44, 0.16, 5, 15);
-      { const b = { type: 'table', u: 0, d: end + 0.6, len: 46, w: 5, h: 4.8, kn: 0.05, skirt: 5 }; this.at(b.d, (ch) => { b.x = center(b.d + b.len / 2); ch.feats.push(b); }); }
+      const bank = 46 * Math.pow(Math.max(1, cruise(end) / 20.5), 1.6); // Longer when you come faster.
+      addDrop(end + 2, end + bank - 2, 0.16, 5, 15);
+      { const b = { type: 'table', u: 0, d: end + 0.6, len: bank, w: 5, h: 4.8, kn: 0.05, skirt: 5 }; this.at(b.d, (ch) => { b.x = center(b.d + b.len / 2); ch.feats.push(b); }); }
       // Strings of lights across both streets, from the middle row to the side rows.
       for (let gd = hd + 8; gd < end - 5; gd += 22) { const g2 = gd; this.at(g2, (ch) => { for (const side of [-1, 1]) { ch.feats.push({ type: 'garland', d: g2, len: 0, x: center(g2), u: side * 9.5, side }); for (const pu of [5.5, 13.6]) ch.blocks.push({ d: g2, u: side * pu, hw: 0.3, hd: 0.3, y0: -1e9, y1: height(center(g2) + side * pu, g2) + 6, name: 'a lamp post' }); } }); }
       // The side rows. Now and then a big pine or a snowman stands in a gap between two houses.
@@ -2389,6 +2404,12 @@
       for (const ch of this.chunks) for (const f of ch.feats) if (f.h && f.type !== 'table' && f.type !== 'run' && d >= f.d - 0.5 && d <= f.d + f.len + 0.5 && Math.abs(x - fxAt(f, d)) < f.w + 0.3) return f;
       return null;
     },
+    // The kicker you are heading for, if it is close.
+    nextKicker() {
+      let best = null;
+      for (const ch of this.chunks) if (ch.d0 < this.d + 70) for (const f of ch.feats) if (f.want && f.d > this.d - 1 && f.d < this.d + 60 && Math.abs(f.u - this.x + center(this.d)) < f.w + 1.5 && (!best || f.d < best.d)) best = f;
+      return best;
+    },
     // The house at a point.
     houseAt(x, d) {
       for (const ch of this.chunks) for (const f of ch.feats) if (f.type === 'house' && d > f.d - 2 && d < f.d + f.len + 2 && roofY(f, x, d) != null) return f;
@@ -2425,8 +2446,8 @@
     // A burst of snow (or sparks). sz is how big each puff starts, grow how much bigger it gets as it fades.
     puff(n, x, y, d, speed, up, list = this.parts, sz = 0.35, grow = 1.2, a = 0.85) {
       for (let i = 0; i < n; i++) {
-        const a = rand(0, 6.3), sp = rand(0.3, 1) * speed;
-        list.push({ x, y, d, vx: Math.cos(a) * sp, vy: rand(0.5, 1) * up, vd: this.v * rand(0.4, 0.85) + Math.sin(a) * sp, life: rand(0.4, 1), max: 1, sz: sz * rand(0.7, 1.3), grow, a });
+        const th = rand(0, 6.3), sp = rand(0.3, 1) * speed;
+        list.push({ x, y, d, vx: Math.cos(th) * sp, vy: rand(0.5, 1) * up, vd: this.v * rand(0.4, 0.85) + Math.sin(th) * sp, life: rand(0.4, 1), max: 1, sz: sz * rand(0.7, 1.3), grow, a });
       }
     },
     /* A fall. The skier's body itself tumbles in the picture (see ragdoll()); here the middle of it slides, bounces and stops,
@@ -2593,7 +2614,11 @@
           }
         }
         if (this.air) {
-          this.airT += dt; const a = G * (this.jumpFlight ? JUMP_GLIDE - this.sjLift : 1); // Off the ski jump, the air under your skis carries you.
+          this.airT += dt; let a = G;
+          if (this.jumpFlight) { // Lying over your skis, in the wind: it takes half a second to get there.
+            const V = Math.hypot(this.v, this.vy), k = clamp(this.airT / 0.5, 0, 1), L = (FLY_LIFT + this.sjLift) * k;
+            a -= V * (L * this.v - FLY_DRAG * this.vy); this.v += V * (-L * this.vy - FLY_DRAG * this.v) * dt; this.sjA = a;
+          }
           this.y += this.vy * dt - a * dt * dt / 2; this.vy -= a * dt; this.gload *= Math.exp(-10 * dt);
           this.tLand = this.landIn();
         }
@@ -2667,7 +2692,7 @@
       // Tracks in the snow.
       if (this.d - this.trailD > 0.5) {
         this.trailD = this.d;
-        this.trail.unshift(this.air || this.grind ? null : { x: this.x, d: this.d, h: Math.atan2(this.vx + bend * this.v * 0.5, this.v), r: this.onRoof ? this.y : null });
+        this.trail.unshift(this.air || this.grind ? null : { x: this.x, d: this.d, h: Math.atan2(this.vx + bend * this.v * 0.5, this.v), y: this.y });
         if (this.trail.length > TRACK) this.trail.pop();
       }
 
@@ -2687,7 +2712,7 @@
     glide(dt, dir, inrun, pipe, wall) {
       const s = this.sig, l = Math.hypot(1, s), v = this.spd, mu = inrun ? 0.02 : MU;
       let a = -G * s / l - mu * G * clamp(this.gload, 0.3, 3) / l;
-      a -= dragK(this.d) * v * v * (inrun || this.tucking ? TUCK_DRAG : 1);
+      a -= dragK(this.d) * v * v * (inrun || this.tucking ? TUCK_DRAG : 1) + (inrun || this.tucking ? 0 : scrub(this.d, v));
       if (this.braking) a -= BRAKE_DEC * clamp((v - BRAKE_MIN) / 3, 0, 1);
       else if (v < SKATE_V && !pipe) a += 3.2 * clamp((SKATE_V - v) / 2, 0, 1); // Pushing with the poles.
       if (!pipe) a -= EDGE_DEC * this.edge * this.edge * clamp(v / 17, 0.4, 1.4) + (wall > 0 ? 3 : 0);
@@ -2755,7 +2780,7 @@
     },
     // How long until you touch down, flying on like this.
     landIn() {
-      const a = G * (this.jumpFlight ? JUMP_GLIDE - this.sjLift : 1), at = (t) => this.y + this.vy * t - (a * t * t) / 2 - this.ground(this.x + (this.vx + this.airBend) * t, this.d + this.v * t);
+      const a = this.jumpFlight ? this.sjA || G : G, at = (t) => this.y + this.vy * t - (a * t * t) / 2 - this.ground(this.x + (this.vx + this.airBend) * t, this.d + this.v * t);
       // Last step's answer is nearly right, so only look around it. Now and then (and at the start) look all the way.
       let t = this.tLand - 0.03;
       if (!(t > 0.05 && t < 5 && at(t) > 0) || this.airT < 0.05) { t = 0; while (t < 5 && at(t + 0.1) > 0) t += 0.1; }
@@ -2830,7 +2855,7 @@
         this.takeoff(true); this.vy = near ? Math.max(this.vy, vy) : vy; // Hop from the snow's own speed, not from the fall.
       }
       const perfect = atLip && c >= PERFECT_C, jump = this.onSkiJump();
-      if (jump) { this.jumpFlight = true; this.sjLift = JUMP_LIFT * clamp(1.05 - Math.max(0, JUMP_LIP - this.d) / 14, 0.4, 1); }
+      if (jump) { this.jumpFlight = true; this.sjLift = FLY_BEST * clamp(1.05 - Math.max(0, JUMP_LIP - this.d) / 14, 0.4, 1); }
       this.vy += (OLLIE + CHARGE_POP * c) * (atLip ? LIP_POP : 1) * (jump ? 1.6 : 1) + (perfect ? PERFECT_POP : 0); this.crouch = 0; this.susV = -3; // Legs snap straight, then tuck up in the air.
       this.puff(10 + Math.round(c * 10), this.x, this.y + 0.1, this.d, 2 + c, 1.5 + c, this.parts, 0.4, 1.8); snd.jump();
       if (perfect) { this.perfect = true; this.pop('PERFECT POP!', 'RIGHT AT THE LIP', '#7fe3ff'); snd.perfect(); this.puff(16, this.x, this.y + 0.2, this.d, 3, 3, this.sparks); }
@@ -3158,18 +3183,20 @@
         const t = s.tiles.find((q) => !q.chunk); if (t) fillTile(t, ch);
       }
       // Trees, rocks and kickers only change when the chunks do.
-      const key = this.chunks.map((c) => c.d0).join(',') + (s.q < 0 ? '|thin' : '');
+      const key = this.chunks.map((c) => c.d0).join(',') + (s.q < 0 ? '|thin' : '') + (this.crash && this.cam ? '|' + Math.floor(Math.min(this.crash.t, 2) * 6) : ''); // After a crash, trees in front of the camera step aside.
       if (key !== s.built) {
         s.built = key;
         const m = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), p = new T.Vector3(), sc = new T.Vector3();
-        let n = 0, r = 0, f = 0;
+        let n = 0, r = 0, f = 0, sd2 = 0;
+        const C = this.crash && this.cam, vx = C ? this.x - C.x : 0, vd = C ? this.d - C.d : 0, vv = vx * vx + vd * vd || 1;
+        const hides = (o) => { if (!C) return false; const t = clamp(((o.x - C.x) * vx + (o.d - C.d) * vd) / vv, 0, 1); return t < 0.97 && Math.hypot(o.x - C.x - vx * t, o.d - C.d - vd * t) < 1 + 1.5 * o.s; };
         for (const ch of this.chunks) {
           // At the extra-low quality only one forest tree in four is drawn beyond about 150 m. They are all drawn again
           // (this runs each time a new stretch comes into view) well before you can reach them.
           const thin = s.q < 0 && ch.d0 - this.d > 150;
           let skip = 0;
-          for (const o of ch.forest) { if (f >= 7000) break; if (thin && skip++ % 4) continue; q.setFromEuler(e.set(0, o.r, 0)); p.set(o.x, o.y - 0.2, -o.d); sc.set(o.s, o.s * o.h, o.s); s.forest.setMatrixAt(f++, m.compose(p, q, sc)); }
-          for (const o of ch.trees) { if (n >= 1200) break; q.setFromEuler(e.set(0, o.r, 0)); p.set(o.x, o.y - 0.15, -o.d); sc.set(o.s, o.s * o.h, o.s); s.trees.setMatrixAt(n++, m.compose(p, q, sc)); }
+          for (const o of ch.forest) { if (f >= 7000) break; if ((thin && skip++ % 4) || hides(o)) continue; q.setFromEuler(e.set(0, o.r, 0)); p.set(o.x, o.y - 0.2, -o.d); sc.set(o.s, o.s * o.h, o.s); m.compose(p, q, sc); s.forest.setMatrixAt(f++, m); if (s.q > 1 && sd2 < 1500 && ch.d0 < this.d + 130 && Math.abs(o.x - center(o.d)) < 62) s.shade.setMatrixAt(sd2++, m); }
+          for (const o of ch.trees) { if (n >= 1200) break; if (hides(o)) continue; q.setFromEuler(e.set(0, o.r, 0)); p.set(o.x, o.y - 0.15, -o.d); sc.set(o.s, o.s * o.h, o.s); s.trees.setMatrixAt(n++, m.compose(p, q, sc)); }
           for (const o of ch.rocks) { if (r >= 400) break; q.setFromEuler(e.set(0, o.r, 0)); p.set(o.x, o.y - 0.1, -o.d); sc.set(o.s, o.s, o.s); s.rocks.setMatrixAt(r++, m.compose(p, q, sc)); }
         }
         let fl = 0;
@@ -3180,6 +3207,7 @@
         let sm = 0;
         for (const ch of this.chunks) for (const o of ch.snowmen) { if (sm >= 40) break; q.setFromEuler(e.set(0, o.r, 0)); p.set(o.x, o.y - 0.1, -o.d); s.snowmen.setMatrixAt(sm++, m.compose(p, q, sc.set(1, 1, 1))); }
         s.snowmen.count = sm; s.snowmen.instanceMatrix.needsUpdate = true;
+        s.shade.count = sd2; s.shade.instanceMatrix.needsUpdate = true;
         s.trees.count = n; s.rocks.count = r; s.forest.count = f; s.trees.instanceMatrix.needsUpdate = s.rocks.instanceMatrix.needsUpdate = s.forest.instanceMatrix.needsUpdate = true;
         const all = this.chunks.flatMap((c) => c.feats);
         s.feats = s.feats.filter((mesh) => { if (all.includes(mesh.feat)) return true; dropMesh(mesh); return false; });
@@ -3272,10 +3300,10 @@
       // Ski tracks. A gap in the trail (a jump) squeezes the ribbon to nothing.
       s.tracks.forEach((m, side) => {
         const P = m.geometry.attributes.position.array, off = side ? 0.13 : -0.13;
-        let last = { x: this.x, d: this.d, h: 0 };
+        let last = { x: this.x, d: this.d, y: this.y, h: 0 };
         for (let j = 0; j < TRACK; j++) {
           const p = this.trail[j], q = p || last, hw = p ? 0.045 : 0; last = q;
-          const cx = q.x + Math.cos(q.h) * off, cd = q.d - Math.sin(q.h) * off, y = q.r != null ? q.r + 0.1 : height(cx, cd) + 0.03; // On a roof, the tracks are up on it.
+          const cx = q.x + Math.cos(q.h) * off, cd = q.d - Math.sin(q.h) * off, y = q.y + 0.035;
           P.set([cx - hw, y, -cd, cx + hw, y, -cd], j * 6);
         }
         m.geometry.attributes.position.needsUpdate = true;
@@ -3324,7 +3352,7 @@
       const lookD = this.d + Math.cos(c.h) * 26, lookX = this.x + Math.sin(c.h) * 26;
       // Look down at the snow ahead when it drops away steeply, like off the ski jump.
       const lookG = this.ground(lookX, lookD) + 2;
-      cam.lookAt(lookX, clamp(lookG, this.y - 16, this.y - (W > H ? 4.6 : 4.1)), -lookD);
+      cam.lookAt(lookX, this.go ? clamp(lookG, this.y - 16, this.y - (W > H ? 5.1 : 4.4)) : this.y - (this.locker ? 3 : 1.2), -lookD);
       cam.rotateZ(-this.lean * 0.05);
       cam.aspect = W / H; cam.fov = (W > H ? 50 : 64) + CAMS[this.camK || 0].fov + clamp(this.v - 14, 0, 30) * 0.3;
       if (this.locker) {
@@ -3336,8 +3364,9 @@
         cam.setViewOffset(rw, rh, W > H ? rw * 0.25 : 0, W > H ? 0 : rh * 0.22, rw, rh);
       } else if (cam.view && cam.view.enabled) cam.clearViewOffset();
       cam.updateProjectionMatrix();
-      s.sun.position.set(this.x + sd.x * 150, this.y + sd.y * 150, -this.d + sd.z * 150);
-      s.sun.target.position.set(this.x, this.y, -this.d - 15);
+      const ax = center(this.d + s.shadeAhead), ay = height(ax, this.d + s.shadeAhead); // The area with shadows lies ahead of you.
+      s.sun.position.set(ax + sd.x * 150, ay + sd.y * 150, -this.d - s.shadeAhead + sd.z * 150);
+      s.sun.target.position.set(ax, ay, -this.d - s.shadeAhead);
       s.lamp.position.set(this.x, this.y + 1.8, -this.d + 0.5);
       s.lamp.target.position.set(this.x + Math.sin(heading) * 20, this.y - 4, -this.d - 20);
       s.sky.position.copy(cam.position); s.stars.position.copy(cam.position); s.aurora.position.copy(cam.position);
@@ -3456,7 +3485,7 @@
       ctx.textBaseline = 'top';
       const text = (str, x, y, size, color, align) => {
         ctx.font = font(size); ctx.textAlign = align;
-        ctx.fillStyle = 'rgba(20,24,40,0.45)'; ctx.fillText(str, x + 2, y + 2);
+        ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(2.4, size * 0.24); ctx.strokeStyle = 'rgba(14,22,44,0.5)'; ctx.strokeText(str, x, y + 0.5); // A dark edge, to read on white snow.
         ctx.fillStyle = color; ctx.fillText(str, x, y);
       };
       // The same in the middle, made smaller if it is too wide.
@@ -3514,6 +3543,9 @@
       }
       const kmh = Math.hypot(this.v, this.vx, this.vy) * 3.6;
       text(String(Math.round(kmh)), 14, H - 44, 24, '#ffffff', 'left');
+      // Coming up to a kicker: is this the speed it was built for?
+      const nk = !this.air && !this.grind && !this.crash && this.nextKicker();
+      if (nk) { const r = this.spd / nk.want; text(r > 1.13 ? 'TOO FAST' : r < 0.87 ? 'TOO SLOW' : 'GOOD SPEED', 14, H - 58, 8, r > 1.13 ? '#ff9d2f' : r < 0.87 ? '#7fe3ff' : '#8df0a0', 'left'); }
       { ctx.font = font(24); const w = ctx.measureText(String(Math.round(kmh))).width; text('KM/H', 20 + w, H - 27, 7, '#dfe6f4', 'left'); }
       if (this.air && this.airT > 0.35 && !this.crash) {
         // While you are up: air time, how far round you have spun or flipped so far, and your grab.
