@@ -93,9 +93,10 @@ body[data-mode=play] #hud,body[data-mode=pause] #hud,body[data-mode=cards] #hud{
 #tune>div{width:min(440px,100%);background:var(--panel);border:1.5px solid var(--line);border-radius:14px;padding:20px}
 #tune h3{margin:0 0 10px;font-size:24px;line-height:1.1}
 #tune label{display:grid;grid-template-columns:1fr auto;margin-top:6px}
-#tune output{color:var(--jacket)}
+#tune output{color:var(--jacket)}#tune h4{margin:14px 0 0;font-size:16px;color:var(--teal)}#tune h4:first-child{margin-top:0}
 input[type=range]{grid-column:1/-1;width:100%;height:34px;margin:0;accent-color:var(--jacket);font-size:16px}
-#tune .row{justify-content:space-between;margin-top:14px}
+#tune .row{justify-content:space-between;margin:8px -20px -20px;padding:10px 20px 16px;position:sticky;bottom:-14px;background:var(--panel);border-radius:0 0 14px 14px}
+#rule{margin:10px 0 0;color:var(--dim);font-size:14px;font-weight:500}
 #fps{color:var(--dim);font-size:14px;font-weight:500;margin-top:8px}
 .stats{display:flex;gap:30px;font-size:16px;color:var(--dim)}
 .stats span{flex:1 0 auto;min-width:92px;white-space:nowrap}.stats b{display:block;font-size:40px;line-height:1.1;color:#fff}
@@ -145,7 +146,7 @@ input[type=range]{grid-column:1/-1;width:100%;height:34px;margin:0;accent-color:
 <div id="over" class="screen"><h2 class="neon" id="oTitle">They got you</h2><p id="oWhy" hidden></p><div class="stats"><span id="o1"></span><span id="o2"></span><span id="o3"></span></div><div id="mine" hidden></div><div id="board" hidden></div><div class="row"><button id="again" class="big">Play again</button><button id="fresh" class="plain" hidden>Start over</button><button id="tune3" class="plain">Sliders</button><button id="menu2" class="plain">Menu</button></div></div>
 <div id="passed" class="screen"><h2 class="neon gold">Mission passed</h2><div id="medal">Gold</div><ul id="goals"></ul><div class="stats"><span><b id="pTime">0:00</b>time</span><span><b id="pKills">0</b>slimed</span><span><b id="pBest">0</b>best in a row</span></div><div class="row"><button id="pAgain" class="big">Play again</button><button id="pOther" class="plain">Play again</button><button id="tune4" class="plain">Sliders</button><button id="menu3" class="plain">Menu</button></div></div>
 <div id="fade" hidden></div>
-<div id="tune" hidden><div role="dialog" aria-label="Sliders"><h3>Sliders</h3><div id="sliders"></div><label>Graphics<button id="gfx" class="plain">Best</button></label><div id="fps">Measuring speed</div><div class="row"><button id="normal" class="plain">Back to normal</button><button id="tuneClose" class="big">Done</button></div></div></div>
+<div id="tune" hidden><div role="dialog" aria-label="Sliders"><h3>Sliders</h3><div id="sliders"></div><p id="rule">A wave score only counts when the zombie and player sliders are on 100%.</p><label>Graphics<button id="gfx" class="plain">Best</button></label><div id="fps">Measuring speed</div><div class="row"><button id="normal" class="plain">Back to normal</button><button id="tuneClose" class="big">Done</button></div></div></div>
 <div id="loading"><div class="neon blue" style="font-size:40px">Zombie Detention</div><div class="bar"><i id="bar"></i></div><div id="load">Unlocking the school</div></div>
 <script src="../wingsuit/three.min.js"></script>
 <script src="data.js"></script>

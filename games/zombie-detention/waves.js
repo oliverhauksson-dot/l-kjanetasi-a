@@ -18,13 +18,14 @@ function createWaves(g) {
     { id: 'burst', name: 'Slime bomb', text: 'Slimed zombies sometimes burst and hit the ones close by', most: 3, take: (p) => { p.burst += .17; } },
     { id: 'heal', name: 'School nurse', text: 'Full life now', most: 99, weak: 1, take: (p, me) => { me.hp = me.max; } },
   ];
-  const size = (k) => Math.round(9 + 4.8 * k + k * k * .2), count = (id) => picks.filter((p) => p === id).length;
+  const size = (k) => Math.max(3, Math.round((9 + 4.8 * k + k * k * .2) * g.crowd)), count = (id) => picks.filter((p) => p === id).length;
   const strong = () => ({ hp: 1 + .10 * (n - 1), v: Math.min(1.35, 1 + .02 * (n - 1)), bite: Math.min(2.5, 1 + .06 * (n - 1)) });
 
   function start() { on = true; n = 0; left = 0; picks = []; boss = null; calm = 0; M.say('waves'); wait = 5; }
   function stop() { on = false; boss = null; }
   function next() { n++; left = size(n); gap = .4; boss = null; calm = 0; S.play('wave', { vol: .9 }); if (n % 5 === 0) M.say('boss'); }
   const back = () => { if (on) left++; }; // One that got lost far behind you comes again from somewhere else.
+  const crowd = (k) => { if (on) left = Math.round(left * k); }; // The slider was moved in the middle of a wave.
   // Which zombie comes next.
   function kind() {
     const q = Math.random(), have = (k) => g.zs.reduce((s, z) => s + (z.kind === k && !z.dead), 0);
@@ -35,7 +36,7 @@ function createWaves(g) {
     if (calm > 0) { if ((calm -= dt) <= 0) deal(); return; }
     const alive = g.zs.filter((z) => !z.dead).length, s = strong();
     if (n % 5 === 0 && !boss && left < size(n) * .8) { const b = g.spawn('boss', null, s); if (b) { boss = b; b.hp *= .42 + .06 * n / 5; b.full = b.hp; S.play('cook', { vol: 1.1, rate: .7 }); } }
-    if (left > 0 && (gap -= dt) <= 0 && alive < Math.min(g.cap, 10 + n * 3.5)) { if (g.spawn(kind(), null, s)) left--; gap = Math.max(.10, .75 - n * .055) * (.6 + Math.random() * .8); }
+    if (left > 0 && (gap -= dt) <= 0 && alive < Math.min(g.cap, Math.max(3, (10 + n * 3.5) * g.crowd))) { if (g.spawn(kind(), null, s)) left--; gap = Math.max(.10, .75 - n * .055) / g.crowd * (.6 + Math.random() * .8); }
     if (left <= 0 && alive <= 4) for (const z of g.zs) z.mad = Math.max(z.mad, .3); // The last ones run, so you don't wait for them.
     if (left <= 0 && !alive && !(n % 5 === 0 && !boss)) { calm = 1.3; g.wave(n * 150); S.play('goal', { vol: .9 }); }
   }
@@ -50,5 +51,5 @@ function createWaves(g) {
   // The last few get an arrow, so nobody has to look for them.
   const aims = () => { if (!on) return null; const l = g.zs.filter((z) => !z.dead); return (left <= 0 && l.length <= 3 ? l : l.filter((z) => z.kind === 'boss')).map((z) => ({ x: z.x, z: z.z, c: RED, r: 0, y: z.k.big > 1 ? 3.6 : 2.6 * z.size })); };
   const text = () => { if (wait > 0) return n || wait < 3 ? `Wave ${n + 1} in <b style="color:#ffc21a">${Math.ceil(wait)}</b>` : 'Get ready'; const l = left + g.zs.filter((z) => !z.dead).length; return calm > 0 || !l ? '' : `${l} ${l === 1 ? 'zombie' : 'zombies'} left`; };
-  return { start, stop, tick, back, pick, aims, text, size, CARDS, get on() { return on; }, get n() { return Math.max(1, n); }, get boss() { return boss; }, get heat() { return n * 7; }, get calm() { return wait > 0 || calm > 0; }, get picks() { return picks; }, get state() { return { n, left, wait, calm }; }, set wave(v) { n = v - 1; wait = .1; } };
+  return { start, stop, tick, back, crowd, pick, aims, text, size, CARDS, get on() { return on; }, get n() { return Math.max(1, n); }, get boss() { return boss; }, get heat() { return n * 7; }, get calm() { return wait > 0 || calm > 0; }, get picks() { return picks; }, get state() { return { n, left, wait, calm }; }, set wave(v) { n = v - 1; wait = .1; } };
 }
