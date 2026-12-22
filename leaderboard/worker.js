@@ -11,6 +11,8 @@
    Scores also need the name's PIN, and a free name is claimed by its first score.
    Which games are played most (the front page puts those first):
    GET  /api/plays                        -> { days: 30, plays: { ski: 120, snake: 80, ... } }   (the last 30 days)
+                                             also week: { ski: 40, ... } (the last 7 days, today too) and lastweek: {...}
+                                             (the 7 days before), for the "Trending this week" row on the front page
    POST /api/plays { game }               -> { ok: true }   (counts one play; one per visitor per game per day)
    Thumbs up (see "Likes" further down). The answer to GET /api/plays also carries them, so the front page asks once:
    liked: the games with at least one like, most liked first; likes: { game: number }, only for games with 100 or more.
@@ -176,20 +178,27 @@ async function getPlays(db) {
   await makeLikeTables(db);
   await makeTvTable(db);
   const since = dayOf(Date.now() - (PLAY_DAYS - 1) * 864e5);
+  const weekFrom = dayOf(Date.now() - 6 * 864e5), lastFrom = dayOf(Date.now() - 13 * 864e5); // This week: today and the 6 days before.
   // One trip to the database for all three lists.
   const [played, thumbs, taped] = await db.batch([
-    db.prepare('SELECT game, SUM(n) AS n FROM plays WHERE day >= ? GROUP BY game').bind(since),
+    db.prepare('SELECT game, SUM(n) AS n, SUM(CASE WHEN day >= ? THEN n ELSE 0 END) AS w, SUM(CASE WHEN day >= ? AND day < ? THEN n ELSE 0 END) AS l FROM plays WHERE day >= ? GROUP BY game')
+      .bind(weekFrom, lastFrom, weekFrom, since),
     db.prepare('SELECT game, n FROM liked WHERE n > 0'),
     db.prepare('SELECT game, day, name, score, at FROM tapes AS t WHERE day = (SELECT MAX(day) FROM tapes WHERE game = t.game)'), // Each game's newest day.
   ]);
-  const plays = {};
-  for (const r of played.results) if (GAMES[r.game]) plays[r.game] = r.n;
+  const plays = {}, week = {}, lastweek = {};
+  for (const r of played.results) {
+    if (!GAMES[r.game]) continue;
+    plays[r.game] = r.n;
+    if (r.w) week[r.game] = r.w;
+    if (r.l) lastweek[r.game] = r.l;
+  }
   // Most liked first. With the same number of likes, the game that is played more goes first.
   const rows = thumbs.results.filter((r) => GAMES[r.game]).sort((a, b) => b.n - a.n || (plays[b.game] || 0) - (plays[a.game] || 0) || (a.game < b.game ? -1 : 1));
   const likes = {};
   for (const r of rows) if (r.n >= SHOW_LIKES) likes[r.game] = r.n; // A smaller number never leaves the server.
   // Browsers and Cloudflare may keep this answer for 10 minutes, so a busy front page doesn't ask the database every time.
-  return new Response(JSON.stringify({ days: PLAY_DAYS, plays, liked: rows.map((r) => r.game), likes, tv: tvList(taped.results), tvcrown: await tvCrownList(db) }), {
+  return new Response(JSON.stringify({ days: PLAY_DAYS, plays, week, lastweek, liked: rows.map((r) => r.game), likes, tv: tvList(taped.results), tvcrown: await tvCrownList(db) }), {
     headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=600' },
   });
 }
