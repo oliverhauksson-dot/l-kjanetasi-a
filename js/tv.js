@@ -403,15 +403,13 @@
 
   window.JurtuTV = { ended, pack, unpack, check, channels: CHANNELS };
 
-  /* ---------- 5. The screens ----------
-     One TV is in the page (index.html, #tv). On a big screen there is a second one under it, in the column on the
-     right (oliver, 2026-12-22): a copy of the first one's markup, made here, that shows another channel. Each screen
-     has its own picture, channel and words; the channels and the runs are the same for both. The second screen
-     only shows where css/arcade.css lets it (a screen wide and tall enough for both), and like the first one it only
-     plays while it can be seen. */
+  /* ---------- 5. The screen ---------- */
   const el = (id) => document.getElementById(id);
-  const first = el('tv');
-  if (!first || !TW) { if (first) first.hidden = true; return; }
+  const sect = el('tv');
+  if (!sect) return;
+  const cv = el('tvcv'), screenBox = el('tvscreen'), snow = el('tvsnow'), amb = el('tvamb');
+  const ctx = cv && cv.getContext ? cv.getContext('2d', { alpha: false }) : null;
+  if (!TW || !ctx) { sect.hidden = true; return; }
   const home = el('home');
   const calmMq = matchMedia('(prefers-reduced-motion: reduce)');
   const titleOf = (gid) => { const c = A.card(gid); return c ? c.querySelector('h2').textContent : gid; };
@@ -449,230 +447,188 @@
       return d && d.tape && d.tape.g === c.game ? await unpack(d.tape) : null;
     } catch (e) { return null; }
   }
+
+  /* The picture. */
+  let S = null, P = null, T = null, now = null; // The copy on screen, its player, the run, and what is on: { game, name, ... }
+  let state = 'off', token = 0, ch = -1;
+  let lapseTo = 0, speed = 1, want = 0, endAt = 0, tuneAt = 0;
+  function fit() {
+    if (!S) return;
+    const g = S.game, W = g.W, H = g.tvH || g.H, bw = screenBox.clientWidth, bh = screenBox.clientHeight;
+    if (!bw || !bh) return;
+    const w = Math.min(bw, bh * W / H), d = Math.max(0.5, Math.min(2, Math.round(w / W * (window.devicePixelRatio || 1) * 20) / 20));
+    cv.style.width = Math.round(w) + 'px'; cv.style.height = Math.round(w * H / W) + 'px';
+    const pw = Math.round(W * d), ph = Math.round(H * d);
+    if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; }
+    S.dpr = d; ctx.setTransform(d, 0, 0, d, 0, 0);
+  }
+  // Snow between channels, like an old TV looking for a station.
+  const snowCtx = snow.getContext('2d');
+  let snowPic = null, snowN = 0;
+  function drawSnow() {
+    if (calmMq.matches || snowN++ % 2) return;
+    if (!snowPic) snowPic = snowCtx.createImageData(snow.width, snow.height);
+    const d = snowPic.data, band = Math.floor(Math.random() * snow.height);
+    for (let i = 0, y = 0; y < snow.height; y++) {
+      const lift = Math.abs(y - band) < 5 ? 60 : 0;
+      for (let x = 0; x < snow.width; x++, i += 4) { const v = 18 + lift + Math.random() * 150; d[i] = v * 0.86; d[i + 1] = v * 0.93; d[i + 2] = v; d[i + 3] = 255; }
+    }
+    snowCtx.putImageData(snowPic, 0, 0);
+  }
+
+  /* The words beside the picture. */
+  const chRow = el('tvchs'), playBtn = el('tvplay');
   const when = (c) => {
     if (c.crown) return c.was ? 'The run that took the crown from ' + c.was : 'The run that won the crown';
     if (c.from === 'demo') return 'Demo run. Play with a name to get on TV.';
     return c.local ? 'Your best run' : 'The best run'; // Never "yesterday" or "3 days ago": no dates on purpose (2026-12-13).
   };
+  function paintChips() {
+    if (chRow.childElementCount !== chans.length) {
+      chRow.textContent = '';
+      chans.forEach((gid, i) => {
+        const b = document.createElement('button'); b.type = 'button'; b.dataset.ch = gid;
+        const n = document.createElement('i'); n.textContent = i + 1;
+        const t = document.createElement('span'); t.textContent = titleOf(gid); // On a phone only the number shows.
+        b.append(n, t);
+        b.addEventListener('click', () => { if (window.track) window.track('tv_channel', { game_name: gid }); watching = true; tune(chans.indexOf(gid)); kick(); });
+        chRow.appendChild(b);
+      });
+    }
+    [...chRow.children].forEach((b, i) => b.setAttribute('aria-pressed', String(i === ch)));
+  }
+  function paintInfo() {
+    const c = now;
+    el('tvgame').textContent = c ? titleOf(c.game) : watching ? 'Tuning in…' : 'Jurtu TV';
+    el('tvname').textContent = c ? (c.crown ? '👑 ' : '') + c.name : '';
+    el('tvwhen').textContent = c ? when(c) : watching ? '' : 'Press a channel to watch the best run of the day.';
+    el('tvlabel').textContent = c && S ? S.game.label : 'Score';
+    el('tvchan').textContent = ch >= 0 ? 'CH ' + (ch + 1) : '';
+    playBtn.disabled = !c; playBtn.textContent = '▶ PLAY';
+    if (c) { const t = document.createElement('span'); t.textContent = ' ' + titleOf(c.game).toUpperCase(); playBtn.appendChild(t); } // The name is left out on a phone.
+    sect.classList.toggle('demo', !!c && c.from === 'demo');
+    sect.classList.toggle('crown', !!c && !!c.crown);
+    paintChips();
+  }
+  let shownScore = -1, shownFill = -1, shownBadge = '';
+  function paintLive() {
+    const score = S && now ? S.score : null; // No number while the TV is between channels.
+    if (score !== shownScore) { shownScore = score; el('tvnum').textContent = score === null ? '–' : A.fmt(now.game, score); }
+    const fill = P && T && T.total ? Math.min(1, P.time / T.total) : 0;
+    if (Math.abs(fill - shownFill) > 0.002) { shownFill = fill; el('tvfill').style.transform = 'scaleX(' + fill.toFixed(4) + ')'; }
+    const badge = state === 'play' && P.time < lapseTo ? 'FAST ×' + Math.round(speed) : 'REPLAY';
+    if (badge !== shownBadge) { shownBadge = badge; el('tvbadge').lastElementChild.textContent = badge; el('tvbadge').classList.toggle('fast', badge !== 'REPLAY'); }
+  }
+  playBtn.addEventListener('click', () => {
+    if (!now || !A.card(now.game)) return;
+    if (window.track) window.track('tv_play', { game_name: now.game });
+    A.card(now.game).click(); // The card opens the game (straight from this tap, so full screen is allowed).
+  });
 
-  const screens = [];
-  // sect: the <section class="tv">. n: 0 for the first screen, 1 for the second (its first channel, and the name of
-  // its own copies of the games, so the two screens never share one).
-  function screen(sect, n) {
-    const q = (sel) => sect.querySelector(sel);
-    const cv = q('.tvcv'), screenBox = q('.tvscreen'), snow = q('.tvsnow'), amb = q('.tvamb');
-    const ctx = cv && cv.getContext ? cv.getContext('2d', { alpha: false }) : null;
-    if (!ctx) { sect.hidden = true; return null; }
-    const use = n ? 'screen' + (n + 1) : 'screen';
-    const out = { sect, on: () => null, paintChips: () => {}, kick: () => {} };
-
-    /* The picture. */
-    let S = null, P = null, T = null, now = null; // The copy on screen, its player, the run, and what is on: { game, name, ... }
-    let state = 'off', token = 0, ch = -1;
-    let lapseTo = 0, speed = 1, want = 0, endAt = 0, tuneAt = 0;
-    function fit() {
-      if (!S) return;
-      const g = S.game, W = g.W, H = g.tvH || g.H, bw = screenBox.clientWidth, bh = screenBox.clientHeight;
-      if (!bw || !bh) return;
-      const w = Math.min(bw, bh * W / H), d = Math.max(0.5, Math.min(2, Math.round(w / W * (window.devicePixelRatio || 1) * 20) / 20));
-      cv.style.width = Math.round(w) + 'px'; cv.style.height = Math.round(w * H / W) + 'px';
-      const pw = Math.round(W * d), ph = Math.round(H * d);
-      if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; }
-      S.dpr = d; ctx.setTransform(d, 0, 0, d, 0, 0);
+  /* Changing channel: snow, then the best run of that game that can be played and checks out. */
+  async function tune(i) {
+    const my = ++token;
+    if (!chans.length) { sect.hidden = true; state = 'off'; return; }
+    ch = ((i % chans.length) + chans.length) % chans.length;
+    const gid = chans[ch];
+    state = 'tuning'; tuneAt = performance.now(); P = null; now = null;
+    sect.classList.add('tuning'); el('tvend').hidden = true;
+    paintInfo(); el('tvgame').textContent = titleOf(gid); paintLive();
+    let list = choices(gid);
+    if (!list.some((c) => c.from !== 'demo')) { await getDemos(); if (my !== token) return; list = choices(gid); }
+    for (let n = 0; n < list.length; n++) {
+      const c = list[n];
+      if (known(c) === 0) continue;
+      const tape = await tapeOf(c); if (my !== token) return;
+      if (!tape) { if (c.from !== 'demo' && !demos) { await getDemos(); if (my !== token) return; list = list.concat(choices(gid).filter((x) => x.from === 'demo')); } continue; }
+      let copy = null;
+      try { copy = await copyOf(gid, tape.coarse, ctx, 'screen'); } catch (e) { copy = null; }
+      if (my !== token) return;
+      if (!copy || copy.game.tape !== tape.gv) continue;
+      if (known(c) !== 1) { const ok = known(c, await check(tape)); if (my !== token) return; if (!ok) continue; }
+      const wait = 520 - (performance.now() - tuneAt);
+      if (wait > 0 && !calmMq.matches) { await sleep(wait); if (my !== token) return; }
+      show(c, tape, copy);
+      return;
     }
-    // Snow between channels, like an old TV looking for a station.
-    const snowCtx = snow.getContext('2d');
-    let snowPic = null, snowN = 0;
-    function drawSnow() {
-      if (calmMq.matches || snowN++ % 2) return;
-      if (!snowPic) snowPic = snowCtx.createImageData(snow.width, snow.height);
-      const d = snowPic.data, band = Math.floor(Math.random() * snow.height);
-      for (let i = 0, y = 0; y < snow.height; y++) {
-        const lift = Math.abs(y - band) < 5 ? 60 : 0;
-        for (let x = 0; x < snow.width; x++, i += 4) { const v = 18 + lift + Math.random() * 150; d[i] = v * 0.86; d[i + 1] = v * 0.93; d[i + 2] = v; d[i + 3] = 255; }
-      }
-      snowCtx.putImageData(snowPic, 0, 0);
-    }
-
-    /* The words beside the picture. */
-    const chRow = q('.tvchs'), playBtn = q('.tvplay');
-    const words = { game: q('.tvgame'), name: q('.tvwho b'), when: q('.tvwho span'), label: q('.tvscore span'), num: q('.tvscore b'), chan: q('.tvchan'), fill: q('.tvbar i'), badge: q('.tvbadge'), end: q('.tvend') };
-    function paintChips() {
-      if (chRow.childElementCount !== chans.length) {
-        chRow.textContent = '';
-        chans.forEach((gid, i) => {
-          const b = document.createElement('button'); b.type = 'button'; b.dataset.ch = gid;
-          const n = document.createElement('i'); n.textContent = i + 1;
-          const t = document.createElement('span'); t.textContent = titleOf(gid); // On a phone only the number shows.
-          b.append(n, t);
-          b.addEventListener('click', () => { if (window.track) window.track('tv_channel', { game_name: gid }); watching = true; tune(chans.indexOf(gid), true); kick(); });
-          chRow.appendChild(b);
-        });
-      }
-      [...chRow.children].forEach((b, i) => b.setAttribute('aria-pressed', String(i === ch)));
-    }
-    function paintInfo() {
-      const c = now;
-      words.game.textContent = c ? titleOf(c.game) : watching ? 'Tuning in…' : 'Jurtu TV';
-      words.name.textContent = c ? (c.crown ? '👑 ' : '') + c.name : '';
-      words.when.textContent = c ? when(c) : watching ? '' : 'Press a channel to watch the best run of the day.';
-      words.label.textContent = c && S ? S.game.label : 'Score';
-      words.chan.textContent = ch >= 0 ? 'CH ' + (ch + 1) : '';
-      playBtn.disabled = !c; playBtn.textContent = '▶ PLAY';
-      if (c) { const t = document.createElement('span'); t.textContent = ' ' + titleOf(c.game).toUpperCase(); playBtn.appendChild(t); } // The name is left out on a phone.
-      sect.classList.toggle('demo', !!c && c.from === 'demo');
-      sect.classList.toggle('crown', !!c && !!c.crown);
-      paintChips();
-    }
-    let shownScore = -1, shownFill = -1, shownBadge = '';
-    function paintLive() {
-      const score = S && now ? S.score : null; // No number while the TV is between channels.
-      if (score !== shownScore) { shownScore = score; words.num.textContent = score === null ? '–' : A.fmt(now.game, score); }
-      const fill = P && T && T.total ? Math.min(1, P.time / T.total) : 0;
-      if (Math.abs(fill - shownFill) > 0.002) { shownFill = fill; words.fill.style.transform = 'scaleX(' + fill.toFixed(4) + ')'; }
-      const badge = state === 'play' && P.time < lapseTo ? 'FAST ×' + Math.round(speed) : 'REPLAY';
-      if (badge !== shownBadge) { shownBadge = badge; words.badge.lastElementChild.textContent = badge; words.badge.classList.toggle('fast', badge !== 'REPLAY'); }
-    }
-    playBtn.addEventListener('click', () => {
-      if (!now || !A.card(now.game)) return;
-      if (window.track) window.track('tv_play', { game_name: now.game });
-      A.card(now.game).click(); // The card opens the game (straight from this tap, so full screen is allowed).
-    });
-
-    /* Changing channel: snow, then the best run of that game that can be played and checks out. When the next channel
-       is the one the other screen is on, this one skips to the one after it, so the two never show the same game on
-       their own (a press on a channel key goes to that channel anyway: picked, not skipped). */
-    const other = () => screens.find((o) => o !== out && o.visible());
-    async function tune(i, picked) {
-      const my = ++token;
-      if (!chans.length) { sect.hidden = true; state = 'off'; return; }
-      const mod = (k) => ((k % chans.length) + chans.length) % chans.length;
-      ch = mod(i);
-      const o = other();
-      if (!picked && o && chans.length > 1 && o.on() === chans[ch]) ch = mod(ch + 1);
-      const gid = chans[ch];
-      state = 'tuning'; tuneAt = performance.now(); P = null; now = null;
-      sect.classList.add('tuning'); words.end.hidden = true;
-      paintInfo(); words.game.textContent = titleOf(gid); paintLive();
-      let list = choices(gid);
-      if (!list.some((c) => c.from !== 'demo')) { await getDemos(); if (my !== token) return; list = choices(gid); }
-      for (let n = 0; n < list.length; n++) {
-        const c = list[n];
-        if (known(c) === 0) continue;
-        const tape = await tapeOf(c); if (my !== token) return;
-        if (!tape) { if (c.from !== 'demo' && !demos) { await getDemos(); if (my !== token) return; list = list.concat(choices(gid).filter((x) => x.from === 'demo')); } continue; }
-        let copy = null;
-        try { copy = await copyOf(gid, tape.coarse, ctx, use); } catch (e) { copy = null; }
-        if (my !== token) return;
-        if (!copy || copy.game.tape !== tape.gv) continue;
-        if (known(c) !== 1) { const ok = known(c, await check(tape)); if (my !== token) return; if (!ok) continue; }
-        const wait = 520 - (performance.now() - tuneAt);
-        if (wait > 0 && !calmMq.matches) { await sleep(wait); if (my !== token) return; }
-        show(c, tape, copy);
-        return;
-      }
-      // Nothing to show for this game: the channel goes (on every screen), and the next one comes on.
-      chans = chans.filter((g) => g !== gid);
-      fewer(); screens.forEach((s) => s.paintChips());
-      tune(ch);
-    }
-    function show(c, tape, copy) {
-      S = copy; T = tape; now = c;
-      crownTurn[c.game] = !!c.crown;
-      P = player(S, T);
-      fit();
-      try { P.start(); paint(S); } catch (e) { known(c, false); tune(ch + 1); return; }
-      // A long run is shown fast up to its last 18 seconds, in 2.5 to 6 seconds. Snake never goes faster than 10 times:
-      // any faster and the snake's turns can't be followed, so a very long Snake run just takes a little longer.
-      const lead = T.total - 18;
-      if (T.total > 30) { lapseTo = lead; speed = lead / Math.max(2.5, Math.min(6, lead / 12)); if (c.game === 'snake') speed = Math.min(speed, 10); } else { lapseTo = 0; speed = 1; }
-      want = 0; state = 'play';
-      sect.classList.remove('tuning');
-      shownScore = -1; shownFill = -1; shownBadge = '';
-      paintInfo(); paintLive();
-    }
-    function finish() {
-      state = 'end'; endAt = performance.now() + 2800;
-      const e = words.end;
-      e.textContent = ''; const a = document.createElement('span'); a.textContent = now.crown ? '👑 NEW CHAMPION' : 'GAME OVER'; const b = document.createElement('b'); b.textContent = A.fmt(now.game, T.score);
-      e.append(a, b); e.hidden = false;
-    }
-
-    /* The loop: runs only while this screen can be seen. A screen that CSS leaves out (the second one on a smaller
-       screen, or the first one while searching on a smaller screen) has no box, so it does not play. */
-    let watching = !calmMq.matches; // With "reduce motion" the TV waits for a press on a channel.
-    let inView = !('IntersectionObserver' in window), looping = false, last = 0, ambN = 0;
-    const visible = () => inView && !document.hidden && !sect.hidden && home && !home.hidden && !el('signin-pop') && sect.getClientRects().length > 0;
-    function frame(t) {
-      looping = false;
-      if (!visible() || !watching) return;
-      const dt = Math.min(Math.max(0, (t - last) / 1000), 0.1); last = t;
-      try {
-        if (state === 'off') tune(n);
-        else if (state === 'tuning') drawSnow();
-        else if (state === 'play') {
-          if (P.time < lapseTo) {
-            // With "reduce motion" the fast part is skipped, not shown: the picture stands still until it is over.
-            const to = calmMq.matches ? lapseTo : Math.min(lapseTo, P.time + dt * speed), t0 = performance.now();
-            let k = 0;
-            while (P.time < to && P.step()) if (++k % 8 === 0 && performance.now() - t0 > 7) break;
-            want = P.time;
-          } else { want = Math.min(want + dt, P.time + 0.25); while (P.time < want && P.step()); }
-          if (!(calmMq.matches && P.time < lapseTo)) paint(S);
-          paintLive();
-          if (P.ended) { if (P.ok) finish(); else { known(now, false); tune(ch + 1); } }
-          if (ambN++ % 4 === 0) amb.getContext('2d').drawImage(cv, 0, 0, amb.width, amb.height);
-        } else if (state === 'end' && performance.now() > endAt) {
-          if (calmMq.matches) { watching = false; return; } // "Reduce motion": one run per press, the score stays up.
-          tune(ch + 1);
-        }
-      } catch (e) { if (now) known(now, false); state = 'off'; }
-      kick();
-    }
-    function kick() { if (!looping && visible() && watching) { looping = true; last = performance.now(); requestAnimationFrame(frame); } }
-
-    if ('IntersectionObserver' in window) new IntersectionObserver((list) => { inView = list[list.length - 1].isIntersecting; kick(); }, { rootMargin: '80px' }).observe(sect);
-    if ('ResizeObserver' in window) new ResizeObserver(() => { fit(); if (S && P && state !== 'tuning') { try { paint(S); } catch (e) {} } kick(); }).observe(screenBox);
-    paintInfo();
-    if (!watching) {
-      // "Reduce motion": nothing moves until a channel is pressed. The screen says so.
-      state = 'off'; sect.classList.add('tuning', 'still');
-      const e = words.end, a = document.createElement('span'), b = document.createElement('span');
-      a.textContent = 'JURTU TV'; b.textContent = 'PRESS A CHANNEL';
-      e.append(a, b); e.hidden = false;
-    }
-    // What this screen is on, for the other one: the game, or null while it is off or can't be seen.
-    out.on = () => (state === 'off' || !visible() ? null : chans[ch]);
-    out.visible = visible;
-    out.paintChips = paintChips;
-    out.kick = kick;
-    return out;
+    // Nothing to show for this game: the channel goes, and the next one comes on.
+    chans = chans.filter((g) => g !== gid);
+    tune(ch);
+  }
+  function show(c, tape, copy) {
+    S = copy; T = tape; now = c;
+    crownTurn[c.game] = !!c.crown;
+    P = player(S, T);
+    fit();
+    try { P.start(); paint(S); } catch (e) { known(c, false); tune(ch + 1); return; }
+    // A long run is shown fast up to its last 18 seconds, in 2.5 to 6 seconds. Snake never goes faster than 10 times:
+    // any faster and the snake's turns can't be followed, so a very long Snake run just takes a little longer.
+    const lead = T.total - 18;
+    if (T.total > 30) { lapseTo = lead; speed = lead / Math.max(2.5, Math.min(6, lead / 12)); if (c.game === 'snake') speed = Math.min(speed, 10); } else { lapseTo = 0; speed = 1; }
+    want = 0; state = 'play';
+    sect.classList.remove('tuning');
+    shownScore = -1; shownFill = -1; shownBadge = '';
+    paintInfo(); paintLive();
+  }
+  function finish() {
+    state = 'end'; endAt = performance.now() + 2800;
+    const e = el('tvend');
+    e.textContent = ''; const a = document.createElement('span'); a.textContent = now.crown ? '👑 NEW CHAMPION' : 'GAME OVER'; const b = document.createElement('b'); b.textContent = A.fmt(now.game, T.score);
+    e.append(a, b); e.hidden = false;
   }
 
-  // The second screen: the first one's markup without its ids, right under it (in the column, see css/arcade.css).
-  const second = first.cloneNode(true);
-  second.id = 'tv2'; second.classList.add('tv2');
-  second.setAttribute('aria-label', 'Jurtu TV, second screen: replays of the best runs of the day');
-  second.querySelectorAll('[id]').forEach((e) => e.removeAttribute('id'));
-  second.querySelector('.tvchs').textContent = '';
-  first.after(second);
-  [first, second].forEach((sect, n) => { const s = screen(sect, n); if (s) screens.push(s); });
-  if (!screens.length) return;
-  // One screen of two is enough when there is only one channel to show.
-  function fewer() { second.hidden = chans.length < 2; }
-  fewer();
+  /* The loop: runs only while the TV can be seen. */
+  let watching = !calmMq.matches; // With "reduce motion" the TV waits for a press on a channel.
+  let inView = !('IntersectionObserver' in window), looping = false, last = 0, ambN = 0;
+  const visible = () => inView && !document.hidden && !sect.hidden && home && !home.hidden && !el('signin-pop') && !home.classList.contains('searching');
+  function frame(t) {
+    looping = false;
+    if (!visible() || !watching) return;
+    const dt = Math.min(Math.max(0, (t - last) / 1000), 0.1); last = t;
+    try {
+      if (state === 'off') tune(0);
+      else if (state === 'tuning') drawSnow();
+      else if (state === 'play') {
+        if (P.time < lapseTo) {
+          // With "reduce motion" the fast part is skipped, not shown: the picture stands still until it is over.
+          const to = calmMq.matches ? lapseTo : Math.min(lapseTo, P.time + dt * speed), t0 = performance.now();
+          let n = 0;
+          while (P.time < to && P.step()) if (++n % 8 === 0 && performance.now() - t0 > 7) break;
+          want = P.time;
+        } else { want = Math.min(want + dt, P.time + 0.25); while (P.time < want && P.step()); }
+        if (!(calmMq.matches && P.time < lapseTo)) paint(S);
+        paintLive();
+        if (P.ended) { if (P.ok) finish(); else { known(now, false); tune(ch + 1); } }
+        if (ambN++ % 4 === 0) amb.getContext('2d').drawImage(cv, 0, 0, amb.width, amb.height);
+      } else if (state === 'end' && performance.now() > endAt) {
+        if (calmMq.matches) { watching = false; return; } // "Reduce motion": one run per press, the score stays up.
+        tune(ch + 1);
+      }
+    } catch (e) { if (now) known(now, false); state = 'off'; }
+    kick();
+  }
+  function kick() { if (!looping && visible() && watching) { looping = true; last = performance.now(); requestAnimationFrame(frame); } }
 
-  const kickAll = () => screens.forEach((s) => s.kick());
-  document.addEventListener('visibilitychange', kickAll);
-  if (home) new MutationObserver(kickAll).observe(home, { attributes: true, attributeFilter: ['hidden', 'class'] }); // A game opening or closing, and searching.
-  new MutationObserver(kickAll).observe(document.body, { childList: true }); // The sign-in box opening or closing.
+  if ('IntersectionObserver' in window) new IntersectionObserver((list) => { inView = list[list.length - 1].isIntersecting; kick(); }, { rootMargin: '80px' }).observe(sect);
+  document.addEventListener('visibilitychange', kick);
+  if (home) new MutationObserver(kick).observe(home, { attributes: true, attributeFilter: ['hidden', 'class'] }); // A game opening or closing, and searching.
+  new MutationObserver(kick).observe(document.body, { childList: true }); // The sign-in box opening or closing.
+  if ('ResizeObserver' in window) new ResizeObserver(() => { fit(); if (S && P && state !== 'tuning') { try { paint(S); } catch (e) {} } }).observe(screenBox);
   // A fresh list of runs from the server, or a run of this device's own that just went on TV.
   document.addEventListener('arcade-plays', (e) => {
     if (!e.detail || !Array.isArray(e.detail.tv)) return;
     rows = e.detail.tv; crowns = Array.isArray(e.detail.tvcrown) ? e.detail.tvcrown : [];
-    chans = CHANNELS.filter((g) => A.card(g)); fewer(); screens.forEach((s) => s.paintChips()); kickAll();
+    chans = CHANNELS.filter((g) => A.card(g)); paintChips();
   });
-  document.addEventListener('jurtu-tv', () => { chans = CHANNELS.filter((g) => A.card(g)); fewer(); screens.forEach((s) => s.paintChips()); kickAll(); });
+  document.addEventListener('jurtu-tv', () => { chans = CHANNELS.filter((g) => A.card(g)); paintChips(); });
+  paintInfo();
   setTimeout(resend, 4000); // Well after the page's own first requests.
-  kickAll();
+  if (!watching) {
+    // "Reduce motion": nothing moves until a channel is pressed. The screen says so.
+    state = 'off'; sect.classList.add('tuning', 'still');
+    const e = el('tvend'), a = document.createElement('span'), b = document.createElement('span');
+    a.textContent = 'JURTU TV'; b.textContent = 'PRESS A CHANNEL';
+    e.append(a, b); e.hidden = false;
+  }
+  kick();
 })();
