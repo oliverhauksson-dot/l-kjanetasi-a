@@ -25,6 +25,24 @@
     fetch(API + '/api/plays', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ game: d.id }) }).catch(() => {});
   });
 
+  // Asks the server and saves the answer in this browser.
+  let asking = null;
+  function ask() {
+    if (!asking) asking = fetch(API + '/api/plays').then((r) => (r.ok ? r.json() : null)).then((d) => {
+      if (!d || !d.plays) return null;
+      // The same answer says which games are liked most (see js/likes.js, which listens for 'arcade-plays').
+      // And which runs Jurtu TV can show (js/tv.js: d.tv, and d.tvcrown for the run that won a crown).
+      // And the plays of this week and last week, for the "Trending this week" row (js/shelves.js).
+      keep(KEY, { at: Date.now(), plays: d.plays, week: d.week, lastweek: d.lastweek, liked: d.liked, likes: d.likes, tv: d.tv, tvcrown: d.tvcrown });
+      document.dispatchEvent(new CustomEvent('arcade-plays', { detail: d }));
+      return d;
+    }).catch(() => null).then((d) => { asking = null; return d; });
+    return asking;
+  }
+  const isFresh = (s) => !!s && Date.now() - s.at < FRESH;
+  // For js/ghost.js, which finds the runs to race in the same answer: makes sure it is at most 10 minutes old.
+  if (A) A.plays = () => { const s = load(KEY); return isFresh(s) ? Promise.resolve(s) : ask(); };
+
   // The rest sorts the cards, so it is only for the front page.
   const menu = document.getElementById('menu');
   if (!menu) return;
@@ -48,16 +66,10 @@
 
   // Fresh counts. The first time (nothing saved yet) the cards are sorted as soon as they arrive, unless the player is
   // already searching or has left the front page. After that they are only saved, so nothing jumps around under a finger.
-  if (!saved || !(Date.now() - saved.at < FRESH)) {
-    fetch(API + '/api/plays').then((r) => (r.ok ? r.json() : null)).then((d) => {
-      if (!d || !d.plays) return;
-      // The same answer says which games are liked most (see js/likes.js, which listens for 'arcade-plays').
-      // And which runs Jurtu TV can show (js/tv.js: d.tv, and d.tvcrown for the run that won a crown).
-      // And the plays of this week and last week, for the "Trending this week" row (js/shelves.js).
-      keep(KEY, { at: Date.now(), plays: d.plays, week: d.week, lastweek: d.lastweek, liked: d.liked, likes: d.likes, tv: d.tv, tvcrown: d.tvcrown });
-      document.dispatchEvent(new CustomEvent('arcade-plays', { detail: d }));
+  if (!isFresh(saved)) {
+    ask().then((d) => {
       const home = document.getElementById('home'), box = document.getElementById('gsearch');
-      if (!saved && home && !home.hidden && !(box && box.value.trim())) sort(d.plays);
-    }).catch(() => {});
+      if (d && !saved && home && !home.hidden && !(box && box.value.trim())) sort(d.plays);
+    });
   }
 })();

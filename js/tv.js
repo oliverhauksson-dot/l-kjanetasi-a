@@ -181,6 +181,7 @@
   const copies = {};
   // gid: the game. coarse: whether the run was played on a touch screen (Snake has arrow buttons there).
   // ctx: where this copy draws. A copy for checking runs never draws, so it gets a canvas nobody sees.
+  // use: 'screen' (the TV), 'ghost' (the ghost a player races) or 'check'. Each has a copy of its own.
   function copyOf(gid, coarse, ctx, use) {
     const key = gid + (coarse ? ':touch:' : ':mouse:') + use;
     if (copies[key]) return copies[key];
@@ -210,6 +211,7 @@
       banner: (text, opt) => banner(S, text, opt),
       shake: quiet, calm: () => S.calm, lag: () => (S.h && S.h.lag >= 0 ? S.h.lag / 10000 : 0), touch: !!coarse,
       replay: true, // This copy plays a recorded run back (Snake then keeps the arrow buttons that old phone runs used).
+      ghost: use === 'ghost', // ... as the ghost a player races (js/ghost.js): the game draws it in ghost colours.
       playing: () => S.running, register: (id, g) => { if (id === gid) S.game = g; }, free3d: quiet, stat: quiet, on: quiet,
       today: A.today, dailyGame: A.dailyGame, daily: () => null, current: () => null,
       player: { get: () => null, lastName: () => '', set: quiet, forget: quiet },
@@ -341,6 +343,52 @@
     return ok;
   }
 
+  // The run itself, unpacked. null: it can't be had right now, or it is damaged.
+  async function tapeOf(c) {
+    try {
+      if (c.tape) return await unpack(c.tape);
+      const r = await fetch(API + '/api/tv?game=' + c.game + (c.from === 'crown' ? '&crown=1' : '&day=' + c.day + '&name=' + encodeURIComponent(c.name)) + '&s=' + c.score);
+      const d = r.ok ? await r.json() : null;
+      if (c.from === 'crown' && d && (d.name !== c.name || d.score !== c.score)) return null; // The crown has changed hands since the list was made.
+      return d && d.tape && d.tape.g === c.game ? await unpack(d.tape) : null;
+    } catch (e) { return null; }
+  }
+  // Gets a run ready to be played on ctx, by the copy of its game for that use. tape is null when the run could not be
+  // had, copy is null when it can't be played on this device or is not real.
+  async function ready(c, ctx, use) {
+    const tape = await tapeOf(c);
+    if (!tape) return { tape: null, copy: null };
+    let copy = null;
+    try { copy = await copyOf(c.game, tape.coarse, ctx, use); } catch (e) { copy = null; }
+    if (copy && tape.gv < copy.game.tape) known(c, false); // From before the game's rules changed: it is not asked for again.
+    if (!copy || copy.game.tape !== tape.gv) return { tape, copy: null };
+    if (known(c) !== 1 && !known(c, await check(tape))) return { tape, copy: null };
+    return { tape, copy };
+  }
+
+  /* ---------- A ghost to race ----------
+     For js/ghost.js. ghosts: the runs a player can race in a game, the best first: of every name its best run, from the
+     ones the TV has (the best of the day, the crown's run and, once there are more, older days).
+     ghost: gets one of them ready on ctx: { S: the copy of the game, P: its player, T: the run }, or null. */
+  function ghosts(gid) {
+    const list = rows.filter((r) => r.game === gid && typeof r.name === 'string' && r.name && Number.isInteger(r.score)).map((r) => Object.assign({}, r, { from: 'server', name: short(r.name) }));
+    const own = mine()[gid], k = crownRun(gid), best = new Map();
+    if (own && own.tape) list.unshift(Object.assign({}, own, { from: 'mine' }));
+    if (k) list.unshift(k); // First, so that of two equal runs the one with the crown stays.
+    for (const r of list) if (known(r) !== 0 && (!best.has(r.name) || beats(r.score, best.get(r.name).score))) best.set(r.name, r);
+    return [...best.values()].sort((a, b) => (beats(a.score, b.score) ? -1 : beats(b.score, a.score) ? 1 : 0));
+  }
+  async function ghost(c, ctx) {
+    const { tape, copy } = await ready(c, ctx, 'ghost');
+    return tape && copy ? { S: copy, P: player(copy, tape), T: tape } : null;
+  }
+
+  // A fresh list of runs from the server (js/popular.js).
+  document.addEventListener('arcade-plays', (e) => {
+    if (!e.detail || !Array.isArray(e.detail.tv)) return;
+    rows = e.detail.tv; crowns = Array.isArray(e.detail.tvcrown) ? e.detail.tvcrown : [];
+  });
+
   /* ---------- 4. Sending a run in ----------
      js/arcade.js calls ended(raw) when a recorded game is over. */
   // Gives the server's answer ({ ok, on, day, top }), 'no' when it refused the run (wrong PIN, too many, not a TV
@@ -405,7 +453,7 @@
     } catch (e) { /* No TV for this run. The score itself is saved as always. */ }
   }
 
-  window.JurtuTV = { ended, pack, unpack, check, channels: CHANNELS };
+  window.JurtuTV = { ended, pack, unpack, check, channels: CHANNELS, ghosts, ghost };
 
   /* ---------- 5. The screen ---------- */
   const el = (id) => document.getElementById(id);
@@ -469,15 +517,6 @@
     // The bot comes last: it is only on when no player has a run of this game that this device can play.
     if (demos && demos[gid]) out.push({ from: 'demo', game: gid, day: 'demo', name: 'JURTU BOT', score: demos[gid].score, tape: demos[gid] });
     return out;
-  }
-  async function tapeOf(c) {
-    try {
-      if (c.tape) return await unpack(c.tape);
-      const r = await fetch(API + '/api/tv?game=' + c.game + (c.from === 'crown' ? '&crown=1' : '&day=' + c.day + '&name=' + encodeURIComponent(c.name)) + '&s=' + c.score);
-      const d = r.ok ? await r.json() : null;
-      if (c.from === 'crown' && d && (d.name !== c.name || d.score !== c.score)) return null; // The crown has changed hands since the list was made.
-      return d && d.tape && d.tape.g === c.game ? await unpack(d.tape) : null;
-    } catch (e) { return null; }
   }
 
   /* The picture. */
@@ -571,14 +610,9 @@
     for (let n = 0; n < list.length; n++) {
       const c = list[n];
       if (known(c) === 0) continue;
-      const tape = await tapeOf(c); if (my !== token) return;
+      const { tape, copy } = await ready(c, ctx, 'screen'); if (my !== token) return;
       if (!tape) { if (c.from !== 'demo' && !demos) { await getDemos(); if (my !== token) return; list = list.concat(choices(gid).filter((x) => x.from === 'demo')); } continue; }
-      let copy = null;
-      try { copy = await copyOf(gid, tape.coarse, ctx, 'screen'); } catch (e) { copy = null; }
-      if (my !== token) return;
-      if (copy && tape.gv < copy.game.tape) known(c, false); // From before the game's rules changed: it is not asked for again.
-      if (!copy || copy.game.tape !== tape.gv) continue;
-      if (known(c) !== 1) { const ok = known(c, await check(tape)); if (my !== token) return; if (!ok) continue; }
+      if (!copy) continue;
       const wait = 520 - (performance.now() - tuneAt);
       if (wait > 0 && !calmMq.matches) { await sleep(wait); if (my !== token) return; }
       show(c, tape, copy);
@@ -649,12 +683,8 @@
   if (home) new MutationObserver(kick).observe(home, { attributes: true, attributeFilter: ['hidden', 'class'] }); // A game opening or closing, and searching.
   new MutationObserver(kick).observe(document.body, { childList: true }); // The sign-in box opening or closing.
   if ('ResizeObserver' in window) new ResizeObserver(() => { fit(); if (S && P && state !== 'tuning') { try { paint(S); } catch (e) {} } }).observe(screenBox);
-  // A fresh list of runs from the server, or a run of this device's own that just went on TV.
-  document.addEventListener('arcade-plays', (e) => {
-    if (!e.detail || !Array.isArray(e.detail.tv)) return;
-    rows = e.detail.tv; crowns = Array.isArray(e.detail.tvcrown) ? e.detail.tvcrown : [];
-    chans = CHANNELS.filter((g) => A.card(g)); paintChips();
-  });
+  // A fresh list of runs from the server ("rows" and "crowns" above are up to date by now), or a run of this device's own that just went on TV.
+  document.addEventListener('arcade-plays', (e) => { if (e.detail && Array.isArray(e.detail.tv)) { chans = CHANNELS.filter((g) => A.card(g)); paintChips(); } });
   document.addEventListener('jurtu-tv', () => { chans = CHANNELS.filter((g) => A.card(g)); paintChips(); });
   /* On a big screen the TV is in the column on the right, level with the top 5 (css/arcade.css). There it is as long
      as from the top of the top 5 to the bottom of the Daily Challenge (oliver, 2026-12-22), and the screen takes the

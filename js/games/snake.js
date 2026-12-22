@@ -18,9 +18,12 @@
     { x: CX + BW / 2 + 6, y: TOP + BH + 4, dx: 1, dy: 0 },
     { x: CX - BW / 2, y: TOP + 2 * (BH + 4), dx: 0, dy: 1 },
   ];
+  // The snake's colours: head, and the two of its body. A ghost (js/ghost.js) is the same snake in pale moonlight.
+  const SKIN = Arcade.ghost ? ['#ffffff', '#c3d5ff', '#93afee'] : ['#e3ff9e', C.lime, '#a3d24c'];
   const snake = {
     W: 440, H: 440 + PAD, color: 'var(--lime)', title: 'Snake', label: 'Score',
     tape: 1, tvH: 440, // Runs can be recorded for Jurtu TV (see js/arcade.js), which shows the board without the arrow buttons.
+    ghost: true, // Those runs can be raced: one plays on a small board next to this one (js/ghost.js).
     intro: 'Eat the fruit to grow. Hitting a wall or yourself ends the run.',
     hint: '<kbd>←</kbd><kbd>↑</kbd><kbd>→</kbd><kbd>↓</kbd> or <kbd>WASD</kbd> to steer, swipe on a phone, <kbd>P</kbd> to pause',
     reset() {
@@ -97,7 +100,7 @@
       const front = this.wave.p * this.body.length;
       this.body.forEach((p, i) => {
         const bulge = 3 * Math.max(0, 1 - Math.abs(i - front) / 1.5);
-        ctx.fillStyle = i === 0 ? '#e3ff9e' : (i % 2 ? C.lime : '#a3d24c');
+        ctx.fillStyle = i === 0 ? SKIN[0] : SKIN[1 + (i + 1) % 2];
         ctx.fillRect(p.x * s + 1 - bulge, p.y * s + 1 - bulge, s - 2 + bulge * 2, s - 2 + bulge * 2);
       });
       const h = this.body[0], d = this.dir;

@@ -11,7 +11,8 @@
    bestLabel (the word in front of the best score, instead of Best / Fewest),
    tape (a number: runs of this game can be recorded for Jurtu TV, see "Jurtu TV: recording a run" below; raise the
    number whenever the game's rules or speeds change, so older recordings are no longer played), tvH (how much of the
-   game's height Jurtu TV shows, for a game with buttons under the board).
+   game's height Jurtu TV shows, for a game with buttons under the board),
+   ghost (true: the game can be raced against a saved run, see js/ghost.js; it needs tape).
    A score of null at game over is not saved anywhere (Apex GP: a race with no clean lap).
    noScore ([title, text] shown instead of the top 10 when a game ends with no score to save).
    A card's data-fmt="time" (lap times in hundredths: 1:12.34), "place" (P1) or "ms" (203 ms) changes how its scores are shown;
@@ -298,6 +299,7 @@
 
   /* ---------- Hooks ---------- */
   // js/progress.js (streaks, badges, challenges) listens here: 'open', 'over', 'saved', 'shared', 'stat', 'home'.
+  // js/ghost.js (race a ghost) listens to 'start' (a new run), 'frame' (every frame of a run) and 'fit' (the game screen is being laid out).
   // js/crown.js (the world champion's crown) listens to 'board': a fresh answer from a game's leaderboard.
   const hooks = {};
   const on = (type, fn) => { (hooks[type] = hooks[type] || []).push(fn); };
@@ -886,6 +888,7 @@
     // A recorded run notes how long every frame took, as a whole number of TICKs, and plays with exactly that.
     if (tape) { const q = Math.round(dt * TICK); tape.f.push(q); dt = q / TICK; }
     clock += dt * 1000;
+    const took = dt;
     try {
       inGame++;
       try {
@@ -893,6 +896,7 @@
         if (playGroup) playGroup.update(clock);
       } finally { inGame--; }
       frameAt = performance.now();
+      if (running) emit('frame', { id, game, dt: took, score: lastScore });
       paint();
     } catch (e) { crashed(e); return; }
     if (running) raf = requestAnimationFrame(loop);
@@ -1143,11 +1147,13 @@
   window.addEventListener('unhandledrejection', (e) => { if (e.reason && ours(e.reason.stack)) report(e.reason, false); });
   function play() {
     sfx.unlock();
-    if (phase !== 'paused' && window.track) window.track('game_start', { game_name: id });
+    const began = phase !== 'paused'; // A new run, not one that goes on after a pause.
+    if (began && window.track) window.track('game_start', { game_name: id });
     ov.hidden = true; phase = 'play'; board.hide(); next.hidden = true;
     screen.scrollTop = 0; // Back up to the game, if the game over screen was scrolled down to the top 10.
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     paintBar();
+    if (began) emit('start', { id, game, daily });
     if (game.dom) return;
     running = true; last = frameAt = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(loop);
   }
@@ -1382,7 +1388,7 @@
       const cs = getComputedStyle(screen), gap = parseFloat(cs.rowGap) || 0;
       let h = screen.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 12; // 12 = the frame around the stage
       [...screen.children].forEach((el) => {
-        if (el === stage || el.hidden) return;
+        if (el === stage || el.hidden || el.classList.contains('ghost')) return; // The ghost says itself what it needs (below).
         if (touch && !el.offsetParent) return; // Phones and tablets: the bar down the side (fixed) and the hidden keyboard line take no height.
         h -= el.offsetHeight + gap;
       });
@@ -1397,7 +1403,11 @@
     }
     let scale = 1;
     if (isFull()) {
-      const w = Math.max(160, Math.floor(room() * game.W / game.H));
+      // The ghost's board (js/ghost.js) stands beside the game when there is room there. If not it goes under the game,
+      // and says in `under` how much height it takes.
+      const cs = getComputedStyle(screen), at = { game, w: screen.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), h: room(), gap: parseFloat(cs.rowGap) || 0, under: 0 };
+      emit('fit', at);
+      const w = Math.max(160, Math.floor((at.h - at.under) * game.W / game.H));
       stage.style.maxWidth = w + 'px';
       scale = Math.max(1, cv.clientWidth / game.W);
     } else stage.style.maxWidth = game.W + 'px';
@@ -1567,6 +1577,7 @@
     // For js/crown.js: asks the leaderboard for a game's top 10 (with the place of the name on this device). The answer
     // also goes to everyone listening to 'board'. Resolves to the answer, or null when the leaderboard can't be reached.
     scores: async (gid) => { const { data, error } = await api(boardUrl(gid)); if (error || !data || !Array.isArray(data.scores)) return null; told(gid, data); return data; },
+    fit, // For js/ghost.js: lays the game screen out again (it asks for room through 'fit').
     root: ROOT, // The site's top folder, for files a game reads (like the Higher or Lower questions).
     // For games with a board per track: show the best score for that board at the top of the game screen.
     best: (bid) => { bestEl.textContent = fmtBest(bid); },

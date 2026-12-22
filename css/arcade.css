@@ -1020,6 +1020,70 @@ html.touchui.lock .toasts { top: auto; bottom: max(14px, env(safe-area-inset-bot
 @keyframes readyPulse { from { opacity: .55; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .ready { animation: none; } }
 
+/* ---------- Race a ghost (js/ghost.js) ----------
+   The small board next to the game where a top player's run plays along. js/ghost.js picks the place and the size:
+   .beside: on the right of the game, level with its top. The game and the ghost share one row of the game screen's grid
+   (.raced on the game screen), and the ghost doesn't count for the size of that row, so the game stays where it was.
+   Otherwise it is a low box right under the game, always as high as the ghost's board, so nothing moves when a run starts.
+   Before the first move the buttons show (pick another ghost, turn it off); during a run only the score and the gap. */
+.ghost {
+  --ghost: #c3d5ff; --gw: 120px;
+  display: flex; align-items: center; justify-content: center; gap: 16px; width: 100%; max-width: 440px; height: var(--gw); margin: 8px auto 0; min-width: 0;
+}
+.ghost p { margin: 0; }
+.gview { position: relative; flex: none; width: var(--gw); height: var(--gw); border-radius: 6px; overflow: hidden; background: #0d0a15; box-shadow: 0 0 0 1px rgba(195, 213, 255, .45), 0 0 26px -6px rgba(147, 175, 238, .55); }
+.gview canvas { display: block; width: 100%; height: 100%; }
+.gend { position: absolute; inset: 0; display: grid; place-items: center; font: 10px/1 var(--display); letter-spacing: .5px; color: var(--ghost); background: rgba(8, 10, 24, .66); }
+.gwords { display: flex; flex-direction: column; justify-content: center; gap: 7px; flex: 0 1 190px; min-width: 0; }
+.gtag { display: flex; align-items: center; gap: 6px; font: 9px/1 var(--display); letter-spacing: 1px; color: var(--muted); }
+.ghost svg { flex: none; width: 13px; height: 13px; fill: var(--ghost); }
+.ghost svg .eye { fill: #1b2a5e; }
+.gwho { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font: 11px/1.2 var(--display); color: var(--ghost); }
+.gwho span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gwho b { font-size: 15px; line-height: 1; font-weight: inherit; font-variant-numeric: tabular-nums; color: #fff; }
+.glead { font: 600 12px/1.25 var(--body); color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ghost.racing .glead { font: 11px/1.4 var(--display); color: #fff; }
+.ghost.racing .glead[data-mood="up"] { color: #b8e65c; }
+.ghost.racing .glead[data-mood="down"] { color: #ff9db9; }
+.ghost.racing .glead[data-mood="won"] { color: var(--gold); }
+.gbtns { display: flex; gap: 6px; }
+.gbtns button, .gon {
+  font: 9px/1 var(--display); letter-spacing: .5px; color: var(--ghost); cursor: pointer; padding: 0 4px; min-height: 30px;
+  background: rgba(195, 213, 255, .07); border: 1px solid rgba(195, 213, 255, .3); border-radius: 8px;
+}
+.gbtns button { flex: 0 1 44px; min-width: 0; }
+.gbtns .goff { margin-left: auto; color: var(--muted); }
+.gbtns button:hover, .gon:hover { background: rgba(195, 213, 255, .16); border-color: var(--ghost); color: #fff; }
+.gbtns button:focus-visible, .gon:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+html.touchui .gbtns button { min-height: 40px; }
+.ghost.racing .gbtns { display: none; }
+.ghost.low .gtag { display: none; }
+.ghost.low .gwords { gap: 5px; }
+.gon { display: none; align-items: center; gap: 8px; min-height: 40px; padding: 0 16px; }
+.ghost.asleep { height: 40px; }
+.ghost.asleep .gview, .ghost.asleep .gwords { display: none; }
+.ghost.asleep .gon { display: inline-flex; }
+.ghost.gone { visibility: hidden; } /* Its room stays, so the game doesn't jump when the run starts. */
+.game.raced .stage, .ghost.beside { grid-row: 2; grid-column: 1; }
+.ghost.beside {
+  position: absolute; top: 0; left: calc(50% + var(--gx, 0px)); width: var(--gmax, var(--gw)); max-width: none; height: auto; margin: 0;
+  flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 12px;
+}
+.ghost.beside .gwords { flex: none; width: var(--gw); }
+.ghost.big .gwords { gap: 10px; }
+.ghost.big .gtag { font-size: 11px; }
+.ghost.big .gwho { font-size: 15px; }
+.ghost.big .gwho b { font-size: 26px; }
+.ghost.big .glead { font-size: 14px; }
+.ghost.big.racing .glead { font-size: 17px; }
+.ghost.big .gend { font-size: 15px; }
+.ghost.beside .gon { padding: 0 10px; }
+@media (orientation: landscape) and (max-height: 520px) {
+  html.touchui .game.raced .stage, html.touchui .ghost.beside { grid-row: 1; } /* The bar with the buttons is down the side here, so the game is the first row. */
+}
+/* The line about the race in the Game Over box. */
+.ov .ghost-line { display: block; margin-top: 6px; color: #c3d5ff; }
+
 /* ---------- Phones: the front page ----------
    The games are tiles, two a row: the picture, the name and the best score (the words about each game are on its
    own page, and on the card on a computer). All the games then fit in about three phone screens instead of ten. */
