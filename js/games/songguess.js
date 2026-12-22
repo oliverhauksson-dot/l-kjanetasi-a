@@ -6,7 +6,8 @@
    happy and sad swapped).
    Points for a song: 100, 80, 60, 40 or 20 for the number of bugs, up to 50 for being quick, 10 for every right song in a
    row before it (at most 50), and 30 for a twist. So 1970 is the most a show can give (leaderboard/worker.js takes 2000).
-   The music is played live by the browser from the notes below (no sound files, nothing to download). */
+   The music is played live by the browser from the notes below, so there is nothing to download. The one sound file is
+   sounds/silence.wav, which has no sound in it: see "iPhones on silent". */
 (() => {
   const { ctx, clamp, sfx, setScore, over, cached, calm } = Arcade;
 
@@ -514,7 +515,28 @@
     return Arcade.shuffle(out);
   }
 
-  let S = null, T = 0, touched = false, lastUpdate = 0; // S: this show. T: seconds since the game was opened, for everything that sways.
+  /* ---------- iPhones on silent ----------
+     An iPhone or iPad on silent mutes the sound of a web page too, and this game is nothing without its music. While the
+     game is open it asks to count as a music player, which silent mode leaves alone (navigator.audioSession, iOS 17 and
+     newer). A page shown inside another page may not ask, and older iPhones can't: there a file with nothing in it plays
+     on repeat, because a page that plays a sound file counts as a music player too. That file can only start at the end
+     of a tap. Every other device is left as it is. */
+  const APPLE = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const loud = {
+    file: null,
+    ask(type) { const a = navigator.audioSession; if (!a) return false; try { a.type = type; return a.type === type; } catch (e) { return false; } },
+    on() {
+      if (!APPLE || !S || !sfx.on || document.hidden || this.ask('playback')) return;
+      if (!this.file) { this.file = new Audio((Arcade.root || '') + 'sounds/silence.wav'); this.file.loop = true; }
+      if (this.file.paused) this.file.play().catch(() => {}); // Refused when this is not a tap: the next tap tries again.
+    },
+    off() { if (!APPLE) return; this.ask('auto'); if (this.file) this.file.pause(); },
+  };
+  for (const t of ['touchend', 'click']) document.addEventListener(t, () => { if (sfx.on) loud.on(); else loud.off(); }, { capture: true, passive: true });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) loud.off(); });
+
+  let S = null, T = 0, touched = 0, lastUpdate = 0; // touched: when the player first tapped or pressed a key.
+  // S: this show. T: seconds since the game was opened, for everything that sways.
   const bugNew = () => ({ on: false, at: 0, hit: 0, arm: 0, blink: 0, next: 1 + noise() * 3, look: 0, happy: 0, sad: false, str: 0, caps: [0, 0, 0, 0, 0], drum: {} });
   const heard = () => !!(sfx.ac && sfx.ac.state === 'running');
 
@@ -613,7 +635,7 @@
     if (!S) return;
     T += dt; S.t += dt;
     if (sfx.ac && heard()) { band.desk(sfx.ac); band.out.gain.value = sfx.on ? 0.72 : 0; }
-    if (S.phase === 'door') { if (heard()) { newSong(); } else if (touched && S.t > 2) S.mute = true; }
+    if (S.phase === 'door') { if (heard()) { newSong(); } else S.mute = touched > 0 && T - touched > 2.5; }
     if (S.cut) { S.cut = false; if (S.phase === 'listen') playClue(); else if (S.phase === 'reveal' && heard() && S.t < 6) band.play(S.plain, 5, S.plain.notes.length, 0.3); }
     // The leaves.
     if (S.wipeTo) {
@@ -853,7 +875,7 @@
     if (S.phase !== 'door') return;
     const { W, floor, wide } = layout(), w = wide ? 340 : 300; const r = [W / 2 - w / 2, floor + (wide ? 96 : 130), w, 66];
     const [bw, bh] = button(r, P.coral, () => {}, true, calm() ? 0 : 1 + Math.sin(T * 5)); say(ctx, S.mute ? 'NO SOUND HERE' : 'TAP TO START THE SHOW', bw / 2, bh / 2 + 1, 23, P.ink); ctx.restore();
-    if (S.mute) say(ctx, 'This browser will not play sound.', W / 2, r[1] + 92, 17, P.cream);
+    say(ctx, S.mute ? 'This browser will not play sound.' : 'Turn your sound up!', W / 2, r[1] + 92, 17, P.cream);
   }
   function draw() {
     if (!S) return;
@@ -877,8 +899,8 @@
     color: 'var(--gold)', title: 'Song Guesser', label: 'Score', quietScore: true,
     hint: 'Pick the right ticket: tap it or press <kbd>1</kbd> to <kbd>4</kbd>. <kbd>Space</kbd> plays the tune again, <kbd>→</kbd> brings in the next bug.',
     get W() { return layout().W; }, get H() { return layout().H; },
-    reset() { band.stop(); newShow(); }, update, draw,
-    press(on) { touched = true; down = on; if (!on && Arcade.touch && S) S.hover = null; },
+    reset() { band.stop(); touched = 0; newShow(); loud.on(); }, update, draw,
+    press(on) { touched = touched || T || 0.01; down = on; if (!on && Arcade.touch && S) S.hover = null; },
     point({ x, y }) {
       if (!S) return;
       S.hover = over4(x, y);
@@ -888,15 +910,15 @@
       const z = hit(x, y); if (z) z.act();
     },
     key(e, on) {
-      touched = true; if (!on || e.repeat || !S || S.wipeTo) return;
+      touched = touched || T || 0.01; if (!on || e.repeat || !S || S.wipeTo) return;
       const n = '1234'.indexOf(String(e.code).slice(-1)); if (/^(Digit|Numpad)[1-4]$/.test(e.code)) { answer(n); return; }
       if (e.code === 'Space') { if (S.phase === 'reveal') onward(); else if (S.phase === 'listen') { S.queue = 0; playClue(); } }
       else if (e.code === 'Enter' && S.phase === 'reveal') onward();
       else if (e.code === 'ArrowRight' || e.code === 'KeyM') { if (S.phase === 'reveal') onward(); else moreBugs(); }
     },
-    stop() { band.stop(); S = null; L = null; fits.clear(); },
+    stop() { band.stop(); loud.off(); S = null; L = null; fits.clear(); },
     shareText: (s) => 'I got ' + s.score + ' points in Song Guesser on jurtu.com. Can you beat it?',
     // For tests: the songs, the band and the show that is on.
-    debug: { SONGS, arrange, band, show: () => S },
+    debug: { SONGS, arrange, band, loud, show: () => S },
   });
 })();

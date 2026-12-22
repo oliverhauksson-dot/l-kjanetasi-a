@@ -96,7 +96,8 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
   // The moving previews of the game cards (previews/*.mp4) are left to the browser too: video is asked for in pieces,
   // and megabytes of clips have no place in the offline copy. Offline, a card simply has no preview.
-  if (url.pathname.includes('/previews/')) return;
+  // The same goes for the empty sound file that Song Guesser plays on some iPhones (sounds/silence.wav).
+  if (/\/(previews|sounds)\//.test(url.pathname)) return;
   const key = url.origin + url.pathname; // Saved without ?v=..., so one copy per file.
   // A page (navigate) is asked again by its address, because a page request can't be copied with new settings.
   // redirect: 'manual' lets the browser follow redirects (like /games to /games/) the normal way.
@@ -120,7 +121,7 @@ self.addEventListener('message', (e) => {
   finish(e, caches.open(CACHE).then((c) => Promise.all(list.map(async (name) => {
     try {
       const url = new URL(name), key = url.origin + url.pathname;
-      if (url.origin !== self.location.origin || url.pathname.startsWith('/api/') || url.pathname.includes('/previews/')) return;
+      if (url.origin !== self.location.origin || url.pathname.startsWith('/api/') || /\/(previews|sounds)\//.test(url.pathname)) return;
       if (await c.match(key)) return;
       const res = await fetch(url.href, { cache: 'force-cache' });
       if (res.status === 200 && res.type === 'basic') await c.put(key, res);
