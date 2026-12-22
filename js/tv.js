@@ -1,4 +1,4 @@
-/* Jurtu TV: the screen on the front page that plays the best runs of the day, over and over.
+/* Jurtu TV: the screen on the front page that plays the best runs of the day, over and over, and changes every day.
    A run is not a video. js/arcade.js records what the player did (see "Jurtu TV: recording a run" there): the number
    the game's dice started from, how long every frame took, and every key, tap and drag. This file plays that back
    through the game's own code, so the TV shows the real run, move for move, from a few kilobytes.
@@ -12,14 +12,17 @@
    4. Sending a run in when a game ends (only with a leaderboard name, and only if it is one of the day's best).
    5. The screen itself: channels, the fast-forward, the snow between channels.
 
-   Which runs: for each game the best run of today; if nobody has played today, the best run of the last day somebody
-   did, however long ago. A demo run by JURTU BOT (tv/demo.json) is only for a game no player has a run of yet, so the
-   TV always has something on: once a player's run is there, the bot is gone from that channel for good. A player's
-   own run is kept on their device too, so their TV shows it even when the server can't be reached.
+   Which runs: for each game the best run of today. If nobody has played it today, the channel still changes at
+   midnight (UTC): it shows another one of the runs the server keeps, a different one each day and the same one for
+   every visitor, until somebody plays ("A different run every day" below). The TV also starts on another channel each
+   day. A demo run by JURTU BOT (tv/demo.json) is only for a game no player has a run of yet, so the TV always has
+   something on: once a player's run is there, the bot is gone from that channel for good. A player's own run is kept
+   on their device too, so their TV shows it even when the server can't be reached.
    The list of runs comes with the play counts that js/popular.js already asks for (GET /api/plays),
    so the front page makes no extra request; a run itself is fetched when its channel comes on (GET /api/tv).
-   A game with a crown (Snake, see js/crown.js) has one more run: the one that won the crown. It takes turns with the
-   best run of the day on that game's channel, for as long as the one who won it is number 1 ("The crown's run").
+   A game with a crown (Snake, see js/crown.js) has one more run: the one that won the crown ("The crown's run"). On
+   the day it was won it takes turns with the best run of the day on that game's channel. After that it is one of the
+   runs that come by on days nobody plays, for as long as the one who won it is number 1.
    A new game on TV: see "Jurtu TV" in README.md. */
 (() => {
   const A = window.Arcade, TW = window.TWEEN || null;
@@ -295,7 +298,8 @@
   const blank = () => blankCtx || (blankCtx = document.createElement('canvas').getContext('2d'));
 
   /* ---------- The day's runs ----------
-     rows: what the server has, newest day first and the best run first: [{ game, day, name, score, at }].
+     rows: the runs the server has: [{ game, day, name, score, at }]. A server that is not updated yet
+     (leaderboard/worker.js) only lists each game's newest day, up to 3 runs.
      "arcade:tv-mine" keeps this device's own runs, with the run itself, so they are on TV here at once (the list from
      the server is up to 10 minutes old). One the server took is like any other run. One the server could not be asked
      about (local: 1; offline, or a server that does not know the TV yet) is shown on this device only, as "Your best
@@ -332,7 +336,7 @@
   function known(c, ok) {
     const m = load('arcade:tv-ok') || {};
     if (ok === undefined) return m[idOf(c)];
-    const ids = Object.keys(m); if (ids.length > 60) ids.slice(0, ids.length - 60).forEach((id) => delete m[id]);
+    const ids = Object.keys(m); if (ids.length > 200) ids.slice(0, ids.length - 200).forEach((id) => delete m[id]);
     m[idOf(c)] = ok ? 1 : 0; keep('arcade:tv-ok', m);
     return ok;
   }
@@ -418,6 +422,21 @@
   let demoAsk = null;
   const getDemos = () => demoAsk || (demoAsk = fetch(A.root + 'tv/demo.json' + VERSION).then((r) => (r.ok ? r.json() : {})).catch(() => ({})).then((d) => { demos = d && typeof d === 'object' ? d : {}; return demos; }));
 
+  /* ---------- A different run every day ----------
+     Days are the server's (UTC). On a day somebody has played, the best run of that day is on. On every day after
+     that without a new run, the next one of the other runs is on: they are put in an order that is drawn from the date
+     of the last played day, so every visitor gets the same run on the same day, and no run comes back before all of
+     them were on. With only one run to choose from there is nothing to change to. */
+  const DAY = 864e5;
+  const dayNumber = (day) => Math.round(Date.parse(day + 'T00:00:00Z') / DAY);
+  function drawn(list, seed) {
+    const dice = A.seeded(seed), out = [...list].sort((a, b) => (a.at || 0) - (b.at || 0) || (a.name < b.name ? -1 : a.name > b.name ? 1 : a.score - b.score));
+    for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(dice() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; }
+    return out;
+  }
+  // The channel the TV starts on: the next one each day.
+  const firstChannel = () => Math.max(0, chans.indexOf(CHANNELS[dayNumber(utcDay()) % CHANNELS.length]));
+
   // The runs a channel can show, best choice first.
   function choices(gid) {
     const list = rows.filter((r) => r.game === gid && typeof r.name === 'string' && Number.isInteger(r.score)).map((r) => Object.assign({ from: 'server' }, r));
@@ -425,14 +444,27 @@
     if (own && own.tape && !list.some((r) => r.day > own.day || (r.day === own.day && r.name === own.name && !beats(own.score, r.score)))) {
       list.push(Object.assign({ from: 'mine' }, own));
     }
-    const newest = list.reduce((d, r) => (r.day > d ? r.day : d), '');
-    const out = list.filter((r) => r.day === newest).sort((a, b) => (beats(a.score, b.score) ? -1 : beats(b.score, a.score) ? 1 : (a.at || 0) - (b.at || 0)));
-    // The crown's run. When it is one of the day's runs anyway, that one gets the crown. Otherwise the two take turns.
-    const k = crownRun(gid);
+    // The crown's run. When it is one of the runs in the list anyway, that one gets the crown.
+    let k = crownRun(gid);
     if (k) {
-      const same = out.findIndex((r) => r.name === k.name && r.score === k.score);
-      if (same >= 0) out[same] = Object.assign({}, out[same], { crown: true, was: k.was });
-      else if (crownTurn[gid]) out.push(k); else out.unshift(k);
+      const same = list.findIndex((r) => r.name === k.name && r.score === k.score);
+      if (same >= 0) { list[same] = Object.assign({}, list[same], { crown: true, was: k.was }); k = null; }
+    }
+    const today = utcDay(), newest = list.reduce((d, r) => (r.day > d ? r.day : d), '');
+    const best = list.filter((r) => r.day === newest).sort((a, b) => (beats(a.score, b.score) ? -1 : beats(b.score, a.score) ? 1 : (a.at || 0) - (b.at || 0)));
+    const older = list.filter((r) => r.day !== newest);
+    let out;
+    if (newest >= today) {
+      // Somebody played today: the best run of today, in turns with the crown's run if the crown was won today too.
+      const won = k && k.at && utcDay(k.at) === today;
+      out = won ? (crownTurn[gid] ? [...best, k] : [k, ...best]) : best;
+      out = out.concat(drawn(k && !won ? [...older, k] : older, dayNumber(today))); // Only if none of today's can be played on this device.
+    } else {
+      // Nobody has yet: the next run of the ones this device can play.
+      const rest = drawn([...best.slice(1), ...older, ...(k ? [k] : [])], newest ? dayNumber(newest) : 0);
+      const all = [...best.slice(0, 1), ...rest].filter((r) => known(r) !== 0).map((r) => Object.assign({ pick: true }, r));
+      const at = all.length ? (dayNumber(today) - (newest ? dayNumber(newest) : 0)) % all.length : 0;
+      out = [...all.slice(at), ...all.slice(0, at)];
     }
     // The bot comes last: it is only on when no player has a run of this game that this device can play.
     if (demos && demos[gid]) out.push({ from: 'demo', game: gid, day: 'demo', name: 'JURTU BOT', score: demos[gid].score, tape: demos[gid] });
@@ -481,7 +513,7 @@
   const when = (c) => {
     if (c.crown) return c.was ? 'The run that took the crown from ' + c.was : 'The run that won the crown';
     if (c.from === 'demo') return 'Demo run. Play with a name to get on TV.';
-    return c.local ? 'Your best run' : 'The best run'; // Never "yesterday" or "3 days ago": no dates on purpose (2026-12-13).
+    return c.local ? 'Your best run' : c.pick ? 'Today\'s pick' : 'The best run'; // Never "yesterday" or "3 days ago": no dates on purpose (2026-12-13).
   };
   function paintChips() {
     if (chRow.childElementCount !== chans.length) {
@@ -544,6 +576,7 @@
       let copy = null;
       try { copy = await copyOf(gid, tape.coarse, ctx, 'screen'); } catch (e) { copy = null; }
       if (my !== token) return;
+      if (copy && tape.gv < copy.game.tape) known(c, false); // From before the game's rules changed: it is not asked for again.
       if (!copy || copy.game.tape !== tape.gv) continue;
       if (known(c) !== 1) { const ok = known(c, await check(tape)); if (my !== token) return; if (!ok) continue; }
       const wait = 520 - (performance.now() - tuneAt);
@@ -588,7 +621,7 @@
     if (!visible() || !watching) return;
     const dt = Math.min(Math.max(0, (t - last) / 1000), 0.1); last = t;
     try {
-      if (state === 'off') tune(0);
+      if (state === 'off') tune(firstChannel());
       else if (state === 'tuning') drawSnow();
       else if (state === 'play') {
         if (P.time < lapseTo) {

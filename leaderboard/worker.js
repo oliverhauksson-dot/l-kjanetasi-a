@@ -184,7 +184,7 @@ async function getPlays(db) {
     db.prepare('SELECT game, SUM(n) AS n, SUM(CASE WHEN day >= ? THEN n ELSE 0 END) AS w, SUM(CASE WHEN day >= ? AND day < ? THEN n ELSE 0 END) AS l FROM plays WHERE day >= ? GROUP BY game')
       .bind(weekFrom, lastFrom, weekFrom, since),
     db.prepare('SELECT game, n FROM liked WHERE n > 0'),
-    db.prepare('SELECT game, day, name, score, at FROM tapes AS t WHERE day = (SELECT MAX(day) FROM tapes WHERE game = t.game)'), // Each game's newest day.
+    db.prepare('SELECT game, day, name, score, at FROM tapes'), // The runs Jurtu TV can show: at most about TV_RUNS per game.
   ]);
   const plays = {}, week = {}, lastweek = {};
   for (const r of played.results) {
@@ -365,15 +365,16 @@ async function profile(db, body, who) {
    - Only for the games marked tv: true in GAMES (Snake, Sleigh Ride, Ski Runner), and only with a leaderboard name
      and its PIN.
    - Table tapes keeps one tape per name per game per day (that name's best run of the day), for at most TV_KEEP names
-     per game per day: the best ones. Days older than TV_DAYS are deleted as new tapes come in, so the table stays
-     small. But the newest day of a game is never deleted, however old: once a player has a run of a game, the TV
-     always has a player's run to show for it, and never goes back to the demo run by the bot.
+     per game per day: the best ones. Of each game the newest TV_RUNS runs stay, however old, and older ones are
+     deleted as new tapes of that game come in, so the table stays small. The TV needs the older runs for the days
+     nobody plays: it then shows another one of them each day (js/tv.js, "A different run every day"). And once a
+     player has a run of a game, the TV never goes back to the demo run by the bot.
    - The front page gets the list of runs with GET /api/plays, and one tape when its channel comes on.
    The tables are made here the first time they are needed, so no SQL has to be run in the D1 Console for this.
    To take a run off the TV: DELETE FROM tapes WHERE game = 'snake' AND name = 'BADNAME'; in the D1 Console
    (and DELETE FROM crowntapes WHERE name = 'BADNAME'; if it is the run that won a crown, see "The crown's run"). */
 const TV_KEEP = 3; // Runs kept per game per day. The second and third are shown if the best can't be played on a device.
-const TV_DAYS = 7; // Older days are deleted, except a game's newest day: a game nobody plays for a month still shows its last best run.
+const TV_RUNS = 30; // Runs kept per game, the newest days first: on days nobody plays, the TV shows a different one of these each day.
 const TAPE_MAX = 120000; // Letters in one tape. Two minutes of Snake is 1,500 to 9,000, so this is a run of half an hour.
 const TV_LIMIT = 30; // Tapes one visitor can get onto the TV in 10 minutes.
 let tvTable = false;
@@ -387,17 +388,13 @@ async function makeTvTable(db) {
   tvTable = true;
 }
 const tvOrder = (game) => (GAMES[game].lowerWins ? 'ASC' : 'DESC');
-// For the front page: each game's newest day, best run first.
+// For the front page: each game's runs, the newest day first and the best run of a day first.
 function tvList(rows) {
   const games = {};
-  for (const r of rows) {
-    if (!GAMES[r.game] || !GAMES[r.game].tv) continue;
-    const g = games[r.game];
-    if (!g || r.day > g[0].day) games[r.game] = [r]; else if (r.day === g[0].day) g.push(r);
-  }
+  for (const r of rows) if (GAMES[r.game] && GAMES[r.game].tv) (games[r.game] = games[r.game] || []).push(r);
   return Object.keys(games).flatMap((game) => {
     const low = GAMES[game].lowerWins;
-    return games[game].sort((a, b) => (low ? a.score - b.score : b.score - a.score) || a.at - b.at).slice(0, TV_KEEP);
+    return games[game].sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : (low ? a.score - b.score : b.score - a.score) || a.at - b.at)).slice(0, TV_RUNS);
   });
 }
 async function getTape(db, url) {
@@ -455,7 +452,8 @@ async function addTape(db, body, who) {
       ON CONFLICT (game, day, name) DO UPDATE SET score = excluded.score, at = excluded.at, tape = excluded.tape`).bind(game, day, name, score, now, text),
     db.prepare(`DELETE FROM tapes WHERE game = ? AND day = ? AND name NOT IN
       (SELECT name FROM tapes WHERE game = ? AND day = ? ORDER BY score ${tvOrder(game)}, at ASC LIMIT ${TV_KEEP})`).bind(game, day, game, day),
-    db.prepare('DELETE FROM tapes WHERE day < ? AND day < (SELECT MAX(day) FROM tapes AS t WHERE t.game = tapes.game)').bind(dayOf(now - (TV_DAYS - 1) * 864e5)),
+    // Days before the one that holds this game's TV_RUNS-th newest run. With fewer runs than that there is no such day, and nothing goes.
+    db.prepare('DELETE FROM tapes WHERE game = ? AND day < (SELECT day FROM tapes WHERE game = ? ORDER BY day DESC LIMIT 1 OFFSET ?)').bind(game, game, TV_RUNS - 1),
     db.prepare(best).bind(game, day),
   ]);
   await keepCrownTape(db, game, name, score); // Was this the run that just won the crown? ("The crown's run" below.)
@@ -464,7 +462,7 @@ async function addTape(db, body, who) {
 
 /* ---------- The crown's run ----------
    Jurtu TV also shows the run that won a game's crown (see "Crowns" below), not only the best runs of the day:
-   "The run that took the crown from OLIVER". The day's runs are deleted after a week, so that one run is copied to a
+   "The run that took the crown from OLIVER". The day's runs are deleted in time, so that one run is copied to a
    table of its own (crowntapes, one row per game) and stays for as long as the one who won it is number 1.
    - The score and the run arrive apart (POST /api/scores, then POST /api/tv a moment later, or the other way round),
      so this is tried from both: whichever comes second finds the other and makes the copy.
