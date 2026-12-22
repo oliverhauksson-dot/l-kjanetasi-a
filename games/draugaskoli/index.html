@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Draugaskóli test</title>
+<meta name="claude:search" content="A small playable test of a top-down 3D zombie survival game set in the canteen of a made-up Icelandic ghost school. The player moves, aims, dashes and fires a staple gun and a chalk blaster at zombies that burst into green slime. Works with mouse and keyboard or two thumbs on a phone, and has sliders for speed and difficulty.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600;700&family=Tilt+Neon&display=swap">
+<style>
+:root{color-scheme:dark;--ink:#f4f1ea;--dim:#b9bfc6;--night:#0a1118;--panel:#0e1a22;--line:#2c4350;--pink:#ff4f9a;--teal:#3fd0ea;--slime:#7df23a;--jacket:#ffb21c}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--night);color:var(--ink);font:600 16px/1.45 Barlow,system-ui,sans-serif;overflow:hidden;overscroll-behavior:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#game{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:0}
+body[data-mode=play]:not(.touch) #game{cursor:crosshair}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation;min-height:44px}
+button:focus-visible,input:focus-visible{outline:3px solid var(--teal);outline-offset:3px}
+[hidden]{display:none!important}
+.neon{font-family:"Tilt Neon",Barlow,sans-serif;font-weight:400;color:#ffe3ef;text-shadow:0 0 .08em #ff7db4,0 0 .35em #ff2f86,0 0 .9em #c4105f}
+.neon.blue{color:#e2fbff;text-shadow:0 0 .08em #7fe6ff,0 0 .35em #12b5e0,0 0 .9em #0a6f96}
+.big{background:var(--jacket);color:#231600;border-radius:10px;padding:13px 30px;font-weight:700;font-size:20px;min-height:54px}
+.big:hover{background:#ffc857}
+.plain{border:1.5px solid var(--line);background:#0e1a22d9;border-radius:10px;padding:9px 16px}
+.plain:hover{border-color:var(--teal)}
+.screen{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;padding:20px;overflow:auto}
+body.ready[data-mode=title] #title,body[data-mode=pause] #paused,body[data-mode=over] #over{display:flex}
+#title{background:linear-gradient(#0a111800 30%,#0a1118cc 78%);justify-content:flex-end;padding-bottom:max(5vh,20px)}
+#paused,#over{background:#0a1118b8}
+h1{margin:0;font-size:clamp(46px,10.5vw,118px);line-height:1}
+h2{margin:0;font-size:clamp(38px,7vw,72px);line-height:1.05}
+p{margin:0;max-width:46ch;text-wrap:balance}
+.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.how{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 22px;color:var(--ink);font-size:16px}
+.how b{color:var(--jacket);font-weight:700}
+.touch .mouse,body:not(.touch) .thumb{display:none!important}
+#hud{position:fixed;inset:0;pointer-events:none;display:none;text-shadow:0 1px 4px #000c}
+body[data-mode=play] #hud,body[data-mode=pause] #hud{display:block}
+#life{position:absolute;left:18px;top:16px;width:min(300px,40vw)}
+.bar{height:16px;border-radius:5px;background:#0a1118b3;overflow:hidden;box-shadow:0 0 0 1.5px #ffffff2e}
+.bar i{display:block;height:100%;transform-origin:left;background:var(--slime)}
+.danger #hp{background:#ff4b3e}
+#stam{height:8px;margin-top:6px}#stam i{background:var(--teal)}#stam.low i{background:#5c7c88}
+#hpn{position:absolute;left:8px;top:-3px;font-weight:700;font-size:15px;color:#fff}
+#clock{position:absolute;top:10px;left:50%;transform:translateX(-50%);font-size:34px;line-height:1.1}
+#count{position:absolute;right:76px;top:14px;text-align:right;line-height:1.1;font-size:15px}
+#count b{font-size:26px;font-weight:700;margin-right:6px}
+#combo{color:var(--slime);height:20px}
+#pause{position:absolute;right:16px;top:12px;width:48px;height:48px;border-radius:10px;background:#0a111899;pointer-events:auto;display:grid;place-items:center}
+#pause::before{content:"";width:14px;height:18px;border:solid var(--ink);border-width:0 5px}
+#guns{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);display:flex;gap:8px}
+#guns button{pointer-events:auto;padding:8px 16px;border-radius:9px;background:#0a111899;color:var(--dim);border:1.5px solid transparent}
+#guns .on{color:#fff;border-color:var(--jacket);background:#0a1118d9}
+#guns span{color:var(--jacket);margin-right:7px}
+.pad{position:absolute;pointer-events:auto;border-radius:50%;background:#0a11188c;border:2px solid #ffffff52;display:grid;place-items:center;font-weight:700}
+#dash{right:22px;bottom:24px;width:92px;height:92px;border-color:var(--teal);font-size:18px}
+#swap{right:126px;bottom:22px;width:70px;height:70px;border-color:var(--jacket);font-size:14px}
+.stick{position:absolute;left:-60px;top:-60px;width:120px;height:120px;border-radius:50%;border:2px solid #ffffff4d;background:#0a111840}
+.stick i{position:absolute;left:32px;top:32px;width:52px;height:52px;border-radius:50%;background:#ffffff80}
+#tune{position:fixed;inset:0;background:#0a1118b8;display:grid;place-items:center;padding:14px;overflow:auto;z-index:5}
+#tune>div{width:min(440px,100%);background:var(--panel);border:1.5px solid var(--line);border-radius:14px;padding:20px}
+#tune h3{margin:0 0 10px;font-size:24px;line-height:1.1}
+#tune label{display:grid;grid-template-columns:1fr auto;margin-top:6px}
+#tune output{color:var(--jacket)}
+input[type=range]{grid-column:1/-1;width:100%;height:34px;margin:0;accent-color:var(--jacket);font-size:16px}
+#tune .row{justify-content:space-between;margin-top:14px}
+#fps{color:var(--dim);font-size:14px;font-weight:500;margin-top:8px}
+.stats{display:flex;gap:30px;font-size:16px;color:var(--dim)}
+.stats span{flex:1;white-space:nowrap}.stats b{display:block;font-size:40px;line-height:1.1;color:#fff}
+#loading{position:fixed;inset:0;display:grid;place-content:center;gap:14px;text-align:center;background:var(--night);padding:20px;transition:opacity .4s}
+#loading .bar{width:min(300px,70vw);margin:auto}#loading .bar i{transform:scaleX(0);background:var(--pink)}
+.ready #loading{opacity:0;pointer-events:none}
+@media(max-width:600px){#clock{font-size:26px;top:14px}#life{left:12px;width:36vw}#count{right:68px}#count b{font-size:22px}#pause{right:10px}.stats{gap:20px}}
+.touch #guns{display:none}
+@media(max-width:380px){#count{font-size:0}}
+@media(max-height:460px){#title{gap:8px;padding-bottom:12px}h1{font-size:56px}.how{font-size:14px}.screen{gap:10px}}
+@media(prefers-reduced-motion:reduce){#loading{transition:none}}
+</style>
+</head>
+<body data-mode="title">
+<canvas id="game" tabindex="0" aria-label="The game"></canvas>
+<div id="hud">
+  <div id="life"><div class="bar"><i id="hp"></i></div><span id="hpn">100</span><div class="bar" id="stam"><i id="st"></i></div></div>
+  <div id="clock" class="neon blue"><span id="time">0:00</span></div>
+  <div id="count"><b id="kills">0</b>slimed<div id="combo"></div></div>
+  <button id="pause" aria-label="Pause"></button>
+  <div id="guns"><button id="g1" class="on"><span>1</span>Staple gun</button><button id="g2"><span>2</span>Chalk blaster</button></div>
+  <button id="dash" class="pad thumb">Dash</button><button id="swap" class="pad thumb"><span>Chalk</span></button>
+  <div id="sl" class="stick" hidden><i></i></div><div id="sr" class="stick" hidden><i></i></div>
+</div>
+<div id="title" class="screen">
+  <h1 class="neon blue">Draugaskóli</h1>
+  <p>A small test of the canteen. Stay alive as long as you can.</p>
+  <div class="how mouse"><span><b>WASD</b> move</span><span><b>Mouse</b> aim, hold to shoot</span><span><b>Space</b> dash</span><span><b>1 and 2</b> change weapon</span></div>
+  <div class="how thumb"><span><b>Left thumb</b> move</span><span><b>Right thumb</b> aim and shoot</span><span><b>Dash</b> gets you out of trouble</span></div>
+  <div class="row"><button id="play" class="big">Play</button><button id="tune1" class="plain">Sliders</button><button id="sound" class="plain" aria-pressed="true">Sound is on</button></div>
+</div>
+<div id="paused" class="screen"><h2 class="neon">Paused</h2><div class="row"><button id="resume" class="big">Keep playing</button><button id="tune2" class="plain">Sliders</button><button id="restart" class="plain">Start over</button></div></div>
+<div id="over" class="screen"><h2 class="neon">They got you</h2><div class="stats"><span><b id="oTime">0:00</b>alive</span><span><b id="oKills">0</b>slimed</span><span><b id="oBest">0</b>best in a row</span></div><div class="row"><button id="again" class="big">Play again</button><button id="tune3" class="plain">Sliders</button></div></div>
+<div id="tune" hidden><div role="dialog" aria-label="Sliders"><h3>Sliders</h3><div id="sliders"></div><label>Graphics<button id="gfx" class="plain">Best</button></label><div id="fps">Measuring speed</div><div class="row"><button id="normal" class="plain">Back to normal</button><button id="tuneClose" class="big">Done</button></div></div></div>
+<div id="loading"><div class="neon blue" style="font-size:40px">Draugaskóli</div><div class="bar"><i id="bar"></i></div><div id="load">Opening the canteen</div></div>
+<script src="../wingsuit/three.min.js"></script>
+<script src="data.js"></script>
+<script src="world.js"></script>
+<script src="sound.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
