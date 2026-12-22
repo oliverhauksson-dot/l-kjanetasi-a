@@ -1859,7 +1859,7 @@
     ownQuality: 1, lowest: false, // The shell leaves the picture quality to this game (see setQuality()); lowest: it can't go lighter.
     quietScore: true, // The score goes up every metre, so coins and jumps get their own sounds instead.
     intro: 'Pick skis or a snowboard and your outfit, then drop in to an endless 3D terrain park with real physics. Throw your spins, flips and corks at the lip, let go to land, and come down on the steep part. Grind rails, fly out of the halfpipe, ski over the village rooftops and send the mega jump. Beat the park challenge in every section, and stay off the fence.',
-    hint: '<kbd>←</kbd> <kbd>→</kbd> to steer and spin. Hold <kbd>Space</kbd>, let go to jump. In the air: <kbd>W</kbd> <kbd>S</kbd> to flip, both together for a cork, let go to land. Hold <kbd>1</kbd>-<kbd>9</kbd> or <kbd>E</kbd> to grab, <kbd>Z</kbd> for a shifty. On the snow: <kbd>W</kbd> tuck, <kbd>S</kbd> brake. <kbd>V</kbd> camera, <kbd>P</kbd> pause. Phone: hold a side to steer, swipe up and lift to jump, swipe in the air to flip, hold GRAB to grab, tap it for a shifty',
+    hint: '<kbd>←</kbd> <kbd>→</kbd> to steer and spin. Hold <kbd>Space</kbd>, let go to jump. In the air: <kbd>W</kbd> <kbd>S</kbd> to flip, flip and spin together for a cork, let go to land. Hold <kbd>1</kbd>-<kbd>9</kbd> or <kbd>E</kbd> to grab, <kbd>Z</kbd> for a shifty. On the snow: <kbd>W</kbd> tuck, <kbd>S</kbd> brake. <kbd>V</kbd> camera, <kbd>P</kbd> pause. Phone: hold a side to steer, swipe up and lift to jump, swipe in the air to flip, hold GRAB to grab, tap it for a shifty',
 
     reset() {
       locked = true; // Keep the screen shape until the game is closed.
@@ -3582,7 +3582,7 @@
       const nk = !this.air && !this.grind && !this.crash && this.nextKicker();
       if (nk) { const r = this.spd / nk.want; text(r > 1.13 ? 'TOO FAST' : r < 0.87 ? 'TOO SLOW' : 'GOOD SPEED', 14, H - 58, 8, r > 1.13 ? '#ff9d2f' : r < 0.87 ? '#7fe3ff' : '#8df0a0', 'left'); }
       { ctx.font = font(24); const w = ctx.measureText(String(Math.round(kmh))).width; text('KM/H', 20 + w, H - 27, 7, '#dfe6f4', 'left'); }
-      if (this.air && this.airT > 0.35 && !this.crash) {
+      if (this.air && this.airT > 0.35 && this.t >= 4 && !this.crash) {
         // While you are up: air time, how far round you have spun or flipped so far, and your grab.
         const live = [this.trick().name, this.shiftyName(this.shifties), this.grabName(this.grabs),
           this.grabOn >= 0 ? this.poseName(this.grabOn) + ' ' + this.grabHeldT.toFixed(1) + 's' : ''].filter(Boolean).join(' ');
