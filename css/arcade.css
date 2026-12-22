@@ -1205,10 +1205,14 @@ html.touchui.lock .toasts { top: auto; bottom: max(14px, env(safe-area-inset-bot
    the TV between the rows. Here the TV stays while searching or with a category picked too, as it is beside the
    games and not above them (on smaller screens it steps aside then, so the games come up). ---------- */
 @media (min-width: 1180px) {
-  .wrap { max-width: 1180px; margin: 0; }
+  /* The page takes the whole width of the window (oliver, 22 Dec 2026: a big iMac screen was half empty when it
+     stopped at 1180 px), and the TV column grows with it, from 320 px up to 440 px. */
+  .wrap { max-width: none; margin: 0; }
   html.xmas .marquee > p { max-width: min(60ch, calc(100% - 120px)); } /* Room for the Christmas tree at the right of the title. */
   .wrap > :is(.boards, .profile) { width: 100%; max-width: 860px; } /* The Leaderboard and My badges keep their width. */
-  #home { grid-template-columns: minmax(0, 1fr) 320px; column-gap: 28px; }
+  #home { --tvw: clamp(320px, 20vw, 440px); grid-template-columns: minmax(0, 1fr) var(--tvw); column-gap: 28px; }
+  #home .shelves .tile { width: clamp(124px, calc((100% - 84px) / 8), 190px); } /* Bigger games in the rows when there is room: eight fill a row. */
+  #home .menu { grid-template-columns: repeat(auto-fill, minmax(min(340px, 40%), 1fr)); } /* Search results and categories: more cards across on a wide screen. */
   #home > * { grid-column: 1; }
   #home > .tv {
     grid-column: 2; grid-row: 3 / span 4; align-self: start; position: sticky; top: 16px; /* Row 3: level with the top 5. */
@@ -1219,7 +1223,7 @@ html.touchui.lock .toasts { top: auto; bottom: max(14px, env(safe-area-inset-bot
   }
   .tv .tvtag { margin: 0 0 12px; font-size: 9px; letter-spacing: .5px; white-space: nowrap; } /* "JURTU TV · BEST RUNS OF THE DAY" on one line. */
   .tv .tvset { width: 100%; margin: 0 0 14px; align-self: stretch; grid-template-rows: minmax(0, 1fr) auto; align-content: stretch; }
-  .tv .tvscreen { aspect-ratio: auto; min-height: 213px; } /* At least 4:3 (284 px wide), taller when the box is longer. */
+  .tv .tvscreen { aspect-ratio: auto; min-height: calc((var(--tvw) - 38px) * .75); } /* At least 4:3, taller when the box is longer. */
   .tv .tvinfo { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "game score" "who score" "btns btns"; column-gap: 14px; align-items: start; }
   .tv .tvgame { grid-area: game; font-size: 17px; margin: 0 0 6px; }
   .tv .tvwho { grid-area: who; }
