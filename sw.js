@@ -33,6 +33,8 @@ CORE.push('js/ticker.js');
 CORE.push('js/crown.js');
 // The sidebar on the left of every page, with Home, search and the game categories.
 CORE.push('css/sidebar.css', 'js/sidebar.js');
+// The top 5 and the rows of games on the front page, and the game picker of the Leaderboard on phones.
+CORE.push('js/shelves.js', 'js/boardpick.js');
 const HOME = new URL('./', self.location).href;
 
 self.addEventListener('install', (e) => {

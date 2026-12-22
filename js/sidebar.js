@@ -81,6 +81,7 @@
 
   // The test for each kind of list: is this card (or box) in it? For Recently played also its place in the list.
   function picker(key) {
+    if (key === 'all') return (el) => !!el.dataset.game; // Every card, and none of the other boxes.
     if (key === 'new') return (el) => !!(el.dataset.new && el.dataset.new >= today);
     if (key === 'recent') {
       // Before this list existed, the games with a saved best score count as played.
@@ -177,8 +178,8 @@
     else if (!key && how === 'click') window.scrollTo({ top: 0, behavior: calm() ? 'auto' : 'smooth' });
   }
 
-  // A click on a sidebar link, a category button or ✕ ALL GAMES on the front page.
-  // how: 'all' for All games and ✕ ALL GAMES, which stay by the games instead of going up to the top.
+  // A click on a sidebar link, a category button or ◀ HOME on the front page.
+  // how: 'all' for the category buttons and ◀ HOME, which stay by the games instead of going up to the top.
   function go(a, e, how) {
     const url = new URL(a.href, location.href);
     if (url.pathname !== location.pathname) return; // Another page (Game guides, About...): the browser goes there.
@@ -193,9 +194,6 @@
 
   // The category buttons above the cards, made from the sidebar's categories (with their icons).
   if (chips) {
-    const all = document.createElement('a');
-    all.href = './'; all.dataset.side = 'home'; all.textContent = 'All games';
-    chips.append(all);
     cats().forEach((c) => {
       const a = document.createElement('a');
       a.href = c.getAttribute('href'); a.dataset.side = c.dataset.side;
@@ -206,6 +204,8 @@
     chips.addEventListener('click', (e) => { const a = e.target.closest('a'); if (a) go(a, e, 'all'); });
   }
   $('catall').addEventListener('click', (e) => go(e.currentTarget, e, 'all'));
+  // The "All" links of the rows of games on the front page (js/shelves.js), and any other link marked data-go.
+  home.addEventListener('click', (e) => { const a = e.target.closest('a[data-go]'); if (a) go(a, e); });
   // Searching looks through every game, so a picked category lets go.
   if (box) box.addEventListener('input', () => { if (current && box.value) { history.replaceState(history.state, '', plain()); show(''); } });
   // The browser's Back and Forward buttons move between the categories.
