@@ -1,6 +1,10 @@
-/* Game search on the front page: typing in the box hides every game card whose name
-   (or short description) doesn't match. It reads the cards straight from the page,
-   so a new game card added to index.html is searchable without changing this file. */
+/* Game search on the front page: typing in the box shows every game whose NAME has what you typed in it ("y" shows
+   Memory, Rhythm Jumper and Territory.io: every name with a y in it). Games with a word that starts with it come first
+   ("po": Pong, Ping Pong, Police Chase, Pool). The words about each game don't count, so a search finds what it says.
+   While searching, the top 5 and the rows of games step aside and the results show right under the box.
+   When no name has it, the closest names show instead, under "Did you mean:" ("snaek" shows Snake, "pinpong" Ping
+   Pong): a letter or two wrong, missing, extra or swapped round still finds the game. Enter opens the first one.
+   It reads the cards straight from the page, so a new game card is searchable without changing this file. */
 (() => {
   const box = document.getElementById('gsearch');
   const menu = document.getElementById('menu');
@@ -10,28 +14,69 @@
   // Lower case, no accents, and only letters and digits, so "snap-grid", "Snap Grid" and "snapgrid" all match.
   const norm = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 
+  // How many letters must change, go, come or swap places to turn a into b (Damerau-Levenshtein distance).
+  function dist(a, b) {
+    const d = [];
+    for (let i = 0; i <= a.length; i++) d.push([i]);
+    for (let j = 1; j <= b.length; j++) d[0][j] = j;
+    for (let i = 1; i <= a.length; i++) {
+      for (let j = 1; j <= b.length; j++) {
+        d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+        if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+      }
+    }
+    return d[a.length][b.length];
+  }
+  // Nothing matched: the games whose name is closest to what was typed (at most 3, all equally close). Compared with each word of the name,
+  // the whole name, and its start (so a half-typed name with a slip in it counts too). Short searches get fewer slips.
+  const MEAN = 3;
+  function closest(cards, words) {
+    const q = words.join('');
+    if (q.length < 3) return [];
+    const slips = q.length <= 4 ? 1 : q.length <= 7 ? 2 : 3;
+    return cards.map((card, i) => {
+      const name = norm(card.querySelector('h2') ? card.querySelector('h2').textContent : card.dataset.game);
+      const whole = name.replace(/ /g, '');
+      const tries = [...name.split(' '), whole];
+      for (let n = q.length - 1; n <= q.length + 1; n++) if (n > 0 && n < whole.length) tries.push(whole.slice(0, n));
+      return { card, i, d: Math.min(...tries.map((t) => dist(q, t))) };
+    }).filter((m) => m.d <= slips).sort((x, y) => x.d - y.d || x.i - y.i)
+      .filter((m, _, all) => m.d === all[0].d) // Only the closest: "snaek" is Snake, not also Stack Tower.
+      .slice(0, MEAN).map((m) => m.card);
+  }
+
   const filter = () => {
     const words = norm(box.value).split(' ').filter(Boolean);
     let shown = 0;
     menu.querySelectorAll('[data-game]').forEach((card) => {
-      const h = card.querySelector('h2'), p = card.querySelector('p');
+      const h = card.querySelector('h2');
       const name = norm(h ? h.textContent : card.dataset.game);
-      const text = name + ' ' + name.replace(/ /g, '') + ' ' + norm(p ? p.textContent : '') + ' ' + card.dataset.game;
+      const text = name + ' ' + name.replace(/ /g, ''); // "snap grid" and "snapgrid" both find Snap Grid.
       const hit = words.every((w) => text.includes(w));
       card.hidden = !hit;
+      // A name that starts with the search (or has a word that does) comes first.
+      const first = words.length && (' ' + name).includes(' ' + words[0]);
+      if (words.length) card.style.order = hit ? (first ? '-1' : '0') : '';
+      else if (card.dataset.searchOrder) card.style.order = ''; // The search was emptied: back to the usual order.
+      if (words.length) card.dataset.searchOrder = '1'; else delete card.dataset.searchOrder;
       if (hit) shown++;
     });
+    // No name has it: show the closest games instead, the closest first.
+    const near = shown === 0 && words.length ? closest([...menu.querySelectorAll('[data-game]')], words) : [];
+    near.forEach((card, i) => { card.hidden = false; card.style.order = String(i - near.length); });
     document.getElementById('home').classList.toggle('searching', words.length > 0);
     none.hidden = shown > 0;
     if (shown === 0) none.querySelector('b').textContent = box.value.trim();
+    const mean = document.getElementById('gmean'); if (mean) mean.hidden = !near.length;
   };
 
   box.addEventListener('input', filter);
   box.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && box.value) { box.value = ''; filter(); }
-    // Enter opens the first game that is still shown.
+    // Enter opens the first game that is shown (the first one on the screen, so the lowest order).
     if (e.key === 'Enter') {
-      const first = menu.querySelector('[data-game]:not([hidden])');
+      const shown = [...menu.querySelectorAll('[data-game]:not([hidden])')];
+      const first = shown.sort((a, b) => (Number(a.style.order) || 0) - (Number(b.style.order) || 0))[0];
       if (first && box.value.trim()) { e.preventDefault(); first.click(); }
     }
   });
