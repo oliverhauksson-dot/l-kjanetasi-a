@@ -26,20 +26,27 @@
     text.split(/\r?\n/).forEach((raw, i) => {
       const line = raw.trim(), n = i + 1;
       if (!line || line.startsWith('#')) return;
-      const head = line.match(/^(TITLE|TOPIC|UNIT|GAP|POPULAR|PHOTOS)\s*:\s*(.*)$/i);
+      const head = line.match(/^(TITLE|TOPIC|UNIT|GAP|POPULAR|PHOTOS|NUMBERS)\s*:\s*(.*)$/i);
       if (head) {
         const kind = head[1].toUpperCase(), value = head[2].trim();
         if (kind === 'TITLE') title = value;
-        else if (kind === 'TOPIC') { const [emoji, name] = splitEmoji(value); topic = { emoji: emoji || '❓', name: name || 'Quiz', unit: '', gap: 0, times: 0, popular: false, wide: false, cards: [] }; topics.push(topic); }
+        else if (kind === 'TOPIC') { const [emoji, name] = splitEmoji(value); topic = { emoji: emoji || '❓', name: name || 'Quiz', unit: '', gap: 0, times: 0, popular: 0, wide: false, large: false, compact: false, cards: [] }; topics.push(topic); }
         else if (!topic) skipped.push([n, raw, kind + ' must come after a TOPIC line']);
         else if (kind === 'UNIT') topic.unit = value;
         else if (kind === 'POPULAR') {
-          if (/^(yes|no)$/i.test(value)) topic.popular = /^yes$/i.test(value);
-          else skipped.push([n, raw, 'POPULAR must be yes or no']);
+          // yes is the same as 20. A bigger number, like 200, mixes in more of the cards further down (see drawPopular).
+          if (/^(yes|no)$/i.test(value)) topic.popular = /^yes$/i.test(value) ? 20 : 0;
+          else if (/^\d+$/.test(value) && Number(value) > 0) topic.popular = Number(value);
+          else skipped.push([n, raw, 'POPULAR must be yes, no or a number like 200']);
         }
         else if (kind === 'PHOTOS') {
-          if (/^(wide|square)$/i.test(value)) topic.wide = /^wide$/i.test(value);
-          else skipped.push([n, raw, 'PHOTOS must be wide or square']);
+          if (/^(wide|big|square)$/i.test(value)) { topic.wide = /^wide$/i.test(value); topic.large = /^big$/i.test(value); }
+          else skipped.push([n, raw, 'PHOTOS must be wide, big or square']);
+        }
+        // NUMBERS: short shows 1 234 000 000 as "1.23 billion".
+        else if (kind === 'NUMBERS') {
+          if (/^(short|full)$/i.test(value)) topic.compact = /^short$/i.test(value);
+          else skipped.push([n, raw, 'NUMBERS must be short or full']);
         }
         // GAP: x4 is a gap in times (at most 4 times bigger or smaller). GAP: 8 is a gap in plain numbers.
         else if (/^x\s*\d/i.test(value) && toNumber(value.slice(1)) > 1) { topic.times = toNumber(value.slice(1)); topic.gap = 0; }
@@ -84,10 +91,10 @@
     .catch(() => { quizError = 'The questions could not load. Check your connection and try again.'; });
 
   // A Commons file name becomes a 250 pixel wide picture, and its credit links to the file's page on Commons.
-  // A wide photo on a sharp screen (most phones) asks for 500 pixels, so it does not look blurry.
+  // A wide or big photo on a sharp screen (most phones) asks for 500 pixels, so it does not look blurry.
   const commons = (photo) => encodeURIComponent(photo.slice(5).trim().replace(/ /g, '_'));
-  const photoUrl = (photo, wide) => (photo.startsWith('File:')
-    ? 'https://commons.wikimedia.org/wiki/Special:FilePath/' + commons(photo) + '?width=' + (wide && devicePixelRatio > 1.3 ? 500 : 250) : photo);
+  const photoUrl = (photo, large) => (photo.startsWith('File:')
+    ? 'https://commons.wikimedia.org/wiki/Special:FilePath/' + commons(photo) + '?width=' + (large && devicePixelRatio > 1.3 ? 500 : 250) : photo);
   // Is card c near enough to card not? GAP: 8 is at most 8 apart, GAP: x4 is at most 4 times bigger or smaller.
   // A bonus card is always near enough.
   function near(t, c, not) {
@@ -105,8 +112,15 @@
     const m = url.match(/^https:\/\/(?:upload|thumb)\.wikimedia\.org\/wikipedia\/commons\/(?:thumb\/)?[0-9a-f]\/[0-9a-f]{2}\/([^/?]+)/);
     return m ? 'https://commons.wikimedia.org/wiki/File:' + m[1] : url;
   }
+  // With NUMBERS: short, big numbers are easier to read: "1.23 billion", "456 million". Two decimals for billions, none for millions.
+  function compact(v) {
+    const m = Math.round(Math.abs(v) / 1e6), sign = v < 0 ? '-' : '';
+    if (m >= 1000) return sign + (Math.round(Math.abs(v) / 1e7) / 100).toFixed(2) + ' billion';
+    return m >= 1 ? sign + m + ' million' : '';
+  }
   // 12,345 gets a comma, 1969 does not (it may be a year). In a topic with big numbers (city populations) 2,484 gets one too.
-  const fmt = (v, t) => (Math.abs(v) >= (t && t.big ? 1000 : 10000) ? v.toLocaleString('en', { maximumFractionDigits: 2 }) : String(Math.round(v * 100) / 100));
+  const fmt = (v, t) => ((t && t.compact && compact(v)) || full(v, t));
+  const full = (v, t) => (Math.abs(v) >= (t && t.big ? 1000 : 10000) ? v.toLocaleString('en', { maximumFractionDigits: 2 }) : String(Math.round(v * 100) / 100));
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 
   const game = {
@@ -156,7 +170,7 @@
     // Takes a card from the topic to go next to not. Null if there is none left.
     // It prefers a card with a different number, and if the topic has a GAP, the number is at most GAP away from not's
     // (see near() above).
-    // With POPULAR: yes, cards near the top of the topic are much more likely to be picked.
+    // With POPULAR, cards near the top of the topic are much more likely to be picked.
     draw(t, not) {
       const d = this.deck(t);
       if (t.popular) return this.drawPopular(t, d, not);
@@ -170,9 +184,10 @@
       const fits = (c) => !not || (c !== not && c.name !== not.name && near(t, c, not));
       // A card's weight is (its place in the list + 20) to the power -1.5, so the first 100 cards of a big list come up about 2 times in 3.
       // In a small topic (20 cards) the first card is only about 3 times as likely as the last.
+      // POPULAR: 200 puts 200 in the place of 20: the first 100 cards come up about 1 time in 5, the first 1,000 about 3 times in 4.
       const pick = (ok) => {
         let best = -1, total = 0;
-        d.forEach((c, i) => { if (!ok(c)) return; const w = Math.pow(c.rank + 20, -1.5); total += w; if (Math.random() * total < w) best = i; });
+        d.forEach((c, i) => { if (!ok(c)) return; const w = Math.pow(c.rank + t.popular, -1.5); total += w; if (Math.random() * total < w) best = i; });
         return best;
       };
       let i = pick((c) => fits(c) && (!not || c.value !== not.value));
@@ -195,7 +210,8 @@
       return pool[pool.length - 1];
     },
     card(c, shown) {
-      const b = el('div', c.photo && c.topic.wide ? 'hlc wide' : 'hlc');
+      // PHOTOS: big also changes the cards without a photo: the emoji gets a box as big as a photo, so the two cards line up.
+      const b = el('div', c.topic.large ? 'hlc large' : c.photo && c.topic.wide ? 'hlc wide' : 'hlc');
       b.style.setProperty('--len', Math.max(fmt(c.value, c.topic).length, 4)); // Long numbers get a smaller font, so they fit the card.
       const name = el('b', 'hln', c.short);
       if (c.note) name.append(el('small', '', c.note));
@@ -214,7 +230,7 @@
     photo(c) {
       const img = el('img', 'hlimg'); img.alt = ''; img.decoding = 'async'; img.referrerPolicy = 'no-referrer';
       img.onerror = () => { img.closest('.hlc')?.querySelector('.hlcred')?.remove(); img.replaceWith(el('span', 'hle', c.emoji)); };
-      img.src = photoUrl(c.photo, c.topic.wide);
+      img.src = photoUrl(c.photo, c.topic.wide || c.topic.large);
       return img;
     },
     // A new topic: both cards change.

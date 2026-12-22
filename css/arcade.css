@@ -290,6 +290,12 @@ input.pin::placeholder { -webkit-text-security: none; }
 /* PHOTOS: wide in the questions file (places, not faces): the photo is as wide as the card. */
 .hlc.wide { padding-top: 10px; align-content: start; } /* From the top, so the two photos line up whatever the text under them. */
 .hlc.wide .hlimg { width: min(100%, 260px); height: auto; aspect-ratio: 3 / 2; object-position: 50% 50%; }
+/* PHOTOS: big in the questions file (the artists of songs): a big square photo, and the emoji of a card without one gets a box just as big. */
+.hlc.large { padding-top: 10px; align-content: start; }
+.hlc.large .hlimg, .hlc.large .hle { width: min(100%, 150px); height: auto; aspect-ratio: 1; }
+.hlc.large .hlv { font-size: min(20px, calc(125cqw / var(--len, 6))); } /* "1.23 billion" has narrow letters, so it can be bigger. */
+.hlc.large .hle { display: grid; place-content: center; font-size: 56px; border-radius: 10px; background: linear-gradient(150deg, #3a3052, #1c1629); }
+@media (max-height: 640px) { .hlc.large .hlimg, .hlc.large .hle { width: 84px; } .hlc.large .hle { font-size: 40px; } }
 .hlcred { font-size: 9px; line-height: 1.3; color: var(--muted); text-decoration: none; opacity: .8; overflow-wrap: anywhere; }
 .hlcred:hover { text-decoration: underline; }
 .hln { font: 600 15px/1.3 var(--body); min-height: 2.6em; display: grid; place-content: center; overflow-wrap: anywhere; }
@@ -314,6 +320,9 @@ input.pin::placeholder { -webkit-text-security: none; }
   .hlimg { width: 52px; height: 52px; }
   .hlc.wide { padding-top: 6px; }
   .hlc.wide .hlimg { width: auto; height: 70px; }
+  .hlc.large { padding-top: 6px; }
+  .hlc.large .hlimg, .hlc.large .hle { width: 62px; }
+  .hlc.large .hle { font-size: 30px; }
   .hln { min-height: 0; font-size: 13px; line-height: 1.2; }
   .hlu { font-size: 11px; }
   .hlask { font-size: 13px; }
