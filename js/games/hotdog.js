@@ -1,8 +1,10 @@
 /* Hot Dog Rush (working name, game id "hotdog"). Loaded on demand by js/arcade.js the first time the game is opened.
    You stand inside a small hot dog stand and look out over the counter. Customers show what they want in a bubble.
    One hot dog: a bun, onions, a hot sausage from the pot, sauces, and then you give it to the one who asked for it.
-   - Sauces: HOLD a bottle and the sauce runs along the sausage, LET GO in the green part for a PERFECT. A short tap still
-     gives a sauce that counts. Held too long it makes a mess, which counts too but gives no bonus.
+   - Everything is dragged: things from the counter to the board, the finished hot dog to the customer or into the bin.
+   - Sauces: drag the bottle along the hot dog. From the green part at one end to the green part at the other is a PERFECT.
+     Too far past an end makes a mess, which counts too but gives no bonus. Less than half doesn't count yet.
+   - Keys work too: they put things straight on the board, and a sauce runs for as long as its key is held.
    - A wrong hot dog stays on the plate, so it can be fixed. It costs the customer some patience and your streak.
    - A customer who gives up costs a heart. Three hearts a day: with none left the stand closes early and the same day
      comes again. The money is always kept.
@@ -23,24 +25,24 @@
   }
 
   /* ---------- 1. Numbers to turn ---------- */
-  // The sliders of the try-out page. 1 is normal.
-  const TUNE = { wait: 1, crowd: 1, pot: 1, sauce: 1, zone: 1, gull: 1 };
   const HOT = 5;            // Seconds a new sausage needs in the pot.
-  const RUN = 0.95;         // Seconds the sauce needs from one end of the hot dog to the other.
-  const ZONE = 0.2;         // How much of the hot dog, at the far end, is the green PERFECT part.
-  const SHORT = 0.62;       // A quick tap runs on by itself to here.
-  const MESS = 1.09;        // Held past this, the sauce goes over the board.
+  const FAST = 0.34;        // Seconds the sauce needs from end to end at the very least, however fast the bottle is dragged.
+  const RUN = 0.95;         // The same when a key is held: then the sauce runs by itself.
+  const ZONE = 0.11;        // How much of the hot dog, at each end, is the green part that makes a PERFECT.
+  const EDGE = 0.1;         // This far past the end the sauce lands on the board: a mess.
+  const HALF = 0.55;        // This much sauce counts, less needs more.
+  const SHORT = 0.62;       // A key that is only tapped runs on by itself to here.
   const PRICE = 100, TOPPING = 20, NICE = 10, TIP = 50; // Krónur.
   const TIMES2 = 5, TIMES3 = 12;                        // Right in a row for double and triple money.
-  const HEARTS = 3;
+  const HEARTS = 3, DIVE = 3.6; // DIVE: seconds from the first scream of the seagull until it has the hot dog.
   const TOPS = ['raw', 'crispy', 'ket', 'mus', 'rem'];
   const SAUCE = { ket: 1, mus: 1, rem: 1 };
   const OPENS = { ket: 1, crispy: 1, mus: 2, raw: 3, rem: 4 }; // The day each topping comes to the stand.
-  const GULL_DAY = 4, TWO_DAY = 5;
-  const NEWS = { 1: 'Ketchup and crispy onion', 2: 'New: mustard', 3: 'New: raw onion, and a longer line', 4: 'New: remoulade. Watch out for the seagull!', 5: 'New: some want two hot dogs' };
+  const GULL_DAY = 4, TWO_DAY = 5, THREE_DAY = 6; // The seagull, orders of two, three customers at once.
+  const NEWS = { 1: 'Ketchup and crispy onion', 2: 'New: mustard', 3: 'New: raw onion', 4: 'New: remoulade. Watch out for the seagull!', 5: 'New: some want two hot dogs', 6: 'Now three at a time' };
   // A day: how many customers, how many at once, how long they wait and how close they come after each other (seconds).
   function dayPlan(d) {
-    return { n: [0, 5, 7, 9, 10, 11][d] || Math.min(24, 6 + d), slots: d < 3 ? 2 : 3, wait: d < 13 ? 33 - 1.5 * (d - 1) : Math.max(10, 16.5 - 0.5 * (d - 12)), gap: Math.max(1.6, 6.4 - 0.55 * d) };
+    return { n: [0, 5, 7, 9, 10, 11][d] || Math.min(24, 6 + d), slots: d < THREE_DAY ? 2 : 3, wait: d < 13 ? 42 - 1.7 * (d - 1) : Math.max(14, 23.3 - 0.6 * (d - 12)), gap: Math.max(2, 9 - 0.6 * d) };
   }
   // What the shop sells. cost: the price of each step. The words say what the next step does.
   const UPGRADES = [
@@ -93,6 +95,7 @@
     mad() { this.note(150, 0.16, 'sawtooth', 0.07, 0, 110); this.note(130, 0.3, 'sawtooth', 0.07, 0.17, 75); },
     gull() { for (let i = 0; i < 3; i++) { this.note(1250, 0.09, 'sawtooth', 0.045, i * 0.17, 1750); this.note(1750, 0.1, 'sawtooth', 0.045, i * 0.17 + 0.08, 950); } },
     flap() { this.hiss(0.12, 0.1, 'bandpass', 500, 1200); this.hiss(0.12, 0.08, 'bandpass', 500, 1200, 0.13); },
+    pick() { this.note(420, 0.05, 'sine', 0.05, 0, 620); },
     bin() { this.note(110, 0.14, 'square', 0.05, 0, 70); this.hiss(0.18, 0.08, 'bandpass', 900, 400, 0.03); },
     buy() { [523, 659, 784, 1047].forEach((f, i) => this.note(f, 0.16, 'triangle', 0.08, i * 0.06)); },
     done(good) { (good ? [523, 659, 784, 1047, 1319] : [392, 370, 349, 262]).forEach((f, i) => this.note(f, good ? 0.24 : 0.32, 'triangle', 0.08, i * (good ? 0.1 : 0.2))); },
@@ -142,28 +145,28 @@
   /* ---------- 4. The game ---------- */
   const emptyPlate = () => ({ bun: 0, saus: 0, raw: 0, crispy: 0, ket: null, mus: null, rem: null, wob: 0 });
   const game = {
-    color: 'var(--red)', title: 'Hot Dog Rush', label: 'Krónur', quietScore: true, TUNE,
+    color: 'var(--red)', title: 'Hot Dog Rush', label: 'Krónur', quietScore: true,
     intro: 'Make every hot dog the way they asked, before they get angry.',
-    hint: 'Click or tap the things on the counter. Hold a sauce and let go in the green. Keys <kbd>1</kbd> to <kbd>7</kbd>, <kbd>Q</kbd><kbd>W</kbd><kbd>E</kbd> to serve, <kbd>Backspace</kbd> for the bin.',
+    hint: 'Drag things to the board, drag a sauce from end to end, then drag the hot dog to the customer. Keys <kbd>1</kbd> to <kbd>7</kbd>, <kbd>Q</kbd><kbd>W</kbd><kbd>E</kbd> to serve, <kbd>Backspace</kbd> for the bin.',
     get W() { layout(); return L.W; }, get H() { layout(); return L.H; },
-    up: { pot: 0, heat: 0, plate: 0, hand: 0, coffee: 0, tips: 0, scare: 0 }, day: 1, money: 0, served: 0, best: 0, inset: 0, t: 0, phase: 'menu', fx: [], bits: [], people: [], plates: [emptyPlate()], pot: [], btns: [],
+    up: { pot: 0, heat: 0, plate: 0, hand: 0, coffee: 0, tips: 0, scare: 0 }, day: 1, money: 0, served: 0, best: 0, tries: 0, inset: 0, t: 0, phase: 'menu', fx: [], bits: [], people: [], plates: [emptyPlate()], pot: [], btns: [],
 
     /* ---- Saving ---- */
-    load() { try { const s = JSON.parse(localStorage.getItem(SAVE)); if (s && s.day > 0) { this.day = Math.floor(s.day); this.money = Math.max(0, Number(s.money) || 0); this.served = s.served || 0; this.best = s.best || 0; for (const u of UPGRADES) this.up[u.id] = clamp(Math.floor(s.up && s.up[u.id]) || 0, 0, u.cost.length); } } catch (e) {} },
-    save() { try { localStorage.setItem(SAVE, JSON.stringify({ day: this.day, money: this.money, served: this.served, best: this.best, up: this.up })); } catch (e) {} },
-    wipe() { this.day = 1; this.money = 0; this.served = 0; this.best = 0; for (const u of UPGRADES) this.up[u.id] = 0; this.save(); this.toMenu(); },
-    skip() { this.day++; this.money += 1500; this.save(); this.openShop(); },
+    load() { try { const s = JSON.parse(localStorage.getItem(SAVE)); if (s && s.day > 0) { this.day = Math.floor(s.day); this.money = Math.max(0, Number(s.money) || 0); this.served = s.served || 0; this.best = s.best || 0; this.tries = clamp(Math.floor(s.tries) || 0, 0, 5); for (const u of UPGRADES) this.up[u.id] = clamp(Math.floor(s.up && s.up[u.id]) || 0, 0, u.cost.length); } } catch (e) {} },
+    save() { try { localStorage.setItem(SAVE, JSON.stringify({ day: this.day, money: this.money, served: this.served, best: this.best, tries: this.tries, up: this.up })); } catch (e) {} },
+    wipe() { this.day = 1; this.money = 0; this.served = 0; this.best = 0; this.tries = 0; for (const u of UPGRADES) this.up[u.id] = 0; this.save(); this.toMenu(); },
+    skip() { this.day++; this.tries = 0; this.money += 1500; this.save(); this.openShop(); },
 
     reset() { this.load(); this.toMenu(); },
-    clear() { this.people = []; this.fx = []; this.bits = []; this.pour = null; this.gull = null; this.plates = this.up.plate ? [emptyPlate(), emptyPlate()] : [emptyPlate()]; this.on = 0; this.pot = []; for (let i = 0; i < 4 + 2 * this.up.pot; i++) this.pot.push({ heat: 1, t: -9 }); this.hearts = HEARTS; this.streak = 0; this.earned = 0; this.shown = 0; layout(); },
+    clear() { this.people = []; this.fx = []; this.bits = []; this.pour = this.drag = this.back = null; this.gull = null; this.plates = this.up.plate ? [emptyPlate(), emptyPlate()] : [emptyPlate()]; this.on = 0; this.pot = []; for (let i = 0; i < 4 + 2 * this.up.pot; i++) this.pot.push({ heat: 1, t: -9 }); this.hearts = HEARTS; this.streak = 0; this.earned = 0; this.shown = 0; layout(); },
     toMenu() { this.clear(); this.phase = 'menu'; this.pt = 0; this.host = { look: LOOKS[0], x: 0 }; setScore(0); },
     startDay() {
-      this.clear(); this.plan = dayPlan(this.day); this.phase = 'day'; this.pt = 0; this.left = this.plan.n; this.came = 0; this.next = 1.6; this.gullIn = rand(9, 14);
+      this.clear(); this.plan = dayPlan(this.day); this.phase = 'day'; this.pt = 0; this.left = this.plan.n; this.came = 0; this.next = 1.6; this.gullIn = rand(12, 18);
       this.st = { sold: 0, tips: 0, perfect: 0, lost: 0, wrong: 0, joy: 0 }; setScore(0);
     },
     busy() { return this.phase === 'day'; },
     // Leaving the game, or a pause: a held bottle is let go.
-    stop() { if (this.pour) this.pour.held = false; wash(); },
+    stop() { this.letGo(); this.drop(); wash(); },
 
     /* ---- Orders and customers ---- */
     order() {
@@ -188,35 +191,36 @@
       if (!free.length || this.people.filter((p) => p.state === 'in' || p.state === 'wait').length >= open) return false;
       const slot = pick(free), o = this.order(), used = this.people.map((p) => p.look);
       const look = pick(LOOKS.filter((l) => !used.includes(l)));
-      const wait = (this.plan.wait + o.k * 0.8) * (o.n > 1 ? 1.45 : 1) * (1 + 0.12 * this.up.coffee) * TUNE.wait * (this.day === 1 && this.came < 2 ? 1.5 : 1);
+      const wait = (this.plan.wait + o.k * 0.8) * (o.n > 1 ? 1.45 : 1) * (1 + 0.12 * this.up.coffee) * (1 + 0.08 * this.tries) * (this.day === 1 && this.came < 2 ? 1.5 : 1);
       this.people.push({ slot, look, o, wait, left: wait, state: 'in', t: 0, from: slot === 0 ? -1 : slot === 2 ? 1 : pick([-1, 1]), miss: null, blink: rand(1, 4), pop: 0 });
       this.came++; return true;
     },
-    // Is what's on the plate what the customer asked for? Gives back what is different.
-    diff(p, o) { const l = []; if (!p.saus) l.push('saus'); for (const t of TOPS) if (!!p[t] !== !!o[t]) l.push(t); return l; },
-    serve(slot) {
-      const c = this.people.find((p) => p.slot === slot && p.state === 'wait'); if (!c) return;
-      this.finishPour();
-      let i = this.on; const fits = (p) => p.bun && !this.diff(p, c.o).length;
-      if (!fits(this.plates[i])) { const j = this.plates.findIndex(fits); if (j >= 0) i = j; }
+    // Is what's on the plate what the customer asked for? Gives back what is different. A sauce that is only begun is still missing.
+    diff(p, o) { const l = []; if (!p.saus) l.push('saus'); for (const t of TOPS) if (o[t] ? !p[t] || p[t].q === 'part' : p[t]) l.push(t); return l; },
+    // Hand board i to the customer at slot. Without i (the keys) the board that fits is found by itself. Gives back whether it was taken.
+    serve(slot, i, from) {
+      const c = this.people.find((p) => p.slot === slot && p.state === 'wait'); if (!c) return false;
+      this.finishPour(); const fits = (p) => p.bun && !this.diff(p, c.o).length;
+      if (i === undefined) { i = this.on; if (!fits(this.plates[i])) { const j = this.plates.findIndex(fits); if (j >= 0) i = j; } }
       const p = this.plates[i];
-      if (!p.bun) { this.say(L.px[slot], L.py + 20, 'Nothing to give yet', '#fff', 0.8); snd.nope(); return; }
+      if (!p.bun) { this.say(L.px[slot], L.py + 20, 'Nothing to give yet', '#fff', 0.8); snd.nope(); return false; }
       const d = this.diff(p, c.o);
       if (d.length) {
-        c.miss = d; c.missT = this.t; c.left -= c.wait * 0.12; c.shake = this.t; this.st.wrong++; this.streak = 0; p.wob = this.t;
-        this.say(L.px[slot], L.py + 84 * L.ps, 'Not what I asked for!', '#ff6a5c', 1.05); snd.wrong(); return;
+        c.miss = d; c.missT = this.t; c.left -= c.wait * 0.12; c.shake = this.t; this.st.wrong++; this.streak = 0; if (!from) p.wob = this.t;
+        this.say(L.px[slot], L.py + 84 * L.ps, 'Not what I asked for!', '#ff6a5c', 1.05); snd.wrong(); return false;
       }
       let perfect = 0; for (const t in SAUCE) if (p[t] && p[t].q === 'perfect') perfect++;
       const joy = clamp(c.left / c.wait, 0, 1), before = this.mult();
       this.streak++; const m = this.mult(), tip = Math.round(TIP * joy * [1, 1.5, 2, 3][this.up.tips] / 5) * 5;
       const sum = (PRICE + TOPPING * c.o.k + NICE * perfect + tip) * m, b = L.boards[i];
       this.money += sum; this.earned += sum; this.st.sold++; this.st.tips += tip * m; this.st.joy += joy; this.served++; setScore(this.earned);
-      this.fx.push({ kind: 'dog', p: { ...p }, x: b.x, y: b.y + 8, w: b.hw, tx: L.px[slot], ty: L.py + 95 * L.ps, t: 0, d: 0.28 });
+      this.fx.push({ kind: 'dog', p: { ...p }, x: from ? from.x : b.x, y: from ? from.y : b.y + 4, w: b.hw, tx: L.px[slot], ty: L.py + 38 * L.ps, t: 0, d: from ? 0.18 : 0.28 });
       this.say(L.px[slot], L.py - 66 * L.ps, '+' + kr(sum), '#ffd84a', 1.25); this.coins(L.px[slot], L.py + 40, Math.min(9, 3 + Math.floor(sum / 120)));
       snd.money(m); if (m > before) { snd.streak(); this.say(L.W / 2, L.cy - 24, m + ' times the money!', '#ff9a3c', 1.6); }
       this.plates[i] = emptyPlate(); if (this.plates.length > 1) { const j = this.plates.findIndex((q) => q.bun); if (j >= 0) this.on = j; }
       c.o = { ...c.o, n: c.o.n - 1 };
       if (c.o.n > 0) { c.left = Math.min(c.wait, c.left + c.wait * 0.3); c.pop = this.t; } else { c.state = 'yum'; c.t = 0; this.left--; }
+      return true;
     },
     mult() { return this.streak >= TIMES3 ? 3 : this.streak >= TIMES2 ? 2 : 1; },
     lose(c) {
@@ -225,58 +229,99 @@
     },
 
     /* ---- The counter ---- */
-    can(t) { return OPENS[t] <= this.day; },
+    can(t) { return !OPENS[t] || OPENS[t] <= this.day; },
     plate() { return this.plates[this.on]; },
-    take(k) { // Something on the counter is tapped, or its key is pressed.
-      if (!this.busy()) return;
-      const p = this.plate(), b = L.boards[this.on];
-      if (this.pour && this.pour.i === this.on && !this.pour.held) this.finishPour();
-      if (this.pour && this.pour.held) return;
-      if (k === 'bun') {
-        if (p.bun) { const j = this.plates.findIndex((q) => !q.bun); if (j < 0) return this.no('bun', 'One is on the board'); this.on = j; return this.take(k); }
-        p.bun = this.t; snd.bun(); return;
-      }
-      if (k !== 'pot' && !this.can(k)) return this.no(k, 'Comes on day ' + OPENS[k]);
-      if (!p.bun) { this.bunT = this.t; return this.no(k, 'Bun first'); }
-      if (k === 'pot') {
-        if (p.saus) return this.no(k, 'It has a sausage');
-        const s = this.pot.find((q) => q.heat >= 1); if (!s) return this.no(k, 'Not hot yet');
-        s.heat = 0; s.t = this.t; p.saus = this.t; snd.sausage(); return;
-      }
-      if (p[k]) return this.no(k, 'It has that');
-      if (SAUCE[k]) { this.pour = { k, i: this.on, len: 0, held: true }; return; }
-      p[k] = this.t; (k === 'raw' ? snd.chop() : snd.crunch());
-      for (let i = 0; i < 16; i++) this.bits.push({ k, x: b.x + rand(-0.42, 0.42) * b.hw, y: b.y - b.hw * 0.42 - rand(0, 30), vx: rand(-20, 20), vy: rand(40, 140), a: rand(0, 6), end: b.y + rand(-0.1, 0.16) * b.hw, s: b.hw / 200 });
+    home(k, i) { return k === 'dog' ? { x: L.boards[i].x, y: L.boards[i].y + 4 } : k === 'pot' ? L.pot : L.tubs[k] || L.bottles[k]; },
+    hot() { return this.pot.find((s) => s.heat >= 1 && !s.held); },
+    // Something lands on board i. Gives back whether it could.
+    put(k, i, s) {
+      const p = this.plates[i], b = L.boards[i], no = (w) => { this.no(k, w, b); return false; }; if (!p) return false; this.on = i;
+      if (k === 'bun') { if (p.bun) return no('One is there already'); p.bun = this.t; snd.bun(); return true; }
+      if (!p.bun) { this.bunT = this.t; return no('Bun first'); }
+      if (k === 'pot') { if (p.saus) return no('It has a sausage'); if (!s) return no('Not hot yet'); s.heat = 0; s.t = this.t; s.held = false; p.saus = this.t; snd.sausage(); return true; }
+      if (p[k]) return no('It has that'); p[k] = this.t; (k === 'raw' ? snd.chop() : snd.crunch());
+      for (let n = 0; n < 16; n++) this.bits.push({ k, x: b.x + rand(-0.42, 0.42) * b.hw, y: b.y - b.hw * 0.3 - rand(0, 30), vx: rand(-20, 20), vy: rand(40, 140), a: rand(0, 6), end: b.y + rand(-0.1, 0.16) * b.hw, s: b.hw / 200 });
+      return true;
     },
-    no(k, words) { this.shakeK = k; this.shakeT = this.t; const q = k === 'pot' ? L.pot : L.tubs[k] || L.bottles[k]; if (q) this.say(q.x, q.y - 44 * L.u, words, '#fff', 0.7); snd.nope(); },
-    letGo() { const q = this.pour; if (!q || !q.held) return; q.held = false; if (q.len >= SHORT) this.endPour(); },
-    green() { return 1 - Math.min(0.6, ZONE * (1 + 0.3 * this.up.hand) * TUNE.zone); },
+    take(k) { // A key: the thing goes straight to the board, a sauce runs for as long as the key is held.
+      if (!this.busy() || (this.pour && this.pour.held)) return; if (this.pour) this.finishPour();
+      if (!this.can(k)) return this.no(k, 'Comes on day ' + OPENS[k]); let i = this.on;
+      if (k === 'bun' && this.plates[i].bun) { const j = this.plates.findIndex((q) => !q.bun); if (j >= 0) i = j; }
+      if (this.drag && this.drag.k === 'dog' && this.drag.i === i) return; // That one is in the air.
+      if (!SAUCE[k]) { this.put(k, i, k === 'pot' ? this.hot() : null); return; } const p = this.plates[i];
+      if (!p.bun) { this.bunT = this.t; this.no(k, 'Bun first'); } else if (p[k] && p[k].q !== 'part') this.no(k, 'It has that'); else this.pour = { k, i, a: 0, b: 0, at: 0, held: true, key: true };
+    },
+    no(k, words, at) { this.shakeK = k; this.shakeT = this.t; const q = at || this.home(k, this.on); if (q) this.say(q.x, q.y - (at ? at.h * 0.3 : 44 * L.u), words, '#fff', 0.75); snd.nope(); },
+    // The sauces. a and b: how far the sauce reaches to the left and to the right, 0 to 1. The green parts are at both ends, for a
+    // key only at the far end because the sauce always starts at the near one. PERFECT is from green to green without a mess.
+    green() { return Math.min(0.4, ZONE * (1 + 0.3 * this.up.hand)); },
+    edge() { return EDGE * (1 + 0.3 * this.up.hand); },
+    whole(q) { const z = this.green(); return q.key ? q.b >= 1 - z * 1.8 : q.a <= z && q.b >= 1 - z; },
+    letGo() { const q = this.pour; if (!q || !q.held) return; q.held = false; if (q.b >= SHORT) this.endPour(); },
     endPour(mess) {
-      const q = this.pour; if (!q) return; this.pour = null; const p = this.plates[q.i], b = L.boards[q.i];
-      const kind = mess ? 'mess' : q.len >= this.green() && q.len <= MESS ? 'perfect' : 'fine';
-      p[q.k] = { len: Math.min(q.len, 1), q: kind };
-      if (kind === 'perfect') { this.st.perfect++; this.nice = (this.nice || 0) + 1; snd.perfect(this.nice - 1); this.say(b.x + b.hw * 0.2, b.y - b.hw * 0.3, 'PERFECT!', '#5ff09a', 0.9); if (!calm()) for (let i = 0; i < 12; i++) this.bits.push({ k: 'star', x: b.x + b.hw * 0.42, y: b.y, vx: rand(-150, 150), vy: rand(-190, 30), a: 0, life: rand(0.35, 0.6), s: b.hw / 200 }); }
-      else { this.nice = 0; if (mess) { snd.mess(); this.say(b.x + b.hw * 0.2, b.y - b.hw * 0.3, 'Oops!', '#ff8a7a', 0.9); this.shakeT2 = this.t; } else snd.fine(); }
+      const q = this.pour; if (!q) return; this.pour = null; const p = this.plates[q.i], b = L.boards[q.i], len = Math.min(q.b, 1) - Math.max(q.a, 0);
+      const kind = mess ? 'mess' : this.whole(q) ? 'perfect' : len >= HALF ? 'fine' : 'part';
+      p[q.k] = { a: Math.max(0, q.a), b: Math.min(1, q.b), q: kind, left: q.at < 0.5 };
+      if (kind === 'perfect') { this.st.perfect++; this.nice = (this.nice || 0) + 1; snd.perfect(this.nice - 1); this.say(b.x + b.hw * 0.2, b.y - b.hw * 0.3, 'PERFECT!', '#5ff09a', 0.9); if (!calm()) for (let i = 0; i < 12; i++) this.bits.push({ k: 'star', x: b.x + b.hw * (q.at < 0.5 ? -0.42 : 0.42), y: b.y, vx: rand(-150, 150), vy: rand(-190, 30), a: 0, life: rand(0.35, 0.6), s: b.hw / 200 }); return; }
+      this.nice = 0; if (mess) { snd.mess(); this.say(b.x + b.hw * (q.at < 0.5 ? -0.2 : 0.2), b.y - b.hw * 0.3, 'Oops, too far!', '#ff8a7a', 0.9); } else { snd.fine(); if (kind === 'part') this.say(b.x, b.y - b.hw * 0.3, 'It needs more', '#fff', 0.8); }
     },
-    finishPour() { const q = this.pour; if (!q) return; q.len = Math.max(q.len, SHORT); this.endPour(); },
-    bin() { if (!this.busy()) return; const p = this.plate(); if (this.pour && this.pour.i === this.on) this.pour = null; if (!p.bun) return; const b = L.boards[this.on]; this.fx.push({ kind: 'dog', p: { ...p }, x: b.x, y: b.y + 8, w: b.hw, tx: L.bin.x, ty: L.bin.y - 30 * L.bin.s, t: 0, d: 0.26 }); this.plates[this.on] = emptyPlate(); snd.bin(); this.binT = this.t; },
-    shoo() { const q = this.gull; if (!q || q.off) return false; q.off = true; q.t = 0; q.x0 = q.x; q.y0 = q.y; snd.flap(); this.money += 10; this.earned += 10; setScore(this.earned); this.say(q.x, q.y - 40, 'Shoo! +10 kr.', '#fff', 0.9); return true; },
+    finishPour() { const q = this.pour; if (!q) return; if (q.key) q.b = Math.max(q.b, SHORT); this.endPour(); },
+    bin(i = this.on, from) { if (!this.busy()) return; const p = this.plates[i]; if (this.pour && this.pour.i === i) this.pour = null; if (!p.bun) return; const b = L.boards[i]; this.fx.push({ kind: 'dog', p: { ...p }, x: from ? from.x : b.x, y: from ? from.y : b.y + 4, w: b.hw, tx: L.bin.x, ty: L.bin.y - 30 * L.bin.s, t: 0, d: 0.22 }); this.plates[i] = emptyPlate(); snd.bin(); this.binT = this.t; },
+    shoo() { const q = this.gull; if (!q || q.off || q.got) return false; q.off = true; q.t = 0; q.x0 = q.x; q.y0 = q.y; snd.flap(); this.money += 10; this.earned += 10; setScore(this.earned); this.say(q.x, q.y - 40, 'Shoo! +10 kr.', '#fff', 0.9); return true; },
+
+    /* ---- Picking things up ----
+       drag: k is what is in the hand ('dog' = the hot dog of board i), x and y the finger or mouse, ix and iy where the thing
+       itself counts (above a finger, so it can be seen), px and py where it is drawn (it swings after the hand). */
+    grab(p) {
+      const near = (q, w, h) => Math.abs(p.x - q.x) <= w / 2 && Math.abs(p.y - q.y) <= h / 2, hold = (k, more) => {
+        if (!this.can(k)) return this.no(k, 'Comes on day ' + OPENS[k]); const h = this.home(k, more && more.i); this.back = null; this.drag = { k, px: h.x, py: h.y, x0: p.x, y0: p.y, t0: this.t, far: 0, tip: 0, ...more }; snd.pick(); this.move(p);
+      };
+      for (const k in L.tubs) { const t = L.tubs[k]; if (near(t, t.w + 8, t.h + 14)) return hold(k); }
+      if (near(L.pot, L.pot.w + 8, L.pot.h + 14)) { const s = this.hot(); if (!s) return this.no('pot', 'Not hot yet'); s.held = true; return hold('pot', { s }); }
+      for (const k in L.bottles) { const t = L.bottles[k]; if (near({ x: t.x, y: t.y - 6 * t.s }, L.tall ? 90 : (L.bottles.mus.x - L.bottles.ket.x) * 0.98, 116 * t.s)) return hold(k); }
+      for (let i = 0; i < this.plates.length; i++) { const b = L.boards[i]; if (near(b, b.w, b.h)) { this.on = i; if (this.plates[i].bun) hold('dog', { i }); return; } }
+      const bun = this.plates.some((q) => q.bun); if (near(L.bin, 92 * L.bin.s, 100 * L.bin.s)) { if (bun) this.say(L.bin.x, L.bin.y - 50 * L.bin.s, 'Drag it here', '#fff', 0.8); return; }
+      const c = this.guestAt(p.x, p.y); if (c && bun) this.say(L.px[c.slot], L.py + 84 * L.ps, 'Drag it to me', '#fff', 0.8);
+    },
+    move(p) { const d = this.drag; if (!d) return; d.x = d.ix = p.x; d.y = p.y; d.iy = p.y - (TOUCH ? (d.k === 'dog' ? 30 : 44) : 0); d.far = Math.max(d.far, Math.hypot(p.x - d.x0, p.y - d.y0)); const q = this.gull; if (q && !q.off && !q.got && d.far > 10 && Math.hypot(p.x - q.x, p.y - q.y) < 56 * Math.max(L.u, 0.8)) this.shoo(); }, // Waving at the seagull with full hands works too.
+    guestAt(x, y) { if (y < L.aw || y > L.cy - 4) return null; const sp = L.px[1] - L.px[0]; return this.people.find((c) => c.state === 'wait' && Math.abs(x - L.px[c.slot]) < sp / 2) || null; },
+    boardAt(d) { // The board under the hand or under the thing, with some room around it.
+      let best = -1, far = 1e9; L.boards.forEach((b, i) => { if (i >= this.plates.length) return; const dx = Math.abs(d.x - b.x), in_ = (y) => Math.abs(y - b.y) <= b.h / 2 + 22; if (dx <= b.w / 2 + 26 && (in_(d.y) || in_(d.iy)) && dx < far) { far = dx; best = i; } }); return best;
+    },
+    overBin(d) { return Math.abs(d.x - L.bin.x) < 58 * L.bin.s && (Math.abs(d.y - L.bin.y) < 62 * L.bin.s || Math.abs(d.iy - L.bin.y) < 62 * L.bin.s); },
+    drop() {
+      const d = this.drag; if (!d) return; this.drag = null; const sauce = SAUCE[d.k]; if (d.s) d.s.held = false; let ok = false;
+      if (sauce) { const q = this.pour; if (q && !q.key) { if (d.level) { const e = this.edge() * 0.9; q.at = clamp(d.u, -e, 1 + e); q.a = Math.min(q.a, q.at); q.b = Math.max(q.b, q.at); } this.endPour(); } else if (!d.poured && d.far > 10) { const i = this.boardAt(d), p = this.plates[i]; if (p && !p.bun) { this.bunT = this.t; this.no(d.k, 'Bun first', L.boards[i]); } else if (p && p[d.k]) this.no(d.k, 'It has that', L.boards[i]); } }
+      if (d.far <= 10) { const h = this.home(d.k, d.i); if (this.t - d.t0 < 0.4 && !this.pour) this.say(h.x, h.y - (d.k === 'dog' ? 50 : 46) * L.u, d.k === 'dog' ? 'Drag it to them' : 'Hold and drag', '#fff', 0.8); } else if (d.k === 'dog') {
+        const p = this.plates[d.i]; if (!p || !p.bun) return; const c = this.guestAt(d.ix, d.iy) || this.guestAt(d.x, d.y), at = { x: d.px, y: d.py }, j = this.boardAt(d);
+        if (this.overBin(d)) { this.bin(d.i, at); return; } if (c) ok = this.serve(c.slot, d.i, at); else if (j >= 0 && j !== d.i) { [this.plates[d.i], this.plates[j]] = [this.plates[j], p]; this.on = j; snd.bun(); return; }
+        if (ok) return;
+      } else if (!sauce) { const i = this.boardAt(d); if (i >= 0) ok = this.put(d.k, i, d.s); }
+      if (!ok) this.back = { k: d.k, i: d.i, x: d.px, y: d.py, turn: d.turn || 0, t: 0 }; // It flies back to where it was.
+    },
+    // The bottle in the hand. The sauce follows the hand along the hot dog, but not faster than it can run.
+    squeeze(d, dt) {
+      const i = this.boardAt(d), b = L.boards[i], p = this.plates[i], ready = i >= 0 && p.bun && !(this.drag.k === 'dog'); let q = this.pour; d.over = ready ? i : -1; if (q && q.key) return;
+      const s = b ? b.hw / 200 : 1, u = b ? ((d.x - b.x) / s + 88) / 176 : 0, prev = i >= 0 && d.on === i ? d.u : u, from = prev > 1 ? 1 : prev < 0 ? 0 : -1; d.on = i; d.u = u; // from: a quick hand came in over an end, so the sauce starts there.
+      const level = ready && (Math.abs(d.iy - b.y) < 74 * s || Math.abs(d.y - b.y) < 74 * s), e = this.edge(); d.level = level;
+      if (q && q.i !== i) { this.endPour(); q = null; }
+      if (!q) {
+        const old = p && p[d.k]; if (!level || (from < 0 ? u < -0.02 || u > 1.02 : from ? u > 1.02 : u < -0.02) || d.spent || d.far < 6 || (old && (old.q === 'perfect' || old.q === 'mess'))) return;
+        const v = from < 0 ? clamp(u, 0, 1) : from; q = this.pour = { k: d.k, i, a: old ? Math.min(old.a, v) : v, b: old ? Math.max(old.b, v) : v, at: v, held: true }; d.poured = true; this.on = i;
+      }
+      if (!level) return; const step = dt / FAST, was = q.at; q.at += clamp(u - q.at, -step, step); q.a = Math.min(q.a, q.at); q.b = Math.max(q.b, q.at); if (Math.abs(q.at - was) > step * 0.04) snd.squirt(clamp(q.b - q.a, 0, 1));
+      if (q.at < -e || q.at > 1 + e) { d.spent = true; this.endPour(true); }
+    },
 
     /* ---- Fingers, mouse and keys ----  The shell calls press(true) and then point() when a finger lands (js/arcade.js). */
-    press(down) { if (down) this.armed = true; else { this.armed = false; this.letGo(); } },
+    press(down) { if (down) this.armed = true; else { this.armed = false; this.drop(); } },
     point(p) {
-      this.mouse = p; if (!this.armed) return; this.armed = false;
+      this.mouse = p; if (!this.armed) { this.move(p); return; } this.armed = false;
       if (!this.busy()) { const b = this.btns.find((q) => inBox(p, q)); if (b) this.button(b.id); return; }
-      if (this.pt < 0.3) return;
-      const q = this.gull; if (q && !q.off && Math.hypot(p.x - q.x, p.y - q.y) < 84 * Math.max(L.u, 0.8)) { this.shoo(); return; }
-      const hit = (x, y, w, h) => Math.abs(p.x - x) <= w / 2 && Math.abs(p.y - y) <= h / 2;
-      for (const k in L.tubs) { const t = L.tubs[k]; if (hit(t.x, t.y, t.w + 8, t.h + 14)) return this.take(k); }
-      if (hit(L.pot.x, L.pot.y, L.pot.w + 8, L.pot.h + 14)) return this.take('pot');
-      for (const k in L.bottles) { const t = L.bottles[k]; if (hit(t.x, t.y - 6 * t.s, L.tall ? 90 : (L.bottles.mus.x - L.bottles.ket.x) * 0.98, 116 * t.s)) return this.take(k); }
-      if (hit(L.bin.x, L.bin.y, 92 * L.bin.s, 100 * L.bin.s)) return this.bin();
-      for (let i = 0; i < L.boards.length; i++) { const b = L.boards[i]; if (hit(b.x, b.y, b.w, b.h)) { if (i !== this.on && i < this.plates.length) { this.on = i; snd.tick(); } return; } }
-      if (p.y > L.aw && p.y < L.cy + 6) { const sp = L.px[1] - L.px[0], i = L.px.findIndex((x) => Math.abs(p.x - x) < sp / 2); if (i >= 0) this.serve(i); }
+      if (this.pt < 0.3 || this.poke(p)) return; this.drop(); this.grab(p);
     },
+    // A tap on the seagull. A second finger may do this while the first one drags.
+    poke(p) { const q = this.gull; return !!(this.busy() && q && !q.off && !q.got && Math.hypot(p.x - q.x, p.y - q.y) < 84 * Math.max(L.u, 0.8) && this.shoo()); },
     key(e, down) {
       const c = e.code;
       if (!down) { if (this.pour && this.pour.key === c) this.letGo(); return; }
@@ -312,9 +357,12 @@
       for (const b of this.bits) { b.x += b.vx * dt; b.y += b.vy * dt; b.vy += 620 * dt; b.a += dt * 5; if (b.life !== undefined) b.life -= dt; }
       this.bits = this.bits.filter((b) => (b.life !== undefined ? b.life > 0 : b.y < b.end));
       if (this.phase !== 'day' && this.phase !== 'closing') return;
-      for (const s of this.pot) if (s.heat < 1) { s.heat = Math.min(1, s.heat + dt / HOT * (1 + 0.5 * this.up.heat) * TUNE.pot); if (s.heat >= 1) { s.ready = this.t; snd.blub(); } }
+      for (const s of this.pot) if (s.heat < 1) { s.heat = Math.min(1, s.heat + dt / HOT * (1 + 0.5 * this.up.heat)); if (s.heat >= 1) { s.ready = this.t; snd.blub(); } }
       const q = this.pour;
-      if (q) { q.len += dt / RUN * TUNE.sauce; snd.squirt(q.len); if (!q.held && q.len >= SHORT) { q.len = SHORT; this.endPour(); } else if (q.len >= MESS) this.endPour(true); }
+      if (q && q.key) { q.at = q.b += dt / RUN; snd.squirt(q.b); if (!q.held && q.b >= SHORT) { q.b = SHORT; this.endPour(); } else if (q.b > 1 + this.edge()) this.endPour(true); }
+      const d = this.drag; if (d) { const k = 1 - Math.exp(-dt * 30); if (SAUCE[d.k]) this.squeeze(d, dt); d.px += (d.ix - d.px) * k; d.py += (d.iy - d.py) * k; d.turn = (d.turn || 0) + ((d.over >= 0 && SAUCE[d.k] ? 1 : 0) - (d.turn || 0)) * (1 - Math.exp(-dt * 18));
+        const want = !['bun', 'pot', 'dog'].includes(d.k) ? 1 : this.boardAt(d) >= 0 ? 0.94 : 0.58; d.z = d.z === undefined ? (d.k === 'dog' ? 1 : want) : d.z + (want - d.z) * (1 - Math.exp(-dt * 14)); } // Big things are smaller on the way, so they don't hide the customer, the bin or the tubs.
+      if (this.back && (this.back.t += dt) > 0.16) this.back = null;
       for (const c of this.people) {
         c.t += dt; c.blink -= dt; if (c.blink < -0.12) c.blink = rand(1.5, 5);
         if (c.state === 'in' && c.t > 0.9) { c.state = 'wait'; c.t = 0; c.pop = this.t; snd.bell(); }
@@ -324,43 +372,44 @@
       }
       this.people = this.people.filter((c) => c.state !== 'gone');
       if (this.phase === 'closing') { if (this.pt > 1.5 && !this.people.length) this.toResult(); return; }
-      if (this.came < this.plan.n && this.hearts > 0) { this.next -= dt * TUNE.crowd; const quiet = !this.people.some((c) => c.state === 'in' || c.state === 'wait'); if (quiet && this.next > 0.8 && this.came > 0) this.next = 0.8; if (this.next <= 0) this.next = this.arrive() ? this.plan.gap * rand(0.8, 1.25) : 0.25; }
+      if (this.came < this.plan.n && this.hearts > 0) { this.next -= dt; const quiet = !this.people.some((c) => c.state === 'in' || c.state === 'wait'); if (quiet && this.next > 0.8 && this.came > 0) this.next = 0.8; if (this.next <= 0) this.next = this.arrive() ? this.plan.gap * rand(0.8, 1.25) : 0.25; }
       this.birds(dt);
-      if (this.left <= 0 || this.hearts <= 0) { this.phase = 'closing'; this.pt = 0; this.pour = null; if (this.gull) this.gull.off = true; }
+      if (this.left <= 0 || this.hearts <= 0) { this.phase = 'closing'; this.pt = 0; this.pour = this.back = null; if (this.drag && this.drag.s) this.drag.s.held = false; this.drag = null; if (this.gull) this.gull.off = true; }
     },
     birds(dt) {
-      if (this.day < GULL_DAY || TUNE.gull <= 0) { this.gull = null; return; }
-      let q = this.gull; const target = () => { const i = this.plates[this.on].saus ? this.on : this.plates.findIndex((p) => p.saus); return i; };
+      if (this.day < GULL_DAY) { this.gull = null; return; }
+      let q = this.gull; const free = (p, i) => p && p.saus && !(this.drag && this.drag.k === 'dog' && this.drag.i === i), target = () => (free(this.plates[this.on], this.on) ? this.on : this.plates.findIndex(free)); // A hot dog in the hand is safe.
       if (!q) {
-        this.gullIn -= dt * TUNE.gull * (this.up.scare ? 0.45 : 1);
-        if (this.gullIn <= 0 && target() >= 0) { const side = pick([-1, 1]); q = this.gull = { t: 0, side, x: side < 0 ? -80 : L.W + 80, y: L.aw + 70 }; q.x0 = q.x; q.y0 = q.y; this.gullIn = rand(13, 21); snd.gull(); }
+        this.gullIn -= dt * (this.up.scare ? 0.45 : 1);
+        if (this.gullIn <= 0 && target() >= 0) { const side = pick([-1, 1]); q = this.gull = { t: 0, side, x: side < 0 ? -80 : L.W + 80, y: L.aw + 70 }; q.x0 = q.x; q.y0 = q.y; this.gullIn = rand(18, 28); snd.gull(); }
         return;
       }
       q.t += dt;
       if (q.off) { q.x = q.x0 + q.side * q.t * 520 * Math.max(1, L.u); q.y = q.y0 - q.t * 380 + Math.sin(q.t * 20) * 6; if (q.t > 1.3) this.gull = null; return; }
       if (q.got) { q.x += q.side * dt * 460; q.y -= dt * 330; if (q.t > 1.6) this.gull = null; return; }
       const i = target(); if (i < 0) { q.off = true; q.t = 0; q.x0 = q.x; q.y0 = q.y; return; }
-      const b = L.boards[i], k = clamp(q.t / 2.7, 0, 1), e = k * k * (3 - 2 * k); // It circles in and lands on the hot dog.
+      const b = L.boards[i]; if (this.pour && this.pour.i === i && q.t > DIVE * 0.8) q.t = DIVE * 0.8; const k = clamp(q.t / DIVE, 0, 1), e = k * k * (3 - 2 * k); // It circles in and lands on the hot dog, but not while a sauce runs there.
       q.x = lerp(q.x0, b.x + q.side * b.hw * 0.2 * (1 - k), e) + Math.sin(q.t * 3) * 26 * (1 - k); q.y = lerp(q.y0, b.y - 34 * L.u, e) + Math.sin(q.t * 5) * 14 * (1 - k); q.k = k;
-      if (k >= 1) { if (this.pour && this.pour.i === i) this.pour = null; q.got = { ...this.plates[i] }; this.plates[i] = emptyPlate(); q.t = 0; snd.gull(); this.say(b.x, b.y - 20, 'Stolen!', '#ff6a5c', 1.1); }
+      if (k >= 1) { if (this.pour && this.pour.i === i) this.pour = null; if (this.drag) this.drag.spent = true; q.got = { ...this.plates[i] }; this.plates[i] = emptyPlate(); q.t = 0; snd.gull(); this.say(b.x, b.y - 20, 'Stolen!', '#ff6a5c', 1.1); }
     },
     toResult() {
       const s = this.st, won = this.hearts > 0; this.phase = 'result'; this.pt = 0; this.won = won;
       const joy = s.sold ? s.joy / s.sold : 0; this.stars = !won ? 0 : s.lost === 0 && joy >= 0.42 ? 3 : s.lost <= 1 ? 2 : 1;
       this.rec = won && this.earned > this.best && this.best > 0; if (this.earned > this.best) this.best = this.earned;
-      if (won) this.day++; this.save(); snd.done(won);
+      if (won) this.day++; this.tries = won ? 0 : Math.min(5, this.tries + 1); this.save(); snd.done(won); // tries: a day that comes again is a little kinder every time.
     },
     say(x, y, text, col, d) { this.fx.push({ kind: 'say', x, y, text, col, t: 0, d }); },
     coins(x, y, n) { for (let i = 0; i < n; i++) this.fx.push({ kind: 'coin', x: x + rand(-24, 24), y: y + rand(-16, 16), t: -i * 0.05, d: 0.6 }); },
 
     draw() { layout(); drawAll(); },
     at(k) { layout(); if (typeof k === 'number') return { x: L.px[k], y: L.py }; return k === 'pot' ? L.pot : k === 'bin' ? L.bin : L.tubs[k] || L.bottles[k]; }, // For the test scripts: where a thing is.
+    board(i) { layout(); return L.boards[i]; },
     top() { layout(); return L.hud; }, // Where the hearts and the money are, for a shell that puts its own button beside them (inset).
-    // Is the mouse over something that can be clicked? The shell shows a hand then.
-    warm() {
-      const p = this.mouse; if (!p) return false; if (!this.busy()) return this.btns.some((b) => inBox(p, b));
-      const near = (q, w, h) => Math.abs(p.x - q.x) < w / 2 && Math.abs(p.y - q.y) < h / 2;
-      return Object.values(L.tubs).some((q) => near(q, q.w, q.h)) || near(L.pot, L.pot.w, L.pot.h) || Object.values(L.bottles).some((q) => near(q, 60 * q.s, 100 * q.s)) || near(L.bin, 80 * L.bin.s, 90 * L.bin.s) || this.people.some((c) => c.state === 'wait' && p.y < L.cy && p.y > L.aw && Math.abs(p.x - L.px[c.slot]) < 80 * L.ps) || !!(this.gull && Math.hypot(p.x - this.gull.x, p.y - this.gull.y) < 70);
+    // What the mouse should look like where it is now. The shell asks this.
+    cursor() {
+      if (this.drag) return 'grabbing'; const p = this.mouse; if (!p) return 'default'; if (!this.busy()) return this.btns.some((b) => inBox(p, b)) ? 'pointer' : 'default';
+      const near = (q, w, h) => Math.abs(p.x - q.x) < w / 2 && Math.abs(p.y - q.y) < h / 2; if (this.gull && !this.gull.off && Math.hypot(p.x - this.gull.x, p.y - this.gull.y) < 70) return 'pointer';
+      return Object.entries(L.tubs).some(([k, q]) => this.can(k) && near(q, q.w, q.h)) || near(L.pot, L.pot.w, L.pot.h) || Object.entries(L.bottles).some(([k, q]) => this.can(k) && near(q, 60 * q.s, 100 * q.s)) || this.plates.some((q, i) => q.bun && near(L.boards[i], L.boards[i].w, L.boards[i].h)) ? 'grab' : 'default';
     },
   };
   const inBox = (p, b) => p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h;
@@ -457,8 +506,8 @@
     saus() { rr(-108, -15, 216, 30, 15); fill(lin(0, -15, 0, 15, '#e67a54', '#b9472f')); stroke(INK, 4); rr(-92, -9, 150, 6, 3); fill('rgba(255,255,255,.42)'); },
   };
   const part = (k, w) => layer(k + '@' + Math.round(w), 0, w * 1.2, w * 0.56, () => { const s = w / 200; g.translate(w * 0.6, w * 0.27); g.scale(s, s); PART[k](); });
-  function sauce(col, dark, len, ph, off) {
-    g.beginPath(); const end = -88 + 176 * len; for (let k = -88; ; k += 4) { const x = Math.min(k, end), y = off + Math.sin(x / 9 + ph) * 7; if (k === -88) g.moveTo(x, y); else g.lineTo(x, y); if (k >= end) break; }
+  function sauce(col, dark, from, to, ph, off) {
+    const x0 = -88 + 176 * from, x1 = Math.max(x0 + 0.5, -88 + 176 * to); g.beginPath(); for (let k = x0; ; k += 4) { const x = Math.min(k, x1), y = off + Math.sin(x / 9 + ph) * 7; if (k === x0) g.moveTo(x, y); else g.lineTo(x, y); if (k >= x1) break; }
     g.lineCap = g.lineJoin = 'round'; stroke(dark, 10.5); stroke(col, 6.8);
   }
   function hotdog(x, y, w, p, still) {
@@ -469,8 +518,8 @@
     if (p.saus) pop(p.saus, 'saus');
     g.save(); g.translate(x, y); g.scale(s, s);
     for (const [k, c, d, ph, off] of SAUCES) {
-      const q = p[k]; if (!q) continue; sauce(c, d, q.len === undefined ? 1 : q.len, ph, off);
-      if (q.q === 'mess') { for (const [a, b, r] of [[108, off + 4, 11], [122, off - 9, 7], [118, off + 18, 6], [133, off + 6, 5]]) { el(a, b, r + 2, r + 1); fill(d); } for (const [a, b, r] of [[108, off + 4, 11], [122, off - 9, 7], [118, off + 18, 6], [133, off + 6, 5]]) { el(a, b, r, r - 1); fill(c); } }
+      const q = p[k]; if (!q) continue; sauce(c, d, q.a || 0, q.b === undefined ? 1 : q.b, ph, off);
+      if (q.q === 'mess') { const blobs = [[108, off + 4, 11], [122, off - 9, 7], [118, off + 18, 6], [133, off + 6, 5]], side = q.left ? -1 : 1; for (const [a, b, r] of blobs) { el(a * side, b, r + 2, r + 1); fill(d); } for (const [a, b, r] of blobs) { el(a * side, b, r, r - 1); fill(c); } }
     }
     g.restore();
   }
@@ -563,7 +612,7 @@
   function potNow() { // The sausages in the pot: pale ones fill up with colour while they get hot.
     const { x, y, w, h } = L.pot, n = game.pot.length, rows = n > 4 ? 2 : 1, cols = Math.ceil(n / rows), iw = w - 22, ih = h - 20, cw = iw / cols, ch = ih / rows, sw = Math.min(cw * 0.78, 24 * Math.max(1, L.u)), sh = ch * 0.9;
     game.pot.forEach((s, i) => {
-      const cx = x - iw / 2 + cw * (i % cols + 0.5), bob = calm() ? 0 : Math.sin(game.t * 3 + i * 1.9) * 1.2, cy = y - ih / 2 + ch * (Math.floor(i / cols) + 0.5) + bob, age = game.t - s.t; if (age < 0.12) return;
+      const cx = x - iw / 2 + cw * (i % cols + 0.5), bob = calm() ? 0 : Math.sin(game.t * 3 + i * 1.9) * 1.2, cy = y - ih / 2 + ch * (Math.floor(i / cols) + 0.5) + bob, age = game.t - s.t; if (age < 0.12 || s.held) return;
       const z = s.heat >= 1 && s.ready ? 1 + 0.22 * (1 - out((game.t - s.ready) / 0.3)) : Math.min(1, age / 0.25); g.save(); g.translate(cx, cy); g.scale(z, z); rr(-sw / 2, -sh / 2, sw, sh, sw / 2);
       if (s.heat >= 1) { fill(lin(-sw / 2, 0, sw / 2, 0, '#ec8058', '#b9472f')); stroke(INK, 2.8); rr(-sw * 0.26, -sh * 0.36, sw * 0.17, sh * 0.6, sw * 0.08); fill('rgba(255,255,255,.45)'); } else { fill('#e9b9aa'); g.save(); g.clip(); g.fillStyle = '#cf6a4b'; g.fillRect(-sw / 2, sh / 2 - sh * s.heat, sw, sh); g.restore(); rr(-sw / 2, -sh / 2, sw, sh, sw / 2); stroke('rgba(42,26,46,.7)', 2.4); }
       g.restore();
@@ -572,16 +621,31 @@
     for (let i = 0; i < 5; i++) { const k = (game.t * 0.34 + i / 5) % 1, r = (14 + 22 * k) * Math.max(0.8, L.u * 1.2), px = x + Math.sin(i * 2.4 + k * 4) * w * 0.26; g.globalAlpha = 0.75 * Math.sin(k * Math.PI); g.drawImage(puff, px - r, y - h * 0.2 - k * h * 0.95 - r, r * 2, r * 2); } g.globalAlpha = 1;
   }
   function boardNow(i) {
-    const b = L.boards[i], p = game.plates[i], q = game.pour && game.pour.i === i ? game.pour : null; if (!p) return;
-    if (L.boards.length > 1 && i === game.on) { rr(b.x - b.w / 2, b.y - b.h / 2, b.w, b.h, 20); stroke('#ffd23f', 6); }
-    const y = b.y + 4, sh = game.t - p.wob < 0.35 ? Math.sin(game.t * 60) * 7 * (1 - (game.t - p.wob) / 0.35) : 0;
-    if (!p.bun) { g.globalAlpha = game.bunT && game.t - game.bunT < 0.5 ? 0.9 : 0.4; g.setLineDash([9, 8]); rr(b.x - b.hw * 0.52, y - b.hw * 0.17, b.hw * 1.04, b.hw * 0.34, b.hw * 0.17); stroke('#9a6a35', 3.5); g.setLineDash([]); if (game.phase === 'day') text('Bun first', b.x, y, Math.max(16, b.hw * 0.085), '#8a5a28'); g.globalAlpha = 1; return; }
-    hotdog(b.x + sh, y, b.hw, p); if (!q) return;
-    // The sauce of the moment, with the green part it should end in.
-    const s = b.hw / 200, a = game.green(), z0 = b.x + (-88 + 176 * a) * s, z1 = b.x + (-88 + 176 * MESS) * s, [, c, d, ph, off] = SAUCES.find((v) => v[0] === q.k), hot = q.len >= a && q.len <= MESS;
-    g.globalAlpha = hot ? 0.62 : 0.36; rr(z0, y - 42 * s, z1 - z0, 84 * s, 8 * s); fill('#35e07a'); g.globalAlpha = 1; rr(z0, y - 42 * s, z1 - z0, 84 * s, 8 * s); g.setLineDash(hot ? [] : [6, 5]); stroke('#0d8a43', hot ? 5 : 3); g.setLineDash([]);
-    g.save(); g.translate(b.x, y); g.scale(s, s); sauce(c, d, Math.min(q.len, 1.04), ph, off); g.restore();
-    const tx = b.x + (-88 + 176 * q.len) * s, ty = y + (off + Math.sin((-88 + 176 * q.len) / 9 + ph) * 7) * s, z = Math.max(0.72, b.hw / 326 * 0.96) * (L.tall ? 0.9 : L.u), lift = 34 * s; line([tx, ty - lift], [tx, ty]); g.lineCap = 'round'; stroke(d, 8 * s); stroke(c, 5 * s); bottle(tx + 27 * z, ty - lift - 49 * z, z, q.k, Math.PI + 0.5);
+    const b = L.boards[i], p = game.plates[i], d = game.drag, q = game.pour && game.pour.i === i ? game.pour : null; if (!p) return;
+    const drops = d && !SAUCE[d.k] && d.k !== 'dog', over = d && d.k !== 'dog' && game.boardAt(d) === i, lifted = (d && d.k === 'dog' && d.i === i) || (game.back && game.back.k === 'dog' && game.back.i === i), y = b.y + 4;
+    if (L.boards.length > 1 && i === game.on && !drops) { rr(b.x - b.w / 2, b.y - b.h / 2, b.w, b.h, 20); stroke('#ffd23f', 6); }
+    if (drops && (d.k === 'bun' ? !p.bun : p.bun && !p[d.k === 'pot' ? 'saus' : d.k])) { rr(b.x - b.w / 2, b.y - b.h / 2, b.w, b.h, 20); if (over) fill('rgba(53,224,122,.22)'); stroke('#22b562', over ? 7 : 4 + Math.sin(game.t * 7) * 1.2); }
+    if (!p.bun || lifted) { g.globalAlpha = game.bunT && game.t - game.bunT < 0.5 ? 0.9 : 0.4; g.setLineDash([9, 8]); rr(b.x - b.hw * 0.52, y - b.hw * 0.17, b.hw * 1.04, b.hw * 0.34, b.hw * 0.17); stroke('#9a6a35', 3.5); g.setLineDash([]); if (game.phase === 'day' && !lifted) text('Bun first', b.x, y, Math.max(16, b.hw * 0.085), '#8a5a28'); g.globalAlpha = 1; return; }
+    const sh = game.t - p.wob < 0.35 ? Math.sin(game.t * 60) * 7 * (1 - (game.t - p.wob) / 0.35) : 0, s = b.hw / 200, live = q ? { ...p, [q.k]: null } : p; hotdog(b.x + sh, y, b.hw, live);
+    // With a bottle in the hand the green ends show how far the sauce has to go.
+    const k = q ? q.k : d && SAUCE[d.k] && !d.spent ? d.k : null; if (!k || (!q && p[k] && (p[k].q === 'perfect' || p[k].q === 'mess'))) return;
+    const now = q || p[k] || { a: 1, b: 0 }, z = game.green(), end = (u0, u1, hit) => { const x0 = b.x + (-88 + 176 * u0) * s, w = 176 * (u1 - u0) * s; g.globalAlpha = hit ? 0.6 : 0.34; rr(x0, y - 42 * s, w, 84 * s, 8 * s); fill('#35e07a'); g.globalAlpha = 1; rr(x0, y - 42 * s, w, 84 * s, 8 * s); g.setLineDash(hit ? [] : [6, 5]); stroke('#0d8a43', hit ? 5 : 3); g.setLineDash([]); };
+    if (q && q.key) end(1 - z * 1.8, 1 + game.edge(), q.b >= 1 - z * 1.8); else { end(-game.edge(), z, now.a <= z); end(1 - z, 1 + game.edge(), now.b >= 1 - z); }
+    if (!q) return; const [, c, dk, ph, off] = SAUCES.find((v) => v[0] === q.k); g.save(); g.translate(b.x, y); g.scale(s, s); sauce(c, dk, q.a, q.b, ph, off); g.restore(); if (q.key) { const t = tipAt(q); pourArt(q.k, t.x, t.y, t.z); }
+  }
+  // Where the sauce comes down right now, and the bottle upside down above it.
+  function tipAt(q) { const b = L.boards[q.i], s = b.hw / 200, [, , , ph, off] = SAUCES.find((v) => v[0] === q.k), u = -88 + 176 * q.at; return { x: b.x + u * s, y: b.y + 4 + (off + Math.sin(u / 9 + ph) * 7) * s, z: Math.max(0.72, b.hw / 326 * 0.96) * (L.tall ? 0.9 : L.u), lift: 34 * s }; }
+  function pourArt(k, x, y, z) { const [, c, d] = SAUCES.find((v) => v[0] === k), lift = 40 * z; line([x, y - lift], [x, y]); g.lineCap = 'round'; stroke(d, 9 * z); stroke(c, 5.6 * z); bottle(x + 27 * z, y - lift - 49 * z, z, k, Math.PI + 0.5); }
+  // What is in the hand, or on its way back.
+  function handArt(k, x, y, p, turn) {
+    const b = L.boards[0]; if (SAUCE[k]) { bottle(x, y, L.bottles[k].s * 1.08, k, turn * (Math.PI + 0.5)); return; }
+    if (k === 'raw' || k === 'crispy') { const w = 74 * Math.max(0.9, L.u * 1.15), l = layer('pinch-' + k, 0, w, w * 0.8, () => { sd = 31; const q = w / 74; g.scale(q, q); for (let i = 0; i < 24; i++) { const a = rnd(0, TAU), v = Math.sqrt(rnd()) * 24; g.save(); g.translate(37 + Math.cos(a) * v * 1.15, 30 + Math.sin(a) * v * 0.8); g.rotate(rnd(0, 3)); if (k === 'raw') { rr(-6, -5, 12, 10, 2.5); fill(i % 3 ? '#fff' : '#eef6e4'); stroke('#7f9663', 1.6); } else { rr(-8, -3.8, 16, 7.6, 3.6); fill(i % 3 ? '#cd8630' : '#ad651e'); stroke('#5f3009', 1.6); } g.restore(); } }); put(l, x - w / 2, y - w * 0.4); return; }
+    if (k === 'pot') { put(part('saus', b.hw), x - b.hw * 0.6, y - b.hw * 0.27); return; } hotdog(x, y, b.hw, k === 'dog' ? p : {}, true);
+  }
+  function inHand() {
+    const d = game.drag, f = game.back; if (f && (f.k !== 'dog' || game.plates[f.i].bun)) { const h = game.home(f.k, f.i), e = out(f.t / 0.16); handArt(f.k, lerp(f.x, h.x, e), lerp(f.y, h.y, e), game.plates[f.i], f.turn * (1 - e)); }
+    if (!d) return; const q = game.pour; if (SAUCE[d.k] && q && !q.key) { const t = tipAt(q); pourArt(d.k, t.x, t.y, t.z); return; }
+    const z = d.z || 1; g.save(); g.translate(d.px, d.py); g.rotate(clamp((d.ix - d.px) * 0.004, -0.16, 0.16)); g.scale(z, z); handArt(d.k, 0, 0, d.k === 'dog' ? game.plates[d.i] : null, d.turn || 0); g.restore();
   }
   function guest(c) {
     const sp = L.px[1] - L.px[0], s = L.ps, x1 = L.px[c.slot]; let x = x1, y = L.py, m = 0, walk = 0; const left = c.left / c.wait;
@@ -592,9 +656,9 @@
     if (c.state === 'yum' && c.t > 0.27 && c.t < 0.78) { g.save(); g.translate(x, y + 38 * s); g.scale(1, 1); put(mini(c.o, 96 * s), -58 * s, -26 * s); g.restore(); }
   }
   function bubble(c) {
-    if (c.state !== 'wait') return; const { w, h, s } = L.bub, x = L.px[c.slot], y = L.bub.y, left = clamp(c.left / c.wait, 0, 1), o = c.o, z = c.pop ? back((game.t - c.pop) / 0.25) : 1, fits = game.plates.some((p) => p.bun && !game.diff(p, o).length) && !game.pour;
-    g.save(); g.translate(x, y + h / 2); g.scale(z, z); g.translate(0, -h / 2); if (left < 0.25 && !calm()) g.rotate(Math.sin(game.t * 34) * 0.018);
-    rr(-w / 2, -h / 2 + 4, w, h, 16 * s); fill('rgba(12,8,40,.36)'); rr(-w / 2, -h / 2, w, h, 16 * s); fill('#fff'); stroke(fits ? '#1fae5b' : INK, fits ? 5 : 2.5); line([-10, h / 2 - 2], [0, h / 2 + 13], [11, h / 2 - 2]); fill('#fff');
+    if (c.state !== 'wait') return; const { w, h, s } = L.bub, x = L.px[c.slot], y = L.bub.y, left = clamp(c.left / c.wait, 0, 1), o = c.o, z = c.pop ? back((game.t - c.pop) / 0.25) : 1, dog = game.drag && game.drag.k === 'dog' ? game.drag : null, fits = !game.pour && (dog ? !game.diff(game.plates[dog.i], o).length : game.plates.some((p) => p.bun && !game.diff(p, o).length)), aim = dog && (game.guestAt(dog.ix, dog.iy) || game.guestAt(dog.x, dog.y)) === c;
+    g.save(); g.translate(x, y + h / 2); g.scale(z * (aim ? 1.08 : 1), z * (aim ? 1.08 : 1)); g.translate(0, -h / 2); if (left < 0.25 && !calm()) g.rotate(Math.sin(game.t * 34) * 0.018);
+    rr(-w / 2, -h / 2 + 4, w, h, 16 * s); fill('rgba(12,8,40,.36)'); rr(-w / 2, -h / 2, w, h, 16 * s); fill('#fff'); stroke(fits ? '#1fae5b' : aim ? '#ff7a1f' : INK, fits || aim ? 5 : 2.5); line([-10, h / 2 - 2], [0, h / 2 + 13], [11, h / 2 - 2]); fill('#fff');
     const mw = Math.min(w * 0.62, 88 * s), two = o.n > 1, mx = two ? -15 * s : 0, art = mini(o, mw); put(art, mx - mw * 0.6, -h / 2 + 23 * s - mw * 0.27); if (two) text('× ' + o.n, w / 2 - 20 * s, -h / 2 + 24 * s, 22 * s, '#c8323c');
     const list = TOPS.filter((t) => o[t]), miss = c.miss && game.t - c.missT < 2.6 ? c.miss : []; for (const t of miss) if (t !== 'saus' && !o[t]) list.push(t); if (miss.includes('saus')) list.unshift('saus');
     const gap = Math.min(28 * s, (w - 12) / Math.max(1, list.length)), iy = h / 2 - 33 * s, r = Math.min(12.5 * s, gap * 0.47);
@@ -610,17 +674,24 @@
     const at = m === 1 ? game.streak / TIMES2 : m === 2 ? (game.streak - TIMES2) / (TIMES3 - TIMES2) : 1; rr(right, y - 20 * s, tw, 40 * s, 20 * s); fill(m > 1 ? (m > 2 ? '#e0202c' : '#ff7a1c') : 'rgba(26,16,40,.86)'); if (m > 1) stroke('#fff', 2);
     text(m > 1 ? 'TIMES ' + m : 'In a row', right + tw / 2, y - 5 * s, (m > 1 ? 18 : 14) * s, '#fff'); const n = 5, on = Math.round(at * n); for (let i = 0; i < n; i++) { el(right + tw / 2 + (i - (n - 1) / 2) * 13 * s, y + 11 * s, 4 * s, 4 * s); fill(i < on ? '#ffd23f' : 'rgba(255,255,255,.28)'); }
   }
-  function arrow(x, y, up, s) { const j = calm() ? 0 : Math.sin(game.t * 7) * 5 * s; g.save(); g.translate(x, y + (up ? -j : j)); if (up) g.scale(1, -1); g.scale(s, s); line([-8, -34], [8, -34], [8, -14], [19, -14], [0, 6], [-19, -14], [-8, -14]); g.closePath(); g.lineJoin = 'round'; stroke(INK, 7); fill('#ffd23f'); g.restore(); }
   function tell(t, x, y, s) { g.font = '400 ' + s + 'px ' + FONT; const w = g.measureText(t).width + s * 1.3; x = clamp(x, w / 2 + 6, L.W - w / 2 - 6); rr(x - w / 2, y - s * 0.85, w, s * 1.7, s * 0.7); fill('#ffd23f'); stroke(INK, 3); text(t, x, y + 1, s, INK); }
-  // The first customers of the first day: an arrow shows what to do next. Later only the seagull gets one, the first time.
+  function glove(x, y, s, shut) { // A hand that shows what to drag.
+    g.save(); g.translate(x, y); g.scale(s, s); g.rotate(-0.25); g.lineJoin = 'round'; const up = shut ? -8 : -20; g.beginPath(); g.moveTo(-5, 12); g.lineTo(-5, up); g.quadraticCurveTo(0, up - 8, 5, up); g.lineTo(5, 2); g.quadraticCurveTo(12, -3, 14, 4); g.quadraticCurveTo(21, 0, 22, 8); g.quadraticCurveTo(29, 6, 28, 15); g.quadraticCurveTo(28, 34, 16, 40); g.lineTo(0, 40); g.quadraticCurveTo(-10, 32, -18, 20); g.quadraticCurveTo(-18, 12, -11, 14); g.closePath(); stroke(INK, 7); fill('#fff'); g.restore();
+  }
+  // The first customers of the first day: a hand shows what to drag where. Later only the seagull gets a word, the first time.
   function coach() {
-    const k = L.tall ? 1 : L.u * 1.15, fs = 17 * k, at = (q, w, off) => { arrow(q.x, q.y - off, false, k); tell(w, q.x, q.y - off - 50 * k, fs); };
+    const k = L.tall ? 1 : L.u * 1.15, fs = 17 * k, b = L.boards[game.on], s = b.hw / 200, show = (from, words, off, ...to) => {
+      const path = [{ x: from.x, y: from.y }, ...to], t = calm() ? 0.5 : (game.t * 0.62) % 1, m = clamp((t - 0.14) / 0.66, 0, 1) * (path.length - 1), i = Math.min(path.length - 2, Math.floor(m)), e = m - i, z = e * e * (3 - 2 * e);
+      g.globalAlpha = 0.85; g.setLineDash([3, 11]); g.lineCap = 'round'; line(...path.map((p) => [p.x, p.y])); stroke(INK, 8); stroke('#ffd23f', 5); g.setLineDash([]); g.globalAlpha = 1; tell(words, from.x, from.y - off, fs);
+      g.globalAlpha = clamp(Math.min(t * 9, (1 - t) * 7), 0, 1); glove(lerp(path[i].x, path[i + 1].x, z), lerp(path[i].y, path[i + 1].y, z) + 14 * k, 1.05 * k, t > 0.1 && t < 0.84); g.globalAlpha = 1;
+    };
     if (game.gull && !game.gull.off && !game.gull.got && game.day === GULL_DAY) { tell(TAP + ' the seagull!', game.gull.x, Math.max(L.aw + 40, game.gull.y - 62 * k), fs); return; }
-    if (game.day !== 1 || game.st.sold > 1) return; const c = game.people.filter((p) => p.state === 'wait').sort((a, b) => a.left - b.left)[0]; if (!c) return; const p = game.plate(), o = c.o;
-    if (game.pour) { const b = L.boards[game.pour.i]; tell(game.pour.len < game.green() ? 'Keep holding' : 'Let go!', b.x + b.hw * 0.2, b.y + b.h * 0.36, fs); return; }
-    if (!p.bun) return at(L.tubs.bun, TAP + ' the buns', L.tubs.bun.h * 0.3); const d = game.diff(p, o);
-    if (d.some((t) => t !== 'saus' && !o[t])) return at(L.bin, 'Wrong one? Bin it', 34 * L.bin.s); if (d.includes('crispy')) return at(L.tubs.crispy, 'Crispy onion', L.tubs.crispy.h * 0.3); if (d.includes('saus')) return at(L.pot, 'A hot sausage', L.pot.h * 0.3);
-    if (d.includes('ket')) return at(L.bottles.ket, 'Hold the ketchup', 50 * L.bottles.ket.s); arrow(L.px[c.slot], L.cy - 46 * k, true, k); tell(TAP + ' to give it', L.px[c.slot], L.cy - 18 * k, fs);
+    if (game.day !== 1 || game.st.sold > 1) return; const c = game.people.filter((p) => p.state === 'wait').sort((x, y) => x.left - y.left)[0]; if (!c) return; const p = game.plate(), o = c.o, q = game.pour, d = game.drag, low = b.y + b.h * 0.36;
+    if (q) { tell(game.whole(q) ? 'Let go!' : q.key ? 'Keep holding' : 'From end to end', b.x, low, fs); return; }
+    if (d) { const c1 = d.k === 'dog' ? { x: L.px[c.slot], y: L.cy - 20 * k } : { x: b.x, y: low }; if (d.far > 12) tell(d.k === 'dog' ? 'Let go here' : SAUCE[d.k] ? 'Over the hot dog' : 'Let go on the board', c1.x, c1.y, fs); return; }
+    const mid = { x: b.x, y: b.y + 4 }; if (!p.bun) return show(L.tubs.bun, 'Drag a bun', L.tubs.bun.h * 0.5 + 8 * k, mid); const miss = game.diff(p, o);
+    if (miss.some((t) => t !== 'saus' && !o[t])) return show(mid, 'Wrong one? Drag it to the bin', b.h * 0.36, L.bin); if (miss.includes('crispy')) return show(L.tubs.crispy, 'Drag crispy onion', L.tubs.crispy.h * 0.5 + 8 * k, mid); if (miss.includes('saus')) return show(L.pot, 'Drag a sausage', L.pot.h * 0.5 + 8 * k, mid);
+    if (miss.includes('ket')) { const e = (L.bottles.ket.x < b.x ? -84 : 84) * s; return show(L.bottles.ket, 'Drag the ketchup', 66 * L.bottles.ket.s, { x: b.x + e, y: mid.y }, { x: b.x - e, y: mid.y }); } show(mid, 'Drag it to them', b.h * 0.36, { x: L.px[c.slot], y: L.py + 60 * L.ps });
   }
   function effects() {
     const { W } = L; for (const b of game.bits) { if (b.k === 'star') { star(b.x, b.y, 6 * b.s * clamp(b.life * 4, 0, 1), true); continue; } g.save(); g.translate(b.x, b.y); g.rotate(b.a); g.scale(b.s, b.s); if (b.k === 'raw') { rr(-5, -4, 10, 8, 2); fill('#fff'); stroke('#a5b98e', 1.3); } else { rr(-6.5, -3.2, 13, 6.4, 3); fill('#cd8630'); stroke('#6f3b0e', 1.2); } g.restore(); }
@@ -679,13 +750,13 @@
     snowfall(); for (const c of game.people) if (c.state === 'bye') guest(c); for (const c of game.people) if (c.state !== 'bye') guest(c);
     put(layer('counter', game.day, W, H - cy + 6, counterArt), 0, cy - 6); put(layer('awning', 0, W, L.aw + W / L.n / 2 + 12, awningArt), 0, 0);
     const wob = (k) => (game.shakeK === k && t - game.shakeT < 0.3 ? Math.sin(t * 65) * 5 * (1 - (t - game.shakeT) / 0.3) : 0);
-    potNow(); for (const k in L.bottles) if (game.can(k) && !(game.pour && game.pour.k === k)) { const q = L.bottles[k]; bottle(q.x + wob(k), q.y, q.s, k); } binArt(L.bin.x, L.bin.y, L.bin.s, game.binT && t - game.binT < 0.4 ? Math.sin((t - game.binT) / 0.4 * Math.PI) : 0);
+    potNow(); for (const k in L.bottles) if (game.can(k) && !(game.pour && game.pour.k === k) && !(game.drag && game.drag.k === k) && !(game.back && game.back.k === k)) { const q = L.bottles[k]; bottle(q.x + wob(k), q.y, q.s, k); } binArt(L.bin.x, L.bin.y, L.bin.s, game.drag && game.drag.k === 'dog' && game.overBin(game.drag) ? 1 : game.binT && t - game.binT < 0.4 ? Math.sin((t - game.binT) / 0.4 * Math.PI) : 0);
     if (game.day > 1) for (const k of TOPS) if (OPENS[k] === game.day && game.phase === 'day') { const q = L.tubs[k] || L.bottles[k], z = L.tall ? 1 : L.u * 1.1; rr(q.x + 6 * z, q.y - (q.h ? q.h / 2 + 10 * z : 60 * q.s), 44 * z, 22 * z, 11 * z); fill('#2fae5e'); stroke(INK, 2.5); text('NEW', q.x + 28 * z, q.y - (q.h ? q.h / 2 - z : 60 * q.s - 12 * z), 14 * z, '#fff'); }
     if (game.phase !== 'menu') for (let i = 0; i < L.boards.length; i++) boardNow(i);
     if (game.phase === 'day' || game.phase === 'closing') {
       for (const c of game.people) bubble(c); const q = game.gull;
       if (q) { const s = 0.62 * Math.max(1, L.u * 1.35); if (q.got) hotdog(q.x, q.y + 62 * s, 120 * s, q.got, true); gullArt(q.x, q.y, s, Math.sin(t * (q.off || q.got ? 22 : 13)), q.side); }
-      hud(); coach(); effects(); if (game.phase === 'day' && game.pt < 2.3) sign('Day ' + game.day, NEWS[game.day] || game.plan.n + ' customers today', game.pt / 2.3); if (game.phase === 'closing') sign(game.hearts > 0 ? 'Closing time!' : 'Closed early', '', clamp(game.pt / 2, 0, 0.8));
+      inHand(); coach(); hud(); effects(); if (game.phase === 'day' && game.pt < 2.3) sign('Day ' + game.day, NEWS[game.day] || game.plan.n + ' customers today', game.pt / 2.3); if (game.phase === 'closing') sign(game.hearts > 0 ? 'Closing time!' : 'Closed early', '', clamp(game.pt / 2, 0, 0.8));
     }
     g.restore(); g.save(); if (game.phase === 'menu') menuCard(); else if (game.phase === 'result') resultCard(); else if (game.phase === 'shop') { shopCard(); effects(); } g.restore();
   }
