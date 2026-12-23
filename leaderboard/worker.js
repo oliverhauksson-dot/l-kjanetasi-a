@@ -3,11 +3,11 @@
    so the games call https://pocketarcade.net/api/... from there, and the CORS headers below allow that.
    Every board is all time: each name's best score ever in that game. It never resets.
    GET  /api/scores?game=snake[&name=BOB]  -> { scores: [{ name, score }, ...], total, me, all: true }   (the top 10)
-   POST /api/scores { game, name, pin, score[, auto] } -> { ok: true, scores, total, me, all: true }
+   POST /api/scores { game, name, pin, score[, auto, was] } -> { ok: true, name, scores, total, me, all: true }
    me is { rank, score } for that name's best score (also when it is outside the top 10), or null.
    Names belong to one player. The first player to use a name claims it with a 4-digit PIN they pick; after that the name
    only works with that PIN (on any device). Two players can have the same PIN, since it always goes with the name.
-   POST /api/name { name, pin }           -> { ok: true, name, created }   (claims a free name, or checks the PIN)
+   POST /api/name { name, pin[, was] }    -> { ok: true, name, created }   (claims a free name, or checks the PIN)
    Scores also need the name's PIN, and a free name is claimed by its first score. Not with auto: 1, which a device adds to
    a score it sends by itself: then a free name is refused like a wrong PIN, and the device asks for the name and PIN again.
    Which games are played most (the front page puts those first):
@@ -111,6 +111,13 @@ function cleanName(raw) {
 }
 
 const dayOf = (ms) => new Date(ms).toISOString().slice(0, 10);
+
+// Until December 2026 the site left those letters out, so SIGRÚN became SIGRN. Now it sends SIGRUN, and the old spelling
+// as was. If that name is there and the PIN is right, it is the same player, who keeps the old name.
+async function nameOf(db, body, who) {
+  const name = cleanName(body.name), was = cleanName(body.was);
+  return name && was && was !== name && !(await loginOnly(db, was, body.pin, who)).error ? was : name;
+}
 
 /* ---------- Kept in memory ----------
    The free plan counts every row the database reads, so what many visitors ask for is kept in the Worker's memory for a
@@ -709,16 +716,17 @@ async function handle(request, env) {
   if (isTv) return addTape(env.DB, body, who);
   if (isProfile) return profile(env.DB, body, who);
   if (isName) {
-    const name = cleanName(body.name);
+    const name = await nameOf(env.DB, body, who);
     if (!name) return json({ error: 'Type a name first (A-Z, 0-9).' }, 400);
     const r = await login(env.DB, name, body.pin, who);
     if (r.error) return json({ error: r.error, taken: !!r.taken }, r.status);
     return json({ ok: true, name, created: r.created });
   }
   const rules = GAMES[body.game];
-  const name = cleanName(body.name);
   const score = Number(body.score);
-  if (!rules || !name || !Number.isInteger(score) || score < (rules.min ?? 1) || score > rules.max) return json({ error: 'Invalid score' }, 400);
+  if (!rules || !Number.isInteger(score) || score < (rules.min ?? 1) || score > rules.max) return json({ error: 'Invalid score' }, 400);
+  const name = await nameOf(env.DB, body, who);
+  if (!name) return json({ error: 'Invalid score' }, 400);
   const me = await (body.auto ? loginOnly : login)(env.DB, name, body.pin, who); // auto: the device sends it by itself.
   if (me.error) return json({ error: me.error, taken: !!me.taken }, me.status);
 
@@ -736,7 +744,7 @@ async function handle(request, env) {
       ON CONFLICT (game, name) DO UPDATE SET score = excluded.score, at = excluded.at WHERE ${beats}`).bind(body.game, name, score, now),
   ]);
   if (!had.results[0] && kept.sizes[body.game]) kept.sizes[body.game].n++; // One more name on this board.
-  const out = await crowned(env.DB, body.game, name, Object.assign({ ok: true, all: true }, await board(env.DB, body.game, name)), before);
+  const out = await crowned(env.DB, body.game, name, Object.assign({ ok: true, all: true, name }, await board(env.DB, body.game, name)), before);
   // A new best changes the news when it is in a top 10, and the list of runs on Jurtu TV when the game is on TV ("Kept in memory" above).
   if (done.meta.changes) {
     if (out.me && out.me.rank <= TOP) kept.news = null;

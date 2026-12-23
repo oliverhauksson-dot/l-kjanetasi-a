@@ -106,7 +106,7 @@
 
   /* ---------- Saved coins, skins and settings ---------- */
   const SAVE_KEY = 'territory:save';
-  const save = (() => {
+  const readSave = () => {
     let s = {};
     try { s = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}') || {}; } catch (e) { s = {}; }
     const num = (v) => (Number.isFinite(+v) && +v > 0 ? Math.floor(+v) : 0);
@@ -116,7 +116,9 @@
       coins: num(s.coins), owned: [...owned], skin: SKINS.some((k) => k.id === s.skin && owned.has(k.id)) ? s.skin : 'mint',
       mode: ['easy', 'normal', 'hard'].includes(s.mode) ? s.mode : 'normal', games: num(s.games), bestPct: Math.max(0, +s.bestPct || 0), kos: num(s.kos),
     };
-  })();
+  };
+  const save = readSave();
+  Arcade.on('own', () => Object.assign(save, readSave())); // Another player on this device (OWN_SAVES in js/arcade.js).
   const writeSave = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* Private mode: nothing is kept. */ } };
 
   /* ---------- Levels and bot styles ---------- */

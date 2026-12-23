@@ -17,10 +17,11 @@
   const fresh = () => ({ streak: { n: 0, best: 0, last: '' }, played: {}, total: 0, bests: 0, words: 0, dailyDays: [], ladderDays: [], saved: 0, sent: 0, beat: 0, flags: {}, badges: {} });
   let P = fresh();
   try { P = Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(P)); } catch (e) {} };
+  let full = false; // The browser had no room left to save: what this page knows is then newer than what is saved.
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(P)); full = false; } catch (e) { full = true; } };
   // Read again before anything is added: the site can be open in two tabs, or this page can be one the browser kept while
   // the player was on a game's own page. Writing the old copy back would throw away the badges earned there.
-  const reload = () => { try { const s = localStorage.getItem(KEY); if (s) P = Object.assign(fresh(), JSON.parse(s)); } catch (e) {} };
+  const reload = () => { if (!full) try { const s = localStorage.getItem(KEY); if (s) P = Object.assign(fresh(), JSON.parse(s)); } catch (e) {} };
 
   // The player's own calendar day (not UTC), so a streak follows their own midnight.
   const localDay = (d = new Date()) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -119,7 +120,12 @@
     t.append(el('span', 'ticon', icon), words);
     toastBox.appendChild(t);
     requestAnimationFrame(() => t.classList.add('in'));
-    setTimeout(() => { t.classList.remove('in'); setTimeout(() => t.remove(), 400); }, 3600 + toastBox.childElementCount * 400);
+    // Its time stands still while a game is played (css/arcade.css hides it then), so it is back at the next game over.
+    let left = 3600 + toastBox.childElementCount * 400;
+    const clock = setInterval(() => {
+      if (A.playing() || (left -= 200) > 0) return;
+      clearInterval(clock); t.classList.remove('in'); setTimeout(() => t.remove(), 400);
+    }, 200);
   }
   const flush = () => { const w = waiting; waiting = []; w.forEach((m, i) => setTimeout(() => toast(...m), i * 350)); };
   A.toast = toast; // For js/tv.js: "You are on Jurtu TV!".

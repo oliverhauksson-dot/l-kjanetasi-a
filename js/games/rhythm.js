@@ -922,7 +922,7 @@
   /* ---------- Saved progress (this browser only) ---------- */
   const KEY = 'arcade:rhythm-save';
   const DEF_SET = { music: true, sfx: true, fx: true, shake: true, offset: 0 };
-  const save = (() => {
+  const readSave = () => {
     const d = { ver: 2, coins: 0, lv: [], chars: [0], trails: [0], char: 0, trail: 0, combo: 0, ebest: 0, set: Object.assign({}, DEF_SET) };
     try {
       const v = JSON.parse(localStorage.getItem(KEY) || 'null');
@@ -936,7 +936,9 @@
     if (!Array.isArray(d.chars)) d.chars = [0];
     if (!Array.isArray(d.trails)) d.trails = [0];
     return d;
-  })();
+  };
+  const save = readSave();
+  A.on('own', () => Object.assign(save, readSave())); // Another player on this device (OWN_SAVES in js/arcade.js).
   function writeSave() { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} }
   const levelOpen = (i) => i === 0 || save.lv[i - 1].done || save.lv[i - 1].pdone;
   const needMet = (n) => (n === 'level10' ? save.lv[9].done : n === 'all' ? save.lv.every((l) => l.done) : n === 'combo50' ? save.combo >= 50 : false);

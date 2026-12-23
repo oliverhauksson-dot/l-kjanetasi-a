@@ -1017,7 +1017,7 @@
       for (let i = 0; i < 10; i++) this.puff(c.x + (fx() - 0.5) * 60, c.y - 6, (fx() - 0.5) * 60, -fx() * 40, '#ffffff', 10, 0.6);
     },
     // Leaving while the fireworks over the finish line still go: the level is finished, so it counts.
-    finishNow() { if (this.phase === 'done') this.finishLevel(); },
+    finishNow() { if (this.phase === 'done') { this.firework = null; this.finishLevel(); } },
     finishLevel() {
       const i = this.levelIdx, def = LEVELS[i];
       const T = Math.max(this.time - this.bonus, def.par[0] * 0.5);

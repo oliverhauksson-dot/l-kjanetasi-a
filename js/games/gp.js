@@ -887,7 +887,9 @@
       const name = Arcade.player && Arcade.player.lastName ? Arcade.player.lastName() : '';
       const net = { code, make, tries, you: 0, host: 0, players: [], phase: 'lobby', track: this.ti, results: {}, race: null, error: '', lag: 0.1, pingT: 2, pingAt: 0, sendT: 0, open: false, ws: null };
       this.net = net; this.toScreen('room');
-      try { net.ws = new WebSocket(raceUrl() + code + '?name=' + encodeURIComponent(name) + (make ? '&make=1&track=' + this.ti : '')); } catch (e) { this.netClosed(net); return; }
+      // So the room knows this phone again when its line dropped and the room has not noticed yet. The others never see it.
+      this.netKey = this.netKey || Math.random().toString(36).slice(2) + Date.now().toString(36);
+      try { net.ws = new WebSocket(raceUrl() + code + '?name=' + encodeURIComponent(name) + '&key=' + this.netKey + (make ? '&make=1&track=' + this.ti : '')); } catch (e) { this.netClosed(net); return; }
       net.ws.onopen = () => { net.open = true; };
       // Keeps the line open. Not from the game loop: that stands still while the page is in the background.
       net.pinger = setInterval(() => this.netPing(net), 20000);

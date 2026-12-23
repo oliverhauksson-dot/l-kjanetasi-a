@@ -377,6 +377,8 @@
       if (this.left <= 0) return this.finish();
       this.state = 'aim'; this.landed = null;
     },
+    // Leaving while the last catch still shows after sunset: the day is over, so the score counts.
+    finishNow() { if (this.left <= 0 && ['lift', 'show', 'lost'].includes(this.state)) this.finish(); },
     finish() {
       if (this.state === 'done') return;
       this.state = 'done';

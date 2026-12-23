@@ -153,7 +153,7 @@
     // comes back. A lighter step is remembered once it has helped, or at once on a really slow computer.
     step(gid, s, lag, slow) {
       const w = s.gfx || (s.gfx = { top: s.q, first: lag }), lower = s.q < w.top;
-      if (w.steady) return s.q;
+      if (w.steady && lag <= 1 / 28) return s.q; // Slower than battery saving: there is more to draw now, so a lighter picture helps after all.
       if (lag <= slow) { if (lower && w.kept !== s.q) this.keep(gid, w.kept = s.q); return s.q; }
       if (!lower) w.first = lag;
       else if (s.q < 1 && lag < 1 / 28 && lag > w.first * 0.85) { w.steady = true; if (w.kept !== undefined) this.keep(gid, w.top); return w.top; }
@@ -443,7 +443,11 @@
   // Icelandic and accented letters become plain ones: ÞÓRA is THORA and ÓLIVER is OLIVER (they used to be dropped: RA, LIVER).
   // leaderboard/worker.js does the same.
   const plainName = (v) => String(v || '').toUpperCase().replace(/Þ/g, 'TH').replace(/Æ/g, 'AE').replace(/Ð/g, 'D').replace(/Ø/g, 'O').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  const cleanName = (v) => plainName(v).replace(/[^A-Z0-9 _-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 12);
+  const tidyName = (s) => s.replace(/[^A-Z0-9 _-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 12);
+  const cleanName = (v) => tidyName(plainName(v));
+  // The name as it was saved before December 2026: SIGRÚN was SIGRN. It goes along when a name is typed, so the leaderboard
+  // finds the player's old name (with the same PIN) instead of making a new, empty one. undefined: there is no other spelling.
+  const oldName = (v) => { const was = tidyName(String(v || '').toUpperCase()); return was && was !== cleanName(v) ? was : undefined; };
   const player = {
     get() {
       try {
@@ -468,7 +472,7 @@
       return { data };
     } catch (e) { return { error: OFFLINE }; }
   }
-  // The name + PIN boxes. submit(name, pin) resolves to an error message, or nothing when it worked.
+  // The name + PIN boxes. submit(name, pin, was) resolves to an error message, or nothing when it worked.
   function nameForm(button, submit) {
     const wrap = document.createElement('div'); wrap.className = 'lbform';
     const row = document.createElement('div'); row.className = 'lbname';
@@ -489,7 +493,7 @@
       if (!n) { msg.textContent = 'Type a name first (A-Z, 0-9).'; name.focus(); return; }
       if (!/^[0-9]{4}$/.test(p)) { msg.textContent = 'The PIN is 4 digits, like 2580.'; pin.focus(); return; }
       send.disabled = true; msg.textContent = 'Saving...';
-      const err = await submit(n, p);
+      const err = await submit(n, p, oldName(name.value));
       if (err && wrap.isConnected) { msg.textContent = err; send.disabled = false; }
     };
     send.addEventListener('click', go);
@@ -558,17 +562,17 @@
       if (me) this.autoSave(gid, score, me, ask); else this.askName(gid, score, ask);
     },
     // auto: it saves by itself, nobody typed the name just now. A name that was set free is then not taken again with an old PIN.
-    async save(gid, score, name, pin, auto) {
-      const r = await api('/api/scores', { game: gid, name, pin, score, ...(auto && { auto: 1 }) });
+    async save(gid, score, name, pin, auto, was) {
+      const r = await api('/api/scores', { game: gid, name, pin, score, was, ...(auto && { auto: 1 }) });
       if (r.error || r.data.all) return r; // all: the answer is already the all-time board.
       // An older copy of the server answers with a weekly board, which the site no longer shows, so ask for the all-time one.
       const all = await api(boardUrl(gid, name));
       return !all.error && Array.isArray(all.data.scores) ? all : r;
     },
     // No internet at game over: with a name on this device, the score waits in the outbox and is sent at the next sync.
-    later(gid, g, score) {
-      if (!player.get() || score < (this.MIN[gid] ?? 1)) return false;
-      outbox.add({ game: gid, score, lower: !!g.lowerWins, by: player.get().name });
+    later(gid, g, score, by = (player.get() || {}).name) {
+      if (!by || score < (this.MIN[gid] ?? 1)) return false;
+      outbox.add({ game: gid, score, lower: !!g.lowerWins, by });
       return true;
     },
     // Signed in on this device: the score saves by itself.
@@ -576,7 +580,7 @@
       const msg = document.createElement('p'); msg.className = 'lbmsg'; msg.textContent = 'Saving as ' + me.name + '...';
       this.el.insertBefore(msg, this.el.querySelector('ol'));
       const g = this.g, { data, error, taken } = await this.save(gid, score, me.name, me.pin, true);
-      if (!error || !(taken || AGAIN.test(error))) outbox.drop(gid, score); else this.later(gid, g, score);
+      if (!error || !(taken || AGAIN.test(error))) outbox.drop(gid, score); else this.later(gid, g, score, me.name);
       if (ask !== this.ask) { if (!error) { told(gid, data, true); emit('saved', { id: gid, me: data.me }); } return; } // The player is already in the next game.
       if (!error) { paintBoard(this.el, this.title, data, gid); told(gid, data, true); emit('saved', { id: gid, me: data.me }); return; }
       msg.remove();
@@ -587,11 +591,11 @@
     askName(gid, score, ask, note) {
       const help = document.createElement('p');
       help.textContent = note || 'Save your score: pick a name and a 4-digit PIN. Already have a name? Type it with your PIN.';
-      const form = nameForm('Save', async (name, pin) => {
-        const { data, error } = await this.save(gid, score, name, pin);
+      const form = nameForm('Save', async (name, pin, was) => {
+        const { data, error } = await this.save(gid, score, name, pin, false, was);
         if (ask !== this.ask) return null;
         if (error) return error;
-        player.set(name, pin); whoNote = ''; paintWho(); sync();
+        name = data.name || name; player.set(name, pin); swapSaves(name); whoNote = ''; paintWho(); sync();
         paintBoard(this.el, this.title, data, gid); told(gid, data, true);
         emit('saved', { id: gid, me: data.me });
         return null;
@@ -625,8 +629,10 @@
       // Saves this device's latest scores with the old name one last time before letting go of its PIN, and then takes them
       // off the device, so the next player starts clean. (Without internet they stay until the next player signs in.)
       change.addEventListener('click', () => {
-        sync(me).then((saved) => { if (saved && !player.get()) clearDevice(); });
-        player.forget(); putAway(me.name); whoNote = ''; whoLeft = me.name; paintWho(); paintDaily();
+        const last = sync(me);
+        player.forget(); try { localStorage.setItem('arcade:left', me.name); } catch (e) {} putAway(me.name);
+        last.then((saved) => { if (saved) { dropKept(me.name); if (!player.get()) clearDevice(); } });
+        whoNote = ''; whoLeft = me.name; paintWho(); paintDaily();
       });
       who.append(p, change);
       if (whoNote) { const n = document.createElement('p'); n.className = 'lbmsg'; n.textContent = whoNote; who.appendChild(n); }
@@ -635,8 +641,8 @@
     const tag = document.createElement('p'); tag.className = 'dtag'; tag.textContent = 'YOUR LEADERBOARD NAME';
     const help = document.createElement('p'); help.className = 'whohelp';
     help.textContent = 'New name? Make up any 4-digit PIN and remember it. On another phone or computer, type the same name and PIN to get your scores and badges there too.';
-    const form = nameForm('Save name', async (name, pin) => {
-      const { error } = await signIn(name, pin);
+    const form = nameForm('Save name', async (name, pin, was) => {
+      const { error } = await signIn(name, pin, was);
       return error || null;
     });
     who.append(tag);
@@ -650,10 +656,10 @@
   }
   // Signs in with a leaderboard name and PIN: a new name is claimed, a taken one needs its PIN (POST /api/name).
   // Used by the box under the Daily Challenge and by the "Don't forget to sign in" popup.
-  async function signIn(name, pin) {
-    const { data, error } = await api('/api/name', { name, pin });
+  async function signIn(name, pin, was) {
+    const { data, error } = await api('/api/name', { name, pin, was });
     if (error) return { error };
-    player.set(data.name, pin); whoLeft = '';
+    player.set(data.name, pin); swapSaves(data.name); whoLeft = '';
     whoNote = data.created ? 'Name saved! Remember your PIN for your other devices.' : 'Welcome back, ' + data.name + '! Your scores and badges from your other devices are on their way.';
     paintWho(); sync();
     return { data };
@@ -702,7 +708,7 @@
       if (!n) { msg.textContent = 'Type a name first (A-Z, 0-9).'; name.focus(); return; }
       if (!/^[0-9]{4}$/.test(p)) { msg.textContent = 'The PIN is 4 digits, like 2580.'; pin.focus(); return; }
       go.disabled = true; go.textContent = 'Signing in…'; msg.textContent = '';
-      const { data, error } = await signIn(n, p);
+      const { data, error } = await signIn(n, p, oldName(name.value));
       if (error) { msg.textContent = error; go.disabled = false; go.textContent = 'Sign in or create account'; return; }
       form.classList.add('done');
       form.innerHTML = '<div class="sicon" aria-hidden="true">🎉</div><h2></h2><p class="slead"></p>';
@@ -787,12 +793,12 @@
     return out;
   }
   // Two copies of js/progress.js's saved progress. Counters take the bigger number, so nothing is ever counted twice.
-  function mergeProgress(a, b) {
+  function mergeProgress(a, b, now = Date.now()) {
     a = isObj(a) ? a : {}; b = isObj(b) ? b : {};
     const out = Object.assign({}, b, a);
     const sa = isObj(a.streak) ? a.streak : {}, sb = isObj(b.streak) ? b.streak : {};
     // A day after tomorrow comes from a device whose clock was wrong: it would win over every real day until then.
-    const max = localDay(new Date(Date.now() + 864e5)), real = (d) => (String(d || '') <= max ? String(d || '') : '');
+    const max = localDay(new Date(now + 864e5)), real = (d) => (String(d || '') <= max ? String(d || '') : '');
     const la = real(sa.last), lb = real(sb.last);
     const s = la > lb ? sa : lb > la ? sb : num(sa.n) >= num(sb.n) ? sa : sb; // The streak that was played most recently.
     // A streak that runs right into the newer one is the same streak: 30 days on the phone up to yesterday and 1 day here today make 31.
@@ -811,9 +817,9 @@
     out.ladderDays = [...ladder].sort().slice(-400);
     return out;
   }
-  const merge = (a, b, low) => ({
+  const merge = (a, b, low, now) => ({
     best: mergeBest(a.best, b.best, low),
-    progress: mergeProgress(a.progress, b.progress),
+    progress: mergeProgress(a.progress, b.progress, now),
     fish: [...new Set([].concat(a.fish || [], b.fish || []).filter((f) => typeof f === 'string'))],
   });
   // Puts a copy on this device. swap: it's another player's, so scores this device has that the copy doesn't are removed.
@@ -860,19 +866,33 @@
   }
   // Things that stay on this device (Flip Rider's levels, bikes and coins, today's ladder, Wingsuit's records): each name on a
   // shared device has its own. While a player is away theirs wait under <key>@<name> (empty: that player had none).
-  const OWN_SAVES = ['arcade:fliprider-levels', 'arcade:ladder-days', 'arcade:ladder', 'wingsuit.flightRecords.v1'];
+  const OWN_SAVES = ['arcade:fliprider-levels', 'arcade:ladder-days', 'arcade:ladder', 'wingsuit.flightRecords.v1', 'arcade:rhythm-save', 'territory:save'];
+  // arcade:kept@<name>: the scores, streak and badges of a player who left, until they are saved with that name (they may have left without internet).
+  const dropKept = (name) => { try { localStorage.removeItem('arcade:kept@' + name); } catch (e) {} };
   function putAway(name) {
+    try { if (localStorage.getItem('arcade:kept@' + name) === null) localStorage.setItem('arcade:kept@' + name, JSON.stringify(collect())); } catch (e) {}
     OWN_SAVES.forEach((k) => { try {
       if (localStorage.getItem(k + '@' + name) !== null) return; // Put away already: what is here now is somebody else's.
       localStorage.setItem(k + '@' + name, localStorage.getItem(k) || ''); localStorage.removeItem(k);
     } catch (e) {} });
+    emit('own');
   }
   function takeOut(name) {
+    let moved = false;
     OWN_SAVES.forEach((k) => { try {
       const was = localStorage.getItem(k + '@' + name);
-      if (was) localStorage.setItem(k, was);
-      localStorage.removeItem(k + '@' + name);
+      if (was === null) return;
+      if (was) localStorage.setItem(k, was); else localStorage.removeItem(k); // Empty: what is here now is a guest's.
+      localStorage.removeItem(k + '@' + name); moved = true;
     } catch (e) {} });
+    if (moved) emit('own'); // Rhythm Jumper and Territory.io keep theirs in memory: they read it again.
+  }
+  // At once when a name signs in, not when the sync has answered: a game that is opened in between would start empty, and
+  // then save that over the player's own levels and coins.
+  function swapSaves(name) {
+    let owner = null; try { owner = localStorage.getItem('arcade:synced-as'); } catch (e) {}
+    if (owner && owner !== name) putAway(owner);
+    takeOut(name);
   }
   // After "Switch player": the scores are safe with that name, so the device is empty for whoever plays next.
   function clearDevice() {
@@ -897,18 +917,29 @@
     const server = { best: mergeBest(saved.best, data.best, low), progress: saved.progress, fish: Array.isArray(saved.fish) ? saved.fish : [] };
     let owner = null; try { owner = localStorage.getItem('arcade:synced-as'); } catch (e) {}
     const swap = !!owner && owner !== me.name;
+    // A streak from after tomorrow: either that day is wrong, or the clock of this device is behind. The web server knows the time.
+    let time = Date.now();
+    const lastDay = (c) => String((isObj(c.progress) && isObj(c.progress.streak) && c.progress.streak.last) || '');
+    if ([saved, collect()].some((c) => lastDay(c) > localDay(new Date(time + 864e5)))) {
+      try { time = Date.parse((await fetch(ROOT + 'version.json', { method: 'HEAD', cache: 'no-store' })).headers.get('date')) || time; } catch (e) {}
+    }
     // From here to writeLocal nothing waits, so a game can't save something in between that gets lost.
     const before = JSON.stringify(collect());
-    const mine = swap ? { best: {}, progress: {}, fish: [] } : collect();
+    const here = (player.get() || {}).name === me.name; // Not at the last sync of a player who is leaving.
+    const kept = here ? readJSON('arcade:kept@' + me.name, null) : null;
+    let mine = swap ? { best: {}, progress: {}, fish: [] } : collect();
+    if (kept) mine = merge(mine, kept, low, time);
     if (swap) putAway(owner);
-    if ((player.get() || {}).name === me.name) takeOut(me.name); // Not at the last sync of a player who is leaving.
-    const both = merge(mine, server, low);
+    if (here) takeOut(me.name);
+    const both = merge(mine, server, low, time);
     // Bests that no board has: made here before the player had a name, or while signed out. They go up as well.
     // (A score the owner has removed is still in the player's own copy, so it doesn't come back. Wingsuit's page doesn't
     // save that copy, so its best only goes up for the first name on a device.)
+    // Not when this player left with "Switch player" and is back: what was played in between can be anybody's.
     const ids = boardIds();
+    let left = null; try { left = localStorage.getItem('arcade:left'); } catch (e) {}
     for (const [g, v] of Object.entries(mine.best)) {
-      if (!ids.has(g) || v < (board.MIN[g] ?? 1) || (owner && g === 'wingsuit')) continue;
+      if ((here && left === me.name) || !ids.has(g) || v < (board.MIN[g] ?? 1) || (owner && g === 'wingsuit')) continue;
       if (server.best[g] === undefined || (low.has(g) ? v < server.best[g] : v > server.best[g])) outbox.add({ game: g, score: v, lower: low.has(g), by: me.name });
     }
     writeLocal(both, swap);
@@ -916,6 +947,7 @@
     if (JSON.stringify(collect()) !== before) { paintBests(); emit('synced'); }
     if (owner !== me.name) paintDaily();
     const put = JSON.stringify(both) === JSON.stringify(saved) ? {} : await api('/api/profile', { name: me.name, pin: me.pin, data: both });
+    if (here && !put.error) { dropKept(me.name); if (left === me.name) { try { localStorage.removeItem('arcade:left'); } catch (e) {} } }
     await sendOutbox(me);
     return !put.error;
   }
@@ -1099,7 +1131,7 @@
   const TIPS = {
     runner: 'Tap anywhere to jump, hold to jump higher', breakout: 'Drag anywhere to move',
     memory: 'Tap two cards to find a pair', pong: 'Drag up and down to move your bat', snapgrid: 'Drag a piece onto the grid',
-    invaders: 'Drag anywhere to move, tap to fire', flappy: 'Tap anywhere to fly up', muncher: 'Swipe to move', rhythm: 'Tap anywhere to jump, hold to keep jumping',
+    invaders: 'Drag anywhere to move, tap to fire', flappy: 'Tap anywhere to fly up', muncher: 'Swipe to move', rhythm: 'Tap anywhere, hold to keep jumping',
     chase: 'Drag anywhere to drive', tower: 'Tap the grass to build, tap a tower to upgrade', fishing: 'Hold to cast, tap to hook, hold to reel',
     stack: 'Tap anywhere to drop the block', minigolf: 'Pull back and let go to putt', words: 'Tap the letters to make a word',
     higherlower: 'Tap HIGHER or LOWER', pool: 'Drag on the table to aim, pull the power bar to shoot', gp: 'Steer with ◀ ▶, brake with BRAKE',
@@ -1156,30 +1188,39 @@
     if (e.target.closest && e.target.closest('button, a, input, .ov, .lb, .next, .hud')) return;
     if (mouse) { cvDown(e); return; }
     if (DRAG_ANYWHERE.has(id) && (id !== 'pong' || beside(e))) {
-      if (finger === null || game.twoThumbs) { cvDown(e); return; }
-      // Another finger plays: this one may just hold the phone. It waits, and plays once the other has lifted and it drags.
-      e.preventDefault(); resting.set(e.pointerId, e);
+      if (finger === null || game.twoThumbs === 'fire') { cvDown(e); return; }
+      // Another finger plays: this one may just hold the phone. It waits, and plays once it drags while the other lies still or
+      // has lifted. (A 'steer' game: as soon as the other lifts, see release().)
+      e.preventDefault(); resting.set(e.pointerId, { at: e, other: fingers.get(finger) });
       try { cv.setPointerCapture(e.pointerId); } catch (err) {}
       return;
     }
     // The newest finger plays, here too: a second thumb that lands before the first one lifts is not lost.
     if (SWIPE_ANYWHERE.has(id) && (game.swipe || game.tap)) {
       e.preventDefault();
+      if (swipeStart) { resting.set(e.pointerId, { at: e, other: swipeStart }); return; } // Another finger swipes: the same.
       finger = null; anySwipe = e.pointerId; swipeStart = { x: e.clientX, y: e.clientY, moved: false };
       return;
     }
     if (!game.press || !ANYWHERE.has(id)) return;
+    if (id === 'fishing' && fingerDown) return; // The reel is held: a palm that lands beside the game must not keep it going when that finger lets go.
     e.preventDefault();
     finger = null; anyFinger = e.pointerId; fingerDown = true;
     feed('press', true, e);
   });
   document.addEventListener('pointermove', (e) => {
     if (e.pointerType === 'mouse' && e.target !== cv && finger === null && phase === 'play' && MOUSE_ANYWHERE.has(id) && game.point) feed('point', toGame(e));
+    const rest = SWIPE_ANYWHERE.has(id) && phase === 'play' && resting.get(e.pointerId);
+    if (rest && Math.max(Math.abs(e.clientX - rest.at.clientX), Math.abs(e.clientY - rest.at.clientY)) > 24) {
+      if (swipeStart && swipeStart !== rest.other) resting.set(e.pointerId, { at: e, other: swipeStart }); // The other one has swiped since.
+      else { resting.delete(e.pointerId); finger = null; anySwipe = e.pointerId; swipeStart = { x: rest.at.clientX, y: rest.at.clientY, moved: false }; }
+    }
     if (e.pointerId !== anySwipe || !swipeStart || phase !== 'play' || !game) return;
     const dx = e.clientX - swipeStart.x, dy = e.clientY - swipeStart.y;
     if (Math.max(Math.abs(dx), Math.abs(dy)) > 24) { if (game.swipe) feed('swipe', dx, dy); swipeStart = { x: e.clientX, y: e.clientY, moved: true }; }
   });
   const anyUp = (e) => {
+    resting.delete(e.pointerId);
     if (e.pointerId === anySwipe) {
       anySwipe = null;
       if (phase === 'play' && game && game.tap && swipeStart && !swipeStart.moved && e.type !== 'pointercancel') feed('tap');
@@ -1708,8 +1749,9 @@
     if (phase !== 'play') return;
     const rest = resting.get(e.pointerId), from = fingers.get(e.pointerId);
     if (rest) {
-      if (finger !== null) resting.set(e.pointerId, e);
-      else if (Math.hypot(e.clientX - rest.clientX, e.clientY - rest.clientY) > DRAG) { resting.delete(e.pointerId); cvDown(e); }
+      const far = (a, b) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) > DRAG, other = fingers.get(finger);
+      if (other && rest.other && far(other, rest.other)) resting.set(e.pointerId, { at: e, other }); // The other one drags: it plays.
+      else if (far(e, rest.at)) { resting.delete(e.pointerId); cvDown(e); }
       return;
     }
     if (from) {
@@ -1734,8 +1776,9 @@
     if (phase === 'play' && game && game.tap && swipeStart && !swipeStart.moved && !gone) feed('tap');
     swipeStart = null;
     if (was && phase === 'play' && game && game.press) feed('press', false);
-    if (phase === 'play' && game && game.twoThumbs === 'steer' && fingers.size) { // The other thumb is still down: it steers now.
-      const other = [...fingers.values()].pop();
+    if (phase === 'play' && game && game.twoThumbs === 'steer' && fingers.size + resting.size) { // The other thumb is still down: it steers now.
+      const other = [...fingers.values(), ...[...resting.values()].map((r) => r.at)].pop();
+      resting.delete(other.pointerId); fingers.set(other.pointerId, other);
       finger = other.pointerId; fingerDown = true;
       if (game.press) feed('press', true, other);
       if (game.point) feed('point', toGame(other));
@@ -1846,7 +1889,7 @@
   }
 
   refreshMenu();
-  if (player.get()) sync();
+  if (player.get()) { swapSaves(player.get().name); sync(); }
   // Old links and bookmarks open a game on the front page as ?play=<game>. ?daily opens today's Daily Challenge.
   const RETIRED = { cube: 'rhythm' }; // Old ?play= links of a game that was replaced open the game that took its place.
   const params = new URLSearchParams(location.search), startId = RETIRED[params.get('play')] || params.get('play');

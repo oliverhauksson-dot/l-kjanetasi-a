@@ -685,7 +685,8 @@
     lenAsk = 0;
     const on = big.matches && top5 && daily && top5.getClientRects().length > 0 && daily.getClientRects().length > 0;
     const len = on ? Math.round(daily.getBoundingClientRect().bottom - top5.getBoundingClientRect().top) : 0;
-    if (len > 0) sect.style.setProperty('--tvlen', len + 'px'); else sect.style.removeProperty('--tvlen');
+    // While searching or in a category the top 5 is hidden: the TV keeps the length it had.
+    if (len > 0) sect.style.setProperty('--tvlen', len + 'px'); else if (!big.matches) sect.style.removeProperty('--tvlen');
   }
   const relength = () => { if (!lenAsk) lenAsk = requestAnimationFrame(length); };
   if ('ResizeObserver' in window) { const ro = new ResizeObserver(relength); [home, top5, daily].forEach((e) => { if (e) ro.observe(e); }); }
