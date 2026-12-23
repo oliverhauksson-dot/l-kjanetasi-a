@@ -95,7 +95,7 @@
     }
     return layer;
   }
-  // When a game is closed its cached drawings are given back (Flip Rider alone holds 150 MB of them, and more with every level open).
+  // When a game is closed its cached drawings are given back (Flip Rider alone holds about 100 MB of them).
   // A game never keeps a cached drawing in a variable of its own: it asks cached() every time it draws.
   function freeLayers() { dropLayers(() => true); }
   // Gives back only the cached drawings whose name passes the test (the worlds Flip Rider no longer shows).
@@ -452,7 +452,7 @@
       } catch (e) { return null; }
     },
     lastName() { try { return localStorage.getItem('arcade:name') || ''; } catch (e) { return ''; } },
-    set(name, pin) { try { localStorage.setItem('arcade:name', name); localStorage.setItem('arcade:pin', pin); } catch (e) {} },
+    set(name, pin) { try { localStorage.setItem('arcade:name', name); localStorage.setItem('arcade:pin', pin); localStorage.removeItem('arcade:pin-wrong'); } catch (e) {} },
     forget() { try { localStorage.removeItem('arcade:pin'); } catch (e) {} }, // The name stays filled in for next time.
   };
   // The leaderboard server lives on pocketarcade.net (its DNS is on Cloudflare, jurtu.com's is on Wix),
@@ -603,13 +603,15 @@
 
   /* ---------- Your name, under the Daily Challenge ---------- */
   const who = $('#who');
-  let whoNote = '', whoLeft = ''; // whoLeft: the name that was just let go of with "Switch player".
+  let whoLeft = ''; // The name that was just let go of with "Switch player".
   // The PIN on this device is not the name's PIN any more (it was reset and picked again on another device). Every try with
   // it counts as a wrong guess, so it is forgotten and the player is asked for the new one. Scores that wait stay waiting.
+  // arcade:pin-wrong: another page (Wingsuit is one) found that out, and this one says so.
   const WRONG_PIN = 'The PIN saved on this device is wrong. Type it again.';
+  let whoNote = ''; try { if (localStorage.getItem('arcade:pin-wrong') && !player.get()) whoNote = WRONG_PIN; } catch (e) {}
   function wrongPin(me) {
     const now = player.get();
-    if (now && now.name === me.name && now.pin === me.pin) { player.forget(); whoNote = WRONG_PIN; paintWho(); }
+    if (now && now.name === me.name && now.pin === me.pin) { player.forget(); try { localStorage.setItem('arcade:pin-wrong', '1'); } catch (e) {} whoNote = WRONG_PIN; paintWho(); }
   }
   function paintWho() {
     if (!who) return;
