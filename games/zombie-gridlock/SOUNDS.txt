@@ -1,6 +1,6 @@
 Sounds in Zombie Gridlock
 
-All gun, blast, slime, bell and step sounds and the music were made with a script for this game. The radio voice is spoken by Flite (2). The zombie voices are mixed and changed from:
+All gun, blast, slime, bell and step sounds and the music were made with a script for this game. The spoken lines come from Kokoro (3). The zombie voices are mixed and changed from:
 
 1. Freedoom (https://freedoom.github.io/), used under this licence:
 
