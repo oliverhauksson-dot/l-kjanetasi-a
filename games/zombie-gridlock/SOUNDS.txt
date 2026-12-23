@@ -32,3 +32,5 @@ NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 2. Flite, the free speech program from Carnegie Mellon University (http://cmuflite.org/), Copyright (c) 1999-2020 Language Technologies Institute, Carnegie Mellon University.
+
+3. The spoken lines (the woman on the radio, the hero, the pilot) are read by Kokoro-82M, a speech model by hexgrad (https://huggingface.co/hexgrad/Kokoro-82M), Apache License 2.0 (http://www.apache.org/licenses/LICENSE-2.0). They are computer voices, not recordings of people. Voices used: af_heart, am_fenrir, am_michael.

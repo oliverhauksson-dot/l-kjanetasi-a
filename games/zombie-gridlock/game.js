@@ -45,7 +45,8 @@
     const open = (x, z) => !solid[cell(x, z)], freeNear = (x, z) => { if (open(x, z)) return { x, z }; for (let r = .5; r < 6; r += .5) for (let a = 0; a < TAU; a += .5) { const p = { x: x + Math.cos(a) * r, z: z + Math.sin(a) * r }; if (open(p.x, p.z)) return p; } return { x, z }; };
     const pocket = (x, z) => solid[cell(x, z)] === 2; return { OB, pocket, collide, reach, flow, far, clear, downhill, open, freeNear, cell, dist, solid, GW, GH, CELL, x0, z0, x1, z1, free };
   }
-  const START = { x: 1.2, z: -7 }, street = [...PLAN.buildings.map(([a, b, c, d]) => box((a + c) / 2, (b + d) / 2, (c - a) / 2, (d - b) / 2)), ...PLAN.walls.map(([x, z, w, d, r, h]) => box(x, z, w, d, r, h)), ...solids(PLAN.things), box(PLAN.lift.x, PLAN.lift.z - .45, 1.35, .75)];
+  const START = { x: 50, z: -25.2 }, // Outside the garage at the fire station, see film.js.
+     street = [...PLAN.buildings.map(([a, b, c, d]) => box((a + c) / 2, (b + d) / 2, (c - a) / 2, (d - b) / 2)), ...PLAN.walls.map(([x, z, w, d, r, h]) => box(x, z, w, d, r, h)), ...solids(PLAN.things), box(PLAN.lift.x, PLAN.lift.z - .45, 1.35, .75)];
   const edge = [[0, -ROOF.Y + .15, ROOF.X, .2], [0, ROOF.Y - .15, ROOF.X, .2], [-ROOF.X + .15, 0, .2, ROOF.Y], [ROOF.X - .15, 0, .2, ROOF.Y]].map(([x, z, w, d]) => box(ROOF.x + x, ROOF.z + z, w, d, 0, .85));
   const CITY = makeZone(street, ...PLAN.walk, .5, [START.x, START.z]), TOP = makeZone([...edge, ...solids(ROOF.things, ROOF.x, ROOF.z)], ROOF.x - ROOF.X, ROOF.z - ROOF.Y, ROOF.x + ROOF.X, ROOF.z + ROOF.Y, .5, [ROOF.x, ROOF.z]); let Z = CITY;
 
@@ -93,7 +94,7 @@
   // ---------- controls
   const key = {}, mouse = { x: innerWidth / 2, y: innerHeight / 3, down: false }, L = { id: null }, R = { id: null }; let touch = matchMedia('(pointer: coarse)').matches; document.body.classList.toggle('touch', touch);
   addEventListener('keydown', (e) => {
-    if (e.target.matches?.('input')) return; const k = e.code; if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(k) && mode === 'play') e.preventDefault(); if (e.repeat) return; key[k] = true;
+    if (e.target.matches?.('input')) return; const k = e.code; if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(k) && mode === 'play') e.preventDefault(); if (e.repeat) return; if (mode === 'film') { e.preventDefault(); D.skip(); return; } key[k] = true;
     if (mode === 'cards') { D.cardKey(k, e); return; } if (k === 'Escape' || k === 'KeyP') { pause(mode === 'play'); return; } if (mode !== 'play') { if (k === 'Enter' && !e.target.matches?.('button')) D.enter(mode); return; }
     if (k === 'ShiftLeft' || k === 'ShiftRight' || k === 'Space') sprint(); if (k === 'KeyE' || k === 'KeyQ' || k === 'KeyH') medkit();
   });
@@ -101,7 +102,7 @@
   const letGo = () => { for (const k in key) key[k] = false; mouse.down = false; L.id = R.id = null; };
   addEventListener('blur', () => { letGo(); if (mode === 'play') pause(true); }); document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') pause(true); }); addEventListener('contextmenu', (e) => e.preventDefault());
   const isTouch = (v) => { if (v !== touch) { touch = v; document.body.classList.toggle('touch', v); } };
-  canvas.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') { isTouch(false); mouse.x = e.clientX; mouse.y = e.clientY; if (e.button === 0) mouse.down = true; if (e.button === 2) sprint(); return; } isTouch(true); e.preventDefault(); const s = e.clientX < innerWidth / 2 ? L : R; if (s.id !== null) return; s.id = e.pointerId; s.x0 = s.x = e.clientX; s.y0 = s.y = e.clientY; canvas.setPointerCapture?.(e.pointerId); });
+  canvas.addEventListener('pointerdown', (e) => { if (mode === 'film') { D.skip(); return; } if (e.pointerType === 'mouse') { isTouch(false); mouse.x = e.clientX; mouse.y = e.clientY; if (e.button === 0) mouse.down = true; if (e.button === 2) sprint(); return; } isTouch(true); e.preventDefault(); const s = e.clientX < innerWidth / 2 ? L : R; if (s.id !== null) return; s.id = e.pointerId; s.x0 = s.x = e.clientX; s.y0 = s.y = e.clientY; canvas.setPointerCapture?.(e.pointerId); });
   addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') { mouse.x = e.clientX; mouse.y = e.clientY; return; } for (const s of [L, R]) if (s.id === e.pointerId) { s.x = e.clientX; s.y = e.clientY; const d = Math.hypot(s.x - s.x0, s.y - s.y0); if (d > 62) { const k = 1 - 62 / d; s.x0 += (s.x - s.x0) * k; s.y0 += (s.y - s.y0) * k; } } });
   const lift = (e) => { if (e.pointerType === 'mouse') { if (e.button === 0) mouse.down = false; return; } for (const s of [L, R]) if (s.id === e.pointerId) s.id = null; }; addEventListener('pointerup', lift); addEventListener('pointercancel', lift);
   for (const [id, f] of [['bRun', sprint], ['bKit', medkit], ['pause', () => pause(mode === 'play')]]) $(id).addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); f(); });
@@ -277,14 +278,16 @@
   reset(); for (const b of barrels) b.zone = CITY;
 
   addEventListener('pointerdown', () => S.start(), { once: true }); addEventListener('keydown', () => S.start(), { once: true });
-  let musicT = 0; function music(dt) { if ((musicT -= dt) > 0) return; musicT = .3; const busy = mode === 'play' && !me.dead ? clamp(((D.heat || 0) - 3) / 7, 0, .85) + (D.state.giant && !D.state.giantDead ? .3 : 0) : 0; S.music({ title: .8, play: .75, cards: .5, pause: .2 }[mode] ?? .35, busy); }
+  let musicT = 0; function music(dt) { if ((musicT -= dt) > 0) return; musicT = .3; const busy = mode === 'play' && !me.dead ? clamp(((D.heat || 0) - 3) / 7, 0, .85) + (D.state.giant && !D.state.giantDead ? .3 : 0) : 0; S.music({ title: .8, film: .45, play: .75, cards: .5, pause: .2 }[mode] ?? .35, busy); }
   let last = performance.now();
+  function drift(dt) { st.t += dt; for (const z of zs) { z.phase += .5 * dt; z.x -= Math.sin(z.dir) * .7 * dt; z.z -= Math.cos(z.dir) * .7 * dt; CITY.collide(z, .35); if (Math.random() < dt * .35) z.to = rnd(0, TAU); if (z.to) z.dir += turn(z.dir, z.to) * dt; } } // They walk about and see nobody.
   function tick(dt) { // Also called by the tests, with a fixed step.
     if (mode === 'play' || mode === 'over' || mode === 'won') { if (freeze > 0) freeze -= dt; else { let left = dt * slow * (st.slow > 0 ? .35 : 1); st.slow = Math.max(0, st.slow - dt); while (left > 1e-5) { const h = Math.min(left, 1 / 50); step(h); left -= h; if (mode === 'cards') break; } } }
-    else if (mode === 'title') { st.t += dt; for (const z of zs) { z.phase += .5 * dt; z.x -= Math.sin(z.dir) * .7 * dt; z.z -= Math.cos(z.dir) * .7 * dt; CITY.collide(z, .35); if (Math.random() < dt * .35) z.to = rnd(0, TAU); if (z.to) z.dir += turn(z.dir, z.to) * dt; } }
+    else if (mode === 'title') drift(dt);
+    else if (mode === 'film') { drift(dt); D.film.tick(dt); }
     if (mode === 'play') hud();
   }
-  function frame(now) { requestAnimationFrame(frame); if (window.GRIDLOCK_HOLD) return; const ms = now - last; last = now; const dt = Math.min(.05, ms / 1000); music(ms / 1000); if (mode !== 'pause' && mode !== 'cards') { tick(dt); show(dt); W.draw(dt); watch(ms); } else if (D.blur) { show(0); W.draw(0); blur(); } thumbs(); }
+  function frame(now) { requestAnimationFrame(frame); if (window.GRIDLOCK_HOLD) return; const ms = now - last; last = now; const dt = Math.min(mode === 'film' ? .25 : .05, ms / 1000); music(ms / 1000); if (mode !== 'pause' && mode !== 'cards') { tick(dt); show(dt); W.draw(dt); watch(ms); } else if (D.blur) { show(0); W.draw(0); blur(); } thumbs(); }
   // Behind the cards: the last picture of the game, small and soft. It is made once, so nothing has to be drawn while you choose.
   const tiny = [[384, 216], [96, 54], [24, 14]].map(([w, h]) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; });
   function blur() { D.blur = false; let from = canvas; for (const c of tiny) { const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(from, 0, 0, c.width, c.height); from = c; } const g = $('soft').getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(from, 0, 0, 96, 54); }

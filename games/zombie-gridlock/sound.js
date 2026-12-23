@@ -47,8 +47,9 @@ function createSound() {
     const [at, len] = list[i], rate = (o.rate ?? 1) * (1 + (Math.random() - .5) * (o.vary ?? .1)), s = ac.createBufferSource(), g = ac.createGain(); s.buffer = buffer; s.playbackRate.value = rate; g.gain.value = vol; let node = s;
     if (dull > .02) { const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 9000 * (1 - dull) ** 2 + 700; f.Q.value = .3; node.connect(f); node = f; }
     node.connect(g); if (pan && ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = pan; g.connect(p); p.connect(out); } else g.connect(out);
-    s.start(t, at + shift, len); live.push({ end: t + len / rate, group: o.group || name }); return true;
+    s.start(t, at + shift, len); live.push({ end: t + len / rate, group: o.group || name, s, g }); return true;
   }
+  function hush(group) { if (ac) for (const l of live) if (l.group === group && l.end > ac.currentTime) { l.g.gain.setTargetAtTime(0, ac.currentTime, .03); l.s.stop(ac.currentTime + .2); } if (group === 'speaker') talk = 0; } // Cuts off what still plays.
   // A sound that goes on and on: loop('heli', loudness). 0 fades it out.
   const loops = {};
   function loop(name, vol) {
@@ -57,5 +58,5 @@ function createSound() {
     if (Math.abs(vol - l.vol) < .01 && vol) return; l.vol = vol; l.g.gain.setTargetAtTime(vol, ac.currentTime, vol ? .15 : .35); if (!vol) { l.s.stop(ac.currentTime + 2); delete loops[name]; }
   }
   const length = (name) => BANK?.at[name]?.[0][1] ?? 0;
-  return { start, play, loop, music, musicVolume(v) { musicVol = v; }, length, ready, ear, get on() { return on; }, set(v) { on = v; level(); }, volume(v) { volume = v; level(); }, get context() { return ac; }, get out() { return limiter; }, get buffer() { return buffer; } };
+  return { start, play, hush, loop, music, musicVolume(v) { musicVol = v; }, length, ready, ear, get on() { return on; }, set(v) { on = v; level(); }, volume(v) { volume = v; level(); }, get context() { return ac; }, get out() { return limiter; }, get buffer() { return buffer; } };
 }
