@@ -38,11 +38,11 @@
   const TOPS = ['raw', 'crispy', 'ket', 'mus', 'rem'];
   const SAUCE = { ket: 1, mus: 1, rem: 1 };
   const OPENS = { ket: 1, crispy: 1, mus: 2, raw: 3, rem: 4 }; // The day each topping comes to the stand.
-  const GULL_DAY = 4, TWO_DAY = 5, THREE_DAY = 6; // The seagull, orders of two, three customers at once.
-  const NEWS = { 1: 'Ketchup and crispy onion', 2: 'New: mustard', 3: 'New: raw onion', 4: 'New: remoulade. Watch out for the seagull!', 5: 'New: some want two hot dogs', 6: 'Now three at a time' };
+  const GULL_DAY = 4, TWO_DAY = 5, THREE_DAY = 7, FAR = 1.15; // The seagull, orders of two, three customers at once. FAR: on a wide screen everything is further apart, so all have that much more time.
+  const NEWS = { 1: 'Ketchup and crispy onion', 2: 'New: mustard', 3: 'New: raw onion', 4: 'New: remoulade. Watch out for the seagull!', 5: 'New: some want two hot dogs', 7: 'Now three at a time' };
   // A day: how many customers, how many at once, how long they wait and how close they come after each other (seconds).
   function dayPlan(d) {
-    return { n: [0, 5, 7, 9, 10, 11][d] || Math.min(24, 6 + d), slots: d < THREE_DAY ? 2 : 3, wait: d < 13 ? 42 - 1.7 * (d - 1) : Math.max(14, 23.3 - 0.6 * (d - 12)), gap: Math.max(2, 9 - 0.6 * d) };
+    return { n: [0, 5, 7, 9, 10, 11][d] || Math.min(24, 6 + d), slots: d < THREE_DAY ? 2 : 3, wait: d < 13 ? 42 - 1.5 * (d - 1) : Math.max(14, 25.5 - 0.7 * (d - 12)), gap: Math.max(2, 9 - 0.6 * d) };
   }
   // What the shop sells. cost: the price of each step. The words say what the next step does.
   const UPGRADES = [
@@ -191,7 +191,7 @@
       if (!free.length || this.people.filter((p) => p.state === 'in' || p.state === 'wait').length >= open) return false;
       const slot = pick(free), o = this.order(), used = this.people.map((p) => p.look);
       const look = pick(LOOKS.filter((l) => !used.includes(l)));
-      const wait = (this.plan.wait + o.k * 0.8) * (o.n > 1 ? 1.45 : 1) * (1 + 0.12 * this.up.coffee) * (1 + 0.08 * this.tries) * (this.day === 1 && this.came < 2 ? 1.5 : 1);
+      const wait = (this.plan.wait + o.k * 0.8) * (o.n > 1 ? 1.45 : 1) * (1 + 0.12 * this.up.coffee) * (1 + 0.08 * this.tries) * (L.tall ? 1 : FAR) * (this.day === 1 && this.came < 2 ? 1.5 : 1);
       this.people.push({ slot, look, o, wait, left: wait, state: 'in', t: 0, from: slot === 0 ? -1 : slot === 2 ? 1 : pick([-1, 1]), miss: null, blink: rand(1, 4), pop: 0 });
       this.came++; return true;
     },
@@ -372,7 +372,7 @@
       }
       this.people = this.people.filter((c) => c.state !== 'gone');
       if (this.phase === 'closing') { if (this.pt > 1.5 && !this.people.length) this.toResult(); return; }
-      if (this.came < this.plan.n && this.hearts > 0) { this.next -= dt; const quiet = !this.people.some((c) => c.state === 'in' || c.state === 'wait'); if (quiet && this.next > 0.8 && this.came > 0) this.next = 0.8; if (this.next <= 0) this.next = this.arrive() ? this.plan.gap * rand(0.8, 1.25) : 0.25; }
+      if (this.came < this.plan.n && this.hearts > 0) { this.next -= dt; const quiet = !this.people.some((c) => c.state === 'in' || c.state === 'wait'); if (quiet && this.next > 0.8 && this.came > 0) this.next = 0.8; if (this.next <= 0) this.next = this.arrive() ? this.plan.gap * (L.tall ? 1 : FAR) * rand(0.8, 1.25) : 0.25; }
       this.birds(dt);
       if (this.left <= 0 || this.hearts <= 0) { this.phase = 'closing'; this.pt = 0; this.pour = this.back = null; if (this.drag && this.drag.s) this.drag.s.held = false; this.drag = null; if (this.gull) this.gull.off = true; }
     },
