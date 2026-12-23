@@ -48,8 +48,9 @@ The redirect from pocketarcade.net to jurtu.com already skips `/api/`, so `/api/
 
 Nothing on the Workers Free plan for normal use. A 4-player race of 3 laps uses about 500 of the 100,000 free
 Durable Object requests a day, so a few hundred races a day are free. If the free limit runs out, FRIENDS stops working
-until midnight UTC (nothing is charged on the Free plan). Players' cars are sent 10 times a second; nothing is stored
-after a room empties.
+until midnight UTC (nothing is charged on the Free plan). Players' cars are sent 10 times a second. An empty room waits
+3 minutes, so the code still works when the host's phone dropped the line while the code was sent to a friend. After that
+nothing is stored.
 
 ## How it works
 

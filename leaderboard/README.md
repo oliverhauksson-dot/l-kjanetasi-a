@@ -94,7 +94,7 @@ Good to know:
   in the last 10 minutes, can still show it for a while.
 - **Reset the PIN** is for a player who forgot theirs. The scores stay. The next person to type the name picks a new
   PIN, so tell the player to do it right away. A device that is still signed in with the old PIN does not take the name
-  back by opening the site, but it does if it sets a new best score before the player has picked the new PIN.
+  back: it forgets that PIN and asks for the name and PIN again.
 - "Players today" counts internet addresses that opened a game, so a whole school behind one address counts as one.
 - Crashes: when a game stops with an error the player sees "Oops!", and the site tells the Worker which game and what
   the error said (`POST /api/oops`). One visitor counts once per game per day. Nothing about the player is kept.
@@ -153,8 +153,10 @@ A name that was taken before a word was blocked stays on the boards until you ba
 ## Cheating
 
 Nobody can use someone else's name without its PIN, and one visitor gets only 10 wrong PINs an hour for one name, and 40 for all names together (one name gets 50 from everyone), so guessing a PIN takes days.
+One visitor can take at most 100 new names in an hour (`NEW_NAMES`), so nobody can take all the nice names or fill the database with made-up players.
 There are no real accounts, so a determined cheater can still send a fake score. The Worker refuses scores higher than a very good player can reach (each game has a maximum at the top of `worker.js`; raise one if real players hit it), names with rude words, scores sent from other websites, and more than 200 scores from one visitor in 10 minutes. That stops almost everyone.
 A visitor is one internet address. A whole school or family shares one, so these numbers are not as low as they would be for one player.
+With the newer, longer addresses (IPv6) one home has billions of them, so there everyone with the same first half counts as one visitor.
 
 ## Likes (thumbs up)
 
@@ -183,8 +185,10 @@ the game's own code (`js/tv.js`), so what you see is the real run.
   game (`TV_RUNS`), however old they are. Older ones are deleted when a new run of that game comes in. One tape can be at most 120,000 letters (`TAPE_MAX`); a
   normal one is 1,000 to 10,000.
 - The Worker cannot check that a run is real. Every browser does that instead: it plays the tape with the picture off
-  and only shows it if it ends with the score it says. So a made-up score is never shown. The worst a cheater can do
-  is take one of a day's three places with a tape that nobody gets to see.
+  and only shows it if it ends with the score it says. So a made-up score is never shown.
+- A run only gets one of the day's three places when its score is on the game's board too. A run that arrives before its
+  score waits for it (the newest 10 of each game, `TV_WAIT`) and is not shown until then. So a cheater can't fill the
+  day's places with made-up runs without putting the made-up scores on the board, where you can see and remove them.
 - Before anyone has played a game today, the TV shows one of its older runs, a different one each day. That is what the
   30 runs are for: the list in the answer to `GET /api/plays` has all of them. The demo runs in `tv/demo.json` (played by a
   bot) are only for a game that no player has a run of yet: after a game's first run by a player, its bot never
@@ -199,8 +203,8 @@ if the new champion's run never arrives, the TV has no crown run until the next 
 own record keeps the crown, and the TV keeps the run that won it. The Worker makes the table by itself.
 
 To see what is on: `SELECT game, day, name, score FROM tapes ORDER BY day DESC, game, score DESC;` in the D1 console,
-and `SELECT game, name, score, was FROM crowntapes;` for the crown's run.
-A run is only shown while its name is on that game's board, so **Remove** and **Ban** on the admin page take it off the TV.
+and `SELECT game, name, score, was FROM crowntapes;` for the crown's run. (The first list also has the runs that wait for their score.)
+A run is only shown while its score is on that game's board, so **Remove** and **Ban** on the admin page take it off the TV.
 To take off only a run: `DELETE FROM tapes WHERE game = 'snake' AND name = 'BADNAME';` and, if it is the crown's run,
 `DELETE FROM crowntapes WHERE name = 'BADNAME';`
 
@@ -239,6 +243,13 @@ still saved and the top 10 still answered, just without the crown part.
 
 To look at it: `SELECT * FROM crowns ORDER BY at DESC;` in the D1 console.
 To give another game a crown: add its id to `CROWNS` in `worker.js` and to `GAMES` in `js/crown.js`.
+
+## The free limit of the database
+
+Cloudflare's free plan counts every row the database reads. When 5 million are used up in a day, the leaderboards, sign-in,
+likes and TV stop until midnight UTC. So the Worker keeps what many visitors ask for in its memory for a short time: the news for 20 seconds, the play
+counts, likes and TV list for 1 minute, and the number of names on a board for 10 minutes. A player who saves
+something sees it at once. Somebody else can see it that much later. (See "Kept in memory" in `worker.js`.)
 
 ## A new game
 

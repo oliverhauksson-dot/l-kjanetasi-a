@@ -9,7 +9,8 @@
    - Each player's phone drives its own car and sends where it is about 10 times a second. The room passes that on to
      the others. Crashes are worked out on each phone for its own car (js/games/gp.js), so the room never has to.
    - The room keeps who is in it, who is the host (the first player; the next one if they leave), the track, and the
-     finish times. When the last player leaves, the room is wiped.
+     finish times. When the last player leaves, the room waits 3 minutes for someone to come back (a phone often drops
+     the line while its player sends the code to a friend). Then it is wiped.
    Address: wss://pocketarcade.net/api/race/<CODE>?name=<NAME>[&make=1&track=0]
             (make=1 makes the room, without it the player joins one). https://pocketarcade.net/api/race/ping says {"ok":true}.
 
@@ -40,6 +41,7 @@ const TRACKS = 3; // Harbour City, Pine Valley, Dune Lights.
 const LAPS = 3;
 const RACE_MAX = 20 * 60 * 1000; // A race that is still going after 20 minutes ends by itself.
 const AFTER_FIRST = 60 * 1000; // After the winner crosses the line, the others have 60 seconds to finish.
+const EMPTY = 3 * 60 * 1000; // How long a room without players is kept.
 const FLOOD = 40; // Messages from one player in a second that are all passed on (a car sends 10). Car positions above that are skipped.
 const FLOOD_MAX = 1000; // More than this in a second and the player is cut off.
 
@@ -93,7 +95,7 @@ export class RaceRoom extends DurableObject {
   // Everyone in the room (leaving out one line that is closing).
   sockets(except) { return this.ctx.getWebSockets().filter((w) => w !== except && w.deserializeAttachment()); }
   players(except) { return this.sockets(except).map((w) => w.deserializeAttachment()).sort((a, b) => a.slot - b.slot); }
-  save() { this.ctx.storage.put('room', this.room); }
+  save() { this.room.at = Date.now(); this.ctx.storage.put('room', this.room); } // at: when something last happened here.
   send(ws, msg) { try { ws.send(typeof msg === 'string' ? msg : JSON.stringify(msg)); } catch (e) { /* That line just closed. */ } }
   all(msg, except) { const text = JSON.stringify(msg); for (const w of this.sockets(except)) this.send(w, text); }
   roomMsg(except) {
@@ -108,19 +110,23 @@ export class RaceRoom extends DurableObject {
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
     const others = this.players();
+    // Empty for too long: the room is over. The alarm wipes it, but one left behind by a restart has no alarm.
+    if (this.room && !others.length && !(Date.now() - this.room.at < EMPTY)) { this.room = null; await this.ctx.storage.deleteAll(); }
     const refuse = (msg) => {
       server.accept(); // A plain line, just to say why, then closed.
       server.send(JSON.stringify({ t: 'error', msg }));
       server.close(4000, 'refused');
       return new Response(null, { status: 101, webSocket: client });
     };
-    if (make && others.length) return refuse('taken');
-    if (!make && !others.length) return refuse('No room with that code. Check the letters.');
+    if (make && this.room) return refuse('taken');
+    if (!make && !this.room) return refuse('No room with that code. Check the letters.');
     if (others.length >= MAX) return refuse('That room is full (8 players).');
-    if (make || !this.room) {
+    if (make) {
       const t = Math.floor(Number(url.searchParams.get('track')));
       this.room = { code, host: 0, next: 1, track: t >= 0 && t < TRACKS ? t : 0, phase: 'lobby', n: 0, grid: [], results: {}, out: 1 };
     }
+    // A new room, or the first one back in an empty one: it no longer has to be wiped, and a race that everybody left is over.
+    if (!others.length) { this.room.phase = 'lobby'; await this.ctx.storage.deleteAlarm(); }
     const r = this.room;
     const used = new Set(others.map((p) => p.slot));
     let slot = 0; while (used.has(slot)) slot++;
@@ -206,8 +212,19 @@ export class RaceRoom extends DurableObject {
     this.all({ t: 'end', results: r.results }, except);
     this.all(this.roomMsg(except), except);
   }
-  // Time ran out (20 minutes, or 60 seconds after the winner): the race ends for the ones still driving.
-  async alarm() { if (this.room && this.room.phase === 'race') await this.endRace(); }
+  // Time ran out (20 minutes, or 60 seconds after the winner): the race ends for the ones still driving. In an empty room:
+  // nobody came back, so it is wiped. (A race's alarm that is left after a restart can come too early for that. Then it waits.)
+  async alarm() {
+    const r = this.room;
+    if (!r) return;
+    if (!this.players().length) {
+      const wait = r.at + EMPTY - Date.now();
+      if (wait > 0) await this.ctx.storage.setAlarm(Date.now() + wait);
+      else { this.room = null; await this.ctx.storage.deleteAll(); }
+      return;
+    }
+    if (r.phase === 'race') await this.endRace();
+  }
 
   async webSocketClose(ws, code) {
     try { ws.close(1000, 'bye'); } catch (e) { /* Already closed. */ }
@@ -219,7 +236,7 @@ export class RaceRoom extends DurableObject {
     if (!me || !r) return;
     ws.serializeAttachment(null); // So this line is never counted again.
     const rest = this.players(ws);
-    if (!rest.length) { this.room = null; await this.ctx.storage.deleteAlarm(); await this.ctx.storage.deleteAll(); return; } // Empty: the room is wiped.
+    if (!rest.length) { r.phase = 'lobby'; r.host = 0; this.save(); await this.ctx.storage.setAlarm(Date.now() + EMPTY); return; } // See alarm().
     if (r.host === me.id) r.host = rest[0].id;
     this.save();
     this.all(this.roomMsg(ws), ws);
