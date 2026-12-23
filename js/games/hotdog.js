@@ -167,6 +167,7 @@
     busy() { return this.phase === 'day'; },
     // Leaving the game, or a pause: what is in the hand goes back to where it was.
     stop() { this.letGo(); this.drop(true); wash(); },
+    repaint() { wash(); }, // The font came late: draw the kept pictures again.
 
     /* ---- Orders and customers ---- */
     order() {
@@ -200,6 +201,8 @@
     // Hand board i to the customer at slot. Without i (the keys) the board that fits is found by itself. Gives back whether it was taken.
     serve(slot, i, from) {
       const c = this.people.find((p) => p.slot === slot && p.state === 'wait'); if (!c) return false;
+      // A sauce from the bottle that is still in the hand: it counts if this customer wants it, or else the bottle only passed by.
+      const h = this.drag; if (h && h.keep) { const w = h.keep, now = this.pour; this.forget(h); if (c.o[h.k] && this.plates[w.q.i] === w.p) { this.pour = w.q; this.endPour(); this.pour = now; } }
       this.finishPour(); const fits = (p) => p.bun && !this.diff(p, c.o).length;
       if (i === undefined) { i = this.on; if (!fits(this.plates[i])) { const j = this.plates.findIndex(fits); if (j >= 0) i = j; } }
       const p = this.plates[i];
@@ -244,7 +247,7 @@
       return true;
     },
     take(k) { // A key: the thing goes straight to the board, a sauce runs for as long as the key is held.
-      if (!this.busy() || (this.pour && this.pour.held)) return; if (this.pour) this.finishPour();
+      if (!this.busy() || (this.pour && this.pour.held)) return; if (this.pour) this.finishPour(); const h = this.drag; if (h && h.keep && h.k === k) this.settle(h);
       if (!this.can(k)) return this.no(k, 'Comes on day ' + OPENS[k]); let i = this.on;
       if (k === 'bun' && this.plates[i].bun) { const j = this.plates.findIndex((q) => !q.bun); if (j >= 0) i = j; }
       if (this.drag && this.drag.k === 'dog' && this.drag.i === i) return; // That one is in the air.
@@ -287,8 +290,12 @@
     move(p) { const d = this.drag; if (!d) return; d.x = d.ix = p.x; d.y = p.y; d.iy = p.y - (TOUCH ? (d.k === 'dog' ? 30 : 44) : 0); d.far = Math.max(d.far, Math.hypot(p.x - d.x0, p.y - d.y0)); const q = this.gull; if (q && !q.off && !q.got && d.far > 10 && Math.hypot(p.x - q.x, p.y - q.y) < 56 * Math.max(L.u, 0.8)) this.shoo(); }, // Waving at the seagull with full hands works too.
     guestAt(x, y) { if (y < L.aw || y > L.cy - 4) return null; const sp = L.px[1] - L.px[0]; return this.people.find((c) => c.state === 'wait' && Math.abs(x - L.px[c.slot]) < sp / 2) || null; },
     boardAt(d) { // The board under the hand or under the thing, with some room around it.
-      const h = L.tubs[d.k] || (d.k === 'pot' && L.pot); if (h && Math.abs(d.x - h.x) <= h.w / 2 + 4 && Math.abs(d.y - h.y) <= h.h / 2) return -1; // Still over its own tub: it goes back in.
-      let best = -1, far = 1e9; L.boards.forEach((b, i) => { if (i >= this.plates.length) return; const dx = Math.abs(d.x - b.x), in_ = (y) => Math.abs(y - b.y) <= b.h / 2 + 22; if (dx <= b.w / 2 + 26 && (in_(d.y) || in_(d.iy)) && dx < far) { far = dx; best = i; } }); return best;
+      // With the finger over a tub only the thing itself counts, and it must really be on the board: what is put back stays back.
+      const tub = !SAUCE[d.k] && d.k !== 'dog' && [L.tubs.bun, L.tubs.raw, L.tubs.crispy, L.pot].some((h) => Math.abs(d.x - h.x) <= h.w / 2 + 4 && Math.abs(d.y - h.y) <= h.h / 2 + 7), side = tub && !L.tall ? 4 : 26;
+      let best = -1, far = 1e9; L.boards.forEach((b, i) => {
+        if (i >= this.plates.length) return; const dx = Math.abs(d.x - b.x), in_ = (y) => Math.abs(y - b.y) <= b.h / 2 + 22;
+        if (dx <= b.w / 2 + side && (tub ? Math.abs(d.iy - b.y) <= b.h / 2 - 8 : in_(d.y) || in_(d.iy)) && dx < far) { far = dx; best = i; }
+      }); return best;
     },
     overBin(d) { return Math.abs(d.x - L.bin.x) < 58 * L.bin.s && (Math.abs(d.y - L.bin.y) < 62 * L.bin.s || Math.abs(d.iy - L.bin.y) < 62 * L.bin.s); },
     drop(lost) { // lost: not let go by the player (a pause, a call), so nothing is given, thrown away or put on.
@@ -304,30 +311,32 @@
     },
     /* The bottle in the hand. The sauce follows the hand along the hot dog, but not faster than it can run.
        With two boards the bottle often crosses one hot dog on its way to the other. So a sauce that the hand only passed over
-       waits in d.keep, and is forgotten once the sauce really runs on the other one. It counts when the hand turned round or
-       stopped at the end there (then the bottle is done until it is let go), or when it is let go just past that end. */
+       waits in d.keep, and is forgotten once the sauce really runs on the other one. It counts when the hand turned round there,
+       stopped at the end, or did it all on the way home (then the bottle is done until it is let go), and when the bottle is let
+       go just past that end. */
     squeeze(d, dt) {
-      const i = this.boardAt(d), b = L.boards[i], p = this.plates[i], ready = i >= 0 && p.bun; let q = this.pour; d.over = ready ? i : -1; if (q && q.key) return;
+      const i = this.boardAt(d), b = L.boards[i], p = this.plates[i], ready = i >= 0 && p.bun; let q = this.pour; d.over = ready ? i : -1; if (d.keep && this.plates[d.keep.q.i] !== d.keep.p) d.keep = null; if (q && q.key) return;
       const s = b ? b.hw / 200 : 1, u = b ? ((d.x - b.x) / s + 88) / 176 : 0, prev = i >= 0 && d.on === i ? d.u : u, from = prev > 1 ? 1 : prev < 0 ? 0 : -1, pace = d.pace = lerp(d.pace || 0, Math.abs(u - prev) / dt, 1 - Math.exp(-dt * 20)); d.on = i; d.u = u; // from: a quick hand came in over an end, so the sauce starts there.
       const level = ready && (Math.abs(d.iy - b.y) < 74 * s || Math.abs(d.y - b.y) < 74 * s), e = this.edge(), two = this.plates.length > 1; d.level = level;
       if (q && q.i !== i) {
-        const w = this.plates[q.i]; if (d.keep) this.pour = null; else if (!two || q.real || q.rest > 0.15) { this.endPour(); if (two && w[d.k].q !== 'part') d.spent = true; }
+        const w = this.plates[q.i], x = L.bottles[d.k].x, home = two && (q.i ? x < L.boards[0].x : x > L.boards[1].x) && Math.min(q.b, 1) - Math.max(q.a, 0) >= HALF; // home: the bottle's own place is that way.
+        if (d.keep) this.pour = null; else if (!two || q.real || q.rest > 0.15 || home) { this.endPour(); if (two && w[d.k].q !== 'part') d.spent = true; }
         else { d.keep = { q, p: w, was: w[d.k] }; w[d.k] = { a: Math.max(0, q.a), b: Math.min(1, q.b), q: 'part', left: q.at < 0.5 }; this.pour = null; } q = null;
       }
       if (!q) {
         const old = p && p[d.k]; if (!level || (from < 0 ? u < -0.02 || u > 1.02 : from ? u > 1.02 : u < -0.02) || d.spent || d.far < 6 || (old && (old.q === 'perfect' || old.q === 'mess'))) return;
         if (d.keep && d.keep.q.i === i) { q = this.pour = d.keep.q; p[d.k] = d.keep.was; d.keep = null; } // Back on the first one: it just goes on.
-        else { let v = from < 0 ? clamp(u, 0, 1) : from; if (old) v = clamp(v, old.a, old.b); q = this.pour = { k: d.k, i, a: old ? old.a : v, b: old ? old.b : v, at: v, v, far: v, rest: 0, held: true }; } d.poured = true; this.on = i;
+        else { let v = from < 0 ? clamp(u, 0, 1) : from; if (old) v = clamp(v, old.a, old.b); q = this.pour = { k: d.k, i, a: old ? old.a : v, b: old ? old.b : v, at: v, v, far: v, rest: 0, stay: 0, had: !!old, held: true }; } d.poured = true; this.on = i;
       }
       if (!level) return; const step = dt / FAST, was = q.at; q.at += clamp(u - q.at, -step, step); q.a = Math.min(q.a, q.at); q.b = Math.max(q.b, q.at); if (Math.abs(q.at - was) > step * 0.04) snd.squirt(clamp(q.b - q.a, 0, 1));
       if (d.keep && Math.abs(q.at - q.v) > 0.3) this.forget(d);
-      if (two) { q.far = i ? Math.min(q.far, q.at) : Math.max(q.far, q.at); if (Math.abs(q.at - q.far) > 0.2) q.real = true; if (pace < 0.3 && this.whole(q)) q.rest += dt; } // far: the closest to the other board so far. real: the hand turned round.
+      if (two) { q.far = i ? Math.min(q.far, q.at) : Math.max(q.far, q.at); if (Math.abs(q.at - q.far) > 0.2) q.real = true; if (pace < 0.3) { q.stay += dt; if (u >= 0 && u <= 1 && this.whole(q)) q.rest += dt; } } // far: the closest to the other board so far. real: the hand turned round.
       // Past the end is a mess, but not while there is hardly any sauce on it, and not at the end that faces the other board.
       if (q.at < -e || q.at > 1 + e) { if ((two && (i ? q.at < 0 : q.at > 1)) || Math.min(q.b, 1) - Math.max(q.a, 0) < HALF) { q.at = clamp(q.at, -e, 1 + e); q.a = Math.max(q.a, -e); q.b = Math.min(q.b, 1 + e); } else { d.spent = true; this.endPour(true); } }
     },
     forget(d) { const w = d.keep; d.keep = null; if (this.plates[w.q.i] === w.p) w.p[d.k] = w.was; },
-    settle(d) { // Let go while a sauce waits: it counts, unless the hand is well over the other hot dog.
-      const w = d.keep, now = this.pour; this.forget(d); if (d.on >= 0 && d.on !== w.q.i && (d.on ? d.u > 0.3 : d.u < 0.7)) { d.poured = !!now; return; }
+    settle(d) { // Let go while a sauce waits: it counts, unless the hand is well over the other hot dog or stood still there.
+      const w = d.keep, now = this.pour; this.forget(d); if (d.on >= 0 && d.on !== w.q.i && this.plates[d.on].bun && ((d.on ? d.u > 0.3 : d.u < 0.7) || (now && now.stay > (now.had ? 0.1 : 0.25)))) { d.poured = !!now; return; }
       if (this.plates[w.q.i] !== w.p) return; this.pour = w.q; this.endPour(); this.pour = now && now.key ? now : null; this.on = w.q.i;
     },
 
