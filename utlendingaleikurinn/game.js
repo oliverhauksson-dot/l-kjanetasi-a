@@ -345,6 +345,8 @@
       emit(room());
     };
     const after = () => {
+      // In another app or tab: the next question waits until the player is back, or a whole dive would run out unseen.
+      if (document.hidden) { document.addEventListener('visibilitychange', after, { once: true }); return; }
       if (!isLast()) return ask(r.i + 1);
       clearTimeout(timer); r.phase = 'end';
       emit({ t: 'end', scores: r.scores, best: r.best, asked: r.i + 1 }); emit(room());
@@ -360,7 +362,7 @@
         else if (m.t === 'next' && r.phase === 'reveal') after();
         else if (m.t === 'again' && r.phase === 'end' && mode === 'practice') { r.phase = 'lobby'; r.i = -1; r.qs = []; emit(room()); }
       },
-      close() { clearTimeout(timer); },
+      close() { clearTimeout(timer); document.removeEventListener('visibilitychange', after); },
     };
   }
 
@@ -429,21 +431,31 @@
         el('p', 'utl-or', 'or join with a code'), join);
       const alone = (mode) => () => { typed = cleanName(who.value); S.name = typed || 'YOU'; openSolo(mode); };
       // Today's dive: not started, half-way, or done (then the card shows the result).
-      const day = dayKey(), rec = dailyRec(day), streak = streakNow(day);
-      const daily = el('div', 'utl-card utl-daily');
-      const dh = el('h3', null, '🤿 Daily Dive · ' + dayName(day));
-      if (streak) dh.appendChild(el('span', 'utl-streak', '🔥 ' + streak));
-      daily.appendChild(dh);
-      if (rec && rec.done) {
-        const pts = rec.res.reduce((x, a) => x + TIER_PTS[a.tier], 0);
-        daily.append(el('p', 'utl-dres', fmtM(pts * 10) + '  ' + rec.res.map((a) => SQUARES[a.tier]).join('')),
-          btn('See your dive', '', () => { S.name = cleanName(who.value) || 'YOU'; dailyEnd(rec); }), nextDive());
-      } else {
-        const at = rec ? Math.max(rec.at + 1, rec.res.length) : 0;
-        daily.append(el('p', null, at ? 'You are ' + Math.min(at, DAILY_N) + ' of ' + DAILY_N + ' questions down. A question you left counts as no answer.'
-          : DAILY_N + ' questions, the same for everyone today. One try, ' + DAILY_SECS + ' seconds each. How deep can you get?'),
-          btn(at ? 'Keep diving' : 'Dive', 'big', alone('daily')));
-      }
+      const dailyCard = () => {
+        const day = dayKey(), rec = dailyRec(day), streak = streakNow(day);
+        const daily = el('div', 'utl-card utl-daily');
+        const dh = el('h3', null, '🤿 Daily Dive · ' + dayName(day));
+        if (streak) dh.appendChild(el('span', 'utl-streak', '🔥 ' + streak));
+        daily.appendChild(dh);
+        if (rec && rec.done) {
+          const pts = rec.res.reduce((x, a) => x + TIER_PTS[a.tier], 0);
+          daily.append(el('p', 'utl-dres', fmtM(pts * 10) + '  ' + rec.res.map((a) => SQUARES[a.tier]).join('')),
+            btn('See your dive', '', () => { S.name = cleanName(who.value) || 'YOU'; dailyEnd(rec); }), nextDive(day));
+        } else {
+          const at = rec ? Math.max(rec.at + 1, rec.res.length) : 0;
+          daily.append(el('p', null, at ? 'You are ' + Math.min(at, DAILY_N) + ' of ' + DAILY_N + ' questions down. A question you left counts as no answer.'
+            : DAILY_N + ' questions, the same for everyone today. One try, ' + DAILY_SECS + ' seconds each. How deep can you get?'),
+            btn(at ? 'Keep diving' : 'Dive', 'big', alone('daily')));
+        }
+        // Midnight with the menu still open: a new dive is ready, so this card is drawn again. Only this one, or a name or a
+        // room code that is being typed would be gone.
+        L.frame(() => {
+          if (!daily.isConnected) return false;
+          if (dayKey() === day) return true;
+          daily.replaceWith(dailyCard()); return false;
+        });
+        return daily;
+      };
       const deep = store.get('deep', 0);
       const solo = el('div', 'utl-card');
       solo.append(el('h3', null, 'More ways to play alone'),
@@ -451,18 +463,20 @@
       const row = el('div', 'row');
       row.append(btn('Endless dive', 'green', alone('endless')), btn('Practice', 'blue', alone('practice')));
       solo.appendChild(row);
-      r.append(top, note, daily, card, solo, el('h3', null, 'How it works'), how);
+      r.append(top, note, dailyCard(), card, solo, el('h3', null, 'How it works'), how);
     }
 
     /* The Daily Dive's memory (on this phone only): today's answers, and the day streak. */
     function dailyRec(day) { const d = store.get('daily', null); return d && d.day === day && Array.isArray(d.res) ? d : null; }
     function streakNow(day) { const s = store.get('streak', null); return s && (s.last === day || s.last === dayBefore(day)) ? s.n : 0; }
-    function nextDive() {
+    // day: the day of the dive that is on the screen.
+    function nextDive(day) {
       const p = el('p', 'utl-next', '');
       const born = performance.now();
       let seen = false;
       L.frame(() => { // Counts down while it is on the screen.
         if (p.isConnected) seen = true; else if (seen || performance.now() - born > 2000) return false;
+        if (dayKey() !== day) { p.textContent = 'A new dive is ready!'; return false; } // On the result page. Back shows it.
         const now = new Date(), end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
         const s = Math.max(0, Math.floor((end - now) / 1000));
         const text = 'Next dive in ' + Math.floor(s / 3600) + 'h ' + String(Math.floor(s / 60) % 60).padStart(2, '0') + 'm ' + String(s % 60).padStart(2, '0') + 's';
@@ -792,7 +806,7 @@
       });
       const row = el('div', 'row');
       row.append(btn('Endless dive', 'green', () => openSolo('endless')), btn('Back', 'blue', () => menu()));
-      box.append(share, said, el('p', 'utl-squares', squares), list, nextDive(), row);
+      box.append(share, said, el('p', 'utl-squares', squares), list, nextDive(rec.day), row);
     }
 
     /* The end of an endless dive: out of air. */

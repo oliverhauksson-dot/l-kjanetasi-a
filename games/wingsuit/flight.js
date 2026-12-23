@@ -393,7 +393,7 @@ function flight(dt){
  if(wetLens<.002)wetLens=0;
  $('speed').textContent=Math.round(speed*3.6);$('score').textContent=pointsText(tally.points);
  $('mode').textContent=stall>.7?'Stall':keys.Space?'Tucked':'Spread';
- $('clearance').textContent=max(0,gap).toFixed(gap<5?1:0)+' m CLEAR · ×'+tally.proximity;
+ $('clearance').textContent=max(0,gap).toFixed(gap<5?1:0)+(tally.proximity?' m CLEAR · ×':' m · TOO HIGH · ×')+tally.proximity;
  if(gap<.75){enter('crash');startDoll(vel);doll.visible=true}
 }
 const doll=group(scene),fabric=model(doll,'fabric'),body=model(doll,'torso');
@@ -590,7 +590,13 @@ $('sound').onclick=e=>{e.stopPropagation();dropAudio.mute()};
 // Space is the tuck key. So for the first 0.7 s a tap or Space does nothing, like on the other games' Game Over box.
 const justCrashed=()=>state==='crash'&&t<.7;
 window.addEventListener?.('click',e=>{if(justCrashed()){e.preventDefault();e.stopPropagation()}},true);
-window.onclick=()=>{if(!paused&&canRetry())retry()};
+// The tap that puts the keyboard away, after typing a name in the crash panel, is not a retry: the form would be gone.
+let typing=null;
+window.addEventListener?.('pointerdown',()=>{const a=document.activeElement;typing=a?.tagName==='INPUT'?a:null},true);
+window.onclick=e=>{
+ if(typing&&e.target!==$('retry')){typing.blur();typing=null;return}
+ if(!paused&&canRetry())retry()
+};
 // iPhones and iPads only send a click when the thing under the finger listens for one itself, so these two do.
 // The click then goes on to the window, which is what restarts.
 for(const el of [$('retry'),renderer.domElement])el.onclick=()=>{};
@@ -612,7 +618,12 @@ onkeydown=e=>{
 };
 onkeyup=e=>keys[e.code]=false;
 onblur=()=>{if(['fly','intro'].includes(state))pause(true)};
-document.addEventListener('visibilitychange',()=>{if(document.hidden)onblur()}); // Another app or tab on a phone, where the window doesn't always report that it lost the focus.
+// Another app or tab: on a phone the window doesn't always report that it lost the focus. After a crash nothing is paused, so
+// the wind is stopped here, and it comes back with the player.
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden){onblur();dropAudio.pause(true)}
+ else if(!paused)dropAudio.pause(false)
+});
 $('inspect').onclick=()=>{$('inspect').blur();togglePilot()};
 $('start').onclick=()=>enter('intro');
 enter('home');
