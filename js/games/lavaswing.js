@@ -55,7 +55,7 @@
   const KINDS = {
     rock:  { reach: 270, clear: 320, hold: 1 },
     small: { reach: 205, clear: 245, hold: 0.8 },
-    long:  { reach: 440, clear: 480, hold: 1.5 },
+    long:  { reach: 540, clear: 580, hold: 1.5 },
     spin:  { reach: 300, clear: 330, hold: 1.5 },
     lift:  { reach: 290, clear: 320, hold: 1.2 },
     zip:   { reach: 290, clear: 250, hold: 1 },
@@ -73,8 +73,8 @@
   const harder = (x) => clamp((x / M - 900) / 2100, 0, 1);
   // The speed at the lowest point of a swing. A longer rope swings slower round but faster along.
   const cruise = (x, combo, L) => (690 + 110 * hard(x) + Math.min(combo, 8) * 9) * clamp(Math.sqrt(L / 225), 0.88, 1.32);
-  // How many seconds a rock carries you.
-  const holds = (r) => (r.hot ? 1.5 - 0.3 * harder(r.x) : 3.6 - 1.2 * hard(r.x) - 0.8 * harder(r.x)) * KINDS[r.kind].hold * TUNE.hold;
+  // How many seconds a rock carries you: at first long enough to miss the gold line and swing back for it once more.
+  const holds = (r) => (r.hot ? 1.5 - 0.3 * harder(r.x) : 4.6 - 1.1 * hard(r.x) - harder(r.x)) * KINDS[r.kind].hold * TUNE.hold;
 
   // What to say after a short run.
   const TIPS = {
@@ -196,7 +196,7 @@
     next() {
       if (!this.plan.length) {
         // Pick a piece. Too high up: rather one that goes down, and the other way round.
-        const up = -this.last.y / 1000, names = Object.keys(PIECES), w = names.map((n) => (n === this.piece ? 0 : Math.max(0.15, 1 - PIECES[n].up * up)));
+        const up = -this.last.y / 1000, names = Object.keys(PIECES), w = names.map((n) => (n === this.piece ? 0 : Math.max(0.15, 1 - PIECES[n].up * up) * (!PIECES[n].up && this.piece && !PIECES[this.piece].up ? 0.25 : 1))); // Seldom two level pieces in a row.
         let at = Math.random() * w.reduce((a, b) => a + b, 0), i = 0; while (i < names.length - 1 && (at -= w[i]) > 0) i++;
         this.piece = names[i]; this.plan = PIECES[this.piece].make(hard(this.last.x));
       }
@@ -204,7 +204,7 @@
     },
     place(o) {
       const l = this.last, m = l.x / M, k = hard(l.x), k2 = harder(l.x), c = KINDS[o.k], h = TUNE.height;
-      const x = l.x + o.dx * TUNE.gap, y = l.y + o.dy * h, prev = this.rings.length ? this.rings[this.rings.length - 1] : null;
+      const x = l.x + (o.dx + (l.k === 'long' ? 110 : 0)) * TUNE.gap, y = l.y + o.dy * h, prev = this.rings.length ? this.rings[this.rings.length - 1] : null;
       const r = { kind: o.k, x, y, bx: x, by: y, vx: 0, vy: 0, ax: 0, ay: 0, per: 0, ph: 0, reach: c.reach + (o.far ? 90 : 0), gold: GOLD.flat, hot: false, used: 0, state: 0, wait: 0, n: this.n++, name: o.name || '', vent: null, rise: 0, up: 0, x2: x, y2: y, sag: 0 };
       // From 120 m some rocks float to and fro, from 240 m some are red hot and break sooner. Never two in a row before 400 m.
       if (o.odd && (!l.odd || m > 400)) {
@@ -215,7 +215,7 @@
       if (o.k === 'lift') { r.rise = o.rise * h; r.gold = [0.42, 0.97]; }
       if (o.k === 'zip') { r.x2 = x + o.len; r.y2 = y + o.fall * h; r.sag = 0.3 * o.fall * h + 70; r.gold = [0.72, 0.95]; }
       // Where the gold line of the ring before lies: earlier when it goes down from there, later when it goes up.
-      if (prev && prev.kind !== 'lift' && prev.kind !== 'zip') { const d = o.vent ? 60 : y - l.y; prev.gold = d > 90 ? GOLD.down : d < -90 ? GOLD.up : GOLD.flat; }
+      if (prev && prev.kind !== 'lift' && prev.kind !== 'zip') { const d = o.vent ? 60 : y - l.y; prev.gold = d > 90 ? GOLD.down : d < -90 || (prev.kind === 'long' && d < 90) ? GOLD.up : GOLD.flat; if (prev.kind === 'spin') prev.gold = [prev.gold[0] - 0.12, prev.gold[1] + 0.08]; } // You fly round so fast there that the line must be longer.
       // The lava follows the rings up and down, but in steps: flat for as long as it can, then a fall. The step lies between two rings.
       const need = c.clear * (o.far ? 1.1 : 1), top = Math.max(r.y, r.y2) + need, bottom = top + this.slack, from = l.x, gap = x - l.x;
       if (o.vent) { const v = { x: from + gap * o.vent, y: l.y + 190, n: r.n, wide: 92, used: false, t: 0 }; this.vents.push(v); if (prev) prev.vent = v; }
@@ -229,7 +229,7 @@
         this.fall(at, o.vent ? 110 : 150, top + rand(30, 130)); this.slack = Math.random() < 0.3 ? rand(420, 640) : rand(150, 300);
       }
       this.rings.push(r);
-      this.last = { x: r.x2, y: r.y2 - r.rise, odd: !!(r.per || r.hot) };
+      this.last = { k: o.k, x: r.x2, y: r.y2 - r.rise, odd: !!(r.per || r.hot) };
     },
     fall(x, w, y) { this.falls.push({ x: x - w / 2, w, y0: this.level, y }); this.level = y; },
     // How high the lava is there.
@@ -272,6 +272,7 @@
     mark(q) {
       const r = q.r, [a, b] = r.gold;
       if (r.kind === 'zip' || (r.kind === 'lift' && r.up < 1)) return ((r.kind === 'zip' ? q.k : r.up) - a) / (b - a);
+      if (r.kind === 'spin' && !q.loops) return -9; // First one whole turn.
       const w = (TUNE.zone - 1) * 0.12, [c, d] = r.kind === 'lift' ? GOLD.flat : r.gold, lo = c - w, hi = d + w;
       return q.uy > 0 ? (q.ux - lo) / (hi - lo) : q.ux > 0 ? 9 : -9;
     },
@@ -311,10 +312,10 @@
       if (good) { this.combo++; this.perfects++; } else this.combo = 0;
       const b = (good ? 1.08 : 1.02) + (TUNE.boost - 1) * (good ? 0.2 : 0.1), c = Math.min(TOP, v * b) / Math.max(1, v);
       p.vx *= c; p.vy *= c;
-      // On the gold line the throw goes to the next ring. Close to it, part of the way there.
-      const off = k < 0 ? -k : k - 1, help = good ? 1 : along > 0 && v > 200 ? (special ? clamp(1.35 - off, 0, 1) : 0.85 * clamp(1 - off / 1.15, 0, 1)) : 0, a = help ? this.throwTo(r, 0.72, good ? Math.max(1.5, 900 / Math.max(v, 1)) : 1.25) : null;
+      // On the gold line the throw goes to the next ring. Close to it, part of the way there: more of it in the first 400 m.
+      const off = k < 0 ? -k : k - 1, help = good ? 1 : along > 0 && v > 200 ? (special ? clamp(1.35 - off, 0, 1) : clamp(1.15 - off / (1.15 + 1.2 * (1 - clamp(p.x / M / 400, 0, 1))), 0, 0.92)) : 0, a = help ? this.throwTo(r, 0.72, good ? Math.max(1.5, (r.kind === 'lift' ? TOP : 900) / Math.max(v, 1)) : r.kind === 'lift' ? 2.6 - 1.2 * hard(p.x) : 1.25) : null;
       if (a) { p.vx = lerp(p.vx, a.vx, help); p.vy = lerp(p.vy, a.vy, help); }
-      this.why = forced ? 'end' : along < 0 || k >= 1.5 ? 'late' : k < -0.2 ? 'early' : 'hold';
+      this.why = forced ? 'end' : along < 0 || k >= 1 ? 'late' : k <= 0 ? 'early' : 'hold';
       // The help for the first swings goes away once somebody has got the hang of it.
       if (good) this.golds++; if (this.golds > 2 || this.score > 150) { this.learned = true; this.teach = false; }
       // A rock you fly away from falls behind you. One you let go of too early, or so late that you go straight up beside it,
@@ -381,7 +382,7 @@
         for (const o of this.vents) if (!o.used && p.y > o.y - 40 && p.x > o.x - o.wide && p.x < o.x + o.wide) { o.used = true; this.blow = o; snd.vent(); onVent(this, o); return; }
         if (this.held && this.air > 0.16) { const r = this.pick(); if (r) this.hook(r); }
         // Started with a quick tap? Then time slows down once, so there is time to read HOLD!
-        this.slow = this.teach && !this.swings && !this.held && p.vy > -60 && this.pick() ? 0.22 : 1;
+        this.slow = this.teach && !this.held && p.vy > -60 && this.pick() ? 0.22 : 1;
         return;
       }
       const q = this.rope, r = q.r; q.t += dt;
@@ -446,7 +447,7 @@
     },
     finish() {
       if (this.done === this.runs) return; this.done = this.runs;
-      over(this.score, (this.score < 100 && TIPS[this.why]) || 'You swung ' + this.score + ' m over the lava.');
+      over(this.score, (this.score < 400 && TIPS[this.why]) || 'You swung ' + this.score + ' m over the lava.');
     },
   };
 
@@ -468,7 +469,7 @@
   const toX = (x) => view.W / 2 + (x - S.cx) * S.z, toY = (y) => view.H / 2 + (y - S.cy) * S.z;
 
   // How big the monkey is drawn (a bit bigger on an upright phone), and where its hands hold the rope: on the line to the ring.
-  const big = () => (view.tall ? 1.28 : 1.12);
+  const big = () => (view.tall ? 1.5 : 1.12);
   const hands = (g) => { const p = g.p, q = g.rope; if (!q) return null; const dx = q.r.x - p.x, dy = q.r.y - p.y, d = Math.max(1, Math.sqrt(dx * dx + dy * dy)), a = Math.min(d * 0.8, 40 * big()); return { x: p.x + dx / d * a, y: p.y + dy / d * a }; };
   // What is only for show, made new at every start.
   let S = null;
@@ -525,31 +526,32 @@
     const p = g.p, q = g.rope, { W, H, base, ax, tall } = view, live = g.state === 'rope' || g.state === 'air', b = g.blow;
     let n = null; for (const r of g.rings) if (r.state === 0 && r.x > (q ? Math.max(q.r.x, q.r.kind === 'zip' ? q.r.x2 : 0) + 60 : p.x + 20)) { n = r; break; }
     const above = (r) => (r.kind === 'long' ? 225 : r.kind === 'small' ? 105 : 160); // Room for the rock over a ring.
-    const from = q ? Math.min(p.x, q.r.x - 60) : p.x, right = n && live ? n.x + 100 : p.x + 300, top = n && live ? Math.min(p.y - 120, n.y - above(n), q ? q.r.y - 120 : 1e9) : n ? Math.min(p.y - 200, n.y - above(n)) : p.y - 200, low = live && n ? Math.max(p.y, Math.min(n.y + 150, p.y + 620)) + 90 : p.y + 160;
+    const from = q ? Math.min(p.x, q.r.x - (q.r.kind === 'spin' ? SPIN_L + 45 : 60)) : p.x, right = n && live ? n.x + 100 : p.x + 300, top = n && live ? Math.min(p.y - 120, n.y - above(n), q ? q.r.y - 120 : 1e9) : n ? Math.min(p.y - 200, n.y - above(n)) : p.y - 200, low = live && n ? Math.max(p.y, Math.min(n.y + 150, p.y + 620)) + 90 : p.y + 160;
     // How close: as near as can be with all that in the picture. (Along a cable the end is far away, so there only what comes soon.)
-    const zip = q && q.r.kind === 'zip', soon = !zip || q.k > 0.5, wide = soon ? right - from + 170 : 1050, high = low - top;
-    const tz = clamp(Math.min(base * (g.state === 'ledge' && tall ? 1.12 : 1), W / wide, H / high), base * (tall ? 0.6 : 0.7), base * 1.12); S.z += (tz - S.z) * (1 - Math.exp(-d * (S.fresh ? 99 : tz < S.z ? 4.2 : 1.8)));
+    const zip = q && q.r.kind === 'zip', soon = !zip || q.k > 0.2, wide = soon ? right - from + 170 : 1050, high = low - top;
+    const up = q && q.r.kind === 'lift'; // Going up fast: the camera hurries ahead, so you see the next ring in time.
+    const tz = clamp(Math.min(base * (g.state === 'ledge' && tall ? 1.12 : 1), W / wide, H / high), base * (tall ? 0.6 : 0.7), base * 1.12); S.z += (tz - S.z) * (1 - Math.exp(-d * (S.fresh ? 99 : up ? 9 : tz < S.z ? 4.2 : 1.8)));
     const w = W / S.z, h = H / S.z;
     // Where to look: a bit ahead, the monkey never close to the edge.
     let x = (q && !zip ? q.r.x * 0.5 + p.x * 0.5 : p.x) + w * (0.5 - ax); if (n && live && soon) x = Math.max(x, right - w / 2); x = Math.min(x, p.x + w * 0.5 - (tall ? 95 : 130), from + w * 0.5 - 70);
     let y = q && !zip ? q.r.y * 0.6 + p.y * 0.4 + 60 : p.y + clamp(p.vy * 0.14, -120, 190) - 20;
     // The lava belongs in the picture whenever it is not too far down.
-    const sea = g.lavaAt(p.x + w * 0.15); y = Math.max(y, Math.min(sea - h * 0.5 + (tall ? h * 0.2 : 120), y + (tall ? 420 : 150)));
+    const sea = g.lavaAt(p.x + w * 0.15); y = Math.max(y, Math.min(sea - h * 0.5 + (tall ? h * 0.2 : 120), y + (tall ? 420 : 150))); if (tall) y = Math.min(y, sea - h * 0.27);
     if (n && live) { y = Math.min(y, n.y - above(n) + 10 + h / 2); if (n.y + 60 > y + h / 2) y = Math.min(n.y + 60 - h / 2, p.y - 110 + h / 2); }
     else if (n) y = tall ? Math.min(y, n.y - above(n) + h / 2) : n.y - above(n) + h / 2;
-    y = clamp(y, p.y + 150 - h / 2, p.y - 120 + h / 2); if (g.state === 'dead') y = Math.min(y, g.sea + 150 - h / 2);
+    y = clamp(y, p.y + (up && q.r.up < 1 ? 95 : 150) - h / 2, p.y - 120 + h / 2); if (g.state === 'dead') y = Math.min(y, g.sea + 150 - h / 2);
     if (S.fresh) { S.cx = x; S.cy = y; S.fresh = false; }
     // A spring that follows without lagging behind: it knows how fast the monkey goes on average.
     const run = live ? clamp(p.vx, -200, 1300) * g.slow : 0, fall = live && !q || zip || b || (q && q.r.kind === 'lift' && q.r.up < 1) ? p.vy * g.slow : 0; S.mvx += (run - S.mvx) * (1 - Math.exp(-d * 3.4)); S.mvy += (fall * 0.8 - S.mvy) * (1 - Math.exp(-d * 5));
-    const k = 5.5, m = 6; S.cvx += ((x - S.cx) * k * k - 2 * k * (S.cvx - S.mvx)) * d; S.cx += S.cvx * d; S.cvy += ((y - S.cy) * m * m - 2 * m * (S.cvy - S.mvy)) * d; S.cy += S.cvy * d;
+    const k = 5.5, m = S.cm = lerp(S.cm || 6, up ? 11 : 6, 1 - Math.exp(-d * 9)); S.cvx += ((x - S.cx) * k * k - 2 * k * (S.cvx - S.mvx)) * d; S.cx += S.cvx * d; S.cvy += ((y - S.cy) * m * m - 2 * m * (S.cvy - S.mvy)) * d; S.cy += S.cvy * d;
     // And never lose it.
     S.cx = clamp(S.cx, p.x - w * 0.5 + 60, p.x + w * 0.5 - 60); S.cy = clamp(S.cy, p.y + 75 - h / 2, p.y - 45 + h / 2);
   }
 
-  // Moves what is only for show, about once a frame.
+  // Moves what is only for show, on every step (so nothing stutters on a 90 or 120 Hz screen).
   const PLACE = 150, NAMES = ['SUNSET CANYON', 'MOONLIT CRYSTALS', 'ASH STORM', 'FROZEN FIRE', 'SKY TEMPLE'];
   function looks(g, dt) {
-    camera(g, dt); S.acc += dt; if (S.acc < 1 / 90) return; const d = Math.min(S.acc, 0.05); S.acc = 0; S.t += d; S.d = d;
+    camera(g, dt); S.acc += dt; if (S.acc < 1 / 250) return; const d = Math.min(S.acc, 0.05); S.acc = 0; S.t += d; S.d = d;
     const p = g.p, v = Math.sqrt(p.vx * p.vx + p.vy * p.vy), q = g.rope, slow = g.slow < 1 ? 0.35 : 1, e = d * slow, sea = g.lavaAt(p.x);
     S.shake = Math.max(0, S.shake - d * 26); const sh = calm() ? 0 : S.shake; S.shakeX = fizz(-sh, sh); S.shakeY = fizz(-sh, sh); S.flash = Math.max(0, S.flash - d * 4);
     if (g.state !== 'ledge') S.title = Math.max(0, S.title - d * 3.2);
@@ -574,7 +576,7 @@
     if (g.state === 'dead' && !S.sunk) for (let i = 0; i < 2; i++) bit({ kind: fizz() < 0.35 ? 'spark' : 'puff', x: p.x + fizz(-6, 6), y: p.y + 12, vx: fizz(-30, 30), vy: fizz(20, 80), r: fizz(5, 13), c: C.smoke, life: 0.7, g: -160 });
     if (S.hot > 0 && fizz() < 0.5) bit({ kind: 'puff', x: p.x, y: p.y + 24, vx: fizz(-20, 20), vy: -20, r: fizz(5, 10), c: C.steam, life: 0.6, g: -120 });
     if (q && q.r.kind === 'zip' && fizz() < 0.8) bit({ x: q.r.x, y: q.r.y - 4, z: fizz(-3, 3), vx: -q.r.vx * 0.25 + fizz(-60, 60), vy: fizz(-160, 40), r: fizz(1.2, 2.6), c: C.gold, life: 0.4, g: 700 });
-    if (g.blow) for (let i = 0; i < 2; i++) bit({ kind: 'puff', x: g.blow.x + fizz(-46, 46), y: p.y + fizz(10, 90), z: fizz(-40, 40), vx: fizz(-60, 60), vy: -fizz(300, 700), r: fizz(16, 34), c: C.steam, life: 0.6, g: 0 });
+    if (g.blow) for (let i = 0; i < 2; i++) bit({ kind: 'puff', x: g.blow.x + fizz(-46, 46), y: p.y + fizz(10, 90), z: fizz(-90, -45), vx: fizz(-60, 60), vy: -fizz(300, 700), r: fizz(16, 34), c: C.steam, life: 0.6, g: 0 });
     // Rings: they dip when you hang on (dip), lean (tilt), crack, shake and spill gravel (cr: how many cracks so far).
     for (const r of g.rings) {
       if (r.dip === undefined) { r.dip = 0; r.dipV = 0; r.tilt = 0; r.cr = 0; r.turn = fizz(TAU); r.jolt = 0; } if (r.x2 < S.cx - 1800 || r.x > S.cx + 2400) continue;
@@ -604,7 +606,8 @@
   let T = null, failed = '', K = null; // failed: what to say when there is no picture.
   const PARTS = {};
   const HERE = typeof document !== 'undefined' && document.currentScript ? document.currentScript.src : '';
-  const loadThree = () => import(new URL('../vendor/three.module.min.js', HERE).href).then((m) => { T = m; }, () => { failed = 'The 3D part did not load. Try again in a while.'; });
+  let tries = 0;
+  const loadThree = () => import(new URL('../vendor/three.module.min.js' + (tries++ ? '?again=' + tries : ''), HERE).href).then((m) => { T = m; }, () => { failed = 'The 3D part did not load. Try again in a while.'; });
   if (HERE) loadThree();
 
   // The five places, PLACE metres each, then round again. The light of one flows into the next. Colours are light, not paint:
@@ -665,6 +668,7 @@
   // Made when the game is first drawn, given back when it is closed.
   function openStage() {
     const canvas = document.createElement('canvas'), R = new T.WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' });
+    { const gl = R.getContext(); if (!gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float')) throw new Error('This graphics chip cannot paint bright light.'); }
     R.setPixelRatio(1); R.autoClear = false; R.outputColorSpace = T.LinearSRGBColorSpace; R.toneMapping = T.NoToneMapping; R.info.autoReset = false;
     const scene = new T.Scene(), cam = new T.PerspectiveCamera(30, 1, 20, 30000); scene.matrixAutoUpdate = false; cam.matrixAutoUpdate = true;
     const lava = new Float32Array(LAVA_N), v3 = () => ({ value: new T.Vector3() });
@@ -704,11 +708,12 @@
     makeNoise(); K.post = makePost();
     for (const name of Object.keys(PARTS)) { const n = scene.children.length, p = PARTS[name](K); p.name = name; p.kids = scene.children.slice(n); K.parts.push(p); }
     // Let the graphics chip get everything ready before the first picture, so nothing stutters in the first swings.
-    const k = K, go = () => { k.warm = true; }; if (R.compileAsync) { cam.updateMatrixWorld(); R.compileAsync(scene, cam).then(go, go); } else go();
-    canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); K = null; });
+    const k = K, go = () => { k.warm = true; Object.assign(pace, { last: performance.now(), list: [], seen: -1500, trial: 0, stuck: false }); }; if (R.compileAsync) { cam.updateMatrixWorld(); R.compileAsync(scene, cam).then(go, go); } else go();
+    canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (K && K.canvas === canvas) K = null; });
     K.q = typeof window.LAVA_Q === 'number' ? window.LAVA_Q : Arcade.gfx && Arcade.gfx.start ? Arcade.gfx.start('lavaswing', 2, 0) : 2;
   }
   function closeStage() {
+    if (failed) { failed = ''; oops = 0; if (!T) loadThree(); } // The next time it may work.
     if (!K) return; const k = K; K = null;
     k.scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); k.R.dispose(); if (k.R.forceContextLoss) k.R.forceContextLoss(); k.canvas.width = k.canvas.height = 0;
   }
@@ -722,7 +727,7 @@
     const size = 1024, o = (type) => ({ type, format: T.RGBAFormat, wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, generateMipmaps: true, depthBuffer: false, anisotropy: 2 });
     const a = new T.WebGLRenderTarget(size, size, o(T.UnsignedByteType)), b = new T.WebGLRenderTarget(size, size, o(T.UnsignedByteType)), q = quad();
     const base = `
-      vec2 h2(vec2 p, float per) { p = mod(p, per); vec3 q = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973)); q += dot(q, q.yzx + 33.33); return fract((q.xx + q.yz) * q.zy); }
+      vec2 h2(vec2 p, float per) { p = floor(mod(p + .5, per)); vec3 q = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973)); q += dot(q, q.yzx + 33.33); return fract((q.xx + q.yz) * q.zy); }
       float vn(vec2 p, float per) { vec2 i = floor(p), f = fract(p); f = f * f * f * (f * (f * 6. - 15.) + 10.); return mix(mix(h2(i, per).x, h2(i + vec2(1, 0), per).x, f.x), mix(h2(i + vec2(0, 1), per).x, h2(i + vec2(1, 1), per).x, f.x), f.y); }
       float fbm(vec2 p, float per, int n) { float s = 0., a = .5, t = 0.; for (int i = 0; i < 8; i++) { if (i >= n) break; s += a * vn(p * per, per); t += a; a *= .52; per *= 2.; p += .137; } return s / t; }
       vec3 cell(vec2 p, float per) { p *= per; vec2 i = floor(p), f = fract(p); float a = 9., b = 9., id = 0.; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = vec2(x, y), o = h2(i + g, per); float d = length(g + .5 + (o - .5) * .9 - f); if (d < a) { b = a; a = d; id = o.x; } else if (d < b) b = d; } return vec3(a, b, id); }
@@ -769,12 +774,14 @@
 
   // How sharp the 3D picture is. It starts at the top. When it runs slowly it goes one step down, and back up for good if that didn't help.
   const STEPS = [{ px: 0.45e6, aa: 0, bloom: 4 }, { px: 0.95e6, aa: 0, bloom: 5 }, { px: 2.1e6, aa: 4, bloom: 6 }, { px: 4.2e6, aa: 4, bloom: 6 }];
-  const pace = { last: 0, gap: 16, seen: 0, trial: 0, stuck: false };
+  const pace = { last: 0, list: [], seen: 0, trial: 0, stuck: false };
+  // Slow or not is decided by the middle one of all pictures of 3 seconds, so one hiccup doesn't cost you the sharp picture.
   function watch(now) {
-    const ms = now - pace.last; pace.last = now; if (typeof window.LAVA_Q === 'number' || ms <= 0 || ms > 1500) return; pace.gap += (ms - pace.gap) * (1 - Math.exp(-ms / 700)); pace.seen += ms;
+    const ms = now - pace.last; pace.last = now; if (typeof window.LAVA_Q === 'number' || ms <= 0 || ms > 1500) return; pace.list.push(ms); pace.seen += ms; if (pace.seen < 3000 || pace.list.length < 5) return;
+    const mid = pace.list.sort((a, b) => a - b)[pace.list.length >> 1]; pace.list = []; pace.seen = 0;
     const keep = () => { if (Arcade.gfx && Arcade.gfx.keep) Arcade.gfx.keep('lavaswing', K.q); };
-    if (pace.trial) { if (pace.seen < 2500) return; if (pace.gap > pace.trial * 0.85) { K.q++; pace.stuck = true; } else keep(); pace.trial = 0; pace.seen = 0; }
-    else if (pace.seen > 3000 && pace.gap > 21.5 && !pace.stuck && K.q > 0) { pace.trial = pace.gap; K.q--; pace.seen = 0; }
+    if (pace.trial) { if (mid > pace.trial * 0.85) { K.q++; pace.stuck = true; } else keep(); pace.trial = 0; }
+    else if (mid > 21.5 && !pace.stuck && K.q > 0) { pace.trial = mid; K.q--; }
   }
 
   const LIFT = 150; // The camera stands this much higher than what it looks at, so you see the lava from above.
@@ -813,7 +820,7 @@
     const paint = (frag) => {
       const t = new T.WebGLRenderTarget(1024, 1024, { type: T.UnsignedByteType, format: T.RGBAFormat, wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, generateMipmaps: true, depthBuffer: false, anisotropy: 4 }), q = quad();
       q.m.material = flat(`
-        vec2 h2(vec2 p, float per) { p = mod(p, per); vec3 q = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973)); q += dot(q, q.yzx + 33.33); return fract((q.xx + q.yz) * q.zy); }
+        vec2 h2(vec2 p, float per) { p = floor(mod(p + .5, per)); vec3 q = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973)); q += dot(q, q.yzx + 33.33); return fract((q.xx + q.yz) * q.zy); }
         float vn(vec2 p, float per) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h2(i, per).x, h2(i + vec2(1, 0), per).x, f.x), mix(h2(i + vec2(0, 1), per).x, h2(i + vec2(1, 1), per).x, f.x), f.y); }
         float fbm(vec2 p, float per, int n) { float s = 0., a = .5, t = 0.; for (int i = 0; i < 7; i++) { if (i >= n) break; s += a * vn(p * per, per); t += a; a *= .5; per *= 2.; p += .137; } return s / t; }
         // The cell p is in: x how far to its edge, y its number, zw from p to its middle (in cells).
@@ -860,7 +867,7 @@
       // Rock standing in a fall: over 0 where it parts the lava (1 in its middle). z across, s down from the lip, H the height of the fall.
       float rib(float z, float s, float H, float id) {
         float w = textureLod(uNoise, vec2(z / 520. + id * 7., s / 760.), 4.5).r - .5, best = -1.;
-        for (int i = 0; i < 2; i++) { float f = float(i), h1 = fract(id * (71.3 + f * 37.) + f * .37), h2 = fract(id * (113.7 + f * 59.) + .6 * f), from = -90. + f * H * (.25 + .3 * h2), to = from + 130. + H * (.35 + .35 * h1), m = (s - from) / (to - from), wide = (34. + 46. * h2) * sqrt(max(0., 4. * m * (1. - m))) * (1.2 - .5 * m); best = max(best, 1. - abs(z - mix(-400., 30., f > .5 ? fract(h1 + .4) : h1) - (s - from) * .05 + w * 120.) / max(wide, 1.)); }
+        for (int i = 0; i < 2; i++) { float f = float(i), h1 = fract(id * (71.3 + f * 37.) + f * .37), h2 = fract(id * (113.7 + f * 59.) + .6 * f), from = -90. + f * H * (.25 + .3 * h2), to = from + 130. + H * (.35 + .35 * h1), m = (s - from) / (to - from), wide = (34. + 46. * h2) * sqrt(max(0., 4. * m * (1. - m))) * (1.2 - .5 * m); best = max(best, 1. - abs(z - mix(-400., 30., f > .5 ? fract(h1 + .4) : h1) - (s - from) * .05 + w * 120.) / max(wide, 1.) - 1.2 * smoothstep(.3, 0., m) - 1.2 * smoothstep(.8, 1., m)); }
         return clamp(max(best * smoothstep(110., 260., H), smoothstep(-440. + w * 160., -540. + w * 160., z)), 0., 1.);
       }
       // vertex
@@ -1057,7 +1064,7 @@
         float d = e + .1 + (q.r - .5) * 1.5 * (.3 + .7 * v) + (q2.r - .5) * .7 * (.4 + .6 * v);
         a = smoothstep(.0, .34, d) * smoothstep(1.02, .74, v + (q.r - .5) * .5) * smoothstep(0., .02, v) * smoothstep(1., .9, v) * smoothstep(1., .86, abs(u.x)) * mix(.97, .85, v);
         float core = smoothstep(.1, .95, e + (jet.r - .5) * .8), lit = sat(.42 + (q.r - l.r) * 6. + (q2.r - .5) * .9), hotv = exp(-y / 190.);
-        vec3 sky = uUp + uDn * .25; sky = mix(sky, vec3(dot(sky, vec3(.33))), .35) + .1; col = sky * (.3 + 1.1 * lit) + uSun * .2 * lit * lit + (.2 + .15 * uSky2) * core * smoothstep(.35, .7, jet.r); col *= .8 + .35 * d;
+        vec3 sky = uUp + uDn * .25; sky = mix(sky, vec3(dot(sky, vec3(.33))), .35) + .1; col = sky * (.3 + 1.1 * lit) + uSun * .2 * lit * lit + (.2 + .15 * uSky2) * core * smoothstep(.35, .7, jet.r); col *= .8 + .35 * d; col = min(col, vec3(.3, .26, .32));
         col += uHot * vec3(.2, .15, .13) * exp(-y / 330.) * (.35 + lit); col = mix(col, fire(.5 + .5 * jet.r + .12 * hotv), core * hotv * .95);
       }
       if (a < .004) discard;
@@ -1658,11 +1665,11 @@
       // p.y: 0 at the edge of the picture, 1 as far in as it reaches.
       frag: `vec2 p = vO.xy; float d = 1., b = .1; int kd = int(vK.x + .5); float env = 1. - p.x * p.x;
         if (kd == 0) { float u = (p.x + 1.) * 3.1, c = floor(u), e = fract(u), h = mix(h1(c), h1(c + 1.), smoothstep(.78, 1., e)); h = (.3 + .72 * h) * (1. - p.x * p.x * .75) - .05 * smoothstep(.1, 0., min(e, 1. - e)); d = (p.y - h) * .8; b = .09; }
-        else if (kd == 1) { for (int i = 0; i < 6; i++) { float c = (float(i) - 2.5) * .22, l = c * .6, h = (.4 + .58 * h1(float(i))) * (1. - c * c * .9), x = p.x - c - l * p.y; d = min(d, max(abs(x) - .19 * min(1., (h - p.y) * 2.2), p.y - h)); } b = .085; }
+        else if (kd == 1) { for (int i = 0; i < 6; i++) { float c = (float(i) - 2.5) * .22, l = c * .6, h = (.4 + .58 * h1(float(i))) * (1. - c * c * .9), x = p.x - c - l * p.y; d = min(d, max(abs(x) - .19 * min(1., (h - p.y) * 2.2), p.y - h)); } b = .16; }
         else if (kd == 2) { float a = p.x * 1.3; d = seg(p, vec2(-1., -.1), vec2(-.35, .42)) - .07; d = min(d, seg(p, vec2(-.35, .42), vec2(.25, .5)) - .055); d = min(d, seg(p, vec2(.25, .5), vec2(.8, .86)) - .03); d = min(d, seg(p, vec2(-.2, .44), vec2(.1, .9)) - .03); d = min(d, seg(p, vec2(.3, .52), vec2(.72, .3)) - .028); d = min(d, seg(p, vec2(-.55, .27), vec2(-.5, .8)) - .03); b = .07; }
         else if (kd == 3) { for (int i = 0; i < 11; i++) { float c = (float(i) - 5.) * .17, h = (.3 + .65 * h1(float(i))) * (1. - c * c); d = min(d, abs(p.x - c) - .085 * pow(max(0., 1. - p.y / h), .8) + step(h, p.y)); } d = min(d, p.y - .12 * env); b = .05; }
         else { for (int i = 0; i < 6; i++) { float c = (float(i) - 2.5) * .27, h = (.45 + .5 * h1(float(i))) * (1. - c * c * .6), x = p.x - c - .04 * sin(p.y * 5. + uT + float(i)); d = min(d, max(abs(x) - .07 * (.35 + .65 * abs(sin(p.y * 13. + float(i)))) * min(1., (h - p.y) * 4.), p.y - h)); } d = min(d, p.y - .16 * env); b = .06; }
-        a = smoothstep(b, -b * .7, d) * smoothstep(1., .8, abs(p.x)) * .93; float lit = smoothstep(-b * 1.6, b * .4, d); col = (uFogHi * .1 + uUp * .03) + lit * (uRim * .09 + (kd == 1 ? mix(vec3(.02, .2, .3), vec3(.16, .04, .3), h1(3.)) * .7 : vec3(0.)));` })); front.renderOrder = 40;
+        a = smoothstep(b, -b * .7, d) * smoothstep(1., .8, abs(p.x)) * .93; float lit = smoothstep(-b * 1.6, b * .4, d); col = (uFogHi * .1 + uUp * .03) + lit * (uRim * .09 + (kd == 1 ? mix(vec3(.02, .2, .3), vec3(.16, .04, .3), h1(3.)) * .12 : vec3(0.)));` })); front.renderOrder = 40;
     const dodge = {};
     function shapes(g) {
       const c = k.cam.position, far1 = k.far, H = k.h, A = fa[0].array, B = fa[1].array; let n = 0; for (let i = Math.floor((c.x - k.w) / 1500); i <= Math.ceil((c.x + k.w) / 1500) && n < FRONT; i++) {
@@ -1740,7 +1747,7 @@
     Object.assign(vol.texture, { format: T.RGBAFormat, type: T.UnsignedByteType, minFilter: T.LinearFilter, magFilter: T.LinearFilter, wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, wrapR: T.RepeatWrapping });
     {
       const m = flat(`uniform float z;
-        vec3 h3(vec3 p, float per) { p = mod(p, per); p = fract(p * vec3(.1031, .1030, .0973) + .013); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }
+        vec3 h3(vec3 p, float per) { p = floor(mod(p + .5, per)); p = fract(p * vec3(.1031, .1030, .0973) + .013); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }
         float worley(vec3 p, float per) { p *= per; vec3 i = floor(p), f = fract(p); float d = 1.; for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) { vec3 g = vec3(x, y, z), r = g + h3(i + g, per) - f; d = min(d, dot(r, r)); } return 1. - sqrt(d); }
         float grad(vec3 p, float per) { p *= per; vec3 i = floor(p), f = fract(p), u = f * f * f * (f * (f * 6. - 15.) + 10.); float s = 0.; for (int x = 0; x <= 1; x++) for (int y = 0; y <= 1; y++) for (int z = 0; z <= 1; z++) { vec3 g = vec3(x, y, z), w = mix(1. - u, u, g); s += w.x * w.y * w.z * dot(h3(i + g, per) * 2. - 1., f - g); } return s; }
         void main() { vec3 p = vec3(vUv, z); float n = grad(p, 4.) + grad(p, 8.) * .5 + grad(p, 16.) * .25; n = clamp(n * .75 + .5, 0., 1.);
@@ -1753,7 +1760,7 @@
     // Height first, with gullies that run down the slopes, then the light: r height, g how open it is, b sunlight with shadows, a steepness (volcano: where the lava runs).
     const TW = 2048, TH = 256, bare = target(TW, TH, true), land = [], VOLCANO = 5;
     const rise = flat(`uniform int kind; const float P = 6.28318;
-      vec2 h2(vec2 p, float per) { p.x = mod(p.x, per); vec3 q = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973) + .031); q += dot(q, q.yzx + 33.33); return fract((q.xx + q.yz) * q.zy); }
+      vec2 h2(vec2 p, float per) { p.x = floor(mod(p.x + .5, per)); vec3 q = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973) + .031); q += dot(q, q.yzx + 33.33); return fract((q.xx + q.yz) * q.zy); }
       float vn(vec2 p, float per) { vec2 i = floor(p), f = fract(p); f = f * f * f * (f * (f * 6. - 15.) + 10.); return mix(mix(h2(i, per).x, h2(i + vec2(1, 0), per).x, f.x), mix(h2(i + vec2(0, 1), per).x, h2(i + vec2(1, 1), per).x, f.x), f.y); }
       float fbm(vec2 p, float per, int n) { float s = 0., a = .5, t = 0.; for (int i = 0; i < 7; i++) { if (i >= n) break; s += a * vn(p, per); t += a; a *= .5; p = p * 2. + vec2(0., 7.3); per *= 2.; } return s / t; }
       float ridge(vec2 p, float per, int n) { float s = 0., a = .5, t = 0., w = 1.; for (int i = 0; i < 6; i++) { if (i >= n) break; float r = 1. - abs(vn(p, per) * 2. - 1.); r *= r * w; w = clamp(r * 2., 0., 1.); s += a * r; t += a; a *= .5; p = p * 2. + vec2(0., 3.7); per *= 2.; } return s / t; }
@@ -1830,8 +1837,8 @@
     const CS = { sets: null, key: '', row: 0, start: 0, at: -99, off: 0, hurry: 0 }, CYCLE = 1.3;
 
     // ---- Looking all of that up.
-    const L3 = { cA: { value: null }, cB: { value: null }, bA: { value: new V4() }, bB: { value: new V4() }, cK: { value: 0 }, wA: { value: 0 }, wB: { value: 0 }, sunS: { value: new T.Vector2() }, lens: cu.lens, sunK: { value: 1 }, uTop: { value: 0.16 }, uSide: { value: 0.5 }, smoke: { value: null }, smBox: { value: new V4() }, beams: { value: null }, boxS: { value: new V4() }, vent: { value: new V4() }, bolt: { value: new V4() }, boltT: { value: 0 }, fine: { value: 1 } };
-    const LOOK = `uniform sampler2D cA, cB, smoke, beams; uniform vec4 bA, bB, smBox, boxS, vent, bolt; uniform float cK, wA, wB, sunK, uTop, uSide, boltT, fine; uniform vec2 sunS; ${DECL} ${CLOUD_E}
+    const L3 = { volK: { value: 1 }, cA: { value: null }, cB: { value: null }, bA: { value: new V4() }, bB: { value: new V4() }, cK: { value: 0 }, wA: { value: 0 }, wB: { value: 0 }, sunS: { value: new T.Vector2() }, lens: cu.lens, sunK: { value: 1 }, uTop: { value: 0.16 }, uSide: { value: 0.5 }, smoke: { value: null }, smBox: { value: new V4() }, beams: { value: null }, boxS: { value: new V4() }, vent: { value: new V4() }, bolt: { value: new V4() }, boltT: { value: 0 }, fine: { value: 1 } };
+    const LOOK = `uniform sampler2D cA, cB, smoke, beams; uniform vec4 bA, bB, smBox, boxS, vent, bolt; uniform float cK, wA, wB, sunK, uTop, uSide, boltT, fine, volK; uniform vec2 sunS; ${DECL} ${CLOUD_E}
       vec4 clouds(vec2 s) { float e = max(up(s.y), .06) * 1.7; vec2 a = (s + vec2(wA * e, 0.) - bA.xy) / bA.zw, b = (s + vec2(wB * e, 0.) - bB.xy) / bB.zw; vec4 c = mix(texture2D(cA, a), texture2D(cB, b), cK); return mix(vec4(0., 0., 0., 1.), c, smoothstep(-.09, .0, s.y)); }
       vec3 skyBase(vec2 s) {
         float h = (s.y + .1) / (uTop + .1); vec3 c = mix(p_s2, mix(p_s1, p_s0, smoothstep(.25, 1.05, h)), smoothstep(-.1, .55, h)); vec2 d = (s - sunS) * vec2(1., 1.3); float r = length(d);
@@ -1852,10 +1859,10 @@
         far += b.gba * p_aurora; vec2 d = s - sunS; float r = length(d), m = r / p_disc;
         if (m < 1.6) { float o = smoothstep(1., 1. - .0011 / p_disc, m); vec3 f = p_disk; if (p_moon > .5) { vec2 u = d / p_disc; float z = sqrt(max(0., 1. - dot(u, u))); vec4 t = texture2D(uNoise, u * .17 + .3); f *= (.42 + .75 * smoothstep(.3, .62, t.r)) * (.86 + .14 * t.g) * (.35 + .65 * z) * smoothstep(-.9, .5, dot(vec3(u, z), vec3(.5, .35, .6))); c = mix(c, c * .3, o * sunK); } far += f * o * sunK; }
         c += far; float near = exp(-dot((s - vent.xy) * vec2(1., .8), (s - vent.xy) * vec2(1., .8)) * 55.);
-        c = c * q.a + p_cSun * q.r * (sunK * .8 + .2) + p_cAmb * q.g + q.b * (p_cLow * .6 + uHot * .05 * p_vol.w * p_vol.w * (1. - .6 * p_moon) * near * (1. + vent.w));
+        c = c * q.a + p_cSun * q.r * (sunK * .8 + .2) + p_cAmb * q.g + q.b * (p_cLow * .6 + uHot * .05 * p_vol.w * p_vol.w * (1. - .6 * p_moon) * near * volK * (1. + vent.w));
         if (boltT > .001) { vec2 e = s - bolt.xy; float g = exp(-dot(e, e) * bolt.z); c += vec3(.72, .7, 1.) * boltT * g * ((1. - q.a) * .16 + q.g * q.g * 2.6 + .03);
           if (bolt.w > .001 && s.y < bolt.y && s.y > -.12) { float x = bolt.x + (texture2D(uNoise, vec2(bolt.x * 7., s.y * .9)).r - .5) * .16 + (texture2D(uNoise, vec2(bolt.x * 9., s.y * 4.)).r - .5) * .05, m = abs(s.x - x); c += vec3(.8, .82, 1.2) * bolt.w * (smoothstep(.0011, .0003, m) * 7. + .0011 / (m + .002)) * smoothstep(bolt.y, bolt.y - .03, s.y); } }
-        c += p_glow * b.r * sunK; vec2 u = (s - smBox.xy) / smBox.zw; if (u.x > 0. && u.x < 1. && u.y > 0. && u.y < 1.) { vec4 m = texture2D(smoke, u); float o = smoothstep(0., .1, u.x) * smoothstep(1., .75, u.x); c = c * mix(1., m.a, o) + (p_cSun * (.42 * sunK + .06) * m.r + (p_cAmb * .7 + p_s2 * .05) * m.g + vec3(2.6, .52, .07) * m.b) * o; }
+        c += p_glow * b.r * sunK; vec2 u = (s - smBox.xy) / smBox.zw; if (u.x > 0. && u.x < 1. && u.y > 0. && u.y < 1.) { vec4 m = texture2D(smoke, u); float o = smoothstep(0., .1, u.x) * smoothstep(1., .75, u.x) * volK; /* smoke only while its mountain is there */ c = c * mix(1., m.a, o) + (p_cSun * (.42 * sunK + .06) * m.r + (p_cAmb * .7 + p_s2 * .05) * m.g + vec3(2.6, .52, .07) * m.b) * o; }
         return c;
       }`;
     const slope = 'vec2 s = (vW.xy - uCam.xy) / (uCam.z - vW.z);';
@@ -1993,7 +2000,7 @@
         // The sun goes and the next one comes.
         const P = PL[me], gone = a === b ? 1 : ease(clamp(Math.abs(e - 0.5) * 2.6 - 0.15, 0, 1)); L3.sunK.value = gone; L3.uTop.value = high; L3.uSide.value = side; cu.lens.value = clamp(0.34 / (high + 0.105), 0.6, 1.3); L3.sunS.value.set(P.sunAt[0] * side, P.sunAt[1] + P.sunAt[2] * high);
         for (const key of ['disc', 'moon', 'disk']) if (typeof P[key] === 'number') V[key].value = P[key]; else V[key].value.fromArray(P[key]);
-        mu.show.value.set(a === b ? 1 : ease(clamp((Math.abs(e - 0.5) - 0.12) * 3.2, 0, 1)), a === b ? 1 : ease(clamp((Math.abs(e - 0.5) - 0.03) * 3.2, 0, 1)));
+        mu.show.value.set(a === b ? 1 : ease(clamp((Math.abs(e - 0.5) - 0.12) * 3.2, 0, 1)), a === b ? 1 : ease(clamp((Math.abs(e - 0.5) - 0.03) * 3.2, 0, 1))); L3.volK.value = mu.show.value.x;
         // The ground of this place, and of the next one bit by bit.
         terrain(VOLCANO); terrain(me); if (e >= 1) terrain((S.zone + 1) % PL.length, 8); mu.terr.value = land[me].rt.texture; mu.volc.value = land[VOLCANO].rt.texture;
         // The foot of the mountains goes up and down with the camera, a little late.
@@ -2001,7 +2008,7 @@
         mu.foot.value = foot;
         RANGE.forEach((r, l) => { const v = mu.ly.value[l]; if (l === 2) { const s = r.s * P.vol[1], X = (n + 0.5) * PLACE * M + P.vol[0] * (3700 - r.z); v.set(X - 1.5 * s, 3 * s, P.vol[2], 0); mu.lz.value[l].set(r.z, r.s, r.h, P.light[0] < 0 ? 1 : 0); return; } const wide = 2 * (side + 0.02) * (back - r.z + 1.9 * r.s), c = wide / (r.n - 2), x = Math.floor((cam.x - wide / 2) / c) * c; v.set(x, c * r.n, 1, 0); });
         // Fire: small eruptions, now and then. Lightning in the ash.
-        { const c = Math.floor(now / 11), t = now - c * 11 - 1 - 6 * hash(c, 71); L3.vent.value.w = t > 0 ? ease(Math.min(1, t * 1.6)) * Math.exp(-t * 0.7) * (calm() ? 0.4 : 1) : 0; mu.hurl.value = sm.m.uniforms.rage.value = L3.vent.value.w * 1.4; blobs.material.uniforms.hurlT.value = t > 0 ? t : 99; }
+        { const c = Math.floor(now / 11), t = now - c * 11 - 1 - 6 * hash(c, 71); L3.vent.value.w = t > 0 ? ease(Math.min(1, t * 1.6)) * Math.exp(-t * 0.7) * (calm() ? 0.4 : 1) : 0; mu.hurl.value = sm.m.uniforms.rage.value = L3.vent.value.w * 1.4; blobs.material.uniforms.hurlT.value = t > 0 && L3.volK.value > 0.7 ? t : 99; }
         { const c = Math.floor(now / 1.9), t = now - c * 1.9 - 0.2 - 0.9 * hash(c, 72), on = V.storm.value > 0.4 && t > 0 && hash(c, 73) < 0.8 && !calm(), f = on ? Math.min(1, t * 14) * Math.exp(-t * 5) + 0.7 * (t > 0.22 ? Math.min(1, (t - 0.22) * 12) * Math.exp(-(t - 0.22) * 4.5) : 0) : 0; L3.boltT.value = f * V.storm.value * (0.9 + 0.8 * hash(c, 74)); L3.bolt.value.set((hash(c, 75) * 2 - 1) * side * 0.95, 0.02 + hash(c, 76) * high * 0.8, 60 + 90 * hash(c, 77), hash(c, 78) < 0.4 ? Math.exp(-Math.max(0, t) * 9) * f : 0); }
         const vz = RANGE[2].z - 1.45 * RANGE[2].s, vd = far - vz, vx = mu.ly.value[2].x + mu.ly.value[2].y / 2, vy = foot + 1.62 * 0.86 * RANGE[2].s * P.vol[2]; L3.vent.value.set((vx - cam.x) / vd, (vy - cam.y) / vd, 0.105 * RANGE[2].s * P.vol[1] / vd, L3.vent.value.w); blobs.material.uniforms.spot.value.set(vx, vy - 20, vz + 60, RANGE[2].s * 0.42);
         lightDir.value.set(...P.light).normalize(); lay(n); const show = mu.show.value.y; for (const [m, on] of [[isles, P.isle], [gem, P.crys], [birds, P.birds]]) { m.visible = on > 0 || frame < 3; m.count = on > 0 ? m.instanceMatrix.count : 0; } isles.position.y = gem.position.y = foot + (1 - show) * -900; isles.position.y += GROUND + Math.sin(now * 0.4) * (calm() ? 0 : 10); for (const m of [isles, gem]) m.updateMatrix(), m.updateMatrixWorld(true);
@@ -2483,7 +2490,7 @@
     // The ring you hang on, with a soft shadow behind it so that it stands out from a bright sky, and a glint.
     const hoop = (r, x, y, seed, heat, next, zone) => {
       const t = S.t + seed * 50, big = SIZE[r.kind] * plump, on = r.state === 1, free = r.state === 0; let yaw = 0.34 + Math.sin(t * 0.8) * 0.12, roll = 0; const q = game.rope; if (on && q && q.r === r) { yaw = 0.16; roll = Math.atan2(q.ux, q.uy) * 0.35; }
-      lay(ring, x, y, 0, big, yaw, roll, seed, heat * 0.3, 0, zone, 0, 0, 0, next); sign(SHADE, x, y, -16, 40 * big, 40 * big, 0, 0.1, 0.03, 0.02, (free || on ? 0.42 : 0.15) * (1.1 - dark)); if (free || on) sign(HALO, x, y, -15, 52 * big, 52 * big, 0, 1.1, 0.55, 0.2, (0.36 + 0.3 * (plump - 1)) * dark);
+      lay(ring, x, y, 0, big, yaw, roll, seed, heat * 0.3, 0, zone, 0, 0, 0, next); sign(SHADE, x, y, -16, 40 * big, 40 * big, 0, 0.1, 0.03, 0.02, (free || on ? 0.42 : 0.15) * (1.1 - dark)); if (free || on) sign(HALO, x, y, -15, 52 * big, 52 * big, 0, 1.1, 0.55, 0.2, (free ? 0.75 : 0.36) + 0.3 * (plump - 1));
       if (free) { const g = (t * 0.45) % 1; if (g < 0.22) sign(STAR, x - 11 * big, y + 13 * big, 7, 17, 17, 0.2, 1.6, 1.45, 1.1, Math.sin(g / 0.22 * Math.PI) * 0.9); }
     };
     const drawLift = (r, seed, y, zone, heat, next) => {
@@ -2515,9 +2522,11 @@
     const drawGold = (g, d) => {
       const q = g.rope, u = gold.u; let show = 0;
       if (q) {
-        const r = q.r, v = r.gold, on = g.golden(q), mk = g.mark(q), m = clamp(mk, 0, 1);
+        const r = q.r, v = r.gold, mk = g.mark(q), m = clamp(mk, 0, 1);
+        // Dim on the way back, where letting go is no good, and hidden for the first turn of a spinner.
+        const wait = r.kind === 'spin' && !q.loops, back = !(r.kind === 'zip' || (r.kind === 'lift' && r.up < 1)) && (g.p.vx - r.vx) * q.uy - (g.p.vy - r.vy) * q.ux < 0, on = g.golden(q) && !back;
         // The rope is still being pulled in: the line lies where you will be, not where you would be now.
-        const end = r.kind === 'spin' ? SPIN_L : Math.max(SHORT, Math.min(q.want || q.L * PULL, g.lavaNear(r.x, q.L * 0.8) - LOW - r.y)), L = q.L > end ? lerp(end, q.L, clamp(mk + 1, 0, 1)) : q.L; gold.k = Math.min(1, gold.k + d * 6); gold.fade = 0; gold.on = lerp(gold.on || 0, on ? 1 : 0, 1 - Math.exp(-d * 18)); show = gold.k;
+        const end = r.kind === 'spin' ? SPIN_L : Math.max(SHORT, Math.min(q.want || q.L * PULL, g.lavaNear(r.x, q.L * 0.8) - LOW - r.y)), L = q.L > end ? lerp(end, q.L, clamp(mk + 1, 0, 1)) : q.L; gold.k = Math.min(1, gold.k + d * 6); gold.fade = 0; gold.on = lerp(gold.on || 0, on ? 1 : 0, 1 - Math.exp(-d * 18)); gold.see = lerp(gold.see || 0, wait ? 0 : back ? 0.3 : 1, 1 - Math.exp(-d * 14)); show = gold.k * gold.see;
         if (r.kind === 'zip') { const a = v[0] - 0.02, b = v[1] + 0.02; u.gA.value.set(r.bx, -r.by + UP, 0, 2); u.gD.value.set(r.x2, -r.y2 + UP, r.sag, 0); u.gB.value.set(a, b, (b - a) * Math.hypot(r.x2 - r.bx, r.y2 - r.by), 46 * plump); show *= 0.8; }
         else if (r.kind === 'lift' && r.up < 1) { const a = -(r.by - r.rise * v[0] + L) - 14, b = -(r.by - r.rise * v[1] + L) + 14; u.gA.value.set(r.x, 0, 0, 1); u.gB.value.set(a, b, b - a, 46 * plump); }
         else { const z = r.kind === 'lift' ? GOLD.flat : v, w = (TUNE.zone - 1) * 0.12, e = 15 / L, a = Math.asin(clamp(z[0] - w, -1, 1)) - e, b = Math.asin(clamp(z[1] + w, -1, 1)) + e; u.gA.value.set(r.x, -r.y, L, 0); u.gB.value.set(a, b, (b - a) * L, 46 * plump); }
@@ -2540,7 +2549,7 @@
         const L = S.cx - k.w / 2 - 210, R = S.cx + k.w / 2 + 210, still = calm(); drawAim(g, d, still); const next = aim.r && aim.k > 0 ? aim.r : null;
         for (const r of g.rings) {
           if (r.state === 3 || Math.max(r.x, r.x2) < L || Math.min(r.x, r.bx) > R) continue;
-          const seed = hash(r.n, 41), y = -(r.y + (r.dip || 0) * 0.5), zone = Math.floor(r.x / M / PLACE) % 5, heat = r.kind === 'zip' ? 0 : clamp(r.used / holds(r), 0, 1), lit = r === next ? aim.k * (0.7 + 0.3 * Math.sin(S.t * 8)) : r.state === 1 ? 0.45 : r.state === 0 ? 0.42 + (plump - 1) : 0;
+          const seed = hash(r.n, 41), y = -(r.y + (r.dip || 0) * 0.5), zone = Math.floor(r.x / M / PLACE) % 5, heat = r.kind === 'zip' ? 0 : clamp(r.used / holds(r), 0, 1), lit = r === next ? aim.k * (0.7 + 0.3 * Math.sin(S.t * 8)) : r.state === 1 ? 0.45 : r.state === 0 ? 1 + (plump - 1) : 0;
           if (r.kind === 'zip') drawZip(r, seed, y, zone, lit); else if (r.kind === 'lift') drawLift(r, seed, y, zone, heat, lit); else if (r.kind === 'spin') drawSpin(r, seed, y, zone, heat, lit); else drawRock(r, r.n, seed, y, zone, heat, lit, still);
         }
         if (L < 100) { lay(cliff, 0, 0, 0, 1, 0, 0, 0.37, 0, 0, 0); lamp(-45, -LEDGE.y + 90, -34, 1.25, 0.31); flag(-165, -LEDGE.y + 158, -52, 2.5, 0.03, 0.083, 1); }
@@ -3189,11 +3198,11 @@
       const a = 1 - S.title, big = tall ? 76 : 54, beat = 1 + 0.12 * Math.max(0, 1 - S.throwT * 4) * (g.combo > 0 ? 1 : 0); ctx.globalAlpha = a;
       ctx.save(); ctx.translate(W / 2, top); ctx.scale(beat, beat); text(g.score + ' m', 0, 0, big, '#fff'); ctx.restore();
       if (g.best) text(g.passed ? 'New best!' : 'Best ' + g.best + ' m', W / 2, top + (tall ? 56 : 40), tall ? 26 : 19, g.passed ? '#8ff0e0' : '#ffe9b8');
-      if (S.head && g.state !== 'dead') { const h = S.head, k = clamp(h.t / 0.16, 0, 1), o = clamp((1.9 - h.t) / 0.4, 0, 1); ctx.globalAlpha = a * o * k; ctx.save(); ctx.translate(W / 2, top + (tall ? 132 : 92)); ctx.scale(1.5 - 0.5 * k, 1.5 - 0.5 * k); text(h.text, 0, 0, tall ? 44 : 38, '#ffb52e'); ctx.restore(); }
-      else if (S.zoneT < 2.6 && g.state !== 'dead') { ctx.globalAlpha = a * clamp(Math.min(S.zoneT * 4, (2.6 - S.zoneT) * 3), 0, 1); text(LIGHTS[S.zone % LIGHTS.length].name, W / 2, top + (tall ? 132 : 92), tall ? 36 : 32, '#fff3d0'); }
+      if (S.head && g.state !== 'dead') { const h = S.head, k = clamp(h.t / 0.16, 0, 1), o = clamp((1.9 - h.t) / 0.4, 0, 1); ctx.globalAlpha = a * o * k; ctx.save(); ctx.translate(W / 2, tall ? H * 0.9 : H - 40); ctx.scale(1.5 - 0.5 * k, 1.5 - 0.5 * k); text(h.text, 0, 0, tall ? 44 : 38, '#ffb52e'); ctx.restore(); }
+      else if (S.zoneT < 2.6 && g.state !== 'dead') { ctx.globalAlpha = a * clamp(Math.min(S.zoneT * 4, (2.6 - S.zoneT) * 3), 0, 1); text(LIGHTS[S.zone % LIGHTS.length].name, W / 2, tall ? H * 0.9 : H - 40, tall ? 36 : 32, '#fff3d0'); }
       ctx.globalAlpha = 1;
     }
-    for (const o of S.pops) { const k = Math.min(1, o.t / 0.12), a = clamp((o.hold + 0.25 - o.t) / 0.25, 0, 1), size = o.size * (tall ? 0.95 : 0.88); ctx.font = '400 ' + size + 'px ' + FONT; const hw = ctx.measureText(o.text).width / 2 + 10; ctx.globalAlpha = a; ctx.save(); ctx.translate(clamp(toX(p.x + o.ox), hw, W - hw), toY(p.y + o.oy)); ctx.rotate(-0.06); ctx.scale(1.5 - 0.5 * k, 1.5 - 0.5 * k); text(o.text, 0, 0, size, o.color); ctx.restore(); } ctx.globalAlpha = 1;
+    for (const o of S.pops) { const k = Math.min(1, o.t / 0.12), a = clamp((o.hold + 0.25 - o.t) / 0.25, 0, 1), size = o.size * (tall ? 0.95 : 0.88); ctx.font = '400 ' + size + 'px ' + FONT; const hw = (ctx.measureText(o.text).width / 2 + 10) * (1.5 - 0.5 * k); ctx.globalAlpha = a; ctx.save(); ctx.translate(clamp(toX(p.x + o.ox), hw, W - hw), toY(p.y + o.oy)); ctx.rotate(-0.06); ctx.scale(1.5 - 0.5 * k, 1.5 - 0.5 * k); text(o.text, 0, 0, size, o.color); ctx.restore(); } ctx.globalAlpha = 1;
     // Help for the first swings.
     if (g.teach && g.state === 'rope' && q.t > 0.1) {
       const on = g.slow < 1, x = toX(p.x), y = toY(p.y);
@@ -3202,22 +3211,24 @@
     if (g.teach && g.state === 'air' && !g.held && p.vy > -60 && !g.blow) text('HOLD!', clamp(toX(p.x), 60, W - 60), toY(p.y) + 66, 38, '#ffd84a');
     if (S.title > 0.01) {
       // On a wide screen the title stands to the right of the monkey.
-      let y; const k = S.title, x = tall ? W / 2 : W * 0.66, two = tall && H >= 1000, s = two ? 92 : tall ? 78 : 88, b = 0.5 + 0.5 * Math.sin(S.t * 5); ctx.globalAlpha = k;
+      let y; const k = S.title, mid = tall ? W / 2 : W * 0.66, two = tall && H >= 1000, s = two ? 92 : tall ? 78 : Math.min(88, W * 0.1), b = 0.5 + 0.5 * Math.sin(S.t * 5); ctx.globalAlpha = k;
       y = two ? H * 0.14 : tall ? Math.max(80, H * 0.14) : H * 0.5; if (tall && g.rings[0] && toY(g.rings[0].y) < y + (two ? 230 : 130)) y = H * 0.5; y -= (1 - k) * 50; // Never over the first ring.
+      ctx.font = '400 ' + s + 'px ' + FONT; const a = ctx.measureText('LAVA ').width, w = a + ctx.measureText('SWING').width, x = two ? mid : Math.min(mid, W - w / 2 - 24);
       if (two) { text('LAVA', x, y, s, '#ffb52e', 'center', DARK, 20); text('SWING', x, y + 88, s, '#fff6d8', 'center', DARK, 20); }
-      else { ctx.font = '400 ' + s + 'px ' + FONT; const a = ctx.measureText('LAVA ').width, w = a + ctx.measureText('SWING').width; text('LAVA', x - w / 2, y, s, '#ffb52e', 'left', DARK, 20); text('SWING', x - w / 2 + a, y, s, '#fff6d8', 'left', DARK, 20); }
+      else { text('LAVA', x - w / 2, y, s, '#ffb52e', 'left', DARK, 20); text('SWING', x - w / 2 + a, y, s, '#fff6d8', 'left', DARK, 20); }
       const yy = y + (two ? 164 : tall ? 66 : 76); text('Hold to hook on, let go to fly', x, yy, tall ? 28 : 26, '#fff'); if (g.best && (!tall || H >= 860)) text('Best ' + g.best + ' m', x, yy + 38, 22, '#ffe9b8');
       ctx.globalAlpha = k * (0.7 + 0.3 * b); text(Arcade.touch ? 'Hold anywhere to start' : document.hasFocus() ? 'Hold Space or the mouse button' : 'Hold the mouse button to start', W / 2, tall ? H * 0.9 : H - 34, tall ? 31 : 27, '#fff'); ctx.globalAlpha = 1;
     }
   }
   // Nothing moves until the picture is there.
   game.ready = () => failed || !!(K && K.warm); game.ownQuality = true;
-  for (const f of ['press', 'update']) { const was = game[f]; game[f] = function (v) { if (this.ready()) was.call(this, v); }; }
+  for (const f of ['press', 'update']) { const was = game[f]; game[f] = function (v) { if (!failed && K && K.warm) was.call(this, v); else if (f === 'press' && !v) this.held = false; }; }
+  let oops = 0;
   const notice = (t, size) => { const { W, H } = view; ctx.fillStyle = '#1a0b26'; ctx.fillRect(0, 0, W, H); text(t, W / 2, H / 2, size, '#ffe9b8'); };
   game.draw = function () {
     layout(); if (failed) { notice(failed, Math.min(24, view.W / 22)); return; } if (!T) { notice('Loading...', 30); return; }
     try { if (!K) { notice('Loading...', 30); if (!game.shown) { game.shown = true; return; } openStage(); } if (!K.warm) { notice('Loading...', 30); return; } stage(this); }
-    catch (e) { console.error(e); failed = 'This game needs 3D graphics (WebGL 2).'; notice(failed, Math.min(24, view.W / 22)); return; }
+    catch (e) { console.error(e); closeStage(); if (oops++) failed = 'This game needs 3D graphics (WebGL 2).'; notice(failed || 'Loading...', Math.min(24, view.W / 22)); return; } // One more try before giving up.
     hud(this);
   };
 
