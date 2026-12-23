@@ -203,7 +203,7 @@ let flown=0;
 const board=createBoard();
 // Every way a flight ends (a crash, a restart or quitting mid-flight) sends its score to the leaderboard once.
 function saveFlight(leaving){tally.save();records.save();board.ended(tally.points,leaving)}
-window.addEventListener?.('pagehide',()=>{if(state==='fly')saveFlight(true)});
+window.addEventListener?.('pagehide',()=>{if(state==='fly'&&!board.reloading)saveFlight(true)});
 let state='home',t=0,paused=false,keys={},p=V(),yaw,bank,pitch,speed,tuck;
 function enter(next){
  dropAudio.transition(next,state,t);gloves.visible=false;

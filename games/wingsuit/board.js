@@ -19,7 +19,10 @@ function createBoard(){
  const AGAIN=/offline right now|Slow down|Server error|Too many wrong PINs/; // Answers that mean "try this score again later", as in js/arcade.js.
  // Icelandic and accented letters become plain ones, as in js/arcade.js: ÞÓRA is THORA (she used to become RA).
  const plainName=v=>String(v||'').toUpperCase().replace(/Þ/g,'TH').replace(/Æ/g,'AE').replace(/Ð/g,'D').replace(/Ø/g,'O').normalize('NFD').replace(/[\u0300-\u036f]/g,'');
- const cleanName=v=>plainName(v).replace(/[^A-Z0-9 _-]/g,'').replace(/\s+/g,' ').trim().slice(0,12);
+ const tidyName=s=>s.replace(/[^A-Z0-9 _-]/g,'').replace(/\s+/g,' ').trim().slice(0,12);
+ const cleanName=v=>tidyName(plainName(v));
+ // SIGRÚN used to be saved as SIGRN: the leaderboard gets the old spelling too, and answers with the name that has this PIN.
+ const oldName=v=>{const was=tidyName(String(v||'').toUpperCase());return was&&was!==cleanName(v)?was:undefined};
  const fmt=n=>Math.floor(n).toLocaleString('en-US');
  const $=id=>document.getElementById(id);
  const player=()=>{const name=read('arcade:name')||'',pin=read('arcade:pin')||'';return name&&/^[0-9]{4}$/.test(pin)?{name,pin}:null};
@@ -99,12 +102,13 @@ function createBoard(){
   f.n.value=read('arcade:name')||'';
   f.onsubmit=async e=>{
    e.preventDefault();
-   const name=cleanName(f.n.value),pin=f.p.value.trim(),msg=f.querySelector('small');
+   let name=cleanName(f.n.value);const pin=f.p.value.trim(),msg=f.querySelector('small');
    if(!name){msg.textContent='Type a name first (A-Z, 0-9).';return f.n.focus()}
    if(!/^[0-9]{4}$/.test(pin)){msg.textContent='The PIN is 4 digits, like 2580.';return f.p.focus()}
    f.querySelector('button').disabled=true;msg.textContent='Saving...';
-   const r=await api('/api/scores',{game:GAME,name,pin,score});
+   const r=await api('/api/scores',{game:GAME,name,pin,score,was:oldName(f.n.value)});
    if(r.error){msg.textContent=r.error;f.querySelector('button').disabled=false;return}
+   name=r.data.name||name;
    write('arcade:name',name);write('arcade:pin',pin);try{localStorage.removeItem('arcade:pin-wrong')}catch{}outbox.drop(score,name);
    took(r.data);saved();if(id===ask)panel([['ok','Saved as '+name],['',where()]])
   };
@@ -149,7 +153,11 @@ function createBoard(){
   keepBest(score);
   const me=player(),id=++ask;
   if(leaving){if(me&&!(mine&&score<=mine.score))outbox.add(score,me.name);return}
-  if(!me){panel([['',askText]],nameForm(score,id));return}
+  if(!me){
+   // The name is known and only its PIN was wrong: the score waits for that name, like one that was sent with the wrong PIN.
+   if(read('arcade:pin-wrong')&&read('arcade:name'))outbox.add(score,read('arcade:name'));
+   panel([['',askText]],nameForm(score,id));return
+  }
   // The server keeps only a name's best, so a lower score is not sent (that also stays well under its limit for one internet address).
   if(mine&&score<=mine.score){panel([['',where()]]);return}
   panel([['','Saving as '+me.name+'...']]);
@@ -176,9 +184,10 @@ function createBoard(){
  // The browser's Back button can bring this page back as it was left. If somebody else is playing on this device by then, it
  // still has the first player's best and place, so it starts again.
  const who=()=>read('arcade:name')+' '+read('arcade:pin');
- let left=null;
+ let left=null,reloading=false;
  window.addEventListener?.('pagehide',()=>{left=who()});
- window.addEventListener?.('pageshow',e=>{if(e.persisted&&left!==null&&who()!==left)location.reload()});
+ window.addEventListener?.('pageshow',e=>{if(e.persisted&&left!==null&&who()!==left){reloading=true;location.reload()}});
  countPlay();boot();
- return {started,ended,finished,siteBest}
+ // reloading: a flight that is still on the screen is the first player's. It was saved when the page was left.
+ return {started,ended,finished,siteBest,get reloading(){return reloading}}
 }

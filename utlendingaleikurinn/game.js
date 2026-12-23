@@ -286,12 +286,15 @@
   /* ---------- 2. Rooms ----------
      Both kinds of room take messages with send({...}) and answer through onmsg, in the same words as
      race-server/quiz.js, so the screens don't care which one they talk to. */
-  // A random key this phone keeps, so the room knows it again: a player whose line dropped gets their own place and
+  // A random key this tab keeps, also when the page is loaded again, so the room knows it again: a player whose line dropped gets their own place and
   // points back, also while the room still thinks the old line is open. The other players never see it.
+  // One for each tab: two tabs with the same name are two players.
+  let pageKey = '';
   function myKey() {
-    let k = store.get('key', '');
-    if (!k) { k = Array.from({ length: 24 }, () => Math.floor(Math.random() * 36).toString(36)).join(''); store.set('key', k); }
-    return k;
+    try { pageKey = pageKey || sessionStorage.getItem('utl:key') || ''; } catch (e) { /* No storage: for this page only. */ }
+    if (!pageKey) pageKey = Array.from({ length: 24 }, () => Math.floor(Math.random() * 36).toString(36)).join('');
+    try { sessionStorage.setItem('utl:key', pageKey); } catch (e) { /* The same. */ }
+    return pageKey;
   }
   function liveRoom(code, make, name, onmsg, onclose) {
     let ws, ping, closed = false;

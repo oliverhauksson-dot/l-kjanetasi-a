@@ -11,7 +11,7 @@
    - The room keeps who is in it, who is the host (the first player; the next one if they leave), the track, and the
      finish times. When the last player leaves, the room waits 3 minutes for someone to come back (a phone often drops
      the line while its player sends the code to a friend). Then it is wiped.
-   Address: wss://pocketarcade.net/api/race/<CODE>?name=<NAME>[&make=1&track=0]
+   Address: wss://pocketarcade.net/api/race/<CODE>?name=<NAME>[&key=<made up by the phone>][&make=1&track=0]
             (make=1 makes the room, without it the player joins one). https://pocketarcade.net/api/race/ping says {"ok":true}.
 
    Messages from a player (text):
@@ -100,7 +100,7 @@ export class RaceRoom extends DurableObject {
   all(msg, except) { const text = JSON.stringify(msg); for (const w of this.sockets(except)) this.send(w, text); }
   roomMsg(except) {
     const r = this.room;
-    return { t: 'room', code: r.code, host: r.host, track: r.track, laps: LAPS, phase: r.phase, players: this.players(except), results: r.results || {} };
+    return { t: 'room', code: r.code, host: r.host, track: r.track, laps: LAPS, phase: r.phase, players: this.players(except).map(({ id, name, slot, racing }) => ({ id, name, slot, racing })), results: r.results || {} }; // Never the key: with it somebody else could take the place.
   }
 
   async fetch(request) {
@@ -109,9 +109,20 @@ export class RaceRoom extends DurableObject {
     const make = url.searchParams.get('make') === '1';
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
+    // The same phone again (it sends a key of its own), while the room has not noticed yet that its old line is dead: the new
+    // line takes the old one's place. Otherwise the host comes back as "OLIVER 2", and nobody can start the race.
+    const asked = cleanName(url.searchParams.get('name')), key = String(url.searchParams.get('key') || '').slice(0, 40);
+    let old = null;
+    if (key && !make) for (const w of this.sockets()) {
+      const p = w.deserializeAttachment();
+      if (p.key !== key || p.asked !== asked) continue;
+      old = p;
+      w.serializeAttachment(null);
+      try { w.close(4002, 'joined again'); } catch (e) { /* Already closed. */ }
+    }
     const others = this.players();
     // Empty for too long: the room is over. The alarm wipes it, but one left behind by a restart has no alarm.
-    if (this.room && !others.length && !(Date.now() - this.room.at < EMPTY)) { this.room = null; await this.ctx.storage.deleteAll(); }
+    if (this.room && !old && !others.length && !(Date.now() - this.room.at < EMPTY)) { this.room = null; await this.ctx.storage.deleteAll(); }
     const refuse = (msg) => {
       server.accept(); // A plain line, just to say why, then closed.
       server.send(JSON.stringify({ t: 'error', msg }));
@@ -130,18 +141,19 @@ export class RaceRoom extends DurableObject {
     const r = this.room;
     const used = new Set(others.map((p) => p.slot));
     let slot = 0; while (used.has(slot)) slot++;
-    let name = cleanName(url.searchParams.get('name'));
+    let name = old ? old.name : asked;
     if (!name || rude(name)) name = 'PLAYER ' + (slot + 1);
     // Two players with the same name get a number on the end.
     const names = new Set(others.map((p) => p.name));
     if (names.has(name)) { let k = 2; while (names.has(name.slice(0, 10) + ' ' + k)) k++; name = name.slice(0, 10) + ' ' + k; }
-    const me = { id: r.next++, name, slot, racing: false };
+    const me = { id: r.next++, name, slot, racing: false, asked, key };
     if (!r.host || !others.some((p) => p.id === r.host)) r.host = me.id;
     this.ctx.acceptWebSocket(server);
     server.serializeAttachment(me);
     this.save();
     this.send(server, { t: 'hi', you: me.id });
     this.all(this.roomMsg());
+    if (old && old.racing) await this.checkEnd(); // The old line was still in the race: the others need not wait for it.
     return new Response(null, { status: 101, webSocket: client });
   }
 
