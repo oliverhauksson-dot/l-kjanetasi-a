@@ -45,10 +45,12 @@ function createWorld(canvas, base) {
     hole: { value: new T.Vector4(0, 0, 0, 0) }, flip: { value: 1 }, tS: { value: null }, tR: { value: grain }, torchMat: { value: new T.Matrix4() }, casts: { value: 0 }, tM: { value: null }, wetness: { value: 1 }, power: { value: 1 },
   };
   const SIZE = 'const float SIZE[16] = float[16](4., 3., 2.4, 3., 3., 4., 2., 2., 2., 2., 4., 3., 1., 2., 4., 1.5);';
+  // pool(): light falls in pools. Weak light turns to black, strong light keeps its colour.
   const COMMON = `precision highp float; precision highp int; precision highp sampler2DArray; precision highp sampler3D; precision highp sampler2DShadow;
     uniform vec2 res; uniform float time, fine, flip;
     uniform sampler2D tG, tP; uniform float rG, rP; uniform vec4 area; uniform vec2 spots;
-    vec3 un(vec3 c, float r){ return c * c * r; }`;
+    vec3 un(vec3 c, float r){ return c * c * r; }
+    vec3 pool(vec3 l){ float m = max(l.r, max(l.g, l.b)), g = dot(l, vec3(.33)); return max(mix(vec3(g), l, 1.22), 0.) * m / (m + .34); }`;
   const LIT = `uniform vec4 lp[${LAMPS}], torch; uniform vec3 lc[${LAMPS}], torchTo, torchCol; uniform sampler2DShadow tS; uniform sampler2D tR; uniform mat4 torchMat; uniform float casts;
     float beam(vec3 p, float soft){ // Does the flashlight reach p, or does something stand in between?
       if (casts < .5) return 1.; vec4 s = torchMat * vec4(p, 1.); if (s.w < .3) return 1.; vec3 u = s.xyz / s.w * .5 + .5; u.z -= .0012 / s.w; if (u.x < 0. || u.y < 0. || u.x > 1. || u.y > 1. || u.z > 1.) return 1.;
@@ -60,7 +62,7 @@ function createWorld(canvas, base) {
     vec3 around(vec3 p, vec3 n, out vec3 key, out vec3 from){ // Light on something at p that faces n, and the brightest direction, for shine.
       vec2 q = areaUv(p.xz); vec3 u = side(q, 0.), x = side(q, n.x > 0. ? 1. : 2.), z = side(q, n.z > 0. ? 3. : 4.), w = n * n;
       vec3 a = abs(vec3(dot(x, vec3(1.)), dot(u, vec3(1.)), dot(z, vec3(1.)))) + 1e-4; from = normalize(a * vec3(clamp(n.x * 5., -1., 1.), 1., clamp(n.z * 5., -1., 1.))); key = max(max(u, x), z); key /= 1. + .45 * max(key.r, max(key.g, key.b));
-      vec3 o = w.x * x + w.z * z + w.y * (n.y > 0. ? u : (x + z) * .22) + (u + x + z) * .05; return o / (1. + .52 * max(o.r, max(o.g, o.b))) + vec3(.007, .011, .022); }
+      vec3 o = pool(w.x * x + w.z * z + w.y * (n.y > 0. ? u : (x + z) * .22) + (u + x + z) * .05); return o / (1. + .52 * max(o.r, max(o.g, o.b))) + vec3(.0016, .0022, .0026); }
     vec3 extra(vec3 p, vec3 n, float wrap){ vec3 o = vec3(0.); int m = fine > .5 ? ${LAMPS} : 3;
       for (int i = 0; i < m; i++) { vec3 d = lp[i].xyz - p; float q = dot(d, d), l = sqrt(q) + 1e-4, r = lp[i].w; o += lc[i] * max((dot(n, d) / l + wrap) / (1. + wrap), 0.) * max(0., 1. - q / (r * r)) / (1. + q * .5); }
       vec3 d = p - torch.xyz; float l = length(d) + 1e-4; d /= l; float c = dot(d, torchTo), t = smoothstep(.855, .97, c) * (.55 + .45 * smoothstep(.95, .995, c)) * pow(max(0., 1. - l / torch.w), 1.25) * smoothstep(.2, 1.1, l); wrap = max(wrap, .32);
@@ -69,7 +71,7 @@ function createWorld(canvas, base) {
     vec3 glint(vec3 p, vec3 n, vec3 v, float e){ vec3 o = vec3(0.); int m = fine > .5 ? ${LAMPS} : 2; // Shine of the lights that move.
       for (int i = 0; i < m; i++) { vec3 d = lp[i].xyz - p; float q = dot(d, d), r = lp[i].w; if (q > r * r) continue; o += lc[i] * pow(max(dot(n, normalize(v + d * inversesqrt(q + 1e-4))), 0.), e) * max(0., 1. - q / (r * r)) / (1. + q * .35); } return o; }
     vec3 haze(vec3 c, vec3 p){ // Damp night air: far things fade, and near a lamp the air has the lamp's colour.
-      vec2 q = areaUv(p.xz); float d = distance(cameraPosition, p), f = 1. - exp(-max(0., d - 13.) * .034), in_ = step(0., min(q.x, q.y)) * step(max(q.x, q.y), 1.); vec3 l = side(clamp(q, 0., 1.), 0.) * in_; l /= 1. + .5 * max(l.r, max(l.g, l.b));
+      vec2 q = areaUv(p.xz); float d = distance(cameraPosition, p), f = 1. - exp(-max(0., d - 20.) * .034), in_ = step(0., min(q.x, q.y)) * step(max(q.x, q.y), 1.); vec3 l = side(clamp(q, 0., 1.), 0.) * in_; l /= 1. + .5 * max(l.r, max(l.g, l.b));
       return c * (1. - f * .62) + (l * .075 + vec3(.0034, .0040, .0040)) * (f * .85 + .10); }
     vec3 mirrored(vec3 p, vec3 r){ // What a shiny thing at p shows in direction r: lamps near there, dark sky, far windows.
       vec2 q = areaUv(p.xz + r.xz * (1.2 + 3.4 * (1. - abs(r.y)))); vec3 s = side(q, 0.) * .55 + side(q, r.x > 0. ? 2. : 1.) * abs(r.x) * .5 + side(q, r.z > 0. ? 4. : 3.) * abs(r.z) * .5; s = s / (1. + .42 * max(s.r, max(s.g, s.b)));
@@ -124,13 +126,14 @@ function createWorld(canvas, base) {
       ${o.mirror || o.inst ? '' : 'if (hole.z > 0. && vz < hole.w && lq.y > 1.9) { float d = length(gl_FragCoord.xy - hole.xy) / hole.z; if (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) > smoothstep(.62, 1., d)) discard; }'}
       vec3 geo = n;
       if (lay == 16) { vec4 q = texture(tA, vu${o.mirror ? ', 1.' : ''}); if (q.a < .5) discard; a = q.rgb * vt.rgb; rough = .5; }
-      else if (lay == 17) { a = vt.rgb; rough = .06; shine = 1.; }
-      else if (lay == 18) { vec3 d = texture(tT, vec3(vu, 8.)).rgb * 2.; float dust = noise(lq.xz * 2.3) * .6 + noise(lq.xz * 7.1 + lq.y * 5.) * .4; a = vt.rgb * mix(vec3(1.), d, .22); a = mix(a, vec3(.20, .17, .14), smoothstep(.30, .75, dust) * .42 * (.4 + .6 * max(n.y, 0.))); a *= .50; a = mix(a, vec3(.070, .034, .018), smoothstep(.62, .74, noise(lq.xz * 3.1 + lq.y * 2.3) * .42 + noise(lq.xz * 13. + lq.y * 11.) * .38 + noise(lq.zx * 31. + lq.y * 23.) * .20 + .10 * (1. - smoothstep(.2, .8, lq.y))) * .75); rough = .24 + .40 * smoothstep(.30, .75, dust); shine = .55; }
+      else if (lay == 17) { a = vt.rgb * .45; rough = .10; shine = .7; }
+      else if (lay == 18) { vec3 d = texture(tT, vec3(vu, 8.)).rgb * 2.; float dust = noise(lq.xz * 2.3) * .6 + noise(lq.xz * 7.1 + lq.y * 5.) * .4; a = vt.rgb * mix(vec3(1.), d, .22); a = mix(a, vec3(.16, .135, .11), smoothstep(.26, .72, dust) * .62 * (.4 + .6 * max(n.y, 0.))); a = min(a, vec3(.26)) * .40; a = mix(a, vec3(.070, .034, .018), smoothstep(.62, .74, noise(lq.xz * 3.1 + lq.y * 2.3) * .42 + noise(lq.xz * 13. + lq.y * 11.) * .38 + noise(lq.zx * 31. + lq.y * 23.) * .20 + .10 * (1. - smoothstep(.2, .8, lq.y))) * .75); rough = .34 + .40 * smoothstep(.30, .75, dust); shine = .22; }
       else { a = texture(tT, vec3(vu, vi.x)${o.mirror ? ', 1.5' : ''}).rgb * 2. * vt.rgb;
         ${o.mirror ? '' : `if (fine > .5) { vec3 dx = dFdx(wp), dy = dFdy(wp); vec2 ux = dFdx(vu), uy = dFdy(vu); vec3 t = dx * uy.y - dy * ux.y, b = dy * ux.x - dx * uy.x; float k = inversesqrt(max(dot(t, t), dot(b, b)) + 1e-14); vec3 m = texture(tB, vec3(vu, vi.x)).xyz; rough = m.z; m.xy = m.xy * 2. - 1.; n = normalize(n + (t * m.x - b * m.y) * k * (lay == 8 || lay == 15 ? .45 : 1.3)); }`}
         shine = lay == 15 ? .8 : lay == 8 ? .45 : lay == 13 || lay == 12 ? .25 : .05; }
+      a = mix(vec3(dot(a, vec3(.3, .55, .15))) * vec3(1.05, 1., .92), a, ${o.inst ? '.95' : 'lay == 16 ? .80 : .50'}) * (lay == 18 ? .72 : lay == 16 ? .9 : .86);
       vec3 key, from, l;
-      if (vi.z > .5) { key = un(texture(tW, vw).rgb, rW); l = key * (.80 + .35 * dot(n, geo) - .35 + .20 * max(n.y, 0.)) + vec3(.005, .008, .016); from = normalize(geo + vec3(0., 1., 0.)); }
+      if (vi.z > .5) { key = pool(un(texture(tW, vw).rgb, rW)); l = key * (.80 + .35 * dot(n, geo) - .35 + .20 * max(n.y, 0.)) + vec3(.0014, .0018, .0022); from = normalize(geo + vec3(0., 1., 0.)); }
       else { l = around(lq + vec3(geo.x, 0., geo.z) * .35, n, key, from); float up = mix(1., .07, smoothstep(3.5, 4.5, lq.y)); l *= up; key *= up; }
       l *= ao_ * ao_ * .75 + .25;
       ${o.mirror ? '' : 'l += extra(wp, n, .15) * (.4 + .6 * ao_);'}
@@ -138,7 +141,7 @@ function createWorld(canvas, base) {
       ${o.mirror ? '' : `vec3 v = normalize(cameraPosition - wp), h = normalize(v + from); rough = max(rough, .22); float e = mix(150., 6., sqrt(rough)), f = .04 + .96 * pow(1. - max(dot(n, v), 0.), 5.);
       vec3 tone = lay == 15 ? a * 2. + .1 : vec3(1.);
       c += key * shine * (pow(max(dot(n, h), 0.), e) * (e * .05 + .4) * (lay == 17 ? .3 : 1.) + f * .35) * tone * .8; if (shine > .2) c += glint(wp, n, v, mix(260., 24., rough)) * shine * tone * (1.6 - rough);
-      if (lay == 17 || lay == 18) { vec3 r = reflect(-v, n); c += mirrored(lq, r) * (lay == 17 ? .12 + 1.1 * f : (.075 + .9 * f) * (1.25 - rough)) * ao_; }`}
+      if (lay == 17 || lay == 18) { vec3 r = reflect(-v, n); c += mirrored(lq, r) * (lay == 17 ? .05 + .8 * f : (.03 + .5 * f) * (1.25 - rough)) * ao_; }`}
       float fl = vi.y < 22. ? step(.12, fract(sin(floor(time * (9. + vi.y)) * 12.9 + vi.y) * 4375.5)) * .8 + .2 : 1.;
       c += a * vt.a * 10. * fl * power;
       if (lq.y > 5.) { float up = max(geo.y, 0.) * smoothstep(5., 6., lq.y); c = mix(c, vec3(dot(c, vec3(.33))) * vec3(1.05, 1., .92), up * .75) * (1. - .62 * up); } // Roofs lie above the lamps.
@@ -170,18 +173,18 @@ function createWorld(canvas, base) {
       if (vk.y > 2.5) { wet = 1.; damp = 1.; s = vec2(noise(w * 1.4 + time * .5), noise(w * 1.6 - time * .4)) * .5 - .25; }
       vec2 rip = (vec2(noise(w * 5. + time * .35), noise(w * 5. + 40. - time * .3)) - .5) * .016; ${pic ? 'wet *= 1. - gloss * .3;' : ''}
       n = normalize(vec3(s.x * mix(1.5, .0, wet) + rip.x * wet, 1., -s.y * mix(1.5, .0, wet) + rip.y * wet)); if (vk.y > 2.5) n = normalize(vec3(s.x * .1, 1., -s.y * .1)); a *= mix(mix(1., .60, damp * .75), .34, wet);
-      vec2 q2 = areaUv(w); vec3 l = q2.x < 0. || q2.y < 0. || q2.x > 1. || q2.y > 1. ? vec3(.004, .006, .012) : un(texture(tG, q2).rgb, rG); l = l / (1. + .24 * max(l.r, max(l.g, l.b))) + vec3(.007, .011, .021); vec3 still = l, v = normalize(cameraPosition - wp); l += extra(wp, n, .1);
+      vec2 q2 = areaUv(w); vec3 l = q2.x < 0. || q2.y < 0. || q2.x > 1. || q2.y > 1. ? vec3(0.) : pool(un(texture(tG, q2).rgb, rG)); l = l / (1. + .24 * max(l.r, max(l.g, l.b))) + vec3(.0018, .0025, .0030); vec3 still = l, v = normalize(cameraPosition - wp); l += extra(wp, n, .1);
       vec3 c = a * l * (.95 + .85 * (n.x + n.z));
       if (wetk > .01) { vec2 o = n.xz * vec2(.16, .24) * (vk.y > 2.5 ? .5 : 1.), r = gl_FragCoord.xy / res + o; vec3 m = vec3(0.);
         if (wet > .01) m += min(textureLod(tM, r, .4).rgb, 14.) * wet * .46;
         if (wet < .99) { vec3 k = textureLod(tM, r + vec2(0., .012), 3.).rgb * .34 + textureLod(tM, r + vec2(0., -.022), 3.6).rgb * .26 + textureLod(tM, r + vec2(0., .055), 4.).rgb * .22 + textureLod(tM, r + vec2(0., -.065), 4.4).rgb * .18; m += min(k, 6.) * (1. - wet) * damp * .10 * (.55 + 1.1 * (1. - rough)); }
         c += m ${pic ? '* mix(1., 1.3, gloss)' : ''}; if (fine > .5) c += glint(wp, n, v, mix(26., 420., wet)) * mix(.10, 1.4, wet) * damp; }
       ${pic ? '' : 'float mist = smoothstep(.40, .80, noise(w * .11 + time * .035) * .62 + noise(w * .31 - time * .05) * .38); c = mix(c, still * .13 + vec3(.004, .006, .011), mist * .26);'}
-      ${pic ? 'c += (l * .35 + .01) * gloss * pow(max(dot(normalize(vec3(.12 * sin(w.x * 17.), 1., .12 * cos(w.y * 19.))), normalize(normalize(cameraPosition - wp) + vec3(.2, .9, -.3))), 0.), 60.);' : ''}
+      ${pic ? 'c += l * gloss * (a * .55 + .16 * smoothstep(.60, .80, noise(w * 13.)) * smoothstep(.45, .7, noise(w * 41.)) * q.a);' : ''}
       c = haze(c, wp); col = vec4(c, alpha); }`;
   const GROUNDVS = 'in vec2 kind; in vec3 tone; out vec3 wp, lq, vt; flat out vec2 vk; void main(){ lq = position; vt = tone; vk = kind; vec4 p = modelMatrix * vec4(position, 1.); wp = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }';
   const cityGround = new T.Mesh(flat(GV, GN, GT, GI), mat(GROUNDVS, GROUNDFS(false), {}, { depthFunc: T.AlwaysDepth })); cityGround.renderOrder = -11; city.add(cityGround);
-  // Flat pictures on the ground: road paint, cracks, paper, and the green mess that zombies leave behind.
+  // Flat pictures on the ground: road paint, cracks, paper, and the blood that zombies leave behind.
   const DECALVS = 'in vec4 a, b, c; out vec3 wp, lq, vt; out vec2 vu; out float va; flat out float gloss; flat out vec2 vk; void main(){ vec2 q = position.xy, s = q * a.zw * .5; float k = cos(b.x), d = sin(b.x); vec3 p = vec3(a.x + s.x * k + s.y * d, .004, a.y - s.x * d + s.y * k); vu = mix(c.xy, c.zw, q * .5 + .5); va = b.y; gloss = b.z; vt = vec3(1.); vk = vec2(0., b.w); lq = p; vec4 w = modelMatrix * vec4(p, 1.); wp = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }';
   const QUAD = new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]);
   function decals(max, uni, order, group) {
@@ -221,7 +224,7 @@ function createWorld(canvas, base) {
       vec3 key, from, l = around(wp, n, key, from) * 1.25; float g = .42 + .58 * smoothstep(0., 1.1, wp.y); l = l * g + extra(wp, n, .12) * 1.15;
       vec3 v = normalize(cameraPosition - wp), h = normalize(v + from); float f = pow(1. - max(dot(normalize(vn), v), 0.), 3.);
       l = l * 1.18 + vec3(.070, .080, .080) * (1. + hero * .35) * max(dot(n, vec3(.35, .80, .45)), 0.); vec3 c = al * l + (key * pow(max(dot(n, h), 0.), 18.) * .22 + glint(wp, n, v, 22.) * .2) * (1. - .7 * max(top * (1. - hero), bot)) + (key * .16 + vec3(.030, .036, .034) + hero * vec3(.04, .04, .04)) * f;
-      c += eye * smoothstep(.45, .9, 1. - a.a) * 14.; c = mix(c, vec3(1.1, .55, .38), hurt * .22); c = mix(c, al * .10 + vec3(1., .22, .03) * pow(noise(vu * 40. + time * 3.), 4.) * 5., burn); col = vec4(c, 1.); }`;
+      c += eye * smoothstep(.45, .9, 1. - a.a) * 3.2; c = mix(c, vec3(1.1, .55, .38), hurt * .22); c = mix(c, al * .10 + vec3(1., .22, .03) * pow(noise(vu * 40. + time * 3.), 4.) * 5., burn); col = vec4(c, 1.); }`;
   // The shadow of a person, thrown on the ground by the nearest street lamp.
   const SHADEVS = VAT + 'out float k; void main(){ vec4 p = instanceMatrix * vec4(pose(), 1.); float y = clamp(p.y, 0., lamp.z - 1.5); p.xz += (p.xz - lamp.xy) * y / (lamp.z - y); k = lamp.w * (1. - .35 * y / 1.8); p.y = .006; gl_Position = projectionMatrix * viewMatrix * p; }';
   const people = {};
@@ -291,13 +294,13 @@ function createWorld(canvas, base) {
   // The flashlight sees the street too: what it can't see lies in shadow.
   const CASTS = 1024, tShade = new T.WebGLRenderTarget(CASTS, CASTS, { depthBuffer: true, stencilBuffer: false, minFilter: T.NearestFilter, magFilter: T.NearestFilter }); tShade.depthTexture = new T.DepthTexture(CASTS, CASTS, T.UnsignedIntType); tShade.depthTexture.compareFunction = T.LessEqualCompare; tShade.depthTexture.minFilter = tShade.depthTexture.magFilter = T.LinearFilter; U.tS.value = tShade.depthTexture; renderer.setRenderTarget(tShade); renderer.clear(); renderer.setRenderTarget(null); // Must exist even when no shadows are drawn, or the graphics card skips the whole city.
   const eye = new T.PerspectiveCamera(66, 1, .35, 18), castCity = mat('uniform mat4 torchMat; void main(){ gl_Position = torchMat * modelMatrix * vec4(position, 1.); }', CAST, {}, { colorWrite: false, side: T.DoubleSide }), castLoose = mat('uniform mat4 torchMat; void main(){ gl_Position = torchMat * instanceMatrix * vec4(position, 1.); }', CAST, {}, { colorWrite: false });
-  const air = new T.Mesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0, 0, -.5), mat('out vec3 wp; void main(){ vec4 p = modelMatrix * vec4(position, 1.); wp = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }', 'in vec3 wp; void main(){ vec3 d = wp - torch.xyz; float l = length(d.xz); float c = dot(normalize(vec3(d.x, 0., d.z)), normalize(vec3(torchTo.x, 0., torchTo.z))); float t = smoothstep(.885, .985, c) * smoothstep(.3, 1.4, l) * pow(max(0., 1. - l / torch.w), 1.7); if (t < .003) discard; float s = beam(vec3(wp.x, 1.25, wp.z), 2.2) * .5 + beam(vec3(wp.x, .7, wp.z), 2.2) * .5; col = vec4(torchCol * t * s * (.022 + .034 * noise(wp.xz * 1.3 + time * .25)), 1.); }', {}, { uni: here, transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide })); air.frustumCulled = false; air.renderOrder = 4.4; scene.add(air);
+  const air = new T.Mesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0, 0, -.5), mat('out vec3 wp; void main(){ vec4 p = modelMatrix * vec4(position, 1.); wp = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }', 'in vec3 wp; void main(){ vec3 d = wp - torch.xyz; float l = length(d.xz); float c = dot(normalize(vec3(d.x, 0., d.z)), normalize(vec3(torchTo.x, 0., torchTo.z))); float t = smoothstep(.885, .985, c) * smoothstep(.3, 1.4, l) * pow(max(0., 1. - l / torch.w), 1.7); if (t < .003) discard; float s = beam(vec3(wp.x, 1.25, wp.z), 2.2) * .5 + beam(vec3(wp.x, .7, wp.z), 2.2) * .5; col = vec4(torchCol * t * s * (.014 + .024 * noise(wp.xz * 1.3 + time * .25)), 1.); }', {}, { uni: here, transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide })); air.frustumCulled = false; air.renderOrder = 4.4; scene.add(air);
   // Soft cones of light under the street lamps.
   { const lit = PLAN.lights.filter((l) => l[0] === 'street' && l[2] > 5), g = new T.InstancedBufferGeometry(), c = new T.CylinderGeometry(.20, 3.6, 6.9, 40, 1, true).translate(0, 3.55, 0); g.setAttribute('position', c.attributes.position); g.setAttribute('normal', c.attributes.normal); g.setIndex(c.index); const at = new Float32Array(lit.length * 4), hue = new Float32Array(lit.length * 3); lit.forEach((l, i) => { at.set([l[1], 0, l[3], 1], i * 4); hue.set(l.slice(4, 7), i * 3); }); g.setAttribute('a', new T.InstancedBufferAttribute(at, 4)); g.setAttribute('hue', new T.InstancedBufferAttribute(hue, 3));
     const m = new T.Mesh(g, mat('in vec4 a; in vec3 hue; out float y; out vec3 n, v, tint; void main(){ tint = hue; y = position.y / 7.; n = normal; vec4 p = modelMatrix * vec4(position + a.xyz, 1.); v = cameraPosition - p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }', 'in float y; in vec3 n, v, tint; void main(){ float f = abs(dot(normalize(n), normalize(v))); col = vec4(tint * f * f * pow(y, 1.7) * .15, 1.); }', {}, { transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.FrontSide })); m.frustumCulled = false; m.renderOrder = 4.5; city.add(m); }
-  // The green mess on the ground. New spots take the place of the oldest.
-  const mess = decals(170, here, -9.4, scene), spots = []; let nextSpot = 0; const GOO = [PICN.indexOf('goo'), PICN.indexOf('goo2')], SOOT = PICN.indexOf('oil');
-  function splat(x, z, size, kind = 0) { spots[nextSpot++ % 170] = { x, z, size, r: Math.random() * 6.28, t: 0, pic: kind ? SOOT : GOO[Math.random() < .5 ? 0 : 1], kind }; }
+  // Blood on the ground. New spots take the place of the oldest.
+  const mess = decals(300, here, -9.4, scene), spots = []; let nextSpot = 0; const GOO = ['goo', 'goo2', 'goo3'].map((k) => PICN.indexOf(k)), FAN = ['fan', 'fan2'].map((k) => PICN.indexOf(k)), SOOT = PICN.indexOf('oil');
+  function splat(x, z, size, kind = 0, dx, dz) { const l = kind ? [SOOT] : dx === undefined ? GOO : FAN; spots[nextSpot++ % 300] = { x, z, size, r: dx === undefined ? Math.random() * 6.28 : Math.atan2(-dz, dx), t: 0, pic: l[Math.floor(Math.random() * l.length)], kind }; } // With a direction (dx, dz) it flies that way.
   function clear() { spots.length = 0; nextSpot = 0; }
 
   // ---------- the picture: mirror, city, glow, colours
@@ -321,7 +324,8 @@ function createWorld(canvas, base) {
     void main(){ vec2 o = 1. / res; vec3 m = see(q), e1 = see(q + vec2(o.x, 0.)), e2 = see(q - vec2(o.x, 0.)), e3 = see(q + vec2(0., o.y)), e4 = see(q - vec2(0., o.y)), lo = min(m, min(min(e1, e2), min(e3, e4))), hi = max(m, max(max(e1, e2), max(e3, e4)));
       vec3 c = clamp(m + (m * 4. - e1 - e2 - e3 - e4) * crisp, lo, hi); c = c / max(1. - max(c.r, max(c.g, c.b)), .004); float dark = texture(ao, q).r; c *= mix(dark, 1., smoothstep(.8, 4., max(c.r, max(c.g, c.b)))); c += texture(b, q).rgb * glow; vec2 e = q - .5; float v = length(e * vec2(1.05, 1.)); c *= expo * (1. - .62 * smoothstep(.28, .86, v));
       vec3 g = clamp((log2(c + 1e-6) + 10.) / 16.5, 0., 1.); c = texture(lut, g * (31. / 32.) + .5 / 32.).rgb; float y = dot(c, vec3(.3, .59, .11)); c = mix(vec3(y), c, 1.02); c = mix(c, c * c * (3. - 2. * c), .34); c += vec3(-.002, .003, .004) * (1. - y) * (1. - y);
-      c = mix(c, vec3(y * .9, y * .35, y * .32), dim); if (red > .004) { vec2 a = q * vec2(res.x / res.y, 1.); float s = nz(a * 5.) * .52 + nz(a * 13. + 7.) * .30 + nz(a * 41.) * .18 + (max(abs(e.x), abs(e.y)) - .485) * 2.6 + red * .36; c = mix(c, vec3(.20, .006, .005) * (.40 + 1.2 * nz(a * 9. + 3.)), smoothstep(.56, .66, s) * .93); } c = mix(c, vec3(1., .96, .88), white); c *= 1. - fade;
+      c = mix(c, vec3(y * .9, y * .35, y * .32), dim); if (red > .004) { vec2 a = q * vec2(res.x / res.y, 1.); float s = max(abs(e.x), abs(e.y)) * .75 + length(e) * .62 + (nz(a * 2.6 + 4.) - .5) * .34 + red * .30 - .70, hot = nz(a * 7. + 3.); c = mix(c, vec3(.33, .012, .009) * (.25 + 1.1 * hot * nz(a * 31.)), smoothstep(-.05, .24, s) * .85);
+        for (int i = 0; i < 2; i++) { float k = i > 0 ? 92. : 44.; vec2 u = a * k, g = floor(u); float h = h2(g + 5.), w = h2(g + 19.); vec2 o = vec2(h2(g + 31.), h2(g + 47.)) * .5 + .25; float d = length(fract(u) - o) - .04 - .22 * w * w; c = mix(c, vec3(.62, .020, .016) * (.5 + .8 * h2(g + 61.)), (1. - smoothstep(-.03, .05, d)) * step(h, pow(smoothstep(-.12, .30, s), 1.6) * .60) * .92); } } c = mix(c, vec3(1., .96, .88), white); c *= 1. - fade;
       float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy + fract(time * 7.) * 61., vec2(.06711056, .00583715)))); col = vec4(c + (n - .5) * (5. / 255.), 1.); }`, F);
   let main = null, mirror = null, aoA = null, aoB = null, aoOn = true, castOn = true, glowT = [], ratio = 1, W = 1, H = 1, msaa = 4, mirrorOn = true, glowOn = true; const PX = new T.Vector2();
   function size(o = {}) {
@@ -332,7 +336,7 @@ function createWorld(canvas, base) {
   let fresh = true;
   // ---------- camera
   const cam = { x: 0, z: 0, dist: 20, shake: 0, y: 0 }, DIR = new T.Vector3(), sway = new T.Vector2();
-  function view(zoom, angle) { const u = T.MathUtils.degToRad(angle); DIR.set(TURN[0] * Math.cos(u), Math.sin(u), TURN[1] * Math.cos(u)); steep = Math.tan(u); const k = 2 * Math.tan(T.MathUtils.degToRad(camera.fov / 2)); cam.dist = Math.max(18.5, 9.2 / (k * camera.aspect)) * zoom; const s = cam.shake, t = U.time.value * 40; camera.position.set(cam.x, .6 + cam.y, cam.z).addScaledVector(DIR, cam.dist); camera.lookAt(cam.x, .6 + cam.y, cam.z); camera.position.x += Math.sin(t * 1.3) * s; camera.position.y += Math.sin(t * 1.7 + 2) * s; camera.updateMatrixWorld(); }
+  function view(zoom, angle) { const u = T.MathUtils.degToRad(angle); DIR.set(TURN[0] * Math.cos(u), Math.sin(u), TURN[1] * Math.cos(u)); steep = Math.tan(u); const k = 2 * Math.tan(T.MathUtils.degToRad(camera.fov / 2)); cam.dist = Math.max(small ? 20.5 : 23.5, 10. / (k * camera.aspect)) * zoom; const s = cam.shake, t = U.time.value * 40; camera.position.set(cam.x, .6 + cam.y, cam.z).addScaledVector(DIR, cam.dist); camera.lookAt(cam.x, .6 + cam.y, cam.z); camera.position.x += Math.sin(t * 1.3) * s; camera.position.y += Math.sin(t * 1.7 + 2) * s; camera.updateMatrixWorld(); }
   const ray = new T.Raycaster(), ndc = new T.Vector2(), spot = new T.Vector3();
   function pointAt(px, py, h) { ndc.set(px / W * 2 - 1, 1 - py / H * 2); ray.setFromCamera(ndc, camera); const o = ray.ray.origin, d = ray.ray.direction, t = (h - o.y) / d.y; return { x: o.x + d.x * t, z: o.z + d.z * t }; }
   const sees = (x, z, m = 1.05, y = 1) => { spot.set(x, y, z).project(camera); return Math.abs(spot.x) < m && Math.abs(spot.y) < m + .06; }, screen = (x, y, z) => { spot.set(x, y, z).project(camera); return { x: (spot.x + 1) / 2 * W, y: (1 - spot.y) / 2 * H }; };
