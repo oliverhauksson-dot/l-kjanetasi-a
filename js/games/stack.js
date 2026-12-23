@@ -143,13 +143,16 @@
       this.cam += (want - this.cam) * clamp(dt * 5, 0, 1);
       if (this.dead) {
         this.dead -= dt; this.end += dt;
-        if (this.dead <= 0) {
-          this.dead = 0;
-          const n = this.score, extra = this.perfects ? ' ' + this.perfects + ' perfect drop' + (this.perfects === 1 ? '' : 's') + (this.bestCombo >= 2 ? ', best combo ' + this.bestCombo : '') + '.' : '';
-          return over(n, 'Your tower is ' + n + ' block' + (n === 1 ? '' : 's') + ' high.' + extra);
-        }
+        if (this.dead <= 0) this.finish();
       }
     },
+    finish() {
+      this.dead = 0;
+      const n = this.score, extra = this.perfects ? ' ' + this.perfects + ' perfect drop' + (this.perfects === 1 ? '' : 's') + (this.bestCombo >= 2 ? ', best combo ' + this.bestCombo : '') + '.' : '';
+      over(n, 'Your tower is ' + n + ' block' + (n === 1 ? '' : 's') + ' high.' + extra);
+    },
+    // Leaving while the last block falls or the whole tower is shown: the game is over, so the height counts.
+    finishNow() { if (this.dead) this.finish(); },
     // One block: the front, the top and the right side, so it looks solid.
     block(x, y, w, i, sy = 1, flash = 0) {
       const h = BH * sy, top = y + BH - h;

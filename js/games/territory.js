@@ -929,6 +929,8 @@
       world.waiting = false;
       r.final = r.rank;
     },
+    // Leaving in the moment after your square is out: the run is over, so it counts.
+    finishNow() { if (this.phase === 'dead') this.finish(false); },
     // The run is over: save coins and stats, then the game-over screen (with Play again; no top 10).
     finish(won) {
       if (this.phase === 'over') return;

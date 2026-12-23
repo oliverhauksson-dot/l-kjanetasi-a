@@ -1016,6 +1016,8 @@
       this.cam.x = this.bike.B.x + 120; this.cam.y = this.bike.B.y - 40;
       for (let i = 0; i < 10; i++) this.puff(c.x + (fx() - 0.5) * 60, c.y - 6, (fx() - 0.5) * 60, -fx() * 40, '#ffffff', 10, 0.6);
     },
+    // Leaving while the fireworks over the finish line still go: the level is finished, so it counts.
+    finishNow() { if (this.phase === 'done') this.finishLevel(); },
     finishLevel() {
       const i = this.levelIdx, def = LEVELS[i];
       const T = Math.max(this.time - this.bonus, def.par[0] * 0.5);
@@ -2320,7 +2322,19 @@
       for (const [x, y, s] of blobs) { g.beginPath(); g.arc(x + s * 0.25, y - s * 0.3, s * 0.55, 0, TAU); g.fill(); }
     });
   }
+  // One world's pictures are about 50 MB on an iPad, so only the last two worlds that were on screen are kept.
+  // Any other world is painted again when it comes back (on the title screen, the map, in the garage or as a level starts).
+  let shown = null;
+  const artOf = (th) => ['fr-sky-' + th.sky.join() + th.deco, 'fr-far-' + th.farKind + th.far, 'fr-mid-' + th.midKind + th.mid, 'fr-near-' + th.nearKind + th.near];
+  function keepArt(th) {
+    if (!shown) shown = LOADER.worlds.map((name) => THEMES[name]);
+    if (shown[0] === th) return;
+    shown = [th, ...shown.filter((o) => o !== th)].slice(0, 2);
+    const keep = shown.flatMap(artOf);
+    Arcade.dropLayers((key) => /^fr-(sky|far|mid|near)-/.test(key) && !keep.includes(key));
+  }
   function drawBackdrop(th, cam, t) {
+    keepArt(th);
     ctx.drawImage(skyArt(th), 0, 0, W, H);
     if (th.night) {
       for (let i = 0; i < 12; i++) {
@@ -2638,11 +2652,12 @@
     g.globalCompositeOperation = 'source-over';
   }
   function roundRectG(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
-  // The loading screen paints the pictures of the worlds you can ride now, and of the next one, so nothing stutters later.
-  // One world is about 45 MB on an iPad, so the others wait until you get there (they are painted when they are first drawn).
+  // The loading screen paints the pictures of the world you ride next and of the one before it, so nothing stutters later.
+  // One world is about 50 MB on an iPad, so the others wait until you get there (they are painted when they are first drawn).
   // Every world's little tile for the level map is painted here too.
   // Small steps, so the loading bar moves smoothly while the pictures are painted.
-  const WORLDS = [...new Set(LEVELS.slice(0, Object.keys(loadSave().lv).length + 2).map((lv) => lv.theme))];
+  const DONE = Object.keys(loadSave().lv).length;
+  const WORLDS = [...new Set(LEVELS.slice(Math.max(0, Math.min(DONE, LEVELS.length - 1) - 1), DONE + 1).map((lv) => lv.theme))];
   const LOADER = { done: false, worlds: WORLDS, steps: Object.keys(THEMES).map((name) => () => tileArt(name)).concat(WORLDS.flatMap((name) => {
     const th = THEMES[name];
     return [() => skyArt(th), () => layerImg(th, 'far', th.farKind, th.far, 0.4), () => layerImg(th, 'mid', th.midKind, th.mid, 0.25), () => layerImg(th, 'near', th.nearKind, th.near, 0.12)];

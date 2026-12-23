@@ -219,6 +219,10 @@
       sfx.win();
       this.later = { t: 1.7, fn: () => over(pts, line, perfect ? 'Perfect ladder!' : 'Solved!') };
     },
+    // Leaving while the solved ladder (or the answer) is still shown: the result counts, also for the streak and the daily days.
+    finishNow() {
+      if (this.done && this.later) { const fn = this.later.fn; this.later = null; fn(); }
+    },
     // Spread evenly (not random), so it looks the same every time.
     confetti(y, more) {
       const cols = [GREEN, GOLD, C.ink, C.cyan, C.pink, C.lime];

@@ -16,7 +16,13 @@
 
   let T = null, failed = false;
   const here = document.currentScript ? document.currentScript.src : location.href;
-  if (!window.POOL_NO_3D) import(new URL('../vendor/three.module.min.js', here).href).then((m) => { T = m; }, () => { failed = true; });
+  // Asked for again each time the game is opened, until it is there. The ?again is for browsers that remember a failed import.
+  let tries = 0;
+  const load3d = () => {
+    failed = false;
+    import(new URL('../vendor/three.module.min.js', here).href + (tries++ ? '?again=' + tries : '')).then((m) => { T = m; }, () => { failed = true; });
+  };
+  if (!window.POOL_NO_3D) load3d();
 
   const W = 400, H = 640, TAU = Math.PI * 2;
   const lerp = (a, b, k) => a + (b - a) * k;
@@ -537,8 +543,9 @@
     // Shown at game over where the top 10 would be, when there is no score to save (a 2 player game).
     noScore: ['2 players', 'Points only count in games against the computer.'],
     // Closing the game gives the 3D picture's memory back (see Arcade.free3d). draw() builds it again next time.
-    stop() { if (G) { lastQ = G.q; if (Arcade.free3d) Arcade.free3d(G.r); G = null; } },
+    stop() { lastQ = null; if (G) { if (Arcade.free3d) Arcade.free3d(G.r); G = null; } },
     reset() {
+      if (failed && !T) load3d();
       this.t = 0; this.keys = {}; this.drag = null; this.spinOpen = false; this.ask = false; this.fast = false;
       this.view = this.view || '3d'; this.cam = null; this.lookYaw = 0;
       if (this.camZoom === undefined) { this.camZoom = 1; this.camTilt = 0.21; } // Your own camera height and zoom, kept between games.
@@ -880,9 +887,11 @@
         if (this.settleT > 0.35) this.after();
       } else if (this.phase === 'end') {
         this.endT -= dt;
-        if (this.endT <= 0 && this.ending) { const e = this.ending; this.ending = null; over(e.score, e.msg, e.title); }
+        if (this.endT <= 0) this.finishNow();
       }
     },
+    // The Game Over box, a moment after the last ball, or at once when the player leaves before that.
+    finishNow() { if (this.ending) { const e = this.ending; this.ending = null; over(e.score, e.msg, e.title); } },
     strikeDur() { return 0.16 - 0.08 * (this.shot ? this.shot.p : 0); },
     cpuThink(dt) {
       this.thinkT += dt;
@@ -978,8 +987,8 @@
         return;
       }
       const now = performance.now(), fdt = Math.min(0.1, (now - (G.last || now)) / 1000); G.last = now;
-      // A phone that can't keep up gets a lighter picture (see quality()). Judged on 3 seconds of play, not a number of frames.
-      if (fdt > 0 && G.rendered) { G.watch += fdt; G.lag = G.lag * 0.95 + fdt * 0.05; if (G.watch > 3 && G.lag > 1 / 36 && G.q > -1) { quality(G.q - 1); if (Arcade.gfx) Arcade.gfx.keep('pool', G.q); G.watch = 0; G.lag = 1 / 60; } }
+      // A phone that can't keep up gets a lighter picture (see quality()), if that helps (see Arcade.gfx.step). Judged on 3 seconds of play, not a number of frames.
+      if (fdt > 0 && G.rendered) { G.watch += fdt; G.lag = G.lag * 0.95 + fdt * 0.05; if (G.watch > 3 && Arcade.gfx?.step) { const q = Arcade.gfx.step('pool', G, G.lag, 1 / 36); if (q !== G.q) { quality(q); G.lag = 1 / 60; } G.watch = 0; } }
       this.camera(fdt);
       const changed = this.place3d(fdt);
       const cam = G.cam, cp = this.cam;
@@ -1299,7 +1308,7 @@
   }
 
   /* ---------- The 3D room ---------- */
-  let G = null, lastQ = null; // lastQ: the picture quality this phone ended up at, kept for the next time the game is opened.
+  let G = null, lastQ = null; // lastQ: the picture quality the game was opened with (Arcade.gfx knows what helped here before).
   const CUE_LEN = 1.45;
   function canvasTex(w, h, paint, rx = 1, ry = rx) {
     const c = document.createElement('canvas'); c.width = w; c.height = h; paint(c.getContext('2d'), w, h);

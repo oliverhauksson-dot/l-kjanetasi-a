@@ -11,6 +11,12 @@
   const { ctx, rand, clamp, font, sfx, setScore, over, tween, banner } = Arcade;
   const THREE_URL = new URL('../vendor/three.module.min.js', document.currentScript.src).href;
   let T = null, failed = false;
+  // Asked for again each time the game is opened, until it is there. The ?again is for browsers that remember a failed import.
+  let tries = 0;
+  const load3d = () => {
+    failed = false;
+    import(THREE_URL + (tries++ ? '?again=' + tries : '')).then((m) => { T = m; }, () => { failed = true; });
+  };
 
   // Wide on a computer or a sideways phone, tall on an upright phone. Picked when the game opens.
   let W = 450, H = 600, locked = false;
@@ -222,7 +228,7 @@
 
   /* ---------- 3D scene ---------- */
   let S = null; // Everything three.js, made when the game is opened and given back when it is closed (see stop()).
-  let glCanvas = document.createElement('canvas'), lastQ = null; // lastQ: the picture quality this phone ended up at.
+  let glCanvas = document.createElement('canvas'), lastQ = null; // lastQ: the picture quality the game was opened with (Arcade.gfx knows what helped here before).
   const SHADER_END = '#include <tonemapping_fragment>\n#include <colorspace_fragment>\n';
 
   // Several shapes, each with its own colour, glued into one shape so a whole tree is drawn in one go.
@@ -1500,6 +1506,7 @@
     hint: '<kbd>←</kbd> <kbd>→</kbd> to steer and spin. Hold <kbd>Space</kbd>, let go to jump. In the air: <kbd>W</kbd> <kbd>S</kbd> to flip, hold <kbd>1</kbd>-<kbd>9</kbd> or <kbd>E</kbd> to grab, <kbd>Z</kbd> for a shifty. On the snow: <kbd>W</kbd> tuck, <kbd>S</kbd> brake. <kbd>V</kbd> camera, <kbd>P</kbd> pause. Phone: hold a side to steer, swipe up and lift to jump, swipe in the air to flip, hold GRAB to grab, tap it for a shifty',
 
     reset() {
+      if (failed && !T) load3d();
       locked = true; // Keep the screen shape until the game is closed.
       ph = ph.map(() => rand(0, 6.3)); SEED = (Math.random() * 1e9) | 0; DROPS = [];
       // The ski jump: its lip stands 4 m over the snow, and the in-run rises behind it.
@@ -1536,7 +1543,7 @@
     // Closing the game gives the 3D picture's memory back (see Arcade.free3d). draw() builds it again next time, on a new canvas.
     stop() {
       if (this.locker) this.closeLocker(); // Leaving the game from the locker keeps the new outfit.
-      locked = false; if (S) { lastQ = S.q; forgetScene(); if (Arcade.free3d) Arcade.free3d(S.renderer); S = null; glCanvas = document.createElement('canvas'); }
+      locked = false; lastQ = null; if (S) { forgetScene(); if (Arcade.free3d) Arcade.free3d(S.renderer); S = null; glCanvas = document.createElement('canvas'); }
     },
 
     key(e, down) {
@@ -2078,6 +2085,19 @@
       this.puff(60, this.x, this.y + 0.5, this.d, 5, 5, this.parts, 0.8, 2.5);
     },
 
+    // The Game Over box, a moment after the crash, or at once when the player leaves before that.
+    finishNow() {
+      if (!this.crash || this.crash.told) return;
+      this.crash.told = true;
+      const msg = (this.crash.msg || 'You hit ' + this.crash.what) + ' after ' + this.crash.m + ' m';
+      // A new best can unlock new things in the locker.
+      const was = bestScore(), fresh = [];
+      if (this.score > was) for (const [slot] of SLOTS) for (const it of OUTFIT[slot]) if (it.at && it.at > was && it.at <= this.score) fresh.push(it.name.toLowerCase());
+      const gear = fresh.length ? ' New in the locker: ' + fresh.slice(0, 3).join(', ') + (fresh.length > 3 ? ' and ' + (fresh.length - 3) + ' more' : '') + '!' : '';
+      const chals = this.chalN ? ' Park challenges: ' + this.chalDone + ' of ' + this.chalN + '.' : '';
+      over(this.score, msg + (this.coins ? ' and grabbed ' + this.coins + (this.coins === 1 ? ' coin.' : ' coins.') : '.') + chals + gear);
+    },
+
     update(dt) {
       if (!S) return; // Still downloading the 3D engine: the gate stays shut until there is something to see.
       if (!this.go) { this.gateUpdate(dt); this.moveBits(dt); return; }
@@ -2087,15 +2107,7 @@
         this.d += this.v * dt; this.x += this.vx * dt;
         this.vy -= G * dt; this.y = Math.max(this.y + this.vy * dt, this.ground(this.x, this.d));
         this.moveBits(dt);
-        if (this.crash.t > 1.4) {
-          const msg = (this.crash.msg || 'You hit ' + this.crash.what) + ' after ' + this.crash.m + ' m';
-          // A new best can unlock new things in the locker.
-          const was = bestScore(), fresh = [];
-          if (this.score > was) for (const [slot] of SLOTS) for (const it of OUTFIT[slot]) if (it.at && it.at > was && it.at <= this.score) fresh.push(it.name.toLowerCase());
-          const gear = fresh.length ? ' New in the locker: ' + fresh.slice(0, 3).join(', ') + (fresh.length > 3 ? ' and ' + (fresh.length - 3) + ' more' : '') + '!' : '';
-          const chals = this.chalN ? ' Park challenges: ' + this.chalDone + ' of ' + this.chalN + '.' : '';
-          return over(this.score, msg + (this.coins ? ' and grabbed ' + this.coins + (this.coins === 1 ? ' coin.' : ' coins.') : '.') + chals + gear);
-        }
+        if (this.crash.t > 1.4) this.finishNow();
         return;
       }
       let dir = (this.right ? 1 : 0) - (this.left ? 1 : 0);
@@ -2652,19 +2664,11 @@
     sync() {
       const s = S, scene = s.scene, cam = s.camera;
       // Match the game screen's size, but stay under about a million pixels so phones keep up.
-      // A phone that can't keep up (under about 38 frames a second for 3 seconds) gets a lighter picture.
+      // A phone that can't keep up (under about 38 frames a second for 3 seconds) gets a lighter picture, if that helps (see Arcade.gfx.step).
       const now = (document.timeline && document.timeline.currentTime) || performance.now(), fdt = Math.min(0.1, (now - (s.last || now)) / 1000); s.last = now;
-      // But a phone in battery saving draws 30 frames a second whatever happens: when a lighter picture is no quicker, the
-      // picture it started with comes back. top and slow: the quality and the speed it had before the first step down.
       if (fdt > 0 && this.go) {
         s.watch += fdt; s.lag = s.lag * 0.97 + fdt * 0.03;
-        if (s.watch > 3 && s.lag > 1 / 38 && !s.steady) {
-          const was = s.q;
-          if (s.top === undefined) { s.top = s.q; s.slow = s.lag; }
-          if (s.q < 1 && s.q < s.top && s.lag < 1 / 28 && s.lag > s.slow * 0.85) { s.steady = true; setQuality(s.top); }
-          else if (s.q > -1) setQuality(s.q - 1);
-          if (s.q !== was && Arcade.gfx) Arcade.gfx.keep('ski', s.q);
-        }
+        if (s.watch > 3 && Arcade.gfx?.step) { const q = Arcade.gfx.step('ski', s, s.lag, 1 / 38); if (q !== s.q) setQuality(q); s.watch = 0; }
       }
       const cw = ctx.canvas.width, chh = ctx.canvas.height, k = Math.min(1, Math.sqrt(s.pixels / (cw * chh)));
       const rw = Math.round(cw * k), rh = Math.round(chh * k);
@@ -3145,6 +3149,6 @@
     window.addEventListener('pointerup', lift); window.addEventListener('pointercancel', lift);
   }
 
-  import(THREE_URL).then((m) => { T = m; }).catch(() => { failed = true; });
+  load3d();
   Arcade.register('ski', ski);
 })();

@@ -139,7 +139,7 @@
 
   /* ---------- The 3D scene ----------
      Built once, the first time the game is drawn after three.js has loaded, and reused for every game. */
-  let G = null, lastQ = null; // lastQ: the picture quality this phone ended up at, kept for the next time the game is opened.
+  let G = null, lastQ = null; // lastQ: the picture quality the game was opened with (Arcade.gfx knows what helped here before).
   function canvas(w, h, paint) {
     const c = document.createElement('canvas'); c.width = w; c.height = h;
     paint(c.getContext('2d'));
@@ -236,8 +236,8 @@
   // -1 draws a much smaller picture with no smooth edges (the slowest computers start there, see Arcade.gfx).
   function quality(q) {
     G.q = q; G.watch = 0; G.lag = 1 / 60; chase.lowest = q <= -1;
-    const sh = G.sun.shadow;
-    if (q < 2 && sh.mapSize.x > 1024) { sh.mapSize.set(1024, 1024); if (sh.map) { sh.map.dispose(); sh.map = null; } }
+    const sh = G.sun.shadow, size = q === 2 ? 2048 : 1024;
+    if (sh.mapSize.x !== size) { sh.mapSize.set(size, size); if (sh.map) { sh.map.dispose(); sh.map = null; } }
     G.sun.castShadow = q >= 1;
   }
   function build() {
@@ -338,7 +338,7 @@
     G.puffs = [];
     for (let k = 0; k < 70; k++) { const p = new T.Mesh(ico, new T.MeshLambertMaterial({ color: '#ffffff', transparent: true, flatShading: true, depthWrite: false })); p.visible = false; scene.add(p); G.puffs.push(p); }
     G.v = new T.Vector3();
-    if (lastQ < 2) quality(lastQ);
+    quality(lastQ);
   }
   // A low-poly car, pointing along +x.
   function car(color, police) {
@@ -374,7 +374,7 @@
     hint: '<kbd>←</kbd><kbd>↑</kbd><kbd>→</kbd><kbd>↓</kbd> or <kbd>WASD</kbd> to drive, drag anywhere on a phone, <kbd>P</kbd> to pause',
 
     // Closing the game gives the 3D picture's memory back (see Arcade.free3d). draw() builds it again next time.
-    stop() { if (G) { lastQ = G.q; if (Arcade.free3d) Arcade.free3d(G.r); G = null; } },
+    stop() { lastQ = null; if (G) { if (Arcade.free3d) Arcade.free3d(G.r); G = null; } },
     reset() {
       if (failed && !T) load3d();
       this.t = 0; this.clock = 0; this.bonus = 0; this.score = 0; this.lives = LIVES;
@@ -460,6 +460,9 @@
     },
 
     /* ---------- Game logic ---------- */
+    finish() { over(this.score, 'The police caught you after ' + Math.floor(this.t) + ' seconds. Score ' + this.score + '.'); },
+    // Leaving in the moment after the last crash: the game is over, so the score counts.
+    finishNow() { if (this.freeze > 0 && this.lives <= 0) this.finish(); },
     update(dt) {
       if (!G) return; // Still downloading the 3D engine.
       this.clock += dt;
@@ -468,7 +471,7 @@
       if (this.freeze > 0) {
         this.freeze -= dt;
         if (this.freeze <= 0) {
-          if (this.lives <= 0) return over(this.score, 'The police caught you after ' + Math.floor(this.t) + ' seconds. Score ' + this.score + '.');
+          if (this.lives <= 0) return this.finish();
           // Clear the police away from you and give you a head start.
           this.cops = this.cops.filter((c) => Math.hypot(c.x - this.pl.x, c.y - this.pl.y) > 320);
           this.pl.safe = SAFE;
@@ -733,9 +736,9 @@
       G.cam.position.set(cx, 680, cz + 380); G.cam.lookAt(cx, 0, cz - 20);
       G.sun.position.set(cx - 260, 620, cz - 300); G.sun.target.position.set(cx, 0, cz); G.sun.target.updateMatrixWorld();
 
-      // A phone that can't keep up (under about 38 frames a second for 3 seconds) gets a lighter picture.
+      // A phone that can't keep up (under about 38 frames a second for 3 seconds) gets a lighter picture, if that helps (see Arcade.gfx.step).
       const now = performance.now(), fdt = Math.min(0.1, (now - (G.last || now)) / 1000); G.last = now;
-      if (fdt > 0) { G.watch += fdt; G.lag = G.lag * 0.97 + fdt * 0.03; if (G.watch > 3 && G.lag > 1 / 38 && G.q > -1) { quality(G.q - 1); if (Arcade.gfx) Arcade.gfx.keep('chase', G.q); } }
+      if (fdt > 0) { G.watch += fdt; G.lag = G.lag * 0.97 + fdt * 0.03; if (G.watch > 3 && Arcade.gfx?.step) { const q = Arcade.gfx.step('chase', G, G.lag, 1 / 38); if (q !== G.q) quality(q); G.watch = 0; } }
 
       // Render, then copy the picture onto the arcade's canvas and draw the flat bits on top.
       const cw = Math.min(ctx.canvas.width, G.q === 2 ? 900 : G.q >= 0 ? 640 : 320), ch = Math.round(cw * H / W);

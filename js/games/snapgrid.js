@@ -116,7 +116,7 @@
       }
     },
     key(e, down) {
-      if (!down || this.end) return;
+      if (!down || this.end || this.drag) return; // A piece in the hand comes first: its number would pick the same piece twice.
       const n = { Digit1: 0, Digit2: 1, Digit3: 2, Numpad1: 0, Numpad2: 1, Numpad3: 2 }[e.code];
       if (n !== undefined && this.tray[n]) {
         const m = this.tray[n].m;
@@ -135,11 +135,11 @@
     update(dt) {
       this.flash.forEach((f) => { f.t -= dt; }); this.flash = this.flash.filter((f) => f.t > 0);
       this.pops.forEach((f) => { f.t -= dt; }); this.pops = this.pops.filter((f) => f.t > 0);
-      if (this.end && (this.end -= dt) <= 0) {
-        this.end = 0;
-        over(this.score, 'No more room for your pieces. Score ' + this.score + '.');
-      }
+      if (this.end && (this.end -= dt) <= 0) this.finish();
     },
+    finish() { this.end = 0; over(this.score, 'No more room for your pieces. Score ' + this.score + '.'); },
+    // Leaving in the short pause after the last piece: the game is over, so the score counts.
+    finishNow() { if (this.end) this.finish(); },
     cell(x, y, col, s = CS) {
       ctx.fillStyle = col; ctx.fillRect(x + 1, y + 1, s - 2, s - 2);
       const e = Math.max(2, Math.round(s / 8));

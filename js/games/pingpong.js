@@ -21,7 +21,13 @@
 
   let T = null, failed = false;
   const here = document.currentScript ? document.currentScript.src : location.href;
-  if (!window.PP_NO_3D) import(new URL('../vendor/three.module.min.js', here).href).then((m) => { T = m; }, () => { failed = true; });
+  // Asked for again each time the game is opened, until it is there. The ?again is for browsers that remember a failed import.
+  let tries = 0;
+  const load3d = () => {
+    failed = false;
+    import(new URL('../vendor/three.module.min.js', here).href + (tries++ ? '?again=' + tries : '')).then((m) => { T = m; }, () => { failed = true; });
+  };
+  if (!window.PP_NO_3D) load3d();
 
   const W = 400, H = 640;
   const lerp = (a, b, k) => a + (b - a) * k;
@@ -232,8 +238,9 @@
     ownQuality: 1, lowest: false, // The shell leaves the picture quality to this game (see setQuality()); lowest: it can't go lighter.
     hint: 'Turn the dial from 0% (easiest) to 100% (hardest) and press Play. Move the mouse or your finger left and right to get in line with the ball: your bat swings by itself. Off the side of the bat, the ball goes that way. To serve, tap or click: the ball goes up and your bat hits it by itself. Or <kbd>←</kbd><kbd>→</kbd> to move and <kbd>Space</kbd> to serve. First to 11, best of 3 games. <kbd>P</kbd> to pause',
     // Closing the game gives the 3D picture's memory back (see Arcade.free3d). draw() builds it again next time.
-    stop() { if (G) { lastQ = G.q; if (Arcade.free3d) Arcade.free3d(G.r); G = null; } },
+    stop() { lastQ = null; if (G) { if (Arcade.free3d) Arcade.free3d(G.r); G = null; } },
     reset() {
+      if (failed && !T) load3d();
       this.t = 0; this.keys = {};
       this.score = { p: 0, c: 0 }; this.games = { p: 0, c: 0 }; this.gameNo = 0; this.pts = 0; setScore(0);
       this.first = Math.random() < 0.5 ? 'p' : 'c';
@@ -438,7 +445,7 @@
       if (this.phase !== 'play') {
         this.wait -= dt;
         if (this.wait <= 0) {
-          if (this.phase === 'end') { const e = this.ending; this.ending = null; this.phase = 'over'; over(e.score, e.msg, e.title); return; }
+          if (this.phase === 'end') { this.finishNow(); return; }
           if (this.nextGame) { this.nextGame = false; this.score = { p: 0, c: 0 }; this.gameNo++; }
           this.newPoint();
         }
@@ -731,6 +738,9 @@
       this.say(win === 'p' ? 'GAME TO YOU' : 'GAME TO CPU', line + '. Games ' + this.games.p + '-' + this.games.c, win === 'p' ? '#ffd56b' : '#ff6b9a', 2.6, true);
     },
 
+    // The Game Over box, a moment after the last point, or at once when the player leaves before that.
+    finishNow() { if (this.phase === 'end') { const e = this.ending; this.ending = null; this.phase = 'over'; over(e.score, e.msg, e.title); } },
+
     // A short message in a small card near the top, over the far wall: it never covers the table or the computer.
     say(title, sub, color, dur, big = false) { this.msg = { title, sub, color, t: dur, dur, big }; },
 
@@ -756,14 +766,14 @@
       }
       const cw = Math.min(ctx.canvas.width, QUAL[G.q].px), ch = Math.round(cw * H / W);
       if (G.cw !== cw) { G.cw = cw; G.r.setSize(cw, ch, false); }
-      // Running slowly (under about 40 frames a second for a few seconds)? Step the picture quality down.
+      // Running slowly (under about 40 frames a second for 3 seconds)? Step the picture quality down, if that helps (see Arcade.gfx.step).
       // A frame that took longer than 0.15 s counts as 0.15 s (it used to be left out, so the slowest computers never
       // stepped down). Only a real break, like a visit to another tab, is left out.
       const now = performance.now(), gap = G.lastT ? now - G.lastT : 16, fdt = Math.min(gap, 150); G.lastT = now;
       if (gap < 1500 && this.phase === 'play') {
         G.ft += (fdt - G.ft) * 0.05;
-        G.slow = G.ft > 25 ? G.slow + fdt / 1000 : Math.max(0, G.slow - fdt / 1000);
-        if (G.slow > 3 && G.q > -1) { setQuality(G.q - 1); if (Arcade.gfx) Arcade.gfx.keep('pingpong', G.q); G.slow = 0; G.ft = 16; }
+        G.watch += fdt / 1000;
+        if (G.watch > 3 && Arcade.gfx?.step) { const q = Arcade.gfx.step('pingpong', G, G.ft / 1000, 1 / 40); if (q !== G.q) { setQuality(q); G.ft = 16; } G.watch = 0; }
       }
       this.place3d();
       const cam = G.cam;
@@ -942,7 +952,7 @@
   };
 
   /* ---------- 3D ---------- */
-  let G = null, lastQ = null; // lastQ: the picture quality this phone ended up at, kept for the next time the game is opened.
+  let G = null, lastQ = null; // lastQ: the picture quality the game was opened with (Arcade.gfx knows what helped here before).
   function canvasTex(w, h, paint) {
     const c = document.createElement('canvas'); c.width = w; c.height = h; paint(c.getContext('2d'), w, h);
     const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t;
@@ -967,7 +977,7 @@
     r.setPixelRatio(1); r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.15;
     r.shadowMap.enabled = true; r.shadowMap.type = phone ? T.PCFShadowMap : T.PCFSoftShadowMap;
     G.v1 = new T.Vector3(); G.v2 = new T.Vector3(); G.v3 = new T.Vector3(); G.up = new T.Vector3(0, 1, 0);
-    G.ft = 16; G.slow = 0; G.lastT = 0;
+    G.ft = 16; G.watch = 0; G.lastT = 0;
     const S = G.scene = new T.Scene();
     S.background = new T.Color('#ffffff');
     G.cam = new T.PerspectiveCamera(CAM.fov, W / H, 0.05, 40);

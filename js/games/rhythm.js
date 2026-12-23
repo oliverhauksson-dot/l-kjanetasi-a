@@ -962,6 +962,9 @@
       if (again) { this.start(again.kind, again.li); return; }
       this.goMenu('menu');
     },
+    // Leaving an Endless run that is over, or that is already a new best: it ends here, so the site and the top 10 get the score too.
+    endlessCounts() { const r = this.run; return !!r && r.kind === 'endless' && (r.state === 'dead' || (r.state !== 'over' && r.score > (A.store.get('rhythm') || 0))); },
+    finishNow() { if (this.endlessCounts()) this.afterDeath(); },
     // Leaving with ◀ BACK in the middle of a run: the coins and the best Endless score are kept.
     stop() {
       if (this.run && this.run.kind === 'endless') save.ebest = Math.max(save.ebest, this.run.score);
@@ -1096,8 +1099,8 @@
     },
     home(toLevels) {
       const r = this.run;
-      if (r && r.kind === 'endless' && r.state === 'dead') { this.afterDeath(); return; }
       music.stop();
+      if (this.endlessCounts()) { this.afterDeath(); return; }
       if (r && r.kind === 'endless' && r.score > 0) save.ebest = Math.max(save.ebest, r.score);
       writeSave();
       this.goMenu(toLevels && r && r.kind !== 'endless' ? 'levels' : 'menu');

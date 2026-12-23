@@ -722,6 +722,8 @@
       else if (why === 'chilli') this.say = { a: 'TOO HOT!', t: 0, life: 1.4, fill: SUN, line: '#e3121b', px: 50 };
       else this.say = { a: 'SPLAT!', t: 0, life: 1.4, fill: '#fff', line: '#e3121b', px: 50 };
     },
+    // Leaving while the last fruit still falls: the round counts.
+    finishNow() { if (this.state === 'ending') this.finish(); },
     finish() {
       const s = this.score, n = this.sliced, combo = this.combo >= 3 ? ' Best combo: ' + this.combo + ' fruit.' : '';
       this.state = 'done';

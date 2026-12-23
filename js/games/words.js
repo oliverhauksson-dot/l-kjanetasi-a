@@ -169,6 +169,11 @@
       }
       this.busy = false;
     },
+    // Leaving while the missed word is still shown: the game is over, so the score counts. (After a solved word this.later
+    // only brings the next word, and the game goes on.)
+    finishNow() {
+      if (this.later && this.row >= ROWS) { const fn = this.later.fn; this.later = null; fn(); }
+    },
     key(e, down) {
       if (!down || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.code === 'Space' || e.key === '?') { e.preventDefault(); if (!e.repeat) this.useHint(); return; }

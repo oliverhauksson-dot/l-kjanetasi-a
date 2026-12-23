@@ -33,7 +33,7 @@
       if (this.up) this.py -= 420 * dt;
       if (this.down) this.py += 420 * dt;
       this.py = clamp(this.py, 0, this.H - this.PH);
-      const cpuSpeed = 250 + this.score * 12;
+      const cpuSpeed = Math.min(250 + this.score * 12, 480); // Never so fast that it can't miss: the ball moves up and down at 606 at most.
       const aim = this.vx > 0 ? this.by - this.PH / 2 : (this.H - this.PH) / 2;
       this.cy = clamp(this.cy + clamp(aim - this.cy, -cpuSpeed * dt, cpuSpeed * dt), 0, this.H - this.PH);
       if (this.wait > 0) { this.wait -= dt; return; }
