@@ -165,8 +165,8 @@
       this.st = { sold: 0, tips: 0, perfect: 0, lost: 0, wrong: 0, joy: 0 }; setScore(0);
     },
     busy() { return this.phase === 'day'; },
-    // Leaving the game, or a pause: a held bottle is let go.
-    stop() { this.letGo(); this.drop(); wash(); },
+    // Leaving the game, or a pause: what is in the hand goes back to where it was.
+    stop() { this.letGo(); this.drop(true); wash(); },
 
     /* ---- Orders and customers ---- */
     order() {
@@ -217,7 +217,7 @@
       this.fx.push({ kind: 'dog', p: { ...p }, x: from ? from.x : b.x, y: from ? from.y : b.y + 4, w: b.hw, tx: L.px[slot], ty: L.py + 38 * L.ps, t: 0, d: from ? 0.18 : 0.28 });
       this.say(L.px[slot], L.py - 66 * L.ps, '+' + kr(sum), '#ffd84a', 1.25); this.coins(L.px[slot], L.py + 40, Math.min(9, 3 + Math.floor(sum / 120)));
       snd.money(m); if (m > before) { snd.streak(); this.say(L.W / 2, L.cy - 24, m + ' times the money!', '#ff9a3c', 1.6); }
-      this.plates[i] = emptyPlate(); if (this.plates.length > 1) { const j = this.plates.findIndex((q) => q.bun); if (j >= 0) this.on = j; }
+      this.gone(i); this.save(); if (this.plates.length > 1) { const j = this.plates.findIndex((q) => q.bun); if (j >= 0) this.on = j; }
       c.o = { ...c.o, n: c.o.n - 1 };
       if (c.o.n > 0) { c.left = Math.min(c.wait, c.left + c.wait * 0.3); c.pop = this.t; } else { c.state = 'yum'; c.t = 0; this.left--; }
       return true;
@@ -266,8 +266,9 @@
       this.nice = 0; if (mess) { snd.mess(); this.say(b.x + b.hw * (q.at < 0.5 ? -0.2 : 0.2), b.y - b.hw * 0.3, 'Oops, too far!', '#ff8a7a', 0.9); } else { snd.fine(); if (kind === 'part') this.say(b.x, b.y - b.hw * 0.3, 'It needs more', '#fff', 0.8); }
     },
     finishPour() { const q = this.pour; if (!q) return; if (q.key) q.b = Math.max(q.b, SHORT); this.endPour(); },
-    bin(i = this.on, from) { if (!this.busy()) return; const p = this.plates[i]; if (this.pour && this.pour.i === i) this.pour = null; if (!p.bun) return; const b = L.boards[i]; this.fx.push({ kind: 'dog', p: { ...p }, x: from ? from.x : b.x, y: from ? from.y : b.y + 4, w: b.hw, tx: L.bin.x, ty: L.bin.y - 30 * L.bin.s, t: 0, d: 0.22 }); this.plates[i] = emptyPlate(); snd.bin(); this.binT = this.t; },
-    shoo() { const q = this.gull; if (!q || q.off || q.got) return false; q.off = true; q.t = 0; q.x0 = q.x; q.y0 = q.y; snd.flap(); this.money += 10; this.earned += 10; setScore(this.earned); this.say(q.x, q.y - 40, 'Shoo! +10 kr.', '#fff', 0.9); return true; },
+    gone(i) { this.plates[i] = emptyPlate(); if (this.drag && this.drag.k === 'dog' && this.drag.i === i) this.drag = null; }, // Also when a key took the hot dog that is in the hand.
+    bin(i = this.on, from) { if (!this.busy()) return; const p = this.plates[i]; if (this.pour && this.pour.i === i) this.pour = null; if (!p.bun) return; const b = L.boards[i]; this.fx.push({ kind: 'dog', p: { ...p }, x: from ? from.x : b.x, y: from ? from.y : b.y + 4, w: b.hw, tx: L.bin.x, ty: L.bin.y - 30 * L.bin.s, t: 0, d: 0.22 }); this.gone(i); snd.bin(); this.binT = this.t; },
+    shoo() { const q = this.gull; if (!q || q.off || q.got) return false; q.off = true; q.t = 0; q.x0 = q.x; q.y0 = q.y; snd.flap(); this.money += 10; this.earned += 10; setScore(this.earned); this.save(); this.say(q.x, q.y - 40, 'Shoo! +10 kr.', '#fff', 0.9); return true; },
 
     /* ---- Picking things up ----
        drag: k is what is in the hand ('dog' = the hot dog of board i), x and y the finger or mouse, ix and iy where the thing
@@ -286,35 +287,52 @@
     move(p) { const d = this.drag; if (!d) return; d.x = d.ix = p.x; d.y = p.y; d.iy = p.y - (TOUCH ? (d.k === 'dog' ? 30 : 44) : 0); d.far = Math.max(d.far, Math.hypot(p.x - d.x0, p.y - d.y0)); const q = this.gull; if (q && !q.off && !q.got && d.far > 10 && Math.hypot(p.x - q.x, p.y - q.y) < 56 * Math.max(L.u, 0.8)) this.shoo(); }, // Waving at the seagull with full hands works too.
     guestAt(x, y) { if (y < L.aw || y > L.cy - 4) return null; const sp = L.px[1] - L.px[0]; return this.people.find((c) => c.state === 'wait' && Math.abs(x - L.px[c.slot]) < sp / 2) || null; },
     boardAt(d) { // The board under the hand or under the thing, with some room around it.
+      const h = L.tubs[d.k] || (d.k === 'pot' && L.pot); if (h && Math.abs(d.x - h.x) <= h.w / 2 + 4 && Math.abs(d.y - h.y) <= h.h / 2) return -1; // Still over its own tub: it goes back in.
       let best = -1, far = 1e9; L.boards.forEach((b, i) => { if (i >= this.plates.length) return; const dx = Math.abs(d.x - b.x), in_ = (y) => Math.abs(y - b.y) <= b.h / 2 + 22; if (dx <= b.w / 2 + 26 && (in_(d.y) || in_(d.iy)) && dx < far) { far = dx; best = i; } }); return best;
     },
     overBin(d) { return Math.abs(d.x - L.bin.x) < 58 * L.bin.s && (Math.abs(d.y - L.bin.y) < 62 * L.bin.s || Math.abs(d.iy - L.bin.y) < 62 * L.bin.s); },
-    drop() {
+    drop(lost) { // lost: not let go by the player (a pause, a call), so nothing is given, thrown away or put on.
       const d = this.drag; if (!d) return; this.drag = null; const sauce = SAUCE[d.k]; if (d.s) d.s.held = false; let ok = false;
-      if (sauce) { const q = this.pour; if (q && !q.key) { if (d.level) { const e = this.edge() * 0.9; q.at = clamp(d.u, -e, 1 + e); q.a = Math.min(q.a, q.at); q.b = Math.max(q.b, q.at); } this.endPour(); } else if (!d.poured && d.far > 10) { const i = this.boardAt(d), p = this.plates[i]; if (p && !p.bun) { this.bunT = this.t; this.no(d.k, 'Bun first', L.boards[i]); } else if (p && p[d.k]) this.no(d.k, 'It has that', L.boards[i]); } }
+      if (lost && !sauce) { this.back = { k: d.k, i: d.i, x: d.px, y: d.py, turn: 0, t: 0 }; return; }
+      if (sauce) { if (d.keep) this.settle(d); const q = this.pour; if (q && !q.key) { if (d.level && d.on === q.i) { const e = this.edge() * 0.9; q.at = clamp(d.u, -e, 1 + e); q.a = Math.min(q.a, q.at); q.b = Math.max(q.b, q.at); } this.endPour(); } else if (!d.poured && d.far > 10) { const i = this.boardAt(d), p = this.plates[i]; if (p && !p.bun) { this.bunT = this.t; this.no(d.k, 'Bun first', L.boards[i]); } else if (p && p[d.k]) this.no(d.k, 'It has that', L.boards[i]); } }
       if (d.far <= 10) { const h = this.home(d.k, d.i); if (this.t - d.t0 < 0.4 && !this.pour) this.say(h.x, h.y - (d.k === 'dog' ? 50 : 46) * L.u, d.k === 'dog' ? 'Drag it to them' : 'Hold and drag', '#fff', 0.8); } else if (d.k === 'dog') {
         const p = this.plates[d.i]; if (!p || !p.bun) return; const c = this.guestAt(d.ix, d.iy) || this.guestAt(d.x, d.y), at = { x: d.px, y: d.py }, j = this.boardAt(d);
-        if (this.overBin(d)) { this.bin(d.i, at); return; } if (c) ok = this.serve(c.slot, d.i, at); else if (j >= 0 && j !== d.i) { [this.plates[d.i], this.plates[j]] = [this.plates[j], p]; this.on = j; snd.bun(); return; }
+        if (this.overBin(d)) { this.bin(d.i, at); return; } if (c) ok = this.serve(c.slot, d.i, at); else if (j >= 0 && j !== d.i) { this.finishPour(); [this.plates[d.i], this.plates[j]] = [this.plates[j], p]; this.on = j; snd.bun(); return; }
         if (ok) return;
       } else if (!sauce) { const i = this.boardAt(d); if (i >= 0) ok = this.put(d.k, i, d.s); }
       if (!ok) this.back = { k: d.k, i: d.i, x: d.px, y: d.py, turn: d.turn || 0, t: 0 }; // It flies back to where it was.
     },
-    // The bottle in the hand. The sauce follows the hand along the hot dog, but not faster than it can run.
+    /* The bottle in the hand. The sauce follows the hand along the hot dog, but not faster than it can run.
+       With two boards the bottle often crosses one hot dog on its way to the other. So a sauce that the hand only passed over
+       waits in d.keep, and is forgotten once the sauce really runs on the other one. It counts when the hand turned round or
+       stopped at the end there (then the bottle is done until it is let go), or when it is let go just past that end. */
     squeeze(d, dt) {
-      const i = this.boardAt(d), b = L.boards[i], p = this.plates[i], ready = i >= 0 && p.bun && !(this.drag.k === 'dog'); let q = this.pour; d.over = ready ? i : -1; if (q && q.key) return;
-      const s = b ? b.hw / 200 : 1, u = b ? ((d.x - b.x) / s + 88) / 176 : 0, prev = i >= 0 && d.on === i ? d.u : u, from = prev > 1 ? 1 : prev < 0 ? 0 : -1; d.on = i; d.u = u; // from: a quick hand came in over an end, so the sauce starts there.
-      const level = ready && (Math.abs(d.iy - b.y) < 74 * s || Math.abs(d.y - b.y) < 74 * s), e = this.edge(); d.level = level;
-      if (q && q.i !== i) { this.endPour(); q = null; }
+      const i = this.boardAt(d), b = L.boards[i], p = this.plates[i], ready = i >= 0 && p.bun; let q = this.pour; d.over = ready ? i : -1; if (q && q.key) return;
+      const s = b ? b.hw / 200 : 1, u = b ? ((d.x - b.x) / s + 88) / 176 : 0, prev = i >= 0 && d.on === i ? d.u : u, from = prev > 1 ? 1 : prev < 0 ? 0 : -1, pace = d.pace = lerp(d.pace || 0, Math.abs(u - prev) / dt, 1 - Math.exp(-dt * 20)); d.on = i; d.u = u; // from: a quick hand came in over an end, so the sauce starts there.
+      const level = ready && (Math.abs(d.iy - b.y) < 74 * s || Math.abs(d.y - b.y) < 74 * s), e = this.edge(), two = this.plates.length > 1; d.level = level;
+      if (q && q.i !== i) {
+        const w = this.plates[q.i]; if (d.keep) this.pour = null; else if (!two || q.real || q.rest > 0.15) { this.endPour(); if (two && w[d.k].q !== 'part') d.spent = true; }
+        else { d.keep = { q, p: w, was: w[d.k] }; w[d.k] = { a: Math.max(0, q.a), b: Math.min(1, q.b), q: 'part', left: q.at < 0.5 }; this.pour = null; } q = null;
+      }
       if (!q) {
         const old = p && p[d.k]; if (!level || (from < 0 ? u < -0.02 || u > 1.02 : from ? u > 1.02 : u < -0.02) || d.spent || d.far < 6 || (old && (old.q === 'perfect' || old.q === 'mess'))) return;
-        const v = from < 0 ? clamp(u, 0, 1) : from; q = this.pour = { k: d.k, i, a: old ? Math.min(old.a, v) : v, b: old ? Math.max(old.b, v) : v, at: v, held: true }; d.poured = true; this.on = i;
+        if (d.keep && d.keep.q.i === i) { q = this.pour = d.keep.q; p[d.k] = d.keep.was; d.keep = null; } // Back on the first one: it just goes on.
+        else { let v = from < 0 ? clamp(u, 0, 1) : from; if (old) v = clamp(v, old.a, old.b); q = this.pour = { k: d.k, i, a: old ? old.a : v, b: old ? old.b : v, at: v, v, far: v, rest: 0, held: true }; } d.poured = true; this.on = i;
       }
       if (!level) return; const step = dt / FAST, was = q.at; q.at += clamp(u - q.at, -step, step); q.a = Math.min(q.a, q.at); q.b = Math.max(q.b, q.at); if (Math.abs(q.at - was) > step * 0.04) snd.squirt(clamp(q.b - q.a, 0, 1));
-      if (q.at < -e || q.at > 1 + e) { d.spent = true; this.endPour(true); }
+      if (d.keep && Math.abs(q.at - q.v) > 0.3) this.forget(d);
+      if (two) { q.far = i ? Math.min(q.far, q.at) : Math.max(q.far, q.at); if (Math.abs(q.at - q.far) > 0.2) q.real = true; if (pace < 0.3 && this.whole(q)) q.rest += dt; } // far: the closest to the other board so far. real: the hand turned round.
+      // Past the end is a mess, but not while there is hardly any sauce on it, and not at the end that faces the other board.
+      if (q.at < -e || q.at > 1 + e) { if ((two && (i ? q.at < 0 : q.at > 1)) || Math.min(q.b, 1) - Math.max(q.a, 0) < HALF) { q.at = clamp(q.at, -e, 1 + e); q.a = Math.max(q.a, -e); q.b = Math.min(q.b, 1 + e); } else { d.spent = true; this.endPour(true); } }
+    },
+    forget(d) { const w = d.keep; d.keep = null; if (this.plates[w.q.i] === w.p) w.p[d.k] = w.was; },
+    settle(d) { // Let go while a sauce waits: it counts, unless the hand is well over the other hot dog.
+      const w = d.keep, now = this.pour; this.forget(d); if (d.on >= 0 && d.on !== w.q.i && (d.on ? d.u > 0.3 : d.u < 0.7)) { d.poured = !!now; return; }
+      if (this.plates[w.q.i] !== w.p) return; this.pour = w.q; this.endPour(); this.pour = now && now.key ? now : null; this.on = w.q.i;
     },
 
     /* ---- Fingers, mouse and keys ----  The shell calls press(true) and then point() when a finger lands (js/arcade.js). */
-    press(down) { if (down) this.armed = true; else { this.armed = false; this.drop(); } },
+    press(down, lost) { if (down) this.armed = true; else { this.armed = false; this.drop(lost); } },
     point(p) {
       this.mouse = p; if (!this.armed) { this.move(p); return; } this.armed = false;
       if (!this.busy()) { const b = this.btns.find((q) => inBox(p, q)); if (b) this.button(b.id); return; }
@@ -338,7 +356,7 @@
       else if (c === 'Space') this.shoo(); else if ((c === 'KeyR' || c === 'Tab') && this.plates.length > 1) { this.on = 1 - this.on; snd.tick(); }
     },
     button(id) {
-      if (this.pt < 0.35) return;
+      if (this.pt < (this.phase === 'shop' ? 0.7 : 0.35)) return; // A double click on the last card must not buy or skip anything.
       if (id === 'open') { snd.bell(); this.startDay(); }
       else if (id === 'shop') { snd.tick(); this.openShop(); }
       else if (id.startsWith('buy-')) {
@@ -371,26 +389,26 @@
         else if (c.state === 'bye' && c.t > 1.1) c.state = 'gone';
       }
       this.people = this.people.filter((c) => c.state !== 'gone');
-      if (this.phase === 'closing') { if (this.pt > 1.5 && !this.people.length) this.toResult(); return; }
+      if (this.phase === 'closing') { if (this.gull) this.birds(dt); if (this.pt > 1.5 && !this.people.length) this.toResult(); return; }
       if (this.came < this.plan.n && this.hearts > 0) { this.next -= dt; const quiet = !this.people.some((c) => c.state === 'in' || c.state === 'wait'); if (quiet && this.next > 0.8 && this.came > 0) this.next = 0.8; if (this.next <= 0) this.next = this.arrive() ? this.plan.gap * (L.tall ? 1 : FAR) * rand(0.8, 1.25) : 0.25; }
       this.birds(dt);
-      if (this.left <= 0 || this.hearts <= 0) { this.phase = 'closing'; this.pt = 0; this.pour = this.back = null; if (this.drag && this.drag.s) this.drag.s.held = false; this.drag = null; if (this.gull) this.gull.off = true; }
+      if (this.left <= 0 || this.hearts <= 0) { this.phase = 'closing'; this.pt = 0; this.pour = this.back = null; if (this.drag && this.drag.s) this.drag.s.held = false; this.drag = null; const w = this.gull; if (w && !w.off && !w.got) { w.off = true; w.t = 0; w.x0 = w.x; w.y0 = w.y; } }
     },
     birds(dt) {
       if (this.day < GULL_DAY) { this.gull = null; return; }
       let q = this.gull; const free = (p, i) => p && p.saus && !(this.drag && this.drag.k === 'dog' && this.drag.i === i), target = () => (free(this.plates[this.on], this.on) ? this.on : this.plates.findIndex(free)); // A hot dog in the hand is safe.
       if (!q) {
         this.gullIn -= dt * (this.up.scare ? 0.45 : 1);
-        if (this.gullIn <= 0 && target() >= 0) { const side = pick([-1, 1]); q = this.gull = { t: 0, side, x: side < 0 ? -80 : L.W + 80, y: L.aw + 70 }; q.x0 = q.x; q.y0 = q.y; this.gullIn = rand(18, 28); snd.gull(); }
+        if (this.gullIn <= 0 && target() >= 0) { const side = pick([-1, 1]); q = this.gull = { i: target(), t: 0, side, x: side < 0 ? -80 : L.W + 80, y: L.aw + 70 }; q.x0 = q.x; q.y0 = q.y; this.gullIn = rand(18, 28); snd.gull(); }
         return;
       }
       q.t += dt;
       if (q.off) { q.x = q.x0 + q.side * q.t * 520 * Math.max(1, L.u); q.y = q.y0 - q.t * 380 + Math.sin(q.t * 20) * 6; if (q.t > 1.3) this.gull = null; return; }
       if (q.got) { q.x += q.side * dt * 460; q.y -= dt * 330; if (q.t > 1.6) this.gull = null; return; }
-      const i = target(); if (i < 0) { q.off = true; q.t = 0; q.x0 = q.x; q.y0 = q.y; return; }
+      const i = free(this.plates[q.i], q.i) ? q.i : -1; if (i < 0) { q.off = true; q.t = 0; q.x0 = q.x; q.y0 = q.y; return; }
       const b = L.boards[i]; if (this.pour && this.pour.i === i && q.t > DIVE * 0.8) q.t = DIVE * 0.8; const k = clamp(q.t / DIVE, 0, 1), e = k * k * (3 - 2 * k); // It circles in and lands on the hot dog, but not while a sauce runs there.
       q.x = lerp(q.x0, b.x + q.side * b.hw * 0.2 * (1 - k), e) + Math.sin(q.t * 3) * 26 * (1 - k); q.y = lerp(q.y0, b.y - 34 * L.u, e) + Math.sin(q.t * 5) * 14 * (1 - k); q.k = k;
-      if (k >= 1) { if (this.pour && this.pour.i === i) this.pour = null; if (this.drag) this.drag.spent = true; q.got = { ...this.plates[i] }; this.plates[i] = emptyPlate(); q.t = 0; snd.gull(); this.say(b.x, b.y - 20, 'Stolen!', '#ff6a5c', 1.1); }
+      if (k >= 1) { if (this.pour && this.pour.i === i) this.pour = null; q.got = { ...this.plates[i] }; this.plates[i] = emptyPlate(); q.t = 0; snd.gull(); this.say(b.x, b.y - 20, 'Stolen!', '#ff6a5c', 1.1); }
     },
     toResult() {
       const s = this.st, won = this.hearts > 0; this.phase = 'result'; this.pt = 0; this.won = won;
@@ -686,9 +704,12 @@
       g.globalAlpha = clamp(Math.min(t * 9, (1 - t) * 7), 0, 1); glove(lerp(path[i].x, path[i + 1].x, z), lerp(path[i].y, path[i + 1].y, z) + 14 * k, 1.05 * k, t > 0.1 && t < 0.84); g.globalAlpha = 1;
     };
     if (game.gull && !game.gull.off && !game.gull.got && game.day === GULL_DAY) { tell(TAP + ' the seagull!', game.gull.x, Math.max(L.aw + 40, game.gull.y - 62 * k), fs); return; }
-    if (game.day !== 1 || game.st.sold > 1) return; const c = game.people.filter((p) => p.state === 'wait').sort((x, y) => x.left - y.left)[0]; if (!c) return; const p = game.plate(), o = c.o, q = game.pour, d = game.drag, low = b.y + b.h * 0.36;
+    if (game.day !== 1 || game.st.sold > 1) return; const p = game.plate(), bad = (c) => { const m = game.diff(p, c.o); return m.some((t) => t !== 'saus' && !c.o[t]) ? 9 : m.length; }, c = game.people.filter((q) => q.state === 'wait').sort((x, y) => (p.bun ? bad(x) - bad(y) : 0) || x.left - y.left)[0]; if (!c) return; const o = c.o, q = game.pour, d = game.drag, low = b.y + b.h * 0.36;
     if (q) { tell(game.whole(q) ? 'Let go!' : q.key ? 'Keep holding' : 'From end to end', b.x, low, fs); return; }
-    if (d) { const c1 = d.k === 'dog' ? { x: L.px[c.slot], y: L.cy - 20 * k } : { x: b.x, y: low }; if (d.far > 12) tell(d.k === 'dog' ? 'Let go here' : SAUCE[d.k] ? 'Over the hot dog' : 'Let go on the board', c1.x, c1.y, fs); return; }
+    if (d) { // bad: 9 = nobody waiting can take it, 1 to 8 = something is still missing.
+      const no = d.k === 'dog' ? bad(c) : 0, to = no > 8 ? { x: L.bin.x, y: L.bin.y - 62 * L.bin.s } : d.k === 'dog' ? { x: L.px[c.slot], y: L.cy - 20 * k } : { x: b.x, y: low };
+      if (d.far > 12 && !(no && no < 9)) tell(d.spent ? 'Let go!' : d.k === 'dog' ? 'Let go here' : SAUCE[d.k] ? 'Over the hot dog' : 'Let go on the board', to.x, to.y, fs); return;
+    }
     const mid = { x: b.x, y: b.y + 4 }; if (!p.bun) return show(L.tubs.bun, 'Drag a bun', L.tubs.bun.h * 0.5 + 8 * k, mid); const miss = game.diff(p, o);
     if (miss.some((t) => t !== 'saus' && !o[t])) return show(mid, 'Wrong one? Drag it to the bin', b.h * 0.36, L.bin); if (miss.includes('crispy')) return show(L.tubs.crispy, 'Drag crispy onion', L.tubs.crispy.h * 0.5 + 8 * k, mid); if (miss.includes('saus')) return show(L.pot, 'Drag a sausage', L.pot.h * 0.5 + 8 * k, mid);
     if (miss.includes('ket')) { const e = (L.bottles.ket.x < b.x ? -84 : 84) * s; return show(L.bottles.ket, 'Drag the ketchup', 66 * L.bottles.ket.s, { x: b.x + e, y: mid.y }, { x: b.x - e, y: mid.y }); } show(mid, 'Drag it to them', b.h * 0.36, { x: L.px[c.slot], y: L.py + 60 * L.ps });
