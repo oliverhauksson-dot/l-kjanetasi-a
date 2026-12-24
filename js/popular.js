@@ -4,6 +4,7 @@
    - The counts are saved in this browser, so the order is already right the moment the page opens next time.
    - If the counts can't be loaded (offline, or the server is down), the cards stay in the order they have in index.html.
    - A new game can stay at the top for a while: give its card data-new="2026-12-21" (the last day it stays first).
+     The newest one goes first (the latest date), because a game that came out today has no plays yet.
    Search, the leaderboard tabs and "Play next" all read the cards in page order, so they follow this order too. */
 (() => {
   const API = /(^|\.)jurtu\.com$/.test(location.hostname) ? 'https://pocketarcade.net' : '';
@@ -43,7 +44,7 @@
 
   function sort(plays) {
     const day = today();
-    const pinned = (c) => (c.dataset.new && c.dataset.new >= day ? 1 : 0);
+    const pinned = (c) => (c.dataset.new && c.dataset.new >= day ? Date.parse(c.dataset.new) || 1 : 0);
     const n = (c) => Number(plays[c.dataset.game]) || 0;
     const order = [...cards].sort((a, b) => pinned(b) - pinned(a) || n(b) - n(a) || first.get(a) - first.get(b));
     if (order.every((c, i) => menu.children[i] === c)) return;
