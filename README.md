@@ -4,7 +4,7 @@ Twenty-five retro games in one web page: Snake, Ski Runner, Breakout, Memory, Po
 
 Play it at https://jurtu.com. Best scores are saved in your browser, and every game has a public all-time top 10 leaderboard (it never resets) that also shows your own place.
 
-Every day there is one Daily Word Ladder (js/games/ladder.js), the same for everyone on the same date, with no leaderboard. Players build a daily streak, earn badges (shown on their profile) and can challenge a friend with a link that carries their score. The site can also be added to a phone's home screen, where it opens like an app and works offline.
+Every day there is one Daily Word Ladder (js/games/ladder.js), the same for everyone on the same date, with no leaderboard. Its page is `games/ladder.html`: the Daily Challenge box from the front page (`_includes/daily-box.html`), the rules, and the past week's ladders with their answers, which `js/ladder-days.js` fills in by itself every day. Players build a daily streak, earn badges (shown on their profile) and can challenge a friend with a link that carries their score. The site can also be added to a phone's home screen, where it opens like an app and works offline.
 
 ## Run it on your computer (localhost)
 

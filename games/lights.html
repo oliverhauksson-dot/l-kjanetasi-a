@@ -5,12 +5,12 @@
 <head>
 {% include head-top.html %}
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Start Lights: Free Reaction Time Test with Racing Lights | jurtu.com</title>
-<meta name="description" content="Free reaction time test with racing start lights. Five red lights come on, then they turn green: tap as fast as you can. Solo or 2 players on one phone.">
+<title>F1 Reaction Time Test: Free Start Lights Game | jurtu.com</title>
+<meta name="description" content="Free F1 reaction time test. Five red lights come on, then they go out: tap as fast as you can and see your time in milliseconds. Solo or 2 players.">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <meta property="og:site_name" content="jurtu.com">
-<meta property="og:title" content="Start Lights: Free Reaction Time Test with Racing Lights | jurtu.com">
-<meta property="og:description" content="Free reaction time test with racing start lights. Five red lights come on, then they turn green: tap as fast as you can. Solo or 2 players on one phone.">
+<meta property="og:title" content="F1 Reaction Time Test: Free Start Lights Game | jurtu.com">
+<meta property="og:description" content="Free F1 reaction time test. Five red lights come on, then they go out: tap as fast as you can and see your time in milliseconds. Solo or 2 players.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://jurtu.com/games/lights.html">
 <meta property="og:image" content="https://jurtu.com/images/games/lights.jpg">
@@ -27,8 +27,9 @@
     "@context": "https://schema.org",
     "@type": "VideoGame",
     "name": "Start Lights",
+    "alternateName": "F1 Reaction Time Test",
     "url": "https://jurtu.com/games/lights.html",
-    "description": "A reaction test with racing start lights. Five red lights come on one by one, then they all turn green: tap as fast as you can.",
+    "description": "A free F1 reaction time test. Five red lights come on one by one, then they go out (or turn green): tap as fast as you can and see your time in milliseconds.",
     "genre": [
       "Arcade"
     ],
@@ -38,13 +39,16 @@
     "isAccessibleForFree": true,
     "image": "https://jurtu.com/images/games/lights.jpg",
     "inLanguage": "en",
-    "playMode": ["SinglePlayer", "MultiPlayer"],
+    "playMode": [
+      "SinglePlayer",
+      "MultiPlayer"
+    ],
     "numberOfPlayers": {
       "@type": "QuantitativeValue",
       "minValue": 1,
       "maxValue": 2
     },
-    "keywords": "Start Lights, reaction time test, reaction test, racing start lights, reflex game, 2 player game, free, browser game, no download, play online, play on phone, no sign-up",
+    "keywords": "F1 reaction time test, F1 reaction test, lights out, Start Lights, reaction time test, racing start lights, reflex game, 2 player game, free, browser game, no download, play online, play on phone, no sign-up",
     "offers": {
       "@type": "Offer",
       "price": "0",
@@ -97,7 +101,7 @@
       {
         "@type": "ListItem",
         "position": 2,
-        "name": "Start Lights",
+        "name": "F1 Reaction Time Test",
         "item": "https://jurtu.com/games/lights.html"
       }
     ]
@@ -108,10 +112,34 @@
     "mainEntity": [
       {
         "@type": "Question",
+        "name": "What is a good F1 reaction time?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "On a phone, most people are between 230 and 300 milliseconds. Under 230 ms is a really good start (Pro driver in this test) and under 180 ms is Lightning."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How fast do F1 drivers react?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Formula 1 says its drivers launch their cars about 0.2 seconds (200 ms) after the lights go out, on average. McLaren says 0.2 to 0.3 seconds is normal. They let go of a clutch and you tap a screen, so the two times are not quite the same thing."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Do the lights turn green in F1?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "No. Five red lights come on one by one, and the race starts when they all go out. Pick Lights out for that start. Solo is the easier one, where the lights turn green."
+        }
+      },
+      {
+        "@type": "Question",
         "name": "How is the score counted?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "Your score is the average of your 5 reaction times in a race, in milliseconds. Lower is better, and your best average goes on the all-time top 10."
+          "text": "Your score is the average of your 5 reaction times in a race, in milliseconds. Lower is better. Solo and Lights out share one all-time top 10."
         }
       },
       {
@@ -119,15 +147,7 @@
         "name": "What is a jump start?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "A tap before the lights turn green, or less than 100 milliseconds after it. Nobody can react that fast, so it was a guess. That start is done again, and a second jump start in the same race disqualifies you."
-        }
-      },
-      {
-        "@type": "Question",
-        "name": "What is a good reaction time?",
-        "acceptedAnswer": {
-          "@type": "Answer",
-          "text": "Most people are between 230 and 300 milliseconds on a phone. Under 230 ms makes you a Pro driver and under 180 ms is Lightning."
+          "text": "A tap before the lights go out (or turn green), or less than 100 milliseconds after it. Nobody can react that fast, so it was a guess. That start is done again, and a second jump start in the same race disqualifies you."
         }
       },
       {
@@ -146,64 +166,74 @@
 <body>
 <main>
 {% include nav.html root="../" back="◀ ALL GAMES" %}
-<h1>Start Lights</h1>
-<p>A reaction test with racing start lights. Five red lights come on one by one, then they all turn green: tap as fast as you can. Free to play in your browser, with no download and no account.</p>
-<button class="play" type="button" data-game="lights">▶ PLAY START LIGHTS</button>
-<button class="shot" type="button" data-game="lights" aria-label="Play Start Lights"><img src="../images/games/lights.jpg" alt="Start Lights game screen on jurtu.com" width="1200" height="630" decoding="async"></button>
-<h2>About Start Lights</h2>
-<p>Start Lights measures how fast you react, like a racing driver waiting on the starting grid. Five red lights switch on one at a time with a beep. Then they stay red for a random time, between half a second and three seconds, so you can never guess the moment. When they all turn green, tap. Your reaction time shows in milliseconds (thousandths of a second).</p>
+<h1>F1 Reaction Time Test</h1>
+<p>How fast would you get off the line? Five red lights come on one by one. When they go out, tap as fast as you can and see your reaction time in milliseconds. The game is called Start Lights. It is free, with no download and no account.</p>
+<button class="play" type="button" data-game="lights">▶ START THE TEST</button>
+<button class="shot" type="button" data-game="lights" aria-label="Start the F1 reaction time test"><img src="../images/games/lights.jpg" alt="F1 reaction time test: three red lights on, five red lights on, then lights out with a time of 212 ms" width="1200" height="630" decoding="async"></button>
+<h2>How the test works</h2>
 <ul>
-  <li>Free to play, with no download and no account.</li>
-  <li>Works on phones, tablets and computers.</li>
-  <li>Play alone for the all-time top 10, or 2 players on one phone.</li>
-  <li>Your best average and your fastest start are saved in your browser.</li>
+  <li>Pick <b>Lights out</b> for a start like the one in Formula 1. A race is 5 starts.</li>
+  <li>Tap to begin. A red light comes on every second until all five are on.</li>
+  <li>Wait. The lights stay on for a random time between 0.2 and 3 seconds, so you can't count along.</li>
+  <li>When all five go out, tap. There is no green light and no sound to help you.</li>
+  <li>After 5 starts you get your average time and a rank.</li>
 </ul>
-<h2>How to play</h2>
+<h2>What is a good time?</h2>
+<div class="tablewrap"><table class="facts">
+<thead><tr><th>Average over 5 starts</th><th>Rank</th></tr></thead>
+<tbody>
+<tr><td>Under 180 ms</td><td>Lightning</td></tr>
+<tr><td>180 to 229 ms</td><td>Pro driver</td></tr>
+<tr><td>230 to 289 ms</td><td>Racer</td></tr>
+<tr><td>290 ms or more</td><td>Learner</td></tr>
+</tbody>
+</table></div>
+<h2>How a real F1 start works</h2>
+<p>Five red lights hang on a gantry above the grid and come on one by one. After a random wait of 0.2 to 3 seconds they all go out at once, and that is the start. On average the cars are moving about 0.2 seconds later, <a href="https://www.formula1.com/en/latest/article/rapid-decisions-driver-skills-and-intricate-procedures-why-race-starts-are.3uziERC5iPE5EYOPRmerXU" rel="noopener">says Formula 1</a>. McLaren puts a driver's reaction at the start <a href="https://www.mclaren.com/racing/team/carlos-sainz-lando-norris-reaction-time/" rel="noopener">between 0.2 and 0.3 seconds</a>.</p>
+<h2>Three ways to play</h2>
 <ul>
-  <li>Pick Solo. A race is 5 starts.</li>
-  <li>Tap to begin a start. The five red lights come on one by one.</li>
-  <li>Wait. When all the lights turn green, tap the button as fast as you can.</li>
-  <li>After 5 starts you get your average time and a rank: Lightning (under 180 ms), Pro driver (under 230 ms), Racer (under 290 ms) or Learner.</li>
+  <li><b>Lights out:</b> the F1 start. The red lights go out, and that is all you get.</li>
+  <li><b>Solo:</b> the same 5 starts, but the lights turn green with a beep, and the red lights come on a bit faster.</li>
+  <li><b>2 players:</b> lay the phone flat on a table between you. Each player has a button at their end. The first to tap after green gets the point, a jump start gives the point to the other player, and the first to 5 points wins. This mode has no leaderboard.</li>
 </ul>
 <h2>Jump starts</h2>
 <ul>
-  <li>A tap before green, once the first red light is on, is a jump start. The lights flash amber and that start is done again.</li>
-  <li>A tap less than 100 ms after green is also a jump start. Nobody can react that fast, so it was a guess.</li>
+  <li>A tap while the red lights are on is a jump start. The lights flash amber and that start is done again.</li>
+  <li>A tap less than 100 ms after the lights change is also a jump start. Nobody can react that fast, so it was a guess.</li>
   <li>A second jump start in the same race disqualifies you, and no time is saved.</li>
-  <li>If you don't tap within one second of green, the start counts as 1000 ms.</li>
-</ul>
-<h2>2 players on one phone</h2>
-<ul>
-  <li>Pick 2 players and lay the phone flat on a table between you. Each player has a button at their end.</li>
-  <li>The first to tap after green wins the start and gets a point.</li>
-  <li>A jump start gives the point to the other player.</li>
-  <li>The first to 5 points wins. This mode has no leaderboard.</li>
+  <li>If you don't tap within one second, the start counts as 1000 ms.</li>
 </ul>
 <h2>Controls</h2>
 <p>Tap anywhere on a phone. On a computer press Space or click. With 2 players on a computer, player 1 uses the A key and player 2 the L key.</p>
 <h2>Questions</h2>
+<h3>What is a good F1 reaction time?</h3>
+<p>On a phone, most people are between 230 and 300 milliseconds. Under 230 ms is a really good start (Pro driver in this test) and under 180 ms is Lightning.</p>
+<h3>How fast do F1 drivers react?</h3>
+<p>Formula 1 says its drivers launch their cars about 0.2 seconds (200 ms) after the lights go out, on average. McLaren says 0.2 to 0.3 seconds is normal. They let go of a clutch and you tap a screen, so the two times are not quite the same thing.</p>
+<h3>Do the lights turn green in F1?</h3>
+<p>No. Five red lights come on one by one, and the race starts when they all go out. Pick Lights out for that start. Solo is the easier one, where the lights turn green.</p>
 <h3>How is the score counted?</h3>
-<p>Your score is the average of your 5 reaction times in a race, in milliseconds. Lower is better, and your best average goes on the all-time top 10.</p>
+<p>Your score is the average of your 5 reaction times in a race, in milliseconds. Lower is better. Solo and Lights out share one all-time top 10.</p>
 <h3>What is a jump start?</h3>
-<p>A tap before the lights turn green, or less than 100 milliseconds after it. Nobody can react that fast, so it was a guess. That start is done again, and a second jump start in the same race disqualifies you.</p>
-<h3>What is a good reaction time?</h3>
-<p>Most people are between 230 and 300 milliseconds on a phone. Under 230 ms makes you a Pro driver and under 180 ms is Lightning.</p>
+<p>A tap before the lights go out (or turn green), or less than 100 milliseconds after it. Nobody can react that fast, so it was a guess. That start is done again, and a second jump start in the same race disqualifies you.</p>
 <h3>Can two people play?</h3>
 <p>Yes. Pick 2 players, lay the phone flat between you and each use the button at your end. The first tap after green wins the start, and the first to 5 points wins.</p>
-<h2>Tips</h2>
+<h2>How to get a faster time</h2>
 <ul>
   <li>Rest your finger just above the button, not on it. The time stops when your finger lands, not when you lift it.</li>
-  <li>Watch the lights, not the button. Don't count along: the wait before green is different every time.</li>
+  <li>Watch the lights, not the button.</li>
   <li>One slow start hurts your average a lot, so stay awake for all five.</li>
   <li>A computer with a mouse or keyboard is often a little faster than a phone, because touch screens add a small delay.</li>
 </ul>
 <h2>Good to know</h2>
 <ul>
-  <li>The clock starts with the picture that shows the green lights, and stops at the moment of your tap.</li>
+  <li>The clock starts with the picture that shows the lights change, and stops at the moment of your tap.</li>
   <li>If you pause or switch to another app during a start, the lights begin again when you come back.</li>
-  <li>The gold box on the result screen marks your fastest start of the race.</li>
+  <li>Your best average and your fastest start are saved in your browser. The gold box on the result screen marks the fastest start of the race.</li>
+  <li>Want to drive after the start? <a href="gp.html">Apex GP</a> is a 3D Grand Prix with tyres, fuel and pit stops.</li>
 </ul>
-<p class="muted">Guide checked against the game on 11 December 2026.</p>
+<p class="muted">jurtu.com is not connected to Formula 1, the FIA or any racing team. F1 and Formula 1 are trademarks of Formula One Licensing B.V.</p>
+<p class="muted">Guide checked against the game on 24 December 2026.</p>
 <h2>More games</h2>
 <p>{% include game-links.html skip="lights" %}</p>
 <p class="muted"><a href="../about.html">About</a> · <a href="../whats-new.html">What's new</a> · <a href="../quiz/">Quiz archive</a> · <a href="../contact.html">Contact</a> · <a href="../terms.html">Terms</a> · <a href="../privacy.html">Privacy policy</a></p>

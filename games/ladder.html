@@ -1,14 +1,243 @@
+---
+---
 <!doctype html>
-<!-- Word Ladder is only the Daily Challenge now, not a game in the list. This page only sends old links and bookmarks there. -->
+<!-- Word Ladder is the Daily Challenge, not a game in the list (_data/games.json), so its page has the Daily Challenge box
+     from the front page (_includes/daily-box.html) where the other game pages have a Play button. -->
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="robots" content="noindex">
-<title>Daily Word Ladder · jurtu.com</title>
-<link rel="canonical" href="https://jurtu.com/">
-<meta http-equiv="refresh" content="0; url=../?daily">
+{% include head-top.html %}
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Daily Word Ladder Puzzle: Free Online Word Game | jurtu.com</title>
+<meta name="description" content="Play today's free word ladder puzzle: change one letter at a time to get from the first word to the last. New every day, with yesterday's answer.">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta property="og:site_name" content="jurtu.com">
+<meta property="og:title" content="Daily Word Ladder Puzzle: Free Online Word Game | jurtu.com">
+<meta property="og:description" content="Play today's free word ladder puzzle: change one letter at a time to get from the first word to the last. New every day, with yesterday's answer.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://jurtu.com/games/ladder.html">
+<meta property="og:image" content="https://jurtu.com/images/games/ladder.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A word ladder from COLD to WARM on jurtu.com">
+<meta name="twitter:card" content="summary_large_image">
+{% include head-end.html root="../" %}
+{% include game-head.html %}
+<script src="../js/ladder-days.js?v={{ site.time | date: '%s' }}" defer></script>
+<link rel="canonical" href="https://jurtu.com/games/ladder.html">
+<script type="application/ld+json">
+[
+  {
+    "@context": "https://schema.org",
+    "@type": "VideoGame",
+    "name": "Daily Word Ladder",
+    "alternateName": "Word Ladder",
+    "url": "https://jurtu.com/games/ladder.html",
+    "description": "A free word ladder puzzle every day. Change one letter at a time to get from the first word to the last, with every step a real word.",
+    "genre": [
+      "Puzzle",
+      "Word game"
+    ],
+    "gamePlatform": "Web browser",
+    "applicationCategory": "Game",
+    "operatingSystem": "Any",
+    "isAccessibleForFree": true,
+    "image": "https://jurtu.com/images/games/ladder.jpg",
+    "inLanguage": "en",
+    "playMode": "SinglePlayer",
+    "numberOfPlayers": {
+      "@type": "QuantitativeValue",
+      "minValue": 1,
+      "maxValue": 1
+    },
+    "keywords": "daily word ladder puzzle, word ladder, word ladder game, daily word puzzle, word ladder answers, change one letter, doublets, free, browser game, no download, play online, play on phone, no sign-up",
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    },
+    "potentialAction": {
+      "@type": "PlayAction",
+      "target": "https://jurtu.com/games/ladder.html"
+    },
+    "isPartOf": {
+      "@type": "WebSite",
+      "name": "jurtu.com",
+      "url": "https://jurtu.com/"
+    },
+    "screenshot": {
+      "@type": "ImageObject",
+      "url": "https://jurtu.com/images/games/ladder.jpg",
+      "width": 1200,
+      "height": 630,
+      "caption": "Word Ladder on jurtu.com"
+    },
+    "author": {
+      "@type": "Organization",
+      "name": "jurtu.com",
+      "url": "https://jurtu.com/"
+    },
+    "publisher": {
+      "@type": "Organization",
+      "@id": "https://jurtu.com/#org",
+      "name": "jurtu.com",
+      "url": "https://jurtu.com/",
+      "logo": {
+        "@type": "ImageObject",
+        "url": "https://jurtu.com/icons/icon-512.png",
+        "width": 512,
+        "height": 512
+      }
+    }
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    "itemListElement": [
+      {
+        "@type": "ListItem",
+        "position": 1,
+        "name": "jurtu.com",
+        "item": "https://jurtu.com/"
+      },
+      {
+        "@type": "ListItem",
+        "position": 2,
+        "name": "Daily Word Ladder",
+        "item": "https://jurtu.com/games/ladder.html"
+      }
+    ]
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "What is a word ladder?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "A word puzzle with a start word and a goal word. You change one letter at a time, and every step has to be a real word. COLD to WARM is one: COLD, CORD, CARD, WARD, WARM."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "When does a new word ladder come out?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Every day at midnight, your own time. Everyone gets the same ladder on the same date, and you get one try a day."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "What does par mean?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Par is the fewest steps the ladder can be done in. The last word counts as a step, so COLD to WARM is par 4. You can take more steps, but each extra one costs points."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Why was my word not accepted?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "It has to be a 4-letter English word in the game's word list, and only one letter may be different from the word above it. Names and very rare words are not in the list, and you can't use the same word twice."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Can I play old word ladders?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "No, each ladder can only be played on its own day. The ladders from the last 7 days and their answers are on this page."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Is the word ladder free?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes. It is free, with no download and no account, and it works on phones, tablets and computers."
+        }
+      }
+    ]
+  }
+]
+</script>
 </head>
 <body>
-<p><a href="../?daily">Word Ladder is the Daily Challenge on the front page. Play today's ladder here.</a></p>
+<main>
+{% include nav.html root="../" back="◀ ALL GAMES" %}
+<h1>Daily Word Ladder Puzzle</h1>
+<p>One free word ladder puzzle a day, the same for everyone. Change one letter at a time to climb from the first word to the last. Every step has to be a real word. No download and no account.</p>
+{% include daily-box.html own="yes" %}
+<h2>How to play</h2>
+<ul>
+  <li>You get a start word at the top and a goal word at the bottom, both with 4 letters.</li>
+  <li>Type a word that is the same as the one above it, except for one letter. Press Enter.</li>
+  <li>Keep going until you reach the goal word. A letter turns green when it is the same as in the goal.</li>
+  <li>Try to do it in par, the fewest steps possible.</li>
+  <li>Stuck? HINT gives you the next word for 150 points. UNDO takes back your last word for free.</li>
+</ul>
+<h2>Example: COLD to WARM</h2>
+<ol class="rungs"><li>COLD</li><li>CO<b>R</b>D</li><li>C<b>A</b>RD</li><li><b>W</b>ARD</li><li>WAR<b>M</b></li></ol>
+<p>One letter changes in each row, and every row is a real word. That is 4 steps, which is par.</p>
+<div class="shot"><img src="../images/games/ladder.jpg" alt="Word Ladder game screen: a ladder from COLD to WARM, three steps up" width="1200" height="630" loading="lazy" decoding="async"></div>
+<h2>Yesterday's answer and the past week</h2>
+<p>Here is one shortest way up each of the last 7 ladders. There is often more than one, so yours can be just as good. Today's answer comes tomorrow.</p>
+<div class="ldays" id="ldays"><p class="muted">Loading the old ladders…</p></div>
+<h2>Easy on Monday, hard on Sunday</h2>
+<div class="tablewrap"><table class="facts">
+<thead><tr><th>Day</th><th>Par</th></tr></thead>
+<tbody>
+<tr><td>Monday and Tuesday</td><td>3 steps</td></tr>
+<tr><td>Wednesday and Thursday</td><td>4 steps</td></tr>
+<tr><td>Friday and Saturday</td><td>5 steps</td></tr>
+<tr><td>Sunday</td><td>6 steps</td></tr>
+</tbody>
+</table></div>
+<h2>Points</h2>
+<ul>
+  <li>A ladder in par is worth 1,000 points.</li>
+  <li>Every extra step costs 100 points and every hint costs 150.</li>
+  <li>There is a time bonus of up to 500 points. It drops by 2 points every second.</li>
+  <li>A solved ladder always gives at least 100 points. Giving up gives none, but you see the answer.</li>
+  <li>Solve it 3 days in a row for the Ladder climber badge, and 7 days in a row for Sky high.</li>
+</ul>
+<h2>Tips for hard ladders</h2>
+<ul>
+  <li>Look at which letters are already right and try to keep them.</li>
+  <li>Work backwards too. Think of words that are one letter away from the goal, and climb to one of those.</li>
+  <li>The vowel is often the hard one. Find a word where you can swap it, like BALL to BELL to BILL.</li>
+  <li>Words that end in -EST, -ORE, -ILL or -ENT have the most neighbours, so they are good places to pass through.</li>
+  <li>Sometimes you have to change a letter that was already right, and change it back later.</li>
+</ul>
+<h2>Who invented the word ladder?</h2>
+<p>Lewis Carroll, who wrote Alice's Adventures in Wonderland. He said he came up with it at Christmas in 1877. He called it Word-Links at first and Doublets later, and the magazine Vanity Fair printed his puzzles <a href="https://en.wikipedia.org/wiki/Word_ladder" rel="noopener">from 29 March 1879</a>. His own example turns HEAD into TAIL: HEAD, HEAL, TEAL, TELL, TALL, TAIL.</p>
+<h2>Questions</h2>
+<h3>What is a word ladder?</h3>
+<p>A word puzzle with a start word and a goal word. You change one letter at a time, and every step has to be a real word. COLD to WARM is one: COLD, CORD, CARD, WARD, WARM.</p>
+<h3>When does a new word ladder come out?</h3>
+<p>Every day at midnight, your own time. Everyone gets the same ladder on the same date, and you get one try a day.</p>
+<h3>What does par mean?</h3>
+<p>Par is the fewest steps the ladder can be done in. The last word counts as a step, so COLD to WARM is par 4. You can take more steps, but each extra one costs points.</p>
+<h3>Why was my word not accepted?</h3>
+<p>It has to be a 4-letter English word in the game's word list, and only one letter may be different from the word above it. Names and very rare words are not in the list, and you can't use the same word twice.</p>
+<h3>Can I play old word ladders?</h3>
+<p>No, each ladder can only be played on its own day. The ladders from the last 7 days and their answers are on this page.</p>
+<h3>Is the word ladder free?</h3>
+<p>Yes. It is free, with no download and no account, and it works on phones, tablets and computers.</p>
+<h2>More word and puzzle games</h2>
+<ul>
+  <li><a href="words.html">Word Guesser</a>: find the secret 5-letter word in 6 tries, as many words in a row as you can.</li>
+  <li><a href="higherlower.html">Higher or Lower</a>: which song has more plays on Spotify?</li>
+  <li><a href="snapgrid.html">Snap Grid</a>: fit the pieces on the grid and clear full rows and columns.</li>
+  <li><a href="memory.html">Memory</a>: find all 8 pairs in as few moves as you can.</li>
+</ul>
+<p class="muted">Guide checked against the game on 24 December 2026.</p>
+<h2>More games</h2>
+<p>{% include game-links.html skip="ladder" %}</p>
+<p class="muted"><a href="../about.html">About</a> · <a href="../whats-new.html">What's new</a> · <a href="../quiz/">Quiz archive</a> · <a href="../contact.html">Contact</a> · <a href="../terms.html">Terms</a> · <a href="../privacy.html">Privacy policy</a></p>
+</main>
+{% include game-screen.html id="ladder" %}
 </body>
 </html>
