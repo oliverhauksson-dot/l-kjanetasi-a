@@ -113,8 +113,9 @@
   const ladder = {
     W, H, color: 'var(--lime)', title: 'Word Ladder', label: 'Points', typing: true, quietScore: true, noBoard: true,
     hint: 'Type a word and press <kbd>Enter</kbd>, or tap the letters. <kbd>Space</kbd> for a hint, <kbd>Backspace</kbd> on an empty row to undo. <kbd>Esc</kbd> to leave',
-    // For the front page's Daily Challenge box.
+    // For the Daily Challenge box, and the past days on games/ladder.html (js/ladder-days.js).
     daily: dailyPuzzle,
+    answer: (day) => { const p = dailyPuzzle(day); return bestWay(p.start, p.target); }, // One shortest way, as a list of words.
     result: (day) => results()[day] || null,
     reset() {
       loadWords();
