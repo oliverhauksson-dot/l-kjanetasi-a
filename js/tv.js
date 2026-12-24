@@ -34,6 +34,7 @@
   const KEEP = 3; // The server keeps this many runs per game per day (TV_KEEP in leaderboard/worker.js).
   const MAX_FRAMES = 300000; // About 80 minutes at 60 frames a second. A longer run is not sent.
   const MAX_INPUT = 1000000; // Bytes of keys, taps and drags in one run, unzipped. A real run is far below it.
+  const MAX_AT_ONCE = 60; // Keys, taps and drags between two frames. A real run has one or two, a few more after a hiccup.
   const MAX_CHARS = 120000; // The same limit as TAPE_MAX in leaderboard/worker.js.
   const load = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
   const keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
@@ -85,12 +86,14 @@
     }
     return { bytes: new Uint8Array(out), keys };
   }
-  function eventList(u8, keys) {
+  // Throws when the input can't be from a real run of this many frames.
+  function eventList(u8, keys, frames) {
     const list = [];
-    let i = 0, at = 0, px = 0, py = 0;
+    let i = 0, at = 0, px = 0, py = 0, same = 0;
     const get = () => { let n = 0, m = 1, b; do { if (i >= u8.length) throw new Error('cut short'); b = u8[i++]; n += (b % 128) * m; m *= 128; } while (b >= 128); return n; };
     while (i < u8.length) {
-      at += get();
+      const gap = get(); at += gap; same = gap ? 1 : same + 1;
+      if (!(at <= frames) || same > MAX_AT_ONCE) throw new Error('not real input');
       const b = get(), h = { at, kind: KINDS[b % 8], down: !!(b & 8), repeat: !!(b & 16), lag: -1 };
       if (!h.kind) throw new Error('unknown input');
       if (h.kind === 'key') { h.code = keys[get()]; if (typeof h.code !== 'string') throw new Error('unknown key'); }
@@ -119,7 +122,9 @@
     }
     if (F.length !== t.n || F.length > MAX_FRAMES) throw new Error('wrong length');
     let total = 0; for (let i = 0; i < F.length; i++) total += F[i];
-    return { g: t.g, gv: t.gv, seed: t.seed >>> 0, coarse: !!(t.env & 1), calm: !!(t.env & 2), score: t.score, F, E: eventList(E, Array.isArray(t.k) ? t.k : []), total: total / TICK };
+    const input = eventList(E, Array.isArray(t.k) ? t.k : [], F.length);
+    if (input.length > 1000 + (total / TICK) * 1000) throw new Error('not real input'); // 1000 a second: not even the quickest mouse.
+    return { g: t.g, gv: t.gv, seed: t.seed >>> 0, coarse: !!(t.env & 1), calm: !!(t.env & 2), score: t.score, F, E: input, total: total / TICK };
   }
 
   /* ---------- 2. A second copy of a game ----------
@@ -304,8 +309,8 @@
     const turn = S.busy.then(async () => {
       try {
         const P = player(S, T); P.start();
-        let t0 = performance.now(), n = 0;
-        while (P.step()) if (++n % 16 === 0 && performance.now() - t0 > 6) { await sleep(0); t0 = performance.now(); }
+        let t0 = performance.now();
+        while (P.step()) if (performance.now() - t0 > 6) { await sleep(0); t0 = performance.now(); }
         return P.ok;
       } catch (e) { return false; }
     });
@@ -644,13 +649,13 @@
       if (state === 'off') tune(firstChannel());
       else if (state === 'tuning') drawSnow();
       else if (state === 'play') {
+        const t0 = performance.now(); // The steps of one frame stop after a few milliseconds, whatever the run looks like. The next frame goes on from there.
         if (P.time < lapseTo) {
           // With "reduce motion" the fast part is skipped, not shown: the picture stands still until it is over.
-          const to = calmMq.matches ? lapseTo : Math.min(lapseTo, P.time + dt * speed), t0 = performance.now();
-          let n = 0;
-          while (P.time < to && P.step()) if (++n % 8 === 0 && performance.now() - t0 > 7) break;
+          const to = calmMq.matches ? lapseTo : Math.min(lapseTo, P.time + dt * speed);
+          while (P.time < to && P.step()) if (performance.now() - t0 > 7) break;
           want = P.time;
-        } else { want = Math.min(want + dt, P.time + 0.25); while (P.time < want && P.step()); }
+        } else { want = Math.min(want + dt, P.time + 0.25); while (P.time < want && P.step()) if (performance.now() - t0 > 12) break; }
         if (!(calmMq.matches && P.time < lapseTo)) paint(S);
         paintLive();
         if (P.ended) { if (P.ok) finish(); else { known(now, false); tune(ch + 1); } }

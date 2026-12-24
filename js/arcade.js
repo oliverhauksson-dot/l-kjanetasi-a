@@ -864,13 +864,20 @@
     writeJSON('arcade:outbox', left.concat(added).slice(-30));
     return !bad;
   }
-  // Things that stay on this device (Flip Rider's levels, bikes and coins, today's ladder, Wingsuit's records): each name on a
-  // shared device has its own. While a player is away theirs wait under <key>@<name> (empty: that player had none).
-  const OWN_SAVES = ['arcade:fliprider-levels', 'arcade:ladder-days', 'arcade:ladder', 'wingsuit.flightRecords.v1', 'arcade:rhythm-save', 'territory:save'];
+  // Things that stay on this device (Flip Rider's levels, bikes and coins, today's ladder, Wingsuit's records, the bests that
+  // have no leaderboard): each name on a shared device has its own. While a player is away theirs wait under <key>@<name>
+  // (empty: that player had none).
+  const OWN_SAVES = ['arcade:fliprider-levels', 'arcade:ladder-days', 'arcade:ladder', 'wingsuit.flightRecords.v1', 'arcade:rhythm-save', 'territory:save',
+    'arcade:towergrind', 'arcade:towergrindwave', 'arcade:slicerelax', 'arcade:lights-fast', 'arcade:ski-outfit'];
+  // Flip Rider's ghosts (your best run of a level, one key per level) go along with its levels. who: '' for the ones in use now,
+  // '@<name>' for the ones that wait for that player.
+  const ghosts = (who) => { try { return Object.keys(localStorage).filter((k) => /^arcade:fliprider-ghost-\d+(@|$)/.test(k) && k.replace(/^[^@]*/, '') === who); } catch (e) { return []; } };
   // arcade:kept@<name>: the scores, streak and badges of a player who left, until they are saved with that name (they may have left without internet).
   const dropKept = (name) => { try { localStorage.removeItem('arcade:kept@' + name); } catch (e) {} };
   function putAway(name) {
     try { if (localStorage.getItem('arcade:kept@' + name) === null) localStorage.setItem('arcade:kept@' + name, JSON.stringify(collect())); } catch (e) {}
+    let first = false; try { first = localStorage.getItem(OWN_SAVES[0] + '@' + name) === null; } catch (e) {}
+    if (first) ghosts('').forEach((k) => { try { localStorage.setItem(k + '@' + name, localStorage.getItem(k)); localStorage.removeItem(k); } catch (e) {} });
     OWN_SAVES.forEach((k) => { try {
       if (localStorage.getItem(k + '@' + name) !== null) return; // Put away already: what is here now is somebody else's.
       localStorage.setItem(k + '@' + name, localStorage.getItem(k) || ''); localStorage.removeItem(k);
@@ -878,7 +885,11 @@
     emit('own');
   }
   function takeOut(name) {
-    let moved = false;
+    let moved = false, away = false; try { away = localStorage.getItem(OWN_SAVES[0] + '@' + name) !== null; } catch (e) {}
+    if (away) {
+      ghosts('').forEach((k) => { try { localStorage.removeItem(k); } catch (e) {} }); // A guest's.
+      ghosts('@' + name).forEach((k) => { try { localStorage.setItem(k.split('@')[0], localStorage.getItem(k)); localStorage.removeItem(k); } catch (e) {} });
+    }
     OWN_SAVES.forEach((k) => { try {
       const was = localStorage.getItem(k + '@' + name);
       if (was === null) return;

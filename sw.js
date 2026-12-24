@@ -51,13 +51,25 @@ async function version() {
   try { const { v } = await (await fetch('version.json', { cache: 'no-store' })).json(); return /^\d+$/.test(v) ? '?v=' + v : ''; } catch (e) { return ''; }
 }
 
+// GitHub gives every file a new mark (ETag) each time the site is published, also the files that did not change. The mark
+// ends with the file's size, so a file with the same size is most likely the same file. That saves a returning visitor
+// about 0.3 MB of games after every update. A copy older than a week is always asked for again, in case it did change.
+const WEEK = 7 * 24 * 60 * 60 * 1000;
+const sizeOf = (res) => ((res.headers.get('etag') || '').match(/-([0-9a-f]+)"$/) || [])[1];
+
 // Saves one file, under its plain name (without ?v=...), so there is one copy per file.
 // Everything in css/ and js/ is asked for with ?v=, as the pages do; only js/vendor/ and the fonts are not.
 async function save(c, u, v) {
   try {
     const key = new URL(u, self.location).href, old = await c.match(key), tag = old && old.headers.get('etag');
-    // Saved before: only ask if it has changed. (When it hasn't, the answer is a short "no", 304, and the saved copy stays.)
-    const res = await fetch(key + (/^(css|js)\//.test(u) && !u.startsWith('js/vendor/') ? v : ''), tag ? { headers: { 'If-None-Match': tag } } : {});
+    const from = key + (/^(css|js)\//.test(u) && !u.startsWith('js/vendor/') ? v : '');
+    // Saved before: only ask if it has changed.
+    if (old && sizeOf(old) && Date.now() - Date.parse(old.headers.get('date')) < WEEK) {
+      const now = await fetch(from, { method: 'HEAD' });
+      if (now.ok && sizeOf(now) === sizeOf(old)) return;
+    }
+    // (When it hasn't changed at all, the answer is a short "no", 304, and the saved copy stays.)
+    const res = await fetch(from, tag ? { headers: { 'If-None-Match': tag } } : {});
     if (res.status === 200 && res.type === 'basic') await c.put(key, res);
   } catch (e) { /* One missing file must not stop the rest from being saved. */ }
 }

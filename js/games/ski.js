@@ -350,7 +350,9 @@
   const SLOTS = [['ride', 'RIDE'], ['jacket', 'JACKET'], ['pants', 'PANTS'], ['hat', 'HAT'], ['lens', 'GOGGLES'], ['skis', 'SKIS'], ['fit', 'FIT']];
   const bestScore = () => (Arcade.store && Arcade.store.get('ski')) || 0;
   const unlocked = (it) => !it.at || bestScore() >= it.at;
-  let outfit = (() => { try { return JSON.parse(localStorage.getItem('arcade:ski-outfit')) || {}; } catch (e) { return {}; } })();
+  const readOutfit = () => { try { return JSON.parse(localStorage.getItem('arcade:ski-outfit')) || {}; } catch (e) { return {}; } };
+  let outfit = readOutfit();
+  Arcade.on('own', () => { outfit = readOutfit(); if (S) applyOutfit(S.skier); }); // Another player on this device (OWN_SAVES in js/arcade.js).
   const pick = (slot, o = outfit) => { const list = OUTFIT[slot], i = clamp(o[slot] | 0, 0, list.length - 1); return list[i]; };
   function saveOutfit() { try { localStorage.setItem('arcade:ski-outfit', JSON.stringify(outfit)); } catch (e) {} }
 
