@@ -872,15 +872,20 @@
   // Flip Rider's ghosts (your best run of a level, one key per level) go along with its levels. who: '' for the ones in use now,
   // '@<name>' for the ones that wait for that player.
   const ghosts = (who) => { try { return Object.keys(localStorage).filter((k) => /^arcade:fliprider-ghost-\d+(@|$)/.test(k) && k.replace(/^[^@]*/, '') === who); } catch (e) { return []; } };
+  // Gives a save another key. The old one goes first, so it also works when the browser's storage is nearly full.
+  function move(from, to) {
+    const v = localStorage.getItem(from); localStorage.removeItem(from);
+    try { localStorage.setItem(to, v || ''); } catch (e) { if (v !== null) localStorage.setItem(from, v); throw e; }
+  }
   // arcade:kept@<name>: the scores, streak and badges of a player who left, until they are saved with that name (they may have left without internet).
   const dropKept = (name) => { try { localStorage.removeItem('arcade:kept@' + name); } catch (e) {} };
   function putAway(name) {
     try { if (localStorage.getItem('arcade:kept@' + name) === null) localStorage.setItem('arcade:kept@' + name, JSON.stringify(collect())); } catch (e) {}
     let first = false; try { first = localStorage.getItem(OWN_SAVES[0] + '@' + name) === null; } catch (e) {}
-    if (first) ghosts('').forEach((k) => { try { localStorage.setItem(k + '@' + name, localStorage.getItem(k)); localStorage.removeItem(k); } catch (e) {} });
+    if (first) ghosts('').forEach((k) => { try { move(k, k + '@' + name); } catch (e) {} });
     OWN_SAVES.forEach((k) => { try {
       if (localStorage.getItem(k + '@' + name) !== null) return; // Put away already: what is here now is somebody else's.
-      localStorage.setItem(k + '@' + name, localStorage.getItem(k) || ''); localStorage.removeItem(k);
+      move(k, k + '@' + name);
     } catch (e) {} });
     emit('own');
   }
@@ -888,13 +893,14 @@
     let moved = false, away = false; try { away = localStorage.getItem(OWN_SAVES[0] + '@' + name) !== null; } catch (e) {}
     if (away) {
       ghosts('').forEach((k) => { try { localStorage.removeItem(k); } catch (e) {} }); // A guest's.
-      ghosts('@' + name).forEach((k) => { try { localStorage.setItem(k.split('@')[0], localStorage.getItem(k)); localStorage.removeItem(k); } catch (e) {} });
+      ghosts('@' + name).forEach((k) => { try { move(k, k.split('@')[0]); } catch (e) {} });
     }
     OWN_SAVES.forEach((k) => { try {
       const was = localStorage.getItem(k + '@' + name);
       if (was === null) return;
-      if (was) localStorage.setItem(k, was); else localStorage.removeItem(k); // Empty: what is here now is a guest's.
-      localStorage.removeItem(k + '@' + name); moved = true;
+      localStorage.removeItem(k); // What is here now is a guest's.
+      if (was) move(k + '@' + name, k); else localStorage.removeItem(k + '@' + name);
+      moved = true;
     } catch (e) {} });
     if (moved) emit('own'); // Rhythm Jumper and Territory.io keep theirs in memory: they read it again.
   }

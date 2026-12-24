@@ -34,7 +34,7 @@
   const KEEP = 3; // The server keeps this many runs per game per day (TV_KEEP in leaderboard/worker.js).
   const MAX_FRAMES = 300000; // About 80 minutes at 60 frames a second. A longer run is not sent.
   const MAX_INPUT = 1000000; // Bytes of keys, taps and drags in one run, unzipped. A real run is far below it.
-  const MAX_AT_ONCE = 60; // Keys, taps and drags between two frames. A real run has one or two, a few more after a hiccup.
+  const MAX_RATE = 1000; // Keys, taps and drags: this many in one go, and this many more for every second played. A real run is far below it.
   const MAX_CHARS = 120000; // The same limit as TAPE_MAX in leaderboard/worker.js.
   const load = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
   const keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
@@ -86,14 +86,16 @@
     }
     return { bytes: new Uint8Array(out), keys };
   }
-  // Throws when the input can't be from a real run of this many frames.
-  function eventList(u8, keys, frames) {
+  // F: the frame times. Throws when the input can't be from a real run with these frames.
+  function eventList(u8, keys, F) {
     const list = [];
-    let i = 0, at = 0, px = 0, py = 0, same = 0;
+    let i = 0, at = 0, px = 0, py = 0, n = 0, busy = 0; // busy goes up with every key and tap, and down again as time passes.
     const get = () => { let n = 0, m = 1, b; do { if (i >= u8.length) throw new Error('cut short'); b = u8[i++]; n += (b % 128) * m; m *= 128; } while (b >= 128); return n; };
     while (i < u8.length) {
-      const gap = get(); at += gap; same = gap ? 1 : same + 1;
-      if (!(at <= frames) || same > MAX_AT_ONCE) throw new Error('not real input');
+      at += get();
+      if (!(at <= F.length)) throw new Error('not real input');
+      while (n < at) busy = Math.max(0, busy - F[n++] / TICK * MAX_RATE);
+      if (++busy > MAX_RATE) throw new Error('not real input');
       const b = get(), h = { at, kind: KINDS[b % 8], down: !!(b & 8), repeat: !!(b & 16), lag: -1 };
       if (!h.kind) throw new Error('unknown input');
       if (h.kind === 'key') { h.code = keys[get()]; if (typeof h.code !== 'string') throw new Error('unknown key'); }
@@ -122,9 +124,7 @@
     }
     if (F.length !== t.n || F.length > MAX_FRAMES) throw new Error('wrong length');
     let total = 0; for (let i = 0; i < F.length; i++) total += F[i];
-    const input = eventList(E, Array.isArray(t.k) ? t.k : [], F.length);
-    if (input.length > 1000 + (total / TICK) * 1000) throw new Error('not real input'); // 1000 a second: not even the quickest mouse.
-    return { g: t.g, gv: t.gv, seed: t.seed >>> 0, coarse: !!(t.env & 1), calm: !!(t.env & 2), score: t.score, F, E: input, total: total / TICK };
+    return { g: t.g, gv: t.gv, seed: t.seed >>> 0, coarse: !!(t.env & 1), calm: !!(t.env & 2), score: t.score, F, E: eventList(E, Array.isArray(t.k) ? t.k : [], F), total: total / TICK };
   }
 
   /* ---------- 2. A second copy of a game ----------

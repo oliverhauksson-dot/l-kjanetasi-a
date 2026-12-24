@@ -65,8 +65,9 @@ async function save(c, u, v) {
     const from = key + (/^(css|js)\//.test(u) && !u.startsWith('js/vendor/') ? v : '');
     // Saved before: only ask if it has changed.
     if (old && sizeOf(old) && Date.now() - Date.parse(old.headers.get('date')) < WEEK) {
-      const now = await fetch(from, { method: 'HEAD' });
-      if (now.ok && sizeOf(now) === sizeOf(old)) return;
+      // A name without ?v= can be in the browser's own cache from before the update: no-cache asks the server.
+      const now = await fetch(from, { method: 'HEAD', cache: from === key ? 'no-cache' : 'default' }).catch(() => null);
+      if (now && now.ok && sizeOf(now) === sizeOf(old)) return;
     }
     // (When it hasn't changed at all, the answer is a short "no", 304, and the saved copy stays.)
     const res = await fetch(from, tag ? { headers: { 'If-None-Match': tag } } : {});
