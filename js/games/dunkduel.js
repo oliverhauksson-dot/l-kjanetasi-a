@@ -19,6 +19,9 @@
    Z V or K super.
    Phone: buttons on the screen, held sideways (the whole court) or upright (the picture follows the ball).
 
+   On jurtu.com a finished match counts for the streak and the badges (Arcade.ended), and the best score is the number of
+   cups won. There is no leaderboard (noBoard).
+
    Sizes are in court units: the court is 960 wide, the floor line the feet stand on is y = FLOOR. Up is minus. */
 (() => {
   const { ctx, clamp, sfx, cached } = Arcade;
@@ -160,12 +163,13 @@
 
   /* ---------- Saved on this device ---------- */
   const SAVE = 'dunkduel-save';
-  const save = (() => {
+  const readSave = () => {
     let d = null; try { d = JSON.parse(localStorage.getItem(SAVE) || 'null'); } catch (e) { d = null; }
     d = d && typeof d === 'object' ? d : {};
     const ok = (v, n, or) => (Number.isInteger(v) && v >= 0 && v < n ? v : or);
     return { me: ok(d.me, CHARS.length, 0), foe: ok(d.foe, CHARS.length, 1), level: ok(d.level, 3, 0), wins: Number(d.wins) || 0, leaps: Number(d.leaps) || 0, cups: Number(d.cups) || 0, cup: d.cup || null };
-  })();
+  };
+  const save = readSave();
   const keep = () => { try { localStorage.setItem(SAVE, JSON.stringify(save)); } catch (e) { /* Private mode: nothing is kept. */ } };
 
   /* ---------- Sound (made in code, nothing to download) ---------- */
@@ -245,7 +249,7 @@
   /* ---------- The game ---------- */
   const game = {
     get W() { layout(); return view.W; }, get H() { return view.H; },
-    color: 'var(--amber)', title: 'Dunk Duel', label: 'Points', quietScore: true, TUNE, CHARS, LEVELS, PLACES, setCourt, court: () => court, canLeap,
+    color: 'var(--amber)', title: 'Dunk Duel', label: 'Points', bestLabel: 'Cups', quietScore: true, noBoard: true, TUNE, CHARS, LEVELS, PLACES, setCourt, court: () => court, canLeap,
     intro: 'Pick a star and play 1 on 1, against the computer, or win the knockout cup.',
     hint: 'Hold <kbd>Space</kbd> to jump and let go in the green. <kbd>A</kbd><kbd>D</kbd> move, <kbd>E</kbd> steal, <kbd>W</kbd> block or fake, <kbd>Shift</kbd> dash, <kbd>Z</kbd> super.',
 
@@ -371,6 +375,7 @@
         if (this.cup) cupResult(save.cup, this.score);
         confetti(this, 90, [kitOf(this.p[w].c), this.p[w].c.kit.b, '#ffffff']);
         if (this.onEnd) this.onEnd(this);
+        if (Arcade.ended) Arcade.ended(save.cups);
         return true;
       }
       if (this.clock <= 0 && !this.golden) { this.golden = true; this.say('NEXT BASKET WINS', '#ffd23f', 1.6); this.shotClock = SHOT_CLOCK; }
@@ -881,7 +886,7 @@
      the ball, with the buttons under it. */
   const view = { W: 960, H: 540, w: 960, h: 540, z: 1, top: 0, tall: false };
   function layout() {
-    const r = innerWidth / Math.max(1, innerHeight);
+    const box = Arcade.room && Arcade.room(), r = box ? box.w / Math.max(1, box.h) : innerWidth / Math.max(1, innerHeight); // room: what the site has left for the game under its own bar.
     if (r < 0.9) Object.assign(view, { tall: true, W: 540, H: Math.round(clamp(540 / r, 760, 1180)), w: 540, z: 0.92, top: 118, h: 0 }), view.h = Math.round(540 * view.z) - 30;
     else { const W = Math.round(clamp(540 * r, 900, 1200)); Object.assign(view, { tall: false, W, H: 540, w: W, h: 540, z: Math.min(1, W / 960), top: 0 }); }
   }
@@ -1496,7 +1501,7 @@
   function cupResult(c, score) {
     const r = c.res.length, f = field(c, r), all = (q) => q.filter((v, i) => i % 2 === 0).map((a, i) => guess(a, q[i * 2 + 1])), res = all(f), at = f.indexOf(c.me), won = score[0] > score[1];
     res[at >> 1] = at % 2 ? [score[1], score[0]] : [score[0], score[1]]; c.res.push(res);
-    if (!won) { c.done = 1; while (c.res.length < 4) c.res.push(all(field(c, c.res.length))); } else if (r === 3) { c.done = 2; save.cups++; }
+    if (!won) { c.done = 1; while (c.res.length < 4) c.res.push(all(field(c, c.res.length))); } else if (r === 3) { c.done = 2; save.cups = Math.max(save.cups, (Arcade.store && Arcade.store.get('dunkduel')) || 0) + 1; } // The site can know of cups won on another device.
     c.out = won ? -1 : r; keep();
   }
   // What came out of the device's memory might be broken or from an older version.
@@ -1507,6 +1512,7 @@
     } catch (e) { return null; }
   }
   save.cup = goodCup(save.cup);
+  if (Arcade.on) Arcade.on('own', () => { Object.assign(save, readSave()); save.cup = goodCup(save.cup); }); // Another player on this device (OWN_SAVES in js/arcade.js).
 
   // The trophy: (0, 0) is the middle of its foot, about 100 high.
   function trophy(g, x, y, s) {
