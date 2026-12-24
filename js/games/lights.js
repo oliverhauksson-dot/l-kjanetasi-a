@@ -153,7 +153,9 @@
       this.squish[who] = 1;
       switch (this.state) {
         case 'ready': this.lights(); sfx.tone(520, 0.06); break;
-        case 'lights': case 'hold': this.jump(who); break;
+        case 'lights': if (this.t < FIRST) break; // The other player's "Tap to start", or a double tap: no red light is on yet.
+        // falls through
+        case 'hold': this.jump(who); break;
         case 'go': {
           if (this.goAt === null) { this.jump(who); break; } // The green lights are not on the screen yet.
           const ms = Math.round(at - this.goAt);
@@ -198,6 +200,8 @@
       if (avg < 180) Arcade.stat('lightsfast');
       over(avg, 'Your average over 5 starts is ' + avg + ' ms. Fastest start: ' + best + ' ms.' + (this.jumps ? ' 1 jump start.' : ''), rankOf(avg) + '!');
     },
+    // Leaving while the time of the last start is still shown: all five are done, so the average counts.
+    finishNow() { if (this.mode === 'solo' && this.state === 'result' && this.times.length >= STARTS) this.finish(); },
 
     update(dt) {
       const now = performance.now();

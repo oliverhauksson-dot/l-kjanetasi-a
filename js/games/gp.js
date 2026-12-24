@@ -28,7 +28,13 @@
 
   let T = null, failed = false;
   const here = typeof document !== 'undefined' && document.currentScript ? document.currentScript.src : (typeof location !== 'undefined' ? location.href : '');
-  if (!window.GP_NO_3D) import(new URL('../vendor/three.module.min.js', here).href).then((m) => { T = m; }, () => { failed = true; });
+  // Asked for again each time the game is opened, until it is there. The ?again is for browsers that remember a failed import.
+  let tries = 0;
+  const load3d = () => {
+    failed = false;
+    import(new URL('../vendor/three.module.min.js', here).href + (tries++ ? '?again=' + tries : '')).then((m) => { T = m; }, () => { failed = true; });
+  };
+  if (!window.GP_NO_3D) load3d();
 
   const W = 400, H = 640, TAU = Math.PI * 2, DS = 2, G = 9.81;
   const LAPS = 5, TT_LAPS = 3, FRIEND_LAPS = 3;
@@ -348,6 +354,7 @@
     totalLaps() { return this.mode === 'tt' ? TT_LAPS : this.net ? FRIEND_LAPS : LAPS; },
 
     reset() {
+      if (failed && !T) load3d();
       // A friend's challenge link can name the track (&board=gpvalley).
       const b = params.get('board'), i = TRACKS.findIndex((t) => t.board === b);
       if (i >= 0 && !this.usedLink) { this.ti = i; this.usedLink = true; }
@@ -358,7 +365,7 @@
       setScore('-:--.--');
     },
     // Closing the game also gives the 3D picture's memory back (see Arcade.free3d). draw() builds it again next time.
-    stop() { engineSound(0); this.leave(true); if (R) { lastQ = R.q; if (S) disposeScene(); if (Arcade.free3d) Arcade.free3d(R); R = null; } },
+    stop() { engineSound(0); this.leave(true); lastQ = null; if (R) { if (S) disposeScene(); if (Arcade.free3d) Arcade.free3d(R); R = null; } },
 
     /* ---------- Starting a race ---------- */
     begin() {
@@ -366,6 +373,7 @@
       store.set('gptrack', this.ti); store.set('gpmode', this.mode === 'tt' ? 1 : 0);
       if (Arcade.best) Arcade.best(this.boardId);
       this.t = 0; this.cars = []; this.bestLap = null; this.lightsT = 0; this.lights = 0; this.jump = 0; this.radio = {};
+      this.fingers.clear(); this.btn = {};
       const mk = carState;
       if (this.mode === 'tt') {
         const me = this.me = mk(ME, false);
@@ -411,7 +419,8 @@
         if (this.keys.u && this.lights >= 1 && !this.jump) { this.jump = 1; } // Gas before the lights go out: a jump start.
         if (this.outAt !== undefined && this.gridT >= this.outAt) {
           this.outAt = undefined; this.lights = 0; this.phase = 'race'; this.lightsOut = true; this.t = 0;
-          this.outWall = performance.now() / 1000; // Friends' finish times count from here, by the clock (a pause doesn't stop it).
+          // Friends' finish times count from here, by the clock (a pause doesn't stop it). Pausing on the grid doesn't either: see outBy.
+          const now = performance.now() / 1000; this.outWall = this.net ? Math.min(now, this.net.outBy) : now;
           sfx.tone(880, 0.4, 'square', 0.06);
           if (this.jump) this.say('JUMP START', '+5 second penalty', '#ff6b9a', 1500);
           else this.say('GO GO GO!', '', '#b8e65c', 700);
@@ -434,7 +443,7 @@
     // Lap counting, lap times and the finish.
     laps(c) {
       const tr = this.tr, total = this.totalLaps();
-      if (c.finished) return;
+      if (c.finished || c.dnf) return; // dnf: a friends race ran out of time. The car still drives home, but that is no finish.
       const done = Math.floor(c.prog / tr.L);
       if (this.mode === 'tt' && !c.timed && c.prog >= 0) { c.timed = true; c.lapStart = this.t - c.prog / Math.max(1, c.v); c.clean = true; c.laps = 0; return; }
       if (done > c.laps && c.prog >= 0) {
@@ -484,6 +493,9 @@
         if (prev === null || p < prev) store.set('gp', p);
       }
     },
+    // The player leaves, and the race is over but CONTINUE was never pressed: the lap counts all the same.
+    // (A friends race has nothing to save: it goes back to its room.)
+    finishNow() { if (this.net) return; if (this.phase === 'done') this.showResults(); this.end(); },
     end() {
       if (this.phase !== 'results') return;
       if (this.net) { this.backToRoom(); return; }
@@ -624,7 +636,8 @@
       }
       const p = c.pit;
       let toBox = c.box * DS - c.s; if (toBox < -tr.L / 2) toBox += tr.L;
-      if (p.stage === 'in' && c.v < 0.4 && Math.abs(toBox) < 1.2) { p.stage = 'stop'; p.t = 0; p.f0 = c.fuel; p.need = TYRE_STOP + FILL_TIME * (1 - c.fuel); c.v = 0; sfx.tone(660, 0.1, 'square', 0.05); }
+      // A car that came in too fast slides past its box: it is served where it stops (it can't go back).
+      if (p.stage === 'in' && c.v < 0.4 && toBox < 1.2) { p.stage = 'stop'; p.t = 0; p.f0 = c.fuel; p.need = TYRE_STOP + FILL_TIME * (1 - c.fuel); c.v = 0; sfx.tone(660, 0.1, 'square', 0.05); }
       if (p.stage === 'stop') {
         p.t += dt; c.v = 0;
         c.fuel = Math.min(1, p.f0 + (1 - p.f0) * p.t / Math.max(0.1, p.need - 0.2));
@@ -786,16 +799,22 @@
       }
       if (this.phase === 'join') {
         const ch = (e.key || '').toUpperCase();
-        if (e.code === 'Backspace') this.typeCode(null);
+        if (e.code === 'Backspace') { if (this.typed) this.typeCode(null); else this.toScreen('friends'); }
         else if (e.code === 'Enter') this.typeCode('GO');
         else if (ch.length === 1 && /[A-Z]/.test(ch)) this.typeCode(ch);
         return;
       }
-      if (this.phase === 'friends') { if (e.code === 'Enter' || e.code === 'Space') this.makeRoom(); return; }
+      if (this.phase === 'friends') {
+        if (e.code === 'Enter' || e.code === 'Space') this.makeRoom();
+        else if (e.code === 'KeyJ') this.toScreen('join');
+        else if (e.code === 'Backspace') this.toScreen('menu');
+        return;
+      }
       if (this.phase === 'room') {
         if (k === 'l') this.roomTrack(-1);
         else if (k === 'r') this.roomTrack(1);
         else if (e.code === 'Enter' || e.code === 'Space') this.roomStart();
+        else if (e.code === 'Backspace') this.leave();
         return;
       }
       if (this.phase === 'results' && (e.code === 'Enter' || e.code === 'Space')) { this.end(); return; }
@@ -808,9 +827,10 @@
     // A finger or click on the game: buttons in the menu, on the results and while racing.
     touch(kind, id, p) {
       if (kind === 'down') this.keyGas = false;
+      if (kind === 'gone') this.fingers.delete(id); // The phone took the finger away (a system gesture): nothing is pressed.
+      if (kind === 'up') this.fingers.delete(id); // On every screen: a thumb that lifts on the results must not brake in the next race.
       if (this.phase === 'race' || this.phase === 'grid' || this.phase === 'done') {
-        if (kind === 'up') { this.fingers.delete(id); }
-        else {
+        if (kind !== 'up' && kind !== 'gone') {
           const b = this.ui.find((u) => u.hold && p.x >= u.x && p.x <= u.x + u.w && p.y >= u.y && p.y <= u.y + u.h);
           if (b) this.fingers.set(id, b.hold); else if (kind === 'down') this.fingers.set(id, null);
           if (kind === 'down' && b === undefined) {
@@ -818,16 +838,19 @@
             if (t) t.tap();
           }
         }
-        this.btn = {}; for (const v of this.fingers.values()) if (v) this.btn[v] = true;
+        this.holdBtns();
         return;
       }
       if (kind === 'down') this.downAt = p;
+      if (kind === 'gone') this.downAt = null;
       if (kind !== 'up' || !this.downAt) return;
       const t = this.ui.find((u) => u.tap && p.x >= u.x - 4 && p.x <= u.x + u.w + 4 && p.y >= u.y - 4 && p.y <= u.y + u.h + 4);
       this.downAt = null;
       if (t) t.tap();
       else if (this.phase === 'results') this.end();
     },
+    // Which buttons are held now, from the fingers that are down.
+    holdBtns() { this.btn = {}; for (const v of this.fingers.values()) if (v) this.btn[v] = true; },
     fingers: new Map(), ui: [],
     askTilt() {
       if (this.tilt) { this.tilt = false; store.set('gptilt', 0); return; }
@@ -864,8 +887,12 @@
       const name = Arcade.player && Arcade.player.lastName ? Arcade.player.lastName() : '';
       const net = { code, make, tries, you: 0, host: 0, players: [], phase: 'lobby', track: this.ti, results: {}, race: null, error: '', lag: 0.1, pingT: 2, pingAt: 0, sendT: 0, open: false, ws: null };
       this.net = net; this.toScreen('room');
-      try { net.ws = new WebSocket(raceUrl() + code + '?name=' + encodeURIComponent(name) + (make ? '&make=1&track=' + this.ti : '')); } catch (e) { this.netClosed(net); return; }
+      // So the room knows this phone again when its line dropped and the room has not noticed yet. The others never see it.
+      this.netKey = this.netKey || Math.random().toString(36).slice(2) + Date.now().toString(36);
+      try { net.ws = new WebSocket(raceUrl() + code + '?name=' + encodeURIComponent(name) + '&key=' + this.netKey + (make ? '&make=1&track=' + this.ti : '')); } catch (e) { this.netClosed(net); return; }
       net.ws.onopen = () => { net.open = true; };
+      // Keeps the line open. Not from the game loop: that stands still while the page is in the background.
+      net.pinger = setInterval(() => this.netPing(net), 20000);
       net.ws.onmessage = (e) => { if (this.net === net) this.onNet(net, e.data); };
       net.ws.onclose = () => { if (this.net === net) this.netClosed(net); };
     },
@@ -873,16 +900,23 @@
     leave(quiet) {
       const net = this.net;
       if (!net) return;
-      this.net = null;
+      this.net = null; clearInterval(net.pinger);
       if (net.ws) { net.ws.onclose = null; net.ws.onmessage = null; try { net.ws.close(1000); } catch (e) {} }
       this.mode = saved('gpmode', 0) === 1 ? 'tt' : 'race';
       if (!quiet) this.toScreen('friends');
     },
     netClosed(net) {
-      net.ws = null;
+      net.ws = null; clearInterval(net.pinger);
       // The code was already in use: pick another one (a few tries).
       if (net.make && net.error === 'taken' && net.tries < 5) { this.connect(newCode(), true, net.tries + 1); return; }
-      const msg = net.error && net.error !== 'taken' ? net.error : net.open ? 'Lost the connection to the room.' : 'Can\'t reach the race server. Check your connection and try again.';
+      // The line dropped in the room (a phone often does that while its player sends the code to a friend): go back in.
+      // again: it was tried, and the room hasn't answered yet, so it is not tried for ever.
+      if (this.phase === 'room' && net.open && !net.error && !net.again) {
+        this.connect(net.code, false, 0);
+        if (this.net) { this.net.again = true; this.net.made = net.make || net.made; }
+        return;
+      }
+      const msg = net.again ? 'Lost the connection to the room.' : net.error && net.error !== 'taken' ? net.error : net.open ? 'Lost the connection to the room.' : 'Can\'t reach the race server. Check your connection and try again.';
       if (this.me && !MENUS.has(this.phase)) {
         // In a race: finish it on your own.
         net.lost = true;
@@ -891,7 +925,7 @@
         return;
       }
       this.leave(true);
-      this.toScreen(net.make ? 'friends' : 'join', msg);
+      this.toScreen(net.make || net.made ? 'friends' : 'join', msg);
     },
     netSendRaw(msg) {
       const ws = this.net && this.net.ws;
@@ -907,6 +941,7 @@
       else if (m.t === 'error') net.error = String(m.msg || '');
       else if (m.t === 'room') {
         const was = net.players.length;
+        net.again = false; // We are in: the next time the line drops, it is tried again.
         net.code = m.code; net.host = m.host; net.players = m.players || []; net.phase = m.phase; net.track = m.track;
         if (this.phase === 'room' && m.track !== this.ti) this.ti = m.track;
         for (const c of this.cars) if (c.remote && !net.players.some((p) => p.id === c.id)) c.left = true;
@@ -924,11 +959,12 @@
         }
       }
     },
-    // Every step: a ping now and then (keeps the line open, and measures how long news takes).
+    // A ping keeps the line open, and measures how long news takes. Every 20 seconds (see connect), and every 2 in a race.
+    netPing(net) { net.pingAt = performance.now() / 1000; this.netSendRaw('ping'); },
     netTick(dt) {
       const net = this.net;
       net.pingT -= dt;
-      if (net.pingT <= 0) { net.pingT = this.me && !MENUS.has(this.phase) ? 2 : 20; net.pingAt = performance.now() / 1000; this.netSendRaw('ping'); }
+      if (net.pingT <= 0 && this.me && !MENUS.has(this.phase)) { net.pingT = 2; this.netPing(net); }
     },
     // In a race: send my car, and move the friends' cars.
     netStep(dt) {
@@ -997,6 +1033,9 @@
       this.t = 0; this.cars = []; this.me = null; this.bestLap = null; this.lightsT = 0; this.lights = 0; this.jump = 0; this.radio = {};
       this.result = null; this.outAt = undefined; this.shake = 0; this.keys = {}; this.btn = {}; this.fingers.clear(); this.finalPlace = 0;
       net.race = m.race; net.results = {}; net.over = false; net.sendT = 0; net.pingT = 0;
+      // The race clock starts by this moment at the latest, also for someone who is in another tab: the five lights take
+      // 4.4 seconds, then the room's own wait, and 3 more for a phone that is slow to get going.
+      net.outBy = performance.now() / 1000 + 4.4 + (m.race.out || 0) + 3;
       m.race.grid.forEach((id, k) => {
         const p = net.players.find((q) => q.id === id), slot = p ? p.slot : k, name = p ? p.name : 'PLAYER ' + (slot + 1);
         const liv = SLOTS[slot % SLOTS.length], mine = id === net.you;
@@ -1340,6 +1379,7 @@
       this.uiBtn(50, 380, W - 100, 60, 'JOIN WITH A CODE', 'alt', () => this.toScreen('join'), 11);
       this.note(this.friendMsg, 474);
       this.uiBtn(W / 2 - 80, 548, 160, 44, '◀ BACK', 'alt', () => this.toScreen('menu'), 9);
+      if (!TOUCH) { ctx.font = font(6); ctx.fillStyle = C.muted; ctx.fillText('ENTER: MAKE A ROOM  ·  J: JOIN  ·  BACKSPACE: BACK', W / 2, 612); }
     },
     joinMenu() {
       this.shade();
@@ -1410,6 +1450,7 @@
       this.note(line, 476, C.ink);
       if (host && ok) this.uiBtn(W / 2 - 120, 500, 240, 56, 'START RACE', !raceOn && this.ready() ? 'go' : 'off', () => this.roomStart(), 14);
       this.uiBtn(W / 2 - 80, 574, 160, 44, 'LEAVE', 'alt', () => this.leave(), 9);
+      if (!TOUCH) { ctx.font = font(6); ctx.fillStyle = C.muted; ctx.fillText((host ? 'ENTER: START  ·  ' : '') + 'BACKSPACE: LEAVE', W / 2, 630); }
     },
     // The results of a friends race: filled in as friends cross the line.
     friendsResults() {
@@ -1564,7 +1605,7 @@
   /* =====================================================================
      The 3D world. Built once per track (the first time it is shown), and thrown away when another track is picked.
      ===================================================================== */
-  let R = null, S = null, lastQ = null; // lastQ: the picture quality this phone ended up at, kept for the next time the game is opened.
+  let R = null, S = null, lastQ = null; // lastQ: the picture quality the game was opened with (Arcade.gfx knows what helped here before).
   function initRenderer() {
     if (lastQ === null) lastQ = Arcade.gfx ? Arcade.gfx.start('gp', 2, -1) : 2;
     try { R = new T.WebGLRenderer({ antialias: lastQ >= 0, powerPreference: 'high-performance' }); } catch (e) { failed = true; R = null; return; }
@@ -2383,9 +2424,9 @@
     R.shadowMap.needsUpdate = true;
   }
   function renderScene(gm) {
-    // A phone that can't keep up (under about 40 frames a second for 3 seconds) gets a lighter picture.
+    // A phone that can't keep up (under about 40 frames a second for 3 seconds) gets a lighter picture, if that helps (see Arcade.gfx.step).
     const now = performance.now(), fdt = Math.min(0.1, (now - (R.last || now)) / 1000); R.last = now;
-    if (fdt > 0 && !game.keepQ) { R.watch += fdt; R.lag = R.lag * 0.96 + fdt * 0.04; if (R.watch > 3 && R.lag > 1 / 40 && R.q > -1) { quality(R.q - 1); if (Arcade.gfx) Arcade.gfx.keep('gp', R.q); } }
+    if (fdt > 0 && !game.keepQ) { R.watch += fdt; R.lag = R.lag * 0.96 + fdt * 0.04; if (R.watch > 3 && Arcade.gfx?.step) { const q = Arcade.gfx.step('gp', R, R.lag, 1 / 40); if (q !== R.q) quality(q); R.watch = 0; } }
     const t = performance.now() / 1000;
     if (S.water) S.water.material.color.setHSL(0.57, 0.6, 0.32 + Math.sin(t * 0.5) * 0.01);
     if (S.arch) S.arch.material.color.setHSL((t * 0.05) % 1, 0.8, 0.6);
@@ -2410,7 +2451,7 @@
     const toGame = (e) => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; };
     cv.addEventListener('pointerdown', (e) => { if (mine()) game.touch('down', e.pointerId, toGame(e)); });
     cv.addEventListener('pointermove', (e) => { if (mine() && (game.fingers.has(e.pointerId) || game.downAt)) game.touch('move', e.pointerId, toGame(e)); });
-    const up = (e) => { if (mine()) game.touch('up', e.pointerId, toGame(e)); else game.fingers.delete(e.pointerId); };
+    const up = (e) => { if (mine()) game.touch(e.type === 'pointercancel' ? 'gone' : 'up', e.pointerId, toGame(e)); else { game.fingers.delete(e.pointerId); game.holdBtns(); } }; // Lifted while paused: let go of the button too.
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   }
 

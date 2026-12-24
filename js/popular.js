@@ -17,6 +17,7 @@
   // Once per game per day from this browser, so the server isn't asked again and again.
   const A = window.Arcade;
   if (A && A.on) A.on('open', (d) => {
+    if (d.id === 'ladder') return; // The Daily Challenge is not one of the games the server counts.
     const day = today(), sent = load('arcade:counted');
     const games = sent && sent.day === day ? sent.games : [];
     if (games.includes(d.id)) return;
@@ -48,7 +49,7 @@
 
   // Fresh counts. The first time (nothing saved yet) the cards are sorted as soon as they arrive, unless the player is
   // already searching or has left the front page. After that they are only saved, so nothing jumps around under a finger.
-  if (!saved || !(Date.now() - saved.at < FRESH)) {
+  if (!saved || !(Math.abs(Date.now() - saved.at) < FRESH)) { // abs: saved in the future means the clock was wrong then.
     fetch(API + '/api/plays').then((r) => (r.ok ? r.json() : null)).then((d) => {
       if (!d || !d.plays) return;
       // The same answer says which games are liked most (see js/likes.js, which listens for 'arcade-plays').

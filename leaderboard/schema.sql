@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS players (
 );
 
 -- Wrong PINs from the last hour, so nobody can try all 10,000. The visitor is hashed like in hits.
+-- Also the new names from the last hour (name '*new', and 'new ' in front of who), so nobody can take hundreds of names.
 CREATE TABLE IF NOT EXISTS tries (
   who TEXT NOT NULL,
   name TEXT NOT NULL,
@@ -90,7 +91,7 @@ CREATE TABLE IF NOT EXISTS oopsed (
 
 -- Thumbs up (POST /api/likes). worker.js makes these three tables by itself too.
 -- One row per like. dev is a scrambled copy of the device's own random id (different for every game), who is the same
--- hashed visitor as in played.
+-- hashed visitor as in played. who is only needed on the day of the like, and is emptied after that.
 CREATE TABLE IF NOT EXISTS likes (
   game TEXT NOT NULL,
   dev TEXT NOT NULL,
@@ -115,7 +116,8 @@ CREATE INDEX IF NOT EXISTS likehits_by_day ON likehits (day);
 -- Jurtu TV (GET and POST /api/tv). worker.js makes these two tables by itself too.
 -- A "tape" is one recorded run: the player's keys and taps and how long every frame took, as text. Not video.
 -- One row per name per game per day (that name's best run of the day), at most 3 names per game per day. The newest 30
--- runs of each game are kept, so the TV can show a different one each day when nobody plays.
+-- runs of each game are kept, so the TV can show a different one each day when nobody plays. On top of that come at most
+-- 10 runs per game whose score is not on the board (yet): they are not shown.
 CREATE TABLE IF NOT EXISTS tapes (
   game TEXT NOT NULL,
   day TEXT NOT NULL,

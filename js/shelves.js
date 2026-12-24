@@ -64,6 +64,8 @@
   }
 
   // A row that goes on past the edge fades out there, so it is clear that it slides. also() hears every change.
+  // One listener for all rows: a listener for each row kept every old row in memory each time the rows were made again.
+  addEventListener('resize', () => home.querySelectorAll('.strip').forEach((s) => s.dispatchEvent(new Event('scroll'))));
   function edges(strip, also) {
     const paint = () => {
       const l = strip.scrollLeft > 4, r = strip.scrollLeft + strip.clientWidth < strip.scrollWidth - 4;
@@ -71,7 +73,6 @@
       if (also) also(l, r);
     };
     strip.addEventListener('scroll', paint, { passive: true });
-    addEventListener('resize', paint);
     requestAnimationFrame(paint);
   }
 

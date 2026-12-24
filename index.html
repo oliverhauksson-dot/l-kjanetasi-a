@@ -86,7 +86,7 @@
           "name": "Where are my scores saved?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Your best score for each game is saved in your own browser on your device. Clearing your browser data resets it."
+            "text": "Your best scores are saved in your own browser on your device. With a leaderboard name and PIN they are also saved with your name, so they follow you to your other devices. Without a name, clearing your browser data resets them."
           }
         },
         {
@@ -110,7 +110,7 @@
           "name": "Can I challenge a friend?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Yes. At game over, tap Challenge a friend and send the link. Your friend sees your score and plays the same game to beat it."
+            "text": "Yes, in most games. At game over, tap Challenge a friend and send the link. Your friend sees your score and plays the same game to beat it."
           }
         },
         {
@@ -253,7 +253,7 @@
     <section class="about" id="about">
       <h2>About jurtu.com</h2>
       <p>jurtu.com is a collection of {{ site.data.games | size }} classic-style games you can play for free in your browser, on a phone or a computer. There is nothing to download and no account to make. Your best score for each game is saved on your own device, and with a leaderboard name and PIN it follows you to your other devices.</p>
-      <p>New to a game? Open it and the start screen tells you the controls. On a phone you can swipe, tap and drag; on a computer use the arrow keys, Space and the mouse.</p>
+      <p>New to a game? Every game has a short guide with the controls and tips, linked below. On a phone you can swipe, tap and drag; on a computer use the arrow keys, Space and the mouse.</p>
       <p class="game-links">How to play: {% include game-links.html path="games/" %}</p>
     </section>
 
@@ -264,13 +264,13 @@
       <h3>Do the games work on phones?</h3>
       <p>Yes. Every game works on phones and tablets with touch controls (tap, swipe and drag), and on computers with the keyboard and mouse.</p>
       <h3>Where are my scores saved?</h3>
-      <p>Your best score for each game is saved in your own browser on your device. Clearing your browser data resets it.</p>
+      <p>Your best scores are saved in your own browser on your device. With a leaderboard name and PIN they are also saved with your name, so they follow you to your other devices. Without a name, clearing your browser data resets them.</p>
       <h3>What is the Daily Challenge?</h3>
       <p>Every day there is one Word Ladder puzzle, the same for everyone: get from one word to another by changing one letter at a time, with every step a real word. A new ladder comes at midnight, and it gets a little harder through the week. You get one try a day.</p>
       <h3>What are streaks and badges?</h3>
       <p>Finish a game every day to build a daily streak (the flame at the top). You also earn badges for things like a hole in one in Minigolf, 100 words in Word Guesser or solving the Daily Word Ladder 3 days in a row. Tap My badges to see them all. They are saved on your device, and with a leaderboard name they follow you to your other devices too.</p>
       <h3>Can I challenge a friend?</h3>
-      <p>Yes. At game over, tap Challenge a friend and send the link. Your friend sees your score and plays the same game to beat it.</p>
+      <p>Yes, in most games. At game over, tap Challenge a friend and send the link. Your friend sees your score and plays the same game to beat it.</p>
       <h3>Can I add jurtu.com to my home screen?</h3>
       <p>Yes. Tap Add to home screen on the front page (on iPhone: the Share button, then Add to Home Screen). It then opens like an app, and the games you have played work offline too.</p>
       <h3>Which games can I play?</h3>
@@ -289,7 +289,7 @@
     </section>
 
     <footer class="site-foot" id="foot">
-      <span>© 2026 jurtu.com</span>
+      <span>© {{ site.time | date: '%Y' }} jurtu.com</span>
       <a href="games/">All games</a>
       <a href="about.html">About</a>
       <a href="whats-new.html">What's new</a>
@@ -330,7 +330,7 @@
     <div class="pbadges" id="pbadges"></div>
     <h3>Best scores</h3>
     <ol class="pbest" id="pbest"></ol>
-    <p class="pnote">Your streak, badges and best scores are saved on this device only. Clearing your browser data resets them.</p>
+    <p class="pnote">Your streak, badges and best scores are saved on this device. With a leaderboard name and PIN they are also saved with your name, so they follow you to your other devices.</p>
   </section>
 
   <section class="game" id="game" hidden>

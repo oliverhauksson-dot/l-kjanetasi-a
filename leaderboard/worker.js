@@ -3,12 +3,13 @@
    so the games call https://pocketarcade.net/api/... from there, and the CORS headers below allow that.
    Every board is all time: each name's best score ever in that game. It never resets.
    GET  /api/scores?game=snake[&name=BOB]  -> { scores: [{ name, score }, ...], total, me, all: true }   (the top 10)
-   POST /api/scores { game, name, pin, score } -> { ok: true, scores, total, me, all: true }
+   POST /api/scores { game, name, pin, score[, auto, was] } -> { ok: true, name, scores, total, me, all: true }
    me is { rank, score } for that name's best score (also when it is outside the top 10), or null.
    Names belong to one player. The first player to use a name claims it with a 4-digit PIN they pick; after that the name
    only works with that PIN (on any device). Two players can have the same PIN, since it always goes with the name.
-   POST /api/name { name, pin }           -> { ok: true, name, created }   (claims a free name, or checks the PIN)
-   Scores also need the name's PIN, and a free name is claimed by its first score.
+   POST /api/name { name, pin[, was] }    -> { ok: true, name, created }   (claims a free name, or checks the PIN)
+   Scores also need the name's PIN, and a free name is claimed by its first score. Not with auto: 1, which a device adds to
+   a score it sends by itself: then a free name is refused like a wrong PIN, and the device asks for the name and PIN again.
    Which games are played most (the front page puts those first):
    GET  /api/plays                        -> { days: 30, plays: { ski: 120, snake: 80, ... } }   (the last 30 days)
                                              also week: { ski: 40, ... } (the last 7 days, today too) and lastweek: {...}
@@ -36,7 +37,7 @@
 const GAMES = {
   snake: { max: 397, tv: true }, // The 20x20 board is full at 397 fruit. tv: its runs can be on Jurtu TV (see "Jurtu TV" below).
   runner: { max: 30000, tv: true }, // Ski Runner. About 6 minutes at top speed.
-  breakout: { max: 50000 }, // 400 x level points per board, so about 15 boards.
+  breakout: { max: 1000000 }, // 400 x level points per wall. The ball stops getting faster around wall 10, so a good run can go on for long: a million is about wall 70, an hour of play.
   memory: { min: 8, max: 999, lowerWins: true }, // 8 moves is a perfect game.
   pong: { max: 200 },
   snapgrid: { max: 1000000 },
@@ -59,7 +60,7 @@ const GAMES = {
   lights: { min: 100, max: 1000, lowerWins: true }, // Start Lights: the average of 5 reaction times in milliseconds. Under 100 is a jump start in the game, 1000 its slowest time.
   slice: { max: 30000 }, // Smoothie Slice, Classic: 1 a fruit, as many again for a combo, 10 for a golden apple, all doubled in a Blender Blast. A bot that never misses gets about 1,500 in 5 minutes.
   slicerush: { max: 1500 }, // Smoothie Slice, 60-Second Rush: with every fruit sliced and all of them in combos, a round is about 750.
-  wingsuit: { max: 10000000 }, // Wingsuit (games/wingsuit/scoring.js): 1 to 25 points a metre flown, by how close to the rock, plus 1,000 a near miss and 5,000 a cave, times a combo of up to x5. Endless, so like Endless Ski the cap is ten million.
+  wingsuit: { max: 10000000 }, // Wingsuit (games/wingsuit/scoring.js): 1 to 25 points a metre flown, by how close to the rock (none above 100 metres), plus 1,000 a near miss and 5,000 a cave, times a combo of up to x5. Endless, so like Endless Ski the cap is ten million.
   gp: { max: 0 }, // Apex GP has no board of its own (max 0 refuses every score), only one per track below. This line lets its plays be counted.
   // Apex GP: the fastest lap on each track, in hundredths of a second (6812 = 1:08.12). Lower is better.
   // The min is well below the best lap the game allows, so only made-up times are refused.
@@ -75,21 +76,25 @@ Object.setPrototypeOf(GAMES, null);
 // LONG words are blocked anywhere in a name; SHORT ones only as the whole name, so a name like CLASS still works.
 const LONG = ['FUCK', 'SHIT', 'CUNT', 'BITCH', 'DICK', 'COCK', 'PUSSY', 'WHORE', 'SLUT', 'FAG', 'NIGG', 'NIGA', 'RETARD',
   'PENIS', 'VAGINA', 'BOOB', 'PORN', 'NAZI', 'HITLER', 'KKK', 'WANK', 'TWAT', 'BASTARD', 'ASSHOLE', 'DILDO',
-  'KUNTA', 'TYPPI', 'HORA', 'HELVIT', 'DJOFULL', 'FOKK'];
+  'KUNTA', 'TYPPI', 'HELVIT', 'DJOFULL', 'FOKK'];
 const SHORT = ['ASS', 'TIT', 'TITS', 'SEX', 'CUM', 'FAP', 'GAY', 'HOMO', 'PISS', 'POO', 'POOP', 'JEW', 'KYS', 'FU', 'STFU', 'WTF', 'RAPE'];
 function rude(name) {
   const flat = name.replace(/[ _-]/g, '').replace(/0/g, 'O').replace(/1/g, 'I').replace(/3/g, 'E').replace(/4/g, 'A').replace(/5/g, 'S').replace(/7/g, 'T').replace(/8/g, 'B');
-  return SHORT.includes(flat) || LONG.some((w) => flat.includes(w));
+  // HORA is not in LONG, because Thora, Thorarinn and Horatio are real names. A 6 or 9 can stand for a G, but only in these
+  // two words: in every word it would hit names like ALFA99.
+  return SHORT.includes(flat) || /(?<!T)HORA(?!TI)/.test(flat) || /NIGG[AEU]|FAGGOT/.test(flat.replace(/[69]/g, 'G')) || LONG.some((w) => flat.includes(w));
 }
 
 const TOP = 10;
 const PIN = /^[0-9]{4}$/;
-const TRIES = 10; // Wrong PINs one visitor can get in an hour...
+const TRIES = 10; // Wrong PINs one visitor can get for one name in an hour...
+const WHO_TRIES = 40; // ...and for all names together. A whole class shares one address, and picking a name that is taken counts too...
 const NAME_TRIES = 50; // ...and one name can get in an hour from everyone, so nobody can guess a PIN by trying all 10,000.
 const TRY_WINDOW = 60 * 60 * 1000;
+const NEW_NAMES = 100; // New names one visitor can take in an hour, so nobody can take them all or fill the database with made-up players.
 // Scores are only accepted from these sites.
 const SITES = ['https://jurtu.com', 'https://www.jurtu.com', 'https://pocketarcade.net'];
-const LIMIT = 20; // Score submissions one visitor can make...
+const LIMIT = 200; // Score submissions one visitor can make (a whole school shares one address, so it counts as one visitor)...
 const WINDOW = 10 * 60 * 1000; // ...in this many milliseconds.
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), {
@@ -98,35 +103,89 @@ const json = (body, status = 200) => new Response(JSON.stringify(body), {
 });
 
 // Names are 1 to 12 characters of capital letters, digits, spaces, dashes and underscores, like an arcade cabinet.
+// Icelandic and accented letters become plain ones: ÞÓRA is THORA and ÓLIVER is OLIVER. js/arcade.js does exactly the same.
 function cleanName(raw) {
-  const name = String(raw ?? '').toUpperCase().replace(/[^A-Z0-9 _-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 12);
+  const plain = String(raw ?? '').toUpperCase().replace(/Þ/g, 'TH').replace(/Æ/g, 'AE').replace(/Ð/g, 'D').replace(/Ø/g, 'O').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const name = plain.replace(/[^A-Z0-9 _-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 12);
   return name.length ? name : null;
 }
 
 const dayOf = (ms) => new Date(ms).toISOString().slice(0, 10);
 
+// Until December 2026 the site left those letters out, so SIGRÚN became SIGRN. Now it sends SIGRUN, and the old spelling
+// as was. If that name is there and the PIN is right, it is the same player, who keeps the old name.
+// Answers { name }, or { error } when the old name is there, the PIN is not its PIN and nobody has the new spelling yet: then
+// it is most likely that player with a typing mistake, who would otherwise get a new, empty account.
+// A name whose PIN the owner has reset is not in players until someone picks a new PIN, but its scores are still there: then
+// it counts as somebody's too, so that player gets back the name that has their scores.
+async function nameOf(db, body, who) {
+  const name = cleanName(body.name), was = cleanName(body.was);
+  if (!name || !was || was === name) return { name };
+  const { results } = await db.prepare('SELECT name FROM players WHERE name IN (?, ?)').bind(name, was).all();
+  const ids = Object.keys(GAMES), taken = async (n) => results.some((r) => r.name === n)
+    || !!(await db.prepare(`SELECT 1 AS yes FROM best WHERE game IN (${ids.map(() => '?').join(',')}) AND name = ? LIMIT 1`).bind(...ids, n).first());
+  if (!results.some((r) => r.name === was)) return { name: !(await taken(name)) && await taken(was) && !rude(was) ? was : name };
+  const old = await login(db, was, body.pin, who);
+  if (!old.error) return { name: was };
+  // 400: not a PIN at all, or a name that is not allowed anymore. The check of the name itself says so too.
+  return old.status === 400 || await taken(name) ? { name } : old;
+}
+
+/* ---------- Kept in memory ----------
+   The free plan counts every row the database reads, so what many visitors ask for is kept in the Worker's memory for a
+   short time: how many names are on each board, the news and the play counts (each with when it was read, at).
+   Whoever saves something must see it at once, so a score, a like or a run that changes one of these throws it away, and
+   the next visitor gets a fresh one. Cloudflare runs more than one copy of this Worker and each has its own memory, so
+   somebody else can see the old answer for as long as it is kept. */
+const SIZE_KEPT = 10 * 60 * 1000; // The number of names on a board: only the "of 2,001" in "Your place: #12 of 2,001".
+const NEWS_KEPT = 20 * 1000;
+const PLAYS_KEPT = 60 * 1000;
+const kept = { sizes: {}, news: null, plays: null };
+const fresh = (k, ms) => !!k && Date.now() - k.at < ms;
+const forgetKept = () => { kept.sizes = {}; kept.news = null; kept.plays = null; }; // The owner changed a board on the admin page.
+async function boardSize(db, game) {
+  if (fresh(kept.sizes[game], SIZE_KEPT)) return kept.sizes[game].n;
+  const { n } = await db.prepare('SELECT COUNT(*) AS n FROM best WHERE game = ?').bind(game).first();
+  kept.sizes[game] = { n, at: Date.now() };
+  return n;
+}
+
 // A game's board: every name's best score ever in that game (table best), the top 10 of it, and where one name stands:
 // 1 + everyone with a better score (or the same score, set earlier).
 async function board(db, game, name) {
   const low = GAMES[game].lowerWins;
-  const [top, mine, { n }] = await Promise.all([
+  const [top, mine, n] = await Promise.all([
     db.prepare(`SELECT name, score FROM best WHERE game = ? ORDER BY score ${low ? 'ASC' : 'DESC'}, at ASC LIMIT ?`).bind(game, TOP).all(),
     name ? db.prepare('SELECT score, at FROM best WHERE game = ? AND name = ?').bind(game, name).first() : null,
-    db.prepare('SELECT COUNT(*) AS n FROM best WHERE game = ?').bind(game).first(),
+    boardSize(db, game),
   ]);
   let me = null;
   if (mine) {
-    const ahead = await db.prepare(`SELECT COUNT(*) AS n FROM best WHERE game = ? AND (score ${low ? '<' : '>'} ? OR (score = ? AND at < ?))`)
-      .bind(game, mine.score, mine.score, mine.at).first();
+    // Two counts and not one with OR: each can be read from the table's index alone, which is half the rows.
+    const ahead = await db.prepare(`SELECT (SELECT COUNT(*) FROM best WHERE game = ?1 AND score ${low ? '<' : '>'} ?2) + (SELECT COUNT(*) FROM best WHERE game = ?1 AND score = ?2 AND at < ?3) AS n`)
+      .bind(game, mine.score, mine.at).first();
     me = { rank: ahead.n + 1, score: mine.score };
   }
-  return { scores: top.results, total: n, me };
+  return { scores: top.results, total: Math.max(n, top.results.length, me ? me.rank : 0), me };
 }
 
-async function visitor(request) {
-  const ip = request.headers.get('cf-connecting-ip') || '';
+// The newer, longer internet addresses (IPv6, with colons in them) are handed out in huge blocks: one home or phone can use
+// a new one for every request. The first half is the same for the whole home, so only that counts.
+function homeOf(ip) {
+  if (ip.includes('.')) return ip.slice(ip.lastIndexOf(':') + 1); // The old kind, 1.2.3.4, which can also be written ::ffff:1.2.3.4.
+  if (!ip.includes(':')) return ip;
+  const [a, b] = ip.toLowerCase().split('::'), head = a ? a.split(':') : [], tail = b ? b.split(':') : []; // :: stands for a row of zeros.
+  while (head.length + tail.length < 8) head.push('0');
+  return head.concat(tail).slice(0, 4).map((x) => x.replace(/^0+(?=.)/, '')).join(':');
+}
+// Who is asking: a scrambled copy of the internet address. There are only about 4 billion addresses, so someone who got hold
+// of the database could try them all and find the real ones. With a secret mixed in they can't: VISITOR_KEY, set in
+// Cloudflare like ADMIN_KEY (see README.md). It is optional; without it everything works the same.
+async function visitor(request, env) {
+  const ip = homeOf(request.headers.get('cf-connecting-ip') || '');
   const day = new Date().toISOString().slice(0, 10); // The hash changes every day, so it can't follow anyone for long.
-  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(ip + '|' + day));
+  const secret = typeof env.VISITOR_KEY === 'string' ? env.VISITOR_KEY.trim() : '';
+  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(ip + '|' + day + (secret ? '|' + secret : '')));
   return [...new Uint8Array(bytes)].slice(0, 12).map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
@@ -140,22 +199,38 @@ async function pinHash(name, pin) {
 async function login(db, name, pin, who) {
   if (!PIN.test(String(pin ?? ''))) return { error: 'The PIN must be 4 digits.', status: 400 };
   if (rude(name)) return { error: 'Please pick a different name.', status: 400 };
-  const now = Date.now();
-  const [mine, theirs] = await Promise.all([
-    db.prepare('SELECT COUNT(*) AS n FROM tries WHERE who = ? AND at > ?').bind(who, now - TRY_WINDOW).first(),
-    db.prepare('SELECT COUNT(*) AS n FROM tries WHERE name = ? AND at > ?').bind(name, now - TRY_WINDOW).first(),
+  const hash = await pinHash(name, pin), now = Date.now(), since = now - TRY_WINDOW;
+  const maker = 'new ' + who; // New names are written down in tries too, under this, so they never count as wrong PINs.
+  // All in one batch, which the database does in one go: the wrong PINs so far are counted and a new one is written down
+  // before the next request gets its turn. Otherwise hundreds of guesses sent at the same moment would all see the old
+  // count and all be checked. A right PIN writes nothing. New names are counted the same way.
+  const [made, , past, row] = await db.batch([
+    db.prepare(`INSERT INTO players (name, pin, at) SELECT ?1, ?2, ?3 WHERE NOT EXISTS (SELECT 1 FROM players WHERE name = ?1)
+      AND (SELECT COUNT(*) FROM tries WHERE who = ?4 AND at > ?5) < ${NEW_NAMES}`).bind(name, hash, now, maker, since),
+    db.prepare("INSERT INTO tries (who, name, at) SELECT ?1, '*new', ?2 FROM players WHERE name = ?3 AND at = ?2").bind(maker, now, name), // Only if it was made just now.
+    db.prepare(`SELECT (SELECT COUNT(*) FROM tries WHERE who = ?1 AND at > ?3 AND name = ?2) AS mine,
+      (SELECT COUNT(*) FROM tries WHERE who = ?1 AND at > ?3) AS who, (SELECT COUNT(*) FROM tries WHERE name = ?2 AND at > ?3) AS theirs`).bind(who, name, since),
+    db.prepare('SELECT pin FROM players WHERE name = ?').bind(name),
+    db.prepare(`INSERT INTO tries (who, name, at) SELECT ?1, ?2, ?3 WHERE (SELECT pin FROM players WHERE name = ?2) != ?4
+      AND (SELECT COUNT(*) FROM tries WHERE who = ?1 AND at > ?5 AND name = ?2) < ${TRIES}
+      AND (SELECT COUNT(*) FROM tries WHERE who = ?1 AND at > ?5) < ${WHO_TRIES}
+      AND (SELECT COUNT(*) FROM tries WHERE name = ?2 AND at > ?5) < ${NAME_TRIES}`).bind(who, name, now, hash, since),
   ]);
-  if (mine.n >= TRIES || theirs.n >= NAME_TRIES) return { error: 'Too many wrong PINs. Try again in an hour.', status: 429 };
-  const hash = await pinHash(name, pin);
-  const made = await db.prepare('INSERT INTO players (name, pin, at) VALUES (?, ?, ?) ON CONFLICT (name) DO NOTHING').bind(name, hash, now).run();
-  if (made.meta.changes) return { created: true };
-  const row = await db.prepare('SELECT pin FROM players WHERE name = ?').bind(name).first();
-  if (row && row.pin === hash) return { created: false };
-  await db.batch([
-    db.prepare('INSERT INTO tries (who, name, at) VALUES (?, ?, ?)').bind(who, name, now),
-    db.prepare('DELETE FROM tries WHERE at < ?').bind(now - TRY_WINDOW),
-  ]);
+  const tidy = () => db.prepare('DELETE FROM tries WHERE at < ?').bind(since).run(); // Notes older than an hour go when a new one was written.
+  if (made.meta.changes) { await tidy(); return { created: true }; }
+  if (!row.results[0]) return { error: 'Too many new names from here. Try again in an hour.', status: 429 };
+  const n = past.results[0];
+  if (n.mine >= TRIES || n.who >= WHO_TRIES || n.theirs >= NAME_TRIES) return { error: 'Too many wrong PINs. Try again in an hour.', status: 429 };
+  if (row.results[0].pin === hash) return { created: false };
+  await tidy();
   return { error: 'That name is taken. Type its PIN, or pick another name.', status: 403, taken: true };
+}
+// For what a device sends by itself (its profile, a run for the TV, a score with auto): the same check, but it never claims
+// a free name. Otherwise a device that is still signed in would take a name back with the old PIN right after the owner
+// reset it, before the player gets to pick a new one. taken tells the device that its PIN is no good anymore, so it asks for it again.
+async function loginOnly(db, name, pin, who) {
+  const has = await db.prepare('SELECT 1 AS yes FROM players WHERE name = ?').bind(name).first();
+  return has ? login(db, name, pin, who) : { error: 'Nobody has this name right now.', status: 403, taken: true };
 }
 
 /* ---------- Plays ----------
@@ -174,17 +249,27 @@ async function makePlayTables(db) {
   playTables = true;
 }
 async function getPlays(db) {
+  if (!fresh(kept.plays, PLAYS_KEPT)) kept.plays = { text: JSON.stringify(await readPlays(db)), at: Date.now() };
+  // Browsers may keep this answer for 10 minutes, so going back to the front page doesn't ask the database every time.
+  return new Response(kept.plays.text, {
+    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=600' },
+  });
+}
+async function readPlays(db) {
   await makePlayTables(db);
   await makeLikeTables(db);
   await makeTvTable(db);
   const since = dayOf(Date.now() - (PLAY_DAYS - 1) * 864e5);
   const weekFrom = dayOf(Date.now() - 6 * 864e5), lastFrom = dayOf(Date.now() - 13 * 864e5); // This week: today and the 6 days before.
+  const ids = Object.keys(GAMES); // Asking for the games by name lets the database use the table's key (game, day) and not read every day it has.
   // One trip to the database for all three lists.
   const [played, thumbs, taped] = await db.batch([
-    db.prepare('SELECT game, SUM(n) AS n, SUM(CASE WHEN day >= ? THEN n ELSE 0 END) AS w, SUM(CASE WHEN day >= ? AND day < ? THEN n ELSE 0 END) AS l FROM plays WHERE day >= ? GROUP BY game')
-      .bind(weekFrom, lastFrom, weekFrom, since),
+    db.prepare('SELECT game, SUM(n) AS n, SUM(CASE WHEN day >= ? THEN n ELSE 0 END) AS w, SUM(CASE WHEN day >= ? AND day < ? THEN n ELSE 0 END) AS l FROM plays WHERE game IN (' + ids.map(() => '?').join(',') + ') AND day >= ? GROUP BY game')
+      .bind(weekFrom, lastFrom, weekFrom, ...ids, since),
     db.prepare('SELECT game, n FROM liked WHERE n > 0'),
-    db.prepare('SELECT game, day, name, score, at FROM tapes'), // The runs Jurtu TV can show: at most about TV_RUNS per game.
+    // The runs Jurtu TV can show: at most about TV_RUNS per game. Only runs whose score is on that game's board, so a name
+    // the owner bans or takes off the board is off the TV too (and its run is back when the score is put back).
+    db.prepare(`SELECT t.game, t.day, t.name, t.score, t.at FROM tapes t ${TV_REAL}`),
   ]);
   const plays = {}, week = {}, lastweek = {};
   for (const r of played.results) {
@@ -197,10 +282,7 @@ async function getPlays(db) {
   const rows = thumbs.results.filter((r) => GAMES[r.game]).sort((a, b) => b.n - a.n || (plays[b.game] || 0) - (plays[a.game] || 0) || (a.game < b.game ? -1 : 1));
   const likes = {};
   for (const r of rows) if (r.n >= SHOW_LIKES) likes[r.game] = r.n; // A smaller number never leaves the server.
-  // Browsers and Cloudflare may keep this answer for 10 minutes, so a busy front page doesn't ask the database every time.
-  return new Response(JSON.stringify({ days: PLAY_DAYS, plays, week, lastweek, liked: rows.map((r) => r.game), likes, tv: tvList(taped.results), tvcrown: await tvCrownList(db) }), {
-    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=600' },
-  });
+  return { days: PLAY_DAYS, plays, week, lastweek, liked: rows.map((r) => r.game), likes, tv: tvList(taped.results), tvcrown: await tvCrownList(db) };
 }
 async function addPlay(db, game, who) {
   if (!GAMES[game]) return json({ error: 'Unknown game' }, 400);
@@ -208,8 +290,10 @@ async function addPlay(db, game, who) {
   const now = Date.now(), day = dayOf(now);
   const first = await db.prepare('INSERT INTO played (who, game, day) VALUES (?, ?, ?) ON CONFLICT DO NOTHING').bind(who, game, day).run();
   if (first.meta.changes) {
-    await db.batch([
-      db.prepare('INSERT INTO plays (game, day, n) VALUES (?, ?, 1) ON CONFLICT (game, day) DO UPDATE SET n = n + 1').bind(game, day),
+    const row = await db.prepare('INSERT INTO plays (game, day, n) VALUES (?, ?, 1) ON CONFLICT (game, day) DO UPDATE SET n = n + 1 RETURNING n').bind(game, day).first();
+    // Tidying reads both tables from end to end, so it is only done at a game's first play of the day, not at every play
+    // (the free plan counts every row read).
+    if (row && row.n === 1) await db.batch([
       db.prepare('DELETE FROM played WHERE day < ?').bind(dayOf(now - 864e5)),
       db.prepare('DELETE FROM plays WHERE day < ?').bind(dayOf(now - KEEP_PLAYS * 864e5)),
     ]);
@@ -269,7 +353,11 @@ async function setLike(db, body, who) {
         : db.prepare('UPDATE liked SET n = MAX(0, n - 1) WHERE game = ?').bind(game),
       db.prepare('INSERT INTO likehits (who, day, n) VALUES (?, ?, 1) ON CONFLICT (who) DO UPDATE SET n = n + 1').bind(who, day),
       db.prepare('DELETE FROM likehits WHERE day < ?').bind(day),
+      // who is only needed for today's limit, so it is wiped from older likes: nothing about an address is kept with a
+      // like. It is done at a visitor's first like of the day, some at a time, so it never costs much.
+      ...(acts.results[0] ? [] : [db.prepare("UPDATE likes SET who = '' WHERE rowid IN (SELECT rowid FROM likes WHERE who > '' AND at < ? LIMIT 500)").bind(Date.parse(day))]),
     ]);
+    kept.plays = null; // The likes go out with the play counts.
   }
   return json({ ok: true, on });
 }
@@ -289,6 +377,14 @@ async function setLike(db, body, who) {
    top 10 (so no name is sent here that the board doesn't show anyway). */
 const NEWS = 16; // The newest top 10 scores that are sent (the record holders come on top of that).
 async function getNews(db) {
+  if (!fresh(kept.news, NEWS_KEPT)) kept.news = Object.assign(await readNews(db), { at: Date.now() });
+  const { news, crowns } = kept.news;
+  // Browsers may keep this answer for 20 seconds, so reloading the front page over and over doesn't ask the server every time.
+  return new Response(JSON.stringify({ now: Date.now(), news, crowns }), {
+    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=20' },
+  });
+}
+async function readNews(db) {
   const ids = Object.keys(GAMES).filter((g) => GAMES[g].max > 0 && !GAMES[g].noBoard && /^[a-z]+$/.test(g));
   // One small SELECT per board, all sent to the database in one go (a batch counts as one question).
   // They must NOT be glued together with UNION ALL: Cloudflare's database allows at most 5 SELECTs in one statement
@@ -312,10 +408,7 @@ async function getNews(db) {
       if (c && c.name === top.name && c.score === top.score && c.was !== c.name && all.some((r) => r.game === g && r.name === c.was)) crowns.push({ game: g, name: c.name, score: c.score, at: c.at, from: c.was });
     } catch (e) { /* No crown has changed hands yet (the table isn't there), or it can't be read: the news goes out without. */ }
   }
-  // Browsers may keep this answer for 20 seconds, so reloading the front page over and over doesn't ask the database every time.
-  return new Response(JSON.stringify({ now: Date.now(), news, crowns }), {
-    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=20' },
-  });
+  return { news, crowns };
 }
 
 /* ---------- Profiles ----------
@@ -327,12 +420,12 @@ async function getNews(db) {
    POST /api/profile { name, pin, data }  -> the same, after saving data as the new copy
    best is { game: score } from the all-time board, and lower lists the games where fewer is better.
    The table is made here the first time it's needed, so no SQL has to be run in the D1 Console for this. */
-const PROFILE_MAX = 32000; // Letters in one saved copy. A busy player's is about 3000.
+const PROFILE_MAX = 20000; // Letters in one saved copy. A busy player's is about 3000. With every badge and more than a year of Daily Challenges it is about 15000.
 let profileTable = false;
 async function profile(db, body, who) {
   const name = cleanName(body.name);
   if (!name) return json({ error: 'Type a name first (A-Z, 0-9).' }, 400);
-  const me = await login(db, name, body.pin, who);
+  const me = await loginOnly(db, name, body.pin, who);
   if (me.error) return json({ error: me.error, taken: !!me.taken }, me.status);
   if (!profileTable) {
     await db.prepare('CREATE TABLE IF NOT EXISTS profiles (name TEXT PRIMARY KEY, data TEXT NOT NULL, at INTEGER NOT NULL)').run();
@@ -350,10 +443,12 @@ async function profile(db, body, who) {
     const row = await db.prepare('SELECT data FROM profiles WHERE name = ?').bind(name).first();
     try { data = row ? JSON.parse(row.data) : null; } catch (e) { data = null; }
   }
-  const best = {};
-  const { results } = await db.prepare('SELECT game, score FROM best WHERE name = ?').bind(name).all();
+  // The games are listed because the key of table best is (game, name): with only the name the database would have to read
+  // every score of every player, and this is asked on every page load.
+  const best = {}, ids = Object.keys(GAMES);
+  const { results } = await db.prepare(`SELECT game, score FROM best WHERE game IN (${ids.map(() => '?').join(',')}) AND name = ?`).bind(...ids, name).all();
   for (const r of results) if (GAMES[r.game]) best[r.game] = r.score;
-  const lower = Object.keys(GAMES).filter((g) => GAMES[g].lowerWins);
+  const lower = ids.filter((g) => GAMES[g].lowerWins);
   return json({ ok: true, name, data, best, lower });
 }
 
@@ -362,6 +457,10 @@ async function profile(db, body, who) {
    but the keys and taps of the player and how long every frame took, a few thousand letters. The website plays a tape
    back through the game's own code and only shows it if it ends with the score it claims. So a made-up score is never
    shown, and this server doesn't have to understand tapes: it keeps them and hands them out.
+   A run only counts here (is listed, and takes one of the day's places) when its score is on the game's board too: the name's
+   best there is at least the run's score. Otherwise three made-up runs with a top score would fill the day's places, and
+   no real run would get on. The run and its score arrive apart, in any order and mostly within a second or two, so a
+   run whose score is not there (yet) waits: it is kept but not listed, and counts from the moment its score is saved.
    - Only for the games marked tv: true in GAMES (Snake, Sleigh Ride, Ski Runner), and only with a leaderboard name
      and its PIN.
    - Table tapes keeps one tape per name per game per day (that name's best run of the day), for at most TV_KEEP names
@@ -371,10 +470,12 @@ async function profile(db, body, who) {
      player has a run of a game, the TV never goes back to the demo run by the bot.
    - The front page gets the list of runs with GET /api/plays, and one tape when its channel comes on.
    The tables are made here the first time they are needed, so no SQL has to be run in the D1 Console for this.
-   To take a run off the TV: DELETE FROM tapes WHERE game = 'snake' AND name = 'BADNAME'; in the D1 Console
+   Only runs of names that are on the game's board are listed, so Remove and Ban on the admin page take them off the TV.
+   To take off only a run: DELETE FROM tapes WHERE game = 'snake' AND name = 'BADNAME'; in the D1 Console
    (and DELETE FROM crowntapes WHERE name = 'BADNAME'; if it is the run that won a crown, see "The crown's run"). */
 const TV_KEEP = 3; // Runs kept per game per day. The second and third are shown if the best can't be played on a device.
 const TV_RUNS = 30; // Runs kept per game, the newest days first: on days nobody plays, the TV shows a different one of these each day.
+const TV_WAIT = 10; // Runs kept per game that wait for their score, the newest ones. Runs of a name that was taken off the board are among them.
 const TAPE_MAX = 120000; // Letters in one tape. Two minutes of Snake is 1,500 to 9,000, so this is a run of half an hour.
 const TV_LIMIT = 30; // Tapes one visitor can get onto the TV in 10 minutes.
 let tvTable = false;
@@ -388,6 +489,9 @@ async function makeTvTable(db) {
   tvTable = true;
 }
 const tvOrder = (game) => (GAMES[game].lowerWins ? 'ASC' : 'DESC');
+// Put after "FROM tapes t": only the runs whose score is on the board. After "FROM tapes t LEFT" the others come along with an
+// empty b.name. (Every game on TV counts up. For one where fewer is better the <= has to be turned round.)
+const TV_REAL = 'JOIN best b ON b.game = t.game AND b.name = t.name AND t.score <= b.score';
 // For the front page: each game's runs, the newest day first and the best run of a day first.
 function tvList(rows) {
   const games = {};
@@ -429,35 +533,41 @@ async function addTape(db, body, who) {
     || !Number.isInteger(tape.n) || tape.n < 30 || typeof tape.f !== 'string' || typeof tape.e !== 'string') return json({ error: 'Invalid run' }, 400);
   const text = JSON.stringify(tape);
   if (text.length > TAPE_MAX) return json({ error: 'That run is too long for the TV.' }, 413);
-  const me = await login(db, name, body.pin, who);
+  const me = await loginOnly(db, name, body.pin, who);
   if (me.error) return json({ error: me.error, taken: !!me.taken }, me.status);
   await makeTvTable(db);
   const now = Date.now(), day = dayOf(now), game = body.game;
-  const best = `SELECT name, score, at FROM tapes WHERE game = ? AND day = ? ORDER BY score ${tvOrder(game)}, at ASC LIMIT ${TV_KEEP}`;
+  // The day's best runs, for the answer too. This name's own run is in it also when its score is still on the way.
+  const best = `SELECT t.name, t.score, t.at FROM tapes t LEFT ${TV_REAL}
+    WHERE t.game = ? AND t.day = ? AND (b.name IS NOT NULL OR t.name = ?) ORDER BY t.score ${tvOrder(game)}, t.at ASC LIMIT ${TV_KEEP}`;
   const [hits, mine, top] = await db.batch([
     db.prepare('SELECT COUNT(*) AS n FROM tapehits WHERE who = ? AND at > ?').bind(who, now - WINDOW),
     db.prepare('SELECT score FROM tapes WHERE game = ? AND day = ? AND name = ?').bind(game, day, name),
-    db.prepare(best).bind(game, day),
+    db.prepare(best).bind(game, day, name),
   ]);
   if (hits.results[0].n >= TV_LIMIT) return json({ error: 'Slow down! Try again in a few minutes.' }, 429);
   const beats = (a, b) => (rules.lowerWins ? a < b : a > b);
-  const own = mine.results[0], rows = top.results;
-  // Kept if it beats this name's own run of today, or (for a name with no run today) there is room or it beats the last one kept.
-  const on = own ? beats(score, own.score) : rows.length < TV_KEEP || beats(score, rows[rows.length - 1].score);
-  if (!on) return json({ ok: true, on, day, top: rows });
+  const own = mine.results[0], others = top.results.filter((r) => r.name !== name);
+  // Kept if it beats this name's own run of today, and there is room or it beats the last one of the others.
+  const on = (!own || beats(score, own.score)) && (others.length < TV_KEEP || beats(score, others[others.length - 1].score));
+  if (!on) return json({ ok: true, on, day, top: top.results });
   const done = await db.batch([
     db.prepare('INSERT INTO tapehits (who, at) VALUES (?, ?)').bind(who, now),
     db.prepare('DELETE FROM tapehits WHERE at < ?').bind(now - WINDOW),
     db.prepare(`INSERT INTO tapes (game, day, name, score, at, tape) VALUES (?, ?, ?, ?, ?, ?)
       ON CONFLICT (game, day, name) DO UPDATE SET score = excluded.score, at = excluded.at, tape = excluded.tape`).bind(game, day, name, score, now, text),
-    db.prepare(`DELETE FROM tapes WHERE game = ? AND day = ? AND name NOT IN
-      (SELECT name FROM tapes WHERE game = ? AND day = ? ORDER BY score ${tvOrder(game)}, at ASC LIMIT ${TV_KEEP})`).bind(game, day, game, day),
+    // The day's runs after the best TV_KEEP, and the waiting runs after the newest TV_WAIT. (LIMIT -1 OFFSET 3: all but the first 3.)
+    db.prepare(`DELETE FROM tapes WHERE game = ?1 AND day = ?2 AND name IN
+      (SELECT t.name FROM tapes t ${TV_REAL} WHERE t.game = ?1 AND t.day = ?2 ORDER BY t.score ${tvOrder(game)}, t.at ASC LIMIT -1 OFFSET ${TV_KEEP})`).bind(game, day),
+    db.prepare(`DELETE FROM tapes WHERE game = ?1 AND rowid IN
+      (SELECT t.rowid FROM tapes t LEFT ${TV_REAL} WHERE t.game = ?1 AND b.name IS NULL ORDER BY t.at DESC LIMIT -1 OFFSET ${TV_WAIT})`).bind(game),
     // Days before the one that holds this game's TV_RUNS-th newest run. With fewer runs than that there is no such day, and nothing goes.
-    db.prepare('DELETE FROM tapes WHERE game = ? AND day < (SELECT day FROM tapes WHERE game = ? ORDER BY day DESC LIMIT 1 OFFSET ?)').bind(game, game, TV_RUNS - 1),
-    db.prepare(best).bind(game, day),
+    db.prepare(`DELETE FROM tapes WHERE game = ?1 AND day < (SELECT t.day FROM tapes t ${TV_REAL} WHERE t.game = ?1 ORDER BY t.day DESC LIMIT 1 OFFSET ?2)`).bind(game, TV_RUNS - 1),
+    db.prepare(best).bind(game, day, name),
   ]);
   await keepCrownTape(db, game, name, score); // Was this the run that just won the crown? ("The crown's run" below.)
-  return json({ ok: true, on, day, top: done[5].results });
+  kept.plays = null; // The list of runs goes out with the play counts.
+  return json({ ok: true, on, day, top: done[done.length - 1].results });
 }
 
 /* ---------- The crown's run ----------
@@ -612,23 +722,26 @@ async function handle(request, env) {
   try { body = await request.json(); } catch (e) { return json({ error: 'Bad request' }, 400); }
   if (!body || typeof body !== 'object') return json({ error: 'Bad request' }, 400);
   const now = Date.now();
-  const who = await visitor(request);
+  const who = await visitor(request, env);
   if (isPlays) return addPlay(env.DB, body.game, who);
   if (isLikes) return setLike(env.DB, body, who);
   if (isTv) return addTape(env.DB, body, who);
   if (isProfile) return profile(env.DB, body, who);
   if (isName) {
-    const name = cleanName(body.name);
+    const found = await nameOf(env.DB, body, who), name = found.name;
+    if (found.error) return json({ error: found.error, taken: !!found.taken }, found.status);
     if (!name) return json({ error: 'Type a name first (A-Z, 0-9).' }, 400);
     const r = await login(env.DB, name, body.pin, who);
     if (r.error) return json({ error: r.error, taken: !!r.taken }, r.status);
     return json({ ok: true, name, created: r.created });
   }
   const rules = GAMES[body.game];
-  const name = cleanName(body.name);
   const score = Number(body.score);
-  if (!rules || !name || !Number.isInteger(score) || score < (rules.min ?? 1) || score > rules.max) return json({ error: 'Invalid score' }, 400);
-  const me = await login(env.DB, name, body.pin, who);
+  if (!rules || !Number.isInteger(score) || score < (rules.min ?? 1) || score > rules.max) return json({ error: 'Invalid score' }, 400);
+  const found = await nameOf(env.DB, body, who), name = found.name;
+  if (found.error) return json({ error: found.error, taken: !!found.taken }, found.status);
+  if (!name) return json({ error: 'Invalid score' }, 400);
+  const me = await (body.auto ? loginOnly : login)(env.DB, name, body.pin, who); // auto: the device sends it by itself.
   if (me.error) return json({ error: me.error, taken: !!me.taken }, me.status);
 
   const { n } = await env.DB.prepare('SELECT COUNT(*) AS n FROM hits WHERE who = ? AND at > ?').bind(who, now - WINDOW).first();
@@ -637,13 +750,21 @@ async function handle(request, env) {
   const before = await champion(env.DB, body.game); // Who wears the crown now, to see if this score takes it ("Crowns" above).
   // The score is kept only when it beats that name's best.
   const beats = rules.lowerWins ? 'excluded.score < best.score' : 'excluded.score > best.score';
-  await env.DB.batch([
+  const [, , had, done] = await env.DB.batch([
     env.DB.prepare('INSERT INTO hits (who, at) VALUES (?, ?)').bind(who, now),
     env.DB.prepare('DELETE FROM hits WHERE at < ?').bind(now - WINDOW),
+    env.DB.prepare('SELECT 1 AS yes FROM best WHERE game = ? AND name = ?').bind(body.game, name),
     env.DB.prepare(`INSERT INTO best (game, name, score, at) VALUES (?, ?, ?, ?)
       ON CONFLICT (game, name) DO UPDATE SET score = excluded.score, at = excluded.at WHERE ${beats}`).bind(body.game, name, score, now),
   ]);
-  return json(await crowned(env.DB, body.game, name, Object.assign({ ok: true, all: true }, await board(env.DB, body.game, name)), before));
+  if (!had.results[0] && kept.sizes[body.game]) kept.sizes[body.game].n++; // One more name on this board.
+  const out = await crowned(env.DB, body.game, name, Object.assign({ ok: true, all: true, name }, await board(env.DB, body.game, name)), before);
+  // A new best changes the news when it is in a top 10, and the list of runs on Jurtu TV when the game is on TV ("Kept in memory" above).
+  if (done.meta.changes) {
+    if (out.me && out.me.rank <= TOP) kept.news = null;
+    if (rules.tv) kept.plays = null;
+  }
+  return json(out);
 }
 
 /* ---------- Crashes ----------
@@ -678,7 +799,7 @@ async function oops(request, env) {
   if (!text) return json({ error: 'Bad request' }, 400);
   const db = env.DB, now = Date.now(), day = dayOf(now);
   await makeOopsTables(db);
-  const first = await db.prepare('INSERT INTO oopsed (who, game, day) VALUES (?, ?, ?) ON CONFLICT DO NOTHING').bind(await visitor(request), game, day).run();
+  const first = await db.prepare('INSERT INTO oopsed (who, game, day) VALUES (?, ?, ?) ON CONFLICT DO NOTHING').bind(await visitor(request, env), game, day).run();
   if (first.meta.changes) {
     await db.batch([
       db.prepare('INSERT INTO oops (game, text, day, n, at) VALUES (?, ?, ?, 1, ?) ON CONFLICT (game, text, day) DO UPDATE SET n = n + 1, at = excluded.at').bind(game, text, day, now),
@@ -840,14 +961,20 @@ async function admin(request, env) {
   let body;
   try { body = await request.json(); } catch (e) { return json({ error: 'Bad request' }, 400); }
   if (!body || typeof body !== 'object') return json({ error: 'Bad request' }, 400);
-  const db = env.DB, now = Date.now(), who = await visitor(request);
-  const tried = await db.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(who = ?), 0) AS mine FROM tries WHERE name = ? AND at > ?').bind(who, ADMIN_NAME, now - ADMIN_WINDOW).first();
+  const db = env.DB, now = Date.now(), who = await visitor(request, env);
+  // Counted and written down in one go, as for the PINs in login(). In two steps, tries sent at the same moment would all see
+  // the old count, and one visitor alone could use up the tries that are for everyone together and shut the owner out.
+  const right = typeof body.key === 'string' && await sameSecret(body.key.trim(), secret), since = now - ADMIN_WINDOW;
+  const [past] = await db.batch([
+    db.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(who = ?), 0) AS mine FROM tries WHERE name = ? AND at > ?').bind(who, ADMIN_NAME, since),
+    ...(right ? [] : [db.prepare(`INSERT INTO tries (who, name, at) SELECT ?1, ?2, ?3
+      WHERE (SELECT COUNT(*) FROM tries WHERE name = ?2 AND at > ?4 AND who = ?1) < ${ADMIN_TRIES}
+      AND (SELECT COUNT(*) FROM tries WHERE name = ?2 AND at > ?4) < ${ADMIN_ALL_TRIES}`).bind(who, ADMIN_NAME, now, since)]),
+  ]);
+  const tried = past.results[0];
   if (tried.mine >= ADMIN_TRIES || tried.n >= ADMIN_ALL_TRIES) return json({ error: 'Too many wrong passwords. Try again in 15 minutes.' }, 429);
-  if (typeof body.key !== 'string' || !(await sameSecret(body.key.trim(), secret))) {
-    await db.batch([
-      db.prepare('INSERT INTO tries (who, name, at) VALUES (?, ?, ?)').bind(who, ADMIN_NAME, now),
-      db.prepare('DELETE FROM tries WHERE at < ?').bind(now - TRY_WINDOW),
-    ]);
+  if (!right) {
+    await db.prepare('DELETE FROM tries WHERE at < ?').bind(now - TRY_WINDOW).run();
     return json({ error: 'Wrong password.' }, 403);
   }
   await makeAdminTables(db);
@@ -884,10 +1011,12 @@ async function admin(request, env) {
   if (act === 'remove') {
     if (!GAMES[body.game]) return json({ error: 'Unknown game' }, 400);
     const done = await db.batch(toBin(db, name, body.game, now));
+    forgetKept();
     return json({ ok: true, n: done[1].meta.changes });
   }
   if (act === 'wipe') {
     const done = await db.batch(toBin(db, name, null, now));
+    forgetKept();
     return json({ ok: true, n: done[1].meta.changes });
   }
   if (act === 'restore') {
@@ -906,6 +1035,7 @@ async function admin(request, env) {
         ON CONFLICT (game, name) DO UPDATE SET score = excluded.score, at = excluded.at WHERE ${beats}`).bind(body.game, name),
       db.prepare('DELETE FROM bin WHERE game = ? AND name = ?').bind(body.game, name),
     ]);
+    forgetKept();
     return json({ ok: true, kept: !done[0].meta.changes });
   }
   if (act === 'ban') {
@@ -913,6 +1043,7 @@ async function admin(request, env) {
       db.prepare('INSERT INTO players (name, pin, at) VALUES (?, ?, ?) ON CONFLICT (name) DO UPDATE SET pin = excluded.pin, at = excluded.at').bind(name, BANNED, now),
       ...toBin(db, name, null, now),
     ]);
+    forgetKept();
     return json({ ok: true, name, n: done[2].meta.changes });
   }
   if (act === 'unban') {

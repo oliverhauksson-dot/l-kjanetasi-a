@@ -169,16 +169,29 @@
       }
       this.busy = false;
     },
+    // Leaving while the missed word is still shown: the game is over, so the score counts. (After a solved word this.later
+    // only brings the next word, and the game goes on.)
+    finishNow() {
+      if (this.later && this.row >= ROWS) { const fn = this.later.fn; this.later = null; fn(); }
+    },
     key(e, down) {
       if (!down || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.code === 'Space' || e.key === '?') { e.preventDefault(); if (!e.repeat) this.useHint(); return; }
       if (e.key === 'Enter') { e.preventDefault(); this.type('>'); } else if (e.key === 'Backspace') { e.preventDefault(); this.type('<'); } else if (/^[a-zA-Z]$/.test(e.key)) this.type(e.key);
     },
-    point(p) { this.ptr = p; },
+    // A letter is typed when the finger lands, not when it lifts: with two thumbs the second one often lands before the
+    // first has lifted. fresh: a finger just landed, so sliding it over the keys doesn't type more.
+    press(down) { this.fresh = down; },
+    point(p) {
+      this.ptr = p;
+      if (!this.fresh) return;
+      this.fresh = false;
+      const k = this.keyAt(p.x, p.y); if (k) { this.type(k); this.pressed = { k, a: 1 }; tween(this.pressed, { a: 0 }, 200); }
+    },
+    // HINT costs points, so it waits for the finger to lift: slide off it to change your mind.
     tap() {
       const p = this.ptr; if (!p) return;
-      if (p.x >= HINT.x - 6 && p.x <= HINT.x + HINT.w + 6 && p.y >= HINT.y - 6 && p.y <= HINT.y + HINT.h + 6) { this.useHint(); return; }
-      const k = this.keyAt(p.x, p.y); if (k) { this.type(k); this.pressed = { k, a: 1 }; tween(this.pressed, { a: 0 }, 200); }
+      if (p.x >= HINT.x - 6 && p.x <= HINT.x + HINT.w + 6 && p.y >= HINT.y - 6 && p.y <= HINT.y + HINT.h + 6) this.useHint();
     },
     keyRects() {
       if (this.rects) return this.rects;

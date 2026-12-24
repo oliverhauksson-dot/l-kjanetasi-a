@@ -106,6 +106,8 @@
       if (this.drag) { const t = this.target(); if (t) this.place(t.i, t.r, t.c); }
       this.drag = null;
     },
+    // The game paused or the finger was taken away: the piece goes back to the tray instead of dropping where it hangs.
+    cancel() { this.drag = null; this.down = false; },
     point(p) {
       this.pos = p;
       if (this.down && !this.drag && !this.end) {
@@ -114,7 +116,7 @@
       }
     },
     key(e, down) {
-      if (!down || this.end) return;
+      if (!down || this.end || this.drag) return; // A piece in the hand comes first: its number would pick the same piece twice.
       const n = { Digit1: 0, Digit2: 1, Digit3: 2, Numpad1: 0, Numpad2: 1, Numpad3: 2 }[e.code];
       if (n !== undefined && this.tray[n]) {
         const m = this.tray[n].m;
@@ -133,11 +135,11 @@
     update(dt) {
       this.flash.forEach((f) => { f.t -= dt; }); this.flash = this.flash.filter((f) => f.t > 0);
       this.pops.forEach((f) => { f.t -= dt; }); this.pops = this.pops.filter((f) => f.t > 0);
-      if (this.end && (this.end -= dt) <= 0) {
-        this.end = 0;
-        over(this.score, 'No more room for your pieces. Score ' + this.score + '.');
-      }
+      if (this.end && (this.end -= dt) <= 0) this.finish();
     },
+    finish() { this.end = 0; over(this.score, 'No more room for your pieces. Score ' + this.score + '.'); },
+    // Leaving in the short pause after the last piece: the game is over, so the score counts.
+    finishNow() { if (this.end) this.finish(); },
     cell(x, y, col, s = CS) {
       ctx.fillStyle = col; ctx.fillRect(x + 1, y + 1, s - 2, s - 2);
       const e = Math.max(2, Math.round(s / 8));
@@ -168,6 +170,8 @@
       if (t) {
         const p = this.tray[t.i];
         ctx.globalAlpha = 0.4; this.piece(p.m, p.c, OX + t.c * CS, OY + t.r * CS, CS); ctx.globalAlpha = 1;
+      } else if (this.sel && !this.drag) { // Picked with the keyboard and it doesn't fit here: show in red where it is.
+        ctx.globalAlpha = 0.7; this.piece(this.tray[this.sel.i].m, '#ff4d5e', OX + this.sel.c * CS, OY + this.sel.r * CS, CS); ctx.globalAlpha = 1;
       }
       this.flash.forEach((f) => {
         const k = f.t / 0.3, s = CS * (0.4 + 0.6 * k);

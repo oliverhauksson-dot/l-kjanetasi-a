@@ -15,7 +15,13 @@
 
   let T = null, failed = false;
   const here = document.currentScript ? document.currentScript.src : location.href;
-  import(new URL('../vendor/three.module.min.js', here).href).then((m) => { T = m; }, () => { failed = true; });
+  // Asked for again each time the game is opened, until it is there. The ?again is for browsers that remember a failed import.
+  let tries = 0;
+  const load3d = () => {
+    failed = false;
+    import(new URL('../vendor/three.module.min.js', here).href + (tries++ ? '?again=' + tries : '')).then((m) => { T = m; }, () => { failed = true; });
+  };
+  load3d();
 
   const W = 400, H = 640;
   const R = 0.5, CUP = 1.15, GRAV = 30, MAX_SHOTS = 7, MAX_SPEED = 78, STEP_UP = 0.35;
@@ -233,6 +239,8 @@
     const k = (t % b.period) / b.period;
     if (k < 0.55) return 0; if (k < 0.68) return (k - 0.55) / 0.13; if (k < 0.84) return 1; return 1 - (k - 0.84) / 0.16;
   }
+  // The drawbridge that is going up under a resting ball (or has just rolled it onto the bank), if any.
+  const liftedBy = (b, Hl, t) => Hl.bridges.find((br) => b.x > br.x0 && b.x < br.x1 && b.z > br.z0 && b.z < br.z1 + 0.5 && lift(br, t) > 0.04);
   // The highest surface under a point that a ball whose bottom is at foot can stand on. Its height goes in GY.
   function ground(Hl, x, z, foot, t) {
     let best = null, by = -Infinity;
@@ -366,7 +374,8 @@
     b.ls += b.lv * dt; p = b.ls / rho;
     b.x = loopX(L, p); b.y = L.y + L.R - rho * Math.cos(p); b.z = L.z + rho * Math.sin(p);
     if (p >= TAU) { b.loop = null; b.x = L.x + L.off; b.z = L.z + 0.05; b.y = L.y + R; b.vx = 0; b.vz = b.lv; b.vy = 0; b.air = false; return; }
-    if (p <= 0) { b.loop = null; b.x = L.x; b.z = L.z - 0.05; b.y = L.y + R; b.vx = 0; b.vz = b.lv; b.vy = 0; b.air = false; return; }
+    // Rolled back out at the bottom. A ball that runs out of speed down there is let go too: the friction would hold it in the loop's mouth.
+    if (p <= 0 || (p < 0.1 && Math.abs(b.lv) < 0.1)) { b.loop = null; b.x = L.x; b.z = L.z - 0.05; b.y = L.y + R; b.vx = 0; b.vz = Math.min(b.lv, 0); b.vy = 0; b.air = false; return; }
     if (p > Math.PI / 2 && p < 1.5 * Math.PI && b.lv * b.lv / rho < -GRAV * Math.cos(p)) {
       b.loop = null; b.air = true; b.vz = b.lv * Math.cos(p); b.vy = b.lv * Math.sin(p); b.vx = 0;
     }
@@ -547,8 +556,9 @@
     intro: 'Pull back and let go to putt. Play 9 holes against 3 bots in as few shots as you can.',
     hint: 'Pull back anywhere and let go to putt; slide sideways to aim. Or <kbd>←</kbd><kbd>→</kbd> aim, <kbd>↑</kbd><kbd>↓</kbd> power, <kbd>Space</kbd> putt, <kbd>C</kbd> view the hole. <kbd>P</kbd> to pause',
     // Closing the game gives the 3D picture's memory back (see Arcade.free3d). draw() builds it again next time.
-    stop() { if (G) { lastQ = G.q; if (Arcade.free3d) Arcade.free3d(G.r); G = null; } },
+    stop() { lastQ = null; if (G) { if (Arcade.free3d) Arcade.free3d(G.r); G = null; } },
     reset() {
+      if (failed && !T) load3d();
       this.holes = makeHoles();
       const names = NAMES.slice().sort(() => Math.random() - 0.5).slice(0, 3);
       const skills = SKILL.slice().sort(() => Math.random() - 0.5);
@@ -621,6 +631,7 @@
       if (!d || !d.from || d.button) return;
       if (d.aiming && this.canPutt() && this.aim.p >= 0.04) this.swingStart();
     },
+    cancel() { this.drag = null; }, // Paused, or the phone took the finger away, while pulling back: no putt.
     point(p) {
       const d = this.drag;
       if (!d) return;
@@ -768,6 +779,7 @@
       // A soft tick that rises in pitch as you pull back harder.
       const step = Math.floor(this.aim.p * 12);
       if (step !== this.pstep) { if (this.canPutt() && this.pstep !== undefined) sfx.tone(260 + this.aim.p * 700, 0.03, 'sine', 0.03); this.pstep = step; }
+      let br;
       this.budget = 2; // The bots try at most two putts in their heads each step, so a slow phone doesn't stutter.
       for (const p of this.players) {
         const b = p.ball;
@@ -803,7 +815,13 @@
           // When your ball stops, the aim turns toward the next turn of the hole, to help a little.
           if (p.you && b.rest && !p.done) { const to = Hl.route[Math.min(nearest(Hl, b) + 1, Hl.route.length - 1)]; this.aim.a = Math.atan2(to[0] - b.x, to[2] - b.z); }
         } else if (p.shots >= MAX_SHOTS) this.settle(p);
-        else if (collide(b, Hl, this.t, null, true)) b.rest = false; // A spinning bar or a puck knocked a resting ball.
+        else if ((br = liftedBy(b, Hl, this.t))) {
+          // The bridge goes up under a resting ball: it rolls down to the hinge, onto the castle side (x: clear of the castle walls).
+          // A putt planned or started from the old spot is called off.
+          b.x = clamp(b.x, -1.7, 1.7); b.z = Math.min(br.z1 + 0.5, b.z + 14 * dt);
+          b.y = R + Math.max(0, br.z1 - b.z) * Math.tan(Math.min(0.6, lift(br, this.t) * 1.25));
+          p.plan = p.club = null;
+        } else if (collide(b, Hl, this.t, null, true)) b.rest = false; // A spinning bar or a puck knocked a resting ball.
         else if (!p.you || this.auto) this.think(p);
       }
       for (const p of this.players) { for (const tr of p.trail) tr.life -= dt; if (p.trail.length) p.trail = p.trail.filter((tr) => tr.life > 0); }
@@ -904,6 +922,8 @@
       }
       if (this.podT > 5.6) this.endRound();
     },
+    // The player leaves during the last score card or the podium: the round is over, so it counts.
+    finishNow() { if (this.phase === 'podium' || (this.phase === 'card' && this.n + 1 === this.holes.length)) this.endRound(); },
     endRound() {
       const me = this.me(), tot = (p) => p.card.reduce((s, v) => s + v, 0);
       const mine = tot(me), place = 1 + this.players.filter((p) => !p.you && tot(p) < mine).length;
@@ -985,8 +1005,8 @@
       animateHole(Hl, this.t);
       const now = performance.now(), fdt = Math.min(0.1, (now - (G.last || now)) / 1000); G.last = now;
       // A phone that can't keep up gets fewer extras (see quality()). It is judged on 3 seconds of play, not a number of frames,
-      // so a very slow phone gets the lighter picture after seconds instead of half a minute.
-      if (fdt > 0) { G.watch += fdt; G.lag = G.lag * 0.97 + fdt * 0.03; if (G.watch > 3 && G.lag > 1 / 38 && G.q > -1) { quality(G.q - 1); if (Arcade.gfx) Arcade.gfx.keep('minigolf', G.q); G.watch = 0; G.lag = 1 / 60; } }
+      // so a very slow phone gets the lighter picture after seconds instead of half a minute. Arcade.gfx.step takes it back if it doesn't help.
+      if (fdt > 0) { G.watch += fdt; G.lag = G.lag * 0.97 + fdt * 0.03; if (G.watch > 3 && Arcade.gfx?.step) { const q = Arcade.gfx.step('minigolf', G, G.lag, 1 / 38); if (q !== G.q) { quality(q); G.lag = 1 / 60; } G.watch = 0; } }
       if (pod) this.drawPodium(); else { G.group.visible = true; if (G.pod) G.pod.visible = false; this.drawBalls(fdt, now); }
       const cam = G.cam;
       cam.position.set(...this.cam.p); cam.lookAt(...this.cam.l);
@@ -1333,7 +1353,7 @@
   };
 
   /* ---------- 3D ---------- */
-  let G = null, lastQ = null; // lastQ: the picture quality this phone ended up at, kept for the next time the game is opened.
+  let G = null, lastQ = null; // lastQ: the picture quality the game was opened with (Arcade.gfx knows what helped here before).
   // The colours of the sky islands: by day, and for Christmas at dusk with snow.
   const LOOK = XMAS
     ? { zenith: '#0a1034', horizon: '#7d5b98', below: '#262d5c', fog: '#3d3a72', glow: ['#ff9c86', 0.08, 0.55, 300],

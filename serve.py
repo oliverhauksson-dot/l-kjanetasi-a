@@ -7,6 +7,7 @@ The pages tell the browser to load everything over https (upgrade-insecure-reque
 Safari applies that to localhost too, so the games can't load. This server removes
 that rule from the pages it sends, only here on your computer. The live site keeps it.
 """
+import datetime
 import http.server
 import json
 import os
@@ -56,6 +57,8 @@ def render(parts, scope, stop=()):
                 out.append(str(len(value(name, scope))))
             elif not filter and value(name, scope) is not None:
                 out.append(str(value(name, scope)))
+            elif filter.strip() == "date: '%Y'":
+                out.append(str(datetime.date.today().year))  # The year in the footer.
             elif filter:
                 out.append(part)  # Like {{ site.time | date: '%s' }}: left as it is, it only makes a file's address new.
             continue
