@@ -34,6 +34,7 @@
      {t:'end', scores, best: {name, a, id, pts}}   the game is over (podium)
      {t:'error', msg}          then the line closes (msg 'taken' means: that code is in use, pick another) */
 import { DurableObject } from 'cloudflare:workers';
+import { Flood } from './flood.js';
 
 const MAX = 8; // Players in a room.
 const COUNTS = [5, 7, 10];
@@ -43,7 +44,7 @@ const ONLY = 25; // Bonus for an answer nobody else in the room gave (when at le
 const GRACE = 1500; // Extra time for slow phone lines after the clock hits 0.
 const REVEAL = 11000; // How long the answers stay up before the next question (the sinking takes up to ~6 s).
 const EMPTY = 180000; // How long a room without players is kept.
-const FLOOD = 20; // Messages one player may send in a second.
+const FLOOD_JAR = 60; // Messages one player may send at once. A script that goes on is cut off (flood.js).
 
 // Names that are refused: the same lists as the race rooms in worker.js (copied, so this file stands on its own).
 const LONG = ['FUCK', 'SHIT', 'CUNT', 'BITCH', 'DICK', 'COCK', 'PUSSY', 'WHORE', 'SLUT', 'FAG', 'NIGG', 'NIGA', 'RETARD',
@@ -65,7 +66,7 @@ export class QuizRoom extends DurableObject {
     super(ctx, env);
     this.ctx = ctx;
     this.room = null;
-    this.flood = new Map();
+    this.flood = new Flood(FLOOD_JAR, FLOOD_JAR);
     ctx.blockConcurrencyWhile(async () => { this.room = (await ctx.storage.get('room')) || null; });
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
   }
@@ -141,10 +142,9 @@ export class QuizRoom extends DurableObject {
 
   async webSocketMessage(ws, msg) {
     const me = ws.deserializeAttachment(), r = this.room;
-    if (!me || !r || typeof msg !== 'string' || msg.length > 1000) return;
-    const sec = Math.floor(Date.now() / 1000), f = this.flood.get(me.id);
-    if (!f || f.sec !== sec) this.flood.set(me.id, { sec, n: 1 });
-    else if (++f.n > FLOOD) { try { ws.close(4001, 'too fast'); } catch (e) {} return; }
+    if (!me || !r) return;
+    if (this.flood.count(me.id) === 'cut') { try { ws.close(4001, 'too fast'); } catch (e) {} await this.left(ws); return; }
+    if (typeof msg !== 'string' || msg.length > 1000) return;
     let m; try { m = JSON.parse(msg); } catch (e) { return; }
     if (!m || typeof m !== 'object') return;
     const host = me.id === r.host;

@@ -1,8 +1,7 @@
 /* jurtu.com home page and game screen.
    Layout: a cabinet marquee over a two-column grid of game cards; each game opens in one framed screen with a HUD bar above it.
    Look: a night sky in the colours of the spiral on the front page (js/line-spiral.js): near-black, with its white,
-   light blue and deep blue. Single dark look on purpose.
-   The Christmas decorations are not in this file: see css/xmas.css and js/season.js. */
+   light blue and deep blue. Single dark look on purpose. */
 :root {
   --bg: #05060e;
   --panel: #0b1026;
@@ -53,7 +52,7 @@ header.marquee { position: relative; display: grid; gap: 12px; text-align: left;
   text-wrap: balance;
 }
 .marquee p { margin: 0; color: var(--muted); max-width: 60ch; }
-/* Countdown badges under the title (GTA 6, and Christmas in December). js/countdowns.js and js/season.js fill this row. */
+/* Countdown badges under the title (GTA 6 for example). js/countdowns.js fills this row. */
 .notes { display: flex; flex-wrap: wrap; gap: 8px; margin: 2px 0; }
 .notes:empty { display: none; }
 .marquee p.note {
@@ -704,7 +703,6 @@ html:root .marquee h1.lit { background: none; filter: none; }
 .card .like.tight b { display: none; } /* A long game name on a narrow phone: no room for the number. */
 .like.pop svg { animation: likepop .45s cubic-bezier(.2, .9, .3, 1.4); }
 @keyframes likepop { 0% { transform: scale(.7); } 55% { transform: scale(1.28) rotate(-10deg); } 100% { transform: none; } }
-html.xmas .card::after { right: 50px; top: 18px; } /* The Christmas snowflake moves over to make room for the thumb. */
 
 /* "Like this game" under the game at game over, above Play next. */
 .likebtn {
@@ -757,7 +755,6 @@ html.xmas .card::after { right: 50px; top: 18px; } /* The Christmas snowflake mo
 .card .pvcap { position: absolute; z-index: 1; left: 18px; right: 18px; bottom: 14px; display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; }
 .card .pvcap b { font: 14px/1.3 var(--display); color: var(--ink); text-shadow: 0 1px 8px rgba(5, 6, 14, .9); }
 .card .pvcap i { flex: none; font: 9px/1 var(--display); font-style: normal; color: var(--on); background: var(--ink); border-radius: 6px; padding: 7px 9px; }
-html.xmas .card::before { z-index: 4; } /* The Christmas snow stays on top of the clip. */
 /* The same clip in the picture of a tile (the top 5 and the rows of games), under its place, NEW or ▲. */
 .tile { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .tile .pv { position: absolute; inset: 0; z-index: 1; overflow: hidden; background: var(--bg); opacity: 0; transition: opacity .25s; pointer-events: none; }
@@ -1144,6 +1141,10 @@ html.touchui.lock .toasts { top: auto; bottom: max(14px, env(safe-area-inset-bot
   transition: transform .25s cubic-bezier(.2, .7, .3, 1), box-shadow .25s;
 }
 .tpic svg { display: block; width: 100%; height: 100%; }
+.tile.wait { cursor: default; pointer-events: none; } /* The empty places on the page before js/shelves.js fills the rows in. */
+.tile.wait .tpic { background: var(--panel); opacity: .6; }
+.shelf.wait h2 { opacity: .6; }
+html:not(.row-recent) .w-recent, .no-trending .w-trending, .no-new .w-new { display: none; } /* js/rows.js */
 .tile:hover .tpic { transform: translateY(-3px); box-shadow: 0 0 0 1px var(--ink), 0 16px 28px -14px rgba(242, 245, 255, .4); }
 .tile:active .tpic { transform: scale(.97); }
 .tile:focus-visible .tpic { outline: 3px solid var(--amber); outline-offset: 2px; }
@@ -1249,7 +1250,6 @@ html.touchui.lock .toasts { top: auto; bottom: max(14px, env(safe-area-inset-bot
   /* The page takes the whole width of the window (oliver, 22 Dec 2026: a big iMac screen was half empty when it
      stopped at 1180 px), and the TV column grows with it, from 320 px up to 440 px. */
   .wrap { max-width: none; margin: 0; }
-  html.xmas .marquee > p { max-width: min(60ch, calc(100% - 120px)); } /* Room for the Christmas tree at the right of the title. */
   .wrap > :is(.boards, .profile) { width: 100%; max-width: 860px; } /* The Leaderboard and My badges keep their width. */
   #home { --tvw: clamp(320px, 20vw, 440px); grid-template-columns: minmax(0, 1fr) var(--tvw); column-gap: 28px; }
   #home .shelves .tile { width: clamp(124px, calc((100% - 84px) / 8), 190px); } /* Bigger games in the rows when there is room: eight fill a row. */

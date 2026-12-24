@@ -138,7 +138,7 @@
   const scrollTo = (el, how) => {
     if (!el) return;
     if (how !== 'load') { el.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'start' }); return; }
-    // Opened from a link (jurtu.com/#sports): the Christmas countdown and the pictures above are still being put in,
+    // Opened from a link (jurtu.com/#sports): the rows of games above are still being put in,
     // so wait until the page has loaded, then jump there. Not if the player has scrolled by then.
     const y0 = window.scrollY;
     const jump = () => setTimeout(() => { if (Math.abs(window.scrollY - y0) < 4) el.scrollIntoView({ block: 'start' }); }, 60);

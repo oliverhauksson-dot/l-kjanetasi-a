@@ -90,8 +90,10 @@ Good to know:
   asks again. Let your browser's or phone's password manager remember it for you.
 - **Remove** takes a score off a board. It waits under "Removed scores" for 30 days and can be put back with one tap.
 - **Ban** takes a name off every board and locks it for good: nobody can use it again with any PIN, until the ban is lifted.
+  Then it is free for the first one who types it, so the old player's badges and streak are deleted at that moment.
 - A name that is off a game's board is off Jurtu TV for that game too. A browser that has the front page open, or had it open
   in the last 10 minutes, can still show it for a while.
+- **Delete this player** deletes everything saved about a player, for good. See "Deleting everything saved about a player".
 - **Reset the PIN** is for a player who forgot theirs. The scores stay. The next person to type the name picks a new
   PIN, so tell the player to do it right away. A device that is still signed in with the old PIN does not take the name
   back: it forgets that PIN and asks for the name and PIN again.
@@ -140,10 +142,12 @@ To also free up the name for someone else: `DELETE FROM players WHERE name = 'BA
 
 ## Deleting everything saved about a player
 
-contact.html says a player can ask for this. The scores: **Take off every board** on the admin page, or the two lines above.
-The copy of their badges, streak and best scores: `DELETE FROM profiles WHERE name = 'NAME';` in the D1 **Console**. Then
-free the name: `DELETE FROM players WHERE name = 'NAME';`. Ask them to press **Switch player** first on every device where they
-use the name, because a device that is still signed in sends its copy up again.
+contact.html says a player can ask for this. On the admin page, find the name and press **Delete this player** (twice). That
+deletes the name and its PIN, every score (also under "Removed scores"), the copy of their badges, streak and best scores,
+and their runs on Jurtu TV. There is no way back. The name is free again after that; a banned name stays banned.
+A device that is still signed in can't save anything with the name after that: it asks for the name and PIN again. If someone
+then types the name, it is a new player, and the scores on that device go up with it. So a player who wants everything gone
+should press **Switch player** first on every device where they use the name.
 
 ## Blocking words
 
@@ -152,9 +156,11 @@ A name that was taken before a word was blocked stays on the boards until you ba
 
 ## Cheating
 
-Nobody can use someone else's name without its PIN, and one visitor gets only 10 wrong PINs an hour for one name, and 40 for all names together (one name gets 50 from everyone), so guessing a PIN takes days.
+Nobody can use someone else's name without its PIN. A name that exists with a wrong PIN always says "Wrong PIN" and how many guesses are left; it never makes a new player.
+One visitor gets 3 different wrong PINs an hour for one name, and 40 for all names together (one name gets 50 from everyone), so guessing a PIN takes days. The same wrong PIN twice counts once.
+After the third one that name can't sign in from that address for an hour, not even with the right PIN. (If the right one did work, a guesser would see which guess is right.) A school or a family shares one address, so there one joker can lock a name for an hour. It still works from every other address, like a phone's own internet.
 One visitor can take at most 100 new names in an hour (`NEW_NAMES`), so nobody can take all the nice names or fill the database with made-up players.
-There are no real accounts, so a determined cheater can still send a fake score. The Worker refuses scores higher than a very good player can reach (each game has a maximum at the top of `worker.js`; raise one if real players hit it), names with rude words, scores sent from other websites, and more than 200 scores from one visitor in 10 minutes. That stops almost everyone.
+There are no real accounts, so a determined cheater can still send a fake score. The Worker refuses scores higher than a very good player can reach (each game has a maximum at the top of `worker.js`; raise one if real players hit it), names with rude words, scores sent from other websites, and more than 200 scores from one visitor in 10 minutes. More than 200 requests of any kind in 10 seconds are refused too. That stops almost everyone.
 A visitor is one internet address. A whole school or family shares one, so these numbers are not as low as they would be for one player.
 With the newer, longer addresses (IPv6) one home has billions of them, so there everyone with the same first half counts as one visitor.
 

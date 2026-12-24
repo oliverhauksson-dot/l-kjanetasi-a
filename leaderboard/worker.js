@@ -7,6 +7,7 @@
    me is { rank, score } for that name's best score (also when it is outside the top 10), or null.
    Names belong to one player. The first player to use a name claims it with a 4-digit PIN they pick; after that the name
    only works with that PIN (on any device). Two players can have the same PIN, since it always goes with the name.
+   A wrong PIN is answered with how many of the 3 guesses are left, and never makes a new player (see login()).
    POST /api/name { name, pin[, was] }    -> { ok: true, name, created }   (claims a free name, or checks the PIN)
    Scores also need the name's PIN, and a free name is claimed by its first score. Not with auto: 1, which a device adds to
    a score it sends by itself: then a free name is refused like a wrong PIN, and the device asks for the name and PIN again.
@@ -87,7 +88,7 @@ function rude(name) {
 
 const TOP = 10;
 const PIN = /^[0-9]{4}$/;
-const TRIES = 10; // Wrong PINs one visitor can get for one name in an hour...
+const TRIES = 3; // Different wrong PINs one visitor can try for one name in an hour (oliver, December 2026: "pin only has 3 guesses")...
 const WHO_TRIES = 40; // ...and for all names together. A whole class shares one address, and picking a name that is taken counts too...
 const NAME_TRIES = 50; // ...and one name can get in an hour from everyone, so nobody can guess a PIN by trying all 10,000.
 const TRY_WINDOW = 60 * 60 * 1000;
@@ -96,6 +97,8 @@ const NEW_NAMES = 100; // New names one visitor can take in an hour, so nobody c
 const SITES = ['https://jurtu.com', 'https://www.jurtu.com', 'https://pocketarcade.net'];
 const LIMIT = 200; // Score submissions one visitor can make (a whole school shares one address, so it counts as one visitor)...
 const WINDOW = 10 * 60 * 1000; // ...in this many milliseconds.
+const BURST = 200; // Requests of any kind one visitor can make...
+const BURST_WINDOW = 10 * 1000; // ...in these 10 seconds. A class that opens the site at the same moment stays under it.
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), {
   status,
@@ -195,12 +198,43 @@ async function pinHash(name, pin) {
   return [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+// Too many requests from one visitor in a few seconds: a script, not a player. It is counted in the Worker's memory, so it
+// costs nothing. Cloudflare runs more than one copy of this Worker, each with its own count, so this only takes the top
+// off a flood. The limits that matter (PINs, scores, likes, runs) are counted in the database.
+const lately = { from: 0, n: new Map() };
+function tooFast(request) {
+  const now = Date.now(), ip = homeOf(request.headers.get('cf-connecting-ip') || '');
+  if (now - lately.from >= BURST_WINDOW) { lately.from = now; lately.n.clear(); }
+  const n = (lately.n.get(ip) || 0) + 1;
+  lately.n.set(ip, n);
+  return n > BURST;
+}
+
+/* ---------- Wrong PINs ----------
+   Table guesses has one row for every different wrong PIN a visitor typed for a name in the last hour. The same wrong PIN
+   again doesn't count: a phone with an old PIN saved on it sends that PIN by itself, sometimes four times at once, and a
+   player who taps twice made one mistake. pin is a scrambled copy of the wrong PIN, only there to know it again.
+   Old rows go when the next wrong PIN comes in, and once a day (addPlay()).
+   The table is made here the first time it is needed. */
+let guessTable = false;
+async function makeGuessTable(db) {
+  if (guessTable) return;
+  await db.batch([
+    db.prepare('CREATE TABLE IF NOT EXISTS guesses (who TEXT NOT NULL, name TEXT NOT NULL, pin TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (who, name, pin))'),
+    db.prepare('CREATE INDEX IF NOT EXISTS guesses_by_name ON guesses (name, at)'),
+  ]);
+  guessTable = true;
+}
+const oldTries = (db, now) => ['tries', 'guesses'].map((t) => db.prepare(`DELETE FROM ${t} WHERE at < ?`).bind(now - TRY_WINDOW));
+
 // Claims the name if nobody has it yet, or checks the PIN if someone does. Returns { created } or { error, status }.
 async function login(db, name, pin, who) {
   if (!PIN.test(String(pin ?? ''))) return { error: 'The PIN must be 4 digits.', status: 400 };
   if (rude(name)) return { error: 'Please pick a different name.', status: 400 };
   const hash = await pinHash(name, pin), now = Date.now(), since = now - TRY_WINDOW;
-  const maker = 'new ' + who; // New names are written down in tries too, under this, so they never count as wrong PINs.
+  const guess = (await pinHash(who + '|' + name, pin)).slice(0, 16);
+  const maker = 'new ' + who; // New names are written down in table tries, under this.
+  await makeGuessTable(db);
   // All in one batch, which the database does in one go: the wrong PINs so far are counted and a new one is written down
   // before the next request gets its turn. Otherwise hundreds of guesses sent at the same moment would all see the old
   // count and all be checked. A right PIN writes nothing. New names are counted the same way.
@@ -208,22 +242,28 @@ async function login(db, name, pin, who) {
     db.prepare(`INSERT INTO players (name, pin, at) SELECT ?1, ?2, ?3 WHERE NOT EXISTS (SELECT 1 FROM players WHERE name = ?1)
       AND (SELECT COUNT(*) FROM tries WHERE who = ?4 AND at > ?5) < ${NEW_NAMES}`).bind(name, hash, now, maker, since),
     db.prepare("INSERT INTO tries (who, name, at) SELECT ?1, '*new', ?2 FROM players WHERE name = ?3 AND at = ?2").bind(maker, now, name), // Only if it was made just now.
-    db.prepare(`SELECT (SELECT COUNT(*) FROM tries WHERE who = ?1 AND at > ?3 AND name = ?2) AS mine,
-      (SELECT COUNT(*) FROM tries WHERE who = ?1 AND at > ?3) AS who, (SELECT COUNT(*) FROM tries WHERE name = ?2 AND at > ?3) AS theirs`).bind(who, name, since),
+    db.prepare(`SELECT (SELECT COUNT(*) FROM guesses WHERE who = ?1 AND name = ?2 AND at > ?3) AS mine,
+      (SELECT COUNT(*) FROM guesses WHERE who = ?1 AND at > ?3) AS who, (SELECT COUNT(*) FROM guesses WHERE name = ?2 AND at > ?3) AS theirs,
+      (SELECT COUNT(*) FROM guesses WHERE who = ?1 AND name = ?2 AND pin = ?4 AND at > ?3) AS again`).bind(who, name, since, guess),
     db.prepare('SELECT pin FROM players WHERE name = ?').bind(name),
-    db.prepare(`INSERT INTO tries (who, name, at) SELECT ?1, ?2, ?3 WHERE (SELECT pin FROM players WHERE name = ?2) != ?4
-      AND (SELECT COUNT(*) FROM tries WHERE who = ?1 AND at > ?5 AND name = ?2) < ${TRIES}
-      AND (SELECT COUNT(*) FROM tries WHERE who = ?1 AND at > ?5) < ${WHO_TRIES}
-      AND (SELECT COUNT(*) FROM tries WHERE name = ?2 AND at > ?5) < ${NAME_TRIES}`).bind(who, name, now, hash, since),
+    db.prepare(`INSERT INTO guesses (who, name, pin, at) SELECT ?1, ?2, ?6, ?3 WHERE (SELECT pin FROM players WHERE name = ?2) != ?4
+      AND (SELECT COUNT(*) FROM guesses WHERE who = ?1 AND name = ?2 AND at > ?5) < ${TRIES}
+      AND (SELECT COUNT(*) FROM guesses WHERE who = ?1 AND at > ?5) < ${WHO_TRIES}
+      AND (SELECT COUNT(*) FROM guesses WHERE name = ?2 AND at > ?5) < ${NAME_TRIES}
+      ON CONFLICT (who, name, pin) DO UPDATE SET at = excluded.at WHERE guesses.at <= ?5`).bind(who, name, now, hash, since, guess),
   ]);
-  const tidy = () => db.prepare('DELETE FROM tries WHERE at < ?').bind(since).run(); // Notes older than an hour go when a new one was written.
+  const tidy = () => db.batch(oldTries(db, now)); // Notes older than an hour go when a new one was written.
   if (made.meta.changes) { await tidy(); return { created: true }; }
   if (!row.results[0]) return { error: 'Too many new names from here. Try again in an hour.', status: 429 };
   const n = past.results[0];
+  // Also for the right PIN: a guesser would otherwise see which guess gets in. (The website knows this answer by its words:
+  // AGAIN in js/arcade.js and games/wingsuit/board.js. It then keeps the score and sends it later.)
   if (n.mine >= TRIES || n.who >= WHO_TRIES || n.theirs >= NAME_TRIES) return { error: 'Too many wrong PINs. Try again in an hour.', status: 429 };
   if (row.results[0].pin === hash) return { created: false };
-  await tidy();
-  return { error: 'That name is taken. Type its PIN, or pick another name.', status: 403, taken: true };
+  if (!n.again) await tidy();
+  const left = TRIES - n.mine - (n.again ? 0 : 1);
+  return { error: left > 0 ? `Wrong PIN for that name. You have ${left} ${left === 1 ? 'guess' : 'guesses'} left. Not your name? Pick another one.`
+    : 'Wrong PIN for that name. That was the last guess: try again in an hour, or pick another name.', status: 403, taken: true };
 }
 // For what a device sends by itself (its profile, a run for the TV, a score with auto): the same check, but it never claims
 // a free name. Otherwise a device that is still signed in would take a name back with the old PIN right after the owner
@@ -293,9 +333,14 @@ async function addPlay(db, game, who) {
     const row = await db.prepare('INSERT INTO plays (game, day, n) VALUES (?, ?, 1) ON CONFLICT (game, day) DO UPDATE SET n = n + 1 RETURNING n').bind(game, day).first();
     // Tidying reads both tables from end to end, so it is only done at a game's first play of the day, not at every play
     // (the free plan counts every row read).
-    if (row && row.n === 1) await db.batch([
+    if (row && row.n === 1) await makeAdminTables(db), await makeSaveTable(db), await makeGuessTable(db), await db.batch([
       db.prepare('DELETE FROM played WHERE day < ?').bind(dayOf(now - 864e5)),
       db.prepare('DELETE FROM plays WHERE day < ?').bind(dayOf(now - KEEP_PLAYS * 864e5)),
+      db.prepare('DELETE FROM saves WHERE since < ?').bind(now - WINDOW),
+      db.prepare('DELETE FROM bin WHERE gone < ?').bind(now - BIN_DAYS * 864e5),
+      db.prepare('DELETE FROM oops WHERE day < ?').bind(dayOf(now - OOPS_DAYS * 864e5)),
+      db.prepare('DELETE FROM oopsed WHERE day < ?').bind(day),
+      ...oldTries(db, now),
     ]);
   }
   return json({ ok: true });
@@ -515,7 +560,7 @@ async function getTape(db, url) {
       if (row && row.name !== top.name) row = null;
     } catch (e) { row = null; }
     if (row) { day = 'crown'; name = row.name; }
-  } else row = await db.prepare('SELECT score, at, tape FROM tapes WHERE game = ? AND day = ? AND name = ?').bind(game, day, name).first();
+  } else row = await db.prepare(`SELECT t.score, t.at, t.tape FROM tapes t ${TV_REAL} WHERE t.game = ? AND t.day = ? AND t.name = ?`).bind(game, day, name).first();
   if (!row) return json({ error: 'Not found' }, 404);
   let tape = null;
   try { tape = JSON.parse(row.tape); } catch (e) { return json({ error: 'Not found' }, 404); }
@@ -682,7 +727,7 @@ export default {
     const path = new URL(request.url).pathname;
     let res;
     try {
-      res = await (path === '/api/admin' ? admin(request, env) : path === '/api/oops' ? oops(request, env) : handle(request, env));
+      res = tooFast(request) ? json({ error: 'Slow down! Try again in a few minutes.' }, 429) : await (path === '/api/admin' ? admin(request, env) : path === '/api/oops' ? oops(request, env) : handle(request, env));
     } catch (e) {
       // Something went wrong that nothing further down expected. Without this the visitor gets Cloudflare's own
       // "Error 1101" page, which the website can't read. The error is in the Worker's log in Cloudflare.
@@ -693,6 +738,26 @@ export default {
     return res;
   },
 };
+
+/* ---------- How often one visitor can save ----------
+   Table saves has one row per visitor: how many scores they sent (n) in the WINDOW that started at since. So a save reads
+   and writes one small row, however busy the visitor is. (Until December 2026 every score had a row of its own in table
+   hits, and all of them were read again at every save. The free plan counts every row.)
+   A score over the limit writes nothing. Old rows go once a day (addPlay()). The table is made here the first time. */
+let saveTable = false;
+async function makeSaveTable(db) {
+  if (saveTable) return;
+  await db.prepare('CREATE TABLE IF NOT EXISTS saves (who TEXT PRIMARY KEY, since INTEGER NOT NULL, n INTEGER NOT NULL)').run();
+  await db.prepare('DELETE FROM hits').run().catch(() => {}); // What was left in the old table. (A new database doesn't have it.)
+  saveTable = true;
+}
+async function maySave(db, who, now) {
+  await makeSaveTable(db);
+  const row = await db.prepare(`INSERT INTO saves (who, since, n) VALUES (?1, ?2, 1) ON CONFLICT (who) DO UPDATE SET
+    n = CASE WHEN saves.since <= ?3 THEN 1 ELSE saves.n + 1 END, since = CASE WHEN saves.since <= ?3 THEN ?2 ELSE saves.since END
+    WHERE saves.since <= ?3 OR saves.n < ${LIMIT} RETURNING n`).bind(who, now, now - WINDOW).first();
+  return !!row; // No row: nothing was changed, because the limit is reached.
+}
 
 async function handle(request, env) {
   const url = new URL(request.url);
@@ -744,15 +809,12 @@ async function handle(request, env) {
   const me = await (body.auto ? loginOnly : login)(env.DB, name, body.pin, who); // auto: the device sends it by itself.
   if (me.error) return json({ error: me.error, taken: !!me.taken }, me.status);
 
-  const { n } = await env.DB.prepare('SELECT COUNT(*) AS n FROM hits WHERE who = ? AND at > ?').bind(who, now - WINDOW).first();
-  if (n >= LIMIT) return json({ error: 'Slow down! Try again in a few minutes.' }, 429);
+  if (!await maySave(env.DB, who, now)) return json({ error: 'Slow down! Try again in a few minutes.' }, 429);
 
   const before = await champion(env.DB, body.game); // Who wears the crown now, to see if this score takes it ("Crowns" above).
   // The score is kept only when it beats that name's best.
   const beats = rules.lowerWins ? 'excluded.score < best.score' : 'excluded.score > best.score';
-  const [, , had, done] = await env.DB.batch([
-    env.DB.prepare('INSERT INTO hits (who, at) VALUES (?, ?)').bind(who, now),
-    env.DB.prepare('DELETE FROM hits WHERE at < ?').bind(now - WINDOW),
+  const [had, done] = await env.DB.batch([
     env.DB.prepare('SELECT 1 AS yes FROM best WHERE game = ? AND name = ?').bind(body.game, name),
     env.DB.prepare(`INSERT INTO best (game, name, score, at) VALUES (?, ?, ?, ?)
       ON CONFLICT (game, name) DO UPDATE SET score = excluded.score, at = excluded.at WHERE ${beats}`).bind(body.game, name, score, now),
@@ -832,14 +894,17 @@ async function oops(request, env) {
      restore { game, name }  puts a removed score back, unless the name has set a better one since
      ban     { name }        takes the name off every board and locks it: its PIN is replaced by the word in BANNED,
                              which no PIN can ever match, so nobody can use the name again
-     unban   { name }        frees a banned name: the next player to use it picks a new PIN
+     unban   { name }        frees a banned name: the next player to use it picks a new PIN (and gets nothing of the old player's)
      pin     { name }        forgets a name's PIN (someone forgot theirs). The scores stay. The next player to type the
                              name picks a new PIN, so tell the player to do it right away
+     delete  { name }        deletes everything saved about a player, for good: the name and its PIN, every score (also the
+                             removed ones), the copy of their badges and streak, and their runs on Jurtu TV. The name is
+                             free again after that, but a banned name stays banned
      clear                   empties the crash list
      visits  { range, from, to, filters }  visitor numbers from Plausible (see "Visitors" below), or why there are none
      live                    how many people are on the site right now (Plausible)
    Tables bin, oops and oopsed are made here the first time they are needed. */
-const ADMIN_V = 1; // The admin page shows a note when this number is lower than the one it was written for.
+const ADMIN_V = 2; // The admin page shows a note when this number is lower than the one it was written for.
 const ADMIN_MIN = 12; // The shortest password that is accepted as ADMIN_KEY.
 const ADMIN_TRIES = 3; // Wrong passwords one visitor can send in ADMIN_WINDOW...
 const ADMIN_ALL_TRIES = 15; // ...and everyone together.
@@ -1047,11 +1112,38 @@ async function admin(request, env) {
     return json({ ok: true, name, n: done[2].meta.changes });
   }
   if (act === 'unban') {
-    const done = await db.prepare('DELETE FROM players WHERE name = ? AND pin = ?').bind(name, BANNED).run();
+    // The old player's badges and streak go too, or the next one to pick the name would get them.
+    await makeGuessTable(db);
+    const [, done] = await db.batch([
+      db.prepare('DELETE FROM profiles WHERE name = ?1 AND EXISTS (SELECT 1 FROM players WHERE name = ?1 AND pin = ?2)').bind(name, BANNED),
+      db.prepare('DELETE FROM players WHERE name = ? AND pin = ?').bind(name, BANNED),
+      db.prepare('DELETE FROM guesses WHERE name = ?').bind(name),
+    ]);
     return json({ ok: true, name, n: done.meta.changes });
   }
+  if (act === 'delete') {
+    await makeTvTable(db);
+    await makeCrownTable(db);
+    await makeGuessTable(db);
+    // Every table that has a player's name in it. A new one must be added here too (and to privacy.html).
+    const done = await db.batch([
+      ...['best', 'bin', 'profiles', 'tapes', 'crowntapes', 'crowns', 'guesses'].map((t) => db.prepare(`DELETE FROM ${t} WHERE name = ?`).bind(name)),
+      // "TEDDA took the crown from OLIVER": TEDDA's crown stays, without the name it was taken from.
+      db.prepare("UPDATE crowns SET was = '', was_score = 0 WHERE was = ?").bind(name),
+      db.prepare("UPDATE crowntapes SET was = '' WHERE was = ?").bind(name),
+      db.prepare('DELETE FROM players WHERE name = ? AND pin != ?').bind(name, BANNED),
+      db.prepare('SELECT COUNT(*) AS n FROM players WHERE name = ?').bind(name),
+    ]);
+    forgetKept();
+    return json({ ok: true, name, n: done[0].meta.changes, banned: done[done.length - 1].results[0].n > 0 });
+  }
   if (act === 'pin') {
-    const done = await db.prepare('DELETE FROM players WHERE name = ? AND pin != ?').bind(name, BANNED).run();
+    // The wrong guesses go too: a player who forgot the PIN has mostly used them up, and could not sign in with the new one.
+    await makeGuessTable(db);
+    const [done] = await db.batch([
+      db.prepare('DELETE FROM players WHERE name = ? AND pin != ?').bind(name, BANNED),
+      db.prepare('DELETE FROM guesses WHERE name = ?').bind(name),
+    ]);
     return json({ ok: true, name, n: done.meta.changes });
   }
   return json({ error: 'Bad request' }, 400);

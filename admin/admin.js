@@ -7,7 +7,7 @@
    What each act does is listed above "Admin" in leaderboard/worker.js. */
 (() => {
   const API = /(^|\.)jurtu\.com$/.test(location.hostname) ? 'https://pocketarcade.net' : '';
-  const V = 1; // The server tells its own number (v). A smaller one means the server is running older code than this page.
+  const V = 2; // The server tells its own number (v). A smaller one means the server is running older code than this page.
   const $ = (id) => document.getElementById(id);
   const el = (tag, cls, text) => {
     const e = document.createElement(tag);
@@ -153,12 +153,12 @@
     toastTimer = setTimeout(() => { t.hidden = true; }, undo ? 9000 : 4000);
   }
   // A button for something that can't be undone: the first tap asks, the second one does it.
-  function sure(btn, fn) {
+  function sure(btn, fn, ask = 'Tap again to confirm') {
     const text = btn.textContent;
     let timer = 0;
     btn.addEventListener('click', () => {
       if (!btn.classList.contains('sure')) {
-        btn.classList.add('sure'); btn.textContent = 'Tap again to confirm';
+        btn.classList.add('sure'); btn.textContent = ask;
         timer = setTimeout(() => { btn.classList.remove('sure'); btn.textContent = text; }, 4000);
         return;
       }
@@ -167,6 +167,7 @@
     });
     return btn;
   }
+  const LIFT = 'Their badges are deleted. Sure?'; // For "Lift the ban": the name is free for anyone after that.
   // Runs one change on the server, then loads everything again so every list is right.
   let busy = false;
   async function act(name, more, done) {
@@ -659,8 +660,14 @@
     const mk = (text, cls) => { const b = el('button', 'btn small' + (cls ? ' ' + cls : ''), text); b.type = 'button'; return b; };
     if (r.scores.length) btns.append(sure(mk('Take off every board'), () => act('wipe', { name: r.name }, (a) => toast(r.name + ' is off ' + a.n + (a.n === 1 ? ' board.' : ' boards.') + ' The scores are under Removed scores.'))));
     if (r.made && !r.banned) btns.append(sure(mk('Reset the PIN'), () => act('pin', { name: r.name }, () => toast('The PIN is gone. The next player to type ' + r.name + ' picks a new one, so tell them to do it now.'))));
-    if (r.banned) btns.append(sure(mk('Lift the ban'), () => act('unban', { name: r.name }, () => toast(r.name + ' can be used again.'))));
+    if (r.banned) btns.append(sure(mk('Lift the ban'), () => act('unban', { name: r.name }, () => toast(r.name + ' can be used again.')), LIFT));
     else btns.append(sure(mk('Ban this name', 'danger'), () => act('ban', { name: r.name }, () => toast(r.name + ' is banned and off every board.'))));
+    // Everything saved about a player, for good (contact.html says a player can ask for this).
+    if (S.v >= 2 && (r.made || r.saved || r.scores.length)) {
+      btns.append(sure(mk('Delete this player', 'danger'), () => act('delete', { name: r.name }, (a) => {
+        toast('Everything saved about ' + r.name + ' is deleted.' + (a.banned ? ' The name stays banned.' : ''));
+      }), 'Delete it all for good?'));
+    }
     box.append(btns);
   }
   $('find').addEventListener('submit', async (e) => {
@@ -691,7 +698,7 @@
       main.append(nameBtn(b.name));
       const un = el('button', 'btn small', 'Lift the ban');
       un.type = 'button';
-      sure(un, () => act('unban', { name: b.name }, () => toast(b.name + ' can be used again.')));
+      sure(un, () => act('unban', { name: b.name }, () => toast(b.name + ' can be used again.')), LIFT);
       li.append(main, el('span', 'when muted', 'banned ' + ago(b.at, S.now)), un);
       ul.append(li);
     }

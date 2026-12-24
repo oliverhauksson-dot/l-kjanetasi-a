@@ -40,6 +40,9 @@
   const TY = 0.76, TL = 1.37, TW = 0.7625, NET_H = 0.1525, NET_OUT = 0.1525, R = 0.02;
   // Your serve: the ball is thrown about 1 m above the table and your bat hits it by itself halfway down.
   const TOSS_VY = 4.5;
+  // The computer hits its serve this far above the table. Lower (it was 20 cm) many short serves had no way over the net
+  // without touching it, so "LET" came again and again.
+  const AI_SERVE_Y = 0.29;
   const GRAV = 9.81;
   const KD = 0.12; // Air drag: 0.5 x air density x drag coefficient x area / mass. A ping pong ball falls no faster than 9 m/s.
   const KM = 0.0032; // Magnus force from spin.
@@ -200,7 +203,9 @@
   // A serve: it must bounce on the server's side, then on the other side. dir is where it goes: -1 towards the computer, 1 towards you.
   // depth: how far past the net the second bounce should land. Tries a few speeds and first bounces all along the server's half,
   // and keeps the one that lands nearest the spot, clears the net by at least 3 cm, stays low and is closest to the asked speed.
-  function serveAim(pos, dir, tx, depth, speed, top, side) {
+  // That is up to 180 tries, too much for one moment on a slow phone, so it can also be done bit by bit: every next() of
+  // serveSearch() is one try, and the last one has the serve. serveAim() does all of it at once.
+  function* serveSearch(pos, dir, tx, depth, speed, top, side) {
     let best = null;
     for (const f of [1, 0.9, 1.1, 0.8, 1.25, 0.7, 1.4, 1.6, 0.6, 0.5, 0.42, 0.35]) { // Slower ones too: a serve hit high up needs them.
       for (let k = 0.9; k >= 0.2; k -= 0.05) {
@@ -213,13 +218,16 @@
           if (all.length > ev.length || !(all.over >= 0.03)) cost += 5;
         }
         if (!best || cost < best.cost) best = { s, cost };
+        yield;
       }
       if (best.cost < 0.5) break;
     }
     // Nothing lands? Aim nearer the middle with less side spin, like a player playing it safe.
-    if (best.cost >= 99 && (Math.abs(tx) > 0.1 || Math.abs(side) > 20)) return serveAim(pos, dir, tx * 0.5, depth, speed, top, side * 0.5);
+    if (best.cost >= 99 && (Math.abs(tx) > 0.1 || Math.abs(side) > 20)) return yield* serveSearch(pos, dir, tx * 0.5, depth, speed, top, side * 0.5);
     return best.s;
   }
+  function finish(search) { let r; do r = search.next(); while (!r.done); return r.value; }
+  const serveAim = (...a) => finish(serveSearch(...a));
 
   /* ---------- Pointer to bat ---------- */
   // Your bat goes left and right under the mouse or your finger: the screen x is turned into the x across the table, at the bat's
@@ -245,7 +253,7 @@
       this.score = { p: 0, c: 0 }; this.games = { p: 0, c: 0 }; this.gameNo = 0; this.pts = 0; setScore(0);
       this.first = Math.random() < 0.5 ? 'p' : 'c';
       this.bat = { x: 0, y: TY + 0.15, z: TL + 0.45, tx: 0, tz: TL + 0.45, hist: [], swing: 0, kz: 0 };
-      this.ai = { x: 0, y: TY + 0.15, z: -TL - 0.5, vx: 0, vz: 0, tx: 0, tz: -TL - 0.5, react: 0, swing: 0, swingType: 'drive', serveT: 0 };
+      this.ai = { x: 0, y: TY + 0.15, z: -TL - 0.5, vx: 0, vz: 0, tx: 0, tz: -TL - 0.5, react: 0, swing: 0, swingType: 'drive', serveT: 0, serve: null };
       this.ball = { x: 0, y: TY + 0.1, z: TL + 0.3, vx: 0, vy: 0, vz: 0, wx: 0, wy: 0, wz: 0, held: true };
       this.cam = { x: 0, v: 0 };
       this.nextGame = false; this.ending = null;
@@ -354,6 +362,7 @@
       const ai = this.ai;
       if (s === 'c') {
         ai.serveX = (Math.random() - 0.5) * 0.9; ai.tx = ai.serveX; ai.tz = -TL - 0.28; ai.serveT = 1.1 + Math.random() * 0.6; ai.react = 0;
+        this.planServe({ x: ai.serveX + 0.02, y: TY + AI_SERVE_Y, z: -TL - 0.12 });
       } else { ai.tx = 0; ai.tz = -TL - 0.55; ai.react = 0; }
       this.bat.pz = null; // Where your bat goes to meet the next ball (see planBat). None yet: it waits behind the table.
       if (s === 'p') this.bat.tx = clamp(this.bat.tx, -0.9, 0.9); // You serve from where the bat is. Further out beside the table no serve can land.
@@ -435,6 +444,7 @@
     update(dt) {
       this.t += dt;
       const bat = this.bat, ai = this.ai;
+      if (ai.serve && !ai.serve.shot) for (let i = 0; i < 2 && !ai.serve.shot; i++) { const r = ai.serve.search.next(); if (r.done) ai.serve.shot = r.value; }
       if (this.phase === 'pick') { this.dialStep(dt); return; } // Waiting for a level.
       // Arrow keys move the bat left and right.
       const k = this.keys, kx = (k.ArrowRight || k.KeyD ? 1 : 0) - (k.ArrowLeft || k.KeyA ? 1 : 0);
@@ -479,7 +489,7 @@
       // Serving: throw the ball up, hit it on the way down.
       if (this.phase === 'play' && r.server === 'c' && r.inServe && r.hitter === null) {
         if (b.held) { ai.serveT -= dt; if (ai.serveT <= 0) this.toss(); }
-        else if (b.vy < 0 && b.y < TY + 0.2) this.aiServe();
+        else if (b.vy < 0 && b.y < TY + AI_SERVE_Y) this.aiServe();
       }
       // Move towards where it wants to be: speed up smoothly, then slow down so it stops right there (no jerky starts and stops).
       const dx = ai.tx - ai.x, dz = ai.tz - ai.z, d = Math.hypot(dx, dz);
@@ -662,18 +672,26 @@
       ai.tx = clamp(b.x * 0.4, -0.35, 0.35); ai.tz = -TL - 0.5; ai.plan = null;
     },
 
+    // The computer picks its serve while it still holds the ball, and works out how to hit it bit by bit (see update()).
+    // pos: where the ball will be when it hits it.
+    planServe(pos) {
+      const L = this.L, side = Math.random() < 0.5 ? -1 : 1, q = Math.random() * L.serves;
+      let a; // Where to (across, then how far past the net), how fast, topspin (minus: backspin) and side spin.
+      if (Math.random() < L.gentle) a = [side * 0.15, 1.0, 4.2, 60, 0]; // A gentle serve down the middle.
+      else if (q < 0.4) a = [side * (0.15 + Math.random() * 0.35), 0.45, 2.8, -260, gauss() * 60]; // Short backspin.
+      else if (q < 0.65) a = [side * (0.5 + Math.random() * 0.15), TL - 0.15, 8, 260, gauss() * 50]; // Long and fast.
+      else if (q < 0.85) a = [side * (0.3 + Math.random() * 0.3), 0.7 + Math.random() * 0.5, 4, 40, side * 260]; // Side spin.
+      else a = [side * (0.4 + Math.random() * 0.25), TL - 0.2, 6.5, -200, gauss() * 50]; // Long backspin.
+      this.ai.serve = { pos, a, swing: q < 0.4 ? 'push' : 'drive', search: serveSearch(pos, 1, ...a), shot: null };
+    },
     aiServe() {
-      const b = this.ball, ai = this.ai, L = this.L, side = Math.random() < 0.5 ? -1 : 1, q = Math.random() * L.serves;
-      let s;
-      const pos = { x: b.x, y: b.y, z: b.z };
-      if (Math.random() < L.gentle) s = serveAim(pos, 1, side * 0.15, 1.0, 4.2, 60, 0); // A gentle serve down the middle.
-      else if (q < 0.4) s = serveAim(pos, 1, side * (0.15 + Math.random() * 0.35), 0.45, 2.8, -260, gauss() * 60); // Short backspin.
-      else if (q < 0.65) s = serveAim(pos, 1, side * (0.5 + Math.random() * 0.15), TL - 0.15, 8, 260, gauss() * 50); // Long and fast.
-      else if (q < 0.85) s = serveAim(pos, 1, side * (0.3 + Math.random() * 0.3), 0.7 + Math.random() * 0.5, 4, 40, side * 260); // Side spin.
-      else s = serveAim(pos, 1, side * (0.4 + Math.random() * 0.25), TL - 0.2, 6.5, -200, gauss() * 50); // Long backspin.
+      const b = this.ball, ai = this.ai, p = ai.serve;
+      let s = p.shot || finish(p.search);
+      // The ball isn't where it thought it would be (it was still on its way there)? Then it aims again from here.
+      if (Math.hypot(b.x - p.pos.x, b.y - p.pos.y, b.z - p.pos.z) > 0.01) s = serveAim({ x: b.x, y: b.y, z: b.z }, 1, ...p.a);
       s.vy += gauss() * 0.012; s.vx += gauss() * 0.02;
       this.launch(s, 'c');
-      ai.swing = 0.35; ai.swingType = q < 0.4 ? 'push' : 'drive';
+      ai.serve = null; ai.swing = 0.35; ai.swingType = p.swing;
       ai.tx = clamp(ai.x * 0.5, -0.3, 0.3); ai.tz = -TL - 0.5;
     },
 
@@ -1090,7 +1108,7 @@
     setQuality(Math.min(lastQ, phone ? 1 : 2));
   }
 
-  game._t = { stepBall, bounce, trial, aim, serveAim, screenToX, LEVELS, levelAt, TY, TL, TW, NET_H, R };
+  game._t = { stepBall, bounce, trial, aim, serveAim, serveSearch, screenToX, LEVELS, levelAt, TY, TL, TW, NET_H, R };
   Object.defineProperty(game, '_G', { get: () => G });
   if (typeof location !== 'undefined' && /[?&]pptest\b/.test(location.search)) window.PP = game;
   Arcade.register('pingpong', game);

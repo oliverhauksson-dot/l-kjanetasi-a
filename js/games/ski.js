@@ -1251,24 +1251,10 @@
       const g = partsGroup(K), w = new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(wire), 24, 0.02, 4), S.cableMat); g.add(w);
       return g;
     },
-    // The giant Christmas tree: a huge snowy pine with lights spiralling round it, a gold star and presents.
-    xtree(f) {
+    // The giant pine: a huge snowy tree with a low fence round it.
+    bigpine(f) {
       const K = kit(), x = f.x, y = f.y, d = f.d, S2 = 2.55;
-      for (let i = 0; i < 150; i++) {
-        const h = i / 150, a = i * 0.62, r = (3.6 - h * 3.0) * S2 / 2.55 + 0.15, yy = y + 2.8 + h * 12.5;
-        K.bulb(x + Math.cos(a) * r, yy, -(d + Math.sin(a) * r), i);
-      }
-      K.star.push({ geo: K.geo(new T.OctahedronGeometry(0.9)), m: atR(x, y + 17.2, -d, 0, 0, 0, 1, 1.3, 0.45), color: '#ffffff' });
-      K.box(K.P, x, y + 16.4, -d, 0.15, 0.8, 0.15, '#ffd23f');
-      const PR = ['#e8333a', '#2a63e8', '#ffd23f', '#2fd6a0', '#ff7ab8', '#7a4dff'];
-      for (let i = 0; i < 9; i++) {
-        const a = (i / 9) * 6.28 + 0.3, r = rand(3.2, 4.2), px = x + Math.cos(a) * r, pd = d + Math.sin(a) * r, py = height(px, pd), sz = rand(0.6, 1.1);
-        K.box(K.P, px, py + sz / 2, -pd, sz, sz, sz, PR[i % 6], 0, a, 0);
-        K.box(K.P, px, py + sz / 2, -pd, sz + 0.04, sz + 0.02, 0.14, '#f4f4f4', 0, a, 0);
-        K.box(K.P, px, py + sz / 2, -pd, 0.14, sz + 0.03, sz + 0.04, '#f4f4f4', 0, a, 0);
-      }
-      // A low fence round it.
-      for (let i = 0; i < 20; i++) { const a = (i / 20) * 6.28, px = x + Math.cos(a) * 4.8, pd = d + Math.sin(a) * 4.8; K.box(K.P, px, height(px, pd) + 0.4, -pd, 0.12, 0.8, 0.12, '#c8302b'); }
+      for (let i = 0; i < 20; i++) { const a = (i / 20) * 6.28, px = x + Math.cos(a) * 4.8, pd = d + Math.sin(a) * 4.8; K.box(K.P, px, height(px, pd) + 0.4, -pd, 0.12, 0.8, 0.12, '#8a5a3a'); }
       const g = partsGroup(K), tree = new T.Mesh(pineGeo(9, 16), S.treeMat);
       tree.position.set(x, y - 0.3, -d); tree.scale.set(S2, S2 * 1.05, S2); tree.castShadow = true; g.add(tree);
       return g;
@@ -1291,7 +1277,7 @@
       K.box(K.panes, hx - Math.sign(f.u) * 1.32, yl + 1, -d, 0.05, 1, 1.6, '#ffffff');
       return partsGroup(K);
     },
-    // A Christmas market stall: wooden walls, a counter with things to sell, a striped awning and lights.
+    // A market stall: wooden walls, a counter with things to sell, a striped awning and lights.
     stall(f) {
       const K = kit(), y = height(f.x, f.d), P = K.P, box = K.box;
       box(P, 0, -0.3, 0, 4.3, 1.4, 3.8, '#6b4a30');
@@ -1931,9 +1917,9 @@
       for (const [m, side] of [[38, 1], [76, -1]]) { const bd = hd + m; this.at(bd, (ch) => this.rail(ch, bd, side * 9.5, 12, true)); }
       // Villagers out in front of the side houses, waving.
       for (let vd = d + 30; vd < end; vd += rand(6, 14)) { const v2 = vd, side = Math.random() < 0.5 ? -1 : 1; this.at(v2, (ch) => { const x = center(v2) + side * 14.3; ch.crowd.push({ x, d: v2, y: height(x, v2), c: (Math.random() * 7) | 0, ph: rand(0, 6.3) }); }); }
-      // The town square: a giant Christmas tree, an ice rink with skaters, market stalls and frozen fountains.
+      // The town square: a giant pine, an ice rink with skaters, market stalls and frozen fountains.
       const sq = end + 45, treeSide = Math.random() < 0.5 ? -1 : 1;
-      this.at(sq + 25, (ch) => this.place(ch, 'xtree', sq + 25, treeSide * 16, { hw: 2.6, hd: 2.6, h: 16, name: 'the Christmas tree' }));
+      this.at(sq + 25, (ch) => this.place(ch, 'bigpine', sq + 25, treeSide * 16, { hw: 2.6, hd: 2.6, h: 16, name: 'the giant pine' }));
       this.at(sq + 12, (ch) => {
         const u = -treeSide * 17.5, x = center(sq + 12) + u, yl = Math.max(height(x - 6, sq + 5), height(x + 6, sq + 5), height(x, sq + 5)) + 0.25;
         const f = this.place(ch, 'rink', sq + 12, u, { yl });

@@ -286,7 +286,9 @@
           for (let v = f * 4; v < f * 4 + 4; v++) uv.setXY(v, uv.getX(v) * width / tw, uv.getY(v) * b.z / th);
         }
         const side = new T.MeshLambertMaterial({ map: facade(b.kind, b.wall) }), roof = mat(b.roof);
-        const m = new T.Mesh(geo, [side, side, roof, roof, side, side]);
+        // The box's six faces in three groups instead of six: two walls, roof and floor, two walls. Three draws per house instead of six.
+        geo.clearGroups(); geo.addGroup(0, 12, 0); geo.addGroup(12, 12, 1); geo.addGroup(24, 12, 0);
+        const m = new T.Mesh(geo, [side, roof]);
         m.position.set(bx + b.x + b.w / 2, b.z / 2, by + b.y + b.h / 2);
         m.castShadow = true; m.receiveShadow = true;
         scene.add(m);

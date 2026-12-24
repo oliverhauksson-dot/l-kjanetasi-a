@@ -817,6 +817,9 @@
     out.ladderDays = [...ladder].sort().slice(-400);
     return out;
   }
+  // A copy as text, the same text for the same copy: the order in which things were saved doesn't count.
+  const plain = (d) => JSON.stringify({ ...d, fish: [...(Array.isArray(d.fish) ? d.fish : [])].sort() },
+    (k, v) => (isObj(v) ? Object.fromEntries(Object.entries(v).sort((a, b) => (a[0] < b[0] ? -1 : 1))) : v));
   const merge = (a, b, low, now) => ({
     best: mergeBest(a.best, b.best, low),
     progress: mergeProgress(a.progress, b.progress, now),
@@ -963,7 +966,7 @@
     try { localStorage.setItem('arcade:synced-as', me.name); } catch (e) {}
     if (JSON.stringify(collect()) !== before) { paintBests(); emit('synced'); }
     if (owner !== me.name) paintDaily();
-    const put = JSON.stringify(both) === JSON.stringify(saved) ? {} : await api('/api/profile', { name: me.name, pin: me.pin, data: both });
+    const put = plain(both) === plain(saved) ? {} : await api('/api/profile', { name: me.name, pin: me.pin, data: both });
     if (here && !put.error) { dropKept(me.name); if (left === me.name) { try { localStorage.removeItem('arcade:left'); } catch (e) {} } }
     await sendOutbox(me);
     return !put.error;
@@ -1575,7 +1578,7 @@
     dailyBox.hidden = false;
     // Today's two words and par come from the game file, and so does this device's result for today.
     const words = $('#dwords'), lead = $('#dlead');
-    if (dailyShown !== day) { words.textContent = ''; lead.textContent = ''; }
+    if (dailyShown !== day) { words.textContent = lead.textContent = '\u00a0'; } // Not empty: the lines keep their room.
     dailyShown = day;
     load(gid).then((g) => {
       if (dailyShown !== day) return;
@@ -1637,7 +1640,9 @@
     } else stage.style.maxWidth = game.W + 'px';
     // Draw with more pixels when the game is shown bigger, so it stays sharp.
     // ... and with fewer when the game runs slowly on this computer (see "Softer" above), but never under half a pixel each.
-    const d = Math.max(0.5, Math.min(Math.min(window.devicePixelRatio || 1, 2) * scale, 4) * (game.ownQuality ? 1 : SOFT[speed.level]));
+    // Full screen, never more pixels than the screen has there: an upright game on a phone held sideways is shown small.
+    const ratio = window.devicePixelRatio || 1, most = isFull() && cv.clientWidth ? ratio * cv.clientWidth / game.W : 4;
+    const d = Math.max(0.5, Math.min(Math.min(ratio, 2) * scale, most, 4) * (game.ownQuality ? 1 : SOFT[speed.level]));
     if (Math.abs(d - dpr) > 0.05) {
       dpr = d; cv.width = Math.round(game.W * dpr); cv.height = Math.round(game.H * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);

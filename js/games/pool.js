@@ -31,14 +31,6 @@
   // Camera poses: {p: where it is, l: what it looks at} <-> {l, a: facing, e: how steeply it looks down, r: distance}.
   const orbit = (q) => { const v = [q.p[0] - q.l[0], q.p[1] - q.l[1], q.p[2] - q.l[2]], r = Math.hypot(...v); return { l: q.l.slice(), a: Math.atan2(-v[0], v[2]), e: Math.asin(v[1] / r), r, fov: q.fov }; };
   const toP = (o) => { const h = o.r * Math.cos(o.e); return [o.l[0] - h * Math.sin(o.a), o.l[1] + o.r * Math.sin(o.e), o.l[2] + h * Math.cos(o.a)]; };
-  // Christmas look: 1 December to 6 January, or ?xmas on the address (?xmas=off hides it).
-  const XMAS = (() => {
-    const q = new URLSearchParams(location.search).get('xmas');
-    if (q === 'off') return false;
-    if (q !== null) return true;
-    const d = new Date(), m = d.getMonth();
-    return m === 11 || (m === 0 && d.getDate() <= 6);
-  })();
 
   /* ---------- The table ---------- */
   // An 8-foot table: the cloth inside the cushions is 2.24 m by 1.12 m. The long side runs along z.
@@ -895,7 +887,9 @@
     strikeDur() { return 0.16 - 0.08 * (this.shot ? this.shot.p : 0); },
     cpuThink(dt) {
       this.thinkT += dt;
-      if (this.gen) {
+      // At most 7 ms of thinking for each picture. (update() runs up to four times between two pictures on a slow device.)
+      if (this.gen && this.thoughtAt !== this.pictures) {
+        this.thoughtAt = this.pictures;
         const t0 = performance.now();
         while (performance.now() - t0 < 7) { if (this.gen.next().done) { this.gen = null; break; } }
       }
@@ -976,6 +970,7 @@
 
     /* ---------- Drawing ---------- */
     draw() {
+      this.pictures = (this.pictures || 0) + 1; // See cpuThink().
       soundsThisFrame = 0;
       if (!G && T && !failed) setup();
       if (!G) {
@@ -995,14 +990,12 @@
       const moved = !G.lastCam || cp.p.some((v, i) => Math.abs(v - G.lastCam.p[i]) > 1e-5) || cp.l.some((v, i) => Math.abs(v - G.lastCam.l[i]) > 1e-5) || Math.abs(cp.fov - G.lastCam.fov) > 1e-3;
       const cw = Math.min(ctx.canvas.width, G.q === 2 ? 820 : G.q === 1 ? 600 : G.q === 0 ? 440 : 300), ch = Math.round(cw * H / W);
       if (G.cw !== cw) { G.cw = cw; G.r.setSize(cw, ch, false); G.dirty = true; }
-      const twinkle = XMAS && now - (G.lastXmas || 0) > 120;
       G.rendered = false;
-      if (G.dirty || moved || changed || twinkle || this.phase !== G.lastPhase) {
+      if (G.dirty || moved || changed || this.phase !== G.lastPhase) {
         cam.position.set(...cp.p); cam.lookAt(...cp.l);
         if (Math.abs(cam.fov - cp.fov) > 1e-3) { cam.fov = cp.fov; cam.updateProjectionMatrix(); }
         // Hide the lamp when the camera is high up or right above it (it used to fill the screen while watching a shot).
         G.lamp.visible = !(cp.p[1] > 1.5 || (cp.p[1] > 0.86 && Math.abs(cp.p[0]) < 0.42 && Math.abs(cp.p[2]) < 1.0));
-        if (XMAS) { G.lastXmas = now; animateLights(now / 1000); }
         G.r.render(G.scene, cam);
         G.lastCam = { p: cp.p.slice(), l: cp.l.slice(), fov: cp.fov };
         G.dirty = false; G.lastPhase = this.phase; G.rendered = true;
@@ -1360,7 +1353,7 @@
       const rnd = seeded(3);
       for (let i = 0; i < 9000; i++) { const v = 118 + rnd() * 24; g.fillStyle = 'rgb(' + v + ',' + v + ',' + v + ')'; g.fillRect(rnd() * w, rnd() * h, 1, 1 + rnd() * 2); }
     }, 10, 20);
-    const clothCol = XMAS ? '#2f8f55' : '#2c8a52';
+    const clothCol = '#2c8a52';
     const M = G.m = {
       cloth: new T.MeshStandardMaterial({ color: new T.Color(clothCol).multiplyScalar(1.9), map: clothTex, roughness: 0.95, metalness: 0, envMapIntensity: 0.35 }),
       cushion: new T.MeshStandardMaterial({ color: new T.Color(clothCol).multiplyScalar(1.65), map: clothTex, roughness: 0.92, metalness: 0, envMapIntensity: 0.35 }),
@@ -1517,30 +1510,6 @@
     G.lampGlow = new T.Mesh(new T.PlaneGeometry(0.33, 1.5), new T.MeshBasicMaterial({ color: new T.Color(2.4, 2.1, 1.7), transparent: true, opacity: 0.8 }));
     G.lampGlow.rotation.x = Math.PI / 2; G.lampGlow.position.y = 0.918; lamp.add(G.lampGlow);
     for (const z of [-0.6, 0.6]) { const rod = new T.Mesh(new T.CylinderGeometry(0.004, 0.004, 1.4, 4), M.brass); rod.position.set(0, 1.7, z); lamp.add(rod); }
-    G.lights = [];
-    if (XMAS) {
-      // Fairy lights round the lamp, a tree in the corner and a wreath.
-      const cols = ['#ff4040', '#ffd040', '#40ff70', '#40a0ff', '#ff60ff'];
-      const bulbG = new T.SphereGeometry(0.012, 8, 6);
-      for (let i = 0; i < 44; i++) {
-        const k = i / 44, side = i % 2 ? 1 : -1, z = -0.77 + k * 1.54;
-        const m = new T.Mesh(bulbG, new T.MeshBasicMaterial({ color: new T.Color(cols[i % cols.length]).multiplyScalar(2.5) }));
-        m.position.set(side * 0.19, 0.9 - Math.abs(Math.sin(k * Math.PI * 8)) * 0.03, z); lamp.add(m); G.lights.push({ m, k: i, base: m.material.color.clone() });
-      }
-      const tree = new T.Group(); tree.position.set(2.6, FLOOR, -3.4); deco.add(tree);
-      const needles = new T.MeshStandardMaterial({ color: '#1d5a32', roughness: 0.8 });
-      for (let i = 0; i < 4; i++) { const c = new T.Mesh(new T.ConeGeometry(0.6 - i * 0.12, 0.6, 12), needles); c.position.y = 0.45 + i * 0.35; tree.add(c); }
-      const trunk = new T.Mesh(new T.CylinderGeometry(0.06, 0.07, 0.2, 8), M.wood); trunk.position.y = 0.1; tree.add(trunk);
-      const star = new T.Mesh(new T.OctahedronGeometry(0.07), new T.MeshBasicMaterial({ color: new T.Color(3, 2.6, 0.8) })); star.position.y = 1.72; tree.add(star);
-      for (let i = 0; i < 30; i++) {
-        const y = 0.3 + (i / 30) * 1.3, rad = 0.62 * (1 - (y - 0.15) / 1.6), a = i * 2.4;
-        const m = new T.Mesh(bulbG, new T.MeshBasicMaterial({ color: new T.Color(cols[i % cols.length]).multiplyScalar(2.5) }));
-        m.position.set(Math.cos(a) * rad, y, Math.sin(a) * rad); m.scale.setScalar(1.6); tree.add(m); G.lights.push({ m, k: i + 50, base: m.material.color.clone() });
-      }
-      const wreath = new T.Mesh(new T.TorusGeometry(0.22, 0.06, 8, 20), needles); wreath.position.set(0, FLOOR + 1.9, 4.55); deco.add(wreath);
-      const bow = new T.Mesh(new T.SphereGeometry(0.05, 8, 6), new T.MeshStandardMaterial({ color: '#c81e2e' })); bow.position.set(0, FLOOR + 1.7, 4.52); deco.add(bow);
-      for (let i = 0; i < 3; i++) { const g = new T.Mesh(new T.BoxGeometry(0.3, 0.22, 0.3), new T.MeshStandardMaterial({ color: ['#c81e2e', '#2a6fdb', '#e0b33a'][i], roughness: 0.6 })); g.position.set(2.3 + i * 0.32, FLOOR + 0.11, -2.9 - (i % 2) * 0.3); g.rotation.y = i; deco.add(g); }
-    }
 
     /* The balls */
     const ballGeo = new T.SphereGeometry(R, 32, 22);
@@ -1606,9 +1575,6 @@
     G.balls.forEach((v, n) => { v.m.material = G.ballMats[n][q >= 2 ? 0 : 1]; });
     G.deco.visible = q >= 1;
     G.dirty = true;
-  }
-  function animateLights(t) {
-    for (const l of G.lights) { const k = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * 2.2 + l.k * 1.7)); l.m.material.color.copy(l.base).multiplyScalar(k); }
   }
 
   // For tests: the game object and the physics.
