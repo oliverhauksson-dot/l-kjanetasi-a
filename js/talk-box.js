@@ -1,0 +1,372 @@
+/* The chat window of Talk to Jurtu (js/talk.js has the button, and loads this file the first time the chat is opened).
+   Three pages in one window: a new message, the list of your chats, and one chat.
+   - Everything a person wrote is put on the page as plain text (textContent), never as HTML.
+   - A message that didn't get through stays in the box, and sending it again uses the same id, so it can't arrive twice.
+   - What is being written is kept until the tab is closed (sessionStorage), so a page change doesn't lose it.
+   - While a chat is open and looked at, it asks for new answers by itself: every 8 seconds at first, every 30 after a while. */
+(() => {
+  const T = window.JurtuTalk;
+  if (!T || T.box) return;
+  const MOST = 1000; // Letters in a message (TALK_TEXT in leaderboard/worker.js).
+  const DRAFT = 'arcade:talk-draft';
+  const line = (d) => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + d + '"/></svg>';
+  const KINDS = {
+    bug: ['Bug', line('M8.5 9a3.5 3.5 0 0 1 7 0M7 10.5a1.5 1.5 0 0 1 1.5-1.5h7a1.5 1.5 0 0 1 1.5 1.5V15a5 5 0 0 1-10 0ZM12 10v10M7 12.5H3.5M20.5 12.5H17M7.2 16.5 4.5 19M16.8 16.5l2.7 2.5M7.5 9 5 6.5M16.5 9 19 6.5'), 'Which game, what happened, and on which phone or computer?'],
+    game: ['Game idea', line('M7.5 8h9a4.5 4.5 0 0 1 4.4 5.4l-.6 2.9a2.2 2.2 0 0 1-3.9.9L15 15.5H9l-1.4 1.7a2.2 2.2 0 0 1-3.9-.9l-.6-2.9A4.5 4.5 0 0 1 7.5 8ZM8.5 10.5v3M7 12h3M15.5 11h.01M17 13h.01'), 'What is the game like? What do you do in it?'],
+    feature: ['Feature', line('m11 4 1.8 4.7L17.5 10.5l-4.7 1.8L11 17l-1.8-4.7L4.5 10.5l4.7-1.8ZM18.5 15v5M16 17.5h5'), 'What should jurtu.com be able to do?'],
+    feedback: ['Feedback', line('M12 19.5S4 15 4 9.6A4.1 4.1 0 0 1 12 8a4.1 4.1 0 0 1 8 1.6C20 15 12 19.5 12 19.5Z'), 'What do you like? What could be better?'],
+    other: ['Something else', line('M5 5.5h14a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5h-7L7.5 20v-3.5H5A1.5 1.5 0 0 1 3.5 15V7A1.5 1.5 0 0 1 5 5.5ZM8.5 11h.01M12 11h.01M15.5 11h.01'), 'Write your message'],
+  };
+  const ICON = {
+    back: line('M14.5 5.5 8 12l6.5 6.5'), close: line('M6 6l12 12M18 6 6 18'), send: line('M4.5 12 20 4.5 15.5 20l-3.7-6.3Zm7.3 1.7L20 4.5'),
+    bin: line('M5 7h14M9.5 7V4.5h5V7M7 7l.8 12.5h8.4L17 7M10.5 10.5v5.5M13.5 10.5v5.5'), lock: line('M7 11V8a5 5 0 0 1 10 0v3M6 11h12a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1ZM12 14.5v2'),
+    bell: line('M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15ZM10 20.5a2 2 0 0 0 4 0'), plus: line('M12 5v14M5 12h14'),
+  };
+  const phone = matchMedia('(max-width: 559px), (max-height: 520px)'), mouse = matchMedia('(hover: hover) and (pointer: fine)');
+  function el(tag, cls, ...kids) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (tag === 'button') e.type = 'button';
+    e.append(...kids.filter((k) => k !== null && k !== undefined && k !== false));
+    return e;
+  }
+  const icon = (svg) => { const s = el('i', 'talk-i'); s.innerHTML = svg; return s; };
+  const button = (cls, act, ...kids) => { const b = el('button', cls, ...kids); b.addEventListener('click', act); return b; };
+  const mid = () => (crypto.randomUUID ? crypto.randomUUID() : Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join(''));
+
+  /* ---------- Times ---------- */
+  let ahead = 0; // How far this device's clock is ahead of the server's.
+  const two = (n) => String(n).padStart(2, '0');
+  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function when(at) {
+    const t = new Date(at + ahead), now = new Date(), day = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+    const days = Math.round((day(now) - day(t)) / 864e5), clock = two(t.getHours()) + ':' + two(t.getMinutes());
+    if (now - t < 60e3) return 'just now';
+    return days <= 0 ? clock : days === 1 ? 'yesterday ' + clock : t.getDate() + ' ' + MONTHS[t.getMonth()] + (t.getFullYear() === now.getFullYear() ? '' : ' ' + t.getFullYear());
+  }
+
+  /* ---------- The window ---------- */
+  const title = el('h2', '', 'Talk to Jurtu'), sub = el('p', '');
+  title.id = 'talk-title';
+  const face = el('span', 'talk-ava'); face.innerHTML = T.FACE;
+  const back = button('talk-hb', () => goList(), icon(ICON.back)), bin = button('talk-hb', () => askDelete(), icon(ICON.bin)), shut = button('talk-hb', () => close(), icon(ICON.close));
+  back.setAttribute('aria-label', 'Back to your messages'); bin.setAttribute('aria-label', 'Delete this chat'); shut.setAttribute('aria-label', 'Close');
+  const body = el('div', 'talk-body'), foot = el('div', 'talk-foot'), oops = el('p', 'talk-oops'), form = el('form', 'talk-form');
+  oops.setAttribute('role', 'status');
+  const text = el('textarea', ''), count = el('span', 'talk-count'), send = el('button', 'talk-send', icon(ICON.send));
+  text.rows = 1; text.id = 'talk-text'; text.maxLength = MOST; text.setAttribute('aria-label', 'Your message'); text.autocomplete = 'off'; text.enterKeyHint = mouse.matches ? 'send' : 'enter';
+  send.type = 'submit'; send.setAttribute('aria-label', 'Send');
+  form.append(text, count, send); foot.append(oops, form);
+  const win = el('section', 'talk-box', el('header', 'talk-head', back, face, el('div', 'talk-t', title, sub), bin, shut), body, foot);
+  win.id = 'talkbox'; win.hidden = true; win.tabIndex = -1; win.setAttribute('role', 'dialog'); win.setAttribute('aria-labelledby', 'talk-title');
+  const dim = el('div', 'talk-dim'); dim.hidden = true; dim.addEventListener('click', () => close());
+  document.body.append(dim, win);
+
+  /* ---------- What is on it ---------- */
+  let isOpen = false, view = '', cur = '', key = '', chats = [], info = {}, chat = null, kind = '', busy = false, tried = null, from = null, run = 0, timer = 0, lively = 0;
+  const total = () => chats.reduce((n, c) => n + (c.n || 0), 0);
+  const dots = () => back.classList.toggle('dot', chats.some((c) => c.n && c.id !== cur)); // An answer in another chat.
+  const keep = () => { dots(); return T.note(key, { any: chats.length, n: total(), at: Date.now() }); };
+  const say = (msg) => { oops.textContent = msg || ''; };
+  const saved = () => { try { const d = JSON.parse(sessionStorage.getItem(DRAFT) || 'null'); return d && typeof d.text === 'string' && typeof d.at === 'string' ? d : null; } catch (e) { return null; } };
+  function draft() { try { if (text.value.trim()) sessionStorage.setItem(DRAFT, JSON.stringify({ at: cur || 'new', kind, text: text.value })); else sessionStorage.removeItem(DRAFT); } catch (e) {} }
+  function fill() { const d = saved(); text.value = d && d.at === (cur || 'new') ? d.text.slice(0, MOST) : ''; if (d && !cur && d.at === 'new' && KINDS[d.kind]) kind = d.kind; grow(); }
+  function grow() {
+    text.style.height = 'auto'; text.style.height = Math.min(text.scrollHeight, 150) + 'px';
+    const left = MOST - text.value.length;
+    count.textContent = left < 150 ? String(left) : ''; form.classList.toggle('has', !!text.value.trim());
+  }
+  const hint = (t) => { text.placeholder = t; grow(); };
+  function page(to) {
+    view = to; if (to === 'chat') lively = Date.now(); tick(); say(''); body.textContent = ''; body.className = 'talk-body pg-' + to; win.dataset.page = to;
+    back.hidden = to === 'list' || to === 'wait' || !chats.length; bin.hidden = to !== 'chat';
+    foot.hidden = to === 'list' || to === 'wait';
+    title.textContent = to === 'chat' && chat ? KINDS[chat.kind] ? KINDS[chat.kind][0] : 'Chat' : 'Talk to Jurtu';
+    sub.textContent = to === 'list' && info.as ? 'You are ' + info.as : to === 'chat' && info.as ? 'You are ' + info.as : 'Private and anonymous';
+  }
+  const bubble = (mine, ...kids) => el('div', 'talk-b' + (mine ? ' me' : ''), ...kids);
+  // The owner's answers can have links to pages on jurtu.com in them. Other links stay plain text.
+  function words(m) {
+    const p = el('p', '');
+    if (m.me) { p.textContent = m.text; return p; }
+    m.text.split(/(https:\/\/(?:www\.)?jurtu\.com(?:\/[^\s<>"]*|(?![\w-]|\.\w|[:@])))/).forEach((part, i) => {
+      if (i % 2) { const end = part.match(/[.,!?)]*$/)[0], url = part.slice(0, part.length - end.length), a = el('a', '', url.replace(/^https:\/\/(www\.)?/, '')); a.href = url; p.append(a, end); } else p.append(part);
+    });
+    return p;
+  }
+
+  /* ----- A new message ----- */
+  function goNew() {
+    cur = ''; chat = null; kind = ''; fill(); page('new');
+    const hi = bubble(false, el('p', '', 'Hi! Found a bug? Got an idea for a game? Write to me, the person who makes jurtu.com. My answer comes right here.'));
+    const pick = el('div', 'talk-kinds'); pick.setAttribute('role', 'group'); pick.setAttribute('aria-label', 'What is it about?');
+    for (const [k, [name, svg]] of Object.entries(KINDS)) {
+      const b = button('talk-kind', () => { kind = kind === k ? '' : k; mark(); draft(); if (mouse.matches) text.focus(); }, icon(svg), name);
+      b.dataset.kind = k; pick.append(b);
+    }
+    const mark = () => { pick.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.kind === kind))); hint(kind ? KINDS[kind][2] : 'Write your message'); };
+    const more = el('a', '', 'Privacy policy'); more.href = T.ROOT + 'privacy.html#talk';
+    const safe = el('div', 'talk-safe', icon(ICON.lock), el('p', '', 'Anonymous, also when you are signed in. Please don’t write your real name, PIN, phone number or address. ', more));
+    body.append(hi, el('p', 'talk-q', 'What is it about?'), pick, safe);
+    if (info.closed) shutUp();
+    mark(); form.classList.toggle('off', !!info.closed);
+  }
+  const shutUp = () => { say('You can’t send messages here any more.'); text.disabled = send.disabled = true; };
+
+  /* ----- The list ----- */
+  function goList() {
+    cur = ''; chat = null;
+    if (!chats.length) { goNew(); focus(); return; }
+    page('list'); paintList(); focus(); refresh();
+  }
+  function paintList() {
+    body.textContent = '';
+    if (!info.closed) body.append(button('talk-plus', () => { goNew(); focus(); }, icon(ICON.plus), 'New message'));
+    const ul = el('ul', 'talk-list');
+    chats.forEach((c) => {
+      const k = KINDS[c.kind] || KINDS.other, one = c.n > 0;
+      const row = button('talk-row' + (one ? ' new' : ''), () => goChat(c.id), icon(k[1]),
+        el('span', 'talk-rt', el('b', '', c.first), el('span', '', (c.mine ? 'You: ' : 'Jurtu: ') + c.newest)),
+        el('span', 'talk-rs', el('time', '', when(c.last)), one ? el('b', 'talk-n', String(c.n)) : c.done ? el('em', '', 'Solved') : null));
+      if (one) row.setAttribute('aria-label', (c.n === 1 ? '1 new answer' : c.n + ' new answers') + ': ' + c.first);
+      ul.append(el('li', '', row));
+    });
+    body.append(ul, el('p', 'talk-fine', 'A chat is deleted 180 days after its last message. You can delete it yourself at any time.'));
+  }
+
+  /* ----- One chat ----- */
+  async function goChat(id) {
+    const c = chats.find((x) => x.id === id);
+    cur = id; chat = { id, kind: c ? c.kind : 'other', done: !!(c && c.done), msgs: null }; fill();
+    page('chat'); body.append(el('p', 'talk-wait', 'Loading…')); hint('Write a message');
+    text.disabled = send.disabled = !!info.closed; focus();
+    lively = Date.now(); await refresh();
+  }
+  let drawn = '';
+  function paintChat(jump) {
+    const now = JSON.stringify([chat, info.told, info.push, info.closed, Math.floor(Date.now() / 60e3)]);
+    if (now === drawn && !jump && body.querySelector('.talk-log')) return;
+    drawn = now;
+    const low = jump || body.scrollHeight - body.scrollTop - body.clientHeight < 90; // Reading older messages: stay there.
+    const old = body.querySelector('.talk-log'), log = old || el('div', 'talk-log');
+    if (!old) { log.setAttribute('role', 'log'); body.textContent = ''; body.append(log); }
+    const had = log.childElementCount;
+    title.textContent = (KINDS[chat.kind] || KINDS.other)[0]; if (info.as) sub.textContent = 'You are ' + info.as;
+    const list = chat.msgs || [];
+    const from = String(list.length && list[0].at);
+    if (had > list.length || log.dataset.from !== from) log.textContent = '';
+    log.dataset.from = from;
+    list.forEach((m, i) => {
+      const next = list[i + 1], last = !next || next.me !== m.me || next.at - m.at > 10 * 60e3;
+      let b = log.children[i];
+      if (!b) { b = bubble(m.me, el('span', 'talk-who', m.me ? 'You said:' : 'Jurtu said:'), words(m), el('time', '')); log.append(b); }
+      b.classList.toggle('last', last); b.querySelector('time').textContent = last ? when(m.at) : '';
+    });
+    body.querySelectorAll('.talk-after').forEach((x) => x.remove());
+    const end = el('div', 'talk-after'), newest = list[list.length - 1];
+    if (chat.done) end.append(el('p', 'talk-solved', el('b', '', 'Solved'), 'Something still wrong? Just write again.'));
+    else if (newest && newest.me) end.append(el('p', 'talk-fine', 'Sent. The answer comes here.'));
+    if (!info.closed && list.length) end.append(bellRow());
+    body.append(end);
+    if (info.closed) shutUp();
+    if (low) body.scrollTop = body.scrollHeight;
+  }
+
+  /* ----- Notifications ----- */
+  const canPush = () => !!(info.push && window.Notification && navigator.serviceWorker && window.PushManager);
+  const worker = async () => { await navigator.serviceWorker.register(T.ROOT + 'sw.js'); return navigator.serviceWorker.ready; };
+  function bellRow() {
+    const row = el('div', 'talk-bell', icon(ICON.bell));
+    if (!canPush() || Notification.permission === 'denied') { row.append(el('p', '', 'When there is an answer, you see a red dot on the chat button.')); return row; }
+    const on = info.told && Notification.permission === 'granted';
+    row.append(el('p', '', on ? 'You get a notification when Jurtu answers.' : 'Get a notification when Jurtu answers?'));
+    row.append(button('talk-bb', (e) => (on ? bellOff : bellOn)(e.currentTarget), on ? 'Turn off' : 'Turn on'));
+    return row;
+  }
+  async function bellOn(b) {
+    b.disabled = true; say('');
+    try {
+      if (await Notification.requestPermission() !== 'granted') { paintAfter(); return; }
+      const reg = await worker(), code = info.push.replace(/-/g, '+').replace(/_/g, '/');
+      const opts = { userVisibleOnly: true, applicationServerKey: Uint8Array.from(atob(code), (c) => c.charCodeAt(0)) };
+      // An address made with another key (the server's database was started again) has to go first.
+      let s; try { s = await reg.pushManager.subscribe(opts); } catch (e) { const was = await reg.pushManager.getSubscription(); if (!was) throw e; await was.unsubscribe(); s = await reg.pushManager.subscribe(opts); }
+      const r = await T.ask(key, 'push', { url: s.endpoint });
+      if (!r.ok) { say(r.error); paintAfter(); return; }
+      info.told = true;
+    } catch (e) { say('Notifications don’t work in this browser. You see a red dot when there is an answer.'); }
+    paintAfter();
+  }
+  async function bellOff(b) {
+    b.disabled = true;
+    const r = await T.ask(key, 'push', { url: null });
+    if (r.ok) { info.told = false; try { const s = await (await worker()).pushManager.getSubscription(); if (s) await s.unsubscribe(); } catch (e) {} } else say(r.error);
+    paintAfter();
+  }
+  const paintAfter = () => { if (view === 'chat' && chat && chat.msgs) { drawn = ''; paintChat(); } };
+
+  /* ----- Delete ----- */
+  function askDelete() {
+    const was = win.querySelector('.talk-sure'); if (was) { was.remove(); bin.focus(); return; }
+    const id = cur, bar = el('div', 'talk-sure', el('p', '', 'Delete this chat? It is gone for good, for Jurtu too.'));
+    const yes = button('talk-del', async () => {
+      yes.disabled = true;
+      const r = await T.ask(key, 'delete', { talk: id });
+      if (!r.ok && !r.gone) { yes.disabled = false; say(r.error); return; }
+      bar.remove(); drop(id);
+    }, 'Delete');
+    bar.append(yes, button('talk-keep', () => { bar.remove(); bin.focus(); }, 'Keep'));
+    body.before(bar); yes.focus();
+  }
+  // A chat that is not there any more. After the last one the key goes too, so a next message can't be tied to the old ones.
+  function drop(id, why) {
+    chats = chats.filter((c) => c.id !== id); try { const d = saved(); if (d && d.at === id) sessionStorage.removeItem(DRAFT); } catch (e) {}
+    if (!chats.length && !info.closed) { const s = T.load(); if (s && s.key === key) T.save(null); key = ''; info = {}; T.paint(); } else keep();
+    if (cur === id) goList();
+    if (why) say(why);
+  }
+
+  /* ---------- Asking the server ---------- */
+  async function list() {
+    const mine = ++run, k = key, r = await T.ask(k, 'list');
+    if (mine !== run || k !== key) return null;
+    if (!r.ok) return r;
+    ahead = Date.now() - r.now; chats = r.talks; info = { as: r.as, told: r.told, push: r.push, closed: r.closed };
+    keep();
+    return r;
+  }
+  async function refresh() {
+    if (!isOpen || document.hidden || !key || busy) return;
+    if (view === 'list') { const r = await list(); if (r && r.ok && view === 'list') { if (chats.length) paintList(); else drop(''); } return; }
+    if (view !== 'chat') return;
+    const id = cur, k = key, r = await T.ask(k, 'read', { talk: id, seen: true });
+    if (cur !== id || k !== key || view !== 'chat' || busy) return;
+    if (r.gone) { drop(id, 'That chat is not there any more.'); return; }
+    if (!r.ok) { if (!chat.msgs) { body.textContent = ''; body.append(again(r.error, () => goChat(id))); } return; }
+    got(r);
+  }
+  const again = (msg, act) => el('div', 'talk-again', el('p', '', msg), button('talk-bb', act, 'Try again'));
+  function got(r, jump) {
+    ahead = Date.now() - r.now;
+    const first = !chat.msgs, was = first ? 0 : chat.msgs.length, m = r.talk.msgs, last = m[m.length - 1];
+    chat = r.talk; if (m.length !== was) lively = Date.now();
+    let c = chats.find((x) => x.id === chat.id);
+    if (!c) { c = { id: chat.id }; chats.unshift(c); }
+    Object.assign(c, { kind: chat.kind, done: chat.done, last: last.at, mine: last.me, first: m[0].text, newest: last.text, n: 0 });
+    chats.sort((a, b) => b.last - a.last); keep(); back.hidden = false;
+    paintChat(first || jump);
+  }
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const said = text.value.trim();
+    if (busy || text.disabled) return;
+    if (!said) { text.focus(); return; }
+    const isNew = !cur, id = cur, where = cur || 'new', on = view;
+    if (!key) key = T.makeKey();
+    const k = key;
+    if (!tried || tried.text !== said || tried.where !== where || tried.key !== k) tried = { text: said, where, key: k, mid: mid() };
+    busy = true; say(''); form.classList.add('busy'); send.disabled = true; text.readOnly = true;
+    const r = await T.ask(k, 'send', Object.assign({ text: said, mid: tried.mid }, isNew ? { kind: kind || 'other' } : { talk: id }));
+    busy = false; form.classList.remove('busy'); send.disabled = false; text.readOnly = false;
+    if (k !== key) return; // Another player took over while it was on its way.
+    const here = cur === id && view === on; // false: the player went to another page of the window in the meantime.
+    if (!r.ok) {
+      if (r.gone) { drop(id, 'That chat is not there any more. Start a new message.'); return; }
+      if (r.closed) { info.closed = true; shutUp(); return; }
+      if (here) say(r.error);
+      return;
+    }
+    tried = null;
+    try { const d = saved(); if (d && d.at === where) sessionStorage.removeItem(DRAFT); } catch (err) {}
+    if (!here) { list().then(() => { if (view === 'list') paintList(); }); return; }
+    text.value = ''; grow();
+    if (isNew) { cur = r.talk.id; chat = { id: cur, kind: r.talk.kind, done: false, msgs: null }; page('chat'); hint('Write a message'); }
+    drawn = ''; got(r, true);
+    if (mouse.matches) text.focus(); else if (!win.contains(document.activeElement)) win.focus({ preventScroll: true }); // The send button lost the focus while it was off.
+    if (isNew) { const l = await list(); if (l && l.ok) { sub.textContent = 'You are ' + info.as; back.hidden = false; paintAfter(); body.scrollTop = body.scrollHeight; } }
+  });
+  text.addEventListener('input', () => { grow(); draft(); if (!text.disabled) say(''); });
+  text.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && mouse.matches) { e.preventDefault(); form.requestSubmit ? form.requestSubmit() : send.click(); } });
+
+  /* ---------- Open and close ---------- */
+  const focus = () => { if (!isOpen) return; if (mouse.matches && !foot.hidden && !text.disabled) text.focus({ preventScroll: true }); else win.focus({ preventScroll: true }); };
+  function wait() { page('wait'); body.append(el('p', 'talk-wait', 'Loading…')); }
+  async function begin() {
+    const s = T.load();
+    key = s ? s.key : ''; chats = []; info = {}; chat = null; cur = ''; tried = null; text.disabled = send.disabled = false; drawn = '';
+    if (!s || !s.any) { goNew(); focus(); if (!s) return; }
+    else wait();
+    const r = await list();
+    if (!r) return;
+    if (!r.ok) { if (view === 'wait') { body.textContent = ''; body.append(again(r.error, begin)); } return; }
+    if (!chats.length) { if (!info.closed && !busy) drop(''); if (view === 'wait' || info.closed) { goNew(); focus(); } return; }
+    if (view === 'new' && (text.value || busy)) { back.hidden = false; return; }
+    // Straight to the chat with an answer in it, or to what was being written, or to the only chat there is.
+    const d = saved(), unread = chats.filter((c) => c.n);
+    if (!unread.length && d && d.at === 'new') { goNew(); focus(); return; }
+    const to = unread.length ? (unread.length === 1 ? unread[0] : null) : (d && chats.find((c) => c.id === d.at)) || (chats.length === 1 ? chats[0] : null);
+    if (to) goChat(to.id); else goList();
+  }
+  function open() {
+    if (isOpen || T.playing()) return;
+    isOpen = true; from = document.activeElement;
+    win.hidden = false; dim.hidden = false; T.opened(true); size();
+    begin(); tick();
+  }
+  function close() {
+    if (!isOpen) return;
+    isOpen = false; run++; clearTimeout(timer);
+    const inside = win.contains(document.activeElement) || document.activeElement === document.body;
+    const bar = win.querySelector('.talk-sure'); if (bar) bar.remove();
+    win.hidden = true; dim.hidden = true; T.opened(false);
+    if (inside) { const b = T.button(), to = from && from !== document.body && from.isConnected && from.getClientRects().length ? from : b; if (to && !T.playing()) to.focus({ preventScroll: true }); }
+  }
+  // Asks for new answers while the window is open and looked at.
+  function tick() {
+    clearTimeout(timer);
+    if (!isOpen) return;
+    timer = setTimeout(async () => { try { await refresh(); } finally { tick(); } }, view === 'chat' && Date.now() - lively < 3 * 60e3 ? 8000 : 30000);
+  }
+  document.addEventListener('visibilitychange', () => { if (isOpen && !document.hidden) { refresh(); tick(); } });
+  // Keys pressed in the window belong to it: the page's own keys (Esc, the search box) stay quiet.
+  win.addEventListener('keydown', (e) => {
+    e.stopPropagation();
+    if (e.key === 'Escape') {
+      const bar = win.querySelector('.talk-sure');
+      if (bar) { bar.remove(); bin.focus(); } else close();
+      return;
+    }
+    if (e.key !== 'Tab' || !phone.matches) return;
+    // On a phone it covers the page, so Tab goes round inside it.
+    const all = [...win.querySelectorAll('button, textarea, a[href]')].filter((x) => !x.disabled && x.getClientRects().length), a = all[0], z = all[all.length - 1];
+    if (e.shiftKey && (document.activeElement === a || document.activeElement === win)) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); }
+  });
+  document.addEventListener('keydown', (e) => { if (isOpen && e.key === 'Escape' && !e.defaultPrevented && (document.activeElement === document.body || document.activeElement === T.button())) close(); });
+
+  // Phones: when the keyboard comes up, the window takes just the part of the screen that is left, so the box to write in
+  // is never behind the keyboard.
+  const vv = window.visualViewport;
+  function size() {
+    win.setAttribute('aria-modal', String(phone.matches));
+    if (!isOpen || !vv || !phone.matches) { win.style.removeProperty('--talk-h'); win.style.removeProperty('--talk-y'); return; }
+    const low = body.scrollHeight - body.scrollTop - body.clientHeight < 90;
+    win.style.setProperty('--talk-h', Math.round(vv.height) + 'px'); win.style.setProperty('--talk-y', Math.round(vv.offsetTop) + 'px');
+    win.classList.toggle('typing', vv.height < window.innerHeight * .8 || vv.height < 520);
+    if (low && view === 'chat') body.scrollTop = body.scrollHeight;
+  }
+  if (vv) { vv.addEventListener('resize', size); vv.addEventListener('scroll', size); }
+  if (phone.addEventListener) phone.addEventListener('change', size);
+
+  T.box = {
+    open, close,
+    // js/talk.js heard of an answer: show it at once.
+    async news(n) { if (!isOpen || busy || view === 'wait' || n <= total()) return; await refresh(); if (isOpen && !busy && n > total()) await list(); },
+    // Another player's chats are on this device now ("Switch player"), or another tab changed them.
+    own() {
+      const s = T.load(), k = s ? s.key : '';
+      if (k === key) return;
+      try { if (key) sessionStorage.removeItem(DRAFT); } catch (e) {}
+      if (isOpen) { text.value = ''; begin(); } else { key = ''; chats = []; info = {}; }
+    },
+  };
+})();

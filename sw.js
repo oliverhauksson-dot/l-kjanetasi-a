@@ -37,6 +37,8 @@ CORE.push('js/crown.js');
 CORE.push('css/sidebar.css', 'js/sidebar.js');
 // The top 5 and the rows of games on the front page, and the game picker of the Leaderboard on phones.
 CORE.push('js/shelves.js', 'js/rows.js', 'js/boardpick.js');
+// Talk to Jurtu, the private chat with the owner (the chats themselves always come from the internet).
+CORE.push('css/talk.css', 'js/talk.js', 'js/talk-box.js');
 const HOME = new URL('./', self.location).href;
 
 self.addEventListener('install', (e) => {
@@ -143,6 +145,26 @@ self.addEventListener('message', (e) => {
       if (key === THREE) await saveGames3d();
     } catch (err) { /* A file that can't be saved now is saved the next time it is used. */ }
   }))));
+});
+
+/* ---------- Talk to Jurtu: "Jurtu answered you" ----------
+   A player can turn notifications on in the chat (js/talk-box.js). When the owner answers, the server sends an empty message
+   here through the browser's maker (leaderboard/worker.js, pushTell). The words are here, so the answer itself is only ever
+   read on the site. Browsers want something shown for every message, also when the site is open. */
+const chatPages = async () => (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).filter((c) => !/\/(wingsuit(\.html)?|(utlendingaleikurinn|admin)\/.*)$/.test(new URL(c.url).pathname)); // The pages with a chat.
+self.addEventListener('push', (e) => {
+  e.waitUntil((async () => {
+    for (const c of await chatPages()) c.postMessage({ talk: 'news' });
+    await self.registration.showNotification('Jurtu answered you', { body: 'Tap to read the answer on jurtu.com.', icon: 'icons/icon-192.png', tag: 'talk', renotify: true });
+  })());
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  e.waitUntil((async () => {
+    const open = await chatPages(), page = open.find((c) => c.focused) || open.find((c) => c.visibilityState === 'visible') || open[0];
+    if (page) { try { await page.focus(); page.postMessage({ talk: 'open' }); return; } catch (err) { /* This browser doesn't let it: open a new one. */ } }
+    await self.clients.openWindow(HOME + '#talk');
+  })());
 });
 
 // Offline, and this page was never opened before, so there is no saved copy of it. A game's own page (games/<id>.html)

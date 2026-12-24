@@ -52,6 +52,7 @@ If a build fails, nothing changes: the Worker keeps running the code it had. The
 
 `jurtu.com/admin/` is a page only for the owner of the site: the numbers (players today, games started per day, likes,
 every game's record), every full leaderboard, and buttons to remove a score, ban a name or reset a forgotten PIN.
+Under **Messages** are the private messages from players (see "Talk to Jurtu" below).
 It also lists games that crashed on players' devices. Its files are in `admin/` in the repository.
 
 Anyone can open the address, but all they get is a password box. Every number and every button goes through this
@@ -148,6 +149,43 @@ and their runs on Jurtu TV. There is no way back. The name is free again after t
 A device that is still signed in can't save anything with the name after that: it asks for the name and PIN again. If someone
 then types the name, it is a new player, and the scores on that device go up with it. So a player who wants everything gone
 should press **Switch player** first on every device where they use the name.
+
+Private messages (Talk to Jurtu) are not deleted with a name, because nothing says which chat belongs to which name. The player
+deletes a chat with the bin button in it, or you do it under **Messages**.
+
+## Talk to Jurtu
+
+Players can write to you privately with the round button in the corner of the site (`GET` and `POST /api/talk`). You read and
+answer under **Messages** on the admin page. Nothing has to be set up: the Worker makes its tables, and the key pair that
+notifications need, by itself the first time.
+
+**On the admin page**
+
+- **Waiting for you**: the player wrote last. The number on the tab counts these, and who has waited longest is on top.
+- **Answered**, **Solved** and **Spam** are the other three lists. When a player writes again in a solved chat, it goes back
+  to Waiting for you.
+- The kind (Bug, Game idea, Feature, Feedback, Something else) is what the player picked. You can change it in the chat.
+- **Block player**: they can't write any more, and all their chats go to Spam. They can still read your answers.
+- **Pause** switches it off for everyone: the button goes away within half a day, and nobody can send anything meanwhile.
+- "read" under your answer means the player has opened it.
+
+**Who is it?** You can't know, and neither can anyone who has the database. The player's browser makes up one long random key, and
+the database keeps a scrambled copy of it. Their leaderboard name, PIN and internet address are not with the chat, also not when they are signed
+in. You see a made-up name, like Sleepy Penguin 42, that stays the same for all chats of one player.
+Keep Cloudflare's **invocation logs** off for this Worker (Settings > Observability): they hold a line with the internet
+address and the time of every request, and somebody could lay those beside the times of the messages.
+
+**Against spam**: at most 1000 letters a message, 10 messages in a row without an answer, 20 chats for one player, 10 new chats
+and 60 messages an hour from one internet connection, and 200 new chats and 1000 messages a day from everyone together. A first message
+with two or more links in it, or one that three other chats started with too, goes straight to Spam. The numbers are at the top of
+"Talk to Jurtu" in `worker.js` (`TALK_...`).
+
+**What is deleted when**: a chat 180 days after its last message, spam after 30 days, the counts of messages per connection after a day or two.
+privacy.html says the same: change both together.
+
+**Notifications**: a player can turn them on in the chat. The Worker then sends an empty message through the maker of the
+player's browser when you answer, and the site itself (`sw.js`) shows "Jurtu answered you". On an iPhone that only works when the site is on the
+home screen; everyone else sees a red dot on the button.
 
 ## Blocking words
 
@@ -264,5 +302,5 @@ A game with no leaderboard still needs a line, so its plays are counted for "mos
 
 ## What was taken out (December 2026)
 
-The chat, the weekly boards, the old Daily Challenge boards and Blackjack are gone from `worker.js`: the site had
+The old chat between players, the weekly boards, the old Daily Challenge boards and Blackjack are gone from `worker.js`: the site had
 stopped using all four. Their old tables are still in the database and nothing reads them. Nothing was deleted from the database.

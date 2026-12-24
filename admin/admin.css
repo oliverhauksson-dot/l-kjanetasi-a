@@ -38,11 +38,11 @@ a:hover { color: #fff; }
 .btn.danger:hover { background: var(--badbg); border-color: var(--bad); }
 .btn.sure, .btn.sure:hover { color: #fff; background: #b3282a; border-color: #ff8a8a; }
 .btn[disabled] { opacity: .5; cursor: default; }
-input, select {
+input, select, textarea {
   font: 15px/1.2 var(--body); color: var(--ink); background: #070b1c; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; min-width: 0;
 }
 select { padding: 7px 10px; font-size: 13px; max-width: 100%; }
-input::placeholder { color: #7783a8; }
+input::placeholder, textarea::placeholder { color: #7783a8; }
 :focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 
 /* The door. */
@@ -168,6 +168,40 @@ input::placeholder { color: #7783a8; }
 .tag.bad { color: var(--bad); border-color: rgba(255, 138, 138, .45); }
 .whobtns { display: flex; flex-wrap: wrap; gap: 8px; }
 
+/* Messages (Talk to Jurtu): the chats on the left, the open one on the right. */
+.talktwo { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+.talkboxes { display: flex; flex-wrap: wrap; gap: 6px; }
+.talkboxes .btn[aria-pressed="true"] { color: var(--bg); background: var(--ink); border-color: var(--ink); }
+.rows.talks { gap: 6px; }
+.talks li { padding: 0; border: 0; min-height: 0; }
+.talkrow { flex: 1; min-width: 0; display: grid; gap: 5px; text-align: left; font: inherit; color: var(--ink); background: rgba(127, 178, 255, .05); border: 1px solid var(--soft); border-radius: 10px; padding: 10px 12px; cursor: pointer; }
+.talkrow:hover { border-color: var(--cyan); }
+.talkrow[aria-current="true"] { border-color: var(--cyan); background: rgba(127, 178, 255, .14); }
+.talktop { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 13px; }
+.talktop b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-right: auto; }
+.talktop .tag { flex: none; }
+.talks .talktop .when { display: inline; }
+.talkline { font-size: 14px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.talkrow.fresh .talkline { color: var(--ink); font-weight: 600; }
+.talkrow.fresh .talktop::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: #ff3b4e; }
+.k-bug { color: #ffa27a; border-color: rgba(255, 162, 122, .45); }
+.k-game { color: #b8e65c; border-color: rgba(184, 230, 92, .4); }
+.k-feature { color: var(--cyan); border-color: rgba(127, 178, 255, .5); }
+.k-feedback { color: var(--gold); border-color: rgba(243, 207, 124, .45); }
+.talkfoot { display: flex; align-items: center; justify-content: space-between; gap: 10px; border-top: 1px solid var(--soft); padding-top: 12px; margin-top: 4px; }
+#chat .whohead { margin-right: auto; }
+.talkback { display: none; }
+.talklog { display: flex; flex-direction: column; gap: 10px; max-height: min(52vh, 560px); overflow-y: auto; overscroll-behavior: contain; padding: 4px 4px 4px 0; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.talkmsg { position: relative; align-self: flex-start; max-width: 88%; display: grid; gap: 3px; }
+.talkmsg.me { align-self: flex-end; justify-items: end; }
+.talkmsg p { white-space: pre-wrap; overflow-wrap: anywhere; background: #141b3d; border: 1px solid var(--soft); border-radius: 12px 12px 12px 4px; padding: 9px 12px; }
+.talkmsg.me p { background: #1f49b8; border-radius: 12px 12px 4px 12px; }
+.talkmsg .muted { font-size: 12px; }
+.answer { display: grid; gap: 10px; border-top: 1px solid var(--soft); padding-top: 12px; }
+.answer textarea { width: 100%; resize: vertical; line-height: 1.5; min-height: 84px; }
+.answer .btn { padding: 12px 16px; font-size: 14px; }
+.talkbtns { border-top: 1px solid var(--soft); padding-top: 12px; }
+
 .toast {
   position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 5; max-width: calc(100vw - 24px);
   display: flex; align-items: center; gap: 12px; background: #101a3d; border: 1px solid var(--cyan); border-radius: 10px;
@@ -177,6 +211,11 @@ input::placeholder { color: #7783a8; }
 @media (max-width: 860px) {
   .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .two { grid-template-columns: minmax(0, 1fr); }
+  /* Messages on a phone: the list, or the open chat instead of it. */
+  .talkback { display: inline-block; }
+  #messages.reading .talkpanel, #messages:not(.reading) #chat { display: none; }
+  #chat { scroll-margin-top: 10px; }
+  .answer textarea { font-size: 16px; } /* 16px: iPhones don't zoom in on it. */
 }
 @media (max-width: 560px) {
   body { padding: 18px 10px 72px; }

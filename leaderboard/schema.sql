@@ -169,3 +169,42 @@ CREATE TABLE IF NOT EXISTS crowntapes (
   was TEXT NOT NULL,
   tape TEXT NOT NULL
 );
+
+-- Talk to Jurtu: private messages from players to the owner (GET and POST /api/talk). worker.js makes these tables by itself too.
+-- owner is a scrambled copy of a random key that the player's browser made up. DON'T add a name, a who or a game here:
+-- nobody may be able to see who wrote a message.
+CREATE TABLE IF NOT EXISTS talks (
+  id TEXT PRIMARY KEY,
+  owner TEXT NOT NULL,
+  kind TEXT NOT NULL,              -- bug, game, feature, feedback or other
+  state TEXT NOT NULL,             -- open, done (solved) or spam
+  at INTEGER NOT NULL,
+  last INTEGER NOT NULL,           -- the time of the newest message
+  lastby INTEGER NOT NULL,         -- 0: the player wrote it, 1: the owner
+  seen INTEGER NOT NULL DEFAULT 0, -- the newest answer the player has read (id in talkmsgs)
+  aseen INTEGER NOT NULL DEFAULT 0 -- the newest message the owner has read
+);
+CREATE INDEX IF NOT EXISTS talks_by_owner ON talks (owner);
+CREATE INDEX IF NOT EXISTS talks_by_state ON talks (state, lastby, last);
+CREATE TABLE IF NOT EXISTS talkmsgs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  talk TEXT NOT NULL,
+  me INTEGER NOT NULL,             -- 0: from the player, 1: from the owner
+  text TEXT NOT NULL,
+  at INTEGER NOT NULL,
+  mid TEXT NOT NULL                -- a random id for the message, so one that is sent twice only counts once
+);
+CREATE UNIQUE INDEX IF NOT EXISTS talkmsgs_by_mid ON talkmsgs (talk, mid);
+CREATE INDEX IF NOT EXISTS talkmsgs_by_talk ON talkmsgs (talk, id);
+-- How many messages came from one visitor this hour (the same kind of hash as in played), and from everyone today (who is *).
+-- It does not say which chat they were for.
+CREATE TABLE IF NOT EXISTS talkhits (
+  who TEXT NOT NULL,
+  slot TEXT NOT NULL,
+  n INTEGER NOT NULL,
+  PRIMARY KEY (who, slot)
+);
+-- Players the owner has blocked, the browser addresses for notifications, and two settings (paused, and the key pair for notifications).
+CREATE TABLE IF NOT EXISTS talkblocks (owner TEXT PRIMARY KEY, at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS talkpush (owner TEXT PRIMARY KEY, url TEXT NOT NULL, at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS talkset (k TEXT PRIMARY KEY, v TEXT NOT NULL);
