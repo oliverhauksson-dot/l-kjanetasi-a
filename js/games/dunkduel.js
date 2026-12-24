@@ -203,6 +203,7 @@
     slam() { this.tone(96, 0.5, 'sine', 0.36, 34); this.hiss(0.25, 0.3, 420, 0.6, 'lowpass', 90); this.rim(1.5); },
     fire() { this.hiss(0.6, 0.18, 500, 0.7, 'lowpass', 2400); this.tone(180, 0.5, 'sawtooth', 0.05, 720); },
     grow() { this.tone(90, 0.6, 'sawtooth', 0.08, 300); this.tone(135, 0.6, 'square', 0.03, 450); },
+    fill(i) { this.tone(300 + i * 110, 0.09, 'triangle', 0.035); this.tone(450 + i * 165, 0.1, 'triangle', 0.025, 0, 0.05); }, // A quarter more in your super.
     ready() { [660, 880, 1320].forEach((f, i) => this.tone(f, 0.14, 'triangle', 0.06, 0, i * 0.07)); },
     fall() { this.tone(520, 0.4, 'triangle', 0.07, 130); },
     cheer(v = 1) { this.hiss(1.9, 0.13 * v, 950, 0.6); this.hiss(1.4, 0.05 * v, 2300, 0.8, 'bandpass', 0, 0.05); },
@@ -220,7 +221,7 @@
     const c = CHARS[ci], [sho, dnk, spd, def] = c.st;
     return { i, ci, c, hoop: HOOPS[1 - i], own: HOOPS[i], ai: level === null || level === undefined ? null : { lv: typeof level === 'object' ? level : LEVELS[level], t: 0, plan: null, seen: null, wait: 0, steal: 1 },
       x: COURT / 2 + (i ? 130 : -130), y: FLOOR, vx: 0, vy: 0, face: i ? -1 : 1, ground: true,
-      state: 'free', t: 0, size: c.s * 1.12, grow: 1, giant: 0, boostT: 0, readyT: 0, used: 0, scald: 0,
+      state: 'free', t: 0, size: c.s * 1.12, grow: 1, giant: 0, boostT: 0, readyT: 0, shown: 0, gain: 0, gainT: 9, fullT: 9, used: 0, scald: 0,
       top: 232 + spd * 9, jv: (610 + def * 2 + dnk * 5) * (1 + Math.sqrt(G / 1800)) / 2, window: 0.015 + sho * 0.0045, dunkR: dunkRange(c, dnk), thief: 0.15 + def * 0.022 + (c.sig === 'claws' ? 0.06 : 0), hot: false, steppedT: 9,
       power: 0, cStep: 0, cSteal: 0, cJump: 0, dashDir: 0, air: 0, press: 0, grab: 0, slowed: 0, greed: 0, rush: 0,
       inp: NOKEYS(), was: NOKEYS(),
@@ -388,7 +389,12 @@
       A.cheer(pts > 2 ? 1 : 0.75);
       if (Arcade.setScore && !this.demo) Arcade.setScore(this.score[0]);
     },
-    charge(p, n) { if (this.demo || p.boostT > 0) return; const was = p.power; p.power = clamp(p.power + n, 0, 100); if (was < 100 && p.power >= 100) { if (!p.ai) A.ready(); this.text('SUPER READY', p.x, p.y - 160, '#ffd23f', 20, 1); } },
+    // Fills the super: a little all the time, a lot for a steal, a block or a basket. The picture shows each of those jumps.
+    charge(p, n) {
+      if (this.demo || p.boostT > 0) return; const was = p.power; p.power = clamp(was + n, 0, 100); const got = p.power - was;
+      if (n >= 4 && got > 0) { p.gain = (p.gainT < 0.6 ? p.gain : 0) + got; p.gainT = 0; }
+      if (was < 100 && p.power >= 100) { if (!p.ai) A.ready(); p.fullT = 0; burst(this, p.x, p.y - 70 * S(p), 18, [SUPERS[p.c.sup].col || '#ff9a2e', '#ffd23f', '#fff'], 330); this.text('SUPER READY', p.x, p.y - 160, '#ffd23f', 20, 1); } else if (!p.ai && Math.floor(p.power / 25) > Math.floor(was / 25)) A.fill(Math.floor(p.power / 25));
+    },
     say(text, color = '#fff', hold = 0.9) { this.banner = { text, color, t: 0, hold }; },
     text(text, x, y, color, size = 22, life = 0.8) { if (this.texts.length > 6) this.texts.shift(); this.texts.push({ text, x, y, color, size, life, t: 0 }); },
     shake(p) { this.shakeP = Math.max(this.shakeP, p * TUNE.shake); },
@@ -428,7 +434,7 @@
     const dir = (inp.r ? 1 : 0) - (inp.l ? 1 : 0);
     p.t += dt; p.cStep -= dt; p.cSteal -= dt; p.cJump -= dt; p.slowed -= dt; p.blink -= dt; if (p.blink < -0.12) p.blink = rnd(1.6, 5);
     p.squash += (-p.squash) * (1 - Math.exp(-dt * 12));
-    p.greed = Math.max(0, p.greed - dt / 1.5);
+    p.greed = Math.max(0, p.greed - dt / 1.5); p.gainT += dt; p.fullT += dt; p.shown = p.boostT > 0 ? p.power : Math.min(p.power, p.shown + (p.power - p.shown) * (1 - Math.exp(-dt * 3)) + dt * 2);
     if (p.boostT > 0) { p.boostT -= dt; p.power = clamp(p.boostT / SUPERS[p.c.sup].time * 100, 0, 100); if (p.boostT <= 0) p.power = 0; }
     p.giant = has(p, 'giant') ? p.boostT : 0; p.grow = lerp(p.grow, p.giant > 0 ? 1.5 : under(p, 'tiny') ? 0.56 : 1, 1 - Math.exp(-dt * (p.giant > 0 ? 9 : 6)));
     p.readyT = live && canSuper(g, p) ? p.readyT + dt : 0;
@@ -1354,7 +1360,7 @@
     for (const p of G0.p) shade(p.x, p.y, 30 * S(p)); shade(b.x, b.y, 14);
     // Whose is whose: a ring under each player's feet, in their own colour.
     if (!G0.demo) for (const p of G0.p) { g.strokeStyle = p.i ? '#ff5f7a' : '#4fe08a'; g.lineWidth = 3; g.globalAlpha = 0.9; oval(g, p.x, FLOOR + 5, 34 * S(p), 8.5); g.stroke(); g.globalAlpha = 1; }
-    hoopBack(g, 0, G0.nets[0]); hoopBack(g, 1, G0.nets[1]); for (const p of G0.p) powerBack(g, G0, p); drawFx(g, G0, false);
+    hoopBack(g, 0, G0.nets[0]); hoopBack(g, 1, G0.nets[1]); for (const p of G0.p) { chargeBack(g, G0, p); powerBack(g, G0, p); } drawFx(g, G0, false);
     const inHoop = !held && b.inNet > 0 ? 1 : 0, free = () => { trail(g, b); drawBall(g, b.x, b.y, b.rot, BALL_R, b.fire); };
     const high = !held && b.y < RIM_Y + 60 && HOOPS.some((h) => Math.abs(b.x - h.x) < 34); if (!held && (inHoop || high)) free();
     for (const i of order) {
@@ -1368,7 +1374,7 @@
     hoopFront(g, 0, G0.nets[0]); hoopFront(g, 1, G0.nets[1]); for (const p of G0.p) if (has(p, 'lid')) potLid(g, p.own, p, G0);
     for (const p of G0.p) powerFront(g, G0, p);
     drawFx(g, G0, true); weather(g, G0);
-    if (!G0.demo) for (const p of G0.p) { meter(g, G0, p); leapHint(g, G0, p); superHint(g, G0, p); }
+    if (!G0.demo) for (const p of G0.p) { meter(g, G0, p); leapHint(g, G0, p); chargeRing(g, G0, p); superHint(g, G0, p); }
     for (const t of G0.texts) { const q = t.t / t.life, s = q < 0.18 ? lerp(0.4, 1.15, q / 0.18) : lerp(1.15, 1, clamp((q - 0.18) / 0.1, 0, 1)); g.globalAlpha = clamp((1 - q) * 3, 0, 1); g.save(); g.translate(clamp(t.x, 60, COURT - 60), t.y - q * 26); g.scale(s, s); word(g, t.text, 0, 0, t.size, t.color); g.restore(); g.globalAlpha = 1; }
     g.restore();
     if (G0.flash > 0) { g.fillStyle = 'rgba(255,250,235,' + (G0.flash * 0.45).toFixed(3) + ')'; g.fillRect(0, 0, v.W, v.top + v.h); }
@@ -1391,6 +1397,41 @@
     if (FINGERS && !big) return; g.save(); g.translate(x, y); g.scale(pop, pop); g.fillStyle = LINE; rr(g, -w / 2 - 3, -19, w + 6, 40, 13); g.fill(); g.fillStyle = '#ffb81f'; rr(g, -w / 2, -16, w, 32, 10); g.fill();
     g.fillStyle = '#fff'; rr(g, -w / 2 + 5, -11, 24, 22, 6); g.fill(); if (FINGERS) { g.save(); g.translate(-w / 2 + 17, 0); g.scale(0.82, 0.82); icon(g, 'bolt', 22); g.fillStyle = '#e08a00'; g.beginPath(); g.moveTo(3, -12); g.lineTo(-7, 2); g.lineTo(0, 2); g.lineTo(-3, 12); g.lineTo(7, -3); g.lineTo(0, -3); g.closePath(); g.fill(); g.restore(); } else word(g, 'Z', -w / 2 + 17, 1, 18, '#3a2470', { line: 0 });
     if (big) word(g, name, 14, 1, 18, '#fff', { line: 4 }); g.restore();
+  }
+  // The super charging up. On the floor a ring that fills, and round the player a glow with sparks that rise faster the fuller it is.
+  function chargeBack(g, G0, p) {
+    if (G0.demo || p.boostT > 0) return; const k = p.power / 100, full = k >= 1, s = S(p), t = G0.t, col = SUPERS[p.c.sup].col || '#ff9a2e', puls = full ? 0.5 + 0.5 * Math.sin(t * 9) : 0; g.save(); g.lineCap = 'round';
+    g.lineWidth = 5; g.strokeStyle = 'rgba(20,10,30,0.35)'; oval(g, p.x, FLOOR + 5, 46 * s, 12.5 * s); g.stroke();
+    if (k > 0.01) { g.strokeStyle = full && puls > 0.5 ? '#fff3b0' : '#ffd23f'; g.lineWidth = 5 + puls * 2; g.beginPath(); g.ellipse(p.x, FLOOR + 5, 46 * s, 12.5 * s, 0, Math.PI / 2, Math.PI / 2 + TAU * k); g.stroke(); }
+    if (p.fullT < 0.5) { const f = p.fullT / 0.5; g.globalAlpha = 1 - f; g.strokeStyle = '#fff'; g.lineWidth = 9 * (1 - f) + 1; oval(g, p.x, p.y - 70 * s, (30 + f * 150) * s, (30 + f * 120) * s); g.stroke(); }
+    if (k > 0.2) { // Flames behind the player: low at first, over the head when full. The big one has the colour of the power, the small one is bright.
+      const a = (k - 0.2) / 0.8, y0 = p.y + 6;
+      for (const [size, tint] of [[1, col], [0.66, '#fff0a0']]) {
+        const w = (44 + a * 18) * s * size, h = (70 + a * 118) * s * size, c = g.createLinearGradient(0, y0, 0, y0 - h * 1.05); c.addColorStop(0, tint); c.addColorStop(0.55, tint); c.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = c; g.globalAlpha = 0.34 + a * 0.3 + puls * 0.16;
+        g.beginPath(); g.moveTo(p.x - w * 0.62, y0); let vx = p.x - w * 0.95;
+        for (let i = 0; i < 5; i++) { // Five tongues, the middle one highest.
+          const u = (i - 2) / 2, tip = h * (1 - 0.42 * u * u) * (0.9 + 0.14 * Math.sin(t * (11 + i * 1.7) + i * 2.1)), tx = p.x + u * w * 0.86 + Math.sin(t * 7 + i * 1.9) * 5 * s, nx = p.x + (u + 0.25) * w * (i === 4 ? 0.76 : 0.8), low = i === 4 ? 0.3 : 0.62;
+          if (i === 0) g.quadraticCurveTo(vx - 6 * s, y0 - tip * 0.42, tx, y0 - tip); else g.quadraticCurveTo(vx + 2 * s, y0 - tip * 0.8, tx, y0 - tip);
+          vx = nx; if (i === 4) g.quadraticCurveTo(p.x + w * 1.12, y0 - tip * 0.42, p.x + w * 0.62, y0); else g.quadraticCurveTo(tx + 7 * s, y0 - tip * 0.84, nx, y0 - tip * low - h * 0.12);
+        }
+        g.quadraticCurveTo(p.x, y0 + 26 * s * size, p.x - w * 0.62, y0); g.closePath(); g.fill();
+      }
+    }
+    const n = Math.floor(k * 11); g.lineWidth = 3.4; g.strokeStyle = '#ffe98a';
+    for (let i = 0; i < n; i++) { const v = (t * (0.7 + k * 1.1) + i * 0.381) % 1, x = p.x + (((i * 0.618) % 1) - 0.5) * 118 * s, y = p.y - v * (90 + k * 100) * s, l = (7 + k * 13) * s; g.globalAlpha = Math.sin(v * Math.PI) * (0.45 + 0.55 * k); g.beginPath(); g.moveTo(x, y); g.lineTo(x, y - l); g.stroke(); }
+    g.restore();
+  }
+  // Your own charge as a ring over your head with the key in it. When it is full it turns into the yellow Z sign.
+  function chargeRing(g, G0, p) {
+    if (p.ai || p.readyT || p.boostT > 0 || G0.phase !== 'play' || (save.leaps < 6 && canLeap(G0, p, G0.p[1 - p.i])) || (p.state === 'shot' && !p.let)) return;
+    const k = p.power / 100, full = k >= 1, need = SUPERS[p.c.sup].need, mine = G0.ball.owner === p, big = clamp(0.92 / view.z, 1, 1.45), hit = p.gainT < 0.35 ? 1 - p.gainT / 0.35 : 0;
+    g.save(); g.translate(clamp(p.x, 40, COURT - 40), Math.max(96, p.y - 172 * S(p))); g.save(); g.scale(big * (1 + hit * 0.35), big * (1 + hit * 0.35)); g.lineCap = 'butt';
+    g.fillStyle = LINE; disc(g, 0, 0, 22); g.fillStyle = '#5b4d86'; disc(g, 0, 0, 19); g.lineWidth = 7; const arc = (from, to, c) => { if (to - from < 0.004) return; g.strokeStyle = c; g.beginPath(); g.arc(0, 0, 15.5, -Math.PI / 2 + TAU * from, -Math.PI / 2 + TAU * to); g.stroke(); };
+    arc(0, p.shown / 100, full && Math.sin(G0.t * 9) > 0 ? '#fff3b0' : '#ffc21c'); arc(p.shown / 100, k, '#fff'); g.fillStyle = LINE; disc(g, 0, 0, 12.5);
+    if (FINGERS) icon(g, 'bolt', 15); else word(g, 'Z', 0, 1, 17, full ? '#ffd23f' : '#fff', { line: 0 }); g.restore();
+    if (p.gainT < 1.1) { g.globalAlpha = clamp((1.1 - p.gainT) * 3, 0, 1); word(g, '+' + Math.round(p.gain) + '%', 54 * big, -p.gainT * 12, 21 * big, '#ffd23f'); }
+    else if (full && need && G0.play === 'play' && (need === 'ball') !== mine) word(g, need === 'ball' ? 'GET THE BALL' : 'ON DEFENSE', 0, -32 * big, 15 * big, '#ffd23f', { line: 4 });
+    g.restore();
   }
   // How the powers that last look: behind the players, then in front of them.
   function powerBack(g, G0, p) {
@@ -1575,18 +1616,23 @@
     if (kind === 'up') { g.beginPath(); g.moveTo(-s * 0.38, s * 0.12); g.lineTo(0, -s * 0.3); g.lineTo(s * 0.38, s * 0.12); g.stroke(); }
     if (kind === 'bolt') { g.beginPath(); g.moveTo(s * 0.12, -s * 0.55); g.lineTo(-s * 0.34, s * 0.1); g.lineTo(-s * 0.02, s * 0.1); g.lineTo(-s * 0.12, s * 0.55); g.lineTo(s * 0.34, -s * 0.12); g.lineTo(s * 0.02, -s * 0.12); g.closePath(); g.fill(); }
   }
+  // The super button fills up like a glass.
+  function fillUp(g, G0, me, r) {
+    const y = r - 2 * r * me.power / 100, w = Math.sin(G0.t * 5) * 2.5; g.save(); g.beginPath(); g.arc(0, 0, r, 0, TAU); g.clip(); g.fillStyle = me.gainT < 0.25 ? '#fff3b0' : '#ffb81f'; g.beginPath(); g.moveTo(-r, y + w); g.quadraticCurveTo(-r / 2, y - w * 2, 0, y); g.quadraticCurveTo(r / 2, y + w * 2, r, y - w); g.lineTo(r, r); g.lineTo(-r, r); g.closePath(); g.fill(); g.restore();
+  }
   function drawPads(g, G0) {
     const me = G0.p[0], mine = G0.ball.owner === me, dr = dunkOf(me), near = mine && toHoop(me) < Math.max(dr, 88), calm = mine ? 1 : 1 - clamp(me.greed, 0, 1);
     for (const b of pads()) {
       const on = b.act === 'dash' ? !!touch.dash : touch[b.act], full = b.act !== 'sup' || canSuper(G0, me), col = b.act === 'act' ? (mine ? '#ff7a1c' : '#2f9cff') : b.act === 'sup' ? '#ffc21c' : b.act === 'jump' ? '#8a5cff' : '#5a5080';
       g.save(); g.translate(b.x, b.y); if (on) g.scale(0.93, 0.93); g.globalAlpha = on ? 0.95 : full ? (view.tall ? 0.9 : 0.62) : 0.3;
-      g.fillStyle = LINE; disc(g, 0, 3, b.r + 3); g.fillStyle = col; disc(g, 0, 0, b.r); g.fillStyle = 'rgba(255,255,255,0.2)'; g.beginPath(); g.arc(0, 0, b.r, Math.PI, TAU); g.fill(); g.globalAlpha = full ? 1 : 0.5;
+      const low = b.act === 'sup' && me.power < 100; if (low) g.globalAlpha = view.tall ? 0.9 : 0.7; else if (b.act === 'sup' && !full) g.globalAlpha = 0.6; // Full, but not now: still yellow.
+      g.fillStyle = LINE; disc(g, 0, 3, b.r + 3); g.fillStyle = low ? '#5a5080' : col; disc(g, 0, 0, b.r); if (low) fillUp(g, G0, me, b.r); g.fillStyle = 'rgba(255,255,255,0.2)'; g.beginPath(); g.arc(0, 0, b.r, Math.PI, TAU); g.fill(); g.globalAlpha = full ? 1 : 0.5;
       if (b.act === 'act' && calm < 0.95) { g.fillStyle = 'rgba(14,8,34,0.45)'; disc(g, 0, 0, b.r); g.strokeStyle = '#fff'; g.lineWidth = 6; g.beginPath(); g.arc(0, 0, b.r - 4, -Math.PI / 2, -Math.PI / 2 + TAU * calm); g.stroke(); } // Filling up: wait for it.
       if (b.icon) icon(g, b.icon, b.r);
       else if (b.act === 'act') word(g, mine ? (near ? (dr ? 'DUNK' : 'LAY UP') : 'SHOOT') : 'STEAL', 0, 1, b.r * (near && !dr ? 0.36 : 0.42), calm < 0.95 ? '#a9bfe0' : '#fff');
       else if (b.act === 'jump') { const over = canLeap(G0, me, G0.p[1]); if (over) { g.strokeStyle = '#fff'; g.lineWidth = 4; g.beginPath(); g.arc(0, 0, b.r - 2, 0, TAU); g.stroke(); } word(g, mine ? 'FAKE' : over ? 'OVER' : 'BLOCK', 0, 1, b.r * 0.46, '#fff'); }
       else if (b.act === 'dash') icon(g, 'dash', b.r);
-      else { if (!full) { g.globalAlpha = 0.8; g.strokeStyle = '#ffc21c'; g.lineWidth = 5; g.beginPath(); g.arc(0, 0, b.r - 2, -Math.PI / 2, -Math.PI / 2 + TAU * me.power / 100); g.stroke(); } icon(g, 'bolt', b.r * (full ? 1 + Math.sin(G0.t * 9) * 0.08 : 0.9)); }
+      else { if (low) g.globalAlpha = 0.9; icon(g, 'bolt', b.r * (full ? 1 + Math.sin(G0.t * 9) * 0.08 : 0.9)); }
       g.restore();
     }
   }
@@ -1601,9 +1647,12 @@
       g.save(); rr(g, x, y - 26, w, h + 26, 10); g.clip(); headAt(g, c, i ? x + w - 28 : x + 28, y + 52, 0.8, -s, p.mood); g.restore();
       word(g, c.short, i ? x + w - 60 : x + 60, y + 17, 20, '#fff', { align: i ? 'right' : 'left' });
       word(g, G0.score[i], i ? x + 26 : x + w - 26, y + h / 2 + 1, 34, '#fff');
-      // The super bar.
-      const bx = i ? x + 54 : x + 60, bw = w - 114, by = y + 31, full = p.power >= 100 || p.boostT > 0; g.fillStyle = 'rgba(20,10,30,0.7)'; rr(g, bx, by, bw, 9, 4.5); g.fill();
-      const fw = Math.max(bw * p.power / 100, 0); if (fw > 3) { g.fillStyle = full ? (Math.sin(G0.t * 12) > 0 ? '#fff3b0' : '#ffd23f') : '#ffd23f'; rr(g, i ? bx + bw - fw : bx, by, fw, 9, 4.5); g.fill(); }
+      // The super bar: what you have in yellow, what you just won in white, and a shine that runs along it while it fills.
+      const bx = i ? x + 54 : x + 60, bw = w - 114, by = y + 28, bh = 13, full = p.power >= 100 || p.boostT > 0, at = (k) => bw * clamp(k, 0, 100) / 100; g.save(); g.fillStyle = LINE; rr(g, bx - 2, by - 2, bw + 4, bh + 4, 7); g.fill(); rr(g, bx, by, bw, bh, 5.5); g.fillStyle = '#4a3f6e'; g.fill(); g.clip();
+      if (i) { g.translate(bx * 2 + bw, 0); g.scale(-1, 1); }
+      g.fillStyle = '#fff'; g.fillRect(bx, by, at(p.power), bh); g.fillStyle = full && Math.sin(G0.t * 12) > 0 ? '#ffe98a' : '#ffc21c'; g.fillRect(bx, by, at(p.boostT > 0 ? p.power : p.shown), bh); g.fillStyle = 'rgba(255,255,255,0.35)'; g.fillRect(bx, by, at(p.power), bh * 0.4);
+      if (p.boostT <= 0) { g.beginPath(); g.rect(bx, by, at(p.power), bh); g.clip(); g.fillStyle = 'rgba(255,255,255,0.6)'; const q = bx - 20 + (G0.t * (full ? 1.3 : 0.6) % 1) * (bw + 30); g.beginPath(); g.moveTo(q, by + bh); g.lineTo(q + 8, by); g.lineTo(q + 17, by); g.lineTo(q + 9, by + bh); g.fill(); }
+      g.restore();
     });
     const low = G0.clock <= 10 && !G0.golden; g.fillStyle = LINE; rr(g, mid - 43, y - 6, 86, h + 14, 13); g.fill(); g.fillStyle = low ? '#6e1226' : '#241a45'; rr(g, mid - 40, y - 3, 80, h + 8, 10); g.fill();
     if (G0.golden) { word(g, 'NEXT', mid, y + 14, 17, '#ffd23f'); word(g, 'WINS', mid, y + 34, 17, '#ffd23f'); }
@@ -1633,10 +1682,10 @@
     button(g, G0, 'one', mid - w / 2, row, w, h, 'QUICK MATCH', () => { A.click(); G0.openPick(); }, { col: '#2f8fff', sub: 'Pick your rival' }); row += h + 20;
     button(g, G0, 'level', mid - w / 2, row, w, 52, 'LEVEL: ' + LEVELS[save.level].name, () => { A.click(); save.level = (save.level + 1) % 3; keep(); }, { col: '#6b46d8', px: 23 }); row += 52 + 24;
     if (tall) { // Upright there is room for how to play.
-      const x = 34, w2 = W - 68, y1 = Math.max(row + 10, H * 0.6), rows = [['SHOOT', 'Hold it to jump, let go in the green', '#ff7a1c'], ['STEAL', 'One good try. Mash it and you fall', '#2f9cff'], ['BLOCK', 'Jump up. With the ball it is a fake', '#8a5cff'], ['OVER', 'BLOCK, when your rival got past you', '#8a5cff'], ['DASH', 'Or two quick taps on an arrow', '#5a5080'], ['SUPER', 'When your yellow bar is full', '#ffc21c']], rh = Math.min(62, (H - y1 - 74) / 6);
+      const x = 34, w2 = W - 68, y1 = Math.max(row + 10, H * 0.6), rows = [['SHOOT', 'Hold it to jump, let go in the green', '#ff7a1c'], ['STEAL', 'One good try. Mash it and you fall', '#2f9cff'], ['BLOCK', 'Jump up. With the ball it is a fake', '#8a5cff'], ['OVER', 'BLOCK, when your rival got past you', '#8a5cff'], ['DASH', 'Or two quick taps on an arrow', '#5a5080'], ['SUPER', 'When the ring over you is full', '#ffc21c']], rh = Math.min(62, (H - y1 - 74) / 6);
       if (rh > 30) rows.forEach(([a, b, col], i) => { const yy = y1 + i * rh; g.fillStyle = 'rgba(30,19,66,0.9)'; rr(g, x, yy, w2, rh - 8, 12); g.fill(); g.fillStyle = col; rr(g, x + 6, yy + 6, 104, rh - 20, 9); g.fill(); word(g, a, x + 58, yy + (rh - 8) / 2 + 1, 19, '#fff', { line: 4 }); word(g, b, x + 126, yy + (rh - 8) / 2 + 1, 19, '#efe9ff', { align: 'left', line: 0 }); });
     } else if (FINGERS) { word(g, tall ? 'Hold SHOOT to jump, let go in the green' : 'Hold SHOOT to jump and let go in the green. Two quick taps on an arrow is a dash.', mid, row + 14, 17, '#fff', { line: 4 }); }
-    else { const L = [['MOVE', 'A D'], ['SHOOT', 'SPACE'], ['STEAL', 'E'], ['BLOCK / FAKE', 'W'], ['DASH', 'SHIFT'], ['SUPER', 'Z']]; const cw = Math.min(150, (W - 40) / 6); L.forEach(([a, b], i) => { const x = mid + (i - 2.5) * cw; g.fillStyle = 'rgba(14,8,34,0.72)'; rr(g, x - cw / 2 + 5, row, cw - 10, 62, 12); g.fill(); word(g, b, x, row + 23, 22, '#ffd23f'); word(g, a, x, row + 46, 14, '#fff', { line: 3 }); }); word(g, 'One steal at a time: mash E and you fall over.   Z works when your yellow bar is full.', mid, row + 84, 15, '#cfc6ff', { line: 3 }); }
+    else { const L = [['MOVE', 'A D'], ['SHOOT', 'SPACE'], ['STEAL', 'E'], ['BLOCK / FAKE', 'W'], ['DASH', 'SHIFT'], ['SUPER', 'Z']]; const cw = Math.min(150, (W - 40) / 6); L.forEach(([a, b], i) => { const x = mid + (i - 2.5) * cw; g.fillStyle = 'rgba(14,8,34,0.72)'; rr(g, x - cw / 2 + 5, row, cw - 10, 62, 12); g.fill(); word(g, b, x, row + 23, 22, '#ffd23f'); word(g, a, x, row + 46, 14, '#fff', { line: 3 }); }); word(g, 'One steal at a time: mash E and you fall over.   Z works when the ring over your head is full.', mid, row + 84, 15, '#cfc6ff', { line: 3 }); }
   }
   const demoPose = (t) => { const s = Math.sin(t * 3); return { ...REST, hip: -37 + s, ax: -12, bx: 13, nx: 27, ny: -52 - Math.abs(Math.sin(t * 7)) * 8, fx: -2 + 20, fy: -58 + s }; };
   function drawPick(g, G0) {
