@@ -11,7 +11,13 @@
 
   let T = null, failed = false;
   const here = document.currentScript ? document.currentScript.src : location.href;
-  import(new URL('../vendor/three.module.min.js', here).href).then((m) => { T = m; }, () => { failed = true; });
+  // Asked for again each time the game is opened, until it is there. The ?again is for browsers that remember a failed import.
+  let tries = 0;
+  const load3d = () => {
+    failed = false;
+    import(new URL('../vendor/three.module.min.js', here).href + (tries++ ? '?again=' + tries : '')).then((m) => { T = m; }, () => { failed = true; });
+  };
+  load3d();
 
   // The city is a 7 x 7 grid of blocks with roads between them and round the outside.
   const ROAD = 80, BLOCK = 200, PITCH = ROAD + BLOCK, NB = 7, WORLD = ROAD + NB * PITCH;
@@ -133,7 +139,7 @@
 
   /* ---------- The 3D scene ----------
      Built once, the first time the game is drawn after three.js has loaded, and reused for every game. */
-  let G = null, lastQ = null; // lastQ: the picture quality this phone ended up at, kept for the next time the game is opened.
+  let G = null, lastQ = null; // lastQ: the picture quality the game was opened with (Arcade.gfx knows what helped here before).
   function canvas(w, h, paint) {
     const c = document.createElement('canvas'); c.width = w; c.height = h;
     paint(c.getContext('2d'));
@@ -230,8 +236,8 @@
   // -1 draws a much smaller picture with no smooth edges (the slowest computers start there, see Arcade.gfx).
   function quality(q) {
     G.q = q; G.watch = 0; G.lag = 1 / 60; chase.lowest = q <= -1;
-    const sh = G.sun.shadow;
-    if (q < 2 && sh.mapSize.x > 1024) { sh.mapSize.set(1024, 1024); if (sh.map) { sh.map.dispose(); sh.map = null; } }
+    const sh = G.sun.shadow, size = q === 2 ? 2048 : 1024;
+    if (sh.mapSize.x !== size) { sh.mapSize.set(size, size); if (sh.map) { sh.map.dispose(); sh.map = null; } }
     G.sun.castShadow = q >= 1;
   }
   function build() {
@@ -280,7 +286,9 @@
           for (let v = f * 4; v < f * 4 + 4; v++) uv.setXY(v, uv.getX(v) * width / tw, uv.getY(v) * b.z / th);
         }
         const side = new T.MeshLambertMaterial({ map: facade(b.kind, b.wall) }), roof = mat(b.roof);
-        const m = new T.Mesh(geo, [side, side, roof, roof, side, side]);
+        // The box's six faces in three groups instead of six: two walls, roof and floor, two walls. Three draws per house instead of six.
+        geo.clearGroups(); geo.addGroup(0, 12, 0); geo.addGroup(12, 12, 1); geo.addGroup(24, 12, 0);
+        const m = new T.Mesh(geo, [side, roof]);
         m.position.set(bx + b.x + b.w / 2, b.z / 2, by + b.y + b.h / 2);
         m.castShadow = true; m.receiveShadow = true;
         scene.add(m);
@@ -332,7 +340,7 @@
     G.puffs = [];
     for (let k = 0; k < 70; k++) { const p = new T.Mesh(ico, new T.MeshLambertMaterial({ color: '#ffffff', transparent: true, flatShading: true, depthWrite: false })); p.visible = false; scene.add(p); G.puffs.push(p); }
     G.v = new T.Vector3();
-    if (lastQ < 2) quality(lastQ);
+    quality(lastQ);
   }
   // A low-poly car, pointing along +x.
   function car(color, police) {
@@ -361,15 +369,16 @@
   }
 
   const chase = {
-    W: 400, H: 560, color: 'var(--pink)', title: 'Police Chase', label: 'Score',
+    W: 400, H: 560, color: 'var(--pink)', title: 'Police Chase', label: 'Score', twoThumbs: 'steer',
     ownQuality: 1, lowest: false, // The shell leaves the picture quality to this game (see quality()); lowest: it can't go lighter.
     quietScore: true, // The score ticks up every moment you survive, so coins get their own sound instead of a beep.
     intro: "Don't let the police catch you! Drive round the city, grab coins and speed boosts, and make the police crash into each other. They catch you 3 times and it's over.",
     hint: '<kbd>←</kbd><kbd>↑</kbd><kbd>→</kbd><kbd>↓</kbd> or <kbd>WASD</kbd> to drive, drag anywhere on a phone, <kbd>P</kbd> to pause',
 
     // Closing the game gives the 3D picture's memory back (see Arcade.free3d). draw() builds it again next time.
-    stop() { if (G) { lastQ = G.q; if (Arcade.free3d) Arcade.free3d(G.r); G = null; } },
+    stop() { lastQ = null; if (G) { if (Arcade.free3d) Arcade.free3d(G.r); G = null; } },
     reset() {
+      if (failed && !T) load3d();
       this.t = 0; this.clock = 0; this.bonus = 0; this.score = 0; this.lives = LIVES;
       const sx = ROAD + 3 * PITCH - ROAD / 2, sy = ROAD + 3 * PITCH - ROAD / 2; // The middle crossing of the city.
       this.pl = { x: sx, y: sy, a: -Math.PI / 2, vx: 0, vy: 0, speed: 0, slide: 0, safe: 0, boost: 0 };
@@ -377,7 +386,7 @@
       this.cops = []; this.coins = []; this.power = null; this.powerAt = 8;
       this.puffs = []; this.pops = []; this.rings = []; // rings: looks only, a gold ring where a coin was picked up.
       this.bigS = { s: 2.6, a: 0 }; tween(this.bigS, { s: 1, a: 1 }, 600, { ease: 'bounce' }); // GET AWAY! drops in.
-      this.keys = {}; this.stick = { down: false, base: null, x: 0, y: 0 };
+      this.keys = {}; this.stick = { down: false, id: 0, base: null, bases: {}, x: 0, y: 0 };
       this.freeze = 0; this.siren = 0; this.sirenHi = false;
       this.field = new Int16Array(GN * GN); this.fieldAt = 0; this.map();
       while (this.coins.length < 7) this.addCoin();
@@ -391,11 +400,17 @@
       const k = { ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r' }[e.code];
       if (k) this.keys[k] = down;
     },
-    press(down) { this.stick.down = down; if (!down) this.stick.base = null; },
+    // Every finger has its own middle for the stick (base). When the second thumb lifts and the first one is still down,
+    // the shell hands the stick back to it, and it still points the way it did.
+    press(down, e) {
+      const s = this.stick;
+      s.down = down; s.base = null; s.id = e ? e.pointerId : 0;
+      if (down && e && e.type === 'pointerdown') delete s.bases[s.id]; // It just landed: a new middle.
+    },
     point(p) {
       const s = this.stick;
       if (!s.down) return;
-      if (!s.base) s.base = { x: p.x, y: p.y };
+      if (!s.base) s.base = s.bases[s.id] = s.bases[s.id] || { x: p.x, y: p.y };
       let dx = (p.x - s.base.x) / 40, dy = (p.y - s.base.y) / 40;
       const m = Math.hypot(dx, dy);
       if (m > 1) { dx /= m; dy /= m; }
@@ -447,6 +462,9 @@
     },
 
     /* ---------- Game logic ---------- */
+    finish() { over(this.score, 'The police caught you after ' + Math.floor(this.t) + ' seconds. Score ' + this.score + '.'); },
+    // Leaving in the moment after the last crash: the game is over, so the score counts.
+    finishNow() { if (this.freeze > 0 && this.lives <= 0) this.finish(); },
     update(dt) {
       if (!G) return; // Still downloading the 3D engine.
       this.clock += dt;
@@ -455,7 +473,7 @@
       if (this.freeze > 0) {
         this.freeze -= dt;
         if (this.freeze <= 0) {
-          if (this.lives <= 0) return over(this.score, 'The police caught you after ' + Math.floor(this.t) + ' seconds. Score ' + this.score + '.');
+          if (this.lives <= 0) return this.finish();
           // Clear the police away from you and give you a head start.
           this.cops = this.cops.filter((c) => Math.hypot(c.x - this.pl.x, c.y - this.pl.y) > 320);
           this.pl.safe = SAFE;
@@ -720,9 +738,9 @@
       G.cam.position.set(cx, 680, cz + 380); G.cam.lookAt(cx, 0, cz - 20);
       G.sun.position.set(cx - 260, 620, cz - 300); G.sun.target.position.set(cx, 0, cz); G.sun.target.updateMatrixWorld();
 
-      // A phone that can't keep up (under about 38 frames a second for 3 seconds) gets a lighter picture.
+      // A phone that can't keep up (under about 38 frames a second for 3 seconds) gets a lighter picture, if that helps (see Arcade.gfx.step).
       const now = performance.now(), fdt = Math.min(0.1, (now - (G.last || now)) / 1000); G.last = now;
-      if (fdt > 0) { G.watch += fdt; G.lag = G.lag * 0.97 + fdt * 0.03; if (G.watch > 3 && G.lag > 1 / 38 && G.q > -1) { quality(G.q - 1); if (Arcade.gfx) Arcade.gfx.keep('chase', G.q); } }
+      if (fdt > 0) { G.watch += fdt; G.lag = G.lag * 0.97 + fdt * 0.03; if (G.watch > 3 && Arcade.gfx?.step) { const q = Arcade.gfx.step('chase', G, G.lag, 1 / 38); if (q !== G.q) quality(q); G.watch = 0; } }
 
       // Render, then copy the picture onto the arcade's canvas and draw the flat bits on top.
       const cw = Math.min(ctx.canvas.width, G.q === 2 ? 900 : G.q >= 0 ? 640 : 320), ch = Math.round(cw * H / W);

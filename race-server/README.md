@@ -13,7 +13,8 @@ Until this is set up, the game still works. Only FRIENDS says "Can't reach the r
 The same Worker also runs the quiz rooms of **Útlendingaleikurinn** (jurtu.com/utlendingaleikurinn): `quiz.js`, at
 `wss://pocketarcade.net/api/race/quiz/<CODE>`. They need no extra setup: Cloudflare builds them together with the race
 rooms when `main` changes (the `v2` migration in `wrangler.toml` makes their room class the first time). A quiz room
-holds up to 8 players, keeps nothing after it empties, and has no leaderboard. One 7-question game of 8 players uses
+holds up to 8 players and has no leaderboard. An empty room waits 3 minutes, so a player who lost the internet can come back to
+their name and points. After that nothing is kept. One 7-question game of 8 players uses
 roughly 150 of the 100,000 free Durable Object requests a day.
 
 To try the quiz rooms on a computer: `npx wrangler dev --var DEV:1` in this folder, `python3 serve.py` in the
@@ -47,8 +48,14 @@ The redirect from pocketarcade.net to jurtu.com already skips `/api/`, so `/api/
 
 Nothing on the Workers Free plan for normal use. A 4-player race of 3 laps uses about 500 of the 100,000 free
 Durable Object requests a day, so a few hundred races a day are free. If the free limit runs out, FRIENDS stops working
-until midnight UTC (nothing is charged on the Free plan). Players' cars are sent 10 times a second; nothing is stored
-after a room empties.
+until midnight UTC (nothing is charged on the Free plan). Players' cars are sent 10 times a second. An empty room waits
+3 minutes, so the code still works when the host's phone dropped the line while the code was sent to a friend. After that
+nothing is stored.
+
+So that one person with a script can't use up the day (`flood.js`): a player who goes on sending more than 20 messages a
+second is cut off. A phone with bad signal sends its waiting messages all at once, so 600 at once are fine (60 in the quiz).
+One internet address can make or join 300 rooms in 10 minutes. A whole school shares one address, so that number is not
+small.
 
 ## How it works
 

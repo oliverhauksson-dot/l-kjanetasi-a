@@ -2,7 +2,7 @@
    A real-size 8-foot pool table in a games room, drawn in 3D with three.js (js/vendor, only downloaded for the 3D games).
    Three ways to play: 8-ball against the computer (Easy, Medium or Hard), 2 players on one device, and Practice.
    Only games against the computer give points for the leaderboard: points for every ball you pot, a big bonus for a win,
-   more on Hard and for winning in fewer turns.
+   more on Hard and for winning in fewer shots.
 
    The ball physics are worked out here, not by three.js, in metres and seconds:
    - a ball slides on the cloth until its spin matches its speed, then rolls (so backspin brings the white ball back,
@@ -16,7 +16,13 @@
 
   let T = null, failed = false;
   const here = document.currentScript ? document.currentScript.src : location.href;
-  if (!window.POOL_NO_3D) import(new URL('../vendor/three.module.min.js', here).href).then((m) => { T = m; }, () => { failed = true; });
+  // Asked for again each time the game is opened, until it is there. The ?again is for browsers that remember a failed import.
+  let tries = 0;
+  const load3d = () => {
+    failed = false;
+    import(new URL('../vendor/three.module.min.js', here).href + (tries++ ? '?again=' + tries : '')).then((m) => { T = m; }, () => { failed = true; });
+  };
+  if (!window.POOL_NO_3D) load3d();
 
   const W = 400, H = 640, TAU = Math.PI * 2;
   const lerp = (a, b, k) => a + (b - a) * k;
@@ -25,14 +31,6 @@
   // Camera poses: {p: where it is, l: what it looks at} <-> {l, a: facing, e: how steeply it looks down, r: distance}.
   const orbit = (q) => { const v = [q.p[0] - q.l[0], q.p[1] - q.l[1], q.p[2] - q.l[2]], r = Math.hypot(...v); return { l: q.l.slice(), a: Math.atan2(-v[0], v[2]), e: Math.asin(v[1] / r), r, fov: q.fov }; };
   const toP = (o) => { const h = o.r * Math.cos(o.e); return [o.l[0] - h * Math.sin(o.a), o.l[1] + o.r * Math.sin(o.e), o.l[2] + h * Math.cos(o.a)]; };
-  // Christmas look: 1 December to 6 January, or ?xmas on the address (?xmas=off hides it).
-  const XMAS = (() => {
-    const q = new URLSearchParams(location.search).get('xmas');
-    if (q === 'off') return false;
-    if (q !== null) return true;
-    const d = new Date(), m = d.getMonth();
-    return m === 11 || (m === 0 && d.getDate() <= 6);
-  })();
 
   /* ---------- The table ---------- */
   // An 8-foot table: the cloth inside the cushions is 2.24 m by 1.12 m. The long side runs along z.
@@ -534,12 +532,16 @@
     W, H, color: 'var(--lime)', title: 'Pool', label: 'Points', quietScore: true,
     ownQuality: 1, lowest: false, // The shell leaves the picture quality to this game (see quality()); lowest: it can't go lighter.
     hint: 'Drag on the table to aim, then pull the power bar down and let go. The cue ball button adds spin. Or <kbd>←</kbd><kbd>→</kbd> aim (<kbd>Shift</kbd> for fine), hold <kbd>Space</kbd> for power, <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> spin, <kbd>V</kbd> view. Camera: drag up or down to tilt, <kbd>+</kbd><kbd>−</kbd> or the mouse wheel to zoom, <kbd>Q</kbd><kbd>E</kbd> to tilt. <kbd>P</kbd> to pause',
+    // Shown at game over where the top 10 would be, when there is no score to save (a 2 player game).
+    noScore: ['2 players', 'Points only count in games against the computer.'],
     // Closing the game gives the 3D picture's memory back (see Arcade.free3d). draw() builds it again next time.
-    stop() { if (G) { lastQ = G.q; if (Arcade.free3d) Arcade.free3d(G.r); G = null; } },
+    stop() { lastQ = null; if (G) { if (Arcade.free3d) Arcade.free3d(G.r); G = null; } },
     reset() {
+      if (failed && !T) load3d();
       this.t = 0; this.keys = {}; this.drag = null; this.spinOpen = false; this.ask = false; this.fast = false;
       this.view = this.view || '3d'; this.cam = null; this.lookYaw = 0;
-      if (this.camZoom === undefined) { this.camZoom = 1; this.camTilt = 0.21; } // Your own camera height and zoom, kept between games. this.ending = null; this.charge = null;
+      if (this.camZoom === undefined) { this.camZoom = 1; this.camTilt = 0.21; } // Your own camera height and zoom, kept between games.
+      this.ending = null; this.charge = null;
       this.aim = { a: 0, p: 0, sx: 0, sy: 0 };
       if (last) this.begin(last.mode, last.level); else this.toMenu();
     },
@@ -575,9 +577,10 @@
       const left = this.B.filter((b) => b.on && inGroup(b.n, pl.group)).map((b) => b.n);
       return left.length ? left : [8];
     },
-    startTurn(first) {
+    // Before every shot. again: the same player shoots again, so the balls potted in this turn (run) keep counting.
+    startTurn(first, again) {
       const pl = this.pl();
-      this.aim.p = 0; this.aim.sx = 0; this.aim.sy = 0; this.charge = null; this.drag = null; this.fast = false; this.run = 0;
+      this.aim.p = 0; this.aim.sx = 0; this.aim.sy = 0; this.charge = null; this.drag = null; this.fast = false; if (!again) this.run = 0;
       // The computer starts from its easiest pot (or the nearest ball). A player's cue stays where it was:
       // the game never aims for you (Oliver: it made the game too easy).
       const c = this.B[0];
@@ -589,7 +592,7 @@
           if (t) this.aim.a = Math.atan2(t.x - c.x, -(t.z - c.z));
         }
       } else if (this.brk) this.aim.a = (Math.random() - 0.5) * 0.02;
-      if (this.mode === 'cpu' && !pl.cpu) this.turns++;
+      if (this.mode === 'cpu' && !pl.cpu) this.turns++; // Counts shots: potting and shooting again is one more.
       if (this.cpuTurn()) {
         this.phase = 'think'; this.thinkT = 0;
         this.S = { B: this.B, pl, opp: this.players[1 - this.turn], open: this.open, brk: this.brk, inHand: this.inHand, kitchen: this.kitchen, level: this.level };
@@ -652,7 +655,7 @@
         const np = this.pl();
         Arcade.banner(this.mode === 'cpu' ? (np.cpu ? "COMPUTER'S TURN" : 'YOUR TURN') : np.name + "'S TURN", { sub: wasBreak ? 'The table is open' : '', color: '#5ce1e6', hold: 650 });
       }
-      this.startTurn();
+      this.startTurn(false, j.keep);
     },
     putBack() {
       const s = freeSpot(this.B, 0, HEAD + 0.2);
@@ -662,7 +665,7 @@
     end(winner, j) {
       const w = this.players[winner];
       this.phase = 'end'; this.endT = 2.2;
-      let title, msg, score = 0;
+      let title, msg, score = null; // null: a 2 player game has no score to save or to challenge a friend with.
       if (this.mode === 'cpu') {
         const mult = LEVEL_MULT[this.level];
         if (!w.cpu) {
@@ -670,7 +673,7 @@
           this.points += bonus; setScore(this.points);
           Arcade.stat('poolwin'); if (this.level === 2) Arcade.stat('poolhard');
           title = 'YOU WIN!';
-          msg = 'You beat the ' + LEVELS[this.level].name.toLowerCase() + ' computer in ' + this.turns + (this.turns === 1 ? ' turn' : ' turns') + '. Points: ' + this.points + '.';
+          msg = 'You beat the ' + LEVELS[this.level].name.toLowerCase() + ' computer in ' + this.turns + (this.turns === 1 ? ' shot' : ' shots') + '. Points: ' + this.points + '.';
           Arcade.banner('YOU WIN!', { sub: '+' + bonus + ' bonus', color: '#ffd56b', style: 'slam', hold: 1600 });
         } else {
           msg = (j.win ? 'The computer potted the 8-ball.' : j.why + ': the computer wins.') + ' Points: ' + this.points + '.';
@@ -719,7 +722,10 @@
     },
     zoom(f) { this.camZoom = clamp(this.camZoom * f, 0.6, 1.6); },
     toggleView() { this.view = this.view === '3d' ? 'top' : '3d'; if (G) G.dirty = true; },
+    // The game paused or the finger was taken away: a shot that is being pulled back is put down, not played.
+    cancel() { if (this.phase === 'aim') this.aim.p = 0; this.charge = null; this.drag = null; },
     press(down) {
+      if (down && this.drag && this.drag.kind === 'power') this.aim.p = 0; // Another finger landed: the pull is over.
       if (down) { this.drag = this.pinch ? null : { from: null }; return; }
       const d = this.drag; this.drag = null;
       if (!d || !d.from) return;
@@ -873,13 +879,17 @@
         if (this.settleT > 0.35) this.after();
       } else if (this.phase === 'end') {
         this.endT -= dt;
-        if (this.endT <= 0 && this.ending) { const e = this.ending; this.ending = null; over(e.score, e.msg, e.title); }
+        if (this.endT <= 0) this.finishNow();
       }
     },
+    // The Game Over box, a moment after the last ball, or at once when the player leaves before that.
+    finishNow() { if (this.ending) { const e = this.ending; this.ending = null; over(e.score, e.msg, e.title); } },
     strikeDur() { return 0.16 - 0.08 * (this.shot ? this.shot.p : 0); },
     cpuThink(dt) {
       this.thinkT += dt;
-      if (this.gen) {
+      // At most 7 ms of thinking for each picture. (update() runs up to four times between two pictures on a slow device.)
+      if (this.gen && this.thoughtAt !== this.pictures) {
+        this.thoughtAt = this.pictures;
         const t0 = performance.now();
         while (performance.now() - t0 < 7) { if (this.gen.next().done) { this.gen = null; break; } }
       }
@@ -960,6 +970,7 @@
 
     /* ---------- Drawing ---------- */
     draw() {
+      this.pictures = (this.pictures || 0) + 1; // See cpuThink().
       soundsThisFrame = 0;
       if (!G && T && !failed) setup();
       if (!G) {
@@ -971,22 +982,20 @@
         return;
       }
       const now = performance.now(), fdt = Math.min(0.1, (now - (G.last || now)) / 1000); G.last = now;
-      // A phone that can't keep up gets a lighter picture (see quality()). Judged on 3 seconds of play, not a number of frames.
-      if (fdt > 0 && G.rendered) { G.watch += fdt; G.lag = G.lag * 0.95 + fdt * 0.05; if (G.watch > 3 && G.lag > 1 / 36 && G.q > -1) { quality(G.q - 1); if (Arcade.gfx) Arcade.gfx.keep('pool', G.q); G.watch = 0; G.lag = 1 / 60; } }
+      // A phone that can't keep up gets a lighter picture (see quality()), if that helps (see Arcade.gfx.step). Judged on 3 seconds of play, not a number of frames.
+      if (fdt > 0 && G.rendered) { G.watch += fdt; G.lag = G.lag * 0.95 + fdt * 0.05; if (G.watch > 3 && Arcade.gfx?.step) { const q = Arcade.gfx.step('pool', G, G.lag, 1 / 36); if (q !== G.q) { quality(q); G.lag = 1 / 60; } G.watch = 0; } }
       this.camera(fdt);
       const changed = this.place3d(fdt);
       const cam = G.cam, cp = this.cam;
       const moved = !G.lastCam || cp.p.some((v, i) => Math.abs(v - G.lastCam.p[i]) > 1e-5) || cp.l.some((v, i) => Math.abs(v - G.lastCam.l[i]) > 1e-5) || Math.abs(cp.fov - G.lastCam.fov) > 1e-3;
       const cw = Math.min(ctx.canvas.width, G.q === 2 ? 820 : G.q === 1 ? 600 : G.q === 0 ? 440 : 300), ch = Math.round(cw * H / W);
       if (G.cw !== cw) { G.cw = cw; G.r.setSize(cw, ch, false); G.dirty = true; }
-      const twinkle = XMAS && now - (G.lastXmas || 0) > 120;
       G.rendered = false;
-      if (G.dirty || moved || changed || twinkle || this.phase !== G.lastPhase) {
+      if (G.dirty || moved || changed || this.phase !== G.lastPhase) {
         cam.position.set(...cp.p); cam.lookAt(...cp.l);
         if (Math.abs(cam.fov - cp.fov) > 1e-3) { cam.fov = cp.fov; cam.updateProjectionMatrix(); }
         // Hide the lamp when the camera is high up or right above it (it used to fill the screen while watching a shot).
         G.lamp.visible = !(cp.p[1] > 1.5 || (cp.p[1] > 0.86 && Math.abs(cp.p[0]) < 0.42 && Math.abs(cp.p[2]) < 1.0));
-        if (XMAS) { G.lastXmas = now; animateLights(now / 1000); }
         G.r.render(G.scene, cam);
         G.lastCam = { p: cp.p.slice(), l: cp.l.slice(), fov: cp.fov };
         G.dirty = false; G.lastPhase = this.phase; G.rendered = true;
@@ -1292,7 +1301,7 @@
   }
 
   /* ---------- The 3D room ---------- */
-  let G = null, lastQ = null; // lastQ: the picture quality this phone ended up at, kept for the next time the game is opened.
+  let G = null, lastQ = null; // lastQ: the picture quality the game was opened with (Arcade.gfx knows what helped here before).
   const CUE_LEN = 1.45;
   function canvasTex(w, h, paint, rx = 1, ry = rx) {
     const c = document.createElement('canvas'); c.width = w; c.height = h; paint(c.getContext('2d'), w, h);
@@ -1344,7 +1353,7 @@
       const rnd = seeded(3);
       for (let i = 0; i < 9000; i++) { const v = 118 + rnd() * 24; g.fillStyle = 'rgb(' + v + ',' + v + ',' + v + ')'; g.fillRect(rnd() * w, rnd() * h, 1, 1 + rnd() * 2); }
     }, 10, 20);
-    const clothCol = XMAS ? '#2f8f55' : '#2c8a52';
+    const clothCol = '#2c8a52';
     const M = G.m = {
       cloth: new T.MeshStandardMaterial({ color: new T.Color(clothCol).multiplyScalar(1.9), map: clothTex, roughness: 0.95, metalness: 0, envMapIntensity: 0.35 }),
       cushion: new T.MeshStandardMaterial({ color: new T.Color(clothCol).multiplyScalar(1.65), map: clothTex, roughness: 0.92, metalness: 0, envMapIntensity: 0.35 }),
@@ -1501,30 +1510,6 @@
     G.lampGlow = new T.Mesh(new T.PlaneGeometry(0.33, 1.5), new T.MeshBasicMaterial({ color: new T.Color(2.4, 2.1, 1.7), transparent: true, opacity: 0.8 }));
     G.lampGlow.rotation.x = Math.PI / 2; G.lampGlow.position.y = 0.918; lamp.add(G.lampGlow);
     for (const z of [-0.6, 0.6]) { const rod = new T.Mesh(new T.CylinderGeometry(0.004, 0.004, 1.4, 4), M.brass); rod.position.set(0, 1.7, z); lamp.add(rod); }
-    G.lights = [];
-    if (XMAS) {
-      // Fairy lights round the lamp, a tree in the corner and a wreath.
-      const cols = ['#ff4040', '#ffd040', '#40ff70', '#40a0ff', '#ff60ff'];
-      const bulbG = new T.SphereGeometry(0.012, 8, 6);
-      for (let i = 0; i < 44; i++) {
-        const k = i / 44, side = i % 2 ? 1 : -1, z = -0.77 + k * 1.54;
-        const m = new T.Mesh(bulbG, new T.MeshBasicMaterial({ color: new T.Color(cols[i % cols.length]).multiplyScalar(2.5) }));
-        m.position.set(side * 0.19, 0.9 - Math.abs(Math.sin(k * Math.PI * 8)) * 0.03, z); lamp.add(m); G.lights.push({ m, k: i, base: m.material.color.clone() });
-      }
-      const tree = new T.Group(); tree.position.set(2.6, FLOOR, -3.4); deco.add(tree);
-      const needles = new T.MeshStandardMaterial({ color: '#1d5a32', roughness: 0.8 });
-      for (let i = 0; i < 4; i++) { const c = new T.Mesh(new T.ConeGeometry(0.6 - i * 0.12, 0.6, 12), needles); c.position.y = 0.45 + i * 0.35; tree.add(c); }
-      const trunk = new T.Mesh(new T.CylinderGeometry(0.06, 0.07, 0.2, 8), M.wood); trunk.position.y = 0.1; tree.add(trunk);
-      const star = new T.Mesh(new T.OctahedronGeometry(0.07), new T.MeshBasicMaterial({ color: new T.Color(3, 2.6, 0.8) })); star.position.y = 1.72; tree.add(star);
-      for (let i = 0; i < 30; i++) {
-        const y = 0.3 + (i / 30) * 1.3, rad = 0.62 * (1 - (y - 0.15) / 1.6), a = i * 2.4;
-        const m = new T.Mesh(bulbG, new T.MeshBasicMaterial({ color: new T.Color(cols[i % cols.length]).multiplyScalar(2.5) }));
-        m.position.set(Math.cos(a) * rad, y, Math.sin(a) * rad); m.scale.setScalar(1.6); tree.add(m); G.lights.push({ m, k: i + 50, base: m.material.color.clone() });
-      }
-      const wreath = new T.Mesh(new T.TorusGeometry(0.22, 0.06, 8, 20), needles); wreath.position.set(0, FLOOR + 1.9, 4.55); deco.add(wreath);
-      const bow = new T.Mesh(new T.SphereGeometry(0.05, 8, 6), new T.MeshStandardMaterial({ color: '#c81e2e' })); bow.position.set(0, FLOOR + 1.7, 4.52); deco.add(bow);
-      for (let i = 0; i < 3; i++) { const g = new T.Mesh(new T.BoxGeometry(0.3, 0.22, 0.3), new T.MeshStandardMaterial({ color: ['#c81e2e', '#2a6fdb', '#e0b33a'][i], roughness: 0.6 })); g.position.set(2.3 + i * 0.32, FLOOR + 0.11, -2.9 - (i % 2) * 0.3); g.rotation.y = i; deco.add(g); }
-    }
 
     /* The balls */
     const ballGeo = new T.SphereGeometry(R, 32, 22);
@@ -1590,9 +1575,6 @@
     G.balls.forEach((v, n) => { v.m.material = G.ballMats[n][q >= 2 ? 0 : 1]; });
     G.deco.visible = q >= 1;
     G.dirty = true;
-  }
-  function animateLights(t) {
-    for (const l of G.lights) { const k = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * 2.2 + l.k * 1.7)); l.m.material.color.copy(l.base).multiplyScalar(k); }
   }
 
   // For tests: the game object and the physics.

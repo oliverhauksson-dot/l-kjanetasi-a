@@ -28,7 +28,13 @@
 
   let T = null, failed = false;
   const here = typeof document !== 'undefined' && document.currentScript ? document.currentScript.src : (typeof location !== 'undefined' ? location.href : '');
-  if (!window.GP_NO_3D) import(new URL('../vendor/three.module.min.js', here).href).then((m) => { T = m; }, () => { failed = true; });
+  // Asked for again each time the game is opened, until it is there. The ?again is for browsers that remember a failed import.
+  let tries = 0;
+  const load3d = () => {
+    failed = false;
+    import(new URL('../vendor/three.module.min.js', here).href + (tries++ ? '?again=' + tries : '')).then((m) => { T = m; }, () => { failed = true; });
+  };
+  if (!window.GP_NO_3D) load3d();
 
   const W = 400, H = 640, TAU = Math.PI * 2, DS = 2, G = 9.81;
   const LAPS = 5, TT_LAPS = 3, FRIEND_LAPS = 3;
@@ -36,14 +42,6 @@
   const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
   const ease = (k) => k * k * (3 - 2 * k);
   const params = typeof location !== 'undefined' ? new URLSearchParams(location.search) : new URLSearchParams('');
-  // Christmas look: 1 December to 6 January, or ?xmas on the address (?xmas=off hides it).
-  const XMAS = (() => {
-    const q = params.get('xmas');
-    if (q === 'off') return false;
-    if (q !== null) return true;
-    const d = new Date(), m = d.getMonth();
-    return m === 11 || (m === 0 && d.getDate() <= 6);
-  })();
   const TOUCH = typeof matchMedia === 'function' && (matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window);
   // A lap time in hundredths of a second, as 1:12.34.
   const fmtLap = (cs) => { if (cs == null || !isFinite(cs)) return '-:--.--'; cs = Math.max(0, Math.round(cs)); const m = Math.floor(cs / 6000), s = Math.floor(cs / 100) % 60, h = cs % 100; return m + ':' + String(s).padStart(2, '0') + '.' + String(h).padStart(2, '0'); };
@@ -348,6 +346,7 @@
     totalLaps() { return this.mode === 'tt' ? TT_LAPS : this.net ? FRIEND_LAPS : LAPS; },
 
     reset() {
+      if (failed && !T) load3d();
       // A friend's challenge link can name the track (&board=gpvalley).
       const b = params.get('board'), i = TRACKS.findIndex((t) => t.board === b);
       if (i >= 0 && !this.usedLink) { this.ti = i; this.usedLink = true; }
@@ -358,7 +357,7 @@
       setScore('-:--.--');
     },
     // Closing the game also gives the 3D picture's memory back (see Arcade.free3d). draw() builds it again next time.
-    stop() { engineSound(0); this.leave(true); if (R) { lastQ = R.q; if (S) disposeScene(); if (Arcade.free3d) Arcade.free3d(R); R = null; } },
+    stop() { engineSound(0); this.leave(true); lastQ = null; if (R) { if (S) disposeScene(); if (Arcade.free3d) Arcade.free3d(R); R = null; } },
 
     /* ---------- Starting a race ---------- */
     begin() {
@@ -366,6 +365,7 @@
       store.set('gptrack', this.ti); store.set('gpmode', this.mode === 'tt' ? 1 : 0);
       if (Arcade.best) Arcade.best(this.boardId);
       this.t = 0; this.cars = []; this.bestLap = null; this.lightsT = 0; this.lights = 0; this.jump = 0; this.radio = {};
+      this.fingers.clear(); this.btn = {};
       const mk = carState;
       if (this.mode === 'tt') {
         const me = this.me = mk(ME, false);
@@ -411,7 +411,8 @@
         if (this.keys.u && this.lights >= 1 && !this.jump) { this.jump = 1; } // Gas before the lights go out: a jump start.
         if (this.outAt !== undefined && this.gridT >= this.outAt) {
           this.outAt = undefined; this.lights = 0; this.phase = 'race'; this.lightsOut = true; this.t = 0;
-          this.outWall = performance.now() / 1000; // Friends' finish times count from here, by the clock (a pause doesn't stop it).
+          // Friends' finish times count from here, by the clock (a pause doesn't stop it). Pausing on the grid doesn't either: see outBy.
+          const now = performance.now() / 1000; this.outWall = this.net ? Math.min(now, this.net.outBy) : now;
           sfx.tone(880, 0.4, 'square', 0.06);
           if (this.jump) this.say('JUMP START', '+5 second penalty', '#ff6b9a', 1500);
           else this.say('GO GO GO!', '', '#b8e65c', 700);
@@ -434,7 +435,7 @@
     // Lap counting, lap times and the finish.
     laps(c) {
       const tr = this.tr, total = this.totalLaps();
-      if (c.finished) return;
+      if (c.finished || c.dnf) return; // dnf: a friends race ran out of time. The car still drives home, but that is no finish.
       const done = Math.floor(c.prog / tr.L);
       if (this.mode === 'tt' && !c.timed && c.prog >= 0) { c.timed = true; c.lapStart = this.t - c.prog / Math.max(1, c.v); c.clean = true; c.laps = 0; return; }
       if (done > c.laps && c.prog >= 0) {
@@ -484,6 +485,9 @@
         if (prev === null || p < prev) store.set('gp', p);
       }
     },
+    // The player leaves, and the race is over but CONTINUE was never pressed: the lap counts all the same.
+    // (A friends race has nothing to save: it goes back to its room.)
+    finishNow() { if (this.net) return; if (this.phase === 'done') this.showResults(); this.end(); },
     end() {
       if (this.phase !== 'results') return;
       if (this.net) { this.backToRoom(); return; }
@@ -624,7 +628,8 @@
       }
       const p = c.pit;
       let toBox = c.box * DS - c.s; if (toBox < -tr.L / 2) toBox += tr.L;
-      if (p.stage === 'in' && c.v < 0.4 && Math.abs(toBox) < 1.2) { p.stage = 'stop'; p.t = 0; p.f0 = c.fuel; p.need = TYRE_STOP + FILL_TIME * (1 - c.fuel); c.v = 0; sfx.tone(660, 0.1, 'square', 0.05); }
+      // A car that came in too fast slides past its box: it is served where it stops (it can't go back).
+      if (p.stage === 'in' && c.v < 0.4 && toBox < 1.2) { p.stage = 'stop'; p.t = 0; p.f0 = c.fuel; p.need = TYRE_STOP + FILL_TIME * (1 - c.fuel); c.v = 0; sfx.tone(660, 0.1, 'square', 0.05); }
       if (p.stage === 'stop') {
         p.t += dt; c.v = 0;
         c.fuel = Math.min(1, p.f0 + (1 - p.f0) * p.t / Math.max(0.1, p.need - 0.2));
@@ -786,16 +791,22 @@
       }
       if (this.phase === 'join') {
         const ch = (e.key || '').toUpperCase();
-        if (e.code === 'Backspace') this.typeCode(null);
+        if (e.code === 'Backspace') { if (this.typed) this.typeCode(null); else this.toScreen('friends'); }
         else if (e.code === 'Enter') this.typeCode('GO');
         else if (ch.length === 1 && /[A-Z]/.test(ch)) this.typeCode(ch);
         return;
       }
-      if (this.phase === 'friends') { if (e.code === 'Enter' || e.code === 'Space') this.makeRoom(); return; }
+      if (this.phase === 'friends') {
+        if (e.code === 'Enter' || e.code === 'Space') this.makeRoom();
+        else if (e.code === 'KeyJ') this.toScreen('join');
+        else if (e.code === 'Backspace') this.toScreen('menu');
+        return;
+      }
       if (this.phase === 'room') {
         if (k === 'l') this.roomTrack(-1);
         else if (k === 'r') this.roomTrack(1);
         else if (e.code === 'Enter' || e.code === 'Space') this.roomStart();
+        else if (e.code === 'Backspace') this.leave();
         return;
       }
       if (this.phase === 'results' && (e.code === 'Enter' || e.code === 'Space')) { this.end(); return; }
@@ -808,9 +819,10 @@
     // A finger or click on the game: buttons in the menu, on the results and while racing.
     touch(kind, id, p) {
       if (kind === 'down') this.keyGas = false;
+      if (kind === 'gone') this.fingers.delete(id); // The phone took the finger away (a system gesture): nothing is pressed.
+      if (kind === 'up') this.fingers.delete(id); // On every screen: a thumb that lifts on the results must not brake in the next race.
       if (this.phase === 'race' || this.phase === 'grid' || this.phase === 'done') {
-        if (kind === 'up') { this.fingers.delete(id); }
-        else {
+        if (kind !== 'up' && kind !== 'gone') {
           const b = this.ui.find((u) => u.hold && p.x >= u.x && p.x <= u.x + u.w && p.y >= u.y && p.y <= u.y + u.h);
           if (b) this.fingers.set(id, b.hold); else if (kind === 'down') this.fingers.set(id, null);
           if (kind === 'down' && b === undefined) {
@@ -818,16 +830,19 @@
             if (t) t.tap();
           }
         }
-        this.btn = {}; for (const v of this.fingers.values()) if (v) this.btn[v] = true;
+        this.holdBtns();
         return;
       }
       if (kind === 'down') this.downAt = p;
+      if (kind === 'gone') this.downAt = null;
       if (kind !== 'up' || !this.downAt) return;
       const t = this.ui.find((u) => u.tap && p.x >= u.x - 4 && p.x <= u.x + u.w + 4 && p.y >= u.y - 4 && p.y <= u.y + u.h + 4);
       this.downAt = null;
       if (t) t.tap();
       else if (this.phase === 'results') this.end();
     },
+    // Which buttons are held now, from the fingers that are down.
+    holdBtns() { this.btn = {}; for (const v of this.fingers.values()) if (v) this.btn[v] = true; },
     fingers: new Map(), ui: [],
     askTilt() {
       if (this.tilt) { this.tilt = false; store.set('gptilt', 0); return; }
@@ -864,8 +879,12 @@
       const name = Arcade.player && Arcade.player.lastName ? Arcade.player.lastName() : '';
       const net = { code, make, tries, you: 0, host: 0, players: [], phase: 'lobby', track: this.ti, results: {}, race: null, error: '', lag: 0.1, pingT: 2, pingAt: 0, sendT: 0, open: false, ws: null };
       this.net = net; this.toScreen('room');
-      try { net.ws = new WebSocket(raceUrl() + code + '?name=' + encodeURIComponent(name) + (make ? '&make=1&track=' + this.ti : '')); } catch (e) { this.netClosed(net); return; }
+      // So the room knows this phone again when its line dropped and the room has not noticed yet. The others never see it.
+      this.netKey = this.netKey || Math.random().toString(36).slice(2) + Date.now().toString(36);
+      try { net.ws = new WebSocket(raceUrl() + code + '?name=' + encodeURIComponent(name) + '&key=' + this.netKey + (make ? '&make=1&track=' + this.ti : '')); } catch (e) { this.netClosed(net); return; }
       net.ws.onopen = () => { net.open = true; };
+      // Keeps the line open. Not from the game loop: that stands still while the page is in the background.
+      net.pinger = setInterval(() => this.netPing(net), 20000);
       net.ws.onmessage = (e) => { if (this.net === net) this.onNet(net, e.data); };
       net.ws.onclose = () => { if (this.net === net) this.netClosed(net); };
     },
@@ -873,16 +892,23 @@
     leave(quiet) {
       const net = this.net;
       if (!net) return;
-      this.net = null;
+      this.net = null; clearInterval(net.pinger);
       if (net.ws) { net.ws.onclose = null; net.ws.onmessage = null; try { net.ws.close(1000); } catch (e) {} }
       this.mode = saved('gpmode', 0) === 1 ? 'tt' : 'race';
       if (!quiet) this.toScreen('friends');
     },
     netClosed(net) {
-      net.ws = null;
+      net.ws = null; clearInterval(net.pinger);
       // The code was already in use: pick another one (a few tries).
       if (net.make && net.error === 'taken' && net.tries < 5) { this.connect(newCode(), true, net.tries + 1); return; }
-      const msg = net.error && net.error !== 'taken' ? net.error : net.open ? 'Lost the connection to the room.' : 'Can\'t reach the race server. Check your connection and try again.';
+      // The line dropped in the room (a phone often does that while its player sends the code to a friend): go back in.
+      // again: it was tried, and the room hasn't answered yet, so it is not tried for ever.
+      if (this.phase === 'room' && net.open && !net.error && !net.again) {
+        this.connect(net.code, false, 0);
+        if (this.net) { this.net.again = true; this.net.made = net.make || net.made; }
+        return;
+      }
+      const msg = net.again ? 'Lost the connection to the room.' : net.error && net.error !== 'taken' ? net.error : net.open ? 'Lost the connection to the room.' : 'Can\'t reach the race server. Check your connection and try again.';
       if (this.me && !MENUS.has(this.phase)) {
         // In a race: finish it on your own.
         net.lost = true;
@@ -891,7 +917,7 @@
         return;
       }
       this.leave(true);
-      this.toScreen(net.make ? 'friends' : 'join', msg);
+      this.toScreen(net.make || net.made ? 'friends' : 'join', msg);
     },
     netSendRaw(msg) {
       const ws = this.net && this.net.ws;
@@ -907,6 +933,7 @@
       else if (m.t === 'error') net.error = String(m.msg || '');
       else if (m.t === 'room') {
         const was = net.players.length;
+        net.again = false; // We are in: the next time the line drops, it is tried again.
         net.code = m.code; net.host = m.host; net.players = m.players || []; net.phase = m.phase; net.track = m.track;
         if (this.phase === 'room' && m.track !== this.ti) this.ti = m.track;
         for (const c of this.cars) if (c.remote && !net.players.some((p) => p.id === c.id)) c.left = true;
@@ -924,11 +951,12 @@
         }
       }
     },
-    // Every step: a ping now and then (keeps the line open, and measures how long news takes).
+    // A ping keeps the line open, and measures how long news takes. Every 20 seconds (see connect), and every 2 in a race.
+    netPing(net) { net.pingAt = performance.now() / 1000; this.netSendRaw('ping'); },
     netTick(dt) {
       const net = this.net;
       net.pingT -= dt;
-      if (net.pingT <= 0) { net.pingT = this.me && !MENUS.has(this.phase) ? 2 : 20; net.pingAt = performance.now() / 1000; this.netSendRaw('ping'); }
+      if (net.pingT <= 0 && this.me && !MENUS.has(this.phase)) { net.pingT = 2; this.netPing(net); }
     },
     // In a race: send my car, and move the friends' cars.
     netStep(dt) {
@@ -997,6 +1025,9 @@
       this.t = 0; this.cars = []; this.me = null; this.bestLap = null; this.lightsT = 0; this.lights = 0; this.jump = 0; this.radio = {};
       this.result = null; this.outAt = undefined; this.shake = 0; this.keys = {}; this.btn = {}; this.fingers.clear(); this.finalPlace = 0;
       net.race = m.race; net.results = {}; net.over = false; net.sendT = 0; net.pingT = 0;
+      // The race clock starts by this moment at the latest, also for someone who is in another tab: the five lights take
+      // 4.4 seconds, then the room's own wait, and 3 more for a phone that is slow to get going.
+      net.outBy = performance.now() / 1000 + 4.4 + (m.race.out || 0) + 3;
       m.race.grid.forEach((id, k) => {
         const p = net.players.find((q) => q.id === id), slot = p ? p.slot : k, name = p ? p.name : 'PLAYER ' + (slot + 1);
         const liv = SLOTS[slot % SLOTS.length], mine = id === net.you;
@@ -1340,6 +1371,7 @@
       this.uiBtn(50, 380, W - 100, 60, 'JOIN WITH A CODE', 'alt', () => this.toScreen('join'), 11);
       this.note(this.friendMsg, 474);
       this.uiBtn(W / 2 - 80, 548, 160, 44, '◀ BACK', 'alt', () => this.toScreen('menu'), 9);
+      if (!TOUCH) { ctx.font = font(6); ctx.fillStyle = C.muted; ctx.fillText('ENTER: MAKE A ROOM  ·  J: JOIN  ·  BACKSPACE: BACK', W / 2, 612); }
     },
     joinMenu() {
       this.shade();
@@ -1410,6 +1442,7 @@
       this.note(line, 476, C.ink);
       if (host && ok) this.uiBtn(W / 2 - 120, 500, 240, 56, 'START RACE', !raceOn && this.ready() ? 'go' : 'off', () => this.roomStart(), 14);
       this.uiBtn(W / 2 - 80, 574, 160, 44, 'LEAVE', 'alt', () => this.leave(), 9);
+      if (!TOUCH) { ctx.font = font(6); ctx.fillStyle = C.muted; ctx.fillText((host ? 'ENTER: START  ·  ' : '') + 'BACKSPACE: LEAVE', W / 2, 630); }
     },
     // The results of a friends race: filled in as friends cross the line.
     friendsResults() {
@@ -1564,7 +1597,7 @@
   /* =====================================================================
      The 3D world. Built once per track (the first time it is shown), and thrown away when another track is picked.
      ===================================================================== */
-  let R = null, S = null, lastQ = null; // lastQ: the picture quality this phone ended up at, kept for the next time the game is opened.
+  let R = null, S = null, lastQ = null; // lastQ: the picture quality the game was opened with (Arcade.gfx knows what helped here before).
   function initRenderer() {
     if (lastQ === null) lastQ = Arcade.gfx ? Arcade.gfx.start('gp', 2, -1) : 2;
     try { R = new T.WebGLRenderer({ antialias: lastQ >= 0, powerPreference: 'high-performance' }); } catch (e) { failed = true; R = null; return; }
@@ -1671,22 +1704,21 @@
     }, true);
     X.road.anisotropy = 8;
     X.kerb = canvasTex(32, 64, (g, w, h) => { g.fillStyle = '#d42a2a'; g.fillRect(0, 0, w, h / 2); g.fillStyle = '#f2f2f2'; g.fillRect(0, h / 2, w, h / 2); g.fillStyle = 'rgba(0,0,0,0.15)'; g.fillRect(0, 0, 3, h); }, true);
-    const snow = XMAS && theme !== 'desert';
     X.grass = canvasTex(64, 256, (g, w, h) => {
-      g.fillStyle = snow ? '#e9eff6' : '#4f8f3a'; g.fillRect(0, 0, w, h);
-      g.fillStyle = snow ? '#dfe7f1' : '#5a9c42'; g.fillRect(0, 0, w, h / 2);
-      speckle(g, w, h, 900, snow ? ['#ffffff', '#d5deea'] : ['#457f33', '#64a84a', '#3d722d'], 1.5);
+      g.fillStyle = '#4f8f3a'; g.fillRect(0, 0, w, h);
+      g.fillStyle = '#5a9c42'; g.fillRect(0, 0, w, h / 2);
+      speckle(g, w, h, 900, ['#457f33', '#64a84a', '#3d722d'], 1.5);
     }, true);
-    X.gravel = canvasTex(128, 128, (g, w, h) => { g.fillStyle = snow ? '#e6e2da' : '#c9b48a'; g.fillRect(0, 0, w, h); speckle(g, w, h, 3000, snow ? ['#ffffff', '#cfc6b4'] : ['#b39d73', '#ddc9a0', '#a68f66', '#e8d8b4'], 1.6); }, true);
+    X.gravel = canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#c9b48a'; g.fillRect(0, 0, w, h); speckle(g, w, h, 3000, ['#b39d73', '#ddc9a0', '#a68f66', '#e8d8b4'], 1.6); }, true);
     X.tarmac = canvasTex(128, 128, (g, w, h) => {
       g.fillStyle = theme === 'desert' ? '#5a5c62' : '#5d5f63'; g.fillRect(0, 0, w, h); speckle(g, w, h, 2000, ['#55575b', '#66686c'], 1.4);
       if (theme === 'desert') { g.fillStyle = '#2a5bd7'; g.fillRect(0, 0, w, 20); g.fillStyle = '#d7263d'; g.fillRect(0, 64, w, 20); }
     }, true);
     X.pit = canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#4b4d52'; g.fillRect(0, 0, w, h); speckle(g, w, h, 1500, ['#444649', '#57595d'], 1.4); g.fillStyle = '#e8e8e8'; g.fillRect(0, 0, 3, h); }, true);
     X.ground = canvasTex(256, 256, (g, w, h) => {
-      const base = theme === 'desert' ? (XMAS ? '#e4d3b4' : '#d8b98a') : snow ? '#eef3f8' : theme === 'street' ? '#a8a49a' : '#5b9a43';
+      const base = theme === 'desert' ? '#d8b98a' : theme === 'street' ? '#a8a49a' : '#5b9a43';
       g.fillStyle = base; g.fillRect(0, 0, w, h);
-      speckle(g, w, h, 5000, theme === 'desert' ? ['#cfae7c', '#e0c497', '#c6a372'] : snow ? ['#ffffff', '#dde6f0'] : theme === 'street' ? ['#9d998f', '#b3afa5', '#96928a'] : ['#548f3d', '#64a54b', '#4b8337'], 3);
+      speckle(g, w, h, 5000, theme === 'desert' ? ['#cfae7c', '#e0c497', '#c6a372'] : theme === 'street' ? ['#9d998f', '#b3afa5', '#96928a'] : ['#548f3d', '#64a54b', '#4b8337'], 3);
     }, true);
     X.ads = canvasTex(1024, 64, (g, w, h) => {
       BRANDS.forEach(([t, bg, fg], i) => {
@@ -1915,7 +1947,7 @@
     if (S) disposeScene();
     const def = tr.def, theme = def.theme, night = theme === 'desert';
     const scene = new T.Scene();
-    S = { ti, scene, tr, cars: null, lamps: [], lights: [], snow: null, marks: null, markN: 0 };
+    S = { ti, scene, tr, cars: null, lamps: [], lights: [], marks: null, markN: 0 };
     const X = S.tex = textures(theme);
     // Middle and size, for the menu camera.
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
@@ -1937,7 +1969,7 @@
     sun.shadow.bias = -0.0006;
     scene.add(sun, sun.target);
     const sunDir = night ? [0.1, 1, 0.15] : [-0.45, 0.8, -0.35];
-    S.sunAt = (x, z) => { sun.position.set(x + sunDir[0] * 80, sunDir[1] * 80, z + sunDir[2] * 80); sun.target.position.set(x, 0, z); sun.target.updateMatrixWorld(); sky.position.set(x, 0, z); if (S.snow) S.snow.position.set(x, 0, z); };
+    S.sunAt = (x, z) => { sun.position.set(x + sunDir[0] * 80, sunDir[1] * 80, z + sunDir[2] * 80); sun.target.position.set(x, 0, z); sun.target.updateMatrixWorld(); sky.position.set(x, 0, z); };
     S.sunAt(S.cx, S.cz);
 
     const M = S.mats = {
@@ -2039,7 +2071,6 @@
     if (theme === 'street') harbour(tr, X, deco, free, x1);
     else if (theme === 'forest') valley(tr, X, deco, free);
     else desert(tr, X, deco, free);
-    if (XMAS) christmas(tr, X);
 
     /* Cars, skid marks and smoke. */
     S.cars = TEAMS.concat([ME]).map((t) => makeCar(t, M));
@@ -2213,11 +2244,10 @@
       hills.push({ m: mtx(S.cx + Math.cos(a) * r, h / 2 - 5, S.cz + Math.sin(a) * r, rnd(0, 3), w, h, w), c: ['#3f6f3a', '#4a7a40', '#36613a', '#587f4a'][k % 4] });
     }
     inst(new T.ConeGeometry(1, 1, 7), new T.MeshLambertMaterial({ color: '#ffffff', flatShading: true }), hills);
-    if (XMAS) inst(new T.ConeGeometry(1, 1, 7), new T.MeshLambertMaterial({ color: '#f4f8fc', flatShading: true }), hills.map((h) => { const p = new T.Vector3(), q = new T.Quaternion(), s = new T.Vector3(); h.m.decompose(p, q, s); return mtx(p.x, p.y + s.y * 0.3, p.z, 0, s.x * 0.42, s.y * 0.42, s.z * 0.42); }));
     // A lake inside the track.
     for (let tries = 0; tries < 200; tries++) {
       const x = S.cx + rnd(-200, 200), z = S.cz + rnd(-200, 200);
-      if (free(x, z, 95)) { const lake = new T.Mesh(new T.CircleGeometry(80, 32), new T.MeshPhongMaterial({ color: XMAS ? '#a9c6dc' : '#3d7fa8', shininess: 80 })); lake.rotation.x = -Math.PI / 2; lake.scale.set(1.3, 0.8, 1); lake.position.set(x, 0.02, z); scene.add(lake); break; }
+      if (free(x, z, 95)) { const lake = new T.Mesh(new T.CircleGeometry(80, 32), new T.MeshPhongMaterial({ color: '#3d7fa8', shininess: 80 })); lake.rotation.x = -Math.PI / 2; lake.scale.set(1.3, 0.8, 1); lake.position.set(x, 0.02, z); scene.add(lake); break; }
     }
     // A footbridge over the longest straight that isn't the main one.
     let bestRun = null;
@@ -2243,7 +2273,7 @@
     const moon = new T.Mesh(new T.CircleGeometry(90, 24), new T.MeshBasicMaterial({ color: '#f4efd8', fog: false })); moon.position.set(-1800, 1500, -2200); moon.lookAt(0, 0, 0); S.sky.add(moon);
     // Sand dunes.
     const dunes = [];
-    for (let k = 0; k < 70; k++) { const a = rnd(0, TAU), r = rnd(500, 2200), x = S.cx + Math.cos(a) * r, z = S.cz + Math.sin(a) * r, s = rnd(80, 260); if (!free(x, z, s + 20)) continue; dunes.push({ m: mtx(x, -s * 0.05, z, rnd(0, 3), s * 1.6, s * 0.28, s), c: XMAS ? '#efe6d8' : '#c9a473' }); }
+    for (let k = 0; k < 70; k++) { const a = rnd(0, TAU), r = rnd(500, 2200), x = S.cx + Math.cos(a) * r, z = S.cz + Math.sin(a) * r, s = rnd(80, 260); if (!free(x, z, s + 20)) continue; dunes.push({ m: mtx(x, -s * 0.05, z, rnd(0, 3), s * 1.6, s * 0.28, s), c: '#c9a473' }); }
     inst(new T.SphereGeometry(1, 12, 6, 0, TAU, 0, Math.PI / 2), new T.MeshLambertMaterial({ color: '#ffffff' }), dunes);
     // A city skyline far away, its windows lit.
     const towers = [];
@@ -2281,7 +2311,7 @@
 
   /* ---------- Trees ---------- */
   function trees(tr, free, kind, count, margin, parent, maxX) {
-    const trunks = [], tops = [], caps = [];
+    const trunks = [], tops = [];
     const reach = kind === 'pine' ? 900 : 650;
     for (let tries = 0; tries < count * 8 && trunks.length < count; tries++) {
       let x, z;
@@ -2290,40 +2320,14 @@
       if (maxX !== undefined && x > maxX) continue;
       if (!free(x, z, margin * 0.5)) continue;
       const s = rnd(0.8, 1.35);
-      if (kind === 'pine') { trunks.push(mtx(x, 1.5 * s, z, 0, s, 3 * s, s)); tops.push({ m: mtx(x, 7 * s, z, rnd(0, 3), 3.4 * s, 10 * s, 3.4 * s), c: ['#2f5e2e', '#356b33', '#29522a'][tries % 3] }); if (XMAS) caps.push(mtx(x, 10.2 * s, z, 0, 1.6 * s, 3.4 * s, 1.6 * s)); }
+      if (kind === 'pine') { trunks.push(mtx(x, 1.5 * s, z, 0, s, 3 * s, s)); tops.push({ m: mtx(x, 7 * s, z, rnd(0, 3), 3.4 * s, 10 * s, 3.4 * s), c: ['#2f5e2e', '#356b33', '#29522a'][tries % 3] }); }
       else if (kind === 'palm') { trunks.push(mtx(x, 4.5 * s, z, rnd(0, 3), s * 0.8, 9 * s, s * 0.8)); tops.push({ m: mtx(x, 9 * s, z, rnd(0, 3), 3.6 * s, 1.3 * s, 3.6 * s), c: '#3f7d34' }); }
-      else { trunks.push(mtx(x, 1.6 * s, z, 0, s, 3.2 * s, s)); tops.push({ m: mtx(x, 5 * s, z, rnd(0, 3), 3.2 * s, 3 * s, 3.2 * s), c: XMAS ? '#e7eef4' : ['#4f8f3a', '#5a9a40', '#467e35'][tries % 3] }); }
+      else { trunks.push(mtx(x, 1.6 * s, z, 0, s, 3.2 * s, s)); tops.push({ m: mtx(x, 5 * s, z, rnd(0, 3), 3.2 * s, 3 * s, 3.2 * s), c: ['#4f8f3a', '#5a9a40', '#467e35'][tries % 3] }); }
     }
     const add = (m) => { if (m) { S.scene.remove(m); parent.add(m); } };
     add(inst(new T.CylinderGeometry(0.25, 0.35, 1, 5), new T.MeshLambertMaterial({ color: kind === 'palm' ? '#8a6a48' : '#5a3f2a' }), trunks));
     const topGeo = kind === 'pine' ? new T.ConeGeometry(1, 1, 7) : kind === 'palm' ? (() => { const g = new T.ConeGeometry(1, 1, 6, 1, true); g.scale(1, -1, 1); return g; })() : new T.IcosahedronGeometry(1, 0);
     add(inst(topGeo, new T.MeshLambertMaterial({ color: '#ffffff', flatShading: true, side: kind === 'palm' ? T.DoubleSide : T.FrontSide }), tops));
-    if (caps.length) add(inst(new T.ConeGeometry(1, 1, 7), new T.MeshLambertMaterial({ color: '#f6f9fc', flatShading: true }), caps));
-  }
-
-  /* ---------- Christmas: fairy lights, a tree by the start and falling snow ---------- */
-  function christmas(tr, X) {
-    const cols = ['#ff4040', '#ffd040', '#40ff70', '#40a0ff', '#ff60ff'].map((c) => new T.Color(c));
-    const pos = [], col = [];
-    const add = (x, y, z, k) => { pos.push(x, y, z); const c = cols[k % cols.length]; col.push(c.r, c.g, c.b); };
-    // Along the start gantry and the tops of the grandstands.
-    for (let k = 0; k <= 40; k++) { const d = -tr.hw - 2 + (tr.hw * 2 + 4) * k / 40, p = at(tr, -0.6, d); add(p.x, 7.75, p.z, k); }
-    for (const st of S.stands || []) { st.g.updateMatrixWorld(); for (let k = 0; k <= 30; k++) { const v = new T.Vector3(-st.len / 2 + st.len * k / 30, st.hgt + 4.3, st.depth / 2 + 2); v.applyMatrix4(st.g.matrixWorld); add(v.x, v.y, v.z, k); } }
-    const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(new Float32Array(pos), 3)); geo.setAttribute('color', new T.BufferAttribute(new Float32Array(col), 3));
-    const pts = new T.Points(geo, new T.PointsMaterial({ size: 0.7, vertexColors: true, map: X.glow, transparent: true, depthWrite: false, blending: T.AdditiveBlending }));
-    S.scene.add(pts); S.fairy = pts;
-    // A big Christmas tree beside the start line.
-    const p = at(tr, 40, -tr.side * ((tr.side > 0 ? tr.wl[20] : tr.wr[20]) + 10)), tree = new T.Group(); tree.position.set(p.x, 0, p.z); S.scene.add(tree);
-    const needles = new T.MeshLambertMaterial({ color: '#1d5a32' });
-    for (let i = 0; i < 4; i++) { const c = new T.Mesh(new T.ConeGeometry(5 - i * 1.0, 5, 10), needles); c.position.y = 3.5 + i * 3; tree.add(c); }
-    const star = new T.Mesh(new T.OctahedronGeometry(0.9), new T.MeshBasicMaterial({ color: '#ffe066' })); star.position.y = 16.2; tree.add(star);
-    // Snow falling round the camera (not in the desert). Small soft flakes: big ones close to the camera would hide the road.
-    if (tr.def.theme === 'desert') return;
-    const n = 700, sp = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) { sp[i * 3] = rnd(-60, 60); sp[i * 3 + 1] = rnd(0, 40); sp[i * 3 + 2] = rnd(-60, 60); }
-    const sg = new T.BufferGeometry(); sg.setAttribute('position', new T.BufferAttribute(sp, 3));
-    S.snow = new T.Points(sg, new T.PointsMaterial({ color: '#ffffff', size: 0.09, map: X.glow, transparent: true, opacity: 0.9, depthWrite: false }));
-    S.snow.frustumCulled = false; S.scene.add(S.snow);
   }
 
   /* ---------- Every frame: put the cars where the race says, then draw ---------- */
@@ -2378,24 +2382,16 @@
     S.sun.castShadow = q >= 2;
     S.deco.visible = q >= 1;
     if (S.extras) S.extras.forEach((m) => { m.visible = q >= 1; });
-    if (S.snow) S.snow.visible = q >= 1;
     S.scene.fog.far = q >= 1 ? S.far : S.far * 0.6;
     R.shadowMap.needsUpdate = true;
   }
   function renderScene(gm) {
-    // A phone that can't keep up (under about 40 frames a second for 3 seconds) gets a lighter picture.
+    // A phone that can't keep up (under about 40 frames a second for 3 seconds) gets a lighter picture, if that helps (see Arcade.gfx.step).
     const now = performance.now(), fdt = Math.min(0.1, (now - (R.last || now)) / 1000); R.last = now;
-    if (fdt > 0 && !game.keepQ) { R.watch += fdt; R.lag = R.lag * 0.96 + fdt * 0.04; if (R.watch > 3 && R.lag > 1 / 40 && R.q > -1) { quality(R.q - 1); if (Arcade.gfx) Arcade.gfx.keep('gp', R.q); } }
+    if (fdt > 0 && !game.keepQ) { R.watch += fdt; R.lag = R.lag * 0.96 + fdt * 0.04; if (R.watch > 3 && Arcade.gfx?.step) { const q = Arcade.gfx.step('gp', R, R.lag, 1 / 40); if (q !== R.q) quality(q); R.watch = 0; } }
     const t = performance.now() / 1000;
     if (S.water) S.water.material.color.setHSL(0.57, 0.6, 0.32 + Math.sin(t * 0.5) * 0.01);
     if (S.arch) S.arch.material.color.setHSL((t * 0.05) % 1, 0.8, 0.6);
-    if (S.fairy && Math.floor(t * 3) !== S.blink) { S.blink = Math.floor(t * 3); S.fairy.material.opacity = S.blink % 2 ? 1 : 0.65; }
-    if (S.snow && S.snow.visible) {
-      const a = S.snow.geometry.attributes.position, arr = a.array;
-      for (let i = 0; i < arr.length; i += 3) { arr[i + 1] -= 0.08; arr[i] += Math.sin(t + i) * 0.01; if (arr[i + 1] < 0) arr[i + 1] += 40; }
-      a.needsUpdate = true;
-      S.snow.position.set(S.cam.position.x, 0, S.cam.position.z);
-    }
     const cw = Math.min(ctx.canvas.width, R.q === 2 ? 900 : R.q === 1 ? 640 : R.q === 0 ? 460 : 300), ch = Math.round(cw * H / W);
     if (R.cw !== cw) { R.cw = cw; R.setSize(cw, ch, false); }
     S.cam.aspect = W / H; S.cam.updateProjectionMatrix();
@@ -2410,7 +2406,7 @@
     const toGame = (e) => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; };
     cv.addEventListener('pointerdown', (e) => { if (mine()) game.touch('down', e.pointerId, toGame(e)); });
     cv.addEventListener('pointermove', (e) => { if (mine() && (game.fingers.has(e.pointerId) || game.downAt)) game.touch('move', e.pointerId, toGame(e)); });
-    const up = (e) => { if (mine()) game.touch('up', e.pointerId, toGame(e)); else game.fingers.delete(e.pointerId); };
+    const up = (e) => { if (mine()) game.touch(e.type === 'pointercancel' ? 'gone' : 'up', e.pointerId, toGame(e)); else { game.fingers.delete(e.pointerId); game.holdBtns(); } }; // Lifted while paused: let go of the button too.
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   }
 

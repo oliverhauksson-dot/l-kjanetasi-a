@@ -286,9 +286,19 @@
   /* ---------- 2. Rooms ----------
      Both kinds of room take messages with send({...}) and answer through onmsg, in the same words as
      race-server/quiz.js, so the screens don't care which one they talk to. */
+  // A random key this tab keeps, also when the page is loaded again, so the room knows it again: a player whose line dropped gets their own place and
+  // points back, also while the room still thinks the old line is open. The other players never see it.
+  // One for each tab: two tabs with the same name are two players.
+  let pageKey = '';
+  function myKey() {
+    try { pageKey = pageKey || sessionStorage.getItem('utl:key') || ''; } catch (e) { /* No storage: for this page only. */ }
+    if (!pageKey) pageKey = Array.from({ length: 24 }, () => Math.floor(Math.random() * 36).toString(36)).join('');
+    try { sessionStorage.setItem('utl:key', pageKey); } catch (e) { /* The same. */ }
+    return pageKey;
+  }
   function liveRoom(code, make, name, onmsg, onclose) {
     let ws, ping, closed = false;
-    try { ws = new WebSocket(SERVER + code + '?name=' + encodeURIComponent(name) + (make ? '&make=1' : '')); } catch (e) { setTimeout(() => onclose('Can\'t reach the room server.'), 0); return { send() {}, close() {} }; }
+    try { ws = new WebSocket(SERVER + code + '?name=' + encodeURIComponent(name) + '&key=' + myKey() + (make ? '&make=1' : '')); } catch (e) { setTimeout(() => onclose('Can\'t reach the room server.'), 0); return { send() {}, close() {} }; }
     let opened = false;
     ws.onopen = () => { opened = true; ping = setInterval(() => { try { ws.send('ping'); } catch (e) {} }, 20000); };
     ws.onmessage = (e) => { if (e.data === 'pong') return; let m; try { m = JSON.parse(e.data); } catch (x) { return; } onmsg(m); };
@@ -316,7 +326,10 @@
     const emit = (m) => setTimeout(() => onmsg(m), 0);
     const isLast = () => (mode === 'endless' ? r.air <= 0 : r.i >= r.qs.length - 1);
     const ask = (i) => {
-      if (mode === 'endless' && i >= r.qs.length - 2) r.qs = r.qs.concat(opt.more().filter((id) => !r.qs.includes(id)));
+      if (mode === 'endless' && i >= r.qs.length - 2) { // A very long dive uses up every question: then they come again.
+        const more = opt.more(), fresh = more.filter((id) => !r.qs.includes(id));
+        r.qs = r.qs.concat(fresh.length ? fresh : more);
+      }
       r.phase = 'q'; r.i = i; ans = null; ends = Date.now() + r.secs * 1000; later(reveal, r.secs * 1000 + 300);
       if (opt.onAsk) opt.onAsk(i);
       emit(room()); emit({ t: 'q', i, id: r.qs[i], secs: r.secs, left: r.secs * 1000 });
@@ -335,6 +348,8 @@
       emit(room());
     };
     const after = () => {
+      // In another app or tab: the next question waits until the player is back, or a whole dive would run out unseen.
+      if (document.hidden) { document.addEventListener('visibilitychange', after, { once: true }); return; }
       if (!isLast()) return ask(r.i + 1);
       clearTimeout(timer); r.phase = 'end';
       emit({ t: 'end', scores: r.scores, best: r.best, asked: r.i + 1 }); emit(room());
@@ -350,7 +365,7 @@
         else if (m.t === 'next' && r.phase === 'reveal') after();
         else if (m.t === 'again' && r.phase === 'end' && mode === 'practice') { r.phase = 'lobby'; r.i = -1; r.qs = []; emit(room()); }
       },
-      close() { clearTimeout(timer); },
+      close() { clearTimeout(timer); document.removeEventListener('visibilitychange', after); },
     };
   }
 
@@ -419,21 +434,31 @@
         el('p', 'utl-or', 'or join with a code'), join);
       const alone = (mode) => () => { typed = cleanName(who.value); S.name = typed || 'YOU'; openSolo(mode); };
       // Today's dive: not started, half-way, or done (then the card shows the result).
-      const day = dayKey(), rec = dailyRec(day), streak = streakNow(day);
-      const daily = el('div', 'utl-card utl-daily');
-      const dh = el('h3', null, '🤿 Daily Dive · ' + dayName(day));
-      if (streak) dh.appendChild(el('span', 'utl-streak', '🔥 ' + streak));
-      daily.appendChild(dh);
-      if (rec && rec.done) {
-        const pts = rec.res.reduce((x, a) => x + TIER_PTS[a.tier], 0);
-        daily.append(el('p', 'utl-dres', fmtM(pts * 10) + '  ' + rec.res.map((a) => SQUARES[a.tier]).join('')),
-          btn('See your dive', '', () => { S.name = cleanName(who.value) || 'YOU'; dailyEnd(rec); }), nextDive());
-      } else {
-        const at = rec ? Math.max(rec.at + 1, rec.res.length) : 0;
-        daily.append(el('p', null, at ? 'You are ' + Math.min(at, DAILY_N) + ' of ' + DAILY_N + ' questions down. A question you left counts as no answer.'
-          : DAILY_N + ' questions, the same for everyone today. One try, ' + DAILY_SECS + ' seconds each. How deep can you get?'),
-          btn(at ? 'Keep diving' : 'Dive', 'big', alone('daily')));
-      }
+      const dailyCard = () => {
+        const day = dayKey(), rec = dailyRec(day), streak = streakNow(day);
+        const daily = el('div', 'utl-card utl-daily');
+        const dh = el('h3', null, '🤿 Daily Dive · ' + dayName(day));
+        if (streak) dh.appendChild(el('span', 'utl-streak', '🔥 ' + streak));
+        daily.appendChild(dh);
+        if (rec && rec.done) {
+          const pts = rec.res.reduce((x, a) => x + TIER_PTS[a.tier], 0);
+          daily.append(el('p', 'utl-dres', fmtM(pts * 10) + '  ' + rec.res.map((a) => SQUARES[a.tier]).join('')),
+            btn('See your dive', '', () => { S.name = cleanName(who.value) || 'YOU'; dailyEnd(rec); }), nextDive(day));
+        } else {
+          const at = rec ? Math.max(rec.at + 1, rec.res.length) : 0;
+          daily.append(el('p', null, at ? 'You are ' + Math.min(at, DAILY_N) + ' of ' + DAILY_N + ' questions down. A question you left counts as no answer.'
+            : DAILY_N + ' questions, the same for everyone today. One try, ' + DAILY_SECS + ' seconds each. How deep can you get?'),
+            btn(at ? 'Keep diving' : 'Dive', 'big', alone('daily')));
+        }
+        // Midnight with the menu still open: a new dive is ready, so this card is drawn again. Only this one, or a name or a
+        // room code that is being typed would be gone.
+        L.frame(() => {
+          if (!daily.isConnected) return false;
+          if (dayKey() === day) return true;
+          daily.replaceWith(dailyCard()); return false;
+        });
+        return daily;
+      };
       const deep = store.get('deep', 0);
       const solo = el('div', 'utl-card');
       solo.append(el('h3', null, 'More ways to play alone'),
@@ -441,18 +466,20 @@
       const row = el('div', 'row');
       row.append(btn('Endless dive', 'green', alone('endless')), btn('Practice', 'blue', alone('practice')));
       solo.appendChild(row);
-      r.append(top, note, daily, card, solo, el('h3', null, 'How it works'), how);
+      r.append(top, note, dailyCard(), card, solo, el('h3', null, 'How it works'), how);
     }
 
     /* The Daily Dive's memory (on this phone only): today's answers, and the day streak. */
     function dailyRec(day) { const d = store.get('daily', null); return d && d.day === day && Array.isArray(d.res) ? d : null; }
     function streakNow(day) { const s = store.get('streak', null); return s && (s.last === day || s.last === dayBefore(day)) ? s.n : 0; }
-    function nextDive() {
+    // day: the day of the dive that is on the screen.
+    function nextDive(day) {
       const p = el('p', 'utl-next', '');
       const born = performance.now();
       let seen = false;
       L.frame(() => { // Counts down while it is on the screen.
         if (p.isConnected) seen = true; else if (seen || performance.now() - born > 2000) return false;
+        if (dayKey() !== day) { p.textContent = 'A new dive is ready!'; return false; } // On the result page. Back shows it.
         const now = new Date(), end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
         const s = Math.max(0, Math.floor((end - now) / 1000));
         const text = 'Next dive in ' + Math.floor(s / 3600) + 'h ' + String(Math.floor(s / 60) % 60).padStart(2, '0') + 'm ' + String(s % 60).padStart(2, '0') + 's';
@@ -525,7 +552,12 @@
         if (m.phase === 'lobby') return lobby();
         if (m.phase === 'q') { if (!S.q || S.q.i !== m.i) question({ i: m.i, id: m.qs[m.i], secs: m.secs, left: m.left }); else whoAnswered(m.got); }
         if (m.phase === 'reveal' && S.shown !== 'reveal') waitScreen('Showing the answers...');
-        if (m.phase === 'end' && S.shown !== 'end') waitScreen('The game is over. The host can start a new one.');
+        if (m.phase === 'end') {
+          if (S.shown !== 'end') waitScreen('The game is over.', againOrWait());
+          // The host left and it is this player's turn to be the host: the podium stays, the button comes.
+          const w = root.querySelector('p.utl-again');
+          if (w && isHost()) w.replaceWith(againOrWait());
+        }
         if (was !== m.phase || S.shown === 'lobby') hudLine();
         return;
       }
@@ -542,7 +574,9 @@
       if (S.mode === 'endless') return hud('🫧'.repeat(Math.max(0, r.air)) + ' ' + fmtM(mine * 10));
       hud('Q ' + (r.i + 1) + '/' + r.qs.length + (mine !== undefined ? ' · ' + mine + ' pts' : ' · watching'));
     }
-    function waitScreen(text) { screen('wait').append(el('p', 'utl-note', text), btn('Leave the room', 'blue', () => menu())); }
+    function waitScreen(text, more) { screen('wait').append(el('p', 'utl-note', text), more || '', btn('Leave the room', 'blue', () => menu())); }
+    // After a game: the host starts the next one, the others wait for that.
+    function againOrWait() { return isHost() ? btn('Play again', 'utl-again', () => send({ t: 'again' })) : el('p', 'utl-note utl-again', 'The host can start a new game.'); }
 
     /* Lobby: who is here, settings, start */
     function lobby() {
@@ -596,7 +630,9 @@
         const at = performance.now(), full = m.left == null ? m.secs * 1000 : m.left;
         screen('load').append(el('p', 'utl-note', 'Getting the question...'));
         const go = () => { if (S.waitQ === m.i && S.room && S.room.phase === 'q' && S.room.i === m.i) { S.waitQ = null; question(Object.assign({}, m, { left: Math.max(0, full - (performance.now() - at)) })); } };
-        loadQs([m.id]).then(go, () => { S.waitQ = null; waitScreen('Couldn\'t get this question. Check the internet: you\'ll be back in on the next one.'); });
+        const lost = () => { S.waitQ = null; waitScreen('Couldn\'t get this question. Check the internet: you\'ll be back in on the next one.'); };
+        // Nothing to load can also mean that this phone has never heard of the question (the host's page is newer).
+        loadQs([m.id]).then(() => (qById(m.id) ? go() : lost()), lost);
         return;
       }
       S.waitQ = null;
@@ -616,7 +652,7 @@
       q.q.split(' ').forEach((word, k) => { const w = el('span', 'utl-word', word); w.style.animationDelay = (k * 45) + 'ms'; ask.append(w, ' '); });
       const form = el('form', 'utl-answer');
       const input = el('input');
-      Object.assign(input, { type: 'text', maxLength: 40, autocomplete: 'off', placeholder: 'Your answer', spellcheck: false });
+      Object.assign(input, { type: 'text', maxLength: 60, autocomplete: 'off', placeholder: 'Your answer', spellcheck: false });
       input.setAttribute('autocapitalize', 'off'); input.setAttribute('autocorrect', 'off'); input.setAttribute('enterkeyhint', 'send'); input.setAttribute('aria-label', 'Your answer');
       const go = el('button', 'btn', 'Go'); go.type = 'submit';
       form.append(input, go);
@@ -672,7 +708,7 @@
     /* The answers: they drop into the sea and sink (dive.js). The rarer, the deeper. */
     function reveal() {
       const m = S.reveal, q = qById(m.id);
-      if (!q) { waitScreen('Showing the answers...'); loadQs([m.id]).then(() => { if (S.reveal === m && S.shown !== 'reveal') reveal(); }, () => {}); return; }
+      if (!q) { waitScreen('Showing the answers...'); loadQs([m.id]).then(() => { if (qById(m.id) && S.reveal === m && S.shown !== 'reveal') reveal(); }, () => {}); return; }
       const P = parse(q);
       hudLine();
       const box = screen('reveal');
@@ -773,7 +809,7 @@
       });
       const row = el('div', 'row');
       row.append(btn('Endless dive', 'green', () => openSolo('endless')), btn('Back', 'blue', () => menu()));
-      box.append(share, said, el('p', 'utl-squares', squares), list, nextDive(), row);
+      box.append(share, said, el('p', 'utl-squares', squares), list, nextDive(rec.day), row);
     }
 
     /* The end of an endless dive: out of air. */
@@ -831,14 +867,16 @@
         [1, 0, 2].forEach((k) => {
           const n = order[k];
           if (!n) return;
-          const col = el('div', 'p' + (k + 1) + (n === S.name ? ' me' : ''));
-          col.append(el('span', 'medal', ['🥇', '🥈', '🥉'][k]), el('strong', null, n), el('span', null, m.scores[n] + ' pts'), el('i'));
+          const r = Math.min(2, place(n)); // The same score gets the same medal and the same step.
+          const col = el('div', 'p' + (r + 1) + (n === S.name ? ' me' : ''));
+          col.append(el('span', 'medal', ['🥇', '🥈', '🥉'][r]), el('strong', null, n), el('span', null, m.scores[n] + ' pts'), el('i'));
           pod.appendChild(col);
         });
-        after.append(el('h2', null, order[0] === S.name ? 'You won! 🏆' : order[0] + ' wins!'), pod);
+        const top = order.filter((n) => place(n) === 0);
+        after.append(el('h2', null, top.length > 1 ? 'A tie: ' + top.slice(0, -1).join(', ') + ' and ' + top[top.length - 1] + '!' : top[0] === S.name ? 'You won! 🏆' : top[0] + ' wins!'), pod);
         if (order.length > 3) {
-          const rest = el('ol', 'utl-total'); rest.start = 4;
-          order.slice(3).forEach((n) => { const li = el('li', n === S.name ? 'me' : ''); li.append(el('span', null, n), el('b', null, m.scores[n] + ' pts')); rest.appendChild(li); });
+          const rest = el('ol', 'utl-total');
+          order.slice(3).forEach((n) => { const li = el('li', n === S.name ? 'me' : ''); li.value = place(n) + 1; li.append(el('span', null, n), el('b', null, m.scores[n] + ' pts')); rest.appendChild(li); });
           after.appendChild(rest);
         }
         box.appendChild(after);
@@ -849,8 +887,7 @@
         if (a) box.appendChild(el('p', 'utl-missed', '💎 Rarest answer: ' + (S.solo ? '' : m.best.name + ' said ') + a.name + ' (' + q.q.replace(/^Name /, '') + ')'));
       }
       const row = el('div', 'row');
-      if (isHost()) row.appendChild(btn('Play again', '', () => send({ t: 'again' })));
-      else row.appendChild(el('p', 'utl-note', 'The host can start a new game.'));
+      row.appendChild(againOrWait());
       row.appendChild(btn(S.solo ? 'Back' : 'Leave the room', 'blue', () => menu()));
       box.appendChild(row);
     }
@@ -872,6 +909,8 @@
       }),
     });
     window.addEventListener('pagehide', () => ends.forEach((fn) => fn())); // Leaving the page leaves the room.
+    // The Back button can bring this page back just as it was left, with its clock and its room stopped: start afresh.
+    window.addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
   }
   if (typeof document !== 'object' || !document) return; // The question checker (tests) runs this file without a page.
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();

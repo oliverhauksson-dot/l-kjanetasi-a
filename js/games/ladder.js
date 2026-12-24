@@ -219,6 +219,10 @@
       sfx.win();
       this.later = { t: 1.7, fn: () => over(pts, line, perfect ? 'Perfect ladder!' : 'Solved!') };
     },
+    // Leaving while the solved ladder (or the answer) is still shown: the result counts, also for the streak and the daily days.
+    finishNow() {
+      if (this.done && this.later) { const fn = this.later.fn; this.later = null; fn(); }
+    },
     // Spread evenly (not random), so it looks the same every time.
     confetti(y, more) {
       const cols = [GREEN, GOLD, C.ink, C.cyan, C.pink, C.lime];
@@ -242,14 +246,22 @@
       if (e.code === 'Space' || e.key === '?') { e.preventDefault(); if (!e.repeat) this.useHint(); return; }
       if (e.key === 'Enter') { e.preventDefault(); this.type('>'); } else if (e.key === 'Backspace') { e.preventDefault(); this.type('<'); } else if (/^[a-zA-Z]$/.test(e.key)) this.type(e.key);
     },
-    point(p) { this.ptr = p; },
+    // A letter is typed when the finger lands, not when it lifts: with two thumbs the second one often lands before the
+    // first has lifted. fresh: a finger just landed, so sliding it over the keys doesn't type more.
+    press(down) { this.fresh = down; },
+    point(p) {
+      this.ptr = p;
+      if (!this.fresh) return;
+      this.fresh = false;
+      const k = this.keyAt(p.x, p.y); if (k) { this.type(k); this.pressed = { k, a: 1 }; tween(this.pressed, { a: 0 }, 200); }
+    },
+    // The buttons cost points or steps, so they wait for the finger to lift: slide off one to change your mind.
     tap() {
       const p = this.ptr; if (!p) return;
       const on = (b) => p.x >= b.x - 4 && p.x <= b.x + b.w + 4 && p.y >= b.y - 4 && p.y <= b.y + b.h + 6;
       if (on(BTN.undo)) { this.undo(); return; }
       if (on(BTN.hint)) { this.useHint(); return; }
-      if (on(BTN.quit)) { this.giveUp(); return; }
-      const k = this.keyAt(p.x, p.y); if (k) { this.type(k); this.pressed = { k, a: 1 }; tween(this.pressed, { a: 0 }, 200); }
+      if (on(BTN.quit)) this.giveUp();
     },
     keyRects() {
       if (this.rects) return this.rects;

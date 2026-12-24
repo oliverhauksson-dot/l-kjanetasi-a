@@ -24,7 +24,7 @@
   transition: background .15s, color .15s;
 }
 .side > a svg { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.side > a > span { overflow: hidden; text-overflow: ellipsis; }
+.side > a > span { overflow: hidden; text-overflow: ellipsis; padding-bottom: .25em; margin-bottom: -.25em; } /* Room for the tails of g, y and p, which hang below the line in this font. */
 .side > a:hover { color: #fff; background: rgba(127, 178, 255, .08); }
 .side > a:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
 /* The page or category you are on: lit up, with a line of light on its left. */
@@ -62,7 +62,7 @@
 @media (min-width: 760px) {
   :root { --side-w: 68px; }
   html body { padding-left: calc(var(--side-w) + 16px); }
-  .ticker { left: var(--side-w); } /* The live record strip on the front page starts where the sidebar ends. */
+  html .ticker { left: var(--side-w); padding-left: 0; } /* The live record strip on the front page starts where the sidebar ends. */
 }
 @media (min-width: 1180px) {
   :root { --side-w: 236px; }
@@ -74,9 +74,14 @@
   .side { width: 68px; transition: width .18s ease, box-shadow .18s; }
   .side > a > span { opacity: 0; transition: opacity .12s; }
   .side-h { color: transparent; transition: color .12s; } /* Only its line shows, between the groups of icons. */
-  .side:hover, .side:focus-within { width: 236px; box-shadow: 24px 0 48px -12px rgba(0, 0, 0, .75); }
-  .side:hover > a > span, .side:focus-within > a > span { opacity: 1; }
-  .side:hover .side-h, .side:focus-within .side-h { color: rgba(166, 175, 203, .7); }
+  .side:focus-within { width: 236px; box-shadow: 24px 0 48px -12px rgba(0, 0, 0, .75); }
+  .side:focus-within > a > span { opacity: 1; }
+  .side:focus-within .side-h { color: rgba(166, 175, 203, .7); }
+  @media (hover: hover) { /* Only with a real mouse: on a tablet "hover" stays on after a tap, and the bar would stay open over the games. */
+    .side:hover { width: 236px; box-shadow: 24px 0 48px -12px rgba(0, 0, 0, .75); }
+    .side:hover > a > span { opacity: 1; }
+    .side:hover .side-h { color: rgba(166, 175, 203, .7); }
+  }
 }
 
 /* ---------- Phones: the sidebar slides in from the left ---------- */
@@ -110,7 +115,7 @@
   mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 28px), transparent);
 }
 .chips::-webkit-scrollbar { display: none; }
-.chips:empty { display: none; }
+.chips:empty { min-height: 42px; } /* The room for the buttons before js/sidebar.js makes them, so the page doesn't jump. */
 #home.searching > .chips { display: none; } /* While searching, the results come right under the box. */
 .chips a {
   flex: none; display: inline-flex; align-items: center; gap: 7px; padding: 9px 14px 9px 11px;
@@ -130,8 +135,8 @@
   padding-bottom: 14px; margin-bottom: -8px; border-bottom: 1px solid rgba(126, 170, 255, .2); scroll-margin-top: 16px;
 }
 .cathead h2 {
-  margin: 0; font: 22px/1.25 var(--display); color: var(--cyan); text-wrap: balance;
-  background: linear-gradient(180deg, #fff 12%, var(--ice) 40%, var(--cyan) 88%) 0 0 / 100% 1.25em repeat-y;
+  margin: -.17em 0; font: 22px/1.6 var(--display); color: var(--cyan); text-wrap: balance; /* 1.6: the colour only paints inside the line, and the tails of g, y and p must fit in it. */
+  background: linear-gradient(180deg, #fff 12%, var(--ice) 40%, var(--cyan) 88%) 0 0 / 100% 1.6em repeat-y;
   -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
 }
 .cathead p { margin: 6px 0 0; color: var(--muted); font-size: 14px; }

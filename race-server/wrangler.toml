@@ -28,3 +28,11 @@ new_sqlite_classes = ["RaceRoom"]
 [[migrations]]
 tag = "v2"
 new_sqlite_classes = ["QuizRoom"]
+
+# Logs: errors are kept, but not a line for every visit. Those have the visitor's internet address and the player's name in
+# them, and nobody needs them (see privacy.html, "Hosting").
+[observability]
+enabled = true
+[observability.logs]
+enabled = true
+invocation_logs = false

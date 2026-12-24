@@ -33,6 +33,8 @@
   const CHANNELS = ['snake', 'flappy', 'runner']; // The games on TV, in channel order: Snake, Sleigh Ride, Ski Runner.
   const KEEP = 3; // The server keeps this many runs per game per day (TV_KEEP in leaderboard/worker.js).
   const MAX_FRAMES = 300000; // About 80 minutes at 60 frames a second. A longer run is not sent.
+  const MAX_INPUT = 1000000; // Bytes of keys, taps and drags in one run, unzipped. A real run is far below it.
+  const MAX_RATE = 1000; // Keys, taps and drags: this many in one go, and this many more for every second played. A real run is far below it.
   const MAX_CHARS = 120000; // The same limit as TAPE_MAX in leaderboard/worker.js.
   const load = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
   const keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
@@ -50,6 +52,23 @@
   let canZip = false;
   try { canZip = !!(new CompressionStream('deflate-raw') && new DecompressionStream('deflate-raw')); } catch (e) {}
   const through = async (u8, stream) => new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(stream)).arrayBuffer());
+  // Unzips a run piece by piece and stops when it gets bigger than any real run. A small made-up file can unzip to
+  // hundreds of megabytes, and that would freeze the front page for everyone who gets it.
+  async function inflate(u8, max) {
+    const reader = new Blob([u8]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader(), parts = [];
+    let n = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      n += value.length;
+      if (n > max) { reader.cancel().catch(() => {}); throw new Error('too big'); }
+      parts.push(value);
+    }
+    const out = new Uint8Array(n);
+    let at = 0;
+    for (const p of parts) { out.set(p, at); at += p.length; }
+    return out;
+  }
   const zig = (n) => (n >= 0 ? n * 2 : -n * 2 - 1), zag = (n) => (n % 2 ? -(n + 1) / 2 : n / 2);
 
   function eventBytes(list) {
@@ -67,12 +86,16 @@
     }
     return { bytes: new Uint8Array(out), keys };
   }
-  function eventList(u8, keys) {
+  // F: the frame times. Throws when the input can't be from a real run with these frames.
+  function eventList(u8, keys, F) {
     const list = [];
-    let i = 0, at = 0, px = 0, py = 0;
+    let i = 0, at = 0, px = 0, py = 0, n = 0, busy = 0; // busy goes up with every key and tap, and down again as time passes.
     const get = () => { let n = 0, m = 1, b; do { if (i >= u8.length) throw new Error('cut short'); b = u8[i++]; n += (b % 128) * m; m *= 128; } while (b >= 128); return n; };
     while (i < u8.length) {
       at += get();
+      if (!(at <= F.length)) throw new Error('not real input');
+      while (n < at) busy = Math.max(0, busy - F[n++] / TICK * MAX_RATE);
+      if (++busy > MAX_RATE) throw new Error('not real input');
       const b = get(), h = { at, kind: KINDS[b % 8], down: !!(b & 8), repeat: !!(b & 16), lag: -1 };
       if (!h.kind) throw new Error('unknown input');
       if (h.kind === 'key') { h.code = keys[get()]; if (typeof h.code !== 'string') throw new Error('unknown key'); }
@@ -97,11 +120,11 @@
     let F = unb64(t.f), E = unb64(t.e);
     if (t.z) {
       if (!canZip) throw new Error('cannot unzip');
-      [F, E] = await Promise.all([through(F, new DecompressionStream('deflate-raw')), through(E, new DecompressionStream('deflate-raw'))]);
+      [F, E] = await Promise.all([inflate(F, MAX_FRAMES), inflate(E, MAX_INPUT)]);
     }
     if (F.length !== t.n || F.length > MAX_FRAMES) throw new Error('wrong length');
     let total = 0; for (let i = 0; i < F.length; i++) total += F[i];
-    return { g: t.g, gv: t.gv, seed: t.seed >>> 0, coarse: !!(t.env & 1), calm: !!(t.env & 2), score: t.score, F, E: eventList(E, Array.isArray(t.k) ? t.k : []), total: total / TICK };
+    return { g: t.g, gv: t.gv, seed: t.seed >>> 0, coarse: !!(t.env & 1), calm: !!(t.env & 2), score: t.score, F, E: eventList(E, Array.isArray(t.k) ? t.k : [], F), total: total / TICK };
   }
 
   /* ---------- 2. A second copy of a game ----------
@@ -286,8 +309,8 @@
     const turn = S.busy.then(async () => {
       try {
         const P = player(S, T); P.start();
-        let t0 = performance.now(), n = 0;
-        while (P.step()) if (++n % 16 === 0 && performance.now() - t0 > 6) { await sleep(0); t0 = performance.now(); }
+        let t0 = performance.now();
+        while (P.step()) if (performance.now() - t0 > 6) { await sleep(0); t0 = performance.now(); }
         return P.ok;
       } catch (e) { return false; }
     });
@@ -584,6 +607,8 @@
       show(c, tape, copy);
       return;
     }
+    // None of the players' runs can be played here: the bot's run, if it hasn't been tried yet (demos is set after this).
+    if (!demos) { await getDemos(); if (my !== token) return; if (demos[gid]) { tune(ch); return; } }
     // Nothing to show for this game: the channel goes, and the next one comes on.
     chans = chans.filter((g) => g !== gid);
     tune(ch);
@@ -624,13 +649,13 @@
       if (state === 'off') tune(firstChannel());
       else if (state === 'tuning') drawSnow();
       else if (state === 'play') {
+        const t0 = performance.now(); // The steps of one frame stop after a few milliseconds, whatever the run looks like. The next frame goes on from there.
         if (P.time < lapseTo) {
           // With "reduce motion" the fast part is skipped, not shown: the picture stands still until it is over.
-          const to = calmMq.matches ? lapseTo : Math.min(lapseTo, P.time + dt * speed), t0 = performance.now();
-          let n = 0;
-          while (P.time < to && P.step()) if (++n % 8 === 0 && performance.now() - t0 > 7) break;
+          const to = calmMq.matches ? lapseTo : Math.min(lapseTo, P.time + dt * speed);
+          while (P.time < to && P.step()) if (performance.now() - t0 > 7) break;
           want = P.time;
-        } else { want = Math.min(want + dt, P.time + 0.25); while (P.time < want && P.step()); }
+        } else { want = Math.min(want + dt, P.time + 0.25); while (P.time < want && P.step()) if (performance.now() - t0 > 12) break; }
         if (!(calmMq.matches && P.time < lapseTo)) paint(S);
         paintLive();
         if (P.ended) { if (P.ok) finish(); else { known(now, false); tune(ch + 1); } }
@@ -665,7 +690,8 @@
     lenAsk = 0;
     const on = big.matches && top5 && daily && top5.getClientRects().length > 0 && daily.getClientRects().length > 0;
     const len = on ? Math.round(daily.getBoundingClientRect().bottom - top5.getBoundingClientRect().top) : 0;
-    if (len > 0) sect.style.setProperty('--tvlen', len + 'px'); else sect.style.removeProperty('--tvlen');
+    // While searching or in a category the top 5 is hidden: the TV keeps the length it had.
+    if (len > 0) sect.style.setProperty('--tvlen', len + 'px'); else if (!big.matches) sect.style.removeProperty('--tvlen');
   }
   const relength = () => { if (!lenAsk) lenAsk = requestAnimationFrame(length); };
   if ('ResizeObserver' in window) { const ro = new ResizeObserver(relength); [home, top5, daily].forEach((e) => { if (e) ro.observe(e); }); }

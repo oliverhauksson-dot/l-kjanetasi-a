@@ -27,9 +27,10 @@ function createScoring(getStorage=()=>window.localStorage){
   if(game.remaining<1e-8)game.combo=0;
   game.noticeTime=Math.max(0,game.noticeTime-dt);
   if(gap<.75){game.closest=Infinity;game.clearTime=0;return}
-  // Round the displayed multiplier and award exactly that amount per metre.
+  // Round the displayed multiplier and award exactly that amount per metre. High above everything there are no points:
+  // up there the suit glides along the valley by itself, so a flight that nobody steers would score for ever.
   game.proximity=gap<5?Math.round(5+20*Math.min(1,(5-gap)/3.8)):
-   gap<10?Math.round(2+3*(10-gap)/5):gap<20?2:1;
+   gap<10?Math.round(2+3*(10-gap)/5):gap<20?2:gap<100?1:0;
   game.points+=metres*game.proximity;
   // Latch the closest approach until the pilot is safely away from the obstacle.
   if(gap<=3)game.closest=Math.min(game.closest,gap);

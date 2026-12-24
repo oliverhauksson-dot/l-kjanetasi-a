@@ -92,6 +92,8 @@
       if (g.i === 3 && Math.hypot(g.x - pl.x, g.y - pl.y) < 6) return corners[3];
       return [pl.x, pl.y];
     },
+    // Leaving while the last life goes: the game is over, so the score counts.
+    finishNow() { if (this.dying > 0 && this.lives <= 1) { this.dying = this.lives = 0; over(this.score); } },
     update(dt) {
       this.t += dt;
       if (this.dying) {
