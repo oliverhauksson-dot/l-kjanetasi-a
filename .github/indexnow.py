@@ -29,6 +29,10 @@ def pages(path):
     """The pages (as in the sitemap) that show a changed file."""
     if path in ("_data/games.json", "_includes/cards.html"):
         return ["", "games/"]  # The front page and the list of all games show every game.
+    if path == "_includes/daily-box.html":
+        return ["", "games/ladder.html"]  # The Daily Challenge box is on both.
+    if path == "js/ladder-days.js":
+        return ["games/ladder.html"]
     game = re.fullmatch(r"js/games/([\w-]+)\.js", path)
     if game:
         return ["games/" + game[1] + ".html"]

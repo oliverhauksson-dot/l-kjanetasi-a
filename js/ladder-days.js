@@ -31,9 +31,9 @@
     shown = day;
     A.load('ladder').then((g) => {
       if (shown !== day) return;
-      box.textContent = '';
+      box.textContent = ''; box.style.minHeight = '';
       for (let n = 1; n <= DAYS; n++) box.append(row(g, before(day, n), n === 1));
-    }).catch(() => { shown = ''; box.textContent = ''; box.append(make('p', 'Could not load the old ladders. Check your connection.', 'muted')); });
+    }).catch(() => { shown = ''; box.textContent = ''; box.style.minHeight = '0'; box.append(make('p', 'Could not load the old ladders. Check your connection.', 'muted')); });
   }
 
   paint();

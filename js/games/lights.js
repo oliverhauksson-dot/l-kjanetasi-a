@@ -101,7 +101,7 @@
     g.lineWidth = 4; g.strokeStyle = look === 'go' ? '#d9ffe3' : look === 'amber' ? '#ffe3a8' : '#5a6275'; g.stroke();
   });
 
-  const MENU = { solo: { x: 40, y: 280, w: 280, h: 58 }, out: { x: 40, y: 347, w: 280, h: 58 }, duel: { x: 40, y: 414, w: 280, h: 58 } };
+  const MENU = { out: { x: 40, y: 280, w: 280, h: 58 }, solo: { x: 40, y: 347, w: 280, h: 58 }, duel: { x: 40, y: 414, w: 280, h: 58 } };
   const PILL = { x: 10, y: 520, w: 92, h: 30 }; // "< MODES", only before the first start of a race.
   const inside = (p, r) => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
 
@@ -148,7 +148,7 @@
     key(e, down) {
       if (!down || e.repeat) return;
       const c = e.code;
-      if (this.state === 'menu') { if (c === 'Digit1' || c === 'Space' || c === 'Enter') this.begin('solo'); else if (c === 'Digit2') this.begin('solo', true); else if (c === 'Digit3') this.begin('duel'); return; }
+      if (this.state === 'menu') { if (c === 'Digit1' || c === 'Space' || c === 'Enter') this.begin('solo', true); else if (c === 'Digit2') this.begin('solo'); else if (c === 'Digit3') this.begin('duel'); return; }
       if (c === 'KeyM' && this.state === 'ready') { this.mode = null; this.reset(); return; }
       if (this.mode === 'duel') { if (c === 'KeyA') this.hit(0, stamp(e)); else if (c === 'KeyL') this.hit(1, stamp(e)); return; }
       if (c === 'Space' || c === 'Enter' || c === 'ArrowUp' || c === 'ArrowDown') this.hit(0, stamp(e));

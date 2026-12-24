@@ -70,7 +70,9 @@ table.facts { width: 100%; border-collapse: collapse; font-size: 13px; line-heig
 .rungs, .lday ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 8px; font: 13px/1.3 var(--display); letter-spacing: 1px; }
 .rungs li + li::before, .lday li + li::before { content: "›"; color: var(--muted); margin-right: 8px; }
 .rungs b, .lday li b { font-weight: inherit; color: var(--gold); } /* The letter that changed. */
-.ldays { display: grid; gap: 8px; }
+.ldays { display: grid; gap: 8px; align-content: start; min-height: 429px; } /* The room the 7 days take, so the page doesn't jump when they come in. */
+@media (max-width: 430px) { .ldays { min-height: 476px; } }
+@media (max-width: 374px) { .ldays { min-height: 619px; } }
 .lday { border: 1px solid var(--edge); border-radius: 10px; background: rgba(11, 16, 38, .55); }
 .lday summary { cursor: pointer; padding: 12px 14px; font-size: 14px; }
 .lday summary:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; border-radius: 10px; }

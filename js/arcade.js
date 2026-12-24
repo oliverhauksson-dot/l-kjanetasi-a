@@ -1614,6 +1614,8 @@
   const newDay = () => { if (dailyBox && !document.hidden && !home.hidden && dailyShown && dailyShown !== today()) paintDaily(); };
   document.addEventListener('visibilitychange', newDay);
   setInterval(newDay, 60000);
+  // The box is on two pages. Back to one of them with the browser's Back button: the ladder may have been played on the other.
+  window.addEventListener('pageshow', (e) => { if (e.persisted && !home.hidden) paintDaily(); });
 
   /* ---------- Full screen ---------- */
   // Uses the browser's Fullscreen API. Where that is missing (iPhone Safari), the game screen is
