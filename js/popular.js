@@ -30,6 +30,13 @@
   const menu = document.getElementById('menu');
   if (!menu) return;
 
+  // js/shelves.js makes the rows of games. If it couldn't be loaded, the big list has to show instead.
+  addEventListener('load', () => { if (!document.querySelector('#top5 .tile[data-for]')) noRows(); });
+  function noRows() {
+    const home = document.getElementById('home'); if (home) home.classList.remove('has-shelves');
+    document.querySelectorAll('#top5, #shelvesA').forEach((el) => { el.hidden = true; });
+  }
+
   // The order in index.html, used when two games have the same number of plays.
   const cards = [...menu.querySelectorAll('.card[data-game]')];
   const first = new Map(cards.map((c, i) => [c, i]));

@@ -19,3 +19,11 @@ routes = [{ pattern = "pocketarcade.net/api/*", zone_name = "pocketarcade.net" }
 binding = "DB"
 database_name = "arcade-scores"
 database_id = "e182c816-d8e7-4fc8-9d47-177a68c74460"
+
+# Logs: errors are kept, but not a line for every visit. Those have the visitor's internet address and the player's name in
+# them, and nobody needs them (see privacy.html, "Hosting").
+[observability]
+enabled = true
+[observability.logs]
+enabled = true
+invocation_logs = false

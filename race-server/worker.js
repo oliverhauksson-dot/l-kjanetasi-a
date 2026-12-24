@@ -29,6 +29,7 @@
      {t:'end', results}                        the race is over (everyone finished, or time ran out)
      {t:'error', msg}                          then the line closes (msg 'taken' means: that code is in use, pick another) */
 import { DurableObject } from 'cloudflare:workers';
+import { Flood, tooManyJoins } from './flood.js';
 // The live quiz rooms of Útlendingaleikurinn (jurtu.com/utlendingaleikurinn) live in the same Worker: see quiz.js.
 export { QuizRoom } from './quiz.js';
 
@@ -43,7 +44,7 @@ const RACE_MAX = 20 * 60 * 1000; // A race that is still going after 20 minutes 
 const AFTER_FIRST = 60 * 1000; // After the winner crosses the line, the others have 60 seconds to finish.
 const EMPTY = 3 * 60 * 1000; // How long a room without players is kept.
 const FLOOD = 40; // Messages from one player in a second that are all passed on (a car sends 10). Car positions above that are skipped.
-const FLOOD_MAX = 1000; // More than this in a second and the player is cut off.
+const FLOOD_JAR = 600; // Messages a player may send at once: a minute of driving, after bad signal. A script that goes on is cut off (flood.js).
 
 // Names that are refused (the same idea as leaderboard/worker.js). Checked after removing spaces and look-alike digits.
 const LONG = ['FUCK', 'SHIT', 'CUNT', 'BITCH', 'DICK', 'COCK', 'PUSSY', 'WHORE', 'SLUT', 'FAG', 'NIGG', 'NIGA', 'RETARD',
@@ -75,6 +76,7 @@ export default {
     if (!allowed(request.headers.get('origin'), env)) return new Response('Forbidden', { status: 403 });
     const code = m[2].toUpperCase();
     if (!CODE.test(code)) return new Response('Bad code', { status: 400 });
+    if (tooManyJoins(request)) return new Response('Too many rooms from here. Try again in a few minutes.', { status: 429 });
     const rooms = m[1] ? env.QUIZ : env.ROOMS;
     return rooms.get(rooms.idFromName(code)).fetch(request);
   },
@@ -85,7 +87,7 @@ export class RaceRoom extends DurableObject {
     super(ctx, env);
     this.ctx = ctx;
     this.room = null;
-    this.flood = new Map(); // Messages per player in the current second (forgotten when the room sleeps, which is fine).
+    this.flood = new Flood(FLOOD, FLOOD_JAR);
     // The room's state is kept in storage, because the room sleeps between messages (and wakes up as a new copy).
     ctx.blockConcurrencyWhile(async () => { this.room = (await ctx.storage.get('room')) || null; });
     // "ping" is answered without waking the room up.
@@ -159,15 +161,12 @@ export class RaceRoom extends DurableObject {
 
   async webSocketMessage(ws, msg) {
     const me = ws.deserializeAttachment(), r = this.room;
-    if (!me || !r || typeof msg !== 'string' || msg.length > 400) return;
+    if (!me || !r) return;
     // Too many messages in a second. After a few seconds of bad signal a phone's waiting messages all come at once: then the
     // extra car positions are skipped (they are old) and the rest still counts, like a finish. Only a real flood is cut off.
-    const sec = Math.floor(Date.now() / 1000), f = this.flood.get(me.id);
-    if (!f || f.sec !== sec) this.flood.set(me.id, { sec, n: 1 });
-    else if (++f.n > FLOOD) {
-      if (f.n > FLOOD_MAX) { try { ws.close(4001, 'too fast'); } catch (e) {} return; }
-      if (msg[0] === '[') return;
-    }
+    const speed = this.flood.count(me.id);
+    if (speed === 'cut') { try { ws.close(4001, 'too fast'); } catch (e) {} await this.left(ws); return; }
+    if (typeof msg !== 'string' || msg.length > 400 || (speed === 'extra' && msg[0] === '[')) return;
 
     if (msg[0] === '[') {
       // A car: passed on to the others in the race, as it is (after checking it is just a few numbers).

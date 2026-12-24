@@ -12,7 +12,7 @@ body {
 .bar a:hover { border-color: var(--cyan); }
 .bar h1 { font: 600 15px/1.2 var(--body); margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bar span { margin-left: auto; font-weight: 600; font-size: 13px; color: var(--gold); white-space: nowrap; }
-#stage { position: relative; z-index: 1; } /* Above the Christmas hills (js/season.js). */
+#stage { position: relative; z-index: 1; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 input { font: 600 17px/1.2 var(--body); color: var(--ink); background: var(--bg); border: 1px solid var(--edge); border-radius: 8px; padding: 12px; text-transform: uppercase; width: 100%; }
 input::placeholder { color: #6f82ad; }

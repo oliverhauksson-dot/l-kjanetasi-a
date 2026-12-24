@@ -17,7 +17,7 @@ const GAMES = [{% for g in site.data.games %}{% unless g.standalone %}'{{ g.id }
 // The 3D games: the ones with "three": true in _data/games.json. Offline they are no use without three.js, so their code is saved with it.
 const GAMES3D = [{% for g in site.data.games %}{% if g.three %}'{{ g.id }}', {% endif %}{% endfor %}];
 const THREE = new URL('js/vendor/three.module.min.js', self.location).href;
-const CORE = ['./', 'css/arcade.css', 'css/xmas.css', 'js/arcade.js', 'js/vendor/tween.umd.min.js', 'js/stats.js', 'js/season.js', 'js/countdowns.js', 'js/search.js', 'js/progress.js', 'js/popular.js', 'fonts/fonts.css',
+const CORE = ['./', 'css/arcade.css', 'js/arcade.js', 'js/vendor/tween.umd.min.js', 'js/stats.js', 'js/countdowns.js', 'js/search.js', 'js/progress.js', 'js/popular.js', 'fonts/fonts.css',
   'fonts/press-start-2p.woff2', 'fonts/ibm-plex-mono-400.woff2', 'fonts/ibm-plex-mono-600.woff2',
   'manifest.webmanifest', 'icons/icon-192.png',
   ...GAMES.filter((g) => !GAMES3D.includes(g)).map((g) => 'js/games/' + g + '.js')];
@@ -36,7 +36,7 @@ CORE.push('js/crown.js');
 // The sidebar on the left of every page, with Home, search and the game categories.
 CORE.push('css/sidebar.css', 'js/sidebar.js');
 // The top 5 and the rows of games on the front page, and the game picker of the Leaderboard on phones.
-CORE.push('js/shelves.js', 'js/boardpick.js');
+CORE.push('js/shelves.js', 'js/rows.js', 'js/boardpick.js');
 const HOME = new URL('./', self.location).href;
 
 self.addEventListener('install', (e) => {

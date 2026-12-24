@@ -42,14 +42,6 @@
   const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
   const ease = (k) => k * k * (3 - 2 * k);
   const params = typeof location !== 'undefined' ? new URLSearchParams(location.search) : new URLSearchParams('');
-  // Christmas look: 1 December to 6 January, or ?xmas on the address (?xmas=off hides it).
-  const XMAS = (() => {
-    const q = params.get('xmas');
-    if (q === 'off') return false;
-    if (q !== null) return true;
-    const d = new Date(), m = d.getMonth();
-    return m === 11 || (m === 0 && d.getDate() <= 6);
-  })();
   const TOUCH = typeof matchMedia === 'function' && (matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window);
   // A lap time in hundredths of a second, as 1:12.34.
   const fmtLap = (cs) => { if (cs == null || !isFinite(cs)) return '-:--.--'; cs = Math.max(0, Math.round(cs)); const m = Math.floor(cs / 6000), s = Math.floor(cs / 100) % 60, h = cs % 100; return m + ':' + String(s).padStart(2, '0') + '.' + String(h).padStart(2, '0'); };
@@ -1712,22 +1704,21 @@
     }, true);
     X.road.anisotropy = 8;
     X.kerb = canvasTex(32, 64, (g, w, h) => { g.fillStyle = '#d42a2a'; g.fillRect(0, 0, w, h / 2); g.fillStyle = '#f2f2f2'; g.fillRect(0, h / 2, w, h / 2); g.fillStyle = 'rgba(0,0,0,0.15)'; g.fillRect(0, 0, 3, h); }, true);
-    const snow = XMAS && theme !== 'desert';
     X.grass = canvasTex(64, 256, (g, w, h) => {
-      g.fillStyle = snow ? '#e9eff6' : '#4f8f3a'; g.fillRect(0, 0, w, h);
-      g.fillStyle = snow ? '#dfe7f1' : '#5a9c42'; g.fillRect(0, 0, w, h / 2);
-      speckle(g, w, h, 900, snow ? ['#ffffff', '#d5deea'] : ['#457f33', '#64a84a', '#3d722d'], 1.5);
+      g.fillStyle = '#4f8f3a'; g.fillRect(0, 0, w, h);
+      g.fillStyle = '#5a9c42'; g.fillRect(0, 0, w, h / 2);
+      speckle(g, w, h, 900, ['#457f33', '#64a84a', '#3d722d'], 1.5);
     }, true);
-    X.gravel = canvasTex(128, 128, (g, w, h) => { g.fillStyle = snow ? '#e6e2da' : '#c9b48a'; g.fillRect(0, 0, w, h); speckle(g, w, h, 3000, snow ? ['#ffffff', '#cfc6b4'] : ['#b39d73', '#ddc9a0', '#a68f66', '#e8d8b4'], 1.6); }, true);
+    X.gravel = canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#c9b48a'; g.fillRect(0, 0, w, h); speckle(g, w, h, 3000, ['#b39d73', '#ddc9a0', '#a68f66', '#e8d8b4'], 1.6); }, true);
     X.tarmac = canvasTex(128, 128, (g, w, h) => {
       g.fillStyle = theme === 'desert' ? '#5a5c62' : '#5d5f63'; g.fillRect(0, 0, w, h); speckle(g, w, h, 2000, ['#55575b', '#66686c'], 1.4);
       if (theme === 'desert') { g.fillStyle = '#2a5bd7'; g.fillRect(0, 0, w, 20); g.fillStyle = '#d7263d'; g.fillRect(0, 64, w, 20); }
     }, true);
     X.pit = canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#4b4d52'; g.fillRect(0, 0, w, h); speckle(g, w, h, 1500, ['#444649', '#57595d'], 1.4); g.fillStyle = '#e8e8e8'; g.fillRect(0, 0, 3, h); }, true);
     X.ground = canvasTex(256, 256, (g, w, h) => {
-      const base = theme === 'desert' ? (XMAS ? '#e4d3b4' : '#d8b98a') : snow ? '#eef3f8' : theme === 'street' ? '#a8a49a' : '#5b9a43';
+      const base = theme === 'desert' ? '#d8b98a' : theme === 'street' ? '#a8a49a' : '#5b9a43';
       g.fillStyle = base; g.fillRect(0, 0, w, h);
-      speckle(g, w, h, 5000, theme === 'desert' ? ['#cfae7c', '#e0c497', '#c6a372'] : snow ? ['#ffffff', '#dde6f0'] : theme === 'street' ? ['#9d998f', '#b3afa5', '#96928a'] : ['#548f3d', '#64a54b', '#4b8337'], 3);
+      speckle(g, w, h, 5000, theme === 'desert' ? ['#cfae7c', '#e0c497', '#c6a372'] : theme === 'street' ? ['#9d998f', '#b3afa5', '#96928a'] : ['#548f3d', '#64a54b', '#4b8337'], 3);
     }, true);
     X.ads = canvasTex(1024, 64, (g, w, h) => {
       BRANDS.forEach(([t, bg, fg], i) => {
@@ -1956,7 +1947,7 @@
     if (S) disposeScene();
     const def = tr.def, theme = def.theme, night = theme === 'desert';
     const scene = new T.Scene();
-    S = { ti, scene, tr, cars: null, lamps: [], lights: [], snow: null, marks: null, markN: 0 };
+    S = { ti, scene, tr, cars: null, lamps: [], lights: [], marks: null, markN: 0 };
     const X = S.tex = textures(theme);
     // Middle and size, for the menu camera.
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
@@ -1978,7 +1969,7 @@
     sun.shadow.bias = -0.0006;
     scene.add(sun, sun.target);
     const sunDir = night ? [0.1, 1, 0.15] : [-0.45, 0.8, -0.35];
-    S.sunAt = (x, z) => { sun.position.set(x + sunDir[0] * 80, sunDir[1] * 80, z + sunDir[2] * 80); sun.target.position.set(x, 0, z); sun.target.updateMatrixWorld(); sky.position.set(x, 0, z); if (S.snow) S.snow.position.set(x, 0, z); };
+    S.sunAt = (x, z) => { sun.position.set(x + sunDir[0] * 80, sunDir[1] * 80, z + sunDir[2] * 80); sun.target.position.set(x, 0, z); sun.target.updateMatrixWorld(); sky.position.set(x, 0, z); };
     S.sunAt(S.cx, S.cz);
 
     const M = S.mats = {
@@ -2080,7 +2071,6 @@
     if (theme === 'street') harbour(tr, X, deco, free, x1);
     else if (theme === 'forest') valley(tr, X, deco, free);
     else desert(tr, X, deco, free);
-    if (XMAS) christmas(tr, X);
 
     /* Cars, skid marks and smoke. */
     S.cars = TEAMS.concat([ME]).map((t) => makeCar(t, M));
@@ -2254,11 +2244,10 @@
       hills.push({ m: mtx(S.cx + Math.cos(a) * r, h / 2 - 5, S.cz + Math.sin(a) * r, rnd(0, 3), w, h, w), c: ['#3f6f3a', '#4a7a40', '#36613a', '#587f4a'][k % 4] });
     }
     inst(new T.ConeGeometry(1, 1, 7), new T.MeshLambertMaterial({ color: '#ffffff', flatShading: true }), hills);
-    if (XMAS) inst(new T.ConeGeometry(1, 1, 7), new T.MeshLambertMaterial({ color: '#f4f8fc', flatShading: true }), hills.map((h) => { const p = new T.Vector3(), q = new T.Quaternion(), s = new T.Vector3(); h.m.decompose(p, q, s); return mtx(p.x, p.y + s.y * 0.3, p.z, 0, s.x * 0.42, s.y * 0.42, s.z * 0.42); }));
     // A lake inside the track.
     for (let tries = 0; tries < 200; tries++) {
       const x = S.cx + rnd(-200, 200), z = S.cz + rnd(-200, 200);
-      if (free(x, z, 95)) { const lake = new T.Mesh(new T.CircleGeometry(80, 32), new T.MeshPhongMaterial({ color: XMAS ? '#a9c6dc' : '#3d7fa8', shininess: 80 })); lake.rotation.x = -Math.PI / 2; lake.scale.set(1.3, 0.8, 1); lake.position.set(x, 0.02, z); scene.add(lake); break; }
+      if (free(x, z, 95)) { const lake = new T.Mesh(new T.CircleGeometry(80, 32), new T.MeshPhongMaterial({ color: '#3d7fa8', shininess: 80 })); lake.rotation.x = -Math.PI / 2; lake.scale.set(1.3, 0.8, 1); lake.position.set(x, 0.02, z); scene.add(lake); break; }
     }
     // A footbridge over the longest straight that isn't the main one.
     let bestRun = null;
@@ -2284,7 +2273,7 @@
     const moon = new T.Mesh(new T.CircleGeometry(90, 24), new T.MeshBasicMaterial({ color: '#f4efd8', fog: false })); moon.position.set(-1800, 1500, -2200); moon.lookAt(0, 0, 0); S.sky.add(moon);
     // Sand dunes.
     const dunes = [];
-    for (let k = 0; k < 70; k++) { const a = rnd(0, TAU), r = rnd(500, 2200), x = S.cx + Math.cos(a) * r, z = S.cz + Math.sin(a) * r, s = rnd(80, 260); if (!free(x, z, s + 20)) continue; dunes.push({ m: mtx(x, -s * 0.05, z, rnd(0, 3), s * 1.6, s * 0.28, s), c: XMAS ? '#efe6d8' : '#c9a473' }); }
+    for (let k = 0; k < 70; k++) { const a = rnd(0, TAU), r = rnd(500, 2200), x = S.cx + Math.cos(a) * r, z = S.cz + Math.sin(a) * r, s = rnd(80, 260); if (!free(x, z, s + 20)) continue; dunes.push({ m: mtx(x, -s * 0.05, z, rnd(0, 3), s * 1.6, s * 0.28, s), c: '#c9a473' }); }
     inst(new T.SphereGeometry(1, 12, 6, 0, TAU, 0, Math.PI / 2), new T.MeshLambertMaterial({ color: '#ffffff' }), dunes);
     // A city skyline far away, its windows lit.
     const towers = [];
@@ -2322,7 +2311,7 @@
 
   /* ---------- Trees ---------- */
   function trees(tr, free, kind, count, margin, parent, maxX) {
-    const trunks = [], tops = [], caps = [];
+    const trunks = [], tops = [];
     const reach = kind === 'pine' ? 900 : 650;
     for (let tries = 0; tries < count * 8 && trunks.length < count; tries++) {
       let x, z;
@@ -2331,40 +2320,14 @@
       if (maxX !== undefined && x > maxX) continue;
       if (!free(x, z, margin * 0.5)) continue;
       const s = rnd(0.8, 1.35);
-      if (kind === 'pine') { trunks.push(mtx(x, 1.5 * s, z, 0, s, 3 * s, s)); tops.push({ m: mtx(x, 7 * s, z, rnd(0, 3), 3.4 * s, 10 * s, 3.4 * s), c: ['#2f5e2e', '#356b33', '#29522a'][tries % 3] }); if (XMAS) caps.push(mtx(x, 10.2 * s, z, 0, 1.6 * s, 3.4 * s, 1.6 * s)); }
+      if (kind === 'pine') { trunks.push(mtx(x, 1.5 * s, z, 0, s, 3 * s, s)); tops.push({ m: mtx(x, 7 * s, z, rnd(0, 3), 3.4 * s, 10 * s, 3.4 * s), c: ['#2f5e2e', '#356b33', '#29522a'][tries % 3] }); }
       else if (kind === 'palm') { trunks.push(mtx(x, 4.5 * s, z, rnd(0, 3), s * 0.8, 9 * s, s * 0.8)); tops.push({ m: mtx(x, 9 * s, z, rnd(0, 3), 3.6 * s, 1.3 * s, 3.6 * s), c: '#3f7d34' }); }
-      else { trunks.push(mtx(x, 1.6 * s, z, 0, s, 3.2 * s, s)); tops.push({ m: mtx(x, 5 * s, z, rnd(0, 3), 3.2 * s, 3 * s, 3.2 * s), c: XMAS ? '#e7eef4' : ['#4f8f3a', '#5a9a40', '#467e35'][tries % 3] }); }
+      else { trunks.push(mtx(x, 1.6 * s, z, 0, s, 3.2 * s, s)); tops.push({ m: mtx(x, 5 * s, z, rnd(0, 3), 3.2 * s, 3 * s, 3.2 * s), c: ['#4f8f3a', '#5a9a40', '#467e35'][tries % 3] }); }
     }
     const add = (m) => { if (m) { S.scene.remove(m); parent.add(m); } };
     add(inst(new T.CylinderGeometry(0.25, 0.35, 1, 5), new T.MeshLambertMaterial({ color: kind === 'palm' ? '#8a6a48' : '#5a3f2a' }), trunks));
     const topGeo = kind === 'pine' ? new T.ConeGeometry(1, 1, 7) : kind === 'palm' ? (() => { const g = new T.ConeGeometry(1, 1, 6, 1, true); g.scale(1, -1, 1); return g; })() : new T.IcosahedronGeometry(1, 0);
     add(inst(topGeo, new T.MeshLambertMaterial({ color: '#ffffff', flatShading: true, side: kind === 'palm' ? T.DoubleSide : T.FrontSide }), tops));
-    if (caps.length) add(inst(new T.ConeGeometry(1, 1, 7), new T.MeshLambertMaterial({ color: '#f6f9fc', flatShading: true }), caps));
-  }
-
-  /* ---------- Christmas: fairy lights, a tree by the start and falling snow ---------- */
-  function christmas(tr, X) {
-    const cols = ['#ff4040', '#ffd040', '#40ff70', '#40a0ff', '#ff60ff'].map((c) => new T.Color(c));
-    const pos = [], col = [];
-    const add = (x, y, z, k) => { pos.push(x, y, z); const c = cols[k % cols.length]; col.push(c.r, c.g, c.b); };
-    // Along the start gantry and the tops of the grandstands.
-    for (let k = 0; k <= 40; k++) { const d = -tr.hw - 2 + (tr.hw * 2 + 4) * k / 40, p = at(tr, -0.6, d); add(p.x, 7.75, p.z, k); }
-    for (const st of S.stands || []) { st.g.updateMatrixWorld(); for (let k = 0; k <= 30; k++) { const v = new T.Vector3(-st.len / 2 + st.len * k / 30, st.hgt + 4.3, st.depth / 2 + 2); v.applyMatrix4(st.g.matrixWorld); add(v.x, v.y, v.z, k); } }
-    const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(new Float32Array(pos), 3)); geo.setAttribute('color', new T.BufferAttribute(new Float32Array(col), 3));
-    const pts = new T.Points(geo, new T.PointsMaterial({ size: 0.7, vertexColors: true, map: X.glow, transparent: true, depthWrite: false, blending: T.AdditiveBlending }));
-    S.scene.add(pts); S.fairy = pts;
-    // A big Christmas tree beside the start line.
-    const p = at(tr, 40, -tr.side * ((tr.side > 0 ? tr.wl[20] : tr.wr[20]) + 10)), tree = new T.Group(); tree.position.set(p.x, 0, p.z); S.scene.add(tree);
-    const needles = new T.MeshLambertMaterial({ color: '#1d5a32' });
-    for (let i = 0; i < 4; i++) { const c = new T.Mesh(new T.ConeGeometry(5 - i * 1.0, 5, 10), needles); c.position.y = 3.5 + i * 3; tree.add(c); }
-    const star = new T.Mesh(new T.OctahedronGeometry(0.9), new T.MeshBasicMaterial({ color: '#ffe066' })); star.position.y = 16.2; tree.add(star);
-    // Snow falling round the camera (not in the desert). Small soft flakes: big ones close to the camera would hide the road.
-    if (tr.def.theme === 'desert') return;
-    const n = 700, sp = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) { sp[i * 3] = rnd(-60, 60); sp[i * 3 + 1] = rnd(0, 40); sp[i * 3 + 2] = rnd(-60, 60); }
-    const sg = new T.BufferGeometry(); sg.setAttribute('position', new T.BufferAttribute(sp, 3));
-    S.snow = new T.Points(sg, new T.PointsMaterial({ color: '#ffffff', size: 0.09, map: X.glow, transparent: true, opacity: 0.9, depthWrite: false }));
-    S.snow.frustumCulled = false; S.scene.add(S.snow);
   }
 
   /* ---------- Every frame: put the cars where the race says, then draw ---------- */
@@ -2419,7 +2382,6 @@
     S.sun.castShadow = q >= 2;
     S.deco.visible = q >= 1;
     if (S.extras) S.extras.forEach((m) => { m.visible = q >= 1; });
-    if (S.snow) S.snow.visible = q >= 1;
     S.scene.fog.far = q >= 1 ? S.far : S.far * 0.6;
     R.shadowMap.needsUpdate = true;
   }
@@ -2430,13 +2392,6 @@
     const t = performance.now() / 1000;
     if (S.water) S.water.material.color.setHSL(0.57, 0.6, 0.32 + Math.sin(t * 0.5) * 0.01);
     if (S.arch) S.arch.material.color.setHSL((t * 0.05) % 1, 0.8, 0.6);
-    if (S.fairy && Math.floor(t * 3) !== S.blink) { S.blink = Math.floor(t * 3); S.fairy.material.opacity = S.blink % 2 ? 1 : 0.65; }
-    if (S.snow && S.snow.visible) {
-      const a = S.snow.geometry.attributes.position, arr = a.array;
-      for (let i = 0; i < arr.length; i += 3) { arr[i + 1] -= 0.08; arr[i] += Math.sin(t + i) * 0.01; if (arr[i + 1] < 0) arr[i + 1] += 40; }
-      a.needsUpdate = true;
-      S.snow.position.set(S.cam.position.x, 0, S.cam.position.z);
-    }
     const cw = Math.min(ctx.canvas.width, R.q === 2 ? 900 : R.q === 1 ? 640 : R.q === 0 ? 460 : 300), ch = Math.round(cw * H / W);
     if (R.cw !== cw) { R.cw = cw; R.setSize(cw, ch, false); }
     S.cam.aspect = W / H; S.cam.updateProjectionMatrix();
