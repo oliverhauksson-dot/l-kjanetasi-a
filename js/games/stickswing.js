@@ -154,7 +154,7 @@
 
   function letGo(r, kick) {
     if (!r.rope) return; const o = r.rope; r.rope = null; r.off = o.i; r.offT = 0; r.airT = 0;
-    if (kick) { r.vx *= R.THROW; r.vy = r.vy * R.THROW - R.LIFT; } r.tell('fly', o.hx, o.hy);
+    if (kick) { r.vx *= R.THROW; r.vy = r.vy * R.THROW - R.LIFT; r.tell('fly', o.hx, o.hy); }
   }
 
   function step(r, dt) {
@@ -165,7 +165,7 @@
       if (r.held && !r.rope && r.aim >= 0) hookOn(r, r.aim);
       if (!r.held && r.rope) letGo(r, true);
     } else r.downT += dt;
-    if (r.mode === 'won') { const k = Math.max(0, 1 - 2.6 * dt); r.vx = 2 + (r.vx - 2) * k; r.vy *= k; } else r.vy += R.G * dt; // Over the line he floats on slowly.
+    if (r.mode === 'won') { const k = Math.min(1, 6 * dt); r.vx += ((r.L.end + 3.6 - r.x) * 3 - r.vx) * k; r.vy -= r.vy * k * 0.6; } else r.vy += R.G * dt; // Over the line he glides on to a spot clear of it and stops.
     r.x += r.vx * dt; r.y += r.vy * dt;
     if (r.rope) {
       const o = r.rope, [hx, hy] = at(r.L.hooks[o.i], r.t), hvx = (hx - o.hx) / dt, hvy = (hy - o.hy) / dt, L0 = o.L; o.hx = hx; o.hy = hy; o.t += dt; o.wantT -= dt;
@@ -209,14 +209,31 @@
   let dice = 12345; const fizz = (a = 1, b) => { dice = (dice * 48271) % 2147483647; const v = dice / 2147483647; return b === undefined ? v * a : a + v * (b - a); };
 
   /* ---------- Sound, made on the fly ---------- */
-  const snd = {
+  const WIND = 0.11, snd = {
     ready() { return sfx.on && sfx.ac && sfx.ac.state === 'running'; },
     buffer() { if (!this.noise || this.of !== sfx.ac) { this.of = sfx.ac; this.noise = sfx.ac.createBuffer(1, sfx.ac.sampleRate, sfx.ac.sampleRate); const d = this.noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = fizz() * 2 - 1; } return this.noise; },
     env(vol, dur, when, rise = 0.006) { const g = sfx.ac.createGain(); g.gain.setValueAtTime(0.0001, when); g.gain.exponentialRampToValueAtTime(vol, when + rise); g.gain.exponentialRampToValueAtTime(0.0001, when + dur); g.connect(sfx.ac.destination); return g; },
     note(f, dur, type, vol, delay = 0, to = 0) { if (!this.ready()) return; try { const t = sfx.ac.currentTime + delay, o = sfx.ac.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur); o.connect(this.env(vol, dur, t)); o.start(t); o.stop(t + dur + 0.02); } catch (e) {} },
     hiss(dur, vol, kind, f, to = 0, delay = 0, rise = 0.01) { if (!this.ready()) return; try { const t = sfx.ac.currentTime + delay, s = sfx.ac.createBufferSource(), q = sfx.ac.createBiquadFilter(); s.buffer = this.buffer(); s.loop = true; q.type = kind; q.Q.value = kind === 'bandpass' ? 1.2 : 0.7; q.frequency.setValueAtTime(f, t); if (to) q.frequency.exponentialRampToValueAtTime(to, t + dur); s.connect(q); q.connect(this.env(vol, dur, t, rise)); s.start(t, fizz() * 0.5); s.stop(t + dur + 0.02); } catch (e) {} },
-    hook(n) { const f = [392, 440, 523.25, 587.33, 659.26, 783.99, 880, 1046.5][Math.min(n, 7)]; this.hiss(0.08, 0.09, 'bandpass', 1500, 4600); this.note(f, 0.16, 'triangle', 0.09, 0.02); this.note(f * 2, 0.1, 'sine', 0.03, 0.02); },
+    // The nearer the finish, the higher the note (k = 0 to 1 of the way).
+    hook(k) { const f = [392, 440, 523.25, 587.33, 659.26, 783.99, 880, 1046.5][clamp(Math.floor(k * 8), 0, 7)]; this.hiss(0.08, 0.09, 'bandpass', 1500, 4600); this.note(f, 0.16, 'triangle', 0.09, 0.02); this.note(f * 2, 0.1, 'sine', 0.03, 0.02); },
     fly(v) { this.hiss(0.3, 0.05 + 0.006 * v, 'bandpass', 500, 1900, 0, 0.06); },
+    // The rope pulls tight: a low tok, louder the faster he is.
+    tight(v) { const now = sfx.ac ? sfx.ac.currentTime : 0; if (now - (this.tok || 0) < 0.25) return; this.tok = now; const k = clamp(v / 18, 0.3, 1); this.note(230, 0.11, 'triangle', 0.12 * k, 0, 120); this.hiss(0.06, 0.07 * k, 'bandpass', 900, 500); },
+    // The air round him: nothing when he is slow, louder and higher the faster he goes. Told how fast once for every picture; when that stops
+    // (a hidden tab, sound off) it fades out by itself. WIND is how loud it gets.
+    wind(v) {
+      if (!this.ready()) return;
+      try {
+        const ac = sfx.ac, t = ac.currentTime;
+        if (!this.air || this.air.ac !== ac) {
+          const len = ac.sampleRate * 3, b = ac.createBuffer(1, len, ac.sampleRate), d = b.getChannelData(0), s = ac.createBufferSource(), q = ac.createBiquadFilter(), g = ac.createGain(); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+          s.buffer = b; s.loop = true; q.type = 'bandpass'; q.Q.value = 0.8; q.frequency.value = 420; g.gain.value = 0; s.connect(q); q.connect(g); g.connect(ac.destination); s.start(); this.air = { ac, q, g };
+        }
+        const k = clamp((v - 6) / 16, 0, 1), { q, g } = this.air; q.frequency.setTargetAtTime(420 + 1300 * k, t, 0.05); g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(WIND * k * Math.sqrt(k), t, 0.05); g.gain.setTargetAtTime(0, t + 0.15, 0.06);
+      } catch (e) {}
+    },
+    wow() { this.note(1174.66, 0.12, 'triangle', 0.06, 0.03); this.note(1567.98, 0.2, 'triangle', 0.07, 0.1); },
     leap() { this.note(260, 0.13, 'triangle', 0.07, 0, 520); },
     bump(v) { const k = clamp(v / 16, 0.2, 1); this.note(170, 0.12, 'sine', 0.22 * k, 0, 70); this.hiss(0.05, 0.08 * k, 'lowpass', 1400, 300); },
     spring() { this.note(180, 0.3, 'sine', 0.2, 0, 640); this.note(360, 0.22, 'triangle', 0.06, 0.03, 1100); },
@@ -246,7 +263,7 @@
 
   /* ---------- What is only for show ---------- */
   let S = null;
-  const freshLooks = () => { const k = S || {}; S = { cx: 4, cy: -3, cvx: 0, cvy: 0, z: view.z, snap: true, lean: 0, t: k.t || 0, bits: k.bits && k.keep ? k.bits : [], trail: [], ang: 0, spin: 0, trick: 0, pose: null, vel: null, band: null, hot: [], lit: [], wob: new Map(), shake: 0, throwT: 9, old: null, fade: k.fade || 0, card: 0, hx: 0, hy: 0, keep: false, sq: 0, sqV: 0 }; };
+  const freshLooks = () => { const k = S || {}; S = { cx: 4, cy: -3, cvx: 0, cvy: 0, z: view.z, snap: true, lean: 0, t: k.t || 0, bits: k.bits && k.keep ? k.bits : [], trail: [], ang: 0, spin: 0, trick: 0, pose: null, vel: null, band: null, hot: [], lit: [], wob: new Map(), shake: 0, throwT: 9, old: null, fade: k.fade || 0, card: 0, hx: 0, hy: 0, keep: false, sq: 0, sqV: 0, flip: 0, flipW: 0, gold: false }; };
   const bit = (o) => { if (S.bits.length < 240) S.bits.push({ kind: 'dot', vx: 0, vy: 0, g: 10, life: 0.6, t: 0, r: 0.1, a: fizz(6.28), va: 0, c: '#fff', ...o }); };
   const burst = (x, y, n, c, sp, o = {}) => { for (let i = 0; i < n; i++) { const a = fizz(6.283), v = fizz(0.35, 1) * sp; bit({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, c: Array.isArray(c) ? c[i % c.length] : c, r: fizz(0.06, 0.16), life: fizz(0.3, 0.7), ...o }); } };
   const PARTY = ['#ff5d73', '#ffd23f', '#3ddc97', '#4aa8ff', '#ffffff', '#b57bff'];
@@ -263,6 +280,9 @@
     star: [2.2, 0.1, -2.2, -0.1, 0.65, 0, -0.65, 0],
     flail: [2.6, 0.7, -2.3, -0.8, 0.9, -0.9, -0.6, -0.7],
     kick: [-0.9, 0.5, 1.7, 0.4, 1.35, -0.1, -0.5, -1.2],
+    cheer: [2.6, 0.15, -2.6, -0.15, 0.5, 0, -0.5, 0],
+    danceA: [2.7, 0.35, -0.9, -1.5, 0.75, -0.95, -0.25, 0],
+    danceB: [0.9, 1.5, -2.7, -0.35, 0.25, 0, -0.75, 0.95],
   };
   const LIMB = { torso: 0.6, head: 0.255, arm: 0.35, leg: 0.4, w: 0.17 };
   const turnTo = (a, b) => { let d = (b - a) % 6.28318; if (d > 3.14159) d -= 6.28318; if (d < -3.14159) d += 6.28318; return d; };
@@ -272,11 +292,13 @@
     // The body: along the rope while he swings, a trick in the air.
     let goal = p.ang, name, stiff = 90, damp = 11, turning = false;
     if (r.mode === 'ready') { goal = 0.06; name = 'ready'; }
-    else if (r.rope) { const o = r.rope, along = (r.vx * -(r.y - o.hy) + r.vy * (r.x - o.hx)) / Math.max(1, o.L); goal = Math.atan2(o.hx - r.x, r.y - o.hy) - clamp(along, -16, 16) * 0.028; name = 'hang'; p.spin = 0; }
-    else if (r.mode === 'won') { turning = true; p.spin += (2.2 - p.spin) * Math.min(1, dt * 3); name = 'star'; }
+    else if (r.rope) { const o = r.rope, along = (r.vx * -(r.y - o.hy) + r.vy * (r.x - o.hx)) / Math.max(1, o.L); goal = Math.atan2(o.hx - r.x, r.y - o.hy) - clamp(along, -16, 16) * 0.028; name = 'hang'; }
+    else if (r.mode === 'won') { const beat = Math.floor((r.downT - 0.55) / 0.3); if (beat < 0) { name = 'cheer'; goal = 0; } else { name = beat % 2 ? 'danceB' : 'danceA'; goal = beat % 2 ? -0.2 : 0.2; } } // He lands on his plank, throws his arms up and dances.
     else if (r.mode === 'fall') { turning = true; name = 'flail'; }
-    else { turning = r.airT > 0.05; name = ['tuck', 'fly', 'star', 'kick'][p.trick]; if (p.trick === 1) { turning = false; goal = Math.atan2(r.vx, -r.vy) * 0.8 + 0.25; stiff = 40; damp = 9; } }
-    if (turning) p.ang += p.spin * dt; else { p.spin += (turnTo(p.ang, goal) * stiff * 2.2 - p.spin * damp * 1.7) * dt; p.ang += p.spin * dt; }
+    else { turning = p.flip <= 0 && p.trick !== 1; name = p.flip > 1.6 ? (p.trick === 3 ? 'kick' : 'tuck') : p.trick === 1 ? 'fly' : 'star'; if (p.trick === 1) { goal = Math.atan2(r.vx, -r.vy) * 0.8 + 0.25; stiff = 40; damp = 9; } }
+    // A somersault (see flip() in 5-screen.js) always finishes its turn, also when the next rope has already caught him: that is the whip you see.
+    if (p.flip > 0 && r.mode !== 'fall') { const d = Math.min(p.flip, Math.abs(p.flipW) * dt); p.ang += p.flipW < 0 ? -d : d; p.flip -= d; p.spin = p.flipW * 0.12; }
+    else if (turning) p.ang += p.spin * dt; else { p.spin += (turnTo(p.ang, goal) * stiff * 2.2 - p.spin * damp * 1.7) * dt; p.ang += p.spin * dt; }
     const want = POSES[name], sway = r.rope ? clamp((r.vx * Math.cos(p.ang) + r.vy * Math.sin(p.ang)) * 0.075, -1.1, 1.1) : 0;
     if (!p.pose) { p.pose = want.slice(); p.vel = want.map(() => 0); }
     for (let i = 0; i < 8; i++) { let g = want[i]; if (name === 'hang') { if (i === 4 || i === 6) g -= sway * (i === 4 ? 1 : 0.75); if (i === 2) g -= sway * 0.9; } if (name === 'flail') g += Math.sin(p.t * 17 + i * 1.7) * 0.5; if (name === 'ready') g += Math.sin(p.t * 4 + i) * 0.05; p.vel[i] += ((g - p.pose[i]) * 190 - p.vel[i] * 17) * dt; p.pose[i] += p.vel[i] * dt; }
@@ -286,8 +308,8 @@
     if (!p.band || p.snap) p.band = [0, 1].map(() => Array.from({ length: 5 }, (_, i) => ({ x: kx - i * 0.13, y: ky, ox: kx - i * 0.13, oy: ky })));
     p.band.forEach((c, j) => { c[0].x = kx; c[0].y = ky; for (let i = 1; i < 5; i++) { const q = c[i], ux = (q.x - q.ox) * 0.45, uy = (q.y - q.oy) * 0.45; q.ox = q.x; q.oy = q.y; q.x += ux - (r.mode === 'ready' ? 2.2 : 0) * dt * 0.4; q.y += uy + (r.mode === 'ready' ? 0.25 : 1.1 + Math.sin(p.t * 21 - i * 1.3 + j * 2) * 2.4) * dt; const l = c[i - 1], dx = q.x - l.x, dy = q.y - l.y, d = Math.sqrt(dx * dx + dy * dy) || 1; q.x = l.x + dx / d * (0.13 + j * 0.02); q.y = l.y + dy / d * (0.13 + j * 0.02); } });
     // The white line he leaves behind.
-    if (r.mode === 'go' || r.mode === 'won') { const l = p.trail[0]; if (!l || Math.abs(l.x - r.x) + Math.abs(l.y - r.y) > 0.22) p.trail.unshift({ x: r.x, y: r.y, v, t: 0 }); }
-    for (const q of p.trail) q.t += dt; while (p.trail.length && p.trail[p.trail.length - 1].t > 0.42) p.trail.pop();
+    if (r.mode === 'go' || r.mode === 'won') { const l = p.trail[0]; if (!l || Math.abs(l.x - r.x) + Math.abs(l.y - r.y) > 0.22) p.trail.unshift({ x: r.x, y: r.y, v, t: 0, gold: p.gold }); }
+    for (const q of p.trail) q.t += dt; while (p.trail.length && p.trail[p.trail.length - 1].t > (p.trail[p.trail.length - 1].gold ? 0.7 : 0.42)) p.trail.pop();
     for (const o of p.bits) { o.t += dt; o.vy += o.g * dt; if (o.kind === 'conf') { o.vx *= 1 - dt * 1.6; o.vy *= 1 - dt * 1.9; } o.x += o.vx * dt; o.y += o.vy * dt; o.a += o.va * dt; }
     if (p.bits.length) p.bits = p.bits.filter((o) => o.t < o.life);
     r.L.hooks.forEach((h, i) => { const on = r.mode === 'go' && (r.rope ? r.rope.i === i : r.aim === i) || (r.mode === 'ready' && i === 0); p.lit[i] = (p.lit[i] || 0) + ((on ? 1 : 0) - (p.lit[i] || 0)) * Math.min(1, dt * 16); p.hot[i] = Math.max(0, (p.hot[i] || 0) - dt * 4); });
@@ -296,20 +318,39 @@
     camera(dt);
   }
 
-  // The camera sees where you are going: you are on the left, the hook you are heading for is always in the picture.
+  // What has to be in the picture at every metre of the way: each hook, pad and red bar from a bit behind you to 14 metres ahead,
+  // moving ones wherever they can be. sight(L) works out the highest and lowest point once for each level, with soft steps.
+  function sight(L) {
+    if (L.sight) return L.sight; const n = Math.ceil(L.end) + 20, top = [], low = [], near = (a, b, x) => b > x - 2.5 && a < x + 14;
+    for (let i = 0; i < n; i++) {
+      const x = i - 6; let t = 1e9, u = -1e9;
+      for (const h of L.hooks) if (near(h.x - Math.abs(h.mx), h.x + Math.abs(h.mx), x)) { t = Math.min(t, h.y - Math.abs(h.my) - 0.6); u = Math.max(u, h.y + Math.abs(h.my) + 5.5); }
+      for (const o of L.bars) {
+        const w = o.spin ? o.bx : Math.max(o.ax, o.bx), v = o.spin ? o.bx : Math.max(o.ay, o.by), my = Math.abs(o.my); if ((o.kind !== 'pad' && o.kind !== 'spike') || !near(o.x - w - Math.abs(o.mx), o.x + w + Math.abs(o.mx), x)) continue;
+        // Of a tall red bar only the end that points to your way has to show: the lower end of one above the hooks, the upper end of one below.
+        const h = L.hooks.reduce((m, k) => (Math.abs(k.x - o.x) < Math.abs(m.x - o.x) ? k : m)); if (o.kind === 'pad') u = Math.max(u, o.y + v + my + 0.7); else if (o.y < h.y + 1) t = Math.min(t, o.y + v - my - 0.9); else u = Math.max(u, o.y - v + my + 1.4 + (o.spin ? o.bx : 0));
+      }
+      top.push(t < 1e8 ? t : i ? top[i - 1] : -6); low.push(u > -1e8 ? u : i ? low[i - 1] : 2);
+    }
+    const soft = (l, pick) => { const wide = l.map((_, i) => pick(...l.slice(Math.max(0, i - 2), i + 3))); return wide.map((_, i) => { let q = 0, m = 0; for (let k = -2; k <= 2; k++) if (wide[i + k] !== undefined) { q += wide[i + k]; m++; } return q / m; }); };
+    return (L.sight = { top: soft(top, Math.min), low: soft(low, Math.max) });
+  }
+  const along = (l, x) => { const p = clamp(x + 6, 0, l.length - 1.001), i = Math.floor(p); return l[i] + (l[i + 1] - l[i]) * (p - i); };
+
+  // The camera sees where you are going: you are on the left, and it goes back a little where the hooks and pads lie far apart.
   function camera(dt) {
-    const r = game.run, p = S, h = r.L.hooks; let hy = 0, n = 0;
-    for (const o of h) { const w = Math.max(0, 1 - Math.abs(o.x - r.x - 3.5) / 9); hy += o.y * w; n += w; }
-    const mid = n > 0.05 ? hy / n : (p.my === undefined ? r.y : p.my); p.my = mid;
-    const Wm = view.W / view.z, Hm = view.H / view.z, low = lowAt(r.L, r.x + 2);
+    const r = game.run, p = S, q = sight(r.L), fx = r.mode === 'ready' ? 0 : r.x, top = Math.min(along(q.top, fx), r.y + Math.min(0, r.vy) * 0.12 - 1.1), low = along(q.low, fx), edge = view.tall ? 64 : 58;
+    // How far back: everything between top and low (and he himself, when he flies higher) has to fit under the bar at the top of the picture.
+    const won = r.mode === 'won', gz = won ? view.z * 1.35 : clamp((view.H - edge - 14) / Math.max(1, low - top), view.z * 0.62, view.z); if (p.snap) p.z = gz; else p.z += (gz - p.z) * Math.min(1, dt * (won ? 3 : 4));
+    const z = p.z, Wm = view.W / z, Hm = view.H / z, head = edge / z;
     p.lean += ((r.rope ? clamp((r.rope.hx - r.x) * 0.42, -3, 3) : 0) - p.lean) * Math.min(1, dt * 6); const foot = r.x + p.lean; // On the rope the picture hangs between him and the hook, so it doesn't swing along with him.
-    let gx = foot + Wm * (0.5 - view.ax) + clamp(r.vx * 0.09, -0.8, 1.4), gy = mid * 0.55 + r.y * 0.45 + (view.tall ? 1.6 : 1.2);
-    gy = Math.min(gy, low + (view.tall ? 2.5 : 0.3) - Hm / 2); gy = clamp(gy, r.y - Hm * 0.38, Math.max(r.y - Hm * 0.38, r.mode === 'go' ? r.y + Hm * 0.36 : gy)); gx = Math.max(gx, Wm / 2 - (view.tall ? 3.4 : 6));
-    if (r.mode === 'fall') { gx = p.cx; gy = p.cy; } if (r.mode === 'won') { gx = r.x + Wm * 0.04; gy = r.y - (view.tall ? 0.6 : 2); }
-    if (p.snap) { p.cx = gx; p.cy = gy; p.cvx = p.cvy = 0; p.z = view.z; p.snap = false; return; }
-    const kx = r.mode === 'won' ? 5 : 9, ky = 6.5;
+    let gx = foot + Wm * (0.5 - view.ax) + clamp(r.vx * 0.09, -0.8, 1.4), gy = (top + low) / 2 * 0.7 + r.y * 0.3 - head / 2 + (view.tall ? 1 : 0);
+    // Top and low stay in the picture, and he himself always does.
+    const a = low + 14 / z - Hm / 2, b = top - head + Hm / 2; gy = a < b ? clamp(gy, a, b) : (a + b) / 2; gy = clamp(gy, r.y - Hm * 0.42, r.y + Hm * 0.5 - head - 1.2); gx = Math.max(gx, Wm / 2 - (view.tall ? 3.4 : 6));
+    if (r.mode === 'fall') { gx = p.cx; gy = p.cy; } if (won) { gx = r.x + Wm * 0.04; gy = r.y - (view.tall ? 0.6 : 2); }
+    if (p.snap) { p.cx = gx; p.cy = gy; p.cvx = p.cvy = 0; p.snap = false; return; }
+    const kx = won ? 5 : 9, ky = won ? 5 : 7;
     p.cvx += ((gx - p.cx) * kx * kx - p.cvx * 2 * kx) * dt; p.cvy += ((gy - p.cy) * ky * ky - p.cvy * 2 * ky) * dt; p.cx += p.cvx * dt; p.cy += p.cvy * dt;
-    const gz = view.z * (r.mode === 'won' ? 1.35 : 1); p.z += (gz - p.z) * Math.min(1, dt * 3);
   }
 
   // Where every joint is, in metres. A squash (S.sq) makes him short and wide for a moment after a bounce.
@@ -411,10 +452,19 @@
     for (const [c, w] of [['rgba(255,255,255,.95)', 0.17 * z], [INK, 0.075 * z]]) { g.strokeStyle = c; g.lineWidth = w; g.lineCap = 'round'; g.beginPath(); g.moveTo(toX(e.x), toY(e.y)); g.quadraticCurveTo(toX(mx), toY(my), toX(hx), toY(hy)); g.stroke(); }
   }
 
+  // The plank he lands on behind the finish line. It grows from the middle.
+  function plank(g, r) { const k = clamp((r.downT - 0.25) / 0.22, 0, 1), w = 1.5 * k * (2 - k); if (k > 0) bar(g, { kind: 'start', x: r.x, y: r.y + 1.29, ax: -w, ay: 0, bx: w, by: 0, mx: 0, my: 0, T: 0, ph: 0, spin: 0 }, WORLDS[0]); }
+
+  // The line behind him: white, and gold with a white edge after a really fast throw (the double somersault).
   function trail(g) {
-    const T = S.trail; if (T.length < 3) return; g.fillStyle = 'rgba(255,255,255,.42)'; g.beginPath(); const L = [], Q = [];
-    for (let i = 0; i < T.length; i++) { const a = T[Math.max(0, i - 1)], b = T[Math.min(T.length - 1, i + 1)], dx = a.x - b.x, dy = a.y - b.y, d = Math.sqrt(dx * dx + dy * dy) || 1, k = (1 - T[i].t / 0.42) * clamp((T[i].v - 5) / 12, 0, 1) * 0.24; L.push([T[i].x - dy / d * k, T[i].y + dx / d * k]); Q.push([T[i].x + dy / d * k, T[i].y - dx / d * k]); }
-    L.concat(Q.reverse()).forEach(([x, y], i) => (i ? g.lineTo(toX(x), toY(y)) : g.moveTo(toX(x), toY(y)))); g.fill();
+    const T = S.trail; if (T.length < 3) return;
+    const strip = (from, to, gold) => {
+      const L = [], Q = [], life = gold ? 0.7 : 0.42;
+      for (let i = from; i <= to; i++) { const a = T[Math.max(0, i - 1)], b = T[Math.min(T.length - 1, i + 1)], dx = a.x - b.x, dy = a.y - b.y, d = Math.sqrt(dx * dx + dy * dy) || 1, k = Math.max(0, 1 - T[i].t / life) * clamp((T[i].v - 5) / 12, 0, 1) * (gold ? 0.32 * Math.min(1, (to - i) / 5) : 0.26); L.push([T[i].x - dy / d * k, T[i].y + dx / d * k]); Q.push([T[i].x + dy / d * k, T[i].y - dx / d * k]); }
+      g.beginPath(); L.concat(Q.reverse()).forEach(([x, y], i) => (i ? g.lineTo(toX(x), toY(y)) : g.moveTo(toX(x), toY(y)))); g.closePath();
+      if (gold) { g.lineJoin = 'round'; g.strokeStyle = '#fff'; g.lineWidth = 4; g.stroke(); g.fillStyle = '#ffc21f'; } else g.fillStyle = 'rgba(255,255,255,.55)'; g.fill();
+    };
+    for (let i = 0; i < T.length - 1; ) { let j = i; while (j < T.length - 1 && T[j + 1].gold === T[i].gold) j++; strip(i, Math.min(j + 1, T.length - 1), T[i].gold); i = j + 1; }
   }
 
   function bits(g) {
@@ -453,7 +503,7 @@
     } else if (r.mode === 'go' && game.level < 2 && !game.save.best[1]) {
       // The first two levels say when to press.
       const o = r.rope; if (o) { const ux = (r.x - o.hx) / o.L; if (ux > 0.42 && r.vx > 0 && r.y > o.hy) words(g, 'LET GO!', cx, low, 44, '#ffd23f', { k: 1.05 }); else words(g, 'KEEP HOLDING', cx, low, 32, '#fff'); }
-      else if (r.airT > 0.12 && r.aim >= 0) words(g, 'HOLD!', cx, low, 44, '#fff', { k: 1.05 });
+      else if (r.airT > 0.12 && r.aim >= 0 && r.L.hooks[r.aim].x > r.x) words(g, 'HOLD!', cx, low, 44, '#fff', { k: 1.05 });
     }
   }
 
@@ -501,14 +551,18 @@
     told(what, x, y, nx, ny, b, v) {
       const r = this.run;
       if (what === 'leap') { snd.leap(); burst(r.x - 0.2, r.y + 0.9, 6, '#fff', 3); }
-      if (what === 'hook') { snd.hook(r.swings - 1); S.throwT = 0; if (r.rope) S.hot[r.rope.i] = 1; burst(x, y, 7, ['#fff', '#ffd23f'], 5); }
-      if (what === 'fly') { const s = Math.sqrt(r.vx * r.vx + r.vy * r.vy); if (r.mode === 'go') { snd.fly(s); S.trick = r.vx < 0 ? 2 : s > 14 ? Math.floor(fizz(4)) : Math.floor(fizz(3)); S.spin = (r.vx < 0 ? -1 : 1) * [9.5, 0, 6, 7.5][S.trick] * (fizz() < 0.3 ? -1 : 1); } }
-      if (what === 'bump') { snd.bump(v); burst(x, y, 4 + v * 0.5, '#fff', 3 + v * 0.2); this.hitBar(b, nx, ny, 0.06 + v * 0.008); S.sqV = 4; S.trick = 0; S.spin = clamp(r.vx, -9, 9); }
-      if (what === 'spring') { snd.spring(); burst(x, y, 14, ['#ffd23f', '#fff'], 8); this.hitBar(b, nx, ny, 0.3); S.sqV = 8; S.trick = 2 * Math.floor(fizz(2)); S.spin = (r.vx < 0 ? -1 : 1) * 8; }
+      if (what === 'hook') { snd.hook(r.x / r.L.end); S.throwT = 0; S.gold = false; if (r.rope) S.hot[r.rope.i] = 1; burst(x, y, 7, ['#fff', '#ffd23f'], 5); }
+      if (what === 'fly' && r.mode === 'go') { const v = Math.sqrt(r.vx * r.vx + r.vy * r.vy); snd.fly(v); this.flip(v < 10 ? 0 : v < 17 ? 1 : 2, v < 17 ? 16 : 25); S.gold = v >= 17; if (S.gold) { snd.wow(); burst(r.x, r.y, 9, ['#ffd23f', '#fff'], 7); } }
+      if (what === 'tight' && r.rope && r.rope.t > 0.1) snd.tight(x);
+      if (what === 'bump') { snd.bump(v); burst(x, y, 4 + v * 0.5, '#fff', 3 + v * 0.2); this.hitBar(b, nx, ny, 0.06 + v * 0.008); S.sqV = 4; S.trick = 0; S.flip = 0; S.gold = false; S.spin = clamp(r.vx, -9, 9); }
+      if (what === 'spring') { snd.spring(); burst(x, y, 14, ['#ffd23f', '#fff'], 8); this.hitBar(b, nx, ny, 0.3); S.sqV = 8; this.flip(2, 13); }
       if (what === 'ouch') { snd.ouch(); burst(x, y, 16, ['#ff3b52', '#fff'], 8); S.shake = 1; S.spin = 13; }
       if (what === 'miss') snd.miss();
-      if (what === 'won') { snd.won(); S.spin = 5; const h = view.H / S.z; for (let i = 0; i < 110; i++) bit({ kind: 'conf', x: r.L.end + fizz(-0.6, 1), y: r.y + fizz(-0.5, 0.42) * h, vx: fizz(-3, 13), vy: fizz(-9, 3), g: 5, life: fizz(1.6, 3.4), r: fizz(0.1, 0.19), va: fizz(-9, 9), c: PARTY[i % 6] }); this.cleared(); }
+      if (what === 'won') { snd.won(); S.flip = S.spin = 0; const h = view.H / S.z; for (let i = 0; i < 110; i++) bit({ kind: 'conf', x: r.L.end + fizz(-0.6, 1), y: r.y + fizz(-0.5, 0.42) * h, vx: fizz(-3, 13), vy: fizz(-9, 3), g: 5, life: fizz(1.6, 3.4), r: fizz(0.1, 0.19), va: fizz(-9, 9), c: PARTY[i % 6] }); this.cleared(); }
     },
+    // A somersault: turns whole turns, w radians a second. The faster he flies, the wilder: slow = a long stretch, then one turn, then two.
+    // It goes the way the swing was already turning him: backwards when he flies to the right.
+    flip(turns, w) { S.trick = turns ? (turns > 1 ? 3 : 0) : 1; S.flip = turns * 6.28318; S.flipW = this.run.vx < 0 ? w : -w; },
     hitBar(b, nx, ny, a) { S.wob.set(b, { a: -a * 0.4, v: -a * 26, nx, ny, t: 0 }); },
     cleared() {
       const i = this.level, s = this.save, t = this.run.time; this.hadBest = !!s.best[i]; this.record = !s.best[i] || t < s.best[i]; if (this.record) s.best[i] = Math.round(t * 1000) / 1000;
@@ -554,9 +608,9 @@
     stop() {},
 
     draw() {
-      const g = Arcade.ctx, r = this.run; layout(); hits = []; if (!S || !r) return; if (r.mode === 'ready' && S.vw !== view.W + 'x' + view.H) { S.vw = view.W + 'x' + view.H; S.snap = true; looks(0.0001); }
+      const g = Arcade.ctx, r = this.run; layout(); hits = []; if (!S || !r) return; snd.wind(this.page || r.mode === 'ready' || r.mode === 'won' ? 0 : Math.sqrt(r.vx * r.vx + r.vy * r.vy)); if (r.mode === 'ready' && S.vw !== view.W + 'x' + view.H) { S.vw = view.W + 'x' + view.H; S.snap = true; looks(0.0001); }
       g.save(); backdrop(g); const w = worldOf(this.level); if (S.shake > 0) g.translate(Math.sin(S.t * 70) * 7 * S.shake * S.shake, Math.cos(S.t * 61) * 6 * S.shake * S.shake);
-      finish(g); for (const b of r.L.bars) bar(g, b, w); trail(g); r.L.hooks.forEach((h, i) => hook(g, h, i, w)); rope(g); bits(g); stickman(g, r.x, r.y, S.z, toX, toY); g.restore();
+      finish(g); for (const b of r.L.bars) bar(g, b, w); trail(g); if (r.mode === 'won') plank(g, r); r.L.hooks.forEach((h, i) => hook(g, h, i, w)); rope(g); bits(g); stickman(g, r.x, r.y, S.z, toX, toY); g.restore();
       if (S.fade > 0) { g.globalAlpha = S.fade; g.fillStyle = w.sky[1]; g.fillRect(0, 0, view.W, view.H); g.globalAlpha = 1; }
       if (this.page) { levelPage(g); return; } hud(g); if (r.mode === 'won') wonCard(g);
     },
