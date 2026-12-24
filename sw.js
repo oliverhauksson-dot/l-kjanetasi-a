@@ -33,6 +33,8 @@ CORE.push('js/tv.js', 'tv/demo.json');
 CORE.push('js/ticker.js');
 // The world champion's crown in Snake (who wears it always comes from the internet; offline the last name heard of is shown).
 CORE.push('js/crown.js');
+// Counts who is on the site right now, for the admin page (offline it does nothing).
+CORE.push('js/here.js');
 // The sidebar on the left of every page, with Home, search and the game categories.
 CORE.push('css/sidebar.css', 'js/sidebar.js');
 // The top 5 and the rows of games on the front page, and the game picker of the Leaderboard on phones.
@@ -41,6 +43,9 @@ const HOME = new URL('./', self.location).href;
 
 self.addEventListener('install', (e) => {
   self.skipWaiting();
+  // This file only ever looks at GET (see 'fetch' below). Chrome can be told so: then a message to the server doesn't wait
+  // for this script to be started first, and the goodbye of a page that is being closed (js/here.js) is not lost.
+  if (e.addRoutes) e.waitUntil(e.addRoutes({ condition: { requestMethod: 'POST' }, source: 'network' }).catch(() => {}));
   e.waitUntil(saveCore());
 });
 

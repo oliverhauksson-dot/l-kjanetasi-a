@@ -97,7 +97,13 @@ Good to know:
 - **Reset the PIN** is for a player who forgot theirs. The scores stay. The next person to type the name picks a new
   PIN, so tell the player to do it right away. A device that is still signed in with the old PIN does not take the name
   back: it forgets that PIN and asks for the name and PIN again.
-- "Players today" counts internet addresses that opened a game, so a whole school behind one address counts as one.
+- "People on the site now" is counted by this Worker, not by Plausible. Every open page tells it about once a minute that it
+  is still there, and once more when it is closed (`js/here.js`, `POST /api/here`). So it is right within seconds, also for a
+  class where everyone has the same kind of computer on the same connection. It counts pages that are showing: someone who
+  switched to another tab, or has not touched the page for 10 minutes, is not in it. A page that could not say goodbye (the
+  battery died) is counted for up to 2 minutes more. Your own visit to the site counts too, the admin page itself doesn't.
+- "Players today" counts internet addresses that opened a game, so a whole school behind one address counts as one. The
+  Plausible numbers have the same problem: the same address with the same kind of browser is one visitor there.
 - Crashes: when a game stops with an error the player sees "Oops!", and the site tells the Worker which game and what
   the error said (`POST /api/oops`). One visitor counts once per game per day. Nothing about the player is kept.
 

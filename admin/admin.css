@@ -80,6 +80,14 @@ input::placeholder { color: #7783a8; }
 .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; }
 .links { display: flex; flex-wrap: wrap; gap: 6px 16px; }
 
+/* Who is on the site right now, and in which games. */
+.now { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; background: var(--panel); border: 1px solid var(--edge); border-radius: 14px; padding: 14px 18px; }
+.now b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.now .live { font-size: 16px; }
+.nowgames { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+.nowgames:empty { display: none; }
+.nowgames .chip { color: var(--ink); padding: 4px 12px; }
+
 /* The four big numbers. */
 .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px 18px; }
