@@ -116,15 +116,19 @@ const dayOf = (ms) => new Date(ms).toISOString().slice(0, 10);
 // as was. If that name is there and the PIN is right, it is the same player, who keeps the old name.
 // Answers { name }, or { error } when the old name is there, the PIN is not its PIN and nobody has the new spelling yet: then
 // it is most likely that player with a typing mistake, who would otherwise get a new, empty account.
+// A name whose PIN the owner has reset is not in players until someone picks a new PIN, but its scores are still there: then
+// it counts as somebody's too, so that player gets back the name that has their scores.
 async function nameOf(db, body, who) {
   const name = cleanName(body.name), was = cleanName(body.was);
   if (!name || !was || was === name) return { name };
   const { results } = await db.prepare('SELECT name FROM players WHERE name IN (?, ?)').bind(name, was).all();
-  if (!results.some((r) => r.name === was)) return { name };
+  const ids = Object.keys(GAMES), taken = async (n) => results.some((r) => r.name === n)
+    || !!(await db.prepare(`SELECT 1 AS yes FROM best WHERE game IN (${ids.map(() => '?').join(',')}) AND name = ? LIMIT 1`).bind(...ids, n).first());
+  if (!results.some((r) => r.name === was)) return { name: !(await taken(name)) && await taken(was) && !rude(was) ? was : name };
   const old = await login(db, was, body.pin, who);
   if (!old.error) return { name: was };
   // 400: not a PIN at all, or a name that is not allowed anymore. The check of the name itself says so too.
-  return old.status === 400 || results.some((r) => r.name === name) ? { name } : old;
+  return old.status === 400 || await taken(name) ? { name } : old;
 }
 
 /* ---------- Kept in memory ----------
