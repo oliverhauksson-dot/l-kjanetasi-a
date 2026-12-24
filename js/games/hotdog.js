@@ -2,10 +2,11 @@
    You stand inside a small hot dog stand and look out over the counter. Customers show what they want in a bubble.
    One hot dog: a bun, onions, a hot sausage from the pot, sauces, and then you give it to the one who asked for it.
    - Everything is dragged: things from the counter to the board, the finished hot dog to the customer or into the bin.
-   - Sauces: drag the bottle along the hot dog. From the green part at one end to the green part at the other is a PERFECT.
-     Too far past an end makes a mess, which counts too but gives no bonus. Less than half doesn't count yet.
-   - Keys work too: they put things straight on the board, and a sauce runs for as long as its key is held.
-   - A wrong hot dog stays on the plate, so it can be fixed. It costs the customer some patience and your streak.
+     Near is enough: boardAt(), guestAt() and overBin() decide where a thing lands. A sauce pours by itself.
+   - PERFECT: the right hot dog while the customer's bar is still green.
+   - Keys work too: they put things straight on the board.
+   - A wrong hot dog stays in play, so it can be fixed. One that only lacks something costs nothing. Something nobody asked
+     for costs the customer some patience, and the row.
    - A customer who gives up costs a heart. Three hearts a day: with none left the stand closes early and the same day
      comes again. The money is always kept.
    Days and a shop: every day has a number of customers and some early days bring something new (NEWS, dayPlan()). New toppings are unlocked in the shop.
@@ -152,7 +153,7 @@
     /* ---- Saving ---- The first test versions counted in krónur (then the save has no usd): 20 of those are 1 dollar. */
     load() { try { const s = JSON.parse(localStorage.getItem(SAVE)); if (s && s.day > 0) { this.day = Math.floor(s.day); const per = s.usd ? 1 : 20; this.money = Math.max(0, Math.round((Number(s.money) || 0) / per)); this.served = s.served || 0; this.best = Math.round((s.best || 0) / per); this.tries = clamp(Math.floor(s.tries) || 0, 0, 5); for (const u of UPGRADES) this.up[u.id] = clamp(Math.floor(s.up && s.up[u.id]) || 0, 0, u.cost.length);
       this.fresh = { ...s.fresh }; this.knows = s.knows ? { ...s.knows } : this.day > 1 ? { bun: 1, pot: 1, crispy: 1, ket: 1, give: 1, bin: 1 } : {}; } } catch (e) {} },
-    save() { try { localStorage.setItem(SAVE, JSON.stringify({ usd: 1, day: this.day, money: this.money, served: this.served, best: this.best, tries: this.tries, up: this.up, fresh: this.fresh, knows: this.knows })); } catch (e) {} },
+    save(o) { try { localStorage.setItem(SAVE, JSON.stringify({ usd: 1, day: this.day, money: this.money, served: this.served, best: this.best, tries: this.tries, up: this.up, fresh: this.fresh, knows: this.knows, ...o })); } catch (e) {} },
     wipe() { this.day = 1; this.money = 0; this.served = 0; this.best = 0; this.tries = 0; for (const u of UPGRADES) this.up[u.id] = 0; this.fresh = {}; this.knows = {}; this.save(); this.toMenu(); },
 
     reset() { this.load(); this.toMenu(); },
@@ -242,7 +243,7 @@
        step(i) is the next thing to do for board i, for the customer it is for (its goal). Each kind of thing is shown only the
        first time in a player's life (knows): then it lights up with its name, and a hand shows where to drag it (guide()). */
     aim(i) {
-      const p = this.plates[i], begun = STEPS.some((t) => p[t]), free = this.people.filter((c) => c.state === 'wait' && !this.extra(p, c.o).length && this.plates.filter((q, j) => j !== i && q.goal === c).length < c.o.n);
+      const p = this.plates[i], begun = STEPS.some((t) => p[t]), free = this.people.filter((c) => c.state === 'wait' && !this.extra(p, c.o).length && this.plates.filter((q, j) => j !== i && q.goal === c && STEPS.some((t) => q[t])).length < c.o.n);
       if (p.goal && free.includes(p.goal) && (begun || this.drag)) return p.goal; // Once begun it stays with the same customer.
       return p.goal = free.sort((a, b) => (begun ? this.diff(p, a.o).length - this.diff(p, b.o).length : 0) || a.left - b.left)[0] || null;
     },
@@ -251,7 +252,7 @@
       if (!c) return some.length && some.every((q) => this.extra(p, q.o).length) ? { k: 'bin', i } : null; const miss = this.diff(p, c.o); if (!miss.length) return { k: 'give', i, c };
       const can = miss.filter((q) => q !== 'saus' || this.hot() || (this.drag && this.drag.k === 'pot')), t = can.find((q) => !this.knows[q === 'saus' ? 'pot' : q]) || can[0]; return { k: t === 'saus' ? 'pot' : t || 'wait', i, c };
     },
-    teach() { const l = this.plates.map((p, i) => i).sort((a, b) => (b === this.on) - (a === this.on)).map((i) => this.step(i)); return l.find((s) => s && s.k !== 'wait' && !this.knows[s.k]) || null; },
+    teach() { const s = this.step(this.on); return s && s.k !== 'wait' && !this.knows[s.k] ? s : null; }, // Only about the marked board: that is where the keys put things.
     // Something lands on board i. Gives back whether it could.
     put(k, i, s, from) {
       const p = this.plates[i], b = L.boards[i], no = (w) => { this.no(k, w, b); return false; }; if (!p) return false; this.on = i;
@@ -267,6 +268,7 @@
     take(k) { // A key: the thing goes straight to the board. With two it is the marked one, or the other if there is no room for it.
       if (!this.busy()) return; if (!this.can(k)) return this.no(k, 'Unlock it in the shop');
       const held = this.drag && this.drag.k === 'dog' ? this.drag.i : -1, l = this.plates.map((p, i) => i).filter((i) => i !== held).sort((a, b) => (b === this.on) - (a === this.on)); if (!l.length) return; // That one is in the air.
+      if (k === 'pot' && !this.hot() && l.some((i) => this.takes(k, i))) return this.no('pot', 'Not hot yet');
       const room = l.find((i) => this.takes(k, i)); this.put(k, room !== undefined ? room : l[0], k === 'pot' ? this.hot() : null);
     },
     no(k, words, at) { this.shakeK = k; this.shakeT = this.t; const q = at || this.home(k, this.on); if (q) this.say(q.x, q.y - (at ? at.h * 0.3 : 44 * L.u), words, '#fff', 0.75); snd.nope(); },
@@ -285,7 +287,7 @@
       if (!k) { const c = this.people.find((q) => q.state === 'wait' && p.y > L.aw && p.y < L.cy && Math.abs(p.x - L.px[q.slot]) < (L.px[1] - L.px[0]) / 2); if (c && bun) this.say(L.px[c.slot], L.py + 84 * L.ps, 'Drag it to me', '#fff', 0.8); return; }
       if (k === 'dog') { this.on = i; if (!this.plates[i].bun) return; } else if (!this.can(k)) return this.no(k, 'Unlock it in the shop');
       const s = k === 'pot' ? this.hot() : undefined; if (k === 'pot') { if (!s) return this.no('pot', 'Not hot yet'); s.held = true; }
-      const h = this.home(k, i); this.back = null; this.drag = { k, i, s, px: h.x, py: h.y, x0: p.x, y0: p.y, t0: this.t, far: 0 }; snd.pick(); this.move(p);
+      const h = this.home(k, i); this.back = null; this.pours = this.pours.filter((q) => q.k !== k); this.drag = { k, i, s, px: h.x, py: h.y, x0: p.x, y0: p.y, t0: this.t, far: 0 }; snd.pick(); this.move(p);
     },
     move(p) { const d = this.drag; if (!d) return; d.x = d.ix = p.x; d.y = p.y; d.iy = p.y - (TOUCH ? (d.k === 'dog' ? 30 : 44) : 0); d.far = Math.max(d.far, Math.hypot(p.x - d.x0, p.y - d.y0)); const q = this.gull; if (q && !q.off && !q.got && d.far > 10 && Math.hypot(p.x - q.x, p.y - q.y) < 56 * Math.max(L.u, 0.8)) this.shoo(); }, // Waving at the seagull with full hands works too.
     /* Where a thing lands if it is let go now. It doesn't have to be on the board: near it is enough, and so is more than half of
@@ -298,11 +300,12 @@
         const w = v + (v && !this.takes(d.k, i) ? 1e4 : 0); if (w < far) { far = w; best = i; } // Beside two boards: the one that has room for it.
       }); return best;
     },
-    // Who gets the hot dog in the hand: it only has to be on its way up to the customers. The nearest one takes it.
+    // Who gets the hot dog in the hand: it only has to be on its way up to the customers. The nearest one takes it, but one that
+    // is wrong for them only if it is let go at them. Over a board it stays on the boards.
     guestAt(d) {
-      const b = L.boards[d.i]; if (d.far <= 10 || (d.y > L.cy && d.y0 - d.y < (b.y - L.cy) * 0.42)) return null; const sp = L.px[1] - L.px[0], away = (c) => Math.abs(d.x - L.px[c.slot]);
+      const b = L.boards[d.i]; if (d.far <= 10 || (d.y > L.cy && d.y0 - d.y < (b.y - L.cy) * 0.42) || this.plates.some((p, i) => off(d.x, d.y, L.boards[i]) === 0)) return null; const sp = L.px[1] - L.px[0], away = (c) => Math.abs(d.x - L.px[c.slot]);
       const l = this.people.filter((c) => c.state === 'wait').sort((x, y) => away(x) - away(y)), c = l[0], fit = l.find((q) => !this.diff(this.plates[d.i], q.o).length);
-      return c && fit && away(c) > sp * 0.3 && away(fit) < sp * 0.95 ? fit : c || null; // Between two customers: the one who asked for it.
+      if (!c || away(c) >= sp * 0.75) return fit || null; return fit && away(c) > sp * 0.3 && away(fit) < sp * 0.95 ? fit : c; // Between two customers, or at nobody: the one who asked for it.
     },
     overBin(d) { return d.far > 10 && Math.min(Math.hypot(d.x - L.bin.x, d.y - L.bin.y), Math.hypot(d.ix - L.bin.x, d.iy - L.bin.y)) < 84 * L.bin.s; },
     otherBoard(d) { return d.far > 10 ? this.plates.findIndex((p, i) => i !== d.i && off(d.x, d.y, L.boards[i]) === 0) : -1; },
@@ -342,7 +345,7 @@
       else if (id === 'shop') { snd.tick(); this.openShop(); }
       else if (id.startsWith('buy-')) {
         const u = UPGRADES.find((q) => q.id === id.slice(4)), n = this.up[u.id];
-        if (n >= u.cost.length) return; if (this.money < u.cost[n]) { this.poor = this.t; this.poorId = u.id; snd.nope(); return; }
+        if (n >= u.cost.length || (this.boughtId === u.id && this.t - this.bought < 0.4)) return; if (this.money < u.cost[n]) { this.poor = this.t; this.poorId = u.id; snd.nope(); return; }
         this.money -= u.cost[n]; this.up[u.id]++; if (u.top) this.fresh[u.id] = this.day; this.bought = this.t; this.boughtId = u.id; this.save(); snd.buy();
       }
     },
@@ -357,7 +360,7 @@
       this.bits = this.bits.filter((b) => (b.life !== undefined ? b.life > 0 : b.y < b.end));
       if (this.phase !== 'day' && this.phase !== 'closing') return;
       for (const s of this.pot) if (s.heat < 1) { s.heat = Math.min(1, s.heat + dt / HOT * (1 + 0.5 * this.up.heat)); if (s.heat >= 1) { s.ready = this.t; snd.blub(); } }
-      for (const q of this.pours) { if (q.t < RUN && this.plates[q.i] !== q.p) q.t = RUN; q.t += dt; if (q.t < RUN) snd.squirt(q.t / RUN); } this.pours = this.pours.filter((q) => q.t < RUN + 0.18); // The bottle runs along the hot dog and flies home.
+      for (const q of this.pours) { if (q.t < RUN && (this.plates[q.i] !== q.p || (this.drag && this.drag.k === 'dog' && this.drag.i === q.i))) q.t = RUN; q.t += dt; if (q.t < RUN) snd.squirt(q.t / RUN); } this.pours = this.pours.filter((q) => q.t < RUN + 0.18); // The bottle runs along the hot dog and flies home.
       if (this.up.buns && this.phase === 'day') this.plates.forEach((p, i) => { if (!p.bun && (p.wait += dt) > 0.35 && !(this.gull && this.gull.got && this.gull.t < 0.6)) { p.bun = this.t; snd.bun(); } });
       const d = this.drag; if (d) { const k = 1 - Math.exp(-dt * 30), to = d.k === 'dog' ? -1 : this.boardAt(d); d.px += (d.ix - d.px) * k; d.py += (d.iy - d.py) * k; d.turn = (d.turn || 0) + ((SAUCE[d.k] && to >= 0 && this.takes(d.k, to) ? 1 : 0) - (d.turn || 0)) * (1 - Math.exp(-dt * 18));
         const want = !['bun', 'pot', 'dog'].includes(d.k) ? 1 : to >= 0 ? 0.94 : 0.58; d.z = d.z === undefined ? (d.k === 'dog' ? 1 : want) : d.z + (want - d.z) * (1 - Math.exp(-dt * 14)); } // Big things are smaller on the way, so they don't hide the customer, the bin or the tubs.
@@ -373,7 +376,7 @@
       if (this.phase === 'closing') { if (this.gull) this.birds(dt); if (this.pt > 1.5 && !this.people.length) this.toResult(); return; }
       if (this.came < this.plan.n && this.hearts > 0) { this.next -= dt; const quiet = !this.people.some((c) => c.state === 'in' || c.state === 'wait'); if (quiet && this.next > 0.8 && this.came > 0) this.next = 0.8; if (this.next <= 0) this.next = this.arrive() ? this.plan.gap * (L.tall ? 1 : FAR) * rand(0.8, 1.25) : 0.25; }
       this.birds(dt);
-      if (this.left <= 0 || this.hearts <= 0) { this.phase = 'closing'; this.pt = 0; this.back = null; if (this.drag && this.drag.s) this.drag.s.held = false; this.drag = null; const w = this.gull; if (w && !w.off && !w.got) { w.off = true; w.t = 0; w.x0 = w.x; w.y0 = w.y; } }
+      if (this.left <= 0 || this.hearts <= 0) { this.phase = 'closing'; this.pt = 0; this.save({ best: Math.max(this.best, this.earned), ...(this.hearts > 0 ? { day: this.day + 1, tries: 0 } : { tries: Math.min(5, this.tries + 1) }) }); /* The day counts from here, also if the page is closed at the sign. */ this.back = null; if (this.drag && this.drag.s) this.drag.s.held = false; this.drag = null; const w = this.gull; if (w && !w.off && !w.got) { w.off = true; w.t = 0; w.x0 = w.x; w.y0 = w.y; } }
     },
     birds(dt) {
       if (this.day < GULL_DAY) { this.gull = null; return; }
@@ -663,7 +666,9 @@
     const list = TOPS.filter((t) => o[t]), miss = c.miss && game.t - c.missT < 2.6 ? c.miss : []; if (miss.includes('saus')) list.unshift('saus');
     const gap = Math.min(28 * s, (w - 12) / Math.max(1, list.length)), iy = h / 2 - 33 * s, r = Math.min(12.5 * s, gap * 0.47);
     if (!list.length) text('Just the sausage', 0, iy, 14 * s, '#6b5a72', { max: w - 16 });
-    list.forEach((t, i) => { const ix = (i - (list.length - 1) / 2) * gap, bad = miss.includes(t), now = !bad && t === lit, k = bad ? 1 + 0.22 * Math.abs(Math.sin(game.t * 9)) : now ? 1.12 + 0.14 * Math.sin(game.t * 7) : 1; if (now) { el(ix, iy, r * 1.3 * k, r * 1.3 * k); fill('#ffe08a'); } if (bad && (o[t] || t === 'saus')) { el(ix, iy, r * 1.35 * k, r * 1.35 * k); fill('#ffe08a'); } icon(t, ix, iy, r * k); });
+    const at = (i) => (i - (list.length - 1) / 2) * gap, lamp = (t) => (miss.includes(t) ? 1 + 0.22 * Math.abs(Math.sin(game.t * 9)) : t === lit ? 1.12 + 0.14 * Math.sin(game.t * 7) : 1);
+    g.save(); rr(-w / 2 + 2, -h / 2 + 2, w - 4, h - 4, 14 * s); g.clip(); list.forEach((t, i) => { if (miss.includes(t) || t === lit) { el(at(i), iy, r * 1.35 * lamp(t), r * 1.35 * lamp(t)); fill('#ffe08a'); } }); g.restore(); // All the lights first, so none of them hides a picture.
+    list.forEach((t, i) => icon(t, at(i), iy, r * lamp(t)));
     const bw = w - 20, bh = 9 * s, by = h / 2 - 15 * s; rr(-bw / 2, by, bw, bh, bh); fill('#e4e1ee'); if (left > 0.02) { rr(-bw / 2, by, Math.max(bh, bw * left), bh, bh); fill(left > 0.55 ? '#2fbf66' : left > 0.3 ? '#ffb52e' : '#ff4438'); }
     g.restore(); if (!L.tall && !TOUCH) key('QWE'[c.slot], x + 86 * L.ps, L.cy - 24 * L.u, L.u);
   }
@@ -688,13 +693,13 @@
   // Help, only the first time (teach()): the thing lights up with its name, and a hand shows where to drag it.
   function guide() {
     const k = L.tall ? 1 : L.u * 1.15, fs = 17 * k, d = game.drag, hop = calm() ? 0 : Math.abs(Math.sin(game.t * 5)) * -6 * k;
-    if (game.gull && !game.gull.off && !game.gull.got && !game.knows.gull) { tell(TAP + ' the seagull!', game.gull.x, Math.max(L.aw + 40, game.gull.y - 62 * k), fs); return; }
+    if (game.gull && !game.gull.off && !game.gull.got && !game.knows.gull && game.gull.x > -40 && game.gull.x < L.W + 40) { tell(TAP + ' the seagull!', game.gull.x, Math.max(L.tall ? L.bub.y + L.bub.h / 2 + 32 : L.aw + 40, game.gull.y - 62 * k), fs); return; } // Below the orders.
     if (game.phase !== 'day' || game.pt < 1) return; const n = game.teach(); if (!n) return; const b = L.boards[n.i], mid = { x: b.x, y: b.y + 4 };
     const face = n.c && { x: L.px[n.c.slot], y: L.py + 60 * L.ps }, path = (from, to) => { // Dots from the thing to where it goes, and a hand.
       g.globalAlpha = 0.85; g.setLineDash([3, 11]); g.lineCap = 'round'; line([from.x, from.y], [to.x, to.y]); stroke(INK, 8); stroke('#ffd23f', 5); g.setLineDash([]); g.globalAlpha = 1;
       const t = calm() ? 0.5 : (game.t * 0.62) % 1, m = clamp((t - 0.14) / 0.6, 0, 1), z = m * m * (3 - 2 * m); g.globalAlpha = clamp(Math.min(t * 9, (1 - t) * 7), 0, 1); glove(lerp(from.x, to.x, z), lerp(from.y, to.y, z) + 14 * k, 1.05 * k, t > 0.1 && t < 0.84); g.globalAlpha = 1;
     };
-    if (d && d.k === 'dog') { if (d.i !== n.i || d.far <= 10) return; if (n.k === 'give') { glow({ x: face.x, y: L.py }, 120 * L.ps, 130 * L.ps); tag('Let go here', face.x, L.py - 66 * L.ps, fs, hop); } else if (n.k === 'bin') tag('Let go here', L.bin.x, L.bin.y - 44 * L.bin.s, fs, hop); return; }
+    if (d && d.k === 'dog') { if (d.i !== n.i || d.far <= 10) return; if (n.k === 'give') glow({ x: face.x, y: L.py }, 120 * L.ps, 130 * L.ps); else if (n.k === 'bin') tag('Let go here', L.bin.x, L.bin.y - 44 * L.bin.s, fs, hop); return; }
     if (d && d.k === n.k) { if (d.far > 10) tell('Let go here', b.x, b.y + b.h * 0.36, fs); return; }
     if (n.k === 'give') { if (d || game.pours.some((q) => q.i === n.i && q.t < RUN)) return; glow(b, b.w - 6, b.h - 6); path({ x: b.x, y: b.y - b.h * 0.12 }, face); tag('Drag it to them', b.x, b.y - b.h * 0.24, fs, hop); return; }
     if (n.k === 'bin') { if (d) return; path(mid, L.bin); tag('Nobody wants this. Bin it', b.x, b.y - b.h * 0.24, fs, hop); return; }
@@ -745,8 +750,8 @@
     g.restore();
   }
   function shopCard() {
-    const z = zoom(), { W, H } = L, all = game.wares(), row = L.tall, tops = row ? all.filter((u) => u.top) : [], list = all.filter((u) => !tops.includes(u)), cols = row ? (W >= 560 ? 2 : 1) : 5, rows = Math.ceil(list.length / cols), bh = 62 * z, w = Math.min(W - 16, row ? (cols > 1 ? 760 : 440) : 1010 * z), gap = 9 * z, th = row ? 96 * z : 0, head = 86 * z + th, foot = bh + 34 * z, rh = row ? Math.min(74 * z, (H - 16 - head - foot) / rows - gap) : Math.min(172 * z, (H - 30 - head - foot) / rows - gap), h = head + rows * (rh + gap) + foot, top = clamp(L.hud.y + 22 * L.hud.s + 8, (H - h) / 2, Math.max((H - h) / 2, H - h - 12)), c = card(w, h, top + h / 2);
-    text('The shop', c.x - w / 2 + 26 * z + (row && top < L.hud.y + 20 * L.hud.s ? Math.max(0, game.inset - (W - w) / 2 - 8) : 0), c.t + 46 * z, 38 * z, '#d8323c', { al: 'left' }); const money = usd(game.money); g.font = '400 ' + 26 * z + 'px ' + FONT; const mw = g.measureText(money).width + 58 * z; rr(c.x + w / 2 - 20 * z - mw, c.t + 22 * z, mw, 46 * z, 23 * z); fill('rgba(26,16,40,.92)'); coin(c.x + w / 2 - mw + 5 * z, c.t + 45 * z, 12 * z); text(money, c.x + w / 2 - 34 * z, c.t + 46 * z, 26 * z, '#ffd23f', { al: 'right' });
+    const { W, H } = L, z = !L.tall && L.ih < 520 ? clamp((W - 2 * game.inset - 16) / 1010, 0.8, 1.1) : zoom(), all = game.wares(), row = L.tall, tops = row ? all.filter((u) => u.top) : [], list = all.filter((u) => !tops.includes(u)), cols = row ? (W >= 560 ? 2 : 1) : 5, rows = Math.ceil(list.length / cols), bh = 62 * z, w = Math.min(W - 16, row ? (cols > 1 ? 760 : 440) : 1010 * z), gap = 9 * z, th = row ? 96 * z : 0, head = 86 * z + th, foot = bh + 34 * z, rh = row ? Math.min(74 * z, (H - 16 - head - foot) / rows - gap) : Math.min(172 * z, (H - 30 - head - foot) / rows - gap), h = head + rows * (rh + gap) + foot, top = clamp(L.hud.y + 22 * L.hud.s + 8, (H - h) / 2, Math.max((H - h) / 2, H - h - 12)), c = card(w, h, top + h / 2);
+    const money = usd(game.money); g.font = '400 ' + 26 * z + 'px ' + FONT; const mw = g.measureText(money).width + 58 * z, tx = c.x - w / 2 + 26 * z + (row && top < L.hud.y + 20 * L.hud.s ? Math.max(0, game.inset - (W - w) / 2 - 8) : 0); text('The shop', tx, c.t + 46 * z, 38 * z, '#d8323c', { al: 'left', max: c.x + w / 2 - 28 * z - mw - tx }); rr(c.x + w / 2 - 20 * z - mw, c.t + 22 * z, mw, 46 * z, 23 * z); fill('rgba(26,16,40,.92)'); coin(c.x + w / 2 - mw + 5 * z, c.t + 45 * z, 12 * z); text(money, c.x + w / 2 - 34 * z, c.t + 46 * z, 26 * z, '#ffd23f', { al: 'right' });
     const tw = (w - 28 * z - 2 * gap) / 3; tops.forEach((u, i) => ware(u, c.x - w / 2 + 14 * z + i * (tw + gap), c.t + 82 * z, tw, th - 8 * z, z, 'tile', 0));
     const cw = (w - 28 * z - (cols - 1) * gap) / cols; list.forEach((u, i) => { const r = Math.floor(i / cols), inRow = Math.min(cols, list.length - r * cols), x0 = c.x - (inRow * cw + (inRow - 1) * gap) / 2; ware(u, x0 + (i % cols) * (cw + gap), c.t + head + r * (rh + gap), cw, rh, z, row, i + 1); });
     button('open', c.x, c.b - bh / 2 - 16 * z, Math.min(w - 40, 320 * z), bh, 'Open day ' + game.day, { main: true, fs: 28 * z });
@@ -766,7 +771,7 @@
     if (game.phase === 'day' || game.phase === 'closing') {
       for (const c of game.people) bubble(c); const q = game.gull;
       if (q) { const s = 0.62 * Math.max(1, L.u * 1.35); if (q.got) hotdog(q.x, q.y + 62 * s, 120 * s, q.got, true); gullArt(q.x, q.y, s, Math.sin(t * (q.off || q.got ? 22 : 13)), q.side); }
-      guide(); pours(); inHand(); hud(); effects(); if (game.phase === 'day' && game.pt < 2.3) sign('Day ' + game.day, game.news(),  game.pt / 2.3); if (game.phase === 'closing') sign(game.hearts > 0 ? 'Closing time!' : 'Closed early', '', clamp(game.pt / 2, 0, 0.8));
+      const late = game.drag && game.drag.k !== 'dog'; if (!late) guide(); pours(); inHand(); if (late) guide(); hud(); effects(); if (game.phase === 'day' && game.pt < 2.3) sign('Day ' + game.day, game.news(),  game.pt / 2.3); if (game.phase === 'closing') sign(game.hearts > 0 ? 'Closing time!' : 'Closed early', '', clamp(game.pt / 2, 0, 0.8));
     }
     g.restore(); g.save(); if (game.phase === 'menu') menuCard(); else if (game.phase === 'result') resultCard(); else if (game.phase === 'shop') { shopCard(); effects(); } g.restore();
   }
