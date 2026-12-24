@@ -24,5 +24,6 @@
   {"id": "fliprider", "name": "Flip Rider", "updated": "2026-12-10", "preview": true},
   {"id": "lights", "name": "Start Lights", "updated": "2026-12-11", "preview": true},
   {"id": "slice", "name": "Smoothie Slice", "updated": "2026-12-12", "preview": true},
-  {"id": "wingsuit", "name": "Wingsuit", "updated": "2026-12-20", "standalone": true}
+  {"id": "wingsuit", "name": "Wingsuit", "updated": "2026-12-20", "standalone": true},
+  {"id": "dunkduel", "name": "Dunk Duel", "updated": "2026-12-24", "preview": true}
 ]

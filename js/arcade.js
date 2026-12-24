@@ -15,6 +15,7 @@
    the other is still down, that one takes over) or 'fire' (the finger that drags moves, the others only press) changes that.
    boardId (a game with several leaderboards, like Apex GP with one per track: the board the next score goes on),
    bestLabel (the word in front of the best score, instead of Best / Fewest),
+   W and H can be getters: a game that takes the shape of the screen reads Arcade.room() in them (Dunk Duel),
    tape (a number: runs of this game can be recorded for Jurtu TV, see "Jurtu TV: recording a run" below; raise the
    number whenever the game's rules or speeds change, so older recordings are no longer played), tvH (how much of the
    game's height Jurtu TV shows, for a game with buttons under the board).
@@ -871,7 +872,7 @@
   // have no leaderboard): each name on a shared device has its own. While a player is away theirs wait under <key>@<name>
   // (empty: that player had none).
   const OWN_SAVES = ['arcade:fliprider-levels', 'arcade:ladder-days', 'arcade:ladder', 'wingsuit.flightRecords.v1', 'arcade:rhythm-save', 'territory:save',
-    'arcade:towergrind', 'arcade:towergrindwave', 'arcade:slicerelax', 'arcade:lights-fast', 'arcade:ski-outfit'];
+    'arcade:towergrind', 'arcade:towergrindwave', 'arcade:slicerelax', 'arcade:lights-fast', 'arcade:ski-outfit', 'dunkduel-save'];
   // Flip Rider's ghosts (your best run of a level, one key per level) go along with its levels. who: '' for the ones in use now,
   // '@<name>' for the ones that wait for that player.
   const ghosts = (who) => { try { return Object.keys(localStorage).filter((k) => /^arcade:fliprider-ghost-\d+(@|$)/.test(k) && k.replace(/^[^@]*/, '') === who); } catch (e) { return []; } };
@@ -1403,6 +1404,15 @@
     tapeEnd(none ? null : score);
   }
 
+  // For a game that shows the end of a match itself and goes on from there (Dunk Duel: the next round of the cup). The
+  // match counts like any finished game (best score, streak, badges), but the game stays on the screen and keeps running.
+  function ended(score) {
+    const prev = store.get(id), better = score > 0 && (prev === null || score > prev);
+    if (better) { store.set(id, score); bestEl.textContent = fmtBest(id); }
+    if (window.track) window.track('game_over', { game_name: id, score });
+    emit('over', { id, board: id, score, prev, better, lowerWins: false, daily, title: game.title, none: false });
+  }
+
   // Google's game ads (AdSense H5 Games Ads): "Play again" may show one full-screen ad before the next game starts,
   // never during play. At most one every 3 games and 2 minutes here, and Google can show fewer.
   // Until Google approves jurtu.com for game ads (or with an ad blocker) no ad shows and the next game starts straight away.
@@ -1610,21 +1620,27 @@
   // instead stretched over the whole page, which still hides the rest of the site.
   const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
   const isFull = () => screen.classList.contains('full');
+  // The height left for the game in full screen, after the buttons and score at the top.
+  function room() {
+    const cs = getComputedStyle(screen), gap = parseFloat(cs.rowGap) || 0;
+    let h = screen.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 12; // 12 = the frame around the stage
+    [...screen.children].forEach((el) => {
+      if (el === stage || el.hidden) return;
+      if (phase === 'over' && (el === next || el === board.el)) return; // At game over the screen scrolls, so these two take no room from the game.
+      if (touch && !el.offsetParent) return; // Phones and tablets: the bar down the side (fixed) and the hidden keyboard line take no height.
+      h -= el.offsetHeight + gap;
+    });
+    return h;
+  }
+  // For a game that takes the shape of the screen (Dunk Duel): the room it has, or null when it is not in full screen.
+  function roomFor() {
+    if (!isFull() || screen.hidden) return null;
+    const cs = getComputedStyle(screen);
+    return { w: screen.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 6, h: room() }; // 6 = the frame at the sides
+  }
   function fit() {
     // In full screen a canvas game grows as big as it can while keeping its shape.
     if (!game) return;
-    // The height left for the game in full screen, after the buttons and score at the top.
-    const room = () => {
-      const cs = getComputedStyle(screen), gap = parseFloat(cs.rowGap) || 0;
-      let h = screen.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 12; // 12 = the frame around the stage
-      [...screen.children].forEach((el) => {
-        if (el === stage || el.hidden) return;
-        if (phase === 'over' && (el === next || el === board.el)) return; // At game over the screen scrolls, so these two take no room from the game.
-        if (touch && !el.offsetParent) return; // Phones and tablets: the bar down the side (fixed) and the hidden keyboard line take no height.
-        h -= el.offsetHeight + gap;
-      });
-      return h;
-    };
     if (game.dom) {
       // A square board (Memory) shrinks to fit a short screen, like a phone turned sideways, so no row is cut off.
       // On a tablet (fingers, and at least 600 px each way) the board gets bigger.
@@ -1632,6 +1648,9 @@
       stage.style.maxWidth = (game.square && isFull() ? Math.max(220, Math.min(cap, Math.floor(room()))) : cap) + 'px';
       return;
     }
+    // A game that takes the shape of the screen, on a phone that was turned: the canvas gets the new shape first, then its place is measured.
+    const turned = Math.abs(cv.width / cv.height - game.W / game.H) > 0.02;
+    if (turned) { cv.width = Math.round(game.W * dpr); cv.height = Math.round(game.H * dpr); }
     let scale = 1;
     if (isFull()) {
       const w = Math.max(160, Math.floor(room() * game.W / game.H));
@@ -1643,7 +1662,7 @@
     // Full screen, never more pixels than the screen has there: an upright game on a phone held sideways is shown small.
     const ratio = window.devicePixelRatio || 1, most = isFull() && cv.clientWidth ? ratio * cv.clientWidth / game.W : 4;
     const d = Math.max(0.5, Math.min(Math.min(ratio, 2) * scale, most, 4) * (game.ownQuality ? 1 : SOFT[speed.level]));
-    if (Math.abs(d - dpr) > 0.05) {
+    if (Math.abs(d - dpr) > 0.05 || turned) {
       dpr = d; cv.width = Math.round(game.W * dpr); cv.height = Math.round(game.H * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       if (phase !== 'idle' && phase !== 'crashed') paint(); // Not a game that was just closed: a 3D game would build its whole scene again.
@@ -1833,9 +1852,9 @@
 
   /* ---------- What game files can use ---------- */
   window.Arcade = {
-    ctx, C, $, rand, clamp, font, shuffle, cached, dropLayers, store, sfx, setScore, over,
+    ctx, C, $, rand, clamp, font, shuffle, cached, dropLayers, store, sfx, setScore, over, ended,
     tween, pop, shake, calm, banner: showBanner, // Smooth animation: see "Smooth animation" above.
-    seeded, withRandom, lag, touch, gfx,
+    seeded, withRandom, lag, touch, gfx, room: roomFor,
     playing: () => phase === 'play',
     register(gid, g) { GAMES[gid] = g; },
     // For 3D games: gives the graphics memory back when the game is closed. A game calls it from stop() with its three.js
