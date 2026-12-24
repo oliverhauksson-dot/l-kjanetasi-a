@@ -114,9 +114,17 @@ const dayOf = (ms) => new Date(ms).toISOString().slice(0, 10);
 
 // Until December 2026 the site left those letters out, so SIGRÚN became SIGRN. Now it sends SIGRUN, and the old spelling
 // as was. If that name is there and the PIN is right, it is the same player, who keeps the old name.
+// Answers { name }, or { error } when the old name is there, the PIN is not its PIN and nobody has the new spelling yet: then
+// it is most likely that player with a typing mistake, who would otherwise get a new, empty account.
 async function nameOf(db, body, who) {
   const name = cleanName(body.name), was = cleanName(body.was);
-  return name && was && was !== name && !(await loginOnly(db, was, body.pin, who)).error ? was : name;
+  if (!name || !was || was === name) return { name };
+  const { results } = await db.prepare('SELECT name FROM players WHERE name IN (?, ?)').bind(name, was).all();
+  if (!results.some((r) => r.name === was)) return { name };
+  const old = await login(db, was, body.pin, who);
+  if (!old.error) return { name: was };
+  // 400: not a PIN at all, or a name that is not allowed anymore. The check of the name itself says so too.
+  return old.status === 400 || results.some((r) => r.name === name) ? { name } : old;
 }
 
 /* ---------- Kept in memory ----------
@@ -716,7 +724,8 @@ async function handle(request, env) {
   if (isTv) return addTape(env.DB, body, who);
   if (isProfile) return profile(env.DB, body, who);
   if (isName) {
-    const name = await nameOf(env.DB, body, who);
+    const found = await nameOf(env.DB, body, who), name = found.name;
+    if (found.error) return json({ error: found.error, taken: !!found.taken }, found.status);
     if (!name) return json({ error: 'Type a name first (A-Z, 0-9).' }, 400);
     const r = await login(env.DB, name, body.pin, who);
     if (r.error) return json({ error: r.error, taken: !!r.taken }, r.status);
@@ -725,7 +734,8 @@ async function handle(request, env) {
   const rules = GAMES[body.game];
   const score = Number(body.score);
   if (!rules || !Number.isInteger(score) || score < (rules.min ?? 1) || score > rules.max) return json({ error: 'Invalid score' }, 400);
-  const name = await nameOf(env.DB, body, who);
+  const found = await nameOf(env.DB, body, who), name = found.name;
+  if (found.error) return json({ error: found.error, taken: !!found.taken }, found.status);
   if (!name) return json({ error: 'Invalid score' }, 400);
   const me = await (body.auto ? loginOnly : login)(env.DB, name, body.pin, who); // auto: the device sends it by itself.
   if (me.error) return json({ error: me.error, taken: !!me.taken }, me.status);

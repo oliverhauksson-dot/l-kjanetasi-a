@@ -13,7 +13,7 @@ the thumbs up each game got (the "Most liked" row on the front page), and the la
 It also hands out the newest records for the strip of moving text along the bottom of the front page (see "The record
 strip" below).
 
-The site itself lives on **jurtu.com** (its DNS is at Wix), while the Worker stays on `pocketarcade.net/api/*` (that DNS is on Cloudflare).
+The site itself lives on **jurtu.com** (its DNS is on Cloudflare since 21 December 2026), while the Worker stays on `pocketarcade.net/api/*` (also on Cloudflare).
 On jurtu.com the games call `https://pocketarcade.net/api/...` directly; the Worker's CORS headers allow that. So:
 
 - Keep `pocketarcade.net` renewed, on Cloudflare, with its records orange-clouded. If that domain goes, the leaderboards,

@@ -1,5 +1,6 @@
-# The leaderboard Worker (see README.md). Cloudflare reads this file when it builds the Worker from GitHub,
-# so a change to worker.js goes live by itself when it is merged. Nothing is pasted by hand anymore.
+# The leaderboard Worker (see README.md). Cloudflare reads this file when it builds the Worker from GitHub.
+# That is not switched on yet: until "Make it update by itself" in README.md is done, a change to worker.js only
+# goes live when it is pasted into Cloudflare by hand. After that, merging it is enough.
 
 # name must match the Worker's name in the Cloudflare dashboard, or the build stops without changing anything.
 name = "spring-morning-a0d9"
