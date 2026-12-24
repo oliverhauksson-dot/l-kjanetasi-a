@@ -17,13 +17,19 @@
   const fresh = () => ({ streak: { n: 0, best: 0, last: '' }, played: {}, total: 0, bests: 0, words: 0, dailyDays: [], ladderDays: [], saved: 0, sent: 0, beat: 0, flags: {}, badges: {} });
   let P = fresh();
   try { P = Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(P)); } catch (e) {} };
+  let full = false; // The browser had no room left to save: what this page knows is then newer than what is saved.
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(P)); full = false; } catch (e) { full = true; } };
+  // Read again before anything is added: the site can be open in two tabs, or this page can be one the browser kept while
+  // the player was on a game's own page. Writing the old copy back would throw away the badges earned there.
+  const reload = () => { if (!full) try { const s = localStorage.getItem(KEY); if (s) P = Object.assign(fresh(), JSON.parse(s)); } catch (e) {} };
 
   // The player's own calendar day (not UTC), so a streak follows their own midnight.
   const localDay = (d = new Date()) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   const dayBefore = (day) => { const d = new Date(day + 'T12:00:00'); d.setDate(d.getDate() - 1); return localDay(d); };
   // The streak as it stands today: still alive if the last game was today or yesterday.
-  const liveStreak = () => (P.streak.last === localDay() || P.streak.last === dayBefore(localDay()) ? P.streak.n : 0);
+  // A streak played "tomorrow" is a clock that was a day ahead, or a flight west just after midnight: that day counts as today.
+  const playedToday = () => P.streak.last === localDay() || P.streak.last === localDay(new Date(Date.now() + 864e5));
+  const liveStreak = () => (playedToday() || P.streak.last === dayBefore(localDay()) ? P.streak.n : 0);
 
   /* ---------- Badges ---------- */
   // [id, emoji, name, how to get it, test]. Add a new badge by adding a line here.
@@ -68,8 +74,8 @@
     ['poolwin', '🎱', 'Pool champ', 'Beat the computer in Pool.', () => !!P.flags.poolwin],
     ['poolhard', '🎯', 'Cue master', 'Beat the Hard computer in Pool.', () => !!P.flags.poolhard],
     ['poolrun', '⚡', 'On a roll', 'Pot 4 of your balls in one turn in Pool.', () => !!P.flags.poolrun],
-    ['ppgame', '🏓', 'Game point', 'Win a game against the computer in Ping Pong.', () => !!P.flags.ppgame],
-    ['ppwin', '🥇', 'Table tennis champ', 'Beat the computer in a Ping Pong match.', () => !!P.flags.ppwin],
+    ['ppgame', '🏓', 'Game point', 'Win a game against the computer in Ping Pong at 50% or harder.', () => !!P.flags.ppgame],
+    ['ppwin', '🥇', 'Table tennis champ', 'Beat the computer in a Ping Pong match at 50% or harder.', () => !!P.flags.ppwin],
     ['pprally', '🔁', 'Long rally', 'Win a point after a rally of 12 shots or more in Ping Pong.', () => !!P.flags.pprally],
     ['skichal', '🎿', 'Challenge accepted', 'Beat a park challenge in Endless Ski.', () => !!P.flags.skichal],
     ['skichal5', '🏔️', 'Park boss', 'Beat 5 park challenges in one run of Endless Ski.', () => !!P.flags.skichal5],
@@ -114,7 +120,12 @@
     t.append(el('span', 'ticon', icon), words);
     toastBox.appendChild(t);
     requestAnimationFrame(() => t.classList.add('in'));
-    setTimeout(() => { t.classList.remove('in'); setTimeout(() => t.remove(), 400); }, 3600 + toastBox.childElementCount * 400);
+    // Its time stands still while a game is played (css/arcade.css hides it then), so it is back at the next game over.
+    let left = 3600 + toastBox.childElementCount * 400;
+    const clock = setInterval(() => {
+      if (A.playing() || (left -= 200) > 0) return;
+      clearInterval(clock); t.classList.remove('in'); setTimeout(() => t.remove(), 400);
+    }, 200);
   }
   const flush = () => { const w = waiting; waiting = []; w.forEach((m, i) => setTimeout(() => toast(...m), i * 350)); };
   A.toast = toast; // For js/tv.js: "You are on Jurtu TV!".
@@ -143,7 +154,7 @@
     chalBox.hidden = !forThis(d);
     if (chalBox.hidden) return;
     chalBox.textContent = '';
-    const what = (d.label || 'score').toLowerCase();
+    const what = d.id === 'higherlower' ? 'run' : (d.label || 'score').toLowerCase(); // That game's label is "In a row".
     chalBox.append(el('span', 'ticon', chal.won ? '🏆' : '⚔️'), el('span', '', chal.won
       ? 'You beat ' + chal.from + '! Send them a challenge back.'
       : 'Challenge: beat ' + chal.from + '\'s ' + what + ' of ' + show(chal.score) + (chal.board !== chal.gid ? ' (' + (timed() ? chal.board.replace(/^gp/, '') + ' track' : boardName()) + ')' : '') + (timed() ? '' : d.lowerWins ? ' (fewer is better)' : '') + '.'));
@@ -154,15 +165,18 @@
     paintChal(d);
   });
 
-  A.on('over', (d) => {
+  // The streak: the first finished game of a day adds one, or starts again at 1 after a missed day. True if it went up.
+  function countDay() {
     const day = localDay();
-    // The streak: the first finished game of a day adds one, or starts again at 1 after a missed day.
-    let streakUp = false;
-    if (P.streak.last !== day) {
-      P.streak.n = P.streak.last === dayBefore(day) ? P.streak.n + 1 : 1;
-      P.streak.last = day; P.streak.best = Math.max(P.streak.best, P.streak.n);
-      streakUp = true;
-    }
+    if (playedToday()) return false;
+    P.streak.n = P.streak.last === dayBefore(day) ? P.streak.n + 1 : 1;
+    P.streak.last = day; P.streak.best = Math.max(P.streak.best, P.streak.n);
+    return true;
+  }
+
+  A.on('over', (d) => {
+    reload();
+    const streakUp = countDay();
     P.total++;
     P.played[d.id] = (P.played[d.id] || 0) + 1;
     if (d.better && d.prev !== null) P.bests++;
@@ -193,24 +207,30 @@
   });
 
   A.on('saved', (d) => {
+    reload();
     P.saved++;
     if (d.me && d.me.rank <= 10) P.flags.top10 = true;
     if (d.me && d.me.rank === 1) P.flags.number1 = true;
     announce(check());
   });
-  A.on('shared', () => { P.sent++; announce(check()); });
+  A.on('shared', () => { reload(); P.sent++; announce(check()); });
   A.on('stat', (d) => {
+    reload();
     if (d.kind === 'word') P.words += d.n;
     else if (d.kind === 'ladderday') { // Word Ladder: today's Daily ladder was solved on the first try. n is the day.
       if (!Array.isArray(P.ladderDays)) P.ladderDays = [];
       if (!P.ladderDays.includes(String(d.n))) { P.ladderDays.push(String(d.n)); P.ladderDays = P.ladderDays.slice(-400); }
     }
     else P.flags[d.kind] = true;
+    // Rhythm Jumper's levels end on a screen of their own, not with a game over, so a finished level is counted here.
+    if (d.kind === 'rjfirst') { countDay(); P.total++; P.played.rhythm = (P.played.rhythm || 0) + 1; }
     save();
     // Shown at game over, so nothing pops up while you play.
     check().forEach((bid) => { const b = badge(bid); waiting.push([b[1], 'Badge unlocked: ' + b[2], b[3]]); });
   });
-  A.on('home', () => { paintHome(); flush(); });
+  A.on('home', () => { reload(); paintHome(); flush(); });
+  window.addEventListener('pageshow', (e) => { if (e.persisted) { reload(); paintHome(); } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { reload(); paintHome(); } }); // A page left open: it can be another day now.
 
   /* ---------- Front page: streak and profile buttons ---------- */
   const streakBtn = $('#streak'), profBtn = $('#profopen');
@@ -220,7 +240,7 @@
     streakBtn.textContent = n ? '🔥 ' + n + '-DAY STREAK' : '🔥 START A STREAK';
     streakBtn.classList.toggle('cold', !n);
     streakBtn.title = !n ? 'Finish a game today to start a streak.'
-      : P.streak.last === localDay() ? 'You played today. Come back tomorrow!' : 'Play a game today to keep your streak!';
+      : playedToday() ? 'You played today. Come back tomorrow!' : 'Play a game today to keep your streak!';
     profBtn.textContent = '🏅 MY BADGES ' + Object.keys(P.badges).filter((b) => badge(b)).length + '/' + BADGES.length;
   }
 
@@ -232,7 +252,7 @@
     $('#pname').textContent = me ? 'Playing as ' + me.name : 'No leaderboard name yet. Pick one in the Daily Challenge box.';
     const n = liveStreak();
     const nudge = !P.total ? 'Finish any game to start your first streak.'
-      : P.streak.last === localDay() ? 'You played today. Come back tomorrow to make it ' + (n + 1) + '!'
+      : playedToday() ? 'You played today. Come back tomorrow to make it ' + (n + 1) + '!'
         : n ? 'Play a game today to keep your ' + n + '-day streak!' : 'Your streak ended. Play a game today to start a new one.';
     $('#pnudge').textContent = nudge;
     const stats = $('#pstats'); stats.textContent = '';
@@ -258,9 +278,10 @@
       list.appendChild(li);
     });
     home.hidden = true; $('#boards').hidden = true; $('#game').hidden = true; prof.hidden = false;
+    if (A.pageStep) A.pageStep(); // The phone's back button then goes back to the games.
     window.scrollTo(0, 0);
   }
-  function closeProfile() { prof.hidden = true; home.hidden = false; paintHome(); profBtn.focus(); }
+  function closeProfile() { if (A.pageStepDone) A.pageStepDone(); prof.hidden = true; home.hidden = false; paintHome(); profBtn.focus(); }
   if (prof) { // The profile page is only on the front page.
     streakBtn.addEventListener('click', openProfile);
     profBtn.addEventListener('click', openProfile);

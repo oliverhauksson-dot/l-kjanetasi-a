@@ -1,6 +1,8 @@
 // PCM is embedded so the game also works offline from file://.
 function createDropAudio(){
- let context,output,buffers,wind,volume,filter,pan,clip,origin,muted=false;
+ let context,output,buffers,wind,volume,filter,pan,clip,origin;
+ // arcade:sound is the sound button of the whole site ('0' is off), so Wingsuit starts the way the player left it there.
+ let muted=(()=>{try{return localStorage.getItem('arcade:sound')==='0'}catch{return false}})();
  let whistle,whistleLevel,caveSend;
  let fallsLevel,fallsPan,fallsFilter;
  function init(){
@@ -119,11 +121,17 @@ function createDropAudio(){
   filter.frequency.setTargetAtTime(1650+v*7800,now,.12);
   pan.pan.setTargetAtTime((bank||0)*.24,now,.09)
  }
+ function paintMuted(){
+  document.getElementById('muted').hidden=!muted;
+  document.getElementById('sound').textContent=muted?'Sound off':'Sound on'
+ }
  function mute(){
   muted=!muted;
+  try{localStorage.setItem('arcade:sound',muted?'0':'1')}catch{}
   if(output)output.gain.setTargetAtTime(muted?0:.65,context.currentTime,.018);
-  document.getElementById('muted').hidden=!muted
+  paintMuted()
  }
+ paintMuted();
  return {transition,update,nearMiss,mute,pause:value=>{if(context)value?context.suspend():context.resume()}}
 }
 const dropAudio=createDropAudio();

@@ -13,12 +13,14 @@ CREATE TABLE IF NOT EXISTS best (
 );
 CREATE INDEX IF NOT EXISTS best_by_game ON best (game, score);
 
--- Recent score submissions, used only to stop one visitor spamming. The IP address is hashed, never stored.
-CREATE TABLE IF NOT EXISTS hits (
-  who TEXT NOT NULL,
-  at INTEGER NOT NULL
+-- How many scores a visitor sent (n) in the 10 minutes from since, to stop one visitor flooding the database. The IP
+-- address is hashed, never stored. worker.js makes this table by itself too. (Before 24 December 2026 this was table hits,
+-- with one row per score. Nothing uses that one anymore.)
+CREATE TABLE IF NOT EXISTS saves (
+  who TEXT PRIMARY KEY,
+  since INTEGER NOT NULL,
+  n INTEGER NOT NULL
 );
-CREATE INDEX IF NOT EXISTS hits_by_who ON hits (who, at);
 
 -- Player names. Each name belongs to whoever used it first, and only works with that player's 4-digit PIN.
 -- Only a hash of the PIN is kept.
@@ -28,7 +30,8 @@ CREATE TABLE IF NOT EXISTS players (
   at INTEGER NOT NULL
 );
 
--- Wrong PINs from the last hour, so nobody can try all 10,000. The visitor is hashed like in hits.
+-- New names from the last hour (name '*new', and 'new ' in front of who), so nobody can take hundreds of names, and wrong
+-- admin passwords (name '*admin'). The visitor is hashed like in saves.
 CREATE TABLE IF NOT EXISTS tries (
   who TEXT NOT NULL,
   name TEXT NOT NULL,
@@ -36,6 +39,18 @@ CREATE TABLE IF NOT EXISTS tries (
 );
 CREATE INDEX IF NOT EXISTS tries_by_who ON tries (who, at);
 CREATE INDEX IF NOT EXISTS tries_by_name ON tries (name, at);
+
+-- Wrong PINs from the last hour, so nobody can try all 10,000: one visitor gets 3 guesses for a name. One row for each
+-- different wrong PIN. pin is a scrambled copy of it, only there to know the same mistake again (it doesn't count twice).
+-- worker.js makes this table by itself too.
+CREATE TABLE IF NOT EXISTS guesses (
+  who TEXT NOT NULL,
+  name TEXT NOT NULL,
+  pin TEXT NOT NULL,
+  at INTEGER NOT NULL,
+  PRIMARY KEY (who, name, pin)
+);
+CREATE INDEX IF NOT EXISTS guesses_by_name ON guesses (name, at);
 
 -- How often each game is played, per day, so the front page can show the most played games first (GET /api/plays).
 -- worker.js also makes these two tables by itself the first time it needs them, so running this part is optional.
@@ -90,7 +105,7 @@ CREATE TABLE IF NOT EXISTS oopsed (
 
 -- Thumbs up (POST /api/likes). worker.js makes these three tables by itself too.
 -- One row per like. dev is a scrambled copy of the device's own random id (different for every game), who is the same
--- hashed visitor as in played.
+-- hashed visitor as in played. who is only needed on the day of the like, and is emptied after that.
 CREATE TABLE IF NOT EXISTS likes (
   game TEXT NOT NULL,
   dev TEXT NOT NULL,
@@ -114,8 +129,9 @@ CREATE INDEX IF NOT EXISTS likehits_by_day ON likehits (day);
 
 -- Jurtu TV (GET and POST /api/tv). worker.js makes these two tables by itself too.
 -- A "tape" is one recorded run: the player's keys and taps and how long every frame took, as text. Not video.
--- One row per name per game per day (that name's best run of the day), at most 3 names per game per day, kept a week
--- (a game's newest day is kept until there is a newer one, so the TV always has a player's run for it).
+-- One row per name per game per day (that name's best run of the day), at most 3 names per game per day. The newest 30
+-- runs of each game are kept, so the TV can show a different one each day when nobody plays. On top of that come at most
+-- 10 runs per game whose score is not on the board (yet): they are not shown.
 CREATE TABLE IF NOT EXISTS tapes (
   game TEXT NOT NULL,
   day TEXT NOT NULL,
@@ -125,7 +141,7 @@ CREATE TABLE IF NOT EXISTS tapes (
   tape TEXT NOT NULL,
   PRIMARY KEY (game, day, name)
 );
--- Tapes a visitor got onto the TV in the last 10 minutes, to stop one visitor flooding it. Hashed like in hits.
+-- Tapes a visitor got onto the TV in the last 10 minutes, to stop one visitor flooding it. Hashed like in saves.
 CREATE TABLE IF NOT EXISTS tapehits (
   who TEXT NOT NULL,
   at INTEGER NOT NULL

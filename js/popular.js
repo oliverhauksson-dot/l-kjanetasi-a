@@ -17,6 +17,7 @@
   // Once per game per day from this browser, so the server isn't asked again and again.
   const A = window.Arcade;
   if (A && A.on) A.on('open', (d) => {
+    if (d.id === 'ladder') return; // The Daily Challenge is not one of the games the server counts.
     const day = today(), sent = load('arcade:counted');
     const games = sent && sent.day === day ? sent.games : [];
     if (games.includes(d.id)) return;
@@ -28,6 +29,13 @@
   // The rest sorts the cards, so it is only for the front page.
   const menu = document.getElementById('menu');
   if (!menu) return;
+
+  // js/shelves.js makes the rows of games. If it couldn't be loaded, the big list has to show instead.
+  addEventListener('load', () => { if (!document.querySelector('#top5 .tile[data-for]')) noRows(); });
+  function noRows() {
+    const home = document.getElementById('home'); if (home) home.classList.remove('has-shelves');
+    document.querySelectorAll('#top5, #shelvesA').forEach((el) => { el.hidden = true; });
+  }
 
   // The order in index.html, used when two games have the same number of plays.
   const cards = [...menu.querySelectorAll('.card[data-game]')];
@@ -48,12 +56,13 @@
 
   // Fresh counts. The first time (nothing saved yet) the cards are sorted as soon as they arrive, unless the player is
   // already searching or has left the front page. After that they are only saved, so nothing jumps around under a finger.
-  if (!saved || !(Date.now() - saved.at < FRESH)) {
+  if (!saved || !(Math.abs(Date.now() - saved.at) < FRESH)) { // abs: saved in the future means the clock was wrong then.
     fetch(API + '/api/plays').then((r) => (r.ok ? r.json() : null)).then((d) => {
       if (!d || !d.plays) return;
       // The same answer says which games are liked most (see js/likes.js, which listens for 'arcade-plays').
       // And which runs Jurtu TV can show (js/tv.js: d.tv, and d.tvcrown for the run that won a crown).
-      keep(KEY, { at: Date.now(), plays: d.plays, liked: d.liked, likes: d.likes, tv: d.tv, tvcrown: d.tvcrown });
+      // And the plays of this week and last week, for the "Trending this week" row (js/shelves.js).
+      keep(KEY, { at: Date.now(), plays: d.plays, week: d.week, lastweek: d.lastweek, liked: d.liked, likes: d.likes, tv: d.tv, tvcrown: d.tvcrown });
       document.dispatchEvent(new CustomEvent('arcade-plays', { detail: d }));
       const home = document.getElementById('home'), box = document.getElementById('gsearch');
       if (!saved && home && !home.hidden && !(box && box.value.trim())) sort(d.plays);

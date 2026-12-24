@@ -28,10 +28,10 @@ Why `serve.py` and not a plain web server? The pages tell the browser to always 
 
 ## Change the Higher or Lower questions
 
-All the Higher or Lower cards are in one file: `higher-or-lower-questions.txt` (at the top of the repository). Right now they are city populations. Change it whenever you like.
+All the Higher or Lower cards are in one file: `higher-or-lower-questions.txt` (at the top of the repository). Right now they are songs and their plays on Spotify. Change it whenever you like.
 
 1. On GitHub, open `higher-or-lower-questions.txt` and click the pencil (Edit).
-2. Change the cards. Each card is one line, like `Iceland = 390 000`. `GAP: 8` under a topic means the next number is at most 8 higher or lower, and `GAP: x4` means at most 4 times bigger or smaller. A new topic starts with a `TOPIC:` line, and `UNIT:` is the word after the numbers (like `people` or `km/h`). `TITLE:` is the quiz name shown at the top of the game. `POPULAR: yes` under a topic makes the cards near the top of that topic come up much more often, so put the most famous ones first. A card can have a photo: add ` | File:<Wikimedia Commons file name> | Photo: <author>, <licence>` after the number. `PHOTOS: wide` under a topic shows the photos as wide pictures (for places), and ` | bonus` at the end of a card lets that card come up next to any other card, whatever the gap. Only use free photos, like the ones on Wikimedia Commons. The notes at the top of the file explain it all.
+2. Change the cards. Each card is one line, like `Iceland = 390 000`. `GAP: 8` under a topic means the next number is at most 8 higher or lower, and `GAP: x4` means at most 4 times bigger or smaller. A new topic starts with a `TOPIC:` line, and `UNIT:` is the word after the numbers (like `people` or `km/h`). `TITLE:` is the quiz name shown at the top of the game. `POPULAR: yes` under a topic makes the cards near the top of that topic come up much more often, so put the most famous ones first. `POPULAR: 200` does the same but softer (a bigger number mixes in more cards from further down). A card can have a photo: add ` | File:<Wikimedia Commons file name> | Photo: <author>, <licence>` after the number. `NUMBERS: short` shows big numbers as "1.23 billion". `PHOTOS: wide` under a topic shows the photos as wide pictures (for places), `PHOTOS: big` as big squares (for artists), and ` | bonus` at the end of a card lets that card come up next to any other card, whatever the gap. Only use free photos, like the ones on Wikimedia Commons. The notes at the top of the file explain it all.
 3. Click "Commit changes". The new questions are live in a minute or two.
 
 To try your changes first, run `python3 serve.py` and open Higher or Lower. On your own computer, any line the game could not read is listed under the cards, with the reason.
@@ -42,7 +42,7 @@ Plain HTML, CSS and JavaScript. There is no build step: GitHub Pages serves thes
 
 - `index.html`: the home page with the game cards and the game screen.
 - `css/arcade.css`: styles for the home page and game screen. The colours (near-black, white and the spiral's blues) are set at the top of this file. Titles, buttons and labels use the Archivo Wide font, small text uses IBM Plex Mono. The block "Same spots as with the pixel letters" keeps every button, tab and box exactly where it was when the site used pixel letters: change it only together with a measurement against the old layout.
-- `js/line-spiral.js`, `js/neon-logo.js`, `js/glow.js`: the moving spiral behind the front page and the glowing "jurtu.com" title. The first two draw them (WebGL 2, ported from React Bits, licence note at the top of each file), `js/glow.js` starts them and holds the settings (colours, speed, phone limits). The spiral never takes clicks, stops while a game or the sign-in box is open, is a still picture with "reduce motion", and is left out with Data Saver or without WebGL 2. Without WebGL 2 the title is plain text.
+- `js/line-spiral.js`, `js/neon-logo.js`, `js/glow.js`: the moving spiral behind the front page (switched off in December 2026: `index.html` says how to bring it back) and the glowing "jurtu.com" title. The first two draw them (WebGL 2, ported from React Bits, licence note at the top of each file), `js/glow.js` starts them and holds the settings (colours, speed, phone limits). The spiral never takes clicks, stops while a game or the sign-in box is open, is a still picture with "reduce motion", and is left out with Data Saver or without WebGL 2. Without WebGL 2 the title is plain text.
 - `js/arcade.js`: the shared part (menu, game screen, controls, sound, saved scores).
 - `js/progress.js`: daily streaks, badges, the My profile page, and "Challenge a friend" links. All saved in the player's own browser. To add a badge, add a line to `BADGES` in that file.
 - `js/ticker.js`: the live record strip, the band of moving text along the bottom of the front page ("OLIVER just set a new Snake record: 60"). It shows the newest scores that stand in a top 10 and who holds each record, read from the leaderboard server, and asks again every minute and a half. When Snake's crown changes hands (see `js/crown.js`) the line says "TEDDA just took the Snake crown from OLIVER". A tap on a line opens that game's leaderboard, the ✕ hides the strip for the visit. Games without a leaderboard never show in it. It lies on top of the page, so nothing on the page moves. To switch it off, take the `<aside id="ticker">` lines out of `index.html`.
@@ -51,7 +51,6 @@ Plain HTML, CSS and JavaScript. There is no build step: GitHub Pages serves thes
 - `js/games/*.js`: one file per game. A game file is only downloaded when someone opens that game.
 - `js/vendor/three.module.min.js`: three.js, the 3D engine Police Chase, Endless Ski, Minigolf and Pool use (MIT license, see `three-LICENSE.txt`). Only downloaded when one of those games is opened.
 - `js/countdowns.js`: the countdown badges under the title on the front page (none right now; there is an example in the file). Each one goes away by itself a few days after its date. If a date moves, change it at the top of that file.
-- `js/season.js`, `css/xmas.css`: the Christmas decorations (northern lights, snow, fairy lights, Santa's sleigh, tree, a live countdown to Christmas Eve, snowy hills). They turn on by themselves from 14 November to 6 January. Add `?xmas` to the address to see them on any other day.
 - `fonts/`: the fonts, served from this site. Archivo Wide (titles, buttons, labels; sized in `fonts/fonts.css` to take the same room as the pixel letters did), Archivo (only the glowing title), IBM Plex Mono (small text) and Press Start 2P (the pixel letters inside the games).
 - `js/tv.js`, `tv/demo.json`: Jurtu TV, the screen on the front page that plays the best runs of the day back (see "Jurtu TV" below).
 - `sw.js`, `manifest.webmanifest`, `icons/`: what makes "Add to home screen" and offline play work.
@@ -61,9 +60,14 @@ Plain HTML, CSS and JavaScript. There is no build step: GitHub Pages serves thes
 - `version.json`: changes every time the site is published. A page that was left open checks it when someone comes back, and reloads to the new version (only on the front page).
 - `utlendingaleikurinn/`: Útlendingaleikurinn, the quiz for up to 8 friends at jurtu.com/utlendingaleikurinn, linked from the box at the bottom of the front page. It is not one of the game cards and has no leaderboard. Alone there is a Daily Dive (7 questions, the same for everyone that day, one try, a day streak and a result to share), an endless dive with 3 air tanks, and practice: all of that runs on the player's phone and is saved only there. `game.js` is the game, `dive.js` + `dive.css` the sinking-answers animation, `questions.js` about 285 hand-written questions and their answer lists (how to add one is at the top of that file). About 185 of them are everyday questions like "Name a farm animal" (the ones whose id starts with `e-`, plus the hand-written ones listed in `EASY` at the end of that file). 6 of every 7 questions in a game and in every Daily Dive are everyday ones and the 7th is for fans (`EASY_SHARE` in `game.js`; the rarer an answer, the more points, so a rare answer is the bonus). Adding or removing a question changes which ones the dives pick from then on. `bank/` has over 10,000 niche questions built from Wikidata (see `bank/README.md`; a game of 5, 7 or 10 questions does not use them), `style.css` is its look. Its live rooms run on the race server: see `race-server/README.md`.
 - `leaderboard/`: the small Cloudflare server that keeps the leaderboard scores. See `leaderboard/README.md` for how to set it up, and how to make it update by itself when a pull request is merged.
-- `admin/`: the owner's page at jurtu.com/admin/: the site's numbers, every full leaderboard, and buttons to remove a score, ban a name or reset a PIN. The files hold no password and no data: everything comes from the leaderboard server, which asks for a password that is kept as a secret in Cloudflare. No page links to it, and it loads no ads or visitor stats. See "The admin page" in `leaderboard/README.md`.
+- `admin/`: the owner's page at jurtu.com/admin/: the site's numbers, every full leaderboard, and buttons to remove a score, ban a name, reset a PIN or delete a player. The files hold no password and no data: everything comes from the leaderboard server, which asks for a password that is kept as a secret in Cloudflare. No page links to it, and it loads no ads or visitor stats. See "The admin page" in `leaderboard/README.md`.
 - `games/*.html`, `about.html`, `privacy.html`: the "how to play" and info pages, styled by `page.css`. Each game page also plays its game: two shared lines pull in `_includes/game-head.html` (the game code) and `_includes/game-screen.html` (the game screen, the same as on the front page).
 - `_includes/nav.html`: the menu at the top of every page (Game guides, What's new, About, Contact). On the info and game pages the back button sits in it. A new page gets the line `{% include nav.html root="../" back="◀ ALL GAMES" %}` right after `<main>`.
+  It also holds the sidebar on the left (Home, Search, Recently played, New games, Daily challenge, Leaderboard, My badges, Jurtu TV, Random game, the game categories and the info pages). Big screens show it all the time, tablets show its icons, phones open it with the MENU button. Its look is `css/sidebar.css` and its code `js/sidebar.js`. A category is one line in the sidebar (`href="#sports" data-cat="sports"`) plus its name in `data-cats` on each of its games' cards in `_includes/cards.html`. On the front page it shows just those games, and the address becomes `jurtu.com/#sports`, so a category can be linked to. `jurtu.com/#all` shows every game card.
+- `js/shelves.js`: the front page's Top 5 most played (from the play counts `js/popular.js` saves), Trending this week (the games played in the last 7 days, the biggest rise since the week before first; it needs the weekly counts from `leaderboard/worker.js`) and a row for each list in the sidebar (Recently played, New games, then every category), each with an "All" link to that list. Until it has filled them in, `index.html` holds empty places of the same size (class `wait`), so the page doesn't jump; `js/rows.js` hides the ones this device won't need. The big grid of every card (`#menu`) still holds the games and shows for a search, a category or All games; the rows only point at its cards. A new category in the sidebar gets its row by itself.
+- `js/search.js`: the search box looks at the games' names only ("y" finds every game with a y in its name), names that start with what was typed first. When nothing matches, it shows the closest names under "Did you mean:" ("snaek" shows Snake).
+- `js/boardpick.js`: on phones the Leaderboard shows one button with the game whose board is up, and the games open in a side panel (it is the row of game buttons from `js/arcade.js`, laid out as a list). Tablets and computers keep the rows of buttons.
+- `games/index.html`: the Game guides page, a picture card for every guide (`_includes/guide-card.html`) with a find box (`js/guides.js`). Wingsuit's guide is `games/wingsuit-guide.html`, because `games/wingsuit.html` is the game itself.
 - `_includes/cards.html`: the game cards, shared by the front page and the game pages. A new game gets its card here.
 - `_data/games.json`: the one list of games (id, name, and the date its page last changed, for the sitemap). The number of games on every page, the "More games" links on each game page, the "How to play" links on the front page, `sitemap.xml`, the list in `sw.js` and the list in `llms.txt` are all filled in from it when the site is published, so none of them is typed by hand. `_includes/game-links.html` is the row of links. `_includes/game-names.html` is the same list as plain words ("Snake, Ski Runner ... and Start Lights"), used by the "Which games can I play?" answer on the front page.
 
@@ -73,11 +77,19 @@ Plain HTML, CSS and JavaScript. There is no build step: GitHub Pages serves thes
 2. Add its card to `_includes/cards.html`.
 3. Make its page `games/<id>.html` (copy another game's page) and its code `js/games/<id>.js`, and a picture `images/games/<id>.jpg`.
 4. Add one line for it to `GAMES` at the top of `leaderboard/worker.js`.
-5. Write a few words about it in `about.html`, `games/index.html`, `llms.txt` and `whats-new.html`.
+5. Write a few words about it in `about.html`, `llms.txt` and `whats-new.html`, and add its card to the Game guides page: one `guide-card.html` line in `games/index.html` and a small picture `images/guides/<id>.jpg` (480 x 268, a still from the preview clip: `ffmpeg -ss 2 -i previews/<id>.mp4 -frames:v 1 -q:v 4 images/guides/<id>.jpg`).
 6. If you want its card to show a moving preview (it plays when the mouse is over the card, or a finger is held on it): put a short clip of the game at `previews/<id>.mp4` and add `"preview": true` to its line in `_data/games.json`. The clip is 480 x 268, about 6 seconds, without sound, H.264, and under about 150 KB. A game without one simply has no preview.
 7. If it is a 3D game (it uses three.js): add `"three": true` to its line in `_data/games.json`. Its code is then saved for offline play together with three.js, once someone has played a 3D game, and not for every visitor.
 
 Everything else (the count, the links, the sitemap, offline play) follows by itself.
+
+### Keeping the privacy page true
+
+`privacy.html` says what the site saves, sends and logs. Whoever changes one of those things changes that page in the same
+pull request, with the new date at the top: something new saved with a player's name, a new table in
+`leaderboard/worker.js`, a new kind of message to a server, another company that visitors' browsers or addresses go
+through, another time something is deleted. A table with a player's name in it also goes in `delete` in the admin part of
+`leaderboard/worker.js`, so "Delete this player" takes everything.
 
 ### Jurtu TV
 
@@ -90,15 +102,18 @@ and every viewer's browser checks a tape again (with the picture off) before sho
 the score it claims is never shown, so a made-up score cannot get on TV.
 
 There are three channels: Snake, Sleigh Ride and Ski Runner (`CHANNELS` in `js/tv.js`). Each shows the best run of
-today, or of the last day somebody played. Only players with a leaderboard name get on TV. The server keeps the three
-best runs per game per day for a week, and a game's newest day for as long as there is no newer one
-(`leaderboard/README.md`). The demo runs in `tv/demo.json` (played by a bot) are only for a game that no player has a
+today. The TV changes every day: on a day nobody has played a game yet, its channel shows another of the runs the
+server keeps ("Today's pick"), a different one each day and the same one for every visitor, and the TV starts on
+another channel each day. Days are UTC. With only one run saved for a game, its channel has nothing to change to. Only
+players with a leaderboard name get on TV. The server keeps up to three best runs per game per day, and the newest 30
+runs of each game (`leaderboard/README.md`). The demo runs in `tv/demo.json` (played by a bot) are only for a game that no player has a
 run of yet: once a player's run is there, the bot never comes back on that channel. A player's own run is also kept on
 their device (`arcade:tv-mine`), so their TV shows it even if the server could not be reached.
 
 A game with a crown (Snake, `js/crown.js`) has one more run on its channel: the run that won the crown, with a crown
 by the name and "The run that took the crown from OLIVER". The server keeps it for as long as the one who won it is
-number 1, and it takes turns with the best run of the day ("The crown's run" in `js/tv.js` and `leaderboard/worker.js`).
+number 1. On the day it was won it takes turns with the best run of the day, and after that it is one of the runs that
+come by on days nobody plays ("The crown's run" in `js/tv.js` and `leaderboard/worker.js`).
 
 **Putting another game on TV.** A game can be on TV when playing the same tape twice always gives the same game:
 

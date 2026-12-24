@@ -1,5 +1,6 @@
-# The leaderboard Worker (see README.md). Cloudflare reads this file when it builds the Worker from GitHub,
-# so a change to worker.js goes live by itself when it is merged. Nothing is pasted by hand anymore.
+# The leaderboard Worker (see README.md). Cloudflare reads this file when it builds the Worker from GitHub.
+# That is not switched on yet: until "Make it update by itself" in README.md is done, a change to worker.js only
+# goes live when it is pasted into Cloudflare by hand. After that, merging it is enough.
 
 # name must match the Worker's name in the Cloudflare dashboard, or the build stops without changing anything.
 name = "spring-morning-a0d9"
@@ -18,3 +19,11 @@ routes = [{ pattern = "pocketarcade.net/api/*", zone_name = "pocketarcade.net" }
 binding = "DB"
 database_name = "arcade-scores"
 database_id = "e182c816-d8e7-4fc8-9d47-177a68c74460"
+
+# Logs: errors are kept, but not a line for every visit. Those have the visitor's internet address and the player's name in
+# them, and nobody needs them (see privacy.html, "Hosting").
+[observability]
+enabled = true
+[observability.logs]
+enabled = true
+invocation_logs = false

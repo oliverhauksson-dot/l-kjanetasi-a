@@ -6,7 +6,10 @@
      KEEP clips stay in memory.
    - The card only changes once its clip is really playing, so a slow connection shows the normal card, not a black box.
    - Off with Data Saver, with "reduce motion", and in a browser that can't play the clips.
-   - On a phone, letting go after holding does not open the game: tap the card to play. */
+   - On a phone, letting go after holding does not open the game: tap the card to play.
+   - The tiles of the top 5 and the rows of games (js/shelves.js) play their clip the same way, inside the picture.
+     Those tiles come and go (the rows are drawn again after a game), so they are found when the mouse or a finger
+     reaches them, instead of each getting its own listeners. */
 (() => {
   const menu = document.getElementById('menu');
   if (!menu) return;
@@ -24,8 +27,13 @@
   const made = []; // The cards that have a clip, oldest first.
   let now = null; // The card whose preview is playing (or loading).
 
+  // A game card or a tile: its game, and where its clip goes (a tile's picture, a card's whole box).
+  const gidOf = (el) => el.dataset.game || el.dataset.for;
+  const hostOf = (el) => (el.classList.contains('tile') ? el.querySelector('.tpic') || el : el);
+  const tileOf = (t) => (t && t.closest ? t.closest('.tile[data-for]') : null);
+
   function build(card) {
-    const gid = card.dataset.game;
+    const gid = gidOf(card);
     const box = document.createElement('span'), v = document.createElement('video'), cap = document.createElement('span');
     box.className = 'pv'; box.setAttribute('aria-hidden', 'true');
     v.muted = true; v.loop = true; v.playsInline = true; v.preload = 'auto';
@@ -34,19 +42,22 @@
     // A clip that can't load: this card just stays a normal card.
     v.addEventListener('error', () => { have.delete(gid); if (now === card) now = null; drop(card); });
     v.src = 'previews/' + gid + '.mp4';
-    cap.className = 'pvcap';
-    const name = document.createElement('b'), tag = document.createElement('i');
-    name.textContent = card.querySelector('h2').textContent;
-    tag.textContent = matchMedia('(pointer: coarse)').matches ? 'TAP TO PLAY' : '▶ PLAY';
-    cap.append(name, tag);
-    box.append(v, cap);
-    card.appendChild(box);
+    box.append(v);
+    if (card.querySelector('h2')) { // A card gets the name and PLAY on the clip. A tile has its name under the picture.
+      cap.className = 'pvcap';
+      const name = document.createElement('b'), tag = document.createElement('i');
+      name.textContent = card.querySelector('h2').textContent;
+      tag.textContent = matchMedia('(pointer: coarse)').matches ? 'TAP TO PLAY' : '▶ PLAY';
+      cap.append(name, tag);
+      box.append(cap);
+    }
+    hostOf(card).appendChild(box);
     made.push(card);
     while (made.length > KEEP) drop(made.find((c) => c !== card));
     return box;
   }
   function drop(card) {
-    const i = made.indexOf(card), box = card.querySelector('.pv');
+    const i = made.indexOf(card), box = hostOf(card).querySelector('.pv');
     if (i >= 0) made.splice(i, 1);
     card.classList.remove('previewing');
     if (!box) return;
@@ -55,17 +66,17 @@
     box.remove();
   }
   function start(card) {
-    if (now === card || !have.has(card.dataset.game) || card.hidden) return;
+    if (now === card || !have.has(gidOf(card)) || card.hidden || !card.isConnected) return;
     stop();
     now = card;
-    const v = (card.querySelector('.pv') || build(card)).querySelector('video');
+    const v = (hostOf(card).querySelector('.pv') || build(card)).querySelector('video');
     try { v.currentTime = 0; } catch (e) {}
     const p = v.play();
     if (p && p.catch) p.catch(() => {}); // Not allowed to play (some phones in low power mode): the card stays as it is.
   }
   function stop() {
     if (!now) return;
-    const card = now, v = card.querySelector('.pv video');
+    const card = now, v = hostOf(card).querySelector('.pv video');
     now = null;
     card.classList.remove('previewing');
     if (v) v.pause();
@@ -76,42 +87,58 @@
   const letGo = (card) => { clearTimeout(timer); if (now === card) stop(); };
   const onThumb = (e) => !!(e.target.closest && e.target.closest('.like')); // The thumbs up (js/likes.js) is not the card.
 
+  // Mouse: rest on it.
+  const enter = (card, e) => { if (e.pointerType === 'mouse') wait(card, HOVER); };
+  const leave = (card, e) => { if (e.pointerType === 'mouse') letGo(card); else lift(card, e); };
+  // Finger (or pen): hold still on it.
+  const down = (card, e) => {
+    if (e.pointerType === 'mouse' || onThumb(e)) return;
+    press = { card, x: e.clientX, y: e.clientY, id: e.pointerId, shown: false };
+    clearTimeout(timer);
+    timer = setTimeout(() => { if (press && press.card === card) { press.shown = true; start(card); } }, HOLD);
+  };
+  const move = (card, e) => {
+    if (!press || press.id !== e.pointerId || press.shown) return;
+    if (Math.hypot(e.clientX - press.x, e.clientY - press.y) > MOVE) { clearTimeout(timer); press = null; }
+  };
+  const lift = (card, e) => {
+    if (!press || press.id !== e.pointerId) return;
+    if (press.shown && e.type === 'pointerup') heldAt = Date.now(); // The tap that follows was the hold, not a tap to play.
+    press = null;
+    letGo(card);
+  };
+  // Keyboard: the one that has the focus ring.
+  const focus = (card) => { try { if (card.matches(':focus-visible')) wait(card, 400); } catch (e) {} };
+
   menu.querySelectorAll('.card[data-game]').forEach((card) => {
-    // Mouse: rest on the card.
-    card.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') wait(card, HOVER); });
-    card.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') letGo(card); });
-    // Finger (or pen): hold still on the card.
-    card.addEventListener('pointerdown', (e) => {
-      if (e.pointerType === 'mouse' || onThumb(e)) return;
-      press = { card, x: e.clientX, y: e.clientY, id: e.pointerId, shown: false };
-      clearTimeout(timer);
-      timer = setTimeout(() => { if (press && press.card === card) { press.shown = true; start(card); } }, HOLD);
-    });
-    card.addEventListener('pointermove', (e) => {
-      if (!press || press.id !== e.pointerId || press.shown) return;
-      if (Math.hypot(e.clientX - press.x, e.clientY - press.y) > MOVE) { clearTimeout(timer); press = null; }
-    });
-    const lift = (e) => {
-      if (!press || press.id !== e.pointerId) return;
-      if (press.shown && e.type === 'pointerup') heldAt = Date.now(); // The tap that follows was the hold, not a tap to play.
-      press = null;
-      letGo(card);
-    };
-    card.addEventListener('pointerup', lift);
-    card.addEventListener('pointercancel', lift); // The browser took the finger over, to scroll the page.
-    card.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'mouse') lift(e); });
-    // Keyboard: the card that has the focus ring.
-    card.addEventListener('focus', () => { try { if (card.matches(':focus-visible')) wait(card, 400); } catch (e) {} });
+    card.addEventListener('pointerenter', (e) => enter(card, e));
+    card.addEventListener('pointerleave', (e) => leave(card, e));
+    card.addEventListener('pointerdown', (e) => down(card, e));
+    card.addEventListener('pointermove', (e) => move(card, e));
+    card.addEventListener('pointerup', (e) => lift(card, e));
+    card.addEventListener('pointercancel', (e) => lift(card, e)); // The browser took the finger over, to scroll.
+    card.addEventListener('focus', () => focus(card));
     card.addEventListener('blur', () => letGo(card));
   });
+  // The tiles: the events of the whole front page, sorted by the tile they happen on. Over and out also fire between
+  // the parts of one tile, so only a move from outside the tile counts as entering it (and into the outside as leaving).
+  const scope = document.getElementById('home') || menu;
+  scope.addEventListener('pointerover', (e) => { const t = tileOf(e.target); if (t && !t.contains(e.relatedTarget)) enter(t, e); });
+  scope.addEventListener('pointerout', (e) => { const t = tileOf(e.target); if (t && !t.contains(e.relatedTarget)) leave(t, e); });
+  scope.addEventListener('pointerdown', (e) => { const t = tileOf(e.target); if (t) down(t, e); });
+  scope.addEventListener('pointermove', (e) => { const t = tileOf(e.target); if (t) move(t, e); });
+  scope.addEventListener('pointerup', (e) => { const t = tileOf(e.target); if (t) lift(t, e); });
+  scope.addEventListener('pointercancel', (e) => { if (press) lift(press.card, e); }); // A row or the page started to slide.
+  scope.addEventListener('focusin', (e) => { const t = tileOf(e.target); if (t) focus(t); });
+  scope.addEventListener('focusout', (e) => { const t = tileOf(e.target); if (t) letGo(t); });
   // After a hold, the browser still sends a click when the finger lifts. It is stopped here, on its way down to the card.
-  menu.addEventListener('click', (e) => {
+  scope.addEventListener('click', (e) => {
     if (Date.now() - heldAt > 700) return;
     heldAt = 0;
     e.preventDefault(); e.stopImmediatePropagation();
   }, true);
   // Holding a finger down must not bring up the phone's own menu (copy, share) while the preview plays.
-  menu.addEventListener('contextmenu', (e) => { if (press || Date.now() - heldAt < 700) e.preventDefault(); });
+  scope.addEventListener('contextmenu', (e) => { if (press || Date.now() - heldAt < 700) e.preventDefault(); });
 
   // Never play where nobody is looking: a game was opened, or the tab was left.
   const A = window.Arcade;

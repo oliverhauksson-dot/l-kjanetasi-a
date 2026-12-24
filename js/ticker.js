@@ -177,7 +177,7 @@
   async function older() {
     let saved = null;
     try { saved = JSON.parse(localStorage.getItem(SAVED) || 'null'); } catch (e) {}
-    if (saved && Date.now() - saved.at < OLD_KEEP && Array.isArray(saved.items)) { take(saved.items, false); return; }
+    if (saved && Math.abs(Date.now() - saved.at) < OLD_KEEP && Array.isArray(saved.items)) { take(saved.items, false); return; }
     const out = [];
     let got = 0;
     for (const gid of [...boards.keys()].slice(0, OLD_ASK)) {

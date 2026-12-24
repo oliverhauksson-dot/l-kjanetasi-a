@@ -203,7 +203,7 @@ let flown=0;
 const board=createBoard();
 // Every way a flight ends (a crash, a restart or quitting mid-flight) sends its score to the leaderboard once.
 function saveFlight(leaving){tally.save();records.save();board.ended(tally.points,leaving)}
-window.addEventListener?.('pagehide',()=>{if(state==='fly')saveFlight(true)});
+window.addEventListener?.('pagehide',()=>{if(state==='fly'&&!board.reloading)saveFlight(true)});
 let state='home',t=0,paused=false,keys={},p=V(),yaw,bank,pitch,speed,tuck;
 function enter(next){
  dropAudio.transition(next,state,t);gloves.visible=false;
@@ -219,7 +219,7 @@ function enter(next){
  if(next==='intro')resetPilot();
  door.position.set(0,0,0);cabinLight.visible=next==='intro';
  state=next;t=0;$('inspect').hidden=next!=='home'&&next!=='pilot';$('inspect').textContent=next==='pilot'?'P  /  Back':'P  /  View pilot';$('guide').hidden=next!=='pilot';$('quality').hidden=next!=='home';$('home').hidden=next!=='home';$('hud').hidden=next!=='fly';
- if(next==='crash'){tally.finish();records.save();board.ended(tally.points)}
+ if(next==='crash'){tally.finish();records.save();board.ended(tally.points);board.finished()}
  $('records').textContent=records.label();
  $('runRecords').textContent=bestLabel()+'  ·  '+records.label();
  $('skip').hidden=next!=='intro';
@@ -393,7 +393,7 @@ function flight(dt){
  if(wetLens<.002)wetLens=0;
  $('speed').textContent=Math.round(speed*3.6);$('score').textContent=pointsText(tally.points);
  $('mode').textContent=stall>.7?'Stall':keys.Space?'Tucked':'Spread';
- $('clearance').textContent=max(0,gap).toFixed(gap<5?1:0)+' m CLEAR · ×'+tally.proximity;
+ $('clearance').textContent=max(0,gap).toFixed(gap<5?1:0)+(tally.proximity?' m CLEAR · ×':' m · TOO HIGH · ×')+tally.proximity;
  if(gap<.75){enter('crash');startDoll(vel);doll.visible=true}
 }
 const doll=group(scene),fabric=model(doll,'fabric'),body=model(doll,'torso');
@@ -475,7 +475,7 @@ const trails=[-1,1].map(side=>{
 function updateTrails(){
  const fast=clamp((speed-12)/85,0,1);
  const length=mix(.32,2.45,fast);
- mist.uniforms.opacity=mix(.29,.64,fast);
+ mist.uniforms.opacity.value=mix(.29,.64,fast);
  for(let i=0;i<2;i++){
   const side=i*2-1,arm=bones[i+1].node,ribbon=trails[i];
   ribbon.position.set(side*.946,-.016,.32).applyQuaternion(arm.quaternion).add(arm.position);
@@ -585,7 +585,21 @@ function menu(){
 }
 $('back').onclick=$('quit').onclick=e=>{e.stopPropagation();menu()};
 $('resume').onclick=e=>{e.stopPropagation();pause(false)};
-window.onclick=()=>{if(!paused&&canRetry())retry()};
+$('sound').onclick=e=>{e.stopPropagation();dropAudio.mute()};
+// A finger that was on Tuck or the stick often comes up just after the crash, with something else under it by then, and
+// Space is the tuck key. So for the first 0.7 s a tap or Space does nothing, like on the other games' Game Over box.
+const justCrashed=()=>state==='crash'&&t<.7;
+window.addEventListener?.('click',e=>{if(justCrashed()){e.preventDefault();e.stopPropagation()}},true);
+// The tap that puts the keyboard away, after typing a name in the crash panel, is not a retry: the form would be gone.
+let typing=null;
+window.addEventListener?.('pointerdown',()=>{const a=document.activeElement;typing=a?.tagName==='INPUT'?a:null},true);
+window.onclick=e=>{
+ if(typing&&e.target!==$('retry')){typing.blur();typing=null;return}
+ if(!paused&&canRetry())retry()
+};
+// iPhones and iPads only send a click when the thing under the finger listens for one itself, so these two do.
+// The click then goes on to the window, which is what restarts.
+for(const el of [$('retry'),renderer.domElement])el.onclick=()=>{};
 function pause(value){$('skip').hidden=value||state!=='intro';$('quality').hidden=!value&&state!=='home';dropAudio.pause(value);paused=value;keys={};$('pause').hidden=!paused}
 onkeydown=e=>{
  if(e.repeat||e.target?.tagName==='INPUT')return;
@@ -597,13 +611,19 @@ onkeydown=e=>{
  if(['Space','Enter'].includes(e.code))e.preventDefault();
  if(e.code==='Escape'){if(state!=='home')pause(!paused);return}
  if(paused)return;
- if(canRetry()&&(e.code==='Space'||e.code==='KeyR')){retry();return}
+ if(canRetry()&&(e.code==='KeyR'||(e.code==='Space'&&!justCrashed()))){retry();return}
  keys[e.code]=true;
  if(e.code==='Enter'){if(state==='home'||state==='pilot'||state==='end'){stream(0);enter('intro')}else if(state==='intro')launch()}
  if(e.code==='KeyR'&&!['home','pilot'].includes(state))launch()
 };
 onkeyup=e=>keys[e.code]=false;
 onblur=()=>{if(['fly','intro'].includes(state))pause(true)};
+// Another app or tab: on a phone the window doesn't always report that it lost the focus. After a crash nothing is paused, so
+// the wind is stopped here, and it comes back with the player.
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden){onblur();dropAudio.pause(true)}
+ else if(!paused)dropAudio.pause(false)
+});
 $('inspect').onclick=()=>{$('inspect').blur();togglePilot()};
 $('start').onclick=()=>enter('intro');
 enter('home');

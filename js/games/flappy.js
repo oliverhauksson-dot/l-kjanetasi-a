@@ -117,7 +117,7 @@
       // Icicles poke below the gap edge a little, only as a look: the hit box is still the straight edge.
       ctx.fillStyle = '#bfe6ff';
       for (let i = 0; i < 5; i++) {
-        const ix = x - 2 + i * 13, len = 5 + ((i * 7 + Math.floor(x)) % 3) * 2;
+        const ix = x - 2 + i * 13, len = 5 + ((i * 7 + Math.floor(h)) % 3) * 2; // From h, not x: x changes all the time and the icicles would flicker.
         ctx.beginPath(); ctx.moveTo(ix, h); ctx.lineTo(ix + 8, h); ctx.lineTo(ix + 4, h + len - 4); ctx.fill();
       }
     },

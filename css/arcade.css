@@ -1,8 +1,7 @@
 /* jurtu.com home page and game screen.
    Layout: a cabinet marquee over a two-column grid of game cards; each game opens in one framed screen with a HUD bar above it.
    Look: a night sky in the colours of the spiral on the front page (js/line-spiral.js): near-black, with its white,
-   light blue and deep blue. Single dark look on purpose.
-   The Christmas decorations are not in this file: see css/xmas.css and js/season.js. */
+   light blue and deep blue. Single dark look on purpose. */
 :root {
   --bg: #05060e;
   --panel: #0b1026;
@@ -53,7 +52,7 @@ header.marquee { position: relative; display: grid; gap: 12px; text-align: left;
   text-wrap: balance;
 }
 .marquee p { margin: 0; color: var(--muted); max-width: 60ch; }
-/* Countdown badges under the title (GTA 6, and Christmas in December). js/countdowns.js and js/season.js fill this row. */
+/* Countdown badges under the title (GTA 6 for example). js/countdowns.js fills this row. */
 .notes { display: flex; flex-wrap: wrap; gap: 8px; margin: 2px 0; }
 .notes:empty { display: none; }
 .marquee p.note {
@@ -185,7 +184,7 @@ html.lock, html.lock body { overflow: hidden; }
   background: #0d0a15; box-shadow: 0 0 0 6px #0b1026, 0 26px 60px -34px rgba(47, 107, 255, .7);
 }
 .stage canvas { display: block; width: 100%; height: auto; touch-action: none; }
-.hint { margin: 0; color: var(--muted); font-size: 13px; text-align: center; }
+.hint { margin: 0; max-width: none; color: var(--muted); font-size: 13px; text-align: center; }
 .hint kbd { font: 12px var(--body); color: var(--ink); border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; }
 /* The menu at the top of the front page (_includes/nav.html). The same links are in the footer. */
 .topnav { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px 18px; }
@@ -208,6 +207,16 @@ html.lock, html.lock body { overflow: hidden; }
 .ovrow { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
 .ov button.alt { background: transparent; color: var(--c); box-shadow: inset 0 0 0 2px var(--c); }
 .ov button.alt { line-height: 1.5; padding-block: 11px; } /* "Challenge a friend" can wrap onto two lines on a small phone. */
+/* On a phone the game can be so low or narrow (Flip Rider upright, Smoothie Slice sideways) that the box needs smaller words
+   and gaps to fit. Only then: in a bigger game the words keep their size. What still doesn't fit can be scrolled to. */
+.ov { container-type: size; }
+@media (max-width: 480px), (max-height: 480px) { .ov { gap: 8px; padding: 8px 10px; place-content: safe center; overflow-y: auto; } }
+@container (max-height: 240px) or (max-width: 240px) {
+  .ov h3 { font-size: 14px; line-height: 1.2; }
+  .ov p { font-size: 12px; line-height: 1.3; }
+  .ov button, .ov button.alt { font-size: 11px; padding: 13px 12px; min-height: 40px; }
+  .ovrow { gap: 6px; }
+}
 .ov button:active { transform: translateY(2px); box-shadow: 0 2px 0 rgba(0,0,0,.45); }
 
 /* Leaderboard under the game screen, shown at game over. */
@@ -216,7 +225,7 @@ html.lock, html.lock body { overflow: hidden; }
   background: var(--glass); border: 1px solid var(--edge); border-radius: 12px; padding: 16px;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .07);
 }
-.lb h4 { font: 11px/1 var(--display); margin: 0; color: var(--muted); letter-spacing: 1px; }
+.lb h4 { font: 11px/1.4 var(--display); margin: 0; color: var(--muted); letter-spacing: 1px; }
 .lb p { color: var(--muted); font-size: 13px; margin: 0; }
 .lb ol { list-style: none; margin: 0; padding: 0; text-align: left; max-height: 260px; overflow-y: auto; position: relative; }
 .lb p.lbme { color: var(--c); }
@@ -290,6 +299,12 @@ input.pin::placeholder { -webkit-text-security: none; }
 /* PHOTOS: wide in the questions file (places, not faces): the photo is as wide as the card. */
 .hlc.wide { padding-top: 10px; align-content: start; } /* From the top, so the two photos line up whatever the text under them. */
 .hlc.wide .hlimg { width: min(100%, 260px); height: auto; aspect-ratio: 3 / 2; object-position: 50% 50%; }
+/* PHOTOS: big in the questions file (the artists of songs): a big square photo, and the emoji of a card without one gets a box just as big. */
+.hlc.large { padding-top: 10px; align-content: start; }
+.hlc.large .hlimg, .hlc.large .hle { width: min(100%, 150px); height: auto; aspect-ratio: 1; }
+.hlc.large .hlv { font-size: min(20px, calc(125cqw / var(--len, 6))); } /* "1.23 billion" has narrow letters, so it can be bigger. */
+.hlc.large .hle { display: grid; place-content: center; font-size: 56px; border-radius: 10px; background: linear-gradient(150deg, #3a3052, #1c1629); }
+@media (max-height: 640px) { .hlc.large .hlimg, .hlc.large .hle { width: 84px; } .hlc.large .hle { font-size: 40px; } }
 .hlcred { font-size: 9px; line-height: 1.3; color: var(--muted); text-decoration: none; opacity: .8; overflow-wrap: anywhere; }
 .hlcred:hover { text-decoration: underline; }
 .hln { font: 600 15px/1.3 var(--body); min-height: 2.6em; display: grid; place-content: center; overflow-wrap: anywhere; }
@@ -305,6 +320,19 @@ input.pin::placeholder { -webkit-text-security: none; }
 }
 .hlb.hi { background: var(--lime); }
 .hlb.lo { background: var(--pink); }
+/* Small phones held upright (iPhone SE): HIGHER and LOWER must always fit, because the screen can't scroll during a game. */
+@media (max-height: 640px) and (orientation: portrait) {
+  .hl { padding: 10px 12px; gap: 8px; min-height: 0; }
+  .hltitle, .hlask { display: none; }
+  .hlc { gap: 4px; padding-bottom: 8px; }
+  .hln { min-height: 0; font-size: 14px; line-height: 1.2; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; }
+}
+@media (max-height: 500px) and (orientation: portrait) {
+  .hlc { min-height: 0; }
+  .hln { font-size: 13px; -webkit-line-clamp: 3; }
+  .hlc.wide .hlimg { width: auto; height: 64px; }
+  .hlc.large .hlimg, .hlc.large .hle { width: 64px; }
+}
 /* A phone turned sideways (or any short window): smaller cards, so the cards and both buttons fit without scrolling. */
 @media (max-height: 520px) and (orientation: landscape) {
   .hl { min-height: 0; padding: 10px 12px; gap: 8px; --hlgap: 10px; }
@@ -314,6 +342,9 @@ input.pin::placeholder { -webkit-text-security: none; }
   .hlimg { width: 52px; height: 52px; }
   .hlc.wide { padding-top: 6px; }
   .hlc.wide .hlimg { width: auto; height: 70px; }
+  .hlc.large { padding-top: 6px; }
+  .hlc.large .hlimg, .hlc.large .hle { width: 62px; }
+  .hlc.large .hle { font-size: 30px; }
   .hln { min-height: 0; font-size: 13px; line-height: 1.2; }
   .hlu { font-size: 11px; }
   .hlask { font-size: 13px; }
@@ -432,6 +463,7 @@ input.pin::placeholder { -webkit-text-security: none; }
   opacity: 0; transform: translateY(-16px) scale(.96); transition: opacity .35s, transform .35s cubic-bezier(.2, .9, .3, 1.3);
 }
 .toast.in { opacity: 1; transform: none; }
+html.lock:has(#ov[hidden]) .toast.in { opacity: 0; } /* Not over a game that is running. */
 .toast b { display: block; font: 10px/1.4 var(--display); color: var(--gold); margin-bottom: 3px; }
 .toast span { font-size: 13px; color: var(--ink); }
 .ticon { font-size: 26px; line-height: 1; }
@@ -585,6 +617,11 @@ input.pin::placeholder { -webkit-text-security: none; }
 #dplay, .pplay { min-width: 107.2px; }
 .lbname input { height: 36px; }
 .lbname button { min-width: 116px; }
+@media (max-width: 460px) { /* Phones: the name gets a row of its own, so all 12 letters can be seen. */
+  .lbname { flex-wrap: wrap; }
+  .lbname input:not(.pin) { flex: 1 1 100%; }
+  .lbname input.pin { flex: 1 1 0; width: 0; }
+}
 .marquee h1 .tagline { width: 31.2em; max-width: 100%; padding-right: 20.5%; } /* 30 letters at 1.04em each */
 .daily > div:not(.who) > .dtag { word-spacing: .73em; } /* these two lines have many spaces, and a pixel space was a whole letter wide */
 .party .dtag { word-spacing: .62em; }
@@ -637,9 +674,9 @@ html:root .marquee h1.lit { background: none; filter: none; }
 }
 .gsearch .rnd:hover { background: rgba(127, 178, 255, .26); border-color: var(--cyan); }
 .gsearch .rnd:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
-#gsearch { padding-right: 152px; }
+#gsearch { padding-right: 182px; }
 /* A narrow phone: just RANDOM, so "Search games..." still fits beside it. */
-@media (max-width: 420px) { .gsearch .rnd span { display: none; } #gsearch { padding-right: 108px; } }
+@media (max-width: 420px) { .gsearch .rnd span { display: none; } #gsearch { padding-right: 130px; } #gsearch:placeholder-shown { padding-right: 108px; } }
 
 /* The thumbs up in the top right corner of a game card (js/likes.js). The round button is 32px; the box around it
    is 44px so a finger hits it easily. The game's name never reaches this corner (its padding-right keeps it clear). */
@@ -666,7 +703,6 @@ html:root .marquee h1.lit { background: none; filter: none; }
 .card .like.tight b { display: none; } /* A long game name on a narrow phone: no room for the number. */
 .like.pop svg { animation: likepop .45s cubic-bezier(.2, .9, .3, 1.4); }
 @keyframes likepop { 0% { transform: scale(.7); } 55% { transform: scale(1.28) rotate(-10deg); } 100% { transform: none; } }
-html.xmas .card::after { right: 50px; top: 18px; } /* The Christmas snowflake moves over to make room for the thumb. */
 
 /* "Like this game" under the game at game over, above Play next. */
 .likebtn {
@@ -719,7 +755,12 @@ html.xmas .card::after { right: 50px; top: 18px; } /* The Christmas snowflake mo
 .card .pvcap { position: absolute; z-index: 1; left: 18px; right: 18px; bottom: 14px; display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; }
 .card .pvcap b { font: 14px/1.3 var(--display); color: var(--ink); text-shadow: 0 1px 8px rgba(5, 6, 14, .9); }
 .card .pvcap i { flex: none; font: 9px/1 var(--display); font-style: normal; color: var(--on); background: var(--ink); border-radius: 6px; padding: 7px 9px; }
-html.xmas .card::before { z-index: 4; } /* The Christmas snow stays on top of the clip. */
+/* The same clip in the picture of a tile (the top 5 and the rows of games), under its place, NEW or ▲. */
+.tile { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.tile .pv { position: absolute; inset: 0; z-index: 1; overflow: hidden; background: var(--bg); opacity: 0; transition: opacity .25s; pointer-events: none; }
+.tile.previewing .pv { opacity: 1; }
+.tile .pv video { display: block; width: 100%; height: 100%; object-fit: cover; }
+.tpic > i { z-index: 2; }
 
 /* ---------- Jurtu TV (js/tv.js) ----------
    A new box of its own between the Daily Challenge and the games: a small screen that plays the best runs of the day,
@@ -966,6 +1007,9 @@ html.touchui .game.full .hud h2 { order: 1; flex: 1 1 0; min-width: 0; font-size
 html.touchui .game.full .hud .stat { order: 2; flex: none; gap: 3px; }
 html.touchui .game.full .hud .stat span { font-size: 9px; letter-spacing: 0; white-space: nowrap; }
 html.touchui .game.full .hud .stat b { font-size: 14px; }
+/* Small phones: scores of 6 and 7 digits still leave room for the sound button. */
+@media (max-width: 374px) { html.touchui .game.full .hud { gap: 5px; } html.touchui .game.full .hud .stat b { font-size: 12px; } }
+@media (max-width: 340px) { html.touchui .game.full .hud .stat b { font-size: 10px; } }
 /* A tablet: a bit bigger. */
 @media (min-width: 700px) and (min-height: 600px) {
   html.touchui .game.full .hud .back, html.touchui .game.full .hud .sound, html.touchui .game.full .hud .pausebtn { width: 50px; height: 50px; background-size: 24px 24px; }
@@ -1040,4 +1084,206 @@ html.touchui.lock .toasts { top: auto; bottom: max(14px, env(safe-area-inset-bot
   .ticker { height: calc(34px + env(safe-area-inset-bottom, 0px)); font-size: 10px; }
   .tk-live { font-size: 9px; }
   .tk-item small { font-size: 10px; }
+}
+
+/* Top 5 most played and the rows of games on the front page (js/shelves.js). While they are there, the big list of
+   every card (#menu) only shows for a search or a category picked in the sidebar. */
+#home.has-shelves:not(.browsing):not(.searching) > .menu { display: none; }
+#home.browsing > :is(.top5, .shelves), #home.searching > :is(.top5, .shelves, .tv) { display: none !important; }
+.shelves { display: grid; gap: 26px; min-width: 0; }
+.shelves:empty { display: none; }
+.top5, .shelf { display: grid; gap: 12px; min-width: 0; }
+.top5 {
+  padding: 16px 16px 14px; background: var(--glass); border: 1px solid var(--edge); border-radius: 14px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .07), 0 12px 28px -20px rgba(0, 0, 0, .9);
+}
+.top5 h2, .shelf h2 {
+  display: flex; align-items: center; gap: 8px; min-width: 0; margin: 0;
+  font: 11px/1.2 var(--display); letter-spacing: 1px; text-transform: uppercase; color: var(--ice);
+  text-shadow: 0 0 4px var(--bg), 0 0 10px var(--bg), 0 0 22px rgba(5, 6, 14, .85);
+}
+.top5 h2 { font-size: 12px; color: var(--gold); }
+.top5 h2 svg, .shelf h2 svg {
+  flex: none; width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+}
+.shelf-h { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.shelf-h h2 { margin-right: auto; }
+.shelf-all, .shelf-more {
+  flex: none; font: 10px/1 var(--display); color: var(--cyan); text-decoration: none; white-space: nowrap;
+  padding: 9px 11px; border: 1px solid var(--edge); border-radius: 8px; background: rgba(11, 16, 38, .6);
+  transition: border-color .2s, background .2s;
+}
+.shelf-all:hover, .shelf-more:hover { border-color: var(--cyan); background: rgba(127, 178, 255, .08); }
+.shelf-more { justify-self: center; padding: 13px 18px; font-size: 11px; color: var(--ink); }
+.shelf-all:focus-visible, .shelf-more:focus-visible, .sarr:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
+.sarr {
+  all: unset; box-sizing: border-box; flex: none; display: grid; place-items: center; width: 31px; height: 31px;
+  color: var(--ink); background: rgba(11, 16, 38, .6); border: 1px solid var(--edge); border-radius: 8px; cursor: pointer;
+  transition: border-color .2s, opacity .2s;
+}
+.sarr svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.sarr:hover:not(:disabled) { border-color: var(--cyan); }
+.sarr:disabled { opacity: .3; cursor: default; }
+@media (hover: none), (pointer: coarse) { .sarr { display: none !important; } } /* Phones and tablets slide the row with a finger. */
+/* The row itself: slides sideways. The padding leaves room for a tile's lift and focus ring. */
+.strip {
+  display: flex; gap: 12px; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity; scrollbar-width: none; padding: 7px 6px 8px; margin: -7px -6px -8px; scroll-padding-inline: 6px;
+}
+.strip::-webkit-scrollbar { display: none; }
+.tile {
+  all: unset; box-sizing: border-box; flex: 0 0 auto; width: 124px; display: grid; align-content: start; gap: 8px;
+  cursor: pointer; scroll-snap-align: start; -webkit-tap-highlight-color: transparent;
+}
+.tpic {
+  position: relative; display: block; aspect-ratio: 1; border-radius: 12px; overflow: hidden; background: var(--bg);
+  box-shadow: 0 0 0 1px var(--edge), 0 10px 22px -16px rgba(0, 0, 0, .9);
+  transition: transform .25s cubic-bezier(.2, .7, .3, 1), box-shadow .25s;
+}
+.tpic svg { display: block; width: 100%; height: 100%; }
+.tile.wait { cursor: default; pointer-events: none; } /* The empty places on the page before js/shelves.js fills the rows in. */
+.tile.wait .tpic { background: var(--panel); opacity: .6; }
+.shelf.wait h2 { opacity: .6; }
+html:not(.row-recent) .w-recent, .no-trending .w-trending, .no-new .w-new { display: none; } /* js/rows.js */
+.tile:hover .tpic { transform: translateY(-3px); box-shadow: 0 0 0 1px var(--ink), 0 16px 28px -14px rgba(242, 245, 255, .4); }
+.tile:active .tpic { transform: scale(.97); }
+.tile:focus-visible .tpic { outline: 3px solid var(--amber); outline-offset: 2px; }
+.tname {
+  font: 10px/1.4 var(--display); color: var(--ink); overflow: hidden; padding-bottom: .25em; margin-bottom: -.25em; /* Room for the tails of g, y and p. */
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+}
+.tnew, .tup {
+  position: absolute; top: 7px; left: 7px; padding: 4px 6px; border-radius: 5px;
+  font: 8px/1 var(--display); font-style: normal; letter-spacing: .5px; color: var(--on); background: var(--ink);
+}
+.tup { padding: 3px 6px; font-size: 11px; background: var(--gold); } /* Trending this week: played more than the week before. */
+/* The top 5: the five side by side on a computer, sliding on a phone. Place 1 to 3 get gold, silver and bronze. */
+.top5 .strip { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; overflow: visible; }
+.top5 .tile { width: auto; }
+.top5 .tname { font-size: 11px; }
+.trank {
+  position: absolute; left: 7px; bottom: 7px; display: grid; place-items: center; min-width: 30px; height: 30px; padding: 0 7px;
+  border-radius: 9px; font: 15px/1 var(--display); font-style: normal; color: var(--on); background: var(--ice);
+  box-shadow: 0 0 0 2px var(--bg), 0 6px 14px -4px rgba(0, 0, 0, .9);
+}
+.trank.r1 { background: linear-gradient(160deg, #fff0c4, var(--gold) 50%, #c9962e); }
+.trank.r2 { background: linear-gradient(160deg, #ffffff, #c9d1e8 50%, #8d97b6); }
+.trank.r3 { background: linear-gradient(160deg, #ffe0c4, #e0a06c 50%, #a5653c); }
+@media (max-width: 759px) {
+  .top5 { padding: 14px 0 12px; }
+  .top5 h2 { padding-inline: 14px; }
+  .top5 .strip { display: flex; overflow-x: auto; gap: 12px; padding-inline: 14px; margin-inline: 0; scroll-padding-inline: 14px; }
+  .top5 .tile { width: 132px; }
+  .tile { width: 104px; } /* Three and a bit across a phone, so it shows that the row goes on. */
+}
+@media (max-width: 559px) { .sarr { display: none !important; } }
+@media (prefers-reduced-motion: reduce) { .tpic { transition: none; } .tile:hover .tpic, .tile:active .tpic { transform: none; } }
+/* A row that goes on past the edge fades out there (js/shelves.js sets more-l and more-r). */
+.strip.more-r { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent); }
+.strip.more-l { -webkit-mask-image: linear-gradient(90deg, transparent, #000 48px); mask-image: linear-gradient(90deg, transparent, #000 48px); }
+.strip.more-l.more-r {
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 48px, #000 calc(100% - 48px), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 48px, #000 calc(100% - 48px), transparent);
+}
+
+/* The Leaderboard on a phone (js/boardpick.js): one button with the game that is showing, and the game buttons in a
+   side panel that slides in from the left, instead of one row of buttons that slides sideways. */
+.bpick, .bpclose, .bpdim { display: none; }
+.tabs button svg { display: none; } /* The games' pictures are only for the phone's list. */
+@media (max-width: 759px) {
+  .boards .bpick {
+    all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px;
+    padding: 9px 12px 9px 9px; cursor: pointer; background: var(--glass); border: 1px solid var(--edge); border-radius: 12px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .07); -webkit-tap-highlight-color: transparent;
+  }
+  .boards .bpick:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
+  .boards .bpick:active { border-color: var(--cyan); }
+  .bppic { flex: none; width: 42px; height: 42px; border-radius: 9px; overflow: hidden; background: var(--bg); box-shadow: 0 0 0 1px var(--edge); }
+  .bppic svg { display: block; width: 100%; height: 100%; }
+  .bpname { flex: 1; min-width: 0; font: 12px/1.3 var(--display); color: var(--ink); overflow-wrap: anywhere; }
+  .bpmore {
+    flex: none; display: flex; align-items: center; gap: 7px; padding: 9px 10px; border-radius: 8px;
+    font: 9px/1 var(--display); color: var(--on); background: var(--gold);
+  }
+  .bpmore svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+  /* The panel: the game buttons, one under the other. */
+  .boards #btabs {
+    position: fixed; z-index: 12; top: 0; bottom: 0; left: 0; width: min(312px, 86vw); margin: 0;
+    display: flex; flex-direction: column; flex-wrap: nowrap; gap: 6px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain;
+    padding: 66px 12px calc(18px + env(safe-area-inset-bottom)); padding-left: max(12px, env(safe-area-inset-left));
+    background: linear-gradient(180deg, #0b1026, #070a18); border-right: 1px solid var(--edge);
+    -webkit-mask-image: none; mask-image: none;
+    transform: translateX(-105%); visibility: hidden; transition: transform .24s cubic-bezier(.2, .7, .3, 1), visibility 0s .24s;
+  }
+  .boards.picking #btabs { transform: none; visibility: visible; transition: transform .24s cubic-bezier(.2, .7, .3, 1); box-shadow: 24px 0 60px rgba(0, 0, 0, .65); }
+  .boards #btabs::before {
+    content: "PICK A GAME"; position: absolute; top: 27px; left: 16px;
+    font: 11px/1 var(--display); letter-spacing: 1px; color: var(--gold);
+  }
+  .boards #btabs button {
+    flex: none; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 50px; padding: 5px 10px 5px 6px;
+    font-size: 10px; line-height: 1.3; letter-spacing: 0; text-align: left; white-space: normal;
+  }
+  .boards #btabs button svg { display: block; flex: none; width: 38px; height: 38px; border-radius: 8px; background: var(--bg); box-shadow: 0 0 0 1px var(--edge); }
+  .boards #btabs button[aria-pressed="true"] svg { box-shadow: 0 0 0 2px var(--on); }
+  .boards.picking .bpclose {
+    all: unset; box-sizing: border-box; position: fixed; z-index: 13; top: 12px; left: calc(min(312px, 86vw) - 56px);
+    display: grid; place-items: center; width: 44px; height: 44px; border-radius: 10px; cursor: pointer;
+    font: 16px/1 var(--display); color: var(--ink); background: rgba(11, 16, 38, .9); border: 1px solid var(--edge);
+  }
+  .boards .bpclose:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
+  .boards .bpdim:not([hidden]) { display: block; position: fixed; inset: 0; z-index: 11; background: rgba(2, 3, 8, .62); }
+  html.bp-open, html.bp-open body { overflow: hidden; }
+}
+@media (max-width: 759px) and (prefers-reduced-motion: reduce) { .boards #btabs, .boards.picking #btabs { transition: none; } }
+@media (max-width: 400px) { .top5 .tile { width: 116px; } } /* A bit of the third game shows, so it is clear that the top 5 slides. */
+
+/* ---------- Big screens (1180 px and wider, where the full sidebar shows; it was 1360 px at first, too wide for a Mac's
+   Safari window that is not full screen): the front page sits on the left, next to the sidebar, and Jurtu TV gets
+   a column of its own on the right, in the room the page left empty there. Its top is level with the top 5 (the
+   third row of the page: the title and the search box come first), and it goes down with the page (sticky), so it
+   stays in view while the rows of games scroll by. It is the same box as on smaller screens, only stacked: the screen on top, then
+   the game, player and score, then PLAY, then the channels by name. Narrower screens keep one column with
+   the TV between the rows. Here the TV stays while searching or with a category picked too, as it is beside the
+   games and not above them (on smaller screens it steps aside then, so the games come up). ---------- */
+@media (min-width: 1180px) {
+  /* The page takes the whole width of the window (oliver, 22 Dec 2026: a big iMac screen was half empty when it
+     stopped at 1180 px), and the TV column grows with it, from 320 px up to 440 px. */
+  .wrap { max-width: none; margin: 0; }
+  .wrap > :is(.boards, .profile) { width: 100%; max-width: 860px; } /* The Leaderboard and My badges keep their width. */
+  #home { --tvw: clamp(320px, 20vw, 440px); grid-template-columns: minmax(0, 1fr) var(--tvw); column-gap: 28px; }
+  #home .shelves .tile { width: clamp(124px, calc((100% - 84px) / 8), 190px); } /* Bigger games in the rows when there is room: eight fill a row. */
+  #home .menu { grid-template-columns: repeat(auto-fill, minmax(min(340px, 40%), 1fr)); } /* Search results and categories: more cards across on a wide screen. */
+  #home > * { grid-column: 1; }
+  #home > .tv {
+    grid-column: 2; grid-row: 3 / span 4; align-self: start; position: sticky; top: 16px; /* Row 3: level with the top 5. */
+    grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: "tag" "set" "info"; padding: 16px 18px 18px;
+    /* As long as the top 5 to the Daily Challenge (--tvlen, from js/tv.js), but never longer than the window, so the
+       channels at the bottom stay in view while it goes down with the page. The screen gets the extra room.
+       72 px: 16 above it, and the record strip with a little air below. */
+    min-height: min(var(--tvlen, 0px), calc(100vh - 72px));
+  }
+  .tv .tvtag { margin: 0 0 12px; font-size: 9px; letter-spacing: .5px; white-space: nowrap; } /* "JURTU TV · BEST RUNS OF THE DAY" on one line. */
+  .tv .tvset { width: 100%; margin: 0 0 14px; align-self: stretch; grid-template-rows: minmax(0, 1fr) auto; align-content: stretch; }
+  /* At least 4:3 (less in a low window, so the channels still fit), taller when the box is longer. contain: the picture in
+     it, which has its height in pixels, must not hold the box open when the window gets smaller. */
+  .tv .tvscreen { aspect-ratio: auto; contain: size; min-height: clamp(130px, calc(100vh - 440px), calc((var(--tvw) - 38px) * .75)); }
+  .tv .tvinfo { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "game score" "who score" "btns btns"; column-gap: 14px; align-items: start; }
+  .tv .tvgame { grid-area: game; font-size: 17px; margin: 0 0 6px; }
+  .tv .tvwho { grid-area: who; }
+  .tv .tvwho span { min-height: 3em; } /* Room for two lines, so nothing under the box moves between channels. */
+  .tv .tvscore { grid-area: score; margin: 0; flex-direction: column; align-items: flex-end; gap: 6px; }
+  /* PLAY across the box, and under it the channels by name, one under the other (oliver: "under it Snake, Ski Runner
+     and Sleigh Ride, and you click that"). */
+  .tv .tvbtns { grid-area: btns; display: flex; flex-direction: column; gap: 6px; margin-top: 14px; }
+  .tv .tvplay { order: -1; width: 100%; margin: 0 0 6px; padding: 15px 10px; overflow: hidden; text-overflow: ellipsis; }
+  .tv .tvchs { margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .tv .tvchs button { width: 100%; height: 38px; padding: 0 12px 0 8px; justify-content: flex-start; gap: 10px; font-size: 11px; text-align: left; }
+  .tv .tvchs button i { width: 22px; height: 22px; font-size: 12px; flex: none; }
+  .tv .tvplay span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* Just "PLAY": the name is right above it. */
+  .tv .tvchs button span { position: static; width: auto; height: auto; overflow: hidden; clip-path: none; text-overflow: ellipsis; white-space: nowrap; padding-bottom: .25em; margin-bottom: -.25em; }
+  html #home:is(.searching, .browsing) > .tv { display: grid !important; }
+  /* A short list (Recently played with nothing in it): the last row takes the spare height beside the TV, not the heading. */
+  #home.browsing { grid-template-rows: repeat(5, auto) 1fr; }
+  #home.browsing > .site-foot { align-content: start; }
 }

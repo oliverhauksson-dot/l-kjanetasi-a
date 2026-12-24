@@ -115,6 +115,12 @@
     fold.onlostpointercapture=()=>{foldId=null;keys.Space=false;fold.style.background=''};
     for(const control of [stick,fold])control.onclick=e=>e.stopPropagation();
     document.getElementById('stopFlight').onclick=e=>{e.stopPropagation();pause(true)};
+    // A second finger never makes a click while the first one is on the stick, so the pause button reacts to the touch itself.
+    // The pause screen is then there before the finger is up, and on a low phone screen Main menu can lie right under it, so
+    // its buttons wait a moment.
+    let stopAt=-1e9;
+    document.getElementById('stopFlight').onpointerdown=e=>{e.stopPropagation();pause(true);stopAt=performance.now()};
+    document.getElementById('pause').addEventListener('click',e=>{if(performance.now()-stopAt<700)e.stopPropagation()},true);
     document.getElementById('skip').onclick=()=>{if(state==='intro'&&!paused)launch()};
     if(matchMedia('(pointer:coarse),(hover:none)').matches){
       document.getElementById('retry').textContent='Tap to retry ↗';

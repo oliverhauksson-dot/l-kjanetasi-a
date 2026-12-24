@@ -47,24 +47,25 @@
   Q('geo-ia', 'geo', 'Name a country whose name ends in -IA', `
 1: Russia; India; Australia; Austria; Colombia
 2: Croatia; Bulgaria; Romania; Serbia; Slovakia; Slovenia; Nigeria; Indonesia; Malaysia; Georgia; Saudi Arabia; Syria; Estonia; Latvia; Lithuania; Albania; Bolivia; Ethiopia; Tunisia; Algeria; Mongolia
-3: Cambodia; Czechia; Armenia; Namibia; Zambia; Tanzania; Somalia; Liberia; Gambia=The Gambia; North Macedonia=Macedonia; Bosnia
+3: Cambodia; Czechia; Armenia; Namibia; Zambia; Tanzania; Somalia; Liberia; Gambia=The Gambia; North Macedonia=Macedonia; Bosnia=Bosnia and Herzegovina
 4: Mauritania; Micronesia; Saint Lucia=St Lucia
 no: Kenya=Libya>Close, but that ends in -YA!`);
   Q('geo-landlocked', 'geo', 'Name a country with no coastline (landlocked)', `
 1: Switzerland; Austria; Hungary; Czechia=Czech Republic; Mongolia
 2: Nepal; Bolivia; Paraguay; Luxembourg; Afghanistan; Kazakhstan; Belarus; Slovakia; Serbia; Liechtenstein; Vatican City=Vatican; San Marino; Andorra; Ethiopia; Uganda; Zimbabwe; Zambia; Chad; Mali; Niger
 3: Bhutan; Laos; Uzbekistan; Kyrgyzstan; Tajikistan; Turkmenistan; Moldova; North Macedonia=Macedonia; Kosovo; Armenia; Azerbaijan; Rwanda; Burundi; Malawi; Botswana; South Sudan
-4: Lesotho; Eswatini=Swaziland; Burkina Faso; Central African Republic=CAR`);
+4: Lesotho; Eswatini=Swaziland; Burkina Faso; Central African Republic=CAR
+no: Australia>Not even close, Australia has coast all the way around!;Gambia=The Gambia>Tiny, but it has a coast!`);
   Q('geo-africa', 'geo', 'Name a country in Africa', `
 1: Egypt; South Africa; Nigeria; Kenya; Morocco
-2: Ghana; Ethiopia; Algeria; Tunisia; Libya; Sudan; Somalia; Tanzania; Uganda; Zimbabwe; Madagascar; Senegal; Cameroon; Congo=Republic of the Congo; DR Congo=Democratic Republic of the Congo=DRC=Congo-Kinshasa; Angola; Ivory Coast=Côte d'Ivoire; Mali; Namibia; Rwanda; Zambia; Mozambique; Botswana
+2: Ghana; Ethiopia; Algeria; Tunisia; Libya; Sudan; Somalia; Tanzania; Uganda; Zimbabwe; Madagascar; Senegal; Cameroon; Congo=Republic of the Congo=Republic of Congo=Congo-Brazzaville; DR Congo=Democratic Republic of the Congo=DRC=Congo-Kinshasa=Democratic Republic of Congo; Angola; Ivory Coast=Côte d'Ivoire; Mali; Namibia; Rwanda; Zambia; Mozambique; Botswana
 3: Niger; Chad; Liberia; Sierra Leone; Gambia=The Gambia; Guinea; Burkina Faso; Benin; Togo; Gabon; Eritrea; Djibouti; Malawi; Lesotho; Eswatini=Swaziland; Mauritius; Mauritania; South Sudan; Burundi; Cape Verde=Cabo Verde; Seychelles; Central African Republic=CAR
 4: Equatorial Guinea; Guinea-Bissau; Comoros; São Tomé and Príncipe=Sao Tome`);
   Q('geo-eu-capital', 'geo', 'Name a capital city in Europe', `
 1: London; Paris; Berlin; Rome; Madrid; Reykjavík; Oslo; Copenhagen; Stockholm
 2: Helsinki; Dublin; Lisbon; Amsterdam; Brussels; Vienna; Athens; Warsaw; Prague; Budapest; Bern; Moscow; Kyiv=Kiev; Tallinn; Riga; Vilnius; Bucharest
 3: Sofia; Belgrade; Zagreb; Ljubljana; Bratislava; Luxembourg; Monaco; Valletta; Minsk; Tirana; Sarajevo; Skopje; Podgorica; Chișinău; Nicosia; Edinburgh; Cardiff; Belfast
-4: Andorra la Vella; San Marino; Vatican City; Vaduz; Pristina; Tórshavn
+4: Andorra la Vella; San Marino; Vatican City=Vatican; Vaduz; Pristina; Tórshavn
 no: Geneva=Zurich>Not the capital! It is Bern.;Barcelona>Not the capital! It is Madrid.;Milan=Venice>Not the capital! It is Rome.;Istanbul>Not the capital, and Turkey's capital Ankara is in Asia!`);
   Q('geo-us-state', 'geo', 'Name a US state', `
 1: California; Texas; Florida; New York; Hawaii; Alaska
@@ -73,9 +74,9 @@ no: Geneva=Zurich>Not the capital! It is Bern.;Barcelona>Not the capital! It is 
 4: Delaware; Rhode Island; New Hampshire; North Dakota; Wyoming; Vermont`);
   Q('geo-island', 'geo', 'Name a country made of one or more islands', `
 1: Iceland; Japan; Madagascar; Cuba; Jamaica; Ireland; New Zealand; United Kingdom=UK=Great Britain=Britain
-2: Philippines; Indonesia; Sri Lanka; Malta; Cyprus; Singapore; Taiwan; Fiji; Maldives; Bahamas; Haiti; Dominican Republic; Australia; Barbados; Trinidad and Tobago; Mauritius; Seychelles
-3: Bahrain; Papua New Guinea; Samoa; Tonga; Vanuatu; Solomon Islands; Cape Verde=Cabo Verde; Comoros; Saint Lucia=St Lucia; Grenada; Dominica; Antigua and Barbuda; East Timor=Timor-Leste; Brunei
-4: Tuvalu; Kiribati; Nauru; Palau; Marshall Islands; Micronesia; Saint Kitts and Nevis=St Kitts and Nevis; Saint Vincent and the Grenadines=St Vincent; São Tomé and Príncipe=Sao Tome
+2: Philippines; Indonesia; Sri Lanka; Malta; Cyprus; Singapore; Taiwan; Fiji; Maldives; Bahamas; Haiti; Dominican Republic; Australia; Barbados; Trinidad and Tobago=Trinidad; Mauritius; Seychelles
+3: Bahrain; Papua New Guinea; Samoa; Tonga; Vanuatu; Solomon Islands; Cape Verde=Cabo Verde; Comoros; Saint Lucia=St Lucia; Grenada; Dominica; Antigua and Barbuda=Antigua; East Timor=Timor-Leste; Brunei
+4: Tuvalu; Kiribati; Nauru; Palau; Marshall Islands; Micronesia; Saint Kitts and Nevis=St Kitts and Nevis=St Kitts; Saint Vincent and the Grenadines=St Vincent; São Tomé and Príncipe=Sao Tome
 no: Greenland>Greenland is part of Denmark, not its own country (yet)!;Hawaii>Hawaii is a US state!;Faroe Islands=Faroes>The Faroes belong to Denmark!`);
   Q('geo-south-america', 'geo', 'Name a country in South America', `
 1: Brazil; Argentina
@@ -88,7 +89,7 @@ no: Mexico>Mexico is in North America!;French Guiana>French Guiana is part of Fr
 2: Netherlands=Holland; Belgium; Portugal; Austria; Ireland; Greece; Finland
 3: Luxembourg; Estonia; Latvia; Lithuania; Slovakia; Slovenia; Croatia; Malta; Cyprus; Bulgaria
 4: Monaco; San Marino; Vatican City=Vatican; Andorra; Montenegro; Kosovo
-no: Denmark=Sweden=Poland=Hungary=Czechia=Czech Republic=Romania>In the EU, but they still have their own money!;Iceland=Norway=Switzerland=United Kingdom=UK>Not the euro, they have their own money!`);
+no: Denmark=Sweden=Poland=Hungary=Czechia=Czech Republic=Romania>In the EU, but they still have their own money!;Iceland=Norway=Switzerland=United Kingdom=UK>Not the euro, they have their own money!;Australia>Wrong side of the world! They pay with Australian dollars.`);
   Q('geo-asia-capital', 'geo', 'Name a capital city in Asia', `
 1: Tokyo; Beijing; Seoul; Bangkok; New Delhi=Delhi
 2: Manila; Jakarta; Hanoi; Kuala Lumpur; Singapore; Taipei; Kabul; Tehran; Baghdad; Riyadh; Islamabad; Dhaka; Kathmandu; Doha; Abu Dhabi; Beirut; Damascus; Ankara
@@ -99,7 +100,7 @@ no: Hong Kong>Hong Kong is a city in China, not a capital!;Mumbai>Not the capita
 1: France; Austria; Poland
 2: Switzerland; Netherlands=Holland; Denmark; Belgium
 3: Czechia=Czech Republic; Luxembourg
-no: Italy>Close, but the Alps are in the way. Switzerland and Austria are between them!;Hungary>Austria is in between!`);
+no: Italy>Close, but the Alps are in the way. Switzerland and Austria are between them!;Hungary>Austria is in between!;Australia>That one is on the other side of the world!`);
   Q('geo-m', 'geo', 'Name a country that starts with M', `
 1: Mexico; Morocco; Malta
 2: Madagascar; Malaysia; Maldives; Mali; Monaco; Mongolia; Montenegro; Mozambique
@@ -171,10 +172,10 @@ no: Harlem Globetrotters=Globetrotters>Famous, but not in the NBA!;Seattle Super
 4: Stewart; Arrows; Ligier; Prost; Super Aguri; Spyker; Midland; March; BRM; Cooper; Vanwall; Maserati; Matra; Wolf; Shadow; Hesketh; Lola; Simtek; Pacific; Forti; Zakspeed; Osella; Toleman; Penske; Surtees; Ensign; Fittipaldi=Copersucar; Lancia; Leyton House; Onyx; Larrousse; Footwork; Coloni
 no: Porsche=Lamborghini=Bugatti>Fast cars, but they never had their own F1 team like that!`);
   Q('sp-hosts', 'sport', 'Name a country that has hosted the Summer Olympics', `
-1: Greece; USA=United States=America; United Kingdom=UK=Great Britain=Britain=England; China; Japan; France; Brazil
+1: Greece; USA=United States=United States of America=America=US; United Kingdom=UK=Great Britain=Britain=England; China; Japan; France; Brazil
 2: Australia; Spain; Germany; Italy; Mexico; Canada; Russia=Soviet Union=USSR; South Korea=Korea
 3: Sweden; Netherlands=Holland; Belgium; Finland
-no: Norway>Only the WINTER Olympics (1952 and 1994)!;Switzerland=Austria=Bosnia=Yugoslavia>Only the WINTER Olympics!;Iceland>Not yet!;India>Not yet!`);
+no: Norway>Only the WINTER Olympics (1952 and 1994)!;Switzerland=Austria=Bosnia=Yugoslavia>Only the WINTER Olympics!;Iceland>Not yet!;India>Not yet!;North Korea>Never! Wrong Korea.`);
   Q('sp-position', 'sport', 'Name a position in football (soccer)', `
 1: Goalkeeper=Keeper=Goalie; Defender; Midfielder; Striker
 2: Winger; Centre-back=Center back=CB; Full-back; Left-back=LB; Right-back=RB; Forward; Wing-back; Attacking midfielder=CAM; Defensive midfielder=CDM; Central midfielder=CM
@@ -255,8 +256,8 @@ no: Yoko Ono=Yoko>Married to John, but not a Beatle!;Mick Jagger=Elvis>Not a Bea
 no: Shake It Off=Love Story=Anti-Hero=Cruel Summer=Blank Space>That is a song, not an album!`);
   Q('mu-eurovision', 'music', 'Name a country that has won Eurovision', `
 1: Sweden; Ireland; Ukraine; Italy
-2: United Kingdom=UK; France; Netherlands=Holland; Israel; Norway; Denmark; Finland; Switzerland; Austria; Germany; Portugal; Bulgaria
-3: Luxembourg; Spain; Russia; Serbia; Greece; Estonia; Latvia; Turkey; Azerbaijan; Belgium
+2: United Kingdom=UK=Great Britain=Britain; France; Netherlands=Holland; Israel; Norway; Denmark; Finland; Switzerland; Austria; Germany; Portugal; Bulgaria
+3: Luxembourg; Spain; Russia; Serbia; Greece; Estonia; Latvia; Turkey=Türkiye; Azerbaijan; Belgium
 4: Yugoslavia; Monaco
 no: Iceland>Never! So close in 1999 and 2009 (second place both times).;Australia>They take part, but have never won!;Poland=Hungary=Croatia=Malta=Cyprus=Lithuania=Moldova=Romania=Albania=Armenia=Georgia>Never won (yet)!`);
   Q('mu-bts', 'music', 'Name a member of BTS', `
@@ -390,10 +391,8 @@ no: Theon>He grew up with them, but he's a Greyjoy!`);
 3: Martell; Tully; Bolton; Frey
 4: Arryn; Mormont; Tarly; Umber; Karstark; Hightower; Velaryon; Reed; Florent; Redwyne; Dayne; Manderly; Royce; Blackwood; Bracken`);
   Q('k-friends', 'screen', 'Name one of the six friends in Friends', `
-1: Ross; Rachel; Joey; Chandler
-2: Monica; Phoebe
-3: Ross Geller; Rachel Green; Joey Tribbiani; Chandler Bing
-4: Monica Geller; Phoebe Buffay
+1: Ross=Ross Geller; Rachel=Rachel Green; Joey=Joey Tribbiani; Chandler=Chandler Bing
+2: Monica=Monica Geller; Phoebe=Phoebe Buffay
 no: Gunther=Janice=Mike=Emily=Ben=Carol=Susan>Not one of the six friends!`);
   Q('k-simpsons', 'screen', 'Name a member of the Simpson family', `
 1: Homer; Bart; Lisa; Marge
@@ -485,8 +484,9 @@ no: Spider-Man=Black Panther=Doctor Strange=Ant-Man=Scarlet Witch=Vision=Falcon=
   Q('k-starwars-films', 'screen', 'Name a Star Wars movie (any title, with or without its episode number)', `
 1: A New Hope; The Empire Strikes Back=Empire Strikes Back; Return of the Jedi
 2: The Phantom Menace=Phantom Menace; Revenge of the Sith; The Force Awakens; Attack of the Clones
-3: The Last Jedi; The Rise of Skywalker; Rogue One
-4: Solo; The Clone Wars`);
+3: The Last Jedi; The Rise of Skywalker; Rogue One; The Mandalorian and Grogu
+4: Solo; The Clone Wars
+strip: astarwarsstory$; ^starwars; ^episode(i[vx]|v?i{0,3}|[1-9]); ^(the|a(?=newhope))`);
   Q('k-hp-books', 'books', 'Name a Harry Potter book (the 7 main ones)', `
 1: Philosopher's Stone=Sorcerer's Stone=Harry Potter and the Philosopher's Stone; Deathly Hallows
 2: Chamber of Secrets; Prisoner of Azkaban; Goblet of Fire
@@ -722,7 +722,7 @@ no: Mediterranean=Baltic=Caribbean=North Sea=Red Sea>That's a sea, not an ocean!
 2: Finland
 3: Greenland; Faroe Islands=Faroes=Færeyjar
 4: Åland=Aland=Åland Islands; Svalbard; Jan Mayen
-no: Estonia=Netherlands=Scotland=Germany>Not a Nordic land!`);
+no: Estonia=Netherlands=Scotland=Germany>Not a Nordic land!;Ireland>Only the name is close to Iceland!`);
   Q('k-uk', 'geo', 'Name a part of the United Kingdom, or one of its island lands nearby', `
 1: England; Scotland; Wales
 2: Northern Ireland
@@ -742,7 +742,7 @@ no: Guyana=Ghana>Close, but no!`);
   Q('k-equator', 'geo', 'Name a country the equator goes through', `
 1: Brazil; Ecuador; Kenya; Indonesia
 2: Colombia; Uganda; Gabon; Somalia
-3: DR Congo=Congo DR=Democratic Republic of the Congo=Zaire; Republic of the Congo=Congo; São Tomé and Príncipe=Sao Tome=São Tomé
+3: DR Congo=Congo DR=Democratic Republic of the Congo=Democratic Republic of Congo=DRC=Congo-Kinshasa=Zaire; Republic of the Congo=Congo=Republic of Congo=Congo-Brazzaville; São Tomé and Príncipe=Sao Tome=São Tomé
 4: Kiribati; Maldives
 no: Peru=Venezuela=Tanzania=Ethiopia=Nigeria=Malaysia=Singapore>Close, but the equator misses it!`);
   Q('k-danube', 'geo', 'Name a country the Danube river flows through', `
@@ -750,19 +750,19 @@ no: Peru=Venezuela=Tanzania=Ethiopia=Nigeria=Malaysia=Singapore>Close, but the e
 2: Slovakia; Serbia; Romania
 3: Bulgaria; Croatia
 4: Moldova; Ukraine
-no: Czechia=Czech Republic=Switzerland=Poland=Italy=Bosnia>Not on the Danube!`);
+no: Czechia=Czech Republic=Switzerland=Poland=Italy=Bosnia>Not on the Danube!;Australia>The Danube is in Europe!`);
   Q('k-nile', 'geo', 'Name a country the Nile river (or its branches) flows through', `
 1: Egypt; Sudan
 2: Uganda; Ethiopia; South Sudan
 3: Kenya; Tanzania; Rwanda; Burundi
-4: DR Congo=Democratic Republic of the Congo=Congo; Eritrea
-no: Libya=Chad=Somalia>Not on the Nile!`);
+4: DR Congo=Democratic Republic of the Congo=Democratic Republic of Congo=DRC=Congo-Kinshasa=Congo; Eritrea
+no: Libya=Chad=Somalia>Not on the Nile!;Republic of the Congo=Republic of Congo=Congo-Brazzaville>So close! It is the other Congo.`);
   Q('k-alps', 'geo', 'Name a country that has part of the Alps', `
 1: Switzerland; Austria; France; Italy
 2: Germany; Slovenia
 3: Liechtenstein
 4: Monaco
-no: Spain=Norway=Andorra=Czechia>Mountains, but not the Alps!`);
+no: Spain=Norway=Andorra=Czechia>Mountains, but not the Alps!;Australia>It has a few Alps of its own, but not these ones!`);
   Q('k-andes', 'geo', 'Name a country the Andes mountains run through', `
 1: Peru; Chile; Argentina
 2: Bolivia; Colombia; Ecuador
@@ -784,7 +784,7 @@ no: Poland=Czechia=Hungary=East Germany=Bulgaria=Romania=Mongolia=Finland=Afghan
 1: China; Ukraine; Finland; Norway
 2: Kazakhstan; Mongolia; Belarus; Estonia; Latvia; Georgia
 3: Poland; Lithuania; Azerbaijan; North Korea
-no: Japan=United States=USA>Very close across the sea, but no land border!`);
+no: Japan=United States=USA>Very close across the sea, but no land border!;South Korea>Wrong Korea!`);
   Q('k-china-border', 'geo', 'Name a country that borders China', `
 1: India; Russia; Mongolia; North Korea
 2: Pakistan; Nepal; Vietnam; Kazakhstan; Afghanistan
@@ -832,10 +832,10 @@ no: Sydney=Melbourne=Perth=Brisbane=Canberra>That's a city!`);
 no: Washington DC=New Orleans=Miami=Milwaukee>That's a city!`);
   Q('k-flag-cross', 'geo', 'Name a country with a cross on its flag', `
 1: Switzerland; Denmark; Norway; Sweden; Iceland; Finland; England
-2: United Kingdom=UK=Britain; Greece; Georgia; Australia; New Zealand
-3: Scotland; Tonga; Dominican Republic; Malta; Jamaica; Burundi; Faroe Islands
+2: United Kingdom=UK=Britain=Great Britain; Greece; Georgia; Australia; New Zealand
+3: Scotland; Tonga; Dominican Republic; Malta; Jamaica; Burundi; Faroe Islands=Faroes
 4: Fiji; Tuvalu; Dominica
-no: Japan=Turkey=China=Canada>No cross on that flag!`);
+no: Japan=Turkey=China=Canada>No cross on that flag!;Ireland>No cross, just green, white and orange stripes!`);
   /* Iceland */
   Q('k-is-euro16', 'iceland', 'Name a player in Iceland\'s squad at Euro 2016', `
 1: Gylfi Þór Sigurðsson=Gylfi=Gylfi Sigurðsson; Aron Einar Gunnarsson=Aron Einar=Aron Gunnarsson; Hannes Þór Halldórsson=Hannes=Hannes Halldórsson
@@ -846,7 +846,7 @@ no: Lars Lagerbäck=Lars=Heimir Hallgrímsson=Heimir>He was a coach, not a playe
   Q('k-is-opp', 'iceland', 'Name a team Iceland\'s men played at Euro 2016 or the 2018 World Cup', `
 1: England; France; Argentina; Portugal
 2: Croatia; Nigeria; Austria; Hungary
-no: Wales=Belgium=Germany=Spain=Netherlands>Iceland didn't play them there!`);
+no: Wales=Belgium=Germany=Spain=Netherlands>Iceland didn't play them there!;Australia>Iceland didn't play them there, that one is down under!`);
   Q('k-is-hverfi', 'iceland', 'Name a neighbourhood (hverfi) in Reykjavík', `
 1: Vesturbær; Breiðholt; Grafarvogur; Miðbær=Miðborg=Downtown
 2: Hlíðar; Laugardalur; Árbær; Grafarholt; Fossvogur; Háaleiti; Kjalarnes; Úlfarsárdalur; Norðlingaholt; Bústaðahverfi; Skerjafjörður
@@ -1094,7 +1094,7 @@ no: Aslan>He's the lion!;Mr. Tumnus=Tumnus=White Witch=Jadis>In the books, but n
 1: The Cat in the Hat=Cat in the Hat; How the Grinch Stole Christmas=The Grinch=Grinch; Green Eggs and Ham
 2: The Lorax=Lorax; Horton Hears a Who; Oh, the Places You'll Go=Oh the Places You'll Go; One Fish Two Fish Red Fish Blue Fish=One Fish Two Fish
 3: Fox in Socks; Hop on Pop; The Sneetches; Yertle the Turtle; Horton Hatches the Egg; The Cat in the Hat Comes Back; There's a Wocket in My Pocket; Dr. Seuss's ABC
-4: The Butter Battle Book; Bartholomew and the Oobleck; If I Ran the Zoo; If I Ran the Circus; McElligot's Pool; The 500 Hats of Bartholomew Cubbins; And to Think That I Saw It on Mulberry Street; Oh, the Thinks You Can Think; Mr. Brown Can Moo; I Can Read with My Eyes Shut; Ten Apples Up on Top; Great Day for Up; Happy Birthday to You; Thidwick the Big-Hearted Moose; The King's Stilts; Gertrude McFuzz; Did I Ever Tell You How Lucky You Are`);
+4: The Butter Battle Book; Bartholomew and the Oobleck; If I Ran the Zoo; If I Ran the Circus; McElligot's Pool; The 500 Hats of Bartholomew Cubbins; And to Think That I Saw It on Mulberry Street=Mulberry Street; Oh, the Thinks You Can Think; Mr. Brown Can Moo; I Can Read with My Eyes Shut; Ten Apples Up on Top; Great Day for Up; Happy Birthday to You; Thidwick the Big-Hearted Moose; The King's Stilts; Gertrude McFuzz; Did I Ever Tell You How Lucky You Are`);
   Q('k-zelda', 'games', 'Name a Legend of Zelda game', `
 1: Breath of the Wild; Tears of the Kingdom; Ocarina of Time
 2: Majora's Mask; Twilight Princess; The Wind Waker=Wind Waker; Skyward Sword; A Link to the Past; Link's Awakening
@@ -1671,8 +1671,8 @@ no: Song=Album=Band=Singer=Music>Too general! Name a genre.`);
   Q('e-country', 'geo', 'Name a country', `
 1: USA=United States=United States of America=America=US; France; Germany; Spain; Italy; Canada; Brazil
 2: United Kingdom=UK=Britain=Great Britain; China; Japan; India; Russia; Australia; Mexico; Egypt; Argentina; Sweden; Norway; Denmark; Finland; Iceland; Ireland=Republic of Ireland; Netherlands=Holland; Belgium; Switzerland; Austria; Poland; Portugal; Greece; Turkey=Türkiye; South Africa; Nigeria; Kenya; Thailand; Vietnam; South Korea=Korea; Indonesia; Saudi Arabia; Chile; Colombia; Peru; Cuba; New Zealand; England; Scotland; Wales; Israel; Ukraine; Morocco; Jamaica; Pakistan; Philippines
-3: Hungary; Czechia=Czech Republic; Romania; Bulgaria; Croatia; Serbia; Slovakia; Slovenia; Lithuania; Latvia; Estonia; Luxembourg; Malta; Cyprus; Monaco; Liechtenstein; Andorra; San Marino; Vatican City=Vatican; Belarus; Moldova; Albania; Bosnia and Herzegovina=Bosnia; Montenegro; North Macedonia=Macedonia; Georgia; Armenia; Azerbaijan; Kazakhstan; Uzbekistan; Mongolia; Nepal; Bangladesh; Sri Lanka; Afghanistan; Iran; Iraq; Syria; Lebanon; Jordan; Yemen; Oman; Qatar; Kuwait; Bahrain; United Arab Emirates=UAE; Singapore; Malaysia; Cambodia; Laos; Myanmar=Burma; Taiwan; North Korea; Ethiopia; Ghana; Tanzania; Uganda; Algeria; Tunisia; Libya; Sudan; Senegal; Cameroon; Zimbabwe; Zambia; Angola; Madagascar; Venezuela; Ecuador; Bolivia; Paraguay; Uruguay; Costa Rica; Panama; Guatemala; Honduras; Haiti; Dominican Republic; Bahamas; Barbados; Trinidad and Tobago; Fiji; Papua New Guinea; Northern Ireland; Greenland; Palestine; Congo=Republic of the Congo=Congo-Brazzaville; DR Congo=Democratic Republic of the Congo=DRC=Congo-Kinshasa; Ivory Coast=Côte d'Ivoire=Cote d'Ivoire
-4: Benin; Botswana; Burkina Faso; Burundi; Cape Verde=Cabo Verde; Central African Republic; Chad; Comoros; Djibouti; Equatorial Guinea; Eritrea; Eswatini=Swaziland; Gabon; Gambia=The Gambia; Guinea; Guinea-Bissau; Lesotho; Liberia; Malawi; Mali; Mauritania; Mauritius; Mozambique; Namibia; Niger; Rwanda; São Tomé and Príncipe=Sao Tome and Principe=Sao Tome; Seychelles; Sierra Leone; Somalia; South Sudan; Togo; Bhutan; Brunei; Maldives; Tajikistan; Turkmenistan; Kyrgyzstan; Timor-Leste=East Timor; Kosovo; Antigua and Barbuda; Belize; Dominica; El Salvador; Grenada; Guyana; Nicaragua; Saint Kitts and Nevis=St Kitts and Nevis; Saint Lucia=St Lucia; Saint Vincent and the Grenadines=St Vincent; Suriname; Kiribati; Marshall Islands; Micronesia; Nauru; Palau; Samoa; Solomon Islands; Tonga; Tuvalu; Vanuatu; Faroe Islands=Faroes
+3: Hungary; Czechia=Czech Republic; Romania; Bulgaria; Croatia; Serbia; Slovakia; Slovenia; Lithuania; Latvia; Estonia; Luxembourg; Malta; Cyprus; Monaco; Liechtenstein; Andorra; San Marino; Vatican City=Vatican; Belarus; Moldova; Albania; Bosnia and Herzegovina=Bosnia; Montenegro; North Macedonia=Macedonia; Georgia; Armenia; Azerbaijan; Kazakhstan; Uzbekistan; Mongolia; Nepal; Bangladesh; Sri Lanka; Afghanistan; Iran; Iraq; Syria; Lebanon; Jordan; Yemen; Oman; Qatar; Kuwait; Bahrain; United Arab Emirates=UAE; Singapore; Malaysia; Cambodia; Laos; Myanmar=Burma; Taiwan; North Korea; Ethiopia; Ghana; Tanzania; Uganda; Algeria; Tunisia; Libya; Sudan; Senegal; Cameroon; Zimbabwe; Zambia; Angola; Madagascar; Venezuela; Ecuador; Bolivia; Paraguay; Uruguay; Costa Rica; Panama; Guatemala; Honduras; Haiti; Dominican Republic; Bahamas; Barbados; Trinidad and Tobago=Trinidad; Fiji; Papua New Guinea; Northern Ireland; Greenland; Palestine; Congo=Republic of the Congo=Republic of Congo=Congo-Brazzaville; DR Congo=Democratic Republic of the Congo=DRC=Congo-Kinshasa=Democratic Republic of Congo; Ivory Coast=Côte d'Ivoire=Cote d'Ivoire
+4: Benin; Botswana; Burkina Faso; Burundi; Cape Verde=Cabo Verde; Central African Republic=CAR; Chad; Comoros; Djibouti; Equatorial Guinea; Eritrea; Eswatini=Swaziland; Gabon; Gambia=The Gambia; Guinea; Guinea-Bissau; Lesotho; Liberia; Malawi; Mali; Mauritania; Mauritius; Mozambique; Namibia; Niger; Rwanda; São Tomé and Príncipe=Sao Tome and Principe=Sao Tome; Seychelles; Sierra Leone; Somalia; South Sudan; Togo; Bhutan; Brunei; Maldives; Tajikistan; Turkmenistan; Kyrgyzstan; Timor-Leste=East Timor; Kosovo; Antigua and Barbuda=Antigua; Belize; Dominica; El Salvador; Grenada; Guyana; Nicaragua; Saint Kitts and Nevis=St Kitts and Nevis=St Kitts; Saint Lucia=St Lucia; Saint Vincent and the Grenadines=St Vincent; Suriname; Kiribati; Marshall Islands; Micronesia; Nauru; Palau; Samoa; Solomon Islands; Tonga; Tuvalu; Vanuatu; Faroe Islands=Faroes
 no: Africa=Europe=Asia=Antarctica=Oceania=South America=North America>That's a continent, not a country!; Paris=London=Berlin=Rome=Madrid=Tokyo=Beijing=Washington>That's a city!; Texas=California=Florida=Hawaii=Alaska>A US state, not a country!`);
   Q('e-capital', 'geo', 'Name a capital city', `
 1: London; Paris; Washington=Washington DC=Washington D.C.; Tokyo; Berlin; Rome; Madrid

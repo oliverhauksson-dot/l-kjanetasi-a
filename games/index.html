@@ -1,19 +1,21 @@
 ---
 ---
 <!doctype html>
-<!-- Every game in one list. When a game is added, add it here too (and to the sitemap). -->
+<!-- The Game guides page: a picture card for every game's guide. When a game is added, add its card here too (one guide-card line:
+     id is the game's id, its picture is images/guides/<id>.jpg, and a guide that is not at games/<id>.html also passes page). -->
 <html lang="en">
 <head>
 {% include head-top.html %}
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>All Free Online Games: Full List | jurtu.com</title>
-<meta name="description" content="Every game on jurtu.com in one list: 3D sports and racing, arcade classics, puzzles, word games and quizzes. All free in your browser, no download.">
+<title>Game Guides: How to Play Every Free Game | jurtu.com</title>
+<meta name="description" content="How to play every game on jurtu.com: rules, controls, scoring and tips for 3D sports and racing, arcade classics, puzzles and quizzes. All free, no download.">
 <meta name="robots" content="index, follow, max-image-preview:large">
 {% include head-end.html root="../" %}
 <link rel="stylesheet" href="../page.css?v={{ site.time | date: '%s' }}">
+<script src="../js/guides.js?v={{ site.time | date: '%s' }}" defer></script>
 <meta property="og:site_name" content="jurtu.com">
-<meta property="og:title" content="All Free Online Games: Full List | jurtu.com">
-<meta property="og:description" content="Every game on jurtu.com in one list: 3D sports and racing, arcade classics, puzzles, word games and quizzes. All free in your browser, no download.">
+<meta property="og:title" content="Game Guides: How to Play Every Free Game | jurtu.com">
+<meta property="og:description" content="How to play every game on jurtu.com: rules, controls, scoring and tips for 3D sports and racing, arcade classics, puzzles and quizzes. All free, no download.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://jurtu.com/games/">
 <meta property="og:image" content="https://jurtu.com/og-image.jpg">
@@ -35,7 +37,7 @@
     {
       "@type": "ListItem",
       "position": 2,
-      "name": "All games",
+      "name": "Game guides",
       "item": "https://jurtu.com/games/"
     }
   ]
@@ -59,48 +61,54 @@
 </script>
 </head>
 <body>
-<main>
+<main class="wide">
 {% include nav.html root="../" back="◀ PLAY GAMES" %}
-<h1>All games</h1>
-<p>Every game on jurtu.com, {{ site.data.games | size }} in all. They are free, run right in your browser on a phone, tablet or computer, and need no download or account. Tap a name to read how to play, tips and how scoring works, then start the game from there.</p>
-<h2>3D games</h2>
+<h1>Game guides</h1>
+<p>How to play all {{ site.data.games | size }} games: rules, controls, scoring and tips. Pick a game to read its guide, and start playing from there.</p>
+<!-- The find box looks at the games' names (js/guides.js, which also shows the box). -->
+<input class="gfind" id="gfind" type="search" placeholder="Find a guide" aria-label="Find a guide by the game's name" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" hidden>
+<p class="gnone" id="gnone" role="status" hidden>No guide with that name.</p>
+<section class="guides">
+<h2>Sports and racing</h2>
 <ul>
-  <li><b><a href="wingsuit.html">Wingsuit</a>:</b> Jump from a helicopter, skim the river and fly through alpine caves. Chain near misses for a higher score.</li>
-  <li><b><a href="ski.html">Endless Ski</a>:</b> ski an endless 3D terrain park, grind rails, fly off a 10 m mega jump, and ski from day into a night with northern lights.</li>
-  <li><b><a href="minigolf.html">Minigolf</a>:</b> 3D mini golf with nine adventure holes, from a windmill and a loop-the-loop to a Grand Finale. Play against three bots and finish the round in as few shots as you can.</li>
-  <li><b><a href="pool.html">Pool</a>:</b> realistic 3D 8-ball pool. Play the computer on Easy, Medium or Hard, play a friend on the same device, or practise. Spin, cushions and pockets work like a real table.</li>
-  <li><b><a href="pingpong.html">Ping Pong</a>:</b> 3D table tennis against the computer, with a difficulty dial from 0 to 100%. Real spin, real rules: first to 11, best of 3 games.</li>
-  <li><b><a href="gp.html">Apex GP</a>:</b> a 3D Grand Prix race. Drive 5 laps against 7 computer cars on one of three tracks, with tyre wear, fuel, pit stops and slipstream, set a fast lap in time trial, or race your friends live with a room code.</li>
-  <li><b><a href="chase.html">Police Chase</a>:</b> drive a getaway car round the city and don't let the police catch you. Make them crash into each other.</li>
+  {% include guide-card.html id="ski" name="Endless Ski" text="Ski or snowboard a 3D park with tricks, rails and a mega jump." %}
+  {% include guide-card.html id="wingsuit" name="Wingsuit" text="Jump from a helicopter, skim the cliffs and fly through caves." page="wingsuit-guide" %}
+  {% include guide-card.html id="runner" name="Ski Runner" text="Ski down a zig-zag mountain and jump the icebergs and trees." %}
+  {% include guide-card.html id="gp" name="Apex GP" text="3D Grand Prix racing with tyres, fuel and pit stops." %}
+  {% include guide-card.html id="fliprider" name="Flip Rider" text="Motorbike stunts over 20 levels of jumps, loops and traps." %}
+  {% include guide-card.html id="lights" name="Start Lights" text="Five red lights, then green. How fast can you tap?" %}
+  {% include guide-card.html id="minigolf" name="Minigolf" text="Nine 3D holes, from a windmill to a loop-the-loop, against three bots." %}
+  {% include guide-card.html id="pool" name="Pool" text="Real 8-ball rules in 3D. Play the computer or a friend." %}
+  {% include guide-card.html id="pingpong" name="Ping Pong" text="3D table tennis with real spin. You pick how good the computer is." %}
+  {% include guide-card.html id="fishing" name="Fishing" text="Cast, hook and reel in rare fish before the sun sets." %}
 </ul>
-<h2>Arcade classics</h2>
+</section>
+<section class="guides">
+<h2>Arcade and action</h2>
 <ul>
-  <li><b><a href="snake.html">Snake</a>:</b> eat the fruit and grow longer without hitting the walls or your own tail.</li>
-  <li><b><a href="breakout.html">Breakout</a>:</b> bounce the ball off your paddle and clear every brick. Each new wall is faster.</li>
-  <li><b><a href="pong.html">Pong</a>:</b> the classic paddle duel against the computer. The match ends when it reaches 5.</li>
-  <li><b><a href="invaders.html">Invaders</a>:</b> defend the ground from waves of aliens while dodging their shots.</li>
-  <li><b><a href="muncher.html">Maze Muncher</a>:</b> eat every dot in the maze while ghosts chase you. Big dots let you chase them back.</li>
-  <li><b><a href="runner.html">Ski Runner</a>:</b> ski down an endless zig-zag mountain, jump the icebergs and trees, and fly off a ramp at every turn.</li>
-  <li><b><a href="rhythm.html">Rhythm Jumper</a>:</b> a neon rhythm platformer where every jump lands on the music. 15 levels, a Practice mode with checkpoints, and Endless that keeps speeding up.</li>
-  <li><b><a href="territory.html">Territory.io</a>:</b> a land-grab game on a giant grid against computer players. Leave your land to draw a trail, loop back to capture everything it closes in, and cut the bots' trails before they cut yours.</li>
-  <li><b><a href="fliprider.html">Flip Rider</a>:</b> a side-view motorbike stunt game. Ride 20 levels of jumps, loops, lifts and traps, upgrade 5 bikes in the garage and find the secret routes.</li>
-  <li><b><a href="slice.html">Smoothie Slice</a>:</b> swipe to slice the fruit that flies up from a beach juice bar. Every slice fills your smoothie cup, a full cup starts a Blender Blast of fruit rain and double points, and the hot chillies are not for slicing.</li>
-  <li><b><a href="flappy.html">Sleigh Ride</a>:</b> tap to fly Santa's sleigh between the chimneys and the icicles. One bump and the ride is over.</li>
+  {% include guide-card.html id="snake" name="Snake" text="Eat the fruit, grow longer and stay away from your own tail." %}
+  {% include guide-card.html id="flappy" name="Sleigh Ride" text="Fly Santa's sleigh between the chimneys and the icicles." %}
+  {% include guide-card.html id="breakout" name="Breakout" text="Bounce the ball off your paddle and clear every brick." %}
+  {% include guide-card.html id="pong" name="Pong" text="The classic paddle duel. The match ends when the computer reaches 5." %}
+  {% include guide-card.html id="invaders" name="Invaders" text="Stop wave after wave of aliens and dodge their shots." %}
+  {% include guide-card.html id="muncher" name="Maze Muncher" text="Eat every dot. A big dot lets you chase the ghosts back." %}
+  {% include guide-card.html id="rhythm" name="Rhythm Jumper" text="Every jump lands on the beat. 15 levels, plus Endless." %}
+  {% include guide-card.html id="stack" name="Stack Tower" text="Drop the blocks in line and build as high as you can." %}
+  {% include guide-card.html id="slice" name="Smoothie Slice" text="Slice the flying fruit, fill your cup and leave the hot chillies alone." %}
+  {% include guide-card.html id="chase" name="Police Chase" text="Drive the getaway car and make the police crash into each other." %}
 </ul>
-<h2>Puzzle, word and quiz games</h2>
+</section>
+<section class="guides">
+<h2>Puzzle, quiz and strategy</h2>
 <ul>
-  <li><b><a href="memory.html">Memory</a>:</b> flip cards two at a time and find all 8 pairs in as few moves as you can.</li>
-  <li><b><a href="snapgrid.html">Snap Grid</a>:</b> drag pieces onto an 8x8 grid. Full rows and columns clear, and the game ends when nothing fits.</li>
-  <li><b><a href="words.html">Word Guesser</a>:</b> guess the secret 5-letter word in 6 tries, then the next one. Fewer guesses give more points.</li>
-  <li><b><a href="higherlower.html">Higher or Lower</a>:</b> which city has more people? 10,000 cities, each with a photo. Get as many right in a row as you can.</li>
-  <li><b><a href="stack.html">Stack Tower</a>:</b> drop sliding blocks on top of each other. Whatever hangs over the edge is cut off, so line them up to build high.</li>
-  <li><b><a href="lights.html">Start Lights</a>:</b> a reaction test with racing start lights. Five red lights come on, then they turn green: tap as fast as you can. Race alone over 5 starts for the top 10, or play 2 players on one phone.</li>
+  {% include guide-card.html id="words" name="Word Guesser" text="Find the secret 5-letter word in 6 tries." %}
+  {% include guide-card.html id="higherlower" name="Higher or Lower" text="Which song has more plays on Spotify? 10,000 big songs." %}
+  {% include guide-card.html id="snapgrid" name="Snap Grid" text="Fit the pieces on the grid and clear full rows and columns." %}
+  {% include guide-card.html id="memory" name="Memory" text="Find all 8 pairs in as few moves as you can." %}
+  {% include guide-card.html id="tower" name="Tower Defense" text="Build and upgrade towers to stop the monsters before your castle." %}
+  {% include guide-card.html id="territory" name="Territory.io" text="Draw a trail, close the loop and grab the land before the bots do." %}
 </ul>
-<h2>Strategy and relaxing games</h2>
-<ul>
-  <li><b><a href="tower.html">Tower Defense</a>:</b> build arrow, cannon, ice and zap towers along a winding path and stop the monster waves before they reach your castle.</li>
-  <li><b><a href="fishing.html">Fishing</a>:</b> cast your line, wait for a bite and reel in rare fish before the sun sets, without snapping the line.</li>
-</ul>
+</section>
 <h2>New games</h2>
 <p>New games and updates come out almost every week. See <a href="../whats-new.html">What's new</a> for the latest, and the <a href="../quiz/">quiz archive</a> for old Higher or Lower quizzes.</p>
 <p class="muted"><a href="../about.html">About</a> · <a href="../whats-new.html">What's new</a> · <a href="../quiz/">Quiz archive</a> · <a href="../contact.html">Contact</a> · <a href="../terms.html">Terms</a> · <a href="../privacy.html">Privacy policy</a></p>

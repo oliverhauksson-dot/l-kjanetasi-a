@@ -1,0 +1,154 @@
+/* The sidebar on the left of every page with the menu (_includes/nav.html), like the big game sites have:
+   Home, search, recently played, new games, the leaderboard and badges, and the game categories.
+   - Big screens (1180 px and wider): always open, with words.
+   - Tablets and small laptops (760 to 1179 px): a slim bar with only the icons. It opens wider under the mouse.
+   - Phones (under 760 px): hidden. The MENU button at the top slides it in from the left.
+   The picking of a category on the front page (and the category buttons above the cards) is in js/sidebar.js.
+   Loaded on every page by _includes/head-end.html, before the page's own look, so rules here that the page's look
+   would undo (the space on the left of the page) start with "html". */
+:root { --side-w: 0px; }
+
+.side {
+  position: fixed; z-index: 8; left: 0; top: 0; bottom: 0; width: 236px;
+  display: flex; flex-direction: column; gap: 2px;
+  padding: 14px 10px 28px max(10px, env(safe-area-inset-left));
+  overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line) transparent;
+  background: linear-gradient(180deg, rgba(11, 16, 38, .94), rgba(5, 6, 14, .96) 60%);
+  border-right: 1px solid var(--edge);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+}
+.side > a {
+  position: relative; flex: none;
+  display: flex; align-items: center; gap: 13px; min-height: 40px; padding: 0 12px; border-radius: 10px;
+  font: 11px/1.2 var(--display); letter-spacing: .3px; color: var(--muted); text-decoration: none; white-space: nowrap;
+  transition: background .15s, color .15s;
+}
+.side > a svg { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.side > a > span { overflow: hidden; text-overflow: ellipsis; padding-bottom: .25em; margin-bottom: -.25em; } /* Room for the tails of g, y and p, which hang below the line in this font. */
+.side > a:hover { color: #fff; background: rgba(127, 178, 255, .08); }
+.side > a:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+/* The page or category you are on: lit up, with a line of light on its left. */
+.side > a.on { color: #fff; background: rgba(127, 178, 255, .15); }
+.side > a.on svg { color: var(--cyan); filter: drop-shadow(0 0 6px rgba(127, 178, 255, .6)); }
+.side > a.on::before {
+  content: ""; position: absolute; left: -10px; top: 9px; bottom: 9px; width: 3px; border-radius: 0 3px 3px 0;
+  background: var(--cyan); box-shadow: 0 0 10px var(--cyan);
+}
+.side-h {
+  flex: none; margin: 12px 12px 4px; padding-top: 14px; border-top: 1px solid rgba(126, 170, 255, .16);
+  font: 9px/1 var(--display); letter-spacing: 1.4px; text-transform: uppercase; color: rgba(166, 175, 203, .7); white-space: nowrap;
+}
+.side > a.side-logo { min-height: 0; padding: 2px 7px 14px; background: none; } /* Just the jurtu badge, no words. */
+.side-logo img { flex: none; width: 34px; height: 34px; border-radius: 8px; box-shadow: 0 0 0 1px var(--edge), 0 0 18px rgba(184, 230, 92, .18); transition: transform .15s; }
+.side-logo:hover img { transform: scale(1.06); }
+
+/* The MENU button at the top of the page, for phones. */
+.side-btn {
+  display: none; align-items: center; gap: 9px;
+  font: 10px/1 var(--display); letter-spacing: .5px; color: var(--ink); background: rgba(11, 16, 38, .75);
+  border: 1px solid var(--edge); border-radius: 8px; padding: 10px 13px 10px 11px; cursor: pointer;
+}
+.side-btn i {
+  width: 15px; height: 10px;
+  background: linear-gradient(currentColor 0 0) 0 0 / 100% 2px no-repeat, linear-gradient(currentColor 0 0) 0 50% / 100% 2px no-repeat, linear-gradient(currentColor 0 0) 0 100% / 100% 2px no-repeat;
+}
+.side-btn:hover { border-color: var(--cyan); }
+.side-btn:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.topnav .side-btn.solo { margin-right: auto; } /* On the front page there is no back button: the menu button sits on the left. */
+.topnav { position: relative; z-index: 2; } /* Over the glow of the neon jurtu.com just below it, which would catch taps on the buttons. */
+.side-dim { display: none; }
+
+/* ---------- Tablets and laptops: room for the sidebar on the left of the page ---------- */
+@media (min-width: 760px) {
+  :root { --side-w: 68px; }
+  html body { padding-left: calc(var(--side-w) + 16px); }
+  html .ticker { left: var(--side-w); padding-left: 0; } /* The live record strip on the front page starts where the sidebar ends. */
+}
+@media (min-width: 1180px) {
+  :root { --side-w: 236px; }
+  html body { padding-left: calc(var(--side-w) + 24px); padding-right: 24px; }
+}
+
+/* A slim bar with only the icons. Under the mouse (or with the keyboard in it) it opens to full width over the page. */
+@media (min-width: 760px) and (max-width: 1179px) {
+  .side { width: 68px; transition: width .18s ease, box-shadow .18s; }
+  .side > a > span { opacity: 0; transition: opacity .12s; }
+  .side-h { color: transparent; transition: color .12s; } /* Only its line shows, between the groups of icons. */
+  .side:focus-within { width: 236px; box-shadow: 24px 0 48px -12px rgba(0, 0, 0, .75); }
+  .side:focus-within > a > span { opacity: 1; }
+  .side:focus-within .side-h { color: rgba(166, 175, 203, .7); }
+  @media (hover: hover) { /* Only with a real mouse: on a tablet "hover" stays on after a tap, and the bar would stay open over the games. */
+    .side:hover { width: 236px; box-shadow: 24px 0 48px -12px rgba(0, 0, 0, .75); }
+    .side:hover > a > span { opacity: 1; }
+    .side:hover .side-h { color: rgba(166, 175, 203, .7); }
+  }
+}
+
+/* ---------- Phones: the sidebar slides in from the left ---------- */
+@media (max-width: 759px) {
+  .side {
+    z-index: 9; width: min(280px, 84vw);
+    padding-top: max(14px, env(safe-area-inset-top)); padding-bottom: max(28px, env(safe-area-inset-bottom));
+    transform: translateX(-105%); visibility: hidden;
+    transition: transform .24s cubic-bezier(.2, .7, .3, 1), visibility 0s .24s;
+  }
+  html.side-open .side { transform: none; visibility: visible; transition: transform .24s cubic-bezier(.2, .7, .3, 1); box-shadow: 24px 0 60px rgba(0, 0, 0, .65); }
+  .side > a { min-height: 44px; }
+  .side-dim { display: block; position: fixed; inset: 0; z-index: 8; background: rgba(2, 3, 8, .62); }
+  .side-dim[hidden] { display: none; }
+  html.side-open, html.side-open body { overflow: hidden; }
+  .side-btn { display: inline-flex; }
+  /* The links at the top are all in the sidebar too, so a phone keeps the top row to one line: MENU and the way back,
+     and on the front page Game guides and What's new. */
+  .topnav .tn-more, .topnav.has-back a:not(.back) { display: none; }
+}
+@media (max-width: 400px) { .topnav .tn-new { display: none; } }
+@media (max-width: 759px) { html .topnav .side-btn, html .topnav .back { padding-block: 14px; margin-block: 0; } } /* The two buttons side by side, the same height. */
+@media (prefers-reduced-motion: reduce) { .side, html.side-open .side { transition: none; } }
+
+/* ---------- Front page: category buttons above the cards, and the heading of a picked category ---------- */
+.chips {
+  display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none;
+  margin: -14px -16px 0; padding: 2px 16px 4px; scroll-padding-inline: 16px;
+  /* The row fades out at its ends, so it shows there is more to swipe to. */
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 28px), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 28px), transparent);
+}
+.chips::-webkit-scrollbar { display: none; }
+.chips:empty { min-height: 42px; } /* The room for the buttons before js/sidebar.js makes them, so the page doesn't jump. */
+#home.searching > .chips { display: none; } /* While searching, the results come right under the box. */
+.chips a {
+  flex: none; display: inline-flex; align-items: center; gap: 7px; padding: 9px 14px 9px 11px;
+  font: 10px/1 var(--display); letter-spacing: .4px; color: var(--ink); text-decoration: none; white-space: nowrap;
+  background: rgba(11, 16, 38, .72); border: 1px solid var(--edge); border-radius: 999px;
+  transition: border-color .15s, background .15s;
+}
+.chips a svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.chips a:hover { border-color: var(--cyan); }
+.chips a.on { color: var(--on); background: var(--ink); border-color: var(--ink); }
+.chips a:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+@media (min-width: 1180px) { .chips { display: none; } } /* The sidebar shows them all already. */
+
+.gsearch { scroll-margin-top: 14px; } /* A picked category brings the search box to the top of the screen, with this much room above it. */
+.cathead {
+  display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 18px;
+  padding-bottom: 14px; margin-bottom: -8px; border-bottom: 1px solid rgba(126, 170, 255, .2); scroll-margin-top: 16px;
+}
+.cathead h2 {
+  margin: -.17em 0; font: 22px/1.6 var(--display); color: var(--cyan); text-wrap: balance; /* 1.6: the colour only paints inside the line, and the tails of g, y and p must fit in it. */
+  background: linear-gradient(180deg, #fff 12%, var(--ice) 40%, var(--cyan) 88%) 0 0 / 100% 1.6em repeat-y;
+  -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+}
+.cathead p { margin: 6px 0 0; color: var(--muted); font-size: 14px; }
+.cathead p b { color: var(--ink); font-weight: 600; }
+.catall {
+  font: 10px/1 var(--display); color: var(--ink); text-decoration: none; white-space: nowrap;
+  background: rgba(11, 16, 38, .75); border: 1px solid var(--edge); border-radius: 8px; padding: 11px 13px;
+}
+.catall:hover { border-color: var(--cyan); }
+.catnone { margin: 0; padding: 28px 16px; text-align: center; color: var(--muted); border: 1px dashed var(--edge); border-radius: 14px; }
+@media (max-width: 560px) { .cathead h2 { font-size: 18px; } }
+
+/* While a category is picked, the front page shows only its games: the other boxes step aside. */
+#home.browsing > :is(.tv, .liked, .about), #home.browsing > [data-cats]:not(.incat) { display: none !important; }
+.menu > .card.out { display: none; }
