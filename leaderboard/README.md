@@ -165,22 +165,31 @@ notifications need, by itself the first time.
 - **Answered**, **Solved** and **Spam** are the other three lists. When a player writes again in a solved chat, it goes back
   to Waiting for you.
 - The kind (Bug, Game idea, Feature, Feedback, Something else) is what the player picked. You can change it in the chat.
-- **Block player**: they can't write any more, and all their chats go to Spam. They can still read your answers.
-- **Pause** switches it off for everyone: the button goes away within half a day, and nobody can send anything meanwhile.
+- **Block player**: they can't write any more, and all their chats go to Spam. They can still read your answers. The block ends
+  by itself after 180 days, and somebody who clears their browser can write again as a new player. **Unblock** puts their
+  chats back where they were.
+- **Pause**: nobody can send anything until you turn it on again. The button goes away within half a day, except for players who
+  have chats already: they can still read them.
 - "read" under your answer means the player has opened it.
 
-**Who is it?** You can't know, and neither can anyone who has the database. The player's browser makes up one long random key, and
-the database keeps a scrambled copy of it. Their leaderboard name, PIN and internet address are not with the chat, also not when they are signed
-in. You see a made-up name, like Sleepy Penguin 42, that stays the same for all chats of one player.
-Keep Cloudflare's **invocation logs** off for this Worker (Settings > Observability): they hold a line with the internet
-address and the time of every request, and somebody could lay those beside the times of the messages.
+**Who is it?** You don't see it, and the database doesn't say it. The player's browser makes up one long random key, and
+the database keeps a scrambled copy of it. Their leaderboard name, PIN and internet address are not with the chat, not even when
+they are signed in. You see a made-up name, like Sleepy Penguin 42, that stays the same for all chats of one player.
+Two things in Cloudflare keep it that way:
 
-**Against spam**: at most 1000 letters a message, 10 messages in a row without an answer, 20 chats for one player, 10 new chats
-and 60 messages an hour from one internet connection, and 200 new chats and 1000 messages a day from everyone together. A first message
-with two or more links in it, or one that three other chats started with too, goes straight to Spam. The numbers are at the top of
-"Talk to Jurtu" in `worker.js` (`TALK_...`).
+- Set `VISITOR_KEY` (see above). The counts against spam hold a scrambled copy of the internet address, and the secret is what
+  stops somebody with a copy of the database from working the address out.
+- Keep **invocation logs** off for this Worker (Settings > Observability): they hold a line with the internet address and the
+  time of every request, and somebody could lay those beside the times of the messages.
 
-**What is deleted when**: a chat 180 days after its last message, spam after 30 days, the counts of messages per connection after a day or two.
+**Against spam**: at most 1000 letters a message, 10 messages in a row without an answer and 20 chats for one player. One
+internet connection can start 10 new chats an hour and 30 a day, everyone together 200 a day. More messages in chats that are
+there already are counted apart: 60 an hour and 200 a day from one connection, 1000 a day from everyone. A first message with
+two or more links in it, or one that three other chats of the last day have too, goes straight to Spam, so look there now and
+then. The numbers are at the top of "Talk to Jurtu" in `worker.js` (`TALK_...`).
+
+**What is deleted when**: a chat 180 days after its last message, spam 30 days after it was moved there (or after its last
+message, if that came later), a block after 180 days, and the counts of messages per connection the next day.
 privacy.html says the same: change both together.
 
 **Notifications**: a player can turn them on in the chat. The Worker then sends an empty message through the maker of the

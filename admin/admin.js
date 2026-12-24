@@ -127,9 +127,11 @@
     }
     btn.disabled = false;
   }
-  function lock(why) {
+  // keep: the server locked the page by itself. Then answers that are not sent yet are kept for when it is opened again.
+  function lock(why, keep) {
+    if (!keep) { M.drafts = {}; M.mids = {}; }
     remember(''); S = null;
-    Object.assign(M, { list: [], chat: null, counts: [], loaded: false, drafts: {}, mids: {} }); M.ask++; paintTalks(); paintChat(); waiting(0); // Nothing private stays on the page.
+    Object.assign(M, { list: [], chat: null, counts: [], loaded: false }); M.ask++; M.open++; paintTalks(); paintChat(); waiting(0); // Nothing private stays on the page.
     $('app').hidden = true; $('door').hidden = false;
     $('doorsay').textContent = why || '';
     doorHelp('');
@@ -181,7 +183,7 @@
       paint();
       if (done) done(r);
     } catch (e) {
-      if (e.kind === 'wrong' || e.kind === 'wait') lock(SAY[e.kind]);
+      if (e.kind === 'wrong' || e.kind === 'wait') lock(SAY[e.kind], true);
       else toast(e.text || SAY[e.kind] || SAY.error);
     }
     busy = false; document.body.classList.remove('busy');
@@ -608,7 +610,7 @@
         li.append(main, el('span', 'when muted', ago(at, S.now)), removeBtn(game, name, score));
         ul.append(li);
       });
-    } catch (e) { if (e.kind === 'wrong' || e.kind === 'wait') lock(SAY[e.kind]); else toast(SAY[e.kind] || SAY.error); }
+    } catch (e) { if (e.kind === 'wrong' || e.kind === 'wait') lock(SAY[e.kind], true); else toast(SAY[e.kind] || SAY.error); }
   }
   function pickBoard(game) {
     if ([...$('boardgame').options].some((o) => o.value === game)) $('boardgame').value = game;
@@ -638,7 +640,7 @@
     whoName = name;
     let r;
     try { r = await call('name', { name }); } catch (e) {
-      if (e.kind === 'wrong' || e.kind === 'wait') lock(SAY[e.kind]); else toast(e.text || SAY[e.kind] || SAY.error);
+      if (e.kind === 'wrong' || e.kind === 'wait') lock(SAY[e.kind], true); else toast(e.text || SAY[e.kind] || SAY.error);
       return;
     }
     if (whoName !== name) return;
@@ -684,7 +686,7 @@
       say.textContent = r.names.length ? (r.names.length === 1 ? '' : r.names.length + (r.more ? ' or more' : '') + ' names. Pick one:') : 'No name has "' + q.toUpperCase() + '" in it.';
       for (const n of r.names) box.append(nameBtn(n));
       if (r.names.length === 1) showWho(r.names[0]); else { $('who').hidden = true; whoName = ''; }
-    } catch (err) { if (err.kind === 'wrong' || err.kind === 'wait') lock(SAY[err.kind]); else toast(err.text || SAY[err.kind] || SAY.error); }
+    } catch (err) { if (err.kind === 'wrong' || err.kind === 'wait') lock(SAY[err.kind], true); else toast(err.text || SAY[err.kind] || SAY.error); }
   });
   $('banform').addEventListener('submit', (e) => {
     e.preventDefault();
@@ -735,8 +737,9 @@
      The players' private chats (leaderboard/worker.js, "Talk to Jurtu: the owner's side"). The server sends a made-up name for
      each player and never says who it is. What a player wrote is only ever shown as plain text, and links in it are not made
      clickable, so a nasty message can't do anything here.
-     M: what is being looked at. box: wait (the player wrote last), answered, done or spam. */
-  const M = { box: 'wait', kind: '', list: [], more: false, chat: null, ask: 0, on: true, loaded: false, counts: [], drafts: {}, mids: {} };
+     M: what is being looked at. box: wait (the player wrote last), answered, done or spam. ask and open count how often a list
+     and a chat were asked for, so an answer that comes too late is left alone. on: null until the server has said it. */
+  const M = { box: 'wait', kind: '', list: [], more: false, chat: null, ask: 0, open: 0, on: null, loaded: false, counts: [], drafts: {}, mids: {} };
   const BOXES = [['wait', 'Waiting for you'], ['answered', 'Answered'], ['done', 'Solved'], ['spam', 'Spam']];
   const KINDS = [['bug', 'Bug'], ['game', 'Game idea'], ['feature', 'Feature'], ['feedback', 'Feedback'], ['other', 'Something else']];
   const kindName = (k) => (KINDS.find((x) => x[0] === k) || [0, k])[1];
@@ -748,11 +751,12 @@
     document.title = (n ? '(' + num(n) + ') ' : '') + 'Admin · jurtu.com';
   }
   const talkOops = (e) => {
-    if (e.kind === 'wrong' || e.kind === 'wait') { lock(SAY[e.kind]); return; }
+    if (e.kind === 'wrong' || e.kind === 'wait') { lock(SAY[e.kind], true); return; }
     toast(S && S.v < 3 ? 'The leaderboard server needs the newest worker.js before it has messages.' : e.text || SAY[e.kind] || SAY.error);
   };
   // Loads the list. quiet: the check every minute, which says nothing when it can't reach the server.
   async function loadTalks(quiet, more) {
+    if (!key) return; // Locked in the meantime.
     const ask = ++M.ask;
     if (S && S.v < 3) { M.list = []; paintTalks(); return; }
     try {
@@ -762,14 +766,14 @@
       Object.assign(M, { list: had.concat(r.talks), more: r.more, on: r.on, counts: r.counts, now: r.now, loaded: true });
       waiting(r.counts.reduce((n, c) => n + (c[0] === 'wait' ? c[2] : 0), 0));
       paintTalks();
-    } catch (e) { if (ask === M.ask && !quiet) talkOops(e); }
+    } catch (e) { if (ask === M.ask && !quiet) { talkOops(e); if (key && !M.loaded) { $('talks').textContent = ''; $('talks').append(empty('Could not load. Tap the list again.')); } } }
   }
   function paintTalks() {
     const boxes = $('talkboxes'), ul = $('talks'), pick = $('talkkind');
     const count = (box, kind) => M.counts.reduce((n, c) => n + (c[0] === box && (!kind || c[1] === kind) ? c[2] : 0), 0);
     boxes.textContent = '';
     for (const [box, label] of BOXES) {
-      const b = button('btn small', label + (count(box) ? ' ' + num(count(box)) : ''), () => { M.box = box; M.list = []; M.more = false; loadTalks(); paintTalks(); });
+      const b = button('btn small', label + (count(box) ? ' ' + num(count(box)) : ''), () => { M.box = box; M.list = []; M.more = M.loaded = false; loadTalks(); paintTalks(); });
       b.setAttribute('aria-pressed', String(M.box === box)); boxes.append(b);
     }
     pick.textContent = '';
@@ -778,7 +782,7 @@
     pick.value = M.kind;
     ul.textContent = '';
     if (S && S.v < 3) ul.append(empty('The leaderboard server needs the newest worker.js before it has messages.'));
-    else if (!M.list.length) ul.append(empty(M.loaded ? NOTHING[M.box] : 'Loading…'));
+    else if (!M.list.length) ul.append(empty(!M.loaded ? 'Loading…' : M.kind ? 'No chats of this kind here.' : NOTHING[M.box]));
     for (const t of M.list) {
       const li = el('li'), b = button('talkrow' + (t.fresh ? ' fresh' : ''), undefined, () => openTalk(t.id)), top = el('span', 'talktop');
       top.append(el('span', 'tag k-' + t.kind, kindName(t.kind)), el('b', '', t.as), el('span', 'when muted', ago(t.last, M.now)));
@@ -787,11 +791,15 @@
       li.append(b); ul.append(li);
     }
     if (M.more) { const li = el('li', 'more'); li.append(button('btn small', 'Show more', () => loadTalks(false, true))); ul.append(li); }
+    $('talkpause').parentNode.hidden = M.on === null;
     $('talkstate').textContent = M.on ? 'Players can send messages.' : 'Paused: nobody can send messages, and new visitors don’t see the button.';
     $('talkpause').textContent = M.on ? 'Pause' : 'Turn on again';
   }
   async function openTalk(id) {
-    try { M.chat = (await call('talk', { talk: id })).talk; } catch (e) { goneTalk(e, id); return; }
+    const ask = ++M.open; let r;
+    try { r = await call('talk', { talk: id }); } catch (e) { if (ask === M.open) goneTalk(e, id); return; }
+    if (ask !== M.open) return;
+    M.chat = r.talk;
     const row = M.list.find((t) => t.id === id); if (row) row.fresh = 0;
     paintTalks(); paintChat(true);
     if (matchMedia('(max-width: 860px)').matches) $('chat').scrollIntoView({ block: 'start' });
@@ -821,6 +829,8 @@
     const now = JSON.stringify(c);
     if (now === chatShown && !jump) return;
     const typing = box.contains(document.activeElement) && document.activeElement.id === 'answer', at = typing ? [document.activeElement.selectionStart, document.activeElement.selectionEnd] : null;
+    // Somebody who is reading older messages stays where they are.
+    const was = box.querySelector('.talklog'), stay = !jump && was && was.scrollHeight - was.scrollTop - was.clientHeight > 90 ? was.scrollTop : -1;
     chatShown = now; box.textContent = '';
     const head = el('div', 'phead'), who = el('div', 'whohead');
     who.append(el('h2', '', c.as), el('span', 'tag' + (c.state === 'spam' ? ' bad' : ''), c.blocked ? 'Blocked' : c.state === 'done' ? 'Solved' : c.state === 'spam' ? 'Spam' : c.msgs.length && !c.msgs[c.msgs.length - 1].me ? 'Waiting for you' : 'Answered'));
@@ -828,7 +838,7 @@
     const pick = el('select'); pick.setAttribute('aria-label', 'What it is about');
     for (const [k, label] of KINDS) { const o = el('option', '', label); o.value = k; pick.append(o); }
     pick.value = c.kind; pick.addEventListener('change', () => talkAct('talkset', { kind: pick.value }));
-    head.append(button('btn small talkback', '◀ All messages', () => { M.chat = null; paintChat(); paintTalks(); }), who, pick);
+    head.append(button('btn small talkback', '◀ All messages', () => { M.open++; M.chat = null; paintChat(); paintTalks(); }), who, pick);
     const log = el('div', 'talklog'); log.tabIndex = 0; log.setAttribute('role', 'log'); log.setAttribute('aria-label', 'Messages');
     let lastRead = -1; c.msgs.forEach((m, i) => { if (m.read) lastRead = i; });
     c.msgs.forEach((m, i) => {
@@ -840,11 +850,14 @@
     const form = el('form', 'answer'), label = el('label', 'vh', 'Your answer'), text = el('textarea'), row = el('div', 'whobtns');
     text.id = 'answer'; label.htmlFor = 'answer'; text.rows = 3; text.maxLength = 4000; text.placeholder = 'Write an answer'; text.value = M.drafts[c.id] || '';
     text.addEventListener('input', () => { M.drafts[c.id] = text.value; });
-    const reply = (done) => {
+    const reply = async (done) => {
+      if (talkBusy) return;
       const said = text.value.trim(); if (!said) { text.focus(); return; }
       // The same answer keeps its id until it has arrived, so a bad connection can't send it twice.
       const mid = M.mids[c.id] && M.mids[c.id].said === said ? M.mids[c.id] : (M.mids[c.id] = { said, mid: crypto.randomUUID() });
-      talkAct('talkreply', { text: said, mid: mid.mid, done }, () => { delete M.drafts[c.id]; delete M.mids[c.id]; toast(done ? 'Sent and solved.' : 'Sent.'); });
+      text.readOnly = true;
+      await talkAct('talkreply', { text: said, mid: mid.mid, done }, () => { delete M.drafts[c.id]; delete M.mids[c.id]; toast(done ? 'Sent and solved.' : 'Sent.'); });
+      text.readOnly = false;
     };
     form.addEventListener('submit', (e) => { e.preventDefault(); reply(false); });
     text.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); reply(false); } });
@@ -861,10 +874,10 @@
       : sure(button('btn small danger', 'Block player'), () => talkAct('talkblock', { on: true }, () => toast(c.as + ' can’t write any more.')), 'All their chats go to Spam. Sure?'));
     btns.append(sure(button('btn small danger', 'Delete chat'), () => talkAct('talkdelete', {}, () => { delete M.drafts[c.id]; toast('The chat is deleted.'); }), 'Gone for the player too. Sure?'));
     box.append(head, log, form, btns);
-    log.scrollTop = log.scrollHeight;
+    log.scrollTop = stay < 0 ? log.scrollHeight : stay;
     if (typing) { text.focus(); text.setSelectionRange(...at); }
   }
-  $('talkkind').addEventListener('change', () => { M.kind = $('talkkind').value; M.list = []; loadTalks(); });
+  $('talkkind').addEventListener('change', () => { M.kind = $('talkkind').value; M.list = []; M.more = M.loaded = false; loadTalks(); paintTalks(); });
   $('talkpause').addEventListener('click', async () => {
     try { M.on = (await call('talkpause', { on: M.on })).on; paintTalks(); toast(M.on ? 'Players can send messages again.' : 'Paused. Reading and answering still work.'); } catch (e) { talkOops(e); }
   });
@@ -872,8 +885,8 @@
   async function freshTalks() {
     if ($('messages').hidden || talkBusy) return;
     if (M.list.length <= 50) await loadTalks(true); // Not after "Show more": the list would jump back to its start.
-    const id = M.chat && M.chat.id; if (!id) return;
-    try { const r = await call('talk', { talk: id }); if (M.chat && M.chat.id === id && !talkBusy) { M.chat = r.talk; paintChat(); } } catch (e) { if (e.gone) goneTalk(e, id); }
+    const was = M.chat, id = was && was.id; if (!id) return;
+    try { const r = await call('talk', { talk: id }); if (M.chat === was && !talkBusy) { M.chat = r.talk; paintChat(); } } catch (e) { if (e.gone) goneTalk(e, id); }
   }
 
   /* ---------- Everything ---------- */
@@ -901,7 +914,7 @@
   $('refresh').addEventListener('click', async () => {
     $('state').textContent = 'Loading…';
     try { S = await call('see'); paint(); visits(); } catch (e) {
-      if (e.kind === 'wrong' || e.kind === 'wait') lock(SAY[e.kind]); else $('state').textContent = SAY[e.kind] || SAY.error;
+      if (e.kind === 'wrong' || e.kind === 'wait') lock(SAY[e.kind], true); else $('state').textContent = SAY[e.kind] || SAY.error;
     }
   });
 

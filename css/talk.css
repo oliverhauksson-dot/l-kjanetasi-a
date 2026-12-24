@@ -31,9 +31,10 @@ html.ticking .talk-btn { bottom: calc(54px + env(safe-area-inset-bottom, 0px)); 
 .talk-btn:active { transform: translateY(1px); }
 .talk-dot {
   position: absolute; top: -7px; left: -7px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; display: grid; place-items: center;
-  font: 700 11px/1 var(--t-head); color: #fff; background: #ff3b4e; box-shadow: 0 0 0 3px #05060e, 0 0 14px rgba(255, 59, 78, .7);
+  font: 700 11px/1 var(--t-head); color: #fff; background: #d92c41; box-shadow: 0 0 0 3px #05060e, 0 0 14px rgba(255, 59, 78, .7);
 }
 html.in-game :is(.talk-btn, .talk-tip, .talk-box, .talk-dim) { display: none !important; } /* Never over a game. */
+html:is(.side-open, .bp-open) :is(.talk-btn, .talk-tip) { display: none; } /* Nor over the open menu (it has its own link) or the Leaderboard's list of games. */
 
 /* "Jurtu answered you", beside the button. */
 .talk-tip {
@@ -50,6 +51,13 @@ html.ticking .talk-tip { bottom: calc(54px + env(safe-area-inset-bottom, 0px)); 
 /* Room under the last links of a page, so the button never lies on them. */
 html.has-talk body { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
 html.has-talk.ticking body { padding-bottom: calc(132px + env(safe-area-inset-bottom, 0px)); }
+
+/* Jurtu TV stays in view beside the front page, and css/arcade.css makes it as long as the window. A little shorter here, so its
+   last channel isn't under the button. */
+@media (min-width: 1180px) {
+  html.has-talk.ticking #home > .tv { min-height: min(var(--tvlen, 0px), calc(100vh - 136px)); }
+  html.has-talk.ticking .tv .tvscreen { min-height: clamp(130px, calc(100vh - 504px), calc((var(--tvw) - 38px) * .75)); }
+}
 
 /* ---------- The window ---------- */
 .talk-dim { display: none; }
@@ -91,7 +99,7 @@ html.ticking .talk-box { bottom: calc(124px + env(safe-area-inset-bottom, 0px));
 
 /* Speech bubbles: Jurtu's on the left, yours on the right in the button's blue. */
 .talk-log { display: flex; flex-direction: column; gap: 4px; }
-.talk-b { align-self: flex-start; max-width: 86%; }
+.talk-b { position: relative; align-self: flex-start; max-width: 86%; } /* relative: for .talk-who, which would make the whole window scroll. */
 .talk-b.me { align-self: flex-end; }
 .talk-b.last:not(:last-child) { margin-bottom: 10px; }
 .talk-b p { padding: 9px 13px; white-space: pre-wrap; overflow-wrap: anywhere; background: #141b3d; border: 1px solid rgba(160, 190, 255, .16); border-radius: 14px 14px 14px 5px; }
@@ -124,6 +132,7 @@ html.ticking .talk-box { bottom: calc(124px + env(safe-area-inset-bottom, 0px));
 .talk-safe .talk-i { color: var(--t-blue); width: 18px; height: 18px; margin-top: 1px; }
 
 /* The list of chats. */
+.talk-note { font-size: 12.5px; line-height: 1.45; color: #ffa27a; }
 .talk-list { list-style: none; display: grid; gap: 8px; }
 .talk-row { width: 100%; display: flex; align-items: flex-start; gap: 11px; padding: 12px; text-align: left; background: rgba(20, 27, 61, .55); border: 1px solid rgba(160, 190, 255, .16); border-radius: 13px; }
 .talk-row:hover { border-color: var(--t-blue); }
@@ -136,7 +145,7 @@ html.ticking .talk-box { bottom: calc(124px + env(safe-area-inset-bottom, 0px));
 .talk-row.new .talk-rt span { color: var(--t-ink); }
 .talk-rs { flex: none; display: grid; justify-items: end; gap: 5px; font-size: 11px; line-height: 1.7; color: var(--t-muted); }
 .talk-rs em { font: 9px/1 var(--t-head); padding: 4px 7px; color: var(--t-lime); border: 1px solid rgba(184, 230, 92, .4); border-radius: 6px; }
-.talk-n { min-width: 20px; height: 20px; padding: 0 5px; display: grid; place-items: center; font: 700 10px/1 var(--t-head); color: #fff; background: #ff3b4e; border-radius: 10px; }
+.talk-n { min-width: 20px; height: 20px; padding: 0 5px; display: grid; place-items: center; font: 700 10px/1 var(--t-head); color: #fff; background: #d92c41; border-radius: 10px; }
 .talk-box .talk-plus { flex: none; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; font: 11px/1.2 var(--t-head); color: var(--on, #05060e); background: var(--t-ink); border: 0; border-radius: 12px; }
 .talk-box .talk-plus:hover { background: #fff; box-shadow: 0 0 0 4px rgba(127, 178, 255, .22); }
 
@@ -159,9 +168,10 @@ html.ticking .talk-box { bottom: calc(124px + env(safe-area-inset-bottom, 0px));
 .talk-box textarea::placeholder { color: #7f89a8; opacity: 1; }
 .talk-box textarea:focus { outline: none; border-color: var(--t-blue); box-shadow: 0 0 0 3px rgba(127, 178, 255, .25); }
 .talk-box textarea:disabled { opacity: .5; }
-.talk-count { position: absolute; right: 62px; top: -18px; font-size: 11px; color: var(--t-gold); }
+.talk-count { position: absolute; right: 0; bottom: 50px; width: 46px; text-align: center; font-size: 11px; line-height: 1.2; color: var(--t-gold); } /* Above the Send button. */
 .talk-send { flex: none; display: grid; place-items: center; width: 46px; height: 46px; padding: 0; color: var(--t-muted) !important; background: rgba(127, 178, 255, .12); border: 0; border-radius: 14px; transition: background .15s, color .15s; }
 .talk-send .talk-i { width: 22px; height: 22px; }
+.talk-box .talk-send:disabled { opacity: .55; }
 .talk-form.has .talk-send { color: #05060e !important; background: var(--t-ink); }
 .talk-form.has .talk-send:hover { background: #fff; box-shadow: 0 0 0 4px rgba(127, 178, 255, .22); }
 .talk-form.busy .talk-send .talk-i { animation: talk-busy .7s ease-in-out infinite alternate; }
@@ -183,7 +193,10 @@ html.ticking .talk-box { bottom: calc(124px + env(safe-area-inset-bottom, 0px));
   .talk-box.typing { padding-bottom: 0; }
   .talk-hb { width: 44px; height: 44px; }
   .talk-box[data-page="chat"] .talk-ava { display: none; } /* Room for "You are Sleepy Penguin 42". */
-  .talk-box textarea { font-size: 16px; line-height: 1.4; } /* 16px: iPhones don't zoom in on it. */
+  .talk-box[data-page="chat"] .talk-t p { white-space: normal; }
+  /* 16px: iPhones don't zoom in on it. And never higher than what the keyboard leaves, or the Send button is cut off. */
+  .talk-box textarea { font-size: 16px; line-height: 1.4; max-height: clamp(46px, calc(var(--talk-h, 100vh) - 122px), 150px); }
+  .talk-box.typing .talk-body { padding-block: 6px; }
   .talk-box { font-size: 15px; }
   .talk-kind { min-height: 44px; }
 }

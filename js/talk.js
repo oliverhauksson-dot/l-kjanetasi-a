@@ -1,11 +1,11 @@
 /* Talk to Jurtu: the round button in the corner of every page with the menu. It opens a private chat with the person who
    makes jurtu.com. This small file only shows the button and the red dot; the chat window itself is js/talk-box.js, which is
    loaded the first time somebody opens it. The look is css/talk.css and the server is leaderboard/worker.js ("Talk to Jurtu").
-   - Everybody is anonymous, also a player who is signed in. The first message makes one long random key on this device
+   - Everybody is anonymous, even a player who is signed in. The first message makes one long random key on this device
      ("arcade:talk"), and whoever has that key can read the chats. The leaderboard name, the PIN and the id for likes
      (arcade:device) are never sent along: DON'T add them to ask() below.
    - The key is one of the things that "Switch player" puts away (OWN_SAVES in js/arcade.js), so on a shared computer the
-     next player doesn't see the chats of the one before.
+     next player doesn't see the chats of the one before. Unsent text and notifications go at that moment too.
    - The button only shows when the server has this feature and the owner hasn't paused it: GET /api/talk, asked twice a
      day. So the site can be published before the server is updated, and everything about it simply stays hidden. That goes
      for links with data-talk (they open the chat) and boxes with data-talk-show on the pages too.
@@ -22,6 +22,7 @@
 
   /* ---------- What this device knows ---------- */
   // { key, any: how many chats there are, n: answers not read yet, at: when the server was last asked }
+  let mine = ''; // The key that was here last, to see when "Switch player" has put it away.
   let mem = null; // For a browser that saves nothing: then the chat lasts as long as the page is open.
   function load() {
     try {
@@ -32,7 +33,7 @@
     return mem;
   }
   function save(s) {
-    mem = null;
+    mem = null; mine = s ? s.key : '';
     try { if (s) localStorage.setItem(KEEP, JSON.stringify(s)); else localStorage.removeItem(KEEP); } catch (e) { mem = s; }
   }
   // Changes some of it, unless another player took over in the meantime (then it is about somebody else's chats).
@@ -68,7 +69,7 @@
   let peeking = false;
   async function peek(now) {
     const s = load();
-    if (!s || peeking || document.hidden || (!s.any && !now) || (!now && Date.now() - s.at < PEEK - 5000)) return;
+    if (!s || peeking || document.hidden || (!s.any && !now) || (!now && Date.now() >= s.at && Date.now() - s.at < PEEK - 5000)) return; // at is in the future when the clock was wrong once.
     peeking = true;
     const r = await ask(s.key, 'peek');
     peeking = false;
@@ -183,8 +184,21 @@
     if (what === 'open' && load()) { peek(true); start(); }
   });
   // Another tab read an answer or wrote something, or "Switch player" was pressed there.
-  window.addEventListener('storage', (e) => { if (e.key === KEEP || e.key === null) { paint(); if (T.box) T.box.own(); } });
-  const own = () => { if (window.Arcade && window.Arcade.on) window.Arcade.on('own', () => { paint(); if (T.box) T.box.own(); peek(true); }); };
+  mine = (load() || {}).key || '';
+  window.addEventListener('storage', (e) => { if (e.key === KEEP || e.key === null) { paint(); mine = (load() || {}).key || ''; if (T.box) T.box.own(); } });
+  // "Switch player": js/arcade.js has put the key of the one before away. What they were writing goes, and so do their
+  // notifications: the next player must not get "Jurtu answered you" about somebody else's chat.
+  function swapped() {
+    const was = mine; mine = (load() || {}).key || '';
+    try { sessionStorage.removeItem('arcade:talk-draft'); } catch (e) {}
+    if (was && was !== mine && window.Notification && Notification.permission === 'granted' && navigator.serviceWorker) {
+      ask(was, 'push', { url: null });
+      navigator.serviceWorker.getRegistration().then((r) => r && r.pushManager && r.pushManager.getSubscription()).then((s) => s && s.unsubscribe()).catch(() => {});
+    }
+    paint(); if (T.box) T.box.own(true);
+    peek(true);
+  }
+  const own = () => { if (window.Arcade && window.Arcade.on) window.Arcade.on('own', swapped); };
   if (document.readyState === 'complete') own(); else document.addEventListener('DOMContentLoaded', own);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) peek(); });
   setInterval(() => peek(), PEEK);

@@ -182,7 +182,9 @@ CREATE TABLE IF NOT EXISTS talks (
   last INTEGER NOT NULL,           -- the time of the newest message
   lastby INTEGER NOT NULL,         -- 0: the player wrote it, 1: the owner
   seen INTEGER NOT NULL DEFAULT 0, -- the newest answer the player has read (id in talkmsgs)
-  aseen INTEGER NOT NULL DEFAULT 0 -- the newest message the owner has read
+  aseen INTEGER NOT NULL DEFAULT 0, -- the newest message the owner has read
+  spamat INTEGER NOT NULL DEFAULT 0, -- when it was filed as spam
+  was TEXT NOT NULL DEFAULT 'open' -- the state before that
 );
 CREATE INDEX IF NOT EXISTS talks_by_owner ON talks (owner);
 CREATE INDEX IF NOT EXISTS talks_by_state ON talks (state, lastby, last);
@@ -196,14 +198,15 @@ CREATE TABLE IF NOT EXISTS talkmsgs (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS talkmsgs_by_mid ON talkmsgs (talk, mid);
 CREATE INDEX IF NOT EXISTS talkmsgs_by_talk ON talkmsgs (talk, id);
--- How many messages came from one visitor this hour (the same kind of hash as in played), and from everyone today (who is *).
--- It does not say which chat they were for.
+-- How many messages came from one internet address this hour and today, and from everyone today (who is *). It does not say which
+-- chat they were for. who is made in its own way (talkWho() in worker.js), so it can't be matched to the who in the tables
+-- above, and WITHOUT ROWID keeps no order in which the rows came in.
 CREATE TABLE IF NOT EXISTS talkhits (
   who TEXT NOT NULL,
   slot TEXT NOT NULL,
   n INTEGER NOT NULL,
   PRIMARY KEY (who, slot)
-);
+) WITHOUT ROWID;
 -- Players the owner has blocked, the browser addresses for notifications, and two settings (paused, and the key pair for notifications).
 CREATE TABLE IF NOT EXISTS talkblocks (owner TEXT PRIMARY KEY, at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS talkpush (owner TEXT PRIMARY KEY, url TEXT NOT NULL, at INTEGER NOT NULL);

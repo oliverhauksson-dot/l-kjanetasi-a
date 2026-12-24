@@ -737,8 +737,8 @@
   const cookieBoxOpen = () => !!$('.fc-consent-root');
   function askSignInAfterGame() {
     if (!signInWaits) return;
-    const ask = openAsk; // Not over a game that was picked in the meantime and is still loading.
-    setTimeout(() => { if (ask === openAsk && !home.hidden && !cookieBoxOpen()) askSignIn(); }, 700);
+    const ask = openAsk; // Not over a game that was picked in the meantime and is still loading, or over the private chat (js/talk.js).
+    setTimeout(() => { if (ask === openAsk && !home.hidden && !cookieBoxOpen() && !document.documentElement.classList.contains('talk-open')) askSignIn(); }, 700);
   }
   // "Play again" on the Game Over box.
   function playAgain() {

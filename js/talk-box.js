@@ -2,7 +2,8 @@
    Three pages in one window: a new message, the list of your chats, and one chat.
    - Everything a person wrote is put on the page as plain text (textContent), never as HTML.
    - A message that didn't get through stays in the box, and sending it again uses the same id, so it can't arrive twice.
-   - What is being written is kept until the tab is closed (sessionStorage), so a page change doesn't lose it.
+   - What is being written is kept until the tab is closed (sessionStorage), so a page change doesn't lose it. Every chat has
+     its own, and so has a new message.
    - While a chat is open and looked at, it asks for new answers by itself: every 8 seconds at first, every 30 after a while. */
 (() => {
   const T = window.JurtuTalk;
@@ -63,14 +64,23 @@
   document.body.append(dim, win);
 
   /* ---------- What is on it ---------- */
-  let isOpen = false, view = '', cur = '', key = '', chats = [], info = {}, chat = null, kind = '', busy = false, tried = null, from = null, run = 0, timer = 0, lively = 0;
+  let isOpen = false, view = '', cur = '', key = '', chats = [], info = {}, chat = null, kind = '', busy = false, tried = null, sending = '', from = null, run = 0, asked = 0, timer = 0, lively = 0;
   const total = () => chats.reduce((n, c) => n + (c.n || 0), 0);
   const dots = () => back.classList.toggle('dot', chats.some((c) => c.n && c.id !== cur)); // An answer in another chat.
-  const keep = () => { dots(); return T.note(key, { any: chats.length, n: total(), at: Date.now() }); };
+  const keep = () => { dots(); return T.note(key, { any: chats.length + (sending === 'new' ? 1 : 0), n: total(), at: Date.now() }); };
   const say = (msg) => { oops.textContent = msg || ''; };
-  const saved = () => { try { const d = JSON.parse(sessionStorage.getItem(DRAFT) || 'null'); return d && typeof d.text === 'string' && typeof d.at === 'string' ? d : null; } catch (e) { return null; } };
-  function draft() { try { if (text.value.trim()) sessionStorage.setItem(DRAFT, JSON.stringify({ at: cur || 'new', kind, text: text.value })); else sessionStorage.removeItem(DRAFT); } catch (e) {} }
-  function fill() { const d = saved(); text.value = d && d.at === (cur || 'new') ? d.text.slice(0, MOST) : ''; if (d && !cur && d.at === 'new' && KINDS[d.kind]) kind = d.kind; grow(); }
+  // What is not sent yet: { '<id of the chat>' or 'new': { text, kind, mid } }. mid: the id it was sent with, when no answer came.
+  let book = {};
+  try { const d = JSON.parse(sessionStorage.getItem(DRAFT) || 'null'); if (d && typeof d === 'object') for (const at of Object.keys(d)) if (d[at] && typeof d[at].text === 'string' && d[at].text.trim()) book[at] = d[at]; } catch (e) {}
+  const spot = () => cur || 'new';
+  function store(at, d) {
+    if (d && d.text.trim()) book[at] = d; else delete book[at];
+    try { if (Object.keys(book).length) sessionStorage.setItem(DRAFT, JSON.stringify(book)); else sessionStorage.removeItem(DRAFT); } catch (e) {}
+  }
+  const draft = () => { const d = book[spot()]; store(spot(), { text: text.value, kind, mid: d && d.text === text.value ? d.mid : undefined }); };
+  function fill() { const d = book[spot()]; text.value = d ? d.text.slice(0, MOST) : ''; if (d && !cur && KINDS[d.kind]) kind = d.kind; grow(); }
+  // Messages that were not sent, and why: { '<id of the chat>' or 'new': 'No answer from the server…' }. It is said where the message was written.
+  let missed = {}, notice = ''; // notice: something to say above the list.
   function grow() {
     text.style.height = 'auto'; text.style.height = Math.min(text.scrollHeight, 150) + 'px';
     const left = MOST - text.value.length;
@@ -78,6 +88,7 @@
   }
   const hint = (t) => { text.placeholder = t; grow(); };
   function page(to) {
+    const sure = win.querySelector('.talk-sure'); if (sure) sure.remove(); // "Delete this chat?" is about the chat it was asked in.
     view = to; if (to === 'chat') lively = Date.now(); tick(); say(''); body.textContent = ''; body.className = 'talk-body pg-' + to; win.dataset.page = to;
     back.hidden = to === 'list' || to === 'wait' || !chats.length; bin.hidden = to !== 'chat';
     foot.hidden = to === 'list' || to === 'wait';
@@ -106,10 +117,10 @@
     }
     const mark = () => { pick.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.kind === kind))); hint(kind ? KINDS[kind][2] : 'Write your message'); };
     const more = el('a', '', 'Privacy policy'); more.href = T.ROOT + 'privacy.html#talk';
-    const safe = el('div', 'talk-safe', icon(ICON.lock), el('p', '', 'Anonymous, also when you are signed in. Please don’t write your real name, PIN, phone number or address. ', more));
+    const safe = el('div', 'talk-safe', icon(ICON.lock), el('p', '', 'Anonymous, even when you are signed in. Please don’t write your real name, PIN, phone number or address. ', more));
     body.append(hi, el('p', 'talk-q', 'What is it about?'), pick, safe);
-    if (info.closed) shutUp();
-    mark(); form.classList.toggle('off', !!info.closed);
+    if (info.closed) shutUp(); else say(missed.new);
+    mark(); form.classList.toggle('off', !!info.closed); notice = '';
   }
   const shutUp = () => { say('You can’t send messages here any more.'); text.disabled = send.disabled = true; };
 
@@ -121,6 +132,8 @@
   }
   function paintList() {
     body.textContent = '';
+    const lost = Object.keys(missed);
+    if (notice || lost.length) body.append(el('p', 'talk-note', notice || (lost[0] === 'new' ? 'Your new message was not sent. Tap New message to try again.' : 'A message was not sent. Open the chat to try again.')));
     if (!info.closed) body.append(button('talk-plus', () => { goNew(); focus(); }, icon(ICON.plus), 'New message'));
     const ul = el('ul', 'talk-list');
     chats.forEach((c) => {
@@ -131,7 +144,7 @@
       if (one) row.setAttribute('aria-label', (c.n === 1 ? '1 new answer' : c.n + ' new answers') + ': ' + c.first);
       ul.append(el('li', '', row));
     });
-    body.append(ul, el('p', 'talk-fine', 'A chat is deleted 180 days after its last message. You can delete it yourself at any time.'));
+    body.append(ul, el('p', 'talk-fine', 'A chat is deleted 180 days after its last message, spam sooner. You can delete it yourself at any time.'));
   }
 
   /* ----- One chat ----- */
@@ -139,7 +152,7 @@
     const c = chats.find((x) => x.id === id);
     cur = id; chat = { id, kind: c ? c.kind : 'other', done: !!(c && c.done), msgs: null }; fill();
     page('chat'); body.append(el('p', 'talk-wait', 'Loading…')); hint('Write a message');
-    text.disabled = send.disabled = !!info.closed; focus();
+    text.disabled = send.disabled = !!info.closed; notice = ''; say(missed[id]); focus();
     lively = Date.now(); await refresh();
   }
   let drawn = '';
@@ -165,7 +178,7 @@
     body.querySelectorAll('.talk-after').forEach((x) => x.remove());
     const end = el('div', 'talk-after'), newest = list[list.length - 1];
     if (chat.done) end.append(el('p', 'talk-solved', el('b', '', 'Solved'), 'Something still wrong? Just write again.'));
-    else if (newest && newest.me) end.append(el('p', 'talk-fine', 'Sent. The answer comes here.'));
+    else if (newest && newest.me && !info.closed) end.append(el('p', 'talk-fine', 'Sent. The answer comes here.'));
     if (!info.closed && list.length) end.append(bellRow());
     body.append(end);
     if (info.closed) shutUp();
@@ -191,7 +204,8 @@
       const opts = { userVisibleOnly: true, applicationServerKey: Uint8Array.from(atob(code), (c) => c.charCodeAt(0)) };
       // An address made with another key (the server's database was started again) has to go first.
       let s; try { s = await reg.pushManager.subscribe(opts); } catch (e) { const was = await reg.pushManager.getSubscription(); if (!was) throw e; await was.unsubscribe(); s = await reg.pushManager.subscribe(opts); }
-      const r = await T.ask(key, 'push', { url: s.endpoint });
+      const k = key, r = await T.ask(k, 'push', { url: s.endpoint });
+      if (k !== key) return; // "Switch player" was pressed in the meantime.
       if (!r.ok) { say(r.error); paintAfter(); return; }
       info.told = true;
     } catch (e) { say('Notifications don’t work in this browser. You see a red dot when there is an answer.'); }
@@ -199,7 +213,8 @@
   }
   async function bellOff(b) {
     b.disabled = true;
-    const r = await T.ask(key, 'push', { url: null });
+    const k = key, r = await T.ask(k, 'push', { url: null });
+    if (k !== key) return;
     if (r.ok) { info.told = false; try { const s = await (await worker()).pushManager.getSubscription(); if (s) await s.unsubscribe(); } catch (e) {} } else say(r.error);
     paintAfter();
   }
@@ -208,22 +223,30 @@
   /* ----- Delete ----- */
   function askDelete() {
     const was = win.querySelector('.talk-sure'); if (was) { was.remove(); bin.focus(); return; }
-    const id = cur, bar = el('div', 'talk-sure', el('p', '', 'Delete this chat? It is gone for good, for Jurtu too.'));
+    const id = cur, k = key, bar = el('div', 'talk-sure', el('p', '', 'Delete this chat? It is gone for good, for Jurtu too.'));
     const yes = button('talk-del', async () => {
       yes.disabled = true;
-      const r = await T.ask(key, 'delete', { talk: id });
+      const r = await T.ask(k, 'delete', { talk: id });
+      if (k !== key) return;
       if (!r.ok && !r.gone) { yes.disabled = false; say(r.error); return; }
-      bar.remove(); drop(id);
+      bar.remove(); drop(id, '', r.any === 0);
+      if (!chats.length && r.any) { const l = await list(); if (l && l.ok && view === 'new' && !text.value) goList(); } // Another tab started one more.
     }, 'Delete');
     bar.append(yes, button('talk-keep', () => { bar.remove(); bin.focus(); }, 'Keep'));
     body.before(bar); yes.focus();
   }
-  // A chat that is not there any more. After the last one the key goes too, so a next message can't be tied to the old ones.
-  function drop(id, why) {
-    chats = chats.filter((c) => c.id !== id); try { const d = saved(); if (d && d.at === id) sessionStorage.removeItem(DRAFT); } catch (e) {}
-    if (!chats.length && !info.closed) { const s = T.load(); if (s && s.key === key) T.save(null); key = ''; info = {}; T.paint(); } else keep();
-    if (cur === id) goList();
-    if (why) say(why);
+  // A chat that is not there any more. why: what to tell the player when it was not their own doing; then what they were writing
+  // in it becomes a new message. last: the server has no chat left with this key. Then the key goes too, so a next message can't
+  // be tied to the old ones. Never do that just because a list is empty: another tab may be sending the first message.
+  function drop(id, why, last) {
+    const here = cur === id, lost = why ? (here ? text.value : (book[id] || {}).text || '').trim() : '', was = book.new;
+    chats = chats.filter((c) => c.id !== id); store(id); delete missed[id];
+    if (lost) { store('new', { text: ((was ? was.text + '\n\n' : '') + lost).slice(0, MOST), kind: was ? was.kind : '' }); missed.new = why; }
+    if (last && !info.closed) { const s = T.load(); if (s && s.key === key) T.save(null); key = ''; info = {}; T.paint(); } else keep();
+    if (!here) { if (view === 'list') paintList(); return; }
+    if (lost) { goNew(); focus(); return; }
+    notice = why || ''; goList();
+    if (why && view === 'new') say(why);
   }
 
   /* ---------- Asking the server ---------- */
@@ -237,10 +260,11 @@
   }
   async function refresh() {
     if (!isOpen || document.hidden || !key || busy) return;
-    if (view === 'list') { const r = await list(); if (r && r.ok && view === 'list') { if (chats.length) paintList(); else drop(''); } return; }
+    if (view === 'list') { const r = await list(); if (r && r.ok && view === 'list') { if (chats.length) paintList(); else goList(); } return; }
     if (view !== 'chat') return;
-    const id = cur, k = key, r = await T.ask(k, 'read', { talk: id, seen: true });
-    if (cur !== id || k !== key || view !== 'chat' || busy) return;
+    // turn: an answer that is overtaken by a newer question, or by a message that was sent, is old news.
+    const id = cur, k = key, turn = ++asked, r = await T.ask(k, 'read', { talk: id });
+    if (!isOpen || turn !== asked || cur !== id || k !== key || view !== 'chat' || busy) return;
     if (r.gone) { drop(id, 'That chat is not there any more.'); return; }
     if (!r.ok) { if (!chat.msgs) { body.textContent = ''; body.append(again(r.error, () => goChat(id))); } return; }
     got(r);
@@ -252,41 +276,51 @@
     chat = r.talk; if (m.length !== was) lively = Date.now();
     let c = chats.find((x) => x.id === chat.id);
     if (!c) { c = { id: chat.id }; chats.unshift(c); }
-    Object.assign(c, { kind: chat.kind, done: chat.done, last: last.at, mine: last.me, first: m[0].text, newest: last.text, n: 0 });
+    const looking = isOpen && !document.hidden;
+    Object.assign(c, { kind: chat.kind, done: chat.done, last: last.at, mine: last.me, first: m[0].text, newest: last.text, n: looking ? 0 : chat.n });
     chats.sort((a, b) => b.last - a.last); keep(); back.hidden = false;
     paintChat(first || jump);
+    // Only now is an answer read: it is on the screen.
+    if (looking && chat.n) T.ask(key, 'read', { talk: chat.id, seen: true });
   }
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const said = text.value.trim();
     if (busy || text.disabled) return;
     if (!said) { text.focus(); return; }
-    const isNew = !cur, id = cur, where = cur || 'new', on = view;
+    const isNew = !cur, id = cur, where = spot(), on = view;
     if (!key) key = T.makeKey();
     const k = key;
-    if (!tried || tried.text !== said || tried.where !== where || tried.key !== k) tried = { text: said, where, key: k, mid: mid() };
-    busy = true; say(''); form.classList.add('busy'); send.disabled = true; text.readOnly = true;
+    if (!tried || tried.text !== said || tried.where !== where || tried.key !== k) {
+      const d = book[where]; // The same text as before a page change, when no answer came: then it has its id already.
+      tried = { text: said, where, key: k, mid: d && d.mid && d.text.trim() === said ? d.mid : mid() };
+    }
+    store(where, { text: text.value, kind, mid: tried.mid }); delete missed[where];
+    if (isNew) T.note(k, { any: chats.length + 1 }); // Even if no answer comes, the message can have arrived: so it is asked about.
+    busy = true; sending = where; asked++; say(''); form.classList.add('busy'); send.disabled = true; text.readOnly = true;
     const r = await T.ask(k, 'send', Object.assign({ text: said, mid: tried.mid }, isNew ? { kind: kind || 'other' } : { talk: id }));
-    busy = false; form.classList.remove('busy'); send.disabled = false; text.readOnly = false;
+    busy = false; sending = ''; form.classList.remove('busy'); send.disabled = false; text.readOnly = false;
     if (k !== key) return; // Another player took over while it was on its way.
     const here = cur === id && view === on; // false: the player went to another page of the window in the meantime.
+    if (!here && view === 'chat' && chat && !chat.msgs) refresh(); // Another chat was opened, and had to wait for this one.
     if (!r.ok) {
-      if (r.gone) { drop(id, 'That chat is not there any more. Start a new message.'); return; }
-      if (r.closed) { info.closed = true; shutUp(); return; }
-      if (here) say(r.error);
+      if (r.gone) { drop(id, 'That chat is not there any more. You can send this as a new message.'); return; }
+      if (r.closed) { info.closed = true; if (view === 'chat' || view === 'new') shutUp(); return; }
+      missed[where] = r.error;
+      if (here) say(r.error); else if (view === 'list') paintList();
       return;
     }
-    tried = null;
-    try { const d = saved(); if (d && d.at === where) sessionStorage.removeItem(DRAFT); } catch (err) {}
-    if (!here) { list().then(() => { if (view === 'list') paintList(); }); return; }
+    tried = null; store(where);
+    if (!here) { if (view !== 'wait') list().then(() => { if (view === 'list') paintList(); }); return; } // 'wait': the list is on its way already.
     text.value = ''; grow();
     if (isNew) { cur = r.talk.id; chat = { id: cur, kind: r.talk.kind, done: false, msgs: null }; page('chat'); hint('Write a message'); }
     drawn = ''; got(r, true);
     if (mouse.matches) text.focus(); else if (!win.contains(document.activeElement)) win.focus({ preventScroll: true }); // The send button lost the focus while it was off.
     if (isNew) { const l = await list(); if (l && l.ok) { sub.textContent = 'You are ' + info.as; back.hidden = false; paintAfter(); body.scrollTop = body.scrollHeight; } }
   });
-  text.addEventListener('input', () => { grow(); draft(); if (!text.disabled) say(''); });
-  text.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && mouse.matches) { e.preventDefault(); form.requestSubmit ? form.requestSubmit() : send.click(); } });
+  text.addEventListener('input', () => { grow(); draft(); delete missed[spot()]; if (!text.disabled) say(''); });
+  // 229: in Safari, the Enter that only finishes a Japanese, Chinese or Korean word.
+  text.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229 && mouse.matches) { e.preventDefault(); form.requestSubmit ? form.requestSubmit() : send.click(); } });
 
   /* ---------- Open and close ---------- */
   const focus = () => { if (!isOpen) return; if (mouse.matches && !foot.hidden && !text.disabled) text.focus({ preventScroll: true }); else win.focus({ preventScroll: true }); };
@@ -299,12 +333,12 @@
     const r = await list();
     if (!r) return;
     if (!r.ok) { if (view === 'wait') { body.textContent = ''; body.append(again(r.error, begin)); } return; }
-    if (!chats.length) { if (!info.closed && !busy) drop(''); if (view === 'wait' || info.closed) { goNew(); focus(); } return; }
+    if (!chats.length) { if (view === 'wait' || info.closed) { goNew(); focus(); } return; }
     if (view === 'new' && (text.value || busy)) { back.hidden = false; return; }
     // Straight to the chat with an answer in it, or to what was being written, or to the only chat there is.
-    const d = saved(), unread = chats.filter((c) => c.n);
-    if (!unread.length && d && d.at === 'new') { goNew(); focus(); return; }
-    const to = unread.length ? (unread.length === 1 ? unread[0] : null) : (d && chats.find((c) => c.id === d.at)) || (chats.length === 1 ? chats[0] : null);
+    const unread = chats.filter((c) => c.n);
+    if (!unread.length && book.new) { goNew(); focus(); return; }
+    const to = unread.length ? (unread.length === 1 ? unread[0] : null) : chats.find((c) => book[c.id]) || (chats.length === 1 ? chats[0] : null);
     if (to) goChat(to.id); else goList();
   }
   function open() {
@@ -315,11 +349,11 @@
   }
   function close() {
     if (!isOpen) return;
-    isOpen = false; run++; clearTimeout(timer);
+    isOpen = false; run++; notice = ''; clearTimeout(timer);
     const inside = win.contains(document.activeElement) || document.activeElement === document.body;
     const bar = win.querySelector('.talk-sure'); if (bar) bar.remove();
     win.hidden = true; dim.hidden = true; T.opened(false);
-    if (inside) { const b = T.button(), to = from && from !== document.body && from.isConnected && from.getClientRects().length ? from : b; if (to && !T.playing()) to.focus({ preventScroll: true }); }
+    if (inside) { const b = T.button(), to = from && from !== document.body && from.isConnected && from.getClientRects().length ? from : b; if (to && !T.playing()) { to.focus({ preventScroll: true }); if (b && document.activeElement !== to) b.focus({ preventScroll: true }); } } // The link in a menu that is closed by now can't take it.
   }
   // Asks for new answers while the window is open and looked at.
   function tick() {
@@ -361,12 +395,12 @@
     open, close,
     // js/talk.js heard of an answer: show it at once.
     async news(n) { if (!isOpen || busy || view === 'wait' || n <= total()) return; await refresh(); if (isOpen && !busy && n > total()) await list(); },
-    // Another player's chats are on this device now ("Switch player"), or another tab changed them.
-    own() {
+    // Another tab changed what is on this device, or (other) another player is here now: "Switch player".
+    own(other) {
       const s = T.load(), k = s ? s.key : '';
-      if (k === key) return;
-      try { if (key) sessionStorage.removeItem(DRAFT); } catch (e) {}
-      if (isOpen) { text.value = ''; begin(); } else { key = ''; chats = []; info = {}; }
+      if (k === key && !other) return;
+      if (key || other) { book = {}; missed = {}; tried = null; notice = ''; try { sessionStorage.removeItem(DRAFT); } catch (e) {} } // Nobody may read what somebody else was writing.
+      if (isOpen) { text.value = ''; begin(); } else { key = ''; chats = []; info = {}; text.value = ''; }
     },
   };
 })();

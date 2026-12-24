@@ -1277,14 +1277,16 @@ async function adminVisits(env, body) {
    button in the corner of every page opens it (js/talk.js, js/talk-box.js), and the owner reads and answers on the admin
    page ("Admin" above, the acts whose name starts with talk).
 
-   Everybody is anonymous, also a player who is signed in:
+   Everybody is anonymous, even a player who is signed in:
    - The browser makes up one long random key the first time something is sent, and that key is all there is. Whoever has it
      can read those chats, so it is only ever sent inside a message (POST), never in an address, and the database keeps
      only a scrambled copy (owner). The website never sends the leaderboard name, the PIN or the id used for likes along.
    - What a chat says about the player is what the player wrote in it. The owner sees a made-up name, like "Sleepy Penguin 42",
      so two players can be told apart.
    - How many messages an internet address sent is counted (table talkhits), but apart from the chats: nothing in the
-     database says which chat an address wrote in. DON'T add who, a name or a game to these tables.
+     database says which chat an address wrote in. The scrambled address there is made in its own way (talkWho()), with a
+     secret in it. DON'T use visitor() for it: tries, saves, played and guesses keep that one, and through them it leads to a
+     leaderboard name. DON'T add who, a name or a game to these tables either.
    Because nothing ties a chat to a name, "Delete this player" on the admin page can't find it. The player deletes a chat with
    the button in it.
 
@@ -1293,26 +1295,27 @@ async function adminVisits(env, body) {
    POST /api/talk { key, act: 'send', text, mid, talk }    -> { ok, talk }    one more message in a chat
         mid: a random id for this message. Sent twice (a bad connection), it still only counts once.
    POST /api/talk { key, act: 'list' }                     -> { ok, as, talks, closed, told, push }
-   POST /api/talk { key, act: 'read', talk, seen }         -> { ok, talk }    seen: the player is looking at it now
+   POST /api/talk { key, act: 'read', talk, seen }         -> { ok, talk }    seen: the answers are on the player's screen now
    POST /api/talk { key, act: 'peek' }                     -> { ok, n, any }  n: answers not read yet, any: chats there are
    POST /api/talk { key, act: 'delete', talk }             -> { ok, any }     gone for good, for both
    POST /api/talk { key, act: 'push', url }                -> { ok, told }    where to send a notification (null: nowhere)
 
    Against spam: only from the site itself; TALK_TEXT letters a message; at most TALK_ROW messages in a row without an answer
-   and TALK_MINE chats for one key; for one internet address TALK_NEW new chats and TALK_MSGS messages an hour; and for
-   everybody together TALK_ALL_NEW and TALK_ALL_MSGS a day, so nobody can fill the database. A first message with two or more
-   links in it, or one that three other chats started with too, goes to the Spam list on the admin page. The owner can block
-   a player (table talkblocks) and pause the whole thing.
-   A chat is deleted TALK_KEEP days after its last message, spam after TALK_SPAM days (oldTalks(), once a day from addPlay()).
+   and TALK_MINE chats for one key; and the limits in TALK_NEW and TALK_MSGS for an internet address and for everybody
+   together, so nobody can fill the database. New chats and messages in a chat that is there already are counted apart, so a
+   flood of new chats can't stop the players who are answering the owner. A first message with two or more links in it, or
+   one that three other chats of the same day have too, goes to the Spam list on the admin page. The owner can block a player
+   (table talkblocks) and pause the whole thing.
+   A chat is deleted TALK_KEEP days after its last message, spam TALK_SPAM days after it was filed as spam (oldTalks(), once a
+   day from addPlay()).
    The tables are made here the first time they are needed, so no SQL has to be run in the D1 Console for this. */
 const TALK_KINDS = ['bug', 'game', 'feature', 'feedback', 'other'];
 const TALK_TEXT = 1000; // Letters in one message.
 const TALK_ROW = 10;
 const TALK_MINE = 20;
-const TALK_NEW = 10; // A whole school shares one address, so these two are not tiny.
-const TALK_MSGS = 60;
-const TALK_ALL_NEW = 200;
-const TALK_ALL_MSGS = 1000;
+// New chats, and messages in chats that are there already. A whole school shares one address, so hour and day are not tiny.
+const TALK_NEW = { hour: 10, day: 30, all: 200 }; // One address in an hour, one address in a day, everybody in a day.
+const TALK_MSGS = { hour: 60, day: 200, all: 1000 };
 const TALK_KEEP = 180; // Days.
 const TALK_SPAM = 30;
 const TALK_SHOW = 300; // The newest messages of a chat that are sent to the website.
@@ -1325,14 +1328,16 @@ async function makeTalkTables(db) {
   await db.batch([
     // state: open, done (solved) or spam. lastby: 0 when the newest message is the player's, 1 when it is the owner's.
     // seen: the newest answer the player has read. aseen: the newest message the owner has read. Both are ids in talkmsgs.
-    db.prepare('CREATE TABLE IF NOT EXISTS talks (id TEXT PRIMARY KEY, owner TEXT NOT NULL, kind TEXT NOT NULL, state TEXT NOT NULL, at INTEGER NOT NULL, last INTEGER NOT NULL, lastby INTEGER NOT NULL, seen INTEGER NOT NULL DEFAULT 0, aseen INTEGER NOT NULL DEFAULT 0)'),
+    // spamat: when it was filed as spam. was: the state it had before that.
+    db.prepare("CREATE TABLE IF NOT EXISTS talks (id TEXT PRIMARY KEY, owner TEXT NOT NULL, kind TEXT NOT NULL, state TEXT NOT NULL, at INTEGER NOT NULL, last INTEGER NOT NULL, lastby INTEGER NOT NULL, seen INTEGER NOT NULL DEFAULT 0, aseen INTEGER NOT NULL DEFAULT 0, spamat INTEGER NOT NULL DEFAULT 0, was TEXT NOT NULL DEFAULT 'open')"),
     db.prepare('CREATE INDEX IF NOT EXISTS talks_by_owner ON talks (owner)'),
     db.prepare('CREATE INDEX IF NOT EXISTS talks_by_state ON talks (state, lastby, last)'),
     // me: 0 the player wrote it, 1 the owner.
     db.prepare('CREATE TABLE IF NOT EXISTS talkmsgs (id INTEGER PRIMARY KEY AUTOINCREMENT, talk TEXT NOT NULL, me INTEGER NOT NULL, text TEXT NOT NULL, at INTEGER NOT NULL, mid TEXT NOT NULL)'),
     db.prepare('CREATE UNIQUE INDEX IF NOT EXISTS talkmsgs_by_mid ON talkmsgs (talk, mid)'),
     db.prepare('CREATE INDEX IF NOT EXISTS talkmsgs_by_talk ON talkmsgs (talk, id)'),
-    db.prepare('CREATE TABLE IF NOT EXISTS talkhits (who TEXT NOT NULL, slot TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (who, slot))'),
+    // WITHOUT ROWID: so the order in which the rows came in is not kept, which would say who wrote first.
+    db.prepare('CREATE TABLE IF NOT EXISTS talkhits (who TEXT NOT NULL, slot TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (who, slot)) WITHOUT ROWID'),
     db.prepare('CREATE TABLE IF NOT EXISTS talkblocks (owner TEXT PRIMARY KEY, at INTEGER NOT NULL)'),
     db.prepare('CREATE TABLE IF NOT EXISTS talkpush (owner TEXT PRIMARY KEY, url TEXT NOT NULL, at INTEGER NOT NULL)'),
     db.prepare('CREATE TABLE IF NOT EXISTS talkset (k TEXT PRIMARY KEY, v TEXT NOT NULL)'),
@@ -1341,15 +1346,19 @@ async function makeTalkTables(db) {
 }
 // Everything that is too old. The messages go first, because they are found through their chat.
 function oldTalks(db, now) {
-  const old = "SELECT id FROM talks WHERE last < ?1 OR (state = 'spam' AND last < ?2)", ages = [now - TALK_KEEP * 864e5, now - TALK_SPAM * 864e5];
+  const old = "SELECT id FROM talks WHERE last < ?1 OR (state = 'spam' AND MAX(last, spamat) < ?2)", ages = [now - TALK_KEEP * 864e5, now - TALK_SPAM * 864e5];
   return [
     db.prepare(`DELETE FROM talkmsgs WHERE talk IN (${old})`).bind(...ages),
     db.prepare(`DELETE FROM talks WHERE id IN (${old})`).bind(...ages),
     db.prepare('DELETE FROM talkpush WHERE owner NOT IN (SELECT owner FROM talks)'),
     db.prepare('DELETE FROM talkblocks WHERE at < ?').bind(ages[0]),
-    db.prepare('DELETE FROM talkhits WHERE slot < ?').bind(dayOf(now - 864e5)),
+    oldHits(db, now),
   ];
 }
+// The counts of earlier hours and earlier days are of no use any more. A slot starts with d and the day, or with h and the hour.
+const talkHour = (now) => new Date(now).toISOString().slice(0, 13);
+const oldHits = (db, now) => db.prepare("DELETE FROM talkhits WHERE slot < ?1 OR (slot >= 'h' AND slot < ?2)").bind('d' + dayOf(now), 'h' + talkHour(now));
+let talkSwept = '';
 async function talkHash(what, text) {
   const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('talk|' + what + '|' + text));
   return [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -1363,11 +1372,20 @@ function talkName(owner) {
 }
 // Tidies a message: no invisible control letters (some turn the text around), at most one empty line in a row.
 function talkText(raw) {
-  const text = String(raw ?? '').replace(/\r\n?/g, '\n').replace(/\t/g, ' ').replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u200e\u200f\u2028-\u202e\u2066-\u2069\ufeff]/g, '')
-    .replace(/[ \u00a0]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+  const text = String(raw).replace(/\r\n?/g, '\n').replace(/\t/g, ' ').replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u200e\u200f\u2028-\u202e\u2066-\u2069\ufeff]/g, '')
+    .split('\n').map((line) => line.trimEnd()).join('\n').replace(/\n{3,}/g, '\n\n').trim();
   return text.toWellFormed ? text.toWellFormed() : text;
 }
 const talkEmpty = (text) => !/[\p{L}\p{N}\p{Extended_Pictographic}?!]/u.test(text); // Only dots, spaces or invisible letters.
+// The internet address, scrambled for talkhits only, and in another way every hour (or day): when. The secret is needed because
+// there are few enough addresses to try them all. ADMIN_KEY is always there where the owner can answer. One home can have 256
+// of the blocks homeOf() makes of the newer addresses, so here they count together: half of the fourth group is left out.
+async function talkWho(request, env, when) {
+  const ip = homeOf(request.headers.get('cf-connecting-ip') || ''), g = ip.split(':');
+  if (g.length === 4) g[3] = g[3].padStart(4, '0').slice(0, 2);
+  const secret = [env.VISITOR_KEY, env.ADMIN_KEY].map((k) => (typeof k === 'string' ? k.trim() : '')).find(Boolean) || '';
+  return (await talkHash('who', g.join(':') + '|' + when + '|' + secret)).slice(0, 24);
+}
 // Counts one more for who in slot, unless there are most already: then nothing is written and the answer is false.
 async function talkHit(db, who, slot, most) {
   return !!await db.prepare('INSERT INTO talkhits (who, slot, n) VALUES (?1, ?2, 1) ON CONFLICT (who, slot) DO UPDATE SET n = n + 1 WHERE n < ?3 RETURNING n').bind(who, slot, most).first();
@@ -1398,7 +1416,7 @@ async function talk(request, env) {
   if (body.talk !== undefined && (typeof body.talk !== 'string' || !TALK_ID.test(body.talk))) return json({ error: 'Bad request' }, 400);
   await makeTalkTables(db);
   const owner = await talkHash('key', body.key), act = body.act;
-  if (act === 'send') return talkSend(db, owner, body, await visitor(request, env));
+  if (act === 'send') return talkSend(db, owner, body, (when) => talkWho(request, env, when));
   if (act === 'list') return talkList(db, owner);
   if (act === 'peek') {
     const row = await db.prepare(`SELECT COUNT(*) AS chats, COALESCE(SUM((SELECT COUNT(*) FROM talkmsgs m WHERE m.talk = t.id AND m.id > t.seen AND m.me = 1)), 0) AS n FROM talks t WHERE t.owner = ?`).bind(owner).first();
@@ -1435,7 +1453,8 @@ async function talkList(db, owner) {
     talks: chats.results.map((t) => ({ id: t.id, kind: t.kind, done: t.state === 'done', last: t.last, mine: !t.lastby, first: cut(t.first), newest: cut(t.newest), n: t.n })),
   });
 }
-// One chat with its messages, oldest first. seen: the player has it open, so its answers count as read.
+// One chat with its messages, oldest first. n: the answers in it that are not read yet. seen: now they are, the player has
+// them on the screen.
 async function talkOne(db, owner, id, seen) {
   const [chat, msgs] = await db.batch([
     db.prepare('SELECT id, kind, state, seen FROM talks WHERE id = ? AND owner = ?').bind(id, owner),
@@ -1445,12 +1464,14 @@ async function talkOne(db, owner, id, seen) {
   if (!t) return json(TALK_GONE, 404);
   const list = msgs.results.reverse(), newest = list.reduce((n, m) => (m.me ? m.id : n), 0);
   if (seen && newest > t.seen) await db.prepare('UPDATE talks SET seen = ?1 WHERE id = ?2 AND owner = ?3 AND seen < ?1').bind(newest, id, owner).run();
-  return json({ ok: true, now: Date.now(), talk: { id: t.id, kind: t.kind, done: t.state === 'done', msgs: list.map((m) => ({ me: !m.me, text: m.text, at: m.at })) } });
+  return json({ ok: true, now: Date.now(), talk: { id: t.id, kind: t.kind, done: t.state === 'done', n: seen ? 0 : list.filter((m) => m.me && m.id > t.seen).length, msgs: list.map((m) => ({ me: !m.me, text: m.text, at: m.at })) } });
 }
-async function talkSend(db, owner, body, visitorId) {
-  const text = talkText(body.text), mid = body.mid, isNew = body.talk === undefined;
+async function talkSend(db, owner, body, whoIn) {
+  const mid = body.mid, isNew = body.talk === undefined, long = 'That message is too long. Please make it shorter.';
   if (typeof body.text !== 'string' || typeof mid !== 'string' || !TALK_MID.test(mid) || (isNew && !TALK_KINDS.includes(body.kind))) return json({ error: 'Bad request' }, 400);
-  if (text.length > TALK_TEXT) return talkNo('That message is too long. Please make it shorter.', 400);
+  if (body.text.length > TALK_TEXT * 3) return talkNo(long, 400); // Before the tidying, which takes longer for a long text.
+  const text = talkText(body.text);
+  if (text.length > TALK_TEXT) return talkNo(long, 400);
   // A new chat's id is made from the message that starts it, so sending that one again finds the same chat.
   const id = isNew ? (await talkHash('chat', owner + '|' + mid)).slice(0, 16) : body.talk;
   const [had, blocked, mine, tail] = await db.batch([
@@ -1469,19 +1490,23 @@ async function talkSend(db, owner, body, visitorId) {
   if (last[0] && !last[0].me && last[0].text === text) return talkNo('You just sent that.', 400);
   if (last.length >= TALK_ROW && last.every((m) => !m.me)) return talkNo('That is a lot of messages in a row. Wait for an answer first.', 429);
   // The visitor's own limits come first, so somebody who is over them can't use up what is there for everybody.
-  const now = Date.now(), day = dayOf(now), hour = new Date(now).toISOString().slice(0, 13), who = (await talkHash('who', visitorId)).slice(0, 24);
-  const slow = 'A lot of messages came from your internet connection. Try again in an hour.';
-  if (!await talkHit(db, who, hour + ' all', TALK_MSGS) || (isNew && !await talkHit(db, who, hour + ' new', TALK_NEW))) return talkNo(slow, 429);
-  if (!await talkHit(db, '*', day + ' all', TALK_ALL_MSGS) || (isNew && !await talkHit(db, '*', day + ' new', TALK_ALL_NEW))) return talkNo('Jurtu got a lot of messages today. Please try again tomorrow.', 429);
+  const now = Date.now(), day = dayOf(now), hour = talkHour(now), what = isNew ? ' new' : ' more', most = isNew ? TALK_NEW : TALK_MSGS;
+  const many = 'A lot of messages came from your internet connection. Try again ';
+  if (!await talkHit(db, await whoIn(hour), 'h' + hour + what, most.hour)) return talkNo(many + 'in an hour.', 429);
+  if (!await talkHit(db, await whoIn(day), 'd' + day + what, most.day)) return talkNo(many + 'tomorrow.', 429);
+  if (!await talkHit(db, '*', 'd' + day + what, most.all)) return talkNo('Jurtu got a lot of messages today. Please try again tomorrow.', 429);
+  if (talkSwept !== hour) { talkSwept = hour; await oldHits(db, now).run(); }
   let state = 'open';
   if (isNew) {
-    const links = (text.match(/(?:https?:\/\/|www\.)\S+|\b[a-z0-9-]+\.(?:com|net|org|ru|cn|xyz|top|shop|info|biz|io|gg|link|site|online|club)\b\S*/gi) || []).filter((l) => !/^(https?:\/\/)?(www\.)?jurtu\.com\b/i.test(l)).length;
+    // Only real links: a player who asks for a game like agar.io or slither.io is no spammer. Links to this site don't count.
+    const links = (text.match(/(?:https?:\/\/|www\.)\S+/gi) || []).filter((l) => !/^(https?:\/\/)?(www\.)?jurtu\.com(?![\w-]|\.\w)/i.test(l)).length;
     // Only the newest messages are looked through, so this reads few rows however many there are.
-    const same = text.length < 12 ? 0 : (await db.prepare('SELECT COUNT(DISTINCT talk) AS n FROM (SELECT talk, me, text FROM talkmsgs ORDER BY id DESC LIMIT 200) WHERE me = 0 AND text = ?').bind(text).first()).n;
+    // Short ones ("Add more games") can be the same by accident.
+    const same = text.length < 20 ? 0 : (await db.prepare('SELECT COUNT(DISTINCT talk) AS n FROM (SELECT talk, me, text, at FROM talkmsgs ORDER BY id DESC LIMIT 200) WHERE me = 0 AND text = ? AND at > ?').bind(text, now - 864e5).first()).n;
     if (links >= 2 || same >= 3) state = 'spam';
   }
   await db.batch([
-    ...(isNew ? [db.prepare('INSERT INTO talks (id, owner, kind, state, at, last, lastby) VALUES (?, ?, ?, ?, ?, ?, 0) ON CONFLICT DO NOTHING').bind(id, owner, body.kind, state, now, now)] : []),
+    ...(isNew ? [db.prepare('INSERT INTO talks (id, owner, kind, state, at, last, lastby, spamat) VALUES (?1, ?2, ?3, ?4, ?5, ?5, 0, ?6) ON CONFLICT DO NOTHING').bind(id, owner, body.kind, state, now, state === 'spam' ? now : 0)] : []),
     db.prepare('INSERT INTO talkmsgs (talk, me, text, at, mid) SELECT ?1, 0, ?2, ?3, ?4 WHERE EXISTS (SELECT 1 FROM talks WHERE id = ?1 AND owner = ?5) ON CONFLICT DO NOTHING').bind(id, text, now, mid, owner),
     // A new message opens a solved chat again.
     db.prepare("UPDATE talks SET last = ?1, lastby = 0, state = CASE WHEN state = 'done' THEN 'open' ELSE state END WHERE id = ?2 AND owner = ?3").bind(now, id, owner),
@@ -1527,7 +1552,10 @@ async function talkPush(db, owner, raw) {
   const url = pushUrl(raw);
   if (!url) return talkNo('Notifications don’t work in this browser.', 400);
   const done = await db.prepare('INSERT INTO talkpush (owner, url, at) SELECT ?1, ?2, ?3 WHERE EXISTS (SELECT 1 FROM talks WHERE owner = ?1) ON CONFLICT (owner) DO UPDATE SET url = excluded.url, at = excluded.at').bind(owner, url, Date.now()).run();
-  return done.meta.changes ? json({ ok: true, told: true }) : json(TALK_GONE, 404);
+  if (!done.meta.changes) return json(TALK_GONE, 404);
+  // One browser belongs to one player: after "Switch player" the one before must not get their answers told here any more.
+  await db.prepare('DELETE FROM talkpush WHERE url = ? AND owner != ?').bind(url, owner).run();
+  return json({ ok: true, told: true });
 }
 // Tells the player's browser that there is an answer. Whatever goes wrong here, the answer itself is saved already.
 async function pushTell(db, owner) {
@@ -1550,12 +1578,15 @@ async function pushTell(db, owner) {
      talk       { talk }                one chat with all its messages. Opening it counts as read
      talkreply  { talk, text, mid, done }  answers, and with done marks it as solved too. The player gets a notification
      talkset    { talk, kind, state }   another kind, or state open, done or spam
-     talkblock  { talk, on }            on: nothing more from this player, and all their chats go to spam. on: false lifts it
+     talkblock  { talk, on }            on: nothing more from this player, and all their chats go to spam. on: false lifts it,
+                                        and the chats that went there with the block get the state back that they had
      talkdelete { talk }                deletes a chat for good, for the player too
      talkpause  { on }                  on: nobody can send messages until it is lifted. Reading still works */
 const TALK_PAGE = 50;
 const TALK_BOXES = { wait: "state = 'open' AND lastby = 0", answered: "state = 'open' AND lastby = 1", done: "state = 'done'", spam: "state = 'spam'" };
 Object.setPrototypeOf(TALK_BOXES, null);
+// Files chats as spam. The days until it is deleted count from now, also for an old chat (see oldTalks()).
+const TALK_TO_SPAM = "UPDATE talks SET was = state, spamat = ?1, state = 'spam' WHERE state != 'spam' AND ";
 async function adminTalk(db, body, ctx) {
   const act = body.act, now = Date.now();
   await makeTalkTables(db);
@@ -1590,13 +1621,15 @@ async function adminTalk(db, body, ctx) {
   if (!chat) return json({ error: 'This chat is gone. The player may have deleted it.', gone: true }, 404);
   if (act === 'talk') return adminOne(db, id);
   if (act === 'talkreply') {
-    const text = talkText(body.text);
-    if (typeof body.mid !== 'string' || !TALK_MID.test(body.mid)) return json({ error: 'Bad request' }, 400);
+    if (typeof body.mid !== 'string' || !TALK_MID.test(body.mid) || typeof body.text !== 'string') return json({ error: 'Bad request' }, 400);
+    const text = body.text.length > TALK_TEXT * 12 ? body.text : talkText(body.text);
     if (!text) return json({ error: 'Write an answer first.' }, 400);
     if (text.length > TALK_TEXT * 4) return json({ error: 'That answer is too long.' }, 400);
     const [put] = await db.batch([
       db.prepare('INSERT INTO talkmsgs (talk, me, text, at, mid) SELECT ?1, 1, ?2, ?3, ?4 WHERE EXISTS (SELECT 1 FROM talks WHERE id = ?1) ON CONFLICT DO NOTHING').bind(id, text, now, body.mid),
-      db.prepare('UPDATE talks SET last = ?1, lastby = 1, state = ?2 WHERE id = ?3').bind(now, body.done ? 'done' : 'open', id),
+      // Only when this answer is the newest message. The admin page sends it again when the connection broke, and by then the
+      // player may have written back: that message must not disappear from the list of those that wait.
+      db.prepare('UPDATE talks SET last = ?1, lastby = 1, state = ?2 WHERE id = ?3 AND (SELECT mid FROM talkmsgs WHERE talk = ?3 ORDER BY id DESC LIMIT 1) = ?4').bind(now, body.done ? 'done' : 'open', id, body.mid),
     ]);
     if (put.meta.changes) { const job = pushTell(db, chat.owner); if (ctx && ctx.waitUntil) ctx.waitUntil(job); else await job; }
     return adminOne(db, id);
@@ -1608,18 +1641,19 @@ async function adminTalk(db, body, ctx) {
     }
     if (body.state !== undefined) {
       if (!['open', 'done', 'spam'].includes(body.state)) return json({ error: 'Bad request' }, 400);
-      await db.prepare('UPDATE talks SET state = ? WHERE id = ?').bind(body.state, id).run();
+      if (body.state === 'spam') await db.prepare(TALK_TO_SPAM + 'id = ?2').bind(now, id).run();
+      else await db.prepare('UPDATE talks SET state = ? WHERE id = ?').bind(body.state, id).run();
     }
     return adminOne(db, id);
   }
   if (act === 'talkblock') {
     await db.batch(body.on ? [
-      db.prepare('INSERT INTO talkblocks (owner, at) VALUES (?, ?) ON CONFLICT (owner) DO UPDATE SET at = excluded.at').bind(chat.owner, now),
-      db.prepare("UPDATE talks SET state = 'spam' WHERE owner = ?").bind(chat.owner),
+      db.prepare('INSERT INTO talkblocks (owner, at) VALUES (?, ?) ON CONFLICT DO NOTHING').bind(chat.owner, now),
+      db.prepare(TALK_TO_SPAM + 'owner = ?2').bind(now, chat.owner),
       db.prepare('DELETE FROM talkpush WHERE owner = ?').bind(chat.owner),
     ] : [
+      db.prepare("UPDATE talks SET state = was WHERE owner = ?1 AND state = 'spam' AND spamat >= (SELECT at FROM talkblocks WHERE owner = ?1)").bind(chat.owner),
       db.prepare('DELETE FROM talkblocks WHERE owner = ?').bind(chat.owner),
-      db.prepare("UPDATE talks SET state = 'open' WHERE owner = ? AND state = 'spam'").bind(chat.owner),
     ]);
     return adminOne(db, id);
   }
