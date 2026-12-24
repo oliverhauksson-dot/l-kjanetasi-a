@@ -4,10 +4,12 @@
    reaction) is a jump start.
    SOLO: a race is 5 starts and the score is the average reaction time in milliseconds, so lower is better.
    A jump start is done again; a second one in the same race disqualifies you (no score).
+   LIGHTS OUT: the same race, but started like a real Formula 1 race. One red light a second, a wait of 0.2 to 3 seconds,
+   and then the lights go out. Nothing turns green and there is no beep: only the dark lights. Same top 10 as Solo.
    2 PLAYERS: the phone lies flat on the table with a button at each end. The first tap after green wins the start,
    a jump start gives the point to the other player, and the first to 5 points wins. That mode has no leaderboard.
    Timing: a tap counts from the moment the finger lands (pointerdown, with the browser's own time for that touch),
-   measured from the frame in which the green lights were painted. */
+   measured from the frame in which the green lights (or the dark ones) were painted. */
 (() => {
   const { ctx, clamp, font, sfx, store, setScore, over, cached, calm } = Arcade;
 
@@ -15,6 +17,7 @@
   const STARTS = 5; // Starts in a solo race.
   const FIRST = 0.45, STEP = 0.65; // Seconds until the first red light, and between the lights.
   const HOLD_MIN = 0.5, HOLD_MAX = 3; // All five are red for a random time between these, in seconds.
+  const F1_STEP = 1, F1_HOLD_MIN = 0.2; // Lights out: a light every second, and the shortest wait. As in Formula 1.
   const EARLY = 100; // A tap sooner than this many ms after green is a guess: a jump start.
   const SLOW = 1000; // No tap by then counts as 1000 ms. Also the slowest time the leaderboard takes.
   const DUEL_TO = 5, DUEL_WAIT = 3000; // 2 players: points to win, and how long green waits for a tap (ms).
@@ -98,28 +101,29 @@
     g.lineWidth = 4; g.strokeStyle = look === 'go' ? '#d9ffe3' : look === 'amber' ? '#ffe3a8' : '#5a6275'; g.stroke();
   });
 
-  const MENU = { solo: { x: 40, y: 286, w: 280, h: 66 }, duel: { x: 40, y: 364, w: 280, h: 66 } };
+  const MENU = { out: { x: 40, y: 280, w: 280, h: 58 }, solo: { x: 40, y: 347, w: 280, h: 58 }, duel: { x: 40, y: 414, w: 280, h: 58 } };
   const PILL = { x: 10, y: 520, w: 92, h: 30 }; // "< MODES", only before the first start of a race.
   const inside = (p, r) => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
 
   const game = {
     W, H, color: 'var(--pink)', title: 'Start Lights', label: 'Average', lowerWins: true, quietScore: true, bestLabel: 'Best',
-    hint: '<kbd>Space</kbd> or tap on green',
+    hint: '<kbd>Space</kbd> or tap on green, or when the lights go out',
     // Shown at game over where the top 10 would be, when there is no time to save (a disqualified race).
     noScore: ['No time to save', 'Finish a race with at most one jump start to get on the board.'],
     mode: null, // 'solo' or 'duel'. Kept for "Play again"; back to the menu when the game is closed.
+    out: false, // Solo, but the start is the red lights going out (LIGHTS OUT on the menu).
 
     reset() {
       this.tick = performance.now(); this.clock = 0; this.fresh = false; this.squish = [0, 0];
-      if (this.mode) { this.begin(this.mode); return; }
+      if (this.mode) { this.begin(this.mode, this.out); return; }
       this.state = 'menu'; this.t = 0; this.lit = 0; this.goAt = null; this.noBoard = false;
       this.header('Average', 0);
     },
     stop() { this.mode = null; },
     // The label and number above the game: the average so far, or the 2 player score.
     header(label, value) { const el = Arcade.$('#slabel'); if (el) el.textContent = label; setScore(value); },
-    begin(mode) {
-      this.mode = mode; this.noBoard = mode === 'duel'; // No top 10 for a 2 player match.
+    begin(mode, out = false) {
+      this.mode = mode; this.out = out; this.noBoard = mode === 'duel'; // No top 10 for a 2 player match.
       this.state = 'ready'; this.t = 0; this.lit = 0; this.goAt = null;
       this.times = []; this.jumps = 0; this.newFast = false; this.fastBefore = store.get('lights-fast');
       this.score = [0, 0]; this.winner = -1; this.jumper = -1; this.lastMs = 0;
@@ -127,7 +131,8 @@
     },
     lights() {
       this.state = 'lights'; this.t = 0; this.lit = 0; this.goAt = null; this.winner = -1; this.jumper = -1;
-      this.hold = HOLD_MIN + Math.random() * (HOLD_MAX - HOLD_MIN);
+      const min = this.out ? F1_HOLD_MIN : HOLD_MIN;
+      this.hold = min + Math.random() * (HOLD_MAX - min);
     },
 
     /* ---------- Input ---------- */
@@ -136,14 +141,14 @@
     point(p) {
       if (!this.fresh) return;
       this.fresh = false;
-      if (this.state === 'menu') { if (inside(p, MENU.solo)) this.begin('solo'); else if (inside(p, MENU.duel)) this.begin('duel'); return; }
+      if (this.state === 'menu') { if (inside(p, MENU.solo)) this.begin('solo'); else if (inside(p, MENU.out)) this.begin('solo', true); else if (inside(p, MENU.duel)) this.begin('duel'); return; }
       if (this.state === 'ready' && inside(p, PILL)) { this.mode = null; this.reset(); return; }
       this.hit(this.mode === 'duel' && p.y < H / 2 ? 1 : 0, this.downAt);
     },
     key(e, down) {
       if (!down || e.repeat) return;
       const c = e.code;
-      if (this.state === 'menu') { if (c === 'Digit1' || c === 'Space' || c === 'Enter') this.begin('solo'); else if (c === 'Digit2') this.begin('duel'); return; }
+      if (this.state === 'menu') { if (c === 'Digit1' || c === 'Space' || c === 'Enter') this.begin('solo', true); else if (c === 'Digit2') this.begin('solo'); else if (c === 'Digit3') this.begin('duel'); return; }
       if (c === 'KeyM' && this.state === 'ready') { this.mode = null; this.reset(); return; }
       if (this.mode === 'duel') { if (c === 'KeyA') this.hit(0, stamp(e)); else if (c === 'KeyL') this.hit(1, stamp(e)); return; }
       if (c === 'Space' || c === 'Enter' || c === 'ArrowUp' || c === 'ArrowDown') this.hit(0, stamp(e));
@@ -157,7 +162,7 @@
         // falls through
         case 'hold': this.jump(who); break;
         case 'go': {
-          if (this.goAt === null) { this.jump(who); break; } // The green lights are not on the screen yet.
+          if (this.goAt === null) { this.jump(who); break; } // The green (or dark) lights are not on the screen yet.
           const ms = Math.round(at - this.goAt);
           if (ms < EARLY) this.jump(who); else this.react(who, Math.min(ms, SLOW));
           break;
@@ -213,7 +218,7 @@
       const duel = this.mode === 'duel';
       switch (this.state) {
         case 'lights': {
-          const n = this.t < FIRST ? 0 : Math.min(5, Math.floor((this.t - FIRST) / STEP) + 1);
+          const n = this.t < FIRST ? 0 : Math.min(5, Math.floor((this.t - FIRST) / (this.out ? F1_STEP : STEP)) + 1);
           if (n > this.lit) { this.lit = n; sfx.tone(440, 0.12, 'square', 0.05); }
           if (n === 5) { this.state = 'hold'; this.t = 0; }
           break;
@@ -228,7 +233,7 @@
         case 'jump': if (this.t > 2.2) this.next(); break;
         case 'point': if (this.t > 1.8) this.next(); break;
         case 'out':
-          if (this.t > 1.7) { this.state = 'done'; this.final = null; over(null, 'Two jump starts, so you are disqualified. Wait for the green lights!'); }
+          if (this.t > 1.7) { this.state = 'done'; this.final = null; over(null, 'Two jump starts, so you are disqualified. Wait ' + (this.out ? 'until the lights go out!' : 'for the green lights!')); }
           break;
         case 'end':
           if (this.t > 1.5) {
@@ -245,6 +250,7 @@
       const s = this.state;
       if (s === 'menu') { const n = Math.floor(this.clock * 2.2) % 10; return n <= 5 ? ['red', n] : n <= 8 ? ['green', 5] : ['red', 0]; }
       if (s === 'lights' || s === 'hold') return ['red', this.lit];
+      if (this.out && (s === 'go' || s === 'result')) return ['red', 0]; // Lights out: that is the start.
       if (s === 'go' || s === 'result' || s === 'end') return ['green', 5];
       if (s === 'point') return this.winner < 0 ? ['red', 0] : this.jumper >= 0 ? ['amber', 5] : ['green', 5];
       if (s === 'jump' || s === 'out') return ['amber', this.t < 0.9 && Math.floor(this.t * 10) % 2 && !calm() ? 0 : 5];
@@ -282,7 +288,7 @@
         let text = '-', ink = '#5a6275', line = 'rgba(255,255,255,.12)', bg = 'rgba(255,255,255,.06)';
         if (i < n) { text = String(this.times[i]); ink = INK.white; if (this.times[i] === best) { ink = line = '#ffd23f'; bg = 'rgba(255,210,63,.12)'; } }
         else if (i === n && (s === 'lights' || s === 'hold')) { text = '...'; ink = '#ff8a80'; line = INK.red; }
-        else if (i === n && s === 'go') { text = '...'; ink = '#9dffb0'; line = INK.green; }
+        else if (i === n && s === 'go') { text = '...'; ink = this.out ? INK.white : '#9dffb0'; line = this.out ? INK.white : INK.green; }
         else if (i === n && (s === 'jump' || s === 'out')) { text = 'JUMP'; ink = '#ffcf70'; line = INK.amber; bg = 'rgba(255,170,30,.14)'; }
         rr(ctx, x, y, cw, 30, 8); ctx.fillStyle = bg; ctx.fill(); ctx.strokeStyle = line; ctx.lineWidth = 1.5; ctx.stroke();
         ctx.font = font(9); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = ink; ctx.fillText(text, x + cw / 2, y + 16);
@@ -303,23 +309,24 @@
       if (s === 'menu') this.drawMenu(col, lit);
       else if (this.mode === 'duel') this.drawDuel(col, lit);
       else this.drawSolo(col, lit);
-      // The reaction clock starts with the frame that shows green.
-      if (s === 'go' && this.goAt === null) { this.goAt = performance.now(); sfx.tone(880, 0.3, 'square', 0.06); }
+      // The reaction clock starts with the frame that shows green, or the lights out (those make no sound, as on a real grid).
+      if (s === 'go' && this.goAt === null) { this.goAt = performance.now(); if (!this.out) sfx.tone(880, 0.3, 'square', 0.06); }
     },
     drawMenu(col, lit) {
       this.drawGantry(40, 2, col, lit);
-      this.words('START LIGHTS', 262, 38, INK.white, true);
+      this.words('START LIGHTS', 258, 38, INK.white, true);
       const btn = (r, title, text, c) => {
         rr(ctx, r.x, r.y, r.w, r.h, 14); ctx.fillStyle = 'rgba(12,15,24,.85)'; ctx.fill(); ctx.strokeStyle = c; ctx.lineWidth = 2.5; ctx.stroke();
         ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
-        ctx.font = big(26); ctx.fillStyle = c; ctx.fillText(title, W / 2, r.y + 32);
-        ctx.font = font(8); ctx.fillStyle = '#c9c2d9'; ctx.fillText(text, W / 2, r.y + 53);
+        ctx.font = big(26); ctx.fillStyle = c; ctx.fillText(title, W / 2, r.y + 29);
+        ctx.font = font(8); ctx.fillStyle = '#c9c2d9'; ctx.fillText(text, W / 2, r.y + 47);
       };
-      btn(MENU.solo, 'SOLO', '5 STARTS - TOP 10', INK.green);
+      btn(MENU.solo, 'SOLO', 'TAP ON GREEN - TOP 10', INK.green);
+      btn(MENU.out, 'LIGHTS OUT', 'LIKE AN F1 START - TOP 10', INK.red);
       btn(MENU.duel, '2 PLAYERS', TOUCH ? 'ONE PHONE - FIRST TO 5' : 'KEYS A AND L - FIRST TO 5', PLAYER[0]);
       const avg = store.get('lights'), fast = store.get('lights-fast');
-      this.small(['BEST AVERAGE  ' + (avg === null ? '-' : avg + ' MS'), 'FASTEST START ' + (fast === null ? '-' : fast + ' MS')], 468, '#a39abb', 8);
-      this.small([TOUCH ? 'TAP WHEN THE LIGHTS TURN GREEN' : 'PRESS 1 OR 2'], 530, '#8d93a3', 8);
+      this.small(['BEST AVERAGE  ' + (avg === null ? '-' : avg + ' MS'), 'FASTEST START ' + (fast === null ? '-' : fast + ' MS')], 498, '#a39abb', 8);
+      this.small([TOUCH ? 'EVERY RACE IS 5 STARTS' : 'PRESS 1, 2 OR 3'], 540, '#8d93a3', 8);
     },
     drawSolo(col, lit) {
       const s = this.state, n = this.times.length, fast = store.get('lights-fast');
@@ -329,9 +336,9 @@
       if (s === 'done' && this.final !== null) { this.drawCard(); return; }
       this.drawGantry(40, 2, col, lit);
       const last = this.times[n - 1];
-      if (s === 'ready') { this.words('Tap to start', 262, 30, INK.white, false); this.small(['THEN TAP THE MOMENT', 'THE LIGHTS TURN GREEN'], 290); }
-      else if (s === 'lights' || s === 'hold') this.words('Wait for green...', 262, 28, INK.red, true);
-      else if (s === 'go') this.words('GO!', 266, 52, INK.green, true);
+      if (s === 'ready') { this.words('Tap to start', 262, 30, INK.white, false); this.small(['THEN TAP THE MOMENT', this.out ? 'THE RED LIGHTS GO OUT' : 'THE LIGHTS TURN GREEN'], 290); }
+      else if (s === 'lights' || s === 'hold') this.words(this.out ? 'Wait for lights out...' : 'Wait for green...', 262, 28, INK.red, true);
+      else if (s === 'go') { if (this.out) this.words('LIGHTS OUT!', 264, 42, INK.white, true); else this.words('GO!', 266, 52, INK.green, true); }
       else if (s === 'result') {
         this.words(last + ' ms', 266, 46, last >= SLOW ? INK.amber : INK.white, true);
         this.small([last >= SLOW ? 'TOO SLOW! WAKE UP!' : this.newFast ? 'YOUR FASTEST START EVER!' : rankOf(last)], 294, this.newFast ? '#ffd23f' : '#c9c2d9');
@@ -339,7 +346,7 @@
       else if (s === 'out' || s === 'done') { this.words('DISQUALIFIED', 262, 36, INK.red, true); this.small(['TWO JUMP STARTS'], 290); }
       this.chips(336, false);
       if (this.jumps === 1 && s !== 'jump') this.small(['1 JUMP START'], 388, '#ffcf70', 8);
-      const look = s === 'go' ? 'go' : s === 'jump' || s === 'out' ? 'amber' : 'idle';
+      const look = s === 'go' && !this.out ? 'go' : s === 'jump' || s === 'out' ? 'amber' : 'idle';
       this.knob(W / 2, 470, look, s === 'go' ? 'TAP!' : look === 'amber' ? '!' : s === 'ready' ? 'START' : 'TAP', 0);
       if (s === 'ready') this.pill();
     },

@@ -1156,7 +1156,7 @@
     chase: 'Drag anywhere to drive', tower: 'Tap the grass to build, tap a tower to upgrade', fishing: 'Hold to cast, tap to hook, hold to reel',
     stack: 'Tap anywhere to drop the block', minigolf: 'Pull back and let go to putt', words: 'Tap the letters to make a word',
     higherlower: 'Tap HIGHER or LOWER', pool: 'Drag on the table to aim, pull the power bar to shoot', gp: 'Steer with ◀ ▶, brake with BRAKE',
-    pingpong: 'Slide left and right, your bat swings by itself', lights: 'Tap the moment the lights turn green', slice: 'Swipe to slice the fruit, not the chillies',
+    pingpong: 'Slide left and right, your bat swings by itself', lights: 'Tap the moment the lights change', slice: 'Swipe to slice the fruit, not the chillies',
     ladder: 'Tap the letters to make the next word', ski: 'Hold a side to steer, swipe up and let go to jump',
     fliprider: 'Left buttons lean, right buttons brake and gas', territory: 'Drag to steer, loop back to your land to capture it',
   };
@@ -1576,12 +1576,12 @@
   // At game over the screen can still scroll, to reach Play next and the top 10.
   document.addEventListener('touchmove', (e) => { if (phase === 'play' && isFull() && !screen.hidden && e.cancelable) e.preventDefault(); }, { passive: false });
 
-  /* ---------- Daily challenge box on the front page ---------- */
+  /* ---------- Daily challenge box on the front page and on games/ladder.html ---------- */
   const dailyBox = $('#daily');
   let dailyShown = '';
   function paintDaily() {
     const day = today(), gid = dailyGame(day);
-    if (!dailyBox) return; // The Daily Challenge box is only on the front page.
+    if (!dailyBox) return; // The box (_includes/daily-box.html) is only on the front page and on Word Ladder's own page.
     // Word Ladder is only the daily, not a game in the list, so it has no card: its name and picture are in the box itself.
     dailyBox.style.setProperty('--c', 'var(--lime)');
     $('#dday').textContent = new Date(day + 'T12:00:00Z').toLocaleDateString('en', { month: 'short', day: 'numeric', timeZone: 'UTC' }).toUpperCase();
@@ -1614,6 +1614,8 @@
   const newDay = () => { if (dailyBox && !document.hidden && !home.hidden && dailyShown && dailyShown !== today()) paintDaily(); };
   document.addEventListener('visibilitychange', newDay);
   setInterval(newDay, 60000);
+  // The box is on two pages. Back to one of them with the browser's Back button: the ladder may have been played on the other.
+  window.addEventListener('pageshow', (e) => { if (e.persisted && !home.hidden) paintDaily(); });
 
   /* ---------- Full screen ---------- */
   // Uses the browser's Fullscreen API. Where that is missing (iPhone Safari), the game screen is
@@ -1865,6 +1867,7 @@
     stat: (kind, n = 1) => emit('stat', { id, kind, n }),
     // For js/progress.js (streaks, badges, challenges).
     on, today, dailyGame, player,
+    load, // Fetches a game's code without opening it (js/ladder-days.js reads the old ladders from it).
     daily: () => daily, // The day of the Daily Challenge being played, or null.
     current: () => (id && !screen.hidden ? { id, daily } : null),
     // Every game's card (the front page menu, or the hidden copy on a game page), and one game's card.
