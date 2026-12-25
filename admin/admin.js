@@ -373,15 +373,14 @@
   /* ---------- On the site right now ----------
      Counted by the leaderboard server itself, not by Plausible: every open page tells it that it is there (js/here.js).
      Asked again every 20 seconds while this page is open and showing. r.playing: [[game, how many], ...]. An older
-     server sends only r.live, and that is Plausible's number. */
+     server doesn't send it: its r.live is Plausible's number, which misses people, so that one is not shown. */
   function live(r) {
-    const n = r.live, box = $('now'), games = r.playing, some = (k) => num(k) + (r.more ? ' or more' : '');
-    box.hidden = n === null || n === undefined;
-    if (box.hidden) return;
-    $('nowpeople').textContent = some(n) + (n === 1 ? ' person on the site now' : ' people on the site now');
-    const list = $('nowgames');
+    const list = $('nowgames'), games = r && r.playing, n = games ? r.live : 0;
+    $('now').hidden = !r;
     list.textContent = '';
-    if (!games || !n) return;
+    if (!games) { $('nowpeople').textContent = 'To see who is on the site now, paste the newest worker.js into Cloudflare.'; return; }
+    $('nowpeople').textContent = num(n) + (r.more ? ' or more' : '') + (n === 1 ? ' person on the site now' : ' people on the site now');
+    if (!n) return;
     if (!games.length) list.append('Nobody is in a game.');
     const rest = n - games.reduce((sum, g) => sum + g[1], 0);
     for (const [g, k] of games) { const s = el('span', 'chip', gname(g)); s.append(el('b', '', num(k))); list.append(s); }
@@ -389,7 +388,11 @@
   }
   async function askLive() {
     if (!key || document.hidden || $('app').hidden) return;
-    try { live(await call('live')); } catch (e) { live({}); } // No answer: rather no number than an old one.
+    const k = key;
+    try { live(await call('live')); } catch (e) {
+      // The password was changed: asking on with the old one would use up the tries for the new one.
+      if (e.kind === 'wrong') { if (k === key) lock(SAY.wrong); } else live(null); // No answer: rather no number than an old one.
+    }
   }
   setInterval(askLive, 20000);
   document.addEventListener('visibilitychange', askLive);
@@ -761,7 +764,7 @@
   }
   $('refresh').addEventListener('click', async () => {
     $('state').textContent = 'Loading…';
-    try { S = await call('see'); paint(); visits(); } catch (e) {
+    try { S = await call('see'); paint(); visits(); askLive(); } catch (e) {
       if (e.kind === 'wrong' || e.kind === 'wait') lock(SAY[e.kind]); else $('state').textContent = SAY[e.kind] || SAY.error;
     }
   });

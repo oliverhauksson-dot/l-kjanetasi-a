@@ -885,8 +885,9 @@ async function oops(request, env) {
    row runs out (until), for a page that could not say goodbye. Nothing in it says who the player is or where they are.
    Don't count by internet address here: a whole school shares one. Plausible does that (address + kind of browser), and
    showed 1 when 3 were playing on the same kind of computer.
-   The free plan counts every request and every row written. So the more pages there are, the longer they wait: all of them
-   together tell at most about 30 times a minute, and past HERE_MAX new ones are not counted.
+   The free plan counts every request and every row written. So the more pages there are, the longer they wait: up to
+   HERE_MAX pages tell again about 30 times a minute in all (coming, leaving and opening another game come on top of that).
+   Past HERE_MAX new pages are not counted and write nothing.
    The table is made here the first time it is needed. */
 const HERE_EVERY = 60; // Seconds between two times a page tells that it is still open.
 const HERE_SPARE = 40; // Seconds a page may be late before it is not counted anymore.
@@ -915,7 +916,7 @@ async function here(request, env) {
     const [, left] = await db.batch([db.prepare('DELETE FROM here WHERE until < ?').bind(now), db.prepare('SELECT COUNT(*) AS n FROM here')]);
     hereLast = { at: now, n: left.results[0].n };
   }
-  const every = Math.max(HERE_EVERY, hereLast.n * 2), game = GAMES[body.game] || HERE_ALSO.includes(body.game) ? body.game : '';
+  const every = Math.max(HERE_EVERY, Math.min(hereLast.n, HERE_MAX) * 2), game = GAMES[body.game] || HERE_ALSO.includes(body.game) ? body.game : '';
   const until = now + (every + HERE_SPARE) * 1000;
   await (hereLast.n < HERE_MAX
     ? db.prepare('INSERT INTO here (id, game, until) VALUES (?, ?, ?) ON CONFLICT (id) DO UPDATE SET game = excluded.game, until = excluded.until').bind(body.id, game, until)

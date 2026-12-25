@@ -13,9 +13,10 @@
   const TICK = 5000; // How often the page looks if there is something to tell. This part costs nothing.
   const WAIT = 3000; // A page that is gone again within 3 seconds is not worth telling about.
   const IDLE = 10 * 60 * 1000;
+  const LATER = 10 * 60 * 1000; // When the server has older code without this part.
   let id = ''; // The random number of this stay, or '' when the server doesn't count this page now.
   let every = 60000; // The server says how long to wait until the next time (longer when the site is very busy).
-  let told = 0, game = '', came = Date.now(), touched = came, timer = 0;
+  let told = 0, game = '', came = Date.now(), touched = came, quiet = 0, timer = 0;
 
   // The game that is open: from js/arcade.js, or a page that is a game of its own.
   function playing() {
@@ -30,13 +31,11 @@
 
   async function tell() {
     told = Date.now(); game = playing();
-    try {
-      const res = await send({ id, game });
-      // The server has older code without this part, or this copy of the site isn't one it answers: don't ask again.
-      if (res.status === 403 || res.status === 404 || res.status === 405) { stop(); return; }
-      const { every: s } = await res.json();
-      if (s >= 30 && s <= 3600) every = s * 1000;
-    } catch (e) { /* Offline, or the server is busy: next time. */ }
+    let res;
+    try { res = await send({ id, game }); } catch (e) { told = Date.now() - every + 20000; return; } // Offline, or the phone has just woken up: try again soon.
+    if (res.status === 403 || res.status === 501) { stop(); return; } // This copy of the site isn't one the server answers (serve.py, say).
+    if (res.status === 404 || res.status === 405) { id = ''; quiet = Date.now() + LATER; return; }
+    try { const { every: s } = await res.json(); if (s >= 30 && s <= 3600) every = s * 1000; } catch (e) { /* The server is in trouble: next time. */ }
   }
   function leave() {
     if (!id) return;
@@ -50,7 +49,7 @@
     if (!timer) return;
     const now = Date.now();
     if (document.hidden || now - touched > IDLE) { leave(); return; }
-    if (now - came < WAIT) return;
+    if (now - came < WAIT || now < quiet) return;
     if (!id) {
       id = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join('');
       tell();
@@ -58,7 +57,7 @@
   }
   function stop() { clearInterval(timer); timer = 0; id = ''; }
 
-  function back() { came = touched = Date.now(); setTimeout(look, WAIT + 100); }
+  function back() { came = touched = Date.now(); quiet = 0; setTimeout(look, WAIT + 100); }
   document.addEventListener('visibilitychange', () => { if (document.hidden) leave(); else back(); });
   addEventListener('pagehide', leave);
   addEventListener('pageshow', (e) => { if (e.persisted) back(); }); // The browser's Back button brought the page back as it was.
