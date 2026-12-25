@@ -87,7 +87,7 @@ async function save(c, u, v) {
   } catch (e) { return false; /* One missing file must not stop the rest from being saved. */ }
 }
 
-const code3d = () => GAMES3D.map((g) => 'js/games/' + g + '.js');
+const code3d = () => GAMES3D.map((g) => 'js/games/' + g + '.js').concat('fonts/geist-500.woff2'); // The font is Ping Pong's.
 
 async function saveCore() {
   const c = await caches.open(CACHE), v = await version();
