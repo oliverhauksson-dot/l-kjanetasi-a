@@ -1,4 +1,4 @@
-/* Stick Swing (working name, game id "stickswing"). Loaded on demand by js/arcade.js the first time the game is opened.
+/* Stick Swing (game id "stickswing"). Loaded on demand by js/arcade.js the first time the game is opened.
    Short levels with a finish line. A stickman swings from hook to hook. One button:
    - HOLD: throw the rope to the lit hook and swing. (Held in the air, it hooks on as soon as a hook is close enough.)
    - LET GO: fly.
@@ -252,12 +252,15 @@
   ];
   const worldOf = (i) => WORLDS[Math.floor(i / 10) % WORLDS.length];
 
-  /* ---------- The size of the picture ---------- W, H in the arcade's own points. S.z: points for one metre. */
-  const view = { W: 960, H: 540, tall: false, z: 34, ax: 0.33 };
+  /* ---------- The size of the picture ---------- W, H in the arcade's own points. S.z: points for one metre.
+     It takes the shape of the room the site has for it (Arcade.room: under the site's own bar, or beside it on a phone held sideways).
+     b: how big the small buttons are, so that a finger can hit them on a small phone too. */
+  const view = { W: 960, H: 540, tall: false, z: 34, ax: 0.33, b: 40 };
   function layout() {
-    const r = innerWidth / Math.max(1, innerHeight);
+    const box = (Arcade.room && Arcade.room()) || { w: innerWidth, h: innerHeight }, r = box.w / Math.max(1, box.h);
     if (r < 0.95) Object.assign(view, { tall: true, W: 540, H: Math.round(clamp(540 / r, 640, 1180)), z: 37, ax: 0.33 });
     else Object.assign(view, { tall: false, W: Math.round(clamp(540 * r, 720, 1260)), H: 540, z: 33, ax: 0.33 });
+    view.b = Arcade.touch ? Math.round(clamp(44 / Math.max(0.1, Math.min(box.w / view.W, box.h / view.H)), 40, 72)) : 40;
   }
   const toX = (x) => view.W / 2 + (x - S.cx) * S.z, toY = (y) => view.H / 2 + (y - S.cy) * S.z;
 
@@ -302,7 +305,7 @@
     const want = POSES[name], sway = r.rope ? clamp((r.vx * Math.cos(p.ang) + r.vy * Math.sin(p.ang)) * 0.075, -1.1, 1.1) : 0;
     if (!p.pose) { p.pose = want.slice(); p.vel = want.map(() => 0); }
     for (let i = 0; i < 8; i++) { let g = want[i]; if (name === 'hang') { if (i === 4 || i === 6) g -= sway * (i === 4 ? 1 : 0.75); if (i === 2) g -= sway * 0.9; } if (name === 'flail') g += Math.sin(p.t * 17 + i * 1.7) * 0.5; if (name === 'ready') g += Math.sin(p.t * 4 + i) * 0.05; p.vel[i] += ((g - p.pose[i]) * 190 - p.vel[i] * 17) * dt; p.pose[i] += p.vel[i] * dt; }
-    p.sqV += (-p.sq * 420 - p.sqV * 17) * dt; p.sq += p.sqV * dt; p.throwT += dt; p.shake = Math.max(0, p.shake - dt * 3.4); p.fade = Math.max(0, p.fade - dt * 5);
+    p.sqV += (-p.sq * 420 - p.sqV * 17) * dt; p.sq += p.sqV * dt; p.throwT += dt; p.shake = Arcade.calm && Arcade.calm() ? 0 : Math.max(0, p.shake - dt * 3.4); p.fade = Math.max(0, p.fade - dt * 5);
     // The ends of his headband: two little chains that blow behind him.
     const b = bones(r.x, r.y), kx = b.head.x - Math.cos(b.a) * LIMB.head * 0.8 * dir, ky = b.head.y - Math.sin(b.a) * LIMB.head * 0.8 * dir;
     if (!p.band || p.snap) p.band = [0, 1].map(() => Array.from({ length: 5 }, (_, i) => ({ x: kx - i * 0.13, y: ky, ox: kx - i * 0.13, oy: ky })));
@@ -472,6 +475,7 @@
   }
 
   /* ---------- Words and buttons on the picture ---------- */
+  try { const f = new FontFace('Lilita One', 'url(' + (Arcade.root || '') + 'fonts/lilita-one.woff2)'); document.fonts.add(f); f.load().catch(() => {}); } catch (e) { /* The next letters in the list do. */ }
   const F = (s) => `400 ${Math.round(s)}px "Lilita One", "Arial Black", sans-serif`;
   function words(g, text, x, y, size, color = '#fff', o = {}) {
     g.save(); g.translate(x, y); if (o.k !== undefined) g.scale(o.k, o.k); if (o.a !== undefined) g.globalAlpha = clamp(o.a, 0, 1); if (o.tilt) g.rotate(o.tilt);
@@ -486,10 +490,11 @@
   function hud(g) {
     const r = game.run, W = view.W, y = 20, w = worldOf(game.level);
     // Two small buttons, and how far it is to the finish between this level's number and the next one's.
-    button(g, 'levels', 14, 14, 40, 38); g.fillStyle = INK; for (let i = 0; i < 9; i++) g.fillRect(24 + (i % 3) * 8, 23 + Math.floor(i / 3) * 8, 5, 5);
-    if (r.mode === 'go') { button(g, 'again', 66, 14, 40, 38); g.strokeStyle = INK; g.lineWidth = 4; g.lineCap = 'butt'; g.beginPath(); g.arc(86, 33, 9, -0.6, 4.4); g.stroke(); g.fillStyle = INK; g.beginPath(); g.moveTo(88, 20); g.lineTo(99, 24); g.lineTo(90, 32); g.fill(); }
+    const b = view.b, q = b / 40, icon = (x, draw) => { g.save(); g.translate(x, 14); g.scale(q, q); g.fillStyle = g.strokeStyle = INK; draw(); g.restore(); };
+    button(g, 'levels', 14, 14, b, b * 0.95); icon(14, () => { for (let i = 0; i < 9; i++) g.fillRect(10 + (i % 3) * 8, 9 + Math.floor(i / 3) * 8, 5, 5); });
+    if (r.mode === 'go') { button(g, 'again', 26 + b, 14, b, b * 0.95); icon(26 + b, () => { g.lineWidth = 4; g.lineCap = 'butt'; g.beginPath(); g.arc(20, 19, 9, -0.6, 4.4); g.stroke(); g.beginPath(); g.moveTo(22, 6); g.lineTo(33, 10); g.lineTo(24, 18); g.fill(); }); }
     if (r.mode === 'won') return;
-    const L = Math.min(W * 0.42, 300), x0 = W / 2 - L / 2 + (view.tall ? 26 : 0), k = clamp(r.x / r.L.end, 0, 1);
+    const L = Math.min(W * 0.42, 300), x0 = W / 2 - L / 2 + (view.tall ? 26 + (b - 40) * 1.2 : 0), k = clamp(r.x / r.L.end, 0, 1);
     g.fillStyle = INK; round(g, x0 - 4, y, L + 8, 22, 11); g.fill(); g.fillStyle = 'rgba(255,255,255,.28)'; round(g, x0, y + 4, L, 14, 7); g.fill(); g.fillStyle = '#ffd23f'; round(g, x0, y + 4, Math.max(14, L * k), 14, 7); g.fill();
     for (const [x, n, on] of [[x0 - 6, game.level + 1, true], [x0 + L + 6, game.level + 2, false]]) { g.fillStyle = INK; g.beginPath(); g.arc(x, y + 11, 21, 0, 7); g.fill(); g.fillStyle = on ? '#ffd23f' : '#fff'; g.beginPath(); g.arc(x, y + 11, 17, 0, 7); g.fill(); g.font = F(19); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = INK; if (n <= LEVELS.length) g.fillText(n, x, y + 12); else for (let i = 0; i < 16; i++) if ((i + Math.floor(i / 4)) % 2) g.fillRect(x - 10 + (i % 4) * 5, y + 1 + Math.floor(i / 4) * 5, 5, 5); }
     const cx = W / 2, low = view.H - (view.tall ? 150 : 66), beat = 1 + 0.05 * Math.sin(S.t * 5), lv = LEVELS[game.level];
@@ -517,9 +522,9 @@
 
   // The page with all the levels: one colour for every ten.
   function levelPage(g) {
-    const W = view.W, H = view.H, n = LEVELS.length, cols = view.tall ? 5 : 10, rows = Math.ceil(n / cols), top = 92, s = Math.min((W - 32) / cols, (H - top - 18) / rows, 104), gap = Math.max(7, s * 0.13), x0 = W / 2 - s * cols / 2, y0 = top + Math.max(0, (H - top - 18 - s * rows) * (view.tall ? 0.3 : 0.5)), done = Object.keys(game.save.best).length;
+    const W = view.W, H = view.H, n = LEVELS.length, cols = view.tall ? 5 : 10, rows = Math.ceil(n / cols), top = 92, s = Math.min((W - 32) / cols, (H - top - 18) / rows, 104), gap = Math.max(7, s * 0.13), x0 = W / 2 - s * cols / 2, y0 = top + Math.max(0, (H - top - 18 - s * rows) * (view.tall ? 0.3 : 0.5)), done = Math.max(Object.keys(game.save.best).length, elsewhere());
     g.fillStyle = 'rgba(16,15,34,.62)'; g.fillRect(0, 0, W, H); words(g, 'LEVELS', W / 2, 34, 42, '#ffd23f'); words(g, done + ' of ' + n + ' cleared', W / 2, 70, 19, '#fff');
-    button(g, 'close', W - 58, 14, 40, 38); g.strokeStyle = INK; g.lineWidth = 5; g.lineCap = 'round'; g.beginPath(); g.moveTo(W - 46, 25); g.lineTo(W - 30, 41); g.moveTo(W - 30, 25); g.lineTo(W - 46, 41); g.stroke();
+    const b = view.b, bx = W - 18 - b, m = b * 0.3; button(g, 'close', bx, 14, b, b * 0.95); g.strokeStyle = INK; g.lineWidth = 5; g.lineCap = 'round'; g.beginPath(); g.moveTo(bx + m, 14 + m * 0.92); g.lineTo(bx + b - m, 14 + b * 0.95 - m * 0.92); g.moveTo(bx + b - m, 14 + m * 0.92); g.lineTo(bx + m, 14 + b * 0.95 - m * 0.92); g.stroke();
     for (let i = 0; i < n; i++) {
       const x = x0 + (i % cols) * s + gap / 2, y = y0 + Math.floor(i / cols) * s + gap / 2, q = s - gap, w = worldOf(i), open = i < game.save.open, best = game.save.best[i], here = i === game.cur;
       g.fillStyle = here ? '#fff' : INK; const e = here ? 5 : 3; round(g, x - e, y - e, q + e * 2, q + e * 2 + 3, 14); g.fill();
@@ -533,20 +538,24 @@
   /* ---------- The game ---------- */
   const KEY = 'arcade:stickswing-levels', KEYS = ['Space', 'ArrowUp', 'KeyW', 'Enter', 'ArrowRight', 'KeyD'];
   let kept = null;
-  const loadSave = () => { let o = kept; try { o = JSON.parse(localStorage.getItem(KEY)) || o; } catch (e) {} o = o && typeof o === 'object' ? o : {}; return { open: clamp(Math.floor(o.open) || 1, 1, LEVELS.length), at: clamp(Math.floor(o.at) || 0, 0, LEVELS.length - 1), best: o.best && typeof o.best === 'object' ? o.best : {} }; };
+  // How many levels are cleared is the best score of the site, and that one follows the player's name to other devices: those levels are open there too.
+  // How many levels are cleared, by the site's own count. It follows a signed in player to another phone or computer. The list of levels stays here.
+  const elsewhere = () => clamp(Math.floor(Arcade.store ? Arcade.store.get('stickswing') || 0 : 0), 0, LEVELS.length);
+  const loadSave = () => { let o = kept; try { o = JSON.parse(localStorage.getItem(KEY)) || o; } catch (e) {} o = o && typeof o === 'object' ? o : {}; return { open: clamp(Math.max(Math.floor(o.open) || 1, elsewhere() + 1), 1, LEVELS.length), at: clamp(Math.floor(o.at) || 0, 0, LEVELS.length - 1), best: o.best && typeof o.best === 'object' ? o.best : {} }; };
   const game = {
-    color: 'var(--amber)', title: 'Stick Swing', label: 'Levels',
+    color: 'var(--amber)', title: 'Stick Swing', label: 'Level', bestLabel: 'Cleared', quietScore: true, noBoard: true,
     intro: 'Hold to swing from the hooks, let go to fly. Get over the finish line.',
-    hint: 'Hold <kbd>Space</kbd>, the mouse or a finger to swing. Let go to fly. <kbd>R</kbd> to start the level again, <kbd>L</kbd> for all levels',
+    hint: 'Hold <kbd>Space</kbd>, the mouse or a finger to swing. Let go to fly. <kbd>R</kbd> to start the level again, <kbd>L</kbd> for all levels, <kbd>P</kbd> to pause',
     get W() { layout(); return view.W; }, get H() { return view.H; },
     level: 0, falls: 0, page: false, over: null, cur: 0,
 
     reset() { this.save = loadSave(); this.page = false; this.start(this.save.at); },
-    store() { kept = this.save; try { localStorage.setItem(KEY, JSON.stringify(this.save)); } catch (e) {} },
+    // The game can be open in two tabs: what the other one saved is put together with this one, so no cleared level gets lost.
+    store() { const s = this.save, o = loadSave(); s.open = Math.max(s.open, o.open); for (const k in o.best) if (o.best[k] > 0 && !(s.best[k] <= o.best[k])) s.best[k] = o.best[k]; kept = s; try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} },
     // Opens a level, or starts the same one again.
     start(i) {
       if (i !== this.level || !this.map) { this.falls = 0; this.map = build(LEVELS[i].map); } this.level = i; this.cur = i; this.save.at = i; this.record = this.hadBest = false;
-      this.run = fresh(this.map); this.run.tell = (...a) => this.told(...a); freshLooks(); this.next = 0;
+      this.run = fresh(this.map); this.run.tell = (...a) => this.told(...a); freshLooks(); Arcade.setScore(i + 1);
     },
     told(what, x, y, nx, ny, b, v) {
       const r = this.run;
@@ -566,7 +575,10 @@
     hitBar(b, nx, ny, a) { S.wob.set(b, { a: -a * 0.4, v: -a * 26, nx, ny, t: 0 }); },
     cleared() {
       const i = this.level, s = this.save, t = this.run.time; this.hadBest = !!s.best[i]; this.record = !s.best[i] || t < s.best[i]; if (this.record) s.best[i] = Math.round(t * 1000) / 1000;
-      s.open = Math.max(s.open, Math.min(LEVELS.length, i + 2)); this.store(); this.save.at = Math.min(i + 1, LEVELS.length - 1); this.store();
+      s.open = Math.max(s.open, Math.min(LEVELS.length, i + 2)); s.at = Math.min(i + 1, LEVELS.length - 1); this.store();
+      // Counts for the streak and the badges, like any finished game. The best score is how many levels are cleared. A level past the number that came
+      // from the player's other device is one more, even if this device doesn't have the ones before it in its list.
+      const n = elsewhere(); if (Arcade.ended) Arcade.ended(Math.max(Object.keys(s.best).length, Math.min(LEVELS.length, !this.hadBest && i >= n ? n + 1 : n)));
     },
 
     update(dt) {
@@ -578,6 +590,7 @@
     },
     // The button. A press that turns out to be on a small button of the picture (point() comes right after) is taken back.
     press(down) {
+      if (!down && this.wait) { this.go(); return; } // A tap beside the picture (no point() came), on the card after a win.
       this.tapped = down; const r = this.run; if (this.page) return;
       if (r.mode === 'won') { if (down && r.downT > 0.6) this.wait = true; return; } r.held = down; if (down) r.tap = true; // Even the shortest tap starts the level.
     },
@@ -608,12 +621,14 @@
     stop() {},
 
     draw() {
-      const g = Arcade.ctx, r = this.run; layout(); hits = []; if (!S || !r) return; snd.wind(this.page || r.mode === 'ready' || r.mode === 'won' ? 0 : Math.sqrt(r.vx * r.vx + r.vy * r.vy)); if (r.mode === 'ready' && S.vw !== view.W + 'x' + view.H) { S.vw = view.W + 'x' + view.H; S.snap = true; looks(0.0001); }
+      const g = Arcade.ctx, r = this.run; hits = []; if (!S || !r) return; snd.wind(this.page || r.mode === 'ready' || r.mode === 'won' ? 0 : Math.sqrt(r.vx * r.vx + r.vy * r.vy)); if (r.mode === 'ready' && S.vw !== view.W + 'x' + view.H) { S.vw = view.W + 'x' + view.H; S.snap = true; looks(0.0001); }
       g.save(); backdrop(g); const w = worldOf(this.level); if (S.shake > 0) g.translate(Math.sin(S.t * 70) * 7 * S.shake * S.shake, Math.cos(S.t * 61) * 6 * S.shake * S.shake);
       finish(g); for (const b of r.L.bars) bar(g, b, w); trail(g); if (r.mode === 'won') plank(g, r); r.L.hooks.forEach((h, i) => hook(g, h, i, w)); rope(g); bits(g); stickman(g, r.x, r.y, S.z, toX, toY); g.restore();
       if (S.fade > 0) { g.globalAlpha = S.fade; g.fillStyle = w.sky[1]; g.fillRect(0, 0, view.W, view.H); g.globalAlpha = 1; }
       if (this.page) { levelPage(g); return; } hud(g); if (r.mode === 'won') wonCard(g);
     },
   };
+  // Another player on this device (OWN_SAVES in js/arcade.js): their own levels.
+  if (Arcade.on) Arcade.on('own', () => { kept = null; if (game.save) game.save = loadSave(); });
   Arcade.register('stickswing', game);
 })();
