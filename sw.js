@@ -45,7 +45,7 @@ CORE.push('css/talk.css', 'js/talk.js', 'js/talk-box.js');
 const HOME = new URL('./', self.location).href;
 const DONE = new URL('saved-version', self.location).href; // Not a real file: it remembers which version of the site was saved completely.
 // Is this answer the file that was asked for? A school filter can answer 200 with a web page of its own.
-const good = (res, path) => res.status === 200 && res.type === 'basic' && !(/\.(js|css|json|txt|woff2|png|jpg|svg|webmanifest)$/.test(path) && /text\/html/.test(res.headers.get('content-type') || ''));
+const good = (res, path) => res.status === 200 && res.type === 'basic' && !(/\.(?!html$)\w+$/.test(path) && /text\/html/.test(res.headers.get('content-type') || ''));
 // Saves an answer if it is the file that was asked for. The front page is known by its code, js/arcade.js: a filter's own page doesn't have it.
 async function put(c, key, res) {
   if (!good(res, new URL(key).pathname) || (key === HOME && !(await res.clone().text()).includes('js/arcade.js'))) return false;
@@ -76,30 +76,31 @@ const sizeOf = (res) => ((res.headers.get('etag') || '').match(/-([0-9a-f]+)"$/)
 
 // Saves one file, under its plain name (without ?v=...), so there is one copy per file. false: it must be tried again.
 // Everything in css/ and js/ is asked for with ?v=, as the pages do; only js/vendor/ and the fonts are not.
-async function save(c, u, v) {
+// again: it went wrong before, so the copy in the browser's own cache can be the wrong one too: no-cache asks the server.
+async function save(c, u, v, again) {
   try {
     const key = new URL(u, self.location).href, old = await c.match(key), tag = old && old.headers.get('etag');
     const from = key + (/^(css|js)\//.test(u) && !u.startsWith('js/vendor/') ? v : '');
     // Saved before: only ask if it has changed.
     if (old && sizeOf(old) && Date.now() - Date.parse(old.headers.get('date')) < WEEK) {
       // A name without ?v= can be in the browser's own cache from before the update: no-cache asks the server.
-      const now = await fetch(from, { method: 'HEAD', cache: from === key ? 'no-cache' : 'default' }).catch(() => null);
+      const now = await fetch(from, { method: 'HEAD', cache: again || from === key ? 'no-cache' : 'default' }).catch(() => null);
       if (now && now.ok && sizeOf(now) === sizeOf(old)) return true;
     }
     // (When it hasn't changed at all, the answer is a short "no", 304, and the saved copy stays.)
-    const res = await fetch(from, tag ? { headers: { 'If-None-Match': tag } } : {});
+    const res = await fetch(from, { cache: again ? 'no-cache' : 'default', headers: tag ? { 'If-None-Match': tag } : {} });
     if (await put(c, key, res)) return true;
     return res.status === 304 || res.status === 404;
-  } catch (e) { return false; /* One missing file must not stop the rest from being saved. */ }
+  } catch (e) { return e.name === 'QuotaExceededError'; /* One missing file must not stop the rest from being saved. On a full disk trying again is no use. */ }
 }
 
 const code3d = () => GAMES3D.map((g) => 'js/games/' + g + '.js').concat('fonts/geist-500.woff2'); // The font is Ping Pong's.
 
-async function saveCore() {
+async function saveCore(again) {
   const c = await caches.open(CACHE), v = await version();
   // Someone who has played a 3D game (three.js is saved) gets the 3D games' code kept up to date as well.
   const list = (await c.match(THREE)) ? CORE.concat(code3d()) : CORE;
-  const ok = await Promise.all(list.map((u) => save(c, u, v)));
+  const ok = await Promise.all(list.map((u) => save(c, u, v, again)));
   if (ok.every(Boolean)) await c.put(DONE, new Response(BUILT));
 }
 // The internet went away while the files were being saved: a later visit saves the rest. Asked once each time this script starts.
@@ -108,7 +109,7 @@ async function finishCore() {
   if (looked) return;
   looked = true;
   const done = await caches.match(DONE);
-  if (!done || (await done.text()) !== BUILT) await saveCore();
+  if (!done || (await done.text()) !== BUILT) await saveCore(true);
 }
 
 // three.js has just been saved: a 3D game is being played. The other 3D games' code is saved too (the ones not saved yet),
