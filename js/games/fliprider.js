@@ -691,10 +691,12 @@
   /* ---------- Saved progress ---------- */
   // { lv: { "0": { t: 21.37, pts: 1023, st: 3, ch: 5 }, ... }, bike: 0, coins: 120, own: [0, 2], up: { "0": [1, 0, 2, 0, 0] }, gems: 3 }
   // st is the medal (1 bronze, 2 silver, 3 gold). ch: the level's challenges done, as bits (1 no crash, 2 every coin, 4 the gem).
+  let unsaved = null; // What the browser would not keep (storage full or blocked): the game goes on with it until the page closes.
+  if (Arcade.on) Arcade.on('own', () => { unsaved = null; }); // Another player on this device.
   function loadSave() {
     let v = null;
-    try { v = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) {}
-    if (!v || typeof v.lv !== 'object') v = { lv: {} };
+    try { v = JSON.parse(unsaved || localStorage.getItem(KEY) || '{}'); } catch (e) {}
+    if (!v || typeof v.lv !== 'object' || !v.lv || Object.values(v.lv).some((l) => !l)) v = { lv: {} };
     if (typeof v.coins !== 'number') v.coins = 0;
     if (!Array.isArray(v.own)) {
       // Older saves unlocked bikes with stars: keep what was open then.
@@ -707,7 +709,7 @@
   const upOf = (s, bi) => (s.up[bi] && s.up[bi].length === 5 ? s.up[bi] : [0, 0, 0, 0, 0]);
   const medalsOf = (s) => [1, 2, 3].map((m) => Object.values(s.lv).filter((v) => (v.st || 0) >= m).length);
   const challengesOf = (s) => Object.values(s.lv).reduce((a, v) => a + ((v.ch || 0) & 1) + ((v.ch || 0) >> 1 & 1) + ((v.ch || 0) >> 2 & 1), 0);
-  function writeSave(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} }
+  function writeSave(s) { const t = JSON.stringify(s); try { localStorage.setItem(KEY, t); unsaved = null; } catch (e) { unsaved = t; } }
   const totalOf = (s) => Object.values(s.lv).reduce((a, v) => a + (v.pts || 0), 0);
   const starsOf = (s) => Object.values(s.lv).reduce((a, v) => a + (v.st || 0), 0);
   const fmtT = (t) => { const cs = Math.max(0, Math.round(t * 100)), m = Math.floor(cs / 6000); return m + ':' + String(Math.floor(cs / 100) % 60).padStart(2, '0') + '.' + String(cs % 100).padStart(2, '0'); };
@@ -913,6 +915,7 @@
     bikeIdx() { const b = this.save.bike | 0; return b >= 0 && b < BIKES.length && this.bikeOpen(b) ? b : 0; },
     pickBike(d) {
       this.bikeSel = (this.bikeSel + d + BIKES.length) % BIKES.length;
+      this.save = loadSave(); // Read again: the game may be open in another tab too.
       if (this.bikeOpen(this.bikeSel)) { this.save.bike = this.bikeSel; writeSave(this.save); audio.chime([660, 880], 0.03); }
       else sfx.hit();
     },
@@ -923,7 +926,7 @@
     /* ----- The garage: buy bikes and upgrades ----- */
     openGarage() { this.phase = 'garage'; this.gSel = this.bikeIdx(); this.upSel = -1; engine.quiet(); },
     garageAct() {
-      const bi = this.gSel, sv = this.save;
+      const bi = this.gSel, sv = this.save = loadSave(); // Read again: the game may be open in another tab too.
       if (this.upSel < 0) {
         if (this.bikeOpen(bi)) { sv.bike = bi; writeSave(sv); audio.chime([660, 880], 0.03); this.say(BIKES[bi].name + ' SELECTED', '#b8e65c'); return; }
         const price = BIKES[bi].price;
@@ -1020,6 +1023,7 @@
     finishNow() { if (this.phase === 'done') { this.firework = null; this.finishLevel(); } },
     finishLevel() {
       const i = this.levelIdx, def = LEVELS[i];
+      this.save = loadSave(); // Read again: the game may be open in another tab too.
       const T = Math.max(this.time - this.bonus, def.par[0] * 0.5);
       const st = T <= def.par[0] ? 3 : T <= def.par[1] ? 2 : 1;
       const pts = Math.round(1000 * def.par[0] / T);

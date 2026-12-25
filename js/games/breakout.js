@@ -20,7 +20,7 @@
       for (let r = 0; r < 5; r++) for (let c = 0; c < cols; c++) this.bricks.push({ x: side + c * (bw + pad), y: top + r * (bh + pad), w: bw, h: bh, r });
     },
     serve() {
-      this.stuck = 1; this.speed = 260 + this.level * 30;
+      this.stuck = 1; this.speed = Math.min(260 + this.level * 30, 560); // Not faster than the paddle can make it (see update).
       const a = rand(-0.35, 0.35);
       this.vx = this.speed * Math.sin(a); this.vy = -this.speed * Math.cos(a);
       this.bx = this.px + this.pw / 2; this.by = this.PY - R;

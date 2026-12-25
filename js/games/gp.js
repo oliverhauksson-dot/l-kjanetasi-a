@@ -423,6 +423,7 @@
       const me = this.me;
       // You (or the autopilot after the finish, in the pits, and in tests).
       this.drive(me, dt);
+      me.parked = me.v < 1 && !me.pit ? (me.parked || 0) + dt : 0; // Seconds your car has stood still outside its box (see aiStep).
       for (const c of this.cars) if (c.ai) this.aiStep(c, dt);
       if (this.net) this.netStep(dt);
       this.contacts();
@@ -605,7 +606,9 @@
       if (c.d < lo || c.d > hi) {
         const into = c.d > hi ? 1 : -1, nd = c.d > hi ? hi : lo;
         const rel = wrapA(c.th - tr.ang[i]), sinr = Math.sin(rel) * into; // How straight into the wall the car is going.
-        const p = at(tr, c.s, nd); c.x = p.x; c.z = p.z; c.d = nd;
+        // Straight sideways from the nearest point of the track, as locate() measures it. (By way of at() a car against a wall in a
+        // bend was put back a little every step, and stood still with its wheels turning.)
+        c.x -= tr.tz[i] * (nd - c.d); c.z += tr.tx[i] * (nd - c.d); c.d = nd;
         if (sinr > 0) {
           const hit = c.v * sinr;
           c.v *= Math.max(0.35, 1 - 1.2 * sinr);
@@ -714,7 +717,12 @@
         let gap = o.s - c.s; if (gap < -tr.L / 2) gap += tr.L; if (gap > tr.L / 2) gap -= tr.L;
         const lat = o.d - c.d;
         if (gap > 3 && gap < 38 && Math.abs(lat) < 2.2 && c.v > 35) c.tow = Math.max(c.tow, 1 - gap / 38);
-        if (!free) { if (gap > 0 && gap < 12 && Math.abs(lat) < 2.2) follow = Math.min(follow, o.v); continue; }
+        if (!free) {
+          // In the pit lane: wait behind the car in front, but go round one that is parked there (it stands still, and not in its box).
+          if (o.parked > 3 && gap > -8 && gap < 20 && Math.abs(o.d - want) < 2.3) { const od = Math.abs(o.d); want = tr.side * (od - 2.3 > tr.divD + 1.2 ? od - 2.3 : od + 2.3); }
+          if (gap > 0 && gap < 12 && Math.abs(lat) < 2.2 && !(o.parked > 3 && gap > 5)) follow = Math.min(follow, o.v);
+          continue;
+        }
         if (gap > 0 && gap < 30 && Math.abs(o.d - want) < 2.4 && o.v < vt + 2) {
           if (c.passT <= 0) {
             const left = o.d - 3.1, right = o.d + 3.1, okL = left > -hw + 1.2, okR = right < hw - 1.2;

@@ -397,8 +397,10 @@
     },
 
     /* ---------- Input ---------- */
+    // Is the dial on the screen? While the 3D is on its way (or didn't come), a key or a tap must not start a match that nobody sees.
+    ready() { return !!G || !!window.PP_NO_3D; },
     point(p) {
-      if (this.phase === 'pick') { this.dialPoint(p); return; }
+      if (this.phase === 'pick') { if (this.ready()) this.dialPoint(p); return; }
       const bat = this.bat;
       this.aimX = screenToX(p.x, bat.z, bat.y);
       if (!this.serving()) bat.tx = this.aimX; // While you serve the bat stays under the ball; the pointer aims the serve.
@@ -406,7 +408,7 @@
       if (bat.hist.length > 24) bat.hist.shift();
     },
     press(down) {
-      if (this.phase === 'pick') { if (down) this.dial.pending = true; else this.dialUp(); return; }
+      if (this.phase === 'pick') { if (!this.ready()) return; if (down) this.dial.pending = true; else this.dialUp(); return; }
       if (!down) return;
       this.serveTap();
     },
@@ -419,6 +421,7 @@
       this.keys[e.code] = down;
       if (!down) return;
       if (this.phase === 'pick') { // Arrows turn the dial (held down, they keep turning it).
+        if (!this.ready()) return;
         const n = this.dialN, big = e.shiftKey ? 10 : 1;
         if (e.code === 'ArrowDown' || e.code === 'ArrowLeft') this.dialTurn(n - big);
         else if (e.code === 'ArrowUp' || e.code === 'ArrowRight') this.dialTurn(n + big);
@@ -448,7 +451,7 @@
       if (this.phase === 'pick') { this.dialStep(dt); return; } // Waiting for a level.
       // Arrow keys move the bat left and right.
       const k = this.keys, kx = (k.ArrowRight || k.KeyD ? 1 : 0) - (k.ArrowLeft || k.KeyA ? 1 : 0);
-      if (kx) { this.aimX = clamp(this.aimX + kx * 2.6 * dt, -(TW + 0.35), TW + 0.35); if (!this.serving()) bat.tx = this.aimX; }
+      if (kx) { this.aimX = clamp((this.serving() ? this.aimX : bat.tx) + kx * 2.6 * dt, -(TW + 0.35), TW + 0.35); if (!this.serving()) bat.tx = this.aimX; }
       // Forward and back is done for you: the bat waits behind the table and goes to meet the ball where it is easiest to hit.
       const wantZ = this.serving() ? TL + 0.3 : bat.pz ?? TL + 0.35;
       bat.tz += clamp(wantZ - bat.tz, -6 * dt, 6 * dt);
@@ -554,7 +557,12 @@
         if (fwd < 1.2) { speed = clamp(0.5 * vin + 1.2, 2.5, 9); top = 20; depth = 0.9; } // A block: the ball comes off the bat.
         else { speed = clamp(4.5 + 0.8 * fwd, 4.5, 17); top = clamp(40 + 28 * fwd, 40, 450); depth = clamp(0.5 + 0.06 * fwd, 0.5, 1.3); }
         const tx = clamp(b.x * 0.3 + offN * 0.55, -0.7, 0.7), side = clamp(-lat * 30, -220, 220);
-        s = aim(pos, tx, -depth, speed, top, side);
+        // Too near the net to hit it that hard? Then softer, until it lands (the computer does the same in aiHit).
+        for (const f of [1, 0.85, 0.7, 0.6, 0.5, 0.42]) {
+          s = aim(pos, tx, -depth, speed * f, top * f, side);
+          const e = trial(s, 1).find((q) => q.k !== 'clip');
+          if (e && e.k === 'table' && e.z < -0.15 && e.z > -TL + 0.05) break;
+        }
         const kk = 1 / (1 + 0.45 * fwd);
         s.vy += 0.003 * tIn * kk + gauss() * (0.06 + 0.012 * fwd);
         s.vx += 0.002 * sIn * kk + gauss() * (0.1 + 0.02 * fwd);
@@ -591,13 +599,13 @@
         stepBall(b, 1 / 300, (k, side) => { if (k === 'table' && side > 0) hit = true; }); t += 1 / 300;
         if (hit) bounced = true;
         if (b.y < TY - 0.1 || b.z > TL + 1.2) break;
-        if (bounced && b.z > TL - 0.95) {
+        if (bounced && b.z > TL - 1.15) {
           last = { z: b.z, y: b.y };
           if (!peak && vy0 >= 0 && b.vy < 0) peak = last;
         }
       }
       const at = peak || last;
-      bat.pz = at ? clamp(at.z, TL - 0.9, TL + 0.75) : null;
+      bat.pz = at ? clamp(at.z, TL - 1.1, TL + 0.75) : null;
     },
 
     // The computer works out where your shot will go and walks there. It plays it at the top of the bounce if it can get there in time.
@@ -678,7 +686,7 @@
       const L = this.L, side = Math.random() < 0.5 ? -1 : 1, q = Math.random() * L.serves;
       let a; // Where to (across, then how far past the net), how fast, topspin (minus: backspin) and side spin.
       if (Math.random() < L.gentle) a = [side * 0.15, 1.0, 4.2, 60, 0]; // A gentle serve down the middle.
-      else if (q < 0.4) a = [side * (0.15 + Math.random() * 0.35), 0.45, 2.8, -260, gauss() * 60]; // Short backspin.
+      else if (q < 0.4) a = [side * (0.15 + Math.random() * 0.35), 0.7, 3.4, -200, gauss() * 60]; // Short backspin. Shorter or slower (it was 0.45 at 2.8) and it dies behind the net, where no bat can reach it.
       else if (q < 0.65) a = [side * (0.5 + Math.random() * 0.15), TL - 0.15, 8, 260, gauss() * 50]; // Long and fast.
       else if (q < 0.85) a = [side * (0.3 + Math.random() * 0.3), 0.7 + Math.random() * 0.5, 4, 40, side * 260]; // Side spin.
       else a = [side * (0.4 + Math.random() * 0.25), TL - 0.2, 6.5, -200, gauss() * 50]; // Long backspin.
