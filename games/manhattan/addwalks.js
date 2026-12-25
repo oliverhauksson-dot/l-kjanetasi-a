@@ -1,0 +1,5 @@
+// the ways in the parks that are drawn as paving had no people: middle lines for them (made by paths.py and trace.py)
+import data from './parkwalks.js'
+export async function addWalks(N){const u=Uint8Array.from(atob(data),c=>c.charCodeAt(0)),b=await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer(),[nl,nv]=new Uint32Array(b,0,2);let o=8;const get=(K,n)=>{const a=new K(b,o,n);o+=n*K.BYTES_PER_ELEMENT;return a},wp=get(Uint32Array,nl*2),dx=get(Int32Array,nv),dy=get(Int32Array,nv),wn=get(Uint16Array,nl),wh=get(Uint8Array,nv);let x=0,y=0;const wx=dx.map(d=>x+=d),wy=dy.map(d=>y+=d),wd=wh.map(h=>Math.min(170,34+h*.4));
+  const V=N.wx.length,L=N.wn.length,cat=(a,b)=>{const c=new a.constructor(a.length+b.length);c.set(a);c.set(b,a.length);return c},bits=(a,n)=>{const c=new a.constructor(n+7>>3);c.set(a.subarray(0,c.length));return c}
+  N.wf=bits(N.wf,V+nv);N.wl=bits(N.wl,L+nl);for(const[k,a]of Object.entries({wp,wx,wy,wn,wh,wd}))N[k]=cat(N[k],a)}

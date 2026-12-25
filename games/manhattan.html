@@ -1,0 +1,71 @@
+---
+---
+<!doctype html>
+<!-- Manhattan Landscape: a showcase, not a game. The whole page is the picture; its code and data are in games/manhattan/ (see the README there).
+     The text about it is in games/manhattan-guide.html, because there is no room for it here. -->
+<html lang="en">
+<head>
+{% include head-top.html %}
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Manhattan Landscape: Fly, Walk and Bike Through 3D New York | jurtu.com</title>
+<meta name="description" content="A 3D landscape of all of Manhattan in your browser, built from real map data. Watch the flight over the skyline, then fly, walk or ride a bike yourself. Free, no download.">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta property="og:site_name" content="jurtu.com">
+<meta property="og:title" content="Manhattan Landscape: Fly, Walk and Bike Through 3D New York | jurtu.com">
+<meta property="og:description" content="A 3D landscape of all of Manhattan in your browser, built from real map data. Watch the flight over the skyline, then fly, walk or ride a bike yourself. Free, no download.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://jurtu.com/games/manhattan.html">
+<meta property="og:image" content="https://jurtu.com/images/games/manhattan.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Manhattan Landscape on jurtu.com: the streets and towers of Manhattan from the air">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://jurtu.com/games/manhattan.html">
+{% include head-end.html root="../" ads="off" side="off" %}
+<link id="css" rel="stylesheet" href="manhattan/fonts/fonts.css">
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden;background:#8fb0cc;font:600 15px/1.35 Overpass,"Helvetica Neue",Arial,sans-serif;color:#fff;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+canvas{background:#000;position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:0}
+#sign{position:fixed;left:14px;top:14px;display:grid;gap:4px;justify-items:start;pointer-events:none}
+#sign b{background:#00623b;border:2px solid #fff;border-radius:5px;padding:5px 12px 3px;font-weight:800;font-size:19px;line-height:1.2;box-shadow:0 3px 10px #0005}
+#kmh{display:none;font-style:normal;background:#12202bd9;border-radius:8px;padding:7px 12px 4px;font-size:19px;font-weight:800;font-variant-numeric:tabular-nums}.bike #kmh{display:block}#mode{display:flex;border-radius:8px;overflow:hidden}#mode button{border-radius:0;padding:2px 13px 0}
+#sign b:empty{display:none}#sign b+b{font-size:15px}
+#top{position:fixed;right:14px;top:14px;display:flex;gap:8px;align-items:center}
+button{font:inherit;color:#fff;background:#12202bd9;border:0;border-radius:8px;min-height:44px;padding:2px 16px 0;cursor:pointer;white-space:nowrap}
+button:hover{background:#1d3446}button:focus-visible{outline:3px solid #ffd400}button.on{background:#ffd400;color:#111}#mode button:focus-visible{outline-offset:-3px}#mode button.on:focus-visible{outline-color:#111}
+#fps{display:none;background:#12202bd9;border-radius:8px;min-height:44px;padding:13px 12px 0;font-variant-numeric:tabular-nums}
+#bar{position:fixed;left:0;right:0;bottom:0;padding:30px 14px 10px;background:linear-gradient(#0000,#0009);pointer-events:none}
+#go{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;pointer-events:auto}#go button{flex:none}
+#bar p{margin:8px 0 0;font-size:13px;opacity:.92;text-shadow:0 1px 3px #000}#bar a{color:#fff;pointer-events:auto}
+#wait{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;background:#00623b;text-align:center;padding:24px;transition:opacity .5s}
+#wait a{color:#fff;font-size:15px;padding:12px}#wait h1{font-size:clamp(34px,7vw,56px);line-height:1;margin:0;font-weight:800}#wait p{margin:0;font-size:17px}
+#wait i{display:block;width:min(340px,76vw);height:10px;border-radius:9px;background:#0004;overflow:hidden}#wait i i{width:0;height:100%;background:#fff;border-radius:9px}
+#pad{display:none;position:fixed;left:22px;bottom:128px;width:124px;height:124px;border-radius:50%;background:#fff3;border:2px solid #fff8;touch-action:none}
+#pad i{position:absolute;left:37px;top:37px;width:46px;height:46px;border-radius:50%;background:#fffc}
+#ud{display:none;position:fixed;right:18px;bottom:128px;gap:10px;flex-direction:column}#ud button{width:64px;height:56px;padding:0}
+#rb{display:none;position:fixed;right:18px;bottom:128px;gap:10px;grid-template-columns:64px 64px}#rb button{height:56px;padding:2px 0 0;touch-action:none}
+.touch #pad{display:block}.touch.fly #ud{display:flex}.tour #pad{display:none!important}.touch.bike #rb{display:grid}.touch .keys{display:none}
+@media(max-height:380px){.touch #pad{bottom:100px}.touch #ud,.touch #rb{bottom:100px}.touch #kmh{position:fixed;left:154px;bottom:100px}}@media(max-width:640px){#sign b{font-size:16px}#sign b+b{font-size:13px}}@media(max-width:640px) and (min-height:440px){#top{top:auto;bottom:268px;flex-direction:column;align-items:flex-end;right:18px}body:not(.touch) #top{bottom:130px}}
+#home{display:inline-flex;align-items:center;min-height:40px;padding:2px 14px 0;margin-bottom:4px;border-radius:8px;background:#12202bd9;color:#fff;text-decoration:none;pointer-events:auto}#home:hover{background:#1d3446}#home:focus-visible{outline:3px solid #ffd400}
+#snd{display:none}.bike #snd{display:block}
+#title{position:fixed;left:0;right:0;top:34%;text-align:center;pointer-events:none;text-shadow:0 2px 24px #0008,0 1px 3px #0009;opacity:0;transition:opacity 1.6s}.tour #title.on{opacity:1}
+#title h1{font-size:clamp(38px,8.4vw,112px);line-height:1;letter-spacing:-.02em;font-weight:800;margin:0;padding:0 16px}#title p{font-size:clamp(15px,1.6vw,22px);margin:12px 0 0;padding:0 20px}
+#top,#go,#home,#keys{transition:opacity .6s}.tour.idle #top,.tour.idle #go,.tour.idle #home,.tour.idle #keys{opacity:0;pointer-events:none}.tour.idle canvas{cursor:none}
+@media(max-width:640px) and (min-height:440px){.tour #top{bottom:130px}}
+@media(prefers-reduced-motion:reduce){#title,#top,#go,#home,#keys,#wait{transition:none}}
+</style>
+</head>
+<body class="tour">
+<canvas id="c" tabindex="0" aria-label="3D view of Manhattan"></canvas>
+<div id="title"><h1>Manhattan Landscape</h1><p>Real streets, real buildings. Drag to look around yourself.</p></div>
+<div id="sign"><a id="home" href="../">◀ jurtu.com</a><b id="s1"></b><b id="s2"></b><i id="kmh"></i></div>
+<div id="top"><span id="fps">0 fps</span><div id="mode" role="group" aria-label="How to get about"><button data-m="tour" class="on">Tour</button><button data-m="fly">Fly</button><button data-m="walk">Walk</button><button data-m="bike">Bike</button></div><button id="night">Night</button><button id="snd">Sound on</button></div>
+<div id="pad"><i></i></div><div id="ud"><button id="up">Up</button><button id="dn">Down</button></div><div id="rb"><button id="hop">Hop</button><button id="bell">Bell</button><button id="view">View</button><button id="sprint">Fast</button></div>
+<div id="bar"><div id="go"></div><p><span class="keys" id="keys"></span>Map: <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>, <a href="https://docs.overturemaps.org/attribution">Overture Maps Foundation</a> (open licence ODbL). Roads, signs and trees: <a href="https://opendata.cityofnewyork.us/">NYC Open Data</a>. <a href="manhattan-guide.html">About this map</a></p></div>
+<div id="wait"><h1>Manhattan Landscape</h1><p id="msg">Getting the map (8 MB)</p><i><i id="pr"></i></i><a href="../">◀ Back to jurtu.com</a></div>
+<noscript><p style="position:fixed;inset:auto 0 20%;text-align:center">This page needs JavaScript. <a style="color:#fff" href="manhattan-guide.html">Read about it here</a>.</p></noscript>
+<script src="manhattan/visit.js?v={{ site.time | date: '%s' }}"></script>
+<script type="module" src="manhattan/world.js?v={{ site.time | date: '%s' }}"></script>
+</body>
+</html>

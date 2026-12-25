@@ -11,6 +11,7 @@
    Change CACHE (v1 -> v2) only if you want every phone to throw away its saved copy.
    The two --- lines at the very top tell GitHub Pages to fill in the list of games from _data/games.json. */
 const CACHE = 'arcade-v1';
+const BIG = /\/games\/manhattan(\/|\.html$|$)/; // Manhattan Landscape is 12 MB of map: too big for the offline copy.
 // The time the site was published. It makes this file new at every update, so the offline copy of all the games is refreshed too.
 const BUILT = "{{ site.time | date: '%s' }}";
 const GAMES = [{% for g in site.data.games %}{% unless g.standalone %}'{{ g.id }}', {% endunless %}{% endfor %}'ladder']; // From _data/games.json. Word Ladder is only the Daily Challenge, so it is not in that list.
@@ -135,6 +136,7 @@ self.addEventListener('fetch', (e) => {
   if (url.pathname.includes('/previews/')) return;
   if (url.pathname.endsWith('/version.json')) return; // A saved one would say that an old version is the newest.
   const key = url.origin + url.pathname; // Saved without ?v=..., so one copy per file.
+  const keep = !BIG.test(url.pathname);
   // A page (navigate) is asked again by its address, because a page request can't be copied with new settings.
   // redirect: 'manual' lets the browser follow redirects (like /games to /games/) the normal way.
   const fresh = req.mode === 'navigate'
@@ -143,7 +145,7 @@ self.addEventListener('fetch', (e) => {
   e.respondWith(fetch(fresh).then((res) => {
     if (res.status >= 500) return caches.match(key).then((hit) => hit || res); // The web host has a problem: the saved copy still works.
     if (req.mode === 'navigate' && res.ok) finish(e, finishCore());
-    if (good(res, url.pathname)) {
+    if (keep && good(res, url.pathname)) {
       const copy = res.clone(), saved = caches.open(CACHE).then((c) => c.put(key, copy));
       if (key === THREE) finish(e, saved.then(saveGames3d));
     }
@@ -159,7 +161,7 @@ self.addEventListener('message', (e) => {
   finish(e, caches.open(CACHE).then((c) => Promise.all(list.map(async (name) => {
     try {
       const url = new URL(name), key = url.origin + url.pathname;
-      if (url.origin !== self.location.origin || url.pathname.startsWith('/api/') || url.pathname.includes('/previews/')) return;
+      if (url.origin !== self.location.origin || url.pathname.startsWith('/api/') || url.pathname.includes('/previews/') || BIG.test(url.pathname)) return;
       if (await c.match(key)) return;
       const res = await fetch(url.href, { cache: 'force-cache' });
       if (good(res, url.pathname)) await c.put(key, res);
@@ -172,7 +174,7 @@ self.addEventListener('message', (e) => {
    A player can turn notifications on in the chat (js/talk-box.js). When the owner answers, the server sends an empty message
    here through the browser's maker (leaderboard/worker.js, pushTell). The words are here, so the answer itself is only ever
    read on the site. Browsers want something shown for every message, also when the site is open. */
-const chatPages = async () => (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).filter((c) => !/\/(wingsuit(\.html)?|(utlendingaleikurinn|admin)\/.*)$/.test(new URL(c.url).pathname)); // The pages with a chat.
+const chatPages = async () => (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).filter((c) => !/\/((wingsuit|manhattan)(\.html)?|(utlendingaleikurinn|admin)\/.*)$/.test(new URL(c.url).pathname)); // The pages with a chat.
 self.addEventListener('push', (e) => {
   e.waitUntil((async () => {
     for (const c of await chatPages()) c.postMessage({ talk: 'news' });
