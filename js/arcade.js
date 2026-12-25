@@ -1188,6 +1188,8 @@
     showOverlay('Too slow here', 'This game needs a faster ' + (touch ? 'phone' : 'computer') + ' than this one. Try one of these quick games, or keep playing.', 'Keep playing', play);
     showNext(QUICK);
     if (next.scrollIntoView) next.scrollIntoView({ block: 'nearest' }); // The three games sit under the game: bring them into view.
+    const h = ov.querySelector('h3'), up = h ? h.getBoundingClientRect().top - 8 : 0;
+    if (up < 0) screen.scrollTop += up; // But not so far that the words are gone (a phone held sideways).
   }
 
   let touch = false; try { touch = matchMedia('(pointer: coarse)').matches; } catch (e) {} // A phone or tablet: fingers, not a mouse.
@@ -1272,7 +1274,10 @@
   const ANYWHERE = new Set(['flappy', 'runner', 'stack', 'fishing', 'rhythm', 'stickswing']), SWIPE_ANYWHERE = new Set(['snake', 'muncher']);
   const DRAG_ANYWHERE = new Set(['breakout', 'invaders', 'pong', 'pingpong', 'chase', 'territory', 'ski', 'lights']), MOUSE_ANYWHERE = new Set(['breakout', 'invaders', 'pong', 'pingpong']);
   const beside = (e) => { const r = cv.getBoundingClientRect(); return e.clientY > r.top && e.clientY < r.bottom; };
-  let anyFinger = null, anySwipe = null;
+  let anyFinger = null;
+  // Snake and Maze Muncher: where the swipe of every finger on the screen starts. Each finger swipes on its own, so a
+  // thumb that stays on the glass while the other one swipes can swipe again without being lifted first.
+  const swipes = new Map();
   screen.addEventListener('pointerdown', (e) => {
     if (phase !== 'play' || !game || e.target === cv) return;
     const mouse = e.pointerType === 'mouse' && MOUSE_ANYWHERE.has(id);
@@ -1287,13 +1292,7 @@
       try { cv.setPointerCapture(e.pointerId); } catch (err) {}
       return;
     }
-    // The newest finger plays, here too: a second thumb that lands before the first one lifts is not lost.
-    if (SWIPE_ANYWHERE.has(id) && (game.swipe || game.tap)) {
-      e.preventDefault();
-      if (swipeStart) { resting.set(e.pointerId, { at: e, other: swipeStart }); return; } // Another finger swipes: the same.
-      finger = null; anySwipe = e.pointerId; swipeStart = { x: e.clientX, y: e.clientY, moved: false };
-      return;
-    }
+    if (SWIPE_ANYWHERE.has(id)) { e.preventDefault(); swipes.set(e.pointerId, { x: e.clientX, y: e.clientY, moved: false }); return; }
     if (!game.press || !ANYWHERE.has(id)) return;
     if (id === 'fishing' && fingerDown) return; // The reel is held: a palm that lands beside the game must not keep it going when that finger lets go.
     e.preventDefault();
@@ -1302,21 +1301,17 @@
   });
   document.addEventListener('pointermove', (e) => {
     if (e.pointerType === 'mouse' && e.target !== cv && finger === null && phase === 'play' && MOUSE_ANYWHERE.has(id) && game.point) feed('point', toGame(e));
-    const rest = SWIPE_ANYWHERE.has(id) && phase === 'play' && resting.get(e.pointerId);
-    if (rest && Math.max(Math.abs(e.clientX - rest.at.clientX), Math.abs(e.clientY - rest.at.clientY)) > 24) {
-      if (swipeStart && swipeStart !== rest.other) resting.set(e.pointerId, { at: e, other: swipeStart }); // The other one has swiped since.
-      else { resting.delete(e.pointerId); finger = null; anySwipe = e.pointerId; swipeStart = { x: rest.at.clientX, y: rest.at.clientY, moved: false }; }
-    }
-    if (e.pointerId !== anySwipe || !swipeStart || phase !== 'play' || !game) return;
-    const dx = e.clientX - swipeStart.x, dy = e.clientY - swipeStart.y;
-    if (Math.max(Math.abs(dx), Math.abs(dy)) > 24) { if (game.swipe) feed('swipe', dx, dy); swipeStart = { x: e.clientX, y: e.clientY, moved: true }; }
+    const from = swipes.get(e.pointerId);
+    if (!from || phase !== 'play' || !game) return;
+    const dx = e.clientX - from.x, dy = e.clientY - from.y;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) > 24) { swipes.set(e.pointerId, { x: e.clientX, y: e.clientY, moved: true }); if (game.swipe) feed('swipe', dx, dy); }
   });
   const anyUp = (e) => {
     resting.delete(e.pointerId);
-    if (e.pointerId === anySwipe) {
-      anySwipe = null;
-      if (phase === 'play' && game && game.tap && swipeStart && !swipeStart.moved && e.type !== 'pointercancel') feed('tap');
-      swipeStart = null;
+    const from = swipes.get(e.pointerId);
+    if (from) {
+      swipes.delete(e.pointerId);
+      if (phase === 'play' && game && game.tap && !from.moved && e.type !== 'pointercancel') feed('tap');
       return;
     }
     if (e.pointerId !== anyFinger) return;
@@ -1848,7 +1843,7 @@
     if (fingerDown && game.press) feed('press', false);
     noFingers();
   }
-  function noFingers() { fingerDown = false; swipeStart = null; finger = null; fingers.clear(); resting.clear(); anyFinger = null; anySwipe = null; }
+  function noFingers() { fingerDown = false; swipeStart = null; finger = null; fingers.clear(); resting.clear(); swipes.clear(); anyFinger = null; }
   window.addEventListener('blur', () => { if (phase === 'play') letGo(); });
 
   const toGame = (e) => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * game.W, y: (e.clientY - r.top) / r.height * game.H }; };
@@ -1867,8 +1862,9 @@
     if (finger !== null && finger !== e.pointerId && game.second && game.second(toGame(e))) return; // The first finger goes on.
     // Keep getting this finger's events even if it slides off the game screen, so a held jump or drag always ends.
     try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+    if (SWIPE_ANYWHERE.has(id)) { swipes.set(e.pointerId, { x: e.clientX, y: e.clientY, moved: false }); return; }
     if (game.twoThumbs === 'fire' && fingers.size) { fingers.set(e.pointerId, e); feed('press', true, e); return; } // Another thumb is down: this one shoots, until it drags.
-    finger = e.pointerId; anyFinger = anySwipe = null; fingers.set(e.pointerId, e);
+    finger = e.pointerId; anyFinger = null; fingers.set(e.pointerId, e);
     fingerDown = true;
     if (game.press) feed('press', true, e); // e: for a game that times the tap itself (Start Lights).
     if (game.point) feed('point', toGame(e));
@@ -1890,7 +1886,7 @@
       fingers.set(e.pointerId, e);
     }
     // Only the finger that plays. (With none down it is a mouse that moves; a finger beside the game has its own handler above.)
-    if (finger !== null ? e.pointerId !== finger : anySwipe !== null || anyFinger !== null) return;
+    if (finger !== null ? e.pointerId !== finger : anyFinger !== null) return;
     if (game.point) feed('point', toGame(e));
     if (swipeStart) {
       const dx = e.clientX - swipeStart.x, dy = e.clientY - swipeStart.y;
