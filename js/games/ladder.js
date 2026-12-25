@@ -138,10 +138,10 @@
       tween(this.msgA, { a: 0 }, 400, { delay: ms, ease: 'in' });
     },
     wobble(text) { sfx.hit(); this.shakeRow = { dx: 1 }; tween(this.shakeRow, { dx: 0 }, 420, { ease: 'out' }); if (text) this.say(text); },
-    type(ch) {
+    type(ch, held) {
       if (this.done) return;
       if (ch === '<') {
-        if (this.input.length) { this.input = this.input.slice(0, -1); sfx.tone(300, 0.03, 'square', 0.02); } else this.undo();
+        if (this.input.length) { this.input = this.input.slice(0, -1); sfx.tone(300, 0.03, 'square', 0.02); } else if (!held) this.undo(); // Backspace held down only clears the letters.
         return;
       }
       if (ch === '>') { this.enter(); return; }
@@ -185,6 +185,7 @@
     giveUp() {
       if (this.done) return;
       if (this.t - this.quitArmed > 3 || !this.quitArmed) { this.quitArmed = Math.max(this.t, 0.001); this.say('Tap GIVE UP again to see the answer', 2200); return; }
+      if (this.t - this.quitArmed < 0.6) return; // A double tap is not an answer to that question.
       this.done = true;
       this.reveal = bestWay(this.start, this.target);
       shake(5, 300); sfx.lose();
@@ -245,7 +246,7 @@
     key(e, down) {
       if (!down || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.code === 'Space' || e.key === '?') { e.preventDefault(); if (!e.repeat) this.useHint(); return; }
-      if (e.key === 'Enter') { e.preventDefault(); this.type('>'); } else if (e.key === 'Backspace') { e.preventDefault(); this.type('<'); } else if (/^[a-zA-Z]$/.test(e.key)) this.type(e.key);
+      if (e.key === 'Enter') { e.preventDefault(); this.type('>'); } else if (e.key === 'Backspace') { e.preventDefault(); this.type('<', e.repeat); } else if (/^[a-zA-Z]$/.test(e.key)) this.type(e.key);
     },
     // A letter is typed when the finger lands, not when it lifts: with two thumbs the second one often lands before the
     // first has lifted. fresh: a finger just landed, so sliding it over the keys doesn't type more.
@@ -261,7 +262,7 @@
       const p = this.ptr; if (!p) return;
       const on = (b) => p.x >= b.x - 4 && p.x <= b.x + b.w + 4 && p.y >= b.y - 4 && p.y <= b.y + b.h + 6;
       if (on(BTN.undo)) { this.undo(); return; }
-      if (on(BTN.hint)) { this.useHint(); return; }
+      if (on(BTN.hint)) { if (this.t - (this.hintAt ?? -9) < 0.6) return; this.hintAt = this.t; this.useHint(); return; } // A double tap buys one hint.
       if (on(BTN.quit)) this.giveUp();
     },
     keyRects() {

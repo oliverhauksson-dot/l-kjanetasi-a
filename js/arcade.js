@@ -174,20 +174,24 @@
   // The site's top folder (where index.html is). Files are asked for from there, so they also load on the game pages in games/.
   const ROOT = document.currentScript ? new URL('../', document.currentScript.src).href : new URL('./', location.href).href;
   const loading = {};
+  let newer = false, lastCheck = Date.now(); // newer: a new version of the site is out (see checkVersion below).
   function load(gid) {
     // Full-page games manage their own rendering loop and load only on navigation.
     if (cardOf(gid)?.hasAttribute('data-standalone')) return Promise.resolve(null);
     if (GAMES[gid]) return Promise.resolve(GAMES[gid]);
     if (!/^[a-z]+$/.test(gid)) return Promise.reject(new Error('Unknown game: ' + gid));
     if (!loading[gid]) {
-      loading[gid] = new Promise((resolve, reject) => {
+      // The server only has the newest games. In a page that was opened before the last update, a new game could need
+      // something this file doesn't have yet, so first it is asked if there was an update. openGame then loads the page again.
+      loading[gid] = checkVersion(true).then(() => new Promise((resolve, reject) => {
+        if (newer) { delete loading[gid]; reject(new Error('A newer version of the site is out')); return; }
         const s = document.createElement('script');
         s.src = ROOT + 'js/games/' + gid + '.js' + VERSION;
         // Not the game? Some school filters answer with a page of their own. Then it is asked for again at the next tap.
         s.onload = () => { if (GAMES[gid]) { resolve(GAMES[gid]); return; } delete loading[gid]; s.remove(); reject(new Error('Game did not register: ' + gid)); };
         s.onerror = () => { delete loading[gid]; s.remove(); reject(new Error('Could not load ' + gid)); };
         document.head.appendChild(s);
-      });
+      }));
     }
     return loading[gid];
   }
@@ -1487,6 +1491,10 @@
     let g;
     try { g = await load(gid); } catch (e) {
       if (ask !== openAsk) return; // Another game was picked in the meantime.
+      if (newer) { // This page is from before the last update: load it again, with the game that was picked.
+        if (PAGE === gid) { location.hash = 'play'; location.reload(); } else location.replace(ROOT + (day ? '?daily' : '?play=' + gid));
+        return;
+      }
       game = null;
       if (screen.hidden) setFull(false); else closeGame(); // From Play next: the old Game Over box can't stay up without a game.
       alert('Sorry, that game could not load. Check your connection and try again.');
@@ -1758,7 +1766,7 @@
     if (screen.hidden || $('#signin-pop')) return; // With the sign-in box open, keys belong to the box (Esc closes it, not the game).
     const onButton = document.activeElement && document.activeElement.tagName === 'BUTTON';
     if (document.activeElement && document.activeElement.tagName === 'INPUT') return; // Typing a leaderboard name.
-    if (e.code === 'Escape') { closeGame(); return; }
+    if (e.code === 'Escape') { if (phase === 'play' && game.esc && game.esc()) return; closeGame(); return; } // esc(): a game can use Esc to close a box of its own first.
     if (phase === 'play') {
       if (e.code === 'KeyP' && !game.typing) { if (!e.repeat) pause(); return; } // In a typing game (Word Guesser) P is a letter.
       if (GAME_KEYS.includes(e.code) && !game.dom) e.preventDefault();
@@ -1927,21 +1935,22 @@
   // Someone who keeps the site open in a tab, or as a home screen app, would keep the old version until they close it.
   // So when they come back to it, it asks version.json (it changes every time the site is published) if there is a newer one.
   // If there is, the page reloads, but only on the front page, so nobody loses a game. In a game it waits until they're back on the front page.
-  let newer = false, lastCheck = Date.now();
   // Without ?play=... in the address: with it the game that was just closed would open again.
   const reloadIfNewer = () => {
     if (!newer || home.hidden) return;
+    if ($('#signin-pop') || /^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName)) return; // Not while somebody is typing.
     if (/[?&](play|board|daily|profile)\b/.test(location.search)) location.replace(location.pathname.replace(/^\/{2,}/, '/') + location.hash); else location.reload();
   };
-  async function checkVersion() {
+  // quiet: only find out, without loading the page again.
+  async function checkVersion(quiet) {
     if (!/^\?v=\d+$/.test(VERSION) || Date.now() - lastCheck < 60000) return; // At most once a minute. A copy on your own computer has no version.
     lastCheck = Date.now();
     try {
-      const { v } = await (await fetch(ROOT + 'version.json', { cache: 'no-store' })).json();
-      if (/^\d+$/.test(v) && '?v=' + v !== VERSION) { newer = true; reloadIfNewer(); }
+      const { v } = await (await fetch(ROOT + 'version.json', { cache: 'no-store', signal: window.AbortSignal && AbortSignal.timeout ? AbortSignal.timeout(2000) : undefined })).json();
+      if (/^\d+$/.test(v) && '?v=' + v !== VERSION) { newer = true; if (!quiet) reloadIfNewer(); }
     } catch (e) { /* Offline: try again next time. */ }
   }
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVersion(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { reloadIfNewer(); checkVersion(); } });
   on('home', reloadIfNewer);
   const installBtn = $('#install'), installTip = $('#itip');
   if (installBtn) { // The button is only on the front page.

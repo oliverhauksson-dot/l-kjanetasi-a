@@ -24,7 +24,7 @@ const CORE = ['./', 'css/arcade.css', 'js/arcade.js', 'js/vendor/tween.umd.min.j
 // The glowing jurtu.com (js/glow.js). The spiral behind the page (js/line-spiral.js) is switched off.
 CORE.push('js/neon-logo.js', 'js/glow.js', 'fonts/archivo-logo.woff2');
 // The site's letters (fonts/fonts.css).
-CORE.push('fonts/archivo-wide-700.woff2');
+CORE.push('fonts/archivo-wide-700.woff2', 'fonts/lilita-one.woff2'); // The last one is for the big words in some games.
 // The random game button, the thumbs up and the moving previews on the front page (the preview clips themselves are not saved).
 CORE.push('js/random.js', 'js/likes.js', 'js/previews.js');
 // Jurtu TV on the front page, and its demo runs. (Players' own runs come from the leaderboard server, so they need internet.)
@@ -42,6 +42,9 @@ CORE.push('js/shelves.js', 'js/rows.js', 'js/boardpick.js');
 // Talk to Jurtu, the private chat with the owner (the chats themselves always come from the internet).
 CORE.push('css/talk.css', 'js/talk.js', 'js/talk-box.js');
 const HOME = new URL('./', self.location).href;
+const DONE = new URL('saved-version', self.location).href; // Not a real file: it remembers which version of the site was saved completely.
+// Is this answer the file that was asked for? A school filter can answer 200 with a web page of its own.
+const good = (res, path) => res.status === 200 && res.type === 'basic' && !(/\.(js|css|json|txt|woff2|png|jpg|svg|webmanifest)$/.test(path) && /text\/html/.test(res.headers.get('content-type') || ''));
 
 self.addEventListener('install', (e) => {
   self.skipWaiting();
@@ -64,7 +67,7 @@ async function version() {
 const WEEK = 7 * 24 * 60 * 60 * 1000;
 const sizeOf = (res) => ((res.headers.get('etag') || '').match(/-([0-9a-f]+)"$/) || [])[1];
 
-// Saves one file, under its plain name (without ?v=...), so there is one copy per file.
+// Saves one file, under its plain name (without ?v=...), so there is one copy per file. false: it must be tried again.
 // Everything in css/ and js/ is asked for with ?v=, as the pages do; only js/vendor/ and the fonts are not.
 async function save(c, u, v) {
   try {
@@ -74,12 +77,13 @@ async function save(c, u, v) {
     if (old && sizeOf(old) && Date.now() - Date.parse(old.headers.get('date')) < WEEK) {
       // A name without ?v= can be in the browser's own cache from before the update: no-cache asks the server.
       const now = await fetch(from, { method: 'HEAD', cache: from === key ? 'no-cache' : 'default' }).catch(() => null);
-      if (now && now.ok && sizeOf(now) === sizeOf(old)) return;
+      if (now && now.ok && sizeOf(now) === sizeOf(old)) return true;
     }
     // (When it hasn't changed at all, the answer is a short "no", 304, and the saved copy stays.)
     const res = await fetch(from, tag ? { headers: { 'If-None-Match': tag } } : {});
-    if (res.status === 200 && res.type === 'basic') await c.put(key, res);
-  } catch (e) { /* One missing file must not stop the rest from being saved. */ }
+    if (good(res, new URL(key).pathname)) { await c.put(key, res); return true; }
+    return res.status === 304 || res.status === 404;
+  } catch (e) { return false; /* One missing file must not stop the rest from being saved. */ }
 }
 
 const code3d = () => GAMES3D.map((g) => 'js/games/' + g + '.js');
@@ -88,7 +92,16 @@ async function saveCore() {
   const c = await caches.open(CACHE), v = await version();
   // Someone who has played a 3D game (three.js is saved) gets the 3D games' code kept up to date as well.
   const list = (await c.match(THREE)) ? CORE.concat(code3d()) : CORE;
-  await Promise.all(list.map((u) => save(c, u, v)));
+  const ok = await Promise.all(list.map((u) => save(c, u, v)));
+  if (ok.every(Boolean)) await c.put(DONE, new Response(BUILT));
+}
+// The internet went away while the files were being saved: a later visit saves the rest. Asked once each time this script starts.
+let looked = false;
+async function finishCore() {
+  if (looked) return;
+  looked = true;
+  const done = await caches.match(DONE);
+  if (!done || (await done.text()) !== BUILT) await saveCore();
 }
 
 // three.js has just been saved: a 3D game is being played. The other 3D games' code is saved too (the ones not saved yet),
@@ -120,6 +133,7 @@ self.addEventListener('fetch', (e) => {
   // The moving previews of the game cards (previews/*.mp4) are left to the browser too: video is asked for in pieces,
   // and megabytes of clips have no place in the offline copy. Offline, a card simply has no preview.
   if (url.pathname.includes('/previews/')) return;
+  if (url.pathname.endsWith('/version.json')) return; // A saved one would say that an old version is the newest.
   const key = url.origin + url.pathname; // Saved without ?v=..., so one copy per file.
   // A page (navigate) is asked again by its address, because a page request can't be copied with new settings.
   // redirect: 'manual' lets the browser follow redirects (like /games to /games/) the normal way.
@@ -127,7 +141,9 @@ self.addEventListener('fetch', (e) => {
     ? new Request(req.url, { cache: 'no-cache', credentials: 'include', redirect: 'manual' })
     : new Request(req, { cache: 'no-cache' });
   e.respondWith(fetch(fresh).then((res) => {
-    if (res.status === 200 && res.type === 'basic') {
+    if (res.status >= 500) return caches.match(key).then((hit) => hit || res); // The web host has a problem: the saved copy still works.
+    if (req.mode === 'navigate' && res.ok) finish(e, finishCore());
+    if (good(res, url.pathname)) {
       const copy = res.clone(), saved = caches.open(CACHE).then((c) => c.put(key, copy));
       if (key === THREE) finish(e, saved.then(saveGames3d));
     }
@@ -146,7 +162,7 @@ self.addEventListener('message', (e) => {
       if (url.origin !== self.location.origin || url.pathname.startsWith('/api/') || url.pathname.includes('/previews/')) return;
       if (await c.match(key)) return;
       const res = await fetch(url.href, { cache: 'force-cache' });
-      if (res.status === 200 && res.type === 'basic') await c.put(key, res);
+      if (good(res, url.pathname)) await c.put(key, res);
       if (key === THREE) await saveGames3d();
     } catch (err) { /* A file that can't be saved now is saved the next time it is used. */ }
   }))));
