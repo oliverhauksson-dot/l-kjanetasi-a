@@ -212,7 +212,7 @@ A name that was taken before a word was blocked stays on the boards until you ba
 ## Cheating
 
 Nobody can use someone else's name without its PIN. A name that exists with a wrong PIN always says "Wrong PIN" and how many guesses are left; it never makes a new player.
-One visitor gets 3 different wrong PINs an hour for one name, and 40 for all names together (one name gets 50 from everyone), so guessing a PIN takes days. The same wrong PIN twice counts once.
+One visitor gets 3 different wrong PINs an hour for one name (one name gets 50 from everyone), so guessing a PIN takes days. For all names together there is no limit that players can meet, because a whole school shares one address: only a script that types 1,000 wrong PINs in an hour is stopped. The same wrong PIN twice counts once.
 After the third one that name can't sign in from that address for an hour, not even with the right PIN. (If the right one did work, a guesser would see which guess is right.) A school or a family shares one address, so there one joker can lock a name for an hour. It still works from every other address, like a phone's own internet.
 One visitor can take at most 100 new names in an hour (`NEW_NAMES`), so nobody can take all the nice names or fill the database with made-up players.
 There are no real accounts, so a determined cheater can still send a fake score. The Worker refuses scores higher than a very good player can reach (each game has a maximum at the top of `worker.js`; raise one if real players hit it), names with rude words, scores sent from other websites, and more than 200 scores from one visitor in 10 minutes. More than 200 requests of any kind in 10 seconds are refused too. That stops almost everyone.

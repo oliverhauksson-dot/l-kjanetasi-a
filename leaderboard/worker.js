@@ -105,8 +105,10 @@ const PIN = /^[0-9]{4}$/;
 const EASY = ['0000', '1111', '2222', '3333', '4444', '5555', '6666', '7777', '8888', '9999', '1234', '4321', '0123', '1212', '1122', '6969', '2580',
   '2000', '2010', '2011', '2012', '2013', '2014', '2015', '2016', '2017', '2026'];
 const TRIES = 3; // Different wrong PINs one visitor can try for one name in an hour (oliver, December 2026: "pin only has 3 guesses")...
-const WHO_TRIES = 40; // ...and for all names together. A whole class shares one address, and picking a name that is taken counts too...
 const NAME_TRIES = 50; // ...and one name can get in an hour from everyone, so nobody can guess a PIN by trying all 10,000.
+// For all names together there is no limit that players can meet: a whole school shares one address, and with the old limit of
+// 40 nobody there could sign in for an hour (oliver took it away in December 2026). Only a script gets to this many.
+const SCRIPT_TRIES = 1000;
 const TRY_WINDOW = 60 * 60 * 1000;
 const NEW_NAMES = 100; // New names one visitor can take in an hour, so nobody can take them all or fill the database with made-up players.
 // Scores are only accepted from these sites.
@@ -253,7 +255,7 @@ function tooFast(request) {
    Table guesses has one row for every different wrong PIN a visitor typed for a name in the last hour. The same wrong PIN
    again doesn't count: a phone with an old PIN saved on it sends that PIN by itself, sometimes four times at once, and a
    player who taps twice made one mistake. pin is a scrambled copy of the wrong PIN, only there to know it again.
-   Old rows go when the next wrong PIN comes in, and once a day (addPlay()).
+   Old rows go when somebody types their first wrong PIN of the hour, and once a day (addPlay()).
    The table is made here the first time it is needed. */
 let guessTable = false;
 async function makeGuessTable(db) {
@@ -264,12 +266,22 @@ async function makeGuessTable(db) {
   ]);
   guessTable = true;
 }
+// How many each visitor typed in this hour, for SCRIPT_TRIES. Counted in the Worker's memory, like tooFast(), so it costs nothing.
+const wrong = { from: 0, n: new Map() };
+function wrongPins(who, more) {
+  if (Date.now() - wrong.from >= TRY_WINDOW) { wrong.from = Date.now(); wrong.n.clear(); }
+  const n = (wrong.n.get(who) || 0) + more;
+  if (more) wrong.n.set(who, n);
+  return n;
+}
 const oldTries = (db, now) => ['tries', 'guesses'].map((t) => db.prepare(`DELETE FROM ${t} WHERE at < ?`).bind(now - TRY_WINDOW));
 
 // Claims the name if nobody has it yet, or checks the PIN if someone does. Returns { created } or { error, status }.
 async function login(db, name, pin, who) {
   if (!PIN.test(String(pin ?? ''))) return { error: 'The PIN must be 4 digits.', status: 400 };
   if (rude(name)) return { error: 'Please pick a different name.', status: 400 };
+  const locked = { error: 'Too many wrong PINs. Try again in an hour.', status: 429 };
+  if (wrongPins(who, 0) >= SCRIPT_TRIES) return locked;
   if (EASY.includes(String(pin)) && !(await db.prepare('SELECT 1 AS yes FROM players WHERE name = ?').bind(name).first())) return { error: 'That PIN is too easy to guess. Pick 4 other digits.', status: 400 };
   const hash = await pinHash(name, pin), now = Date.now(), since = now - TRY_WINDOW;
   const guess = (await pinHash(who + '|' + name, pin)).slice(0, 16);
@@ -283,12 +295,11 @@ async function login(db, name, pin, who) {
       AND (SELECT COUNT(*) FROM tries WHERE who = ?4 AND at > ?5) < ${NEW_NAMES}`).bind(name, hash, now, maker, since),
     db.prepare("INSERT INTO tries (who, name, at) SELECT ?1, '*new', ?2 FROM players WHERE name = ?3 AND at = ?2").bind(maker, now, name), // Only if it was made just now.
     db.prepare(`SELECT (SELECT COUNT(*) FROM guesses WHERE who = ?1 AND name = ?2 AND at > ?3) AS mine,
-      (SELECT COUNT(*) FROM guesses WHERE who = ?1 AND at > ?3) AS who, (SELECT COUNT(*) FROM guesses WHERE name = ?2 AND at > ?3) AS theirs,
+      (SELECT COUNT(*) FROM guesses WHERE name = ?2 AND at > ?3) AS theirs,
       (SELECT COUNT(*) FROM guesses WHERE who = ?1 AND name = ?2 AND pin = ?4 AND at > ?3) AS again`).bind(who, name, since, guess),
     db.prepare('SELECT pin FROM players WHERE name = ?').bind(name),
     db.prepare(`INSERT INTO guesses (who, name, pin, at) SELECT ?1, ?2, ?6, ?3 WHERE (SELECT pin FROM players WHERE name = ?2) != ?4
       AND (SELECT COUNT(*) FROM guesses WHERE who = ?1 AND name = ?2 AND at > ?5) < ${TRIES}
-      AND (SELECT COUNT(*) FROM guesses WHERE who = ?1 AND at > ?5) < ${WHO_TRIES}
       AND (SELECT COUNT(*) FROM guesses WHERE name = ?2 AND at > ?5) < ${NAME_TRIES}
       ON CONFLICT (who, name, pin) DO UPDATE SET at = excluded.at WHERE guesses.at <= ?5`).bind(who, name, now, hash, since, guess),
   ]);
@@ -298,9 +309,9 @@ async function login(db, name, pin, who) {
   const n = past.results[0];
   // Also for the right PIN: a guesser would otherwise see which guess gets in. (The website knows this answer by its words:
   // AGAIN in js/arcade.js and games/wingsuit/board.js. It then keeps the score and sends it later.)
-  if (n.mine >= TRIES || n.who >= WHO_TRIES || n.theirs >= NAME_TRIES) return { error: 'Too many wrong PINs. Try again in an hour.', status: 429 };
+  if (n.mine >= TRIES || n.theirs >= NAME_TRIES) return locked;
   if (row.results[0].pin === hash) return { created: false };
-  if (!n.again) await tidy();
+  if (!n.again && wrongPins(who, 1) === 1) await tidy(); // Not at every one: it reads the whole table.
   const left = TRIES - n.mine - (n.again ? 0 : 1);
   return { error: left > 0 ? `Wrong PIN for that name. You have ${left} ${left === 1 ? 'guess' : 'guesses'} left. Not your name? Pick another one.`
     : 'Wrong PIN for that name. That was the last guess: try again in an hour, or pick another name.', status: 403, taken: true };
