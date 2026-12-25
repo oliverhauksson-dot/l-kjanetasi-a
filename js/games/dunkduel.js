@@ -227,7 +227,7 @@
       x: COURT / 2 + (i ? 130 : -130), y: FLOOR, vx: 0, vy: 0, face: i ? -1 : 1, ground: true,
       state: 'free', t: 0, size: c.s * 1.12, grow: 1, giant: 0, boostT: 0, readyT: 0, shown: 0, gain: 0, gainT: 9, fullT: 9, used: 0, scald: 0,
       top: 232 + spd * 9, jv: (610 + def * 2 + dnk * 5) * (1 + Math.sqrt(G / 1800)) / 2, window: 0.015 + sho * 0.0045, dunkR: dunkRange(c, dnk), thief: 0.15 + def * 0.022 + (c.sig === 'claws' ? 0.06 : 0), hot: false, steppedT: 9,
-      power: 0, cStep: 0, cSteal: 0, cJump: 0, dashDir: 0, air: 0, press: 0, grab: 0, slowed: 0, greed: 0, rush: 0,
+      power: 0, cStep: 0, cSteal: 0, cJump: 0, dashDir: 0, air: 0, press: 0, grab: 0, gotAt: -9, slowed: 0, greed: 0, rush: 0,
       inp: NOKEYS(), was: NOKEYS(),
       run: 0, drib: 0.5, pose: null, squash: 0, blink: rnd(2, 5), mood: 'normal', moodT: 0, ghosts: [],
       stat: { pts: 0, threes: 0, dunks: 0, steals: 0, blocks: 0, green: 0 } };
@@ -254,12 +254,13 @@
     hint: 'Hold <kbd>Space</kbd> to jump and let go in the green. <kbd>A</kbd><kbd>D</kbd> move, <kbd>E</kbd> steal, <kbd>W</kbd> block or fake, <kbd>Shift</kbd> dash, <kbd>Z</kbd> super.',
 
     reset() {
-      this.keys = new Set(); this.downs = new Set(); this.tap = null; this.tapDash = 0; this.t = 0; this.fx = []; this.texts = []; this.shakeP = 0; this.freeze = 0; this.slow = 1; this.slowT = 0; this.flash = 0; this.hype = 0.15;
+      this.keys = new Set(); this.downs = new Set(); this.tap = null; this.tapDash = 0; this.actAt = -9; this.actWas = this.mute = false; this.t = 0; this.fx = []; this.texts = []; this.shakeP = 0; this.freeze = 0; this.slow = 1; this.slowT = 0; this.flash = 0; this.hype = 0.15;
       this.cam = { x: COURT / 2, k: 1, tk: 1 }; this.sel = 0; this.ui = [];
       this.toMenu();
     },
-    stop() { if (this.keys) this.keys.clear(); fingers.clear(); },
-    go(phase) { this.phase = phase; this.wait = 0; this.sel = 0; this.ui = []; fingers.clear(); this.downs.clear(); },
+    stop() { if (this.keys) this.keys.clear(); noFingers(); },
+    cancel() { noFingers(); }, // Paused, or the phone took the fingers away: a thumb that is not there any more must not keep running.
+    go(phase) { this.phase = phase; this.wait = 0; this.sel = 0; this.ui = []; if (phase !== 'play') noFingers(); this.downs.clear(); }, // Into a match a thumb that is already down counts.
     toMenu() {
       this.demo = true; this.cup = false; randomCourt(); const a = Math.floor(rnd(N)), b = (a + 1 + Math.floor(rnd(N - 1))) % N;
       this.start(a, b, [1, 1]); this.go('menu'); this.play = 'play'; this.tipOff();
@@ -275,7 +276,7 @@
     // The knockout cup: on with the one you were in, or a new one.
     openCup() { if (save.cup && !save.cup.done) { this.cup = true; this.go('cup'); } else this.openPick(true); },
     match() {
-      this.demo = false; randomCourt();
+      this.demo = false; randomCourt(); if (Arcade.setScore) Arcade.setScore(0); // Not the points of the match before.
       const c = save.cup;
       if (this.cup) this.start(c.me, cupFoe(c), [null, mixLevel(CLIMB[c.level][round(c)])]);
       else this.start(save.me, save.foe, [null, save.level]);
@@ -327,8 +328,11 @@
       inp.l = on('KeyA', 'ArrowLeft'); inp.r = on('KeyD', 'ArrowRight'); inp.jump = on('KeyW', 'KeyS', 'ArrowUp', 'ArrowDown');
       inp.act = on('Space', 'KeyB', 'KeyX', 'KeyL', 'KeyJ', 'Enter'); inp.steal = on('KeyE'); inp.sup = on('KeyZ', 'KeyV', 'KeyK');
       if (on('ShiftLeft', 'ShiftRight', 'KeyC')) inp.dash = 2;
-      d.clear(); for (const n of ['l', 'r', 'jump', 'act', 'sup']) inp[n] = inp[n] || touch[n];
-      if (touch.dash) inp.dash = touch.dash;
+      d.clear(); const me = this.p[0], act = touch.act || tapped.has('act');
+      // SHOOT and STEAL are one button. Someone who is tapping STEAL and wins the ball did not ask for a shot: that tap is dropped.
+      if (act && !this.actWas) { this.mute = this.ball.owner === me && this.t - me.gotAt < 0.35 && this.t - this.actAt < 0.9; this.actAt = this.t; } this.actWas = act; if (!act) this.mute = false;
+      for (const n of ['l', 'r', 'jump', 'act', 'sup']) if (touch[n] || tapped.has(n)) inp[n] = inp[n] || n !== 'act' || !this.mute;
+      if (touch.dash || tapped.has('dash')) inp.dash = 2; tapped.clear();
       if (this.tapDash) { inp.dash = this.tapDash; this.tapDash = 0; }
       return inp;
     },
@@ -421,7 +425,7 @@
   function take(g, p, quiet) {
     const b = g.ball; if (b.shot && !b.shot.down) g.p[b.shot.by].hot = false; b.owner = p; b.shot = null; b.fire = false; b.trail.length = 0; b.stuck = 0; b.vr = 0; b.beam = null;
     if (!quiet && g.last !== p.i + 10) g.shotClock = SHOT_CLOCK;
-    const rebound = g.last === 0 && !quiet; g.last = p.i + 10; p.drib = 0.5; if (!quiet) A.slap && A.bounce(0.4);
+    p.gotAt = g.t; p.press = 0; const rebound = g.last === 0 && !quiet; g.last = p.i + 10; // press = 0: a try to steal a moment ago is not a shot now. p.drib = 0.5; if (!quiet) A.slap && A.bounce(0.4);
     if (p.ai) { p.ai.plan = null; p.ai.wait = rebound && !g.demo ? p.ai.lv.hold : 0; p.ai.late = false; }
   }
   function drop(g, p, vx, vy) {
@@ -884,14 +888,21 @@
   /* ---------- The picture: how the court fits the screen ----------
      Sideways the whole court shows, and wide phones see more of the stands. Upright the picture is zoomed in and follows
      the ball, with the buttons under it. */
-  const view = { W: 960, H: 540, w: 960, h: 540, z: 1, top: 0, tall: false };
+  const view = { W: 960, H: 540, w: 960, h: 540, z: 1, top: 0, up: 0, tall: false }; // top, h: where the picture of the court is. up: how far down in it the court starts.
+  let FINGERS = Arcade.touch || matchMedia('(pointer: coarse)').matches || new URLSearchParams(location.search).has('touch'); // Buttons on the screen. Also after the first touch on a computer.
   function layout() {
     const box = Arcade.room && Arcade.room(), r = box ? box.w / Math.max(1, box.h) : innerWidth / Math.max(1, innerHeight); // room: what the site has left for the game under its own bar.
-    if (r < 0.9) Object.assign(view, { tall: true, W: 540, H: Math.round(clamp(540 / r, 760, 1180)), w: 540, z: 0.92, top: 118, h: 0 }), view.h = Math.round(540 * view.z) - 30;
-    else { const W = Math.round(clamp(540 * r, 900, 1200)); Object.assign(view, { tall: false, W, H: 540, w: W, h: 540, z: Math.min(1, W / 960), top: 0 }); }
+    if (r < 0.9) { // On a short phone the picture gives up sky and floor, so the buttons stay big enough for a thumb.
+      const H = Math.round(clamp(540 / r, 720, 1180)), more = Math.max(0, H - 770), top = Math.round(62 + Math.min(56, more * 0.45)); Object.assign(view, { tall: true, W: 540, H, w: 540, z: 0.92, top, up: top - 24, h: Math.round(415 + Math.min(52, more * 0.5)) });
+    } else {
+      // With buttons on the screen the court is a little smaller, so they fit under the players' feet and beside the hoops, never over them.
+      const W = Math.round(clamp(540 * r, 900, FINGERS ? 1090 : 1200)), z = FINGERS ? clamp((W / 2 - 101) / 424, 0.8, 0.9) : Math.min(1, W / 960); Object.assign(view, { tall: false, W, H: 540, w: W, z, top: 0, up: FINGERS ? 0 : 540 * (1 - z), h: FINGERS ? Math.round(540 * z) : 540 });
+    }
   }
   layout();
-  const FINGERS = Arcade.touch || matchMedia('(pointer: coarse)').matches || new URLSearchParams(location.search).has('touch');
+  // Which part of the court is in the picture. Words and signs over the players stay inside it.
+  const seen = () => { const half = view.w / view.z / 2, x = game.cam.x; return view.tall ? [x - half, x + half] : [0, COURT]; };
+  const inside = (x, half) => { const [a, b] = seen(); return b - a < half * 2 + 12 ? (a + b) / 2 : clamp(x, a + half + 6, b - half - 6); };
 
   /* ---------- Colours and small drawing helpers ---------- */
   const hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
@@ -1355,8 +1366,8 @@
   /* ---------- One picture ---------- */
   function drawWorld(g, G0) {
     const b = G0.ball, v = view, z = v.z, k = G0.cam.k, sx = rnd(-1, 1) * G0.shakeP, sy = rnd(-1, 1) * G0.shakeP * 0.7, fx = clamp(b.x, 100, COURT - 100);
-    g.save(); g.beginPath(); g.rect(0, v.top ? 0 : 0, v.W, v.top + v.h); g.clip(); g.fillStyle = court.place.dark; g.fillRect(0, 0, v.W, v.top + v.h);
-    g.translate(v.w / 2 + sx, v.top + (v.tall ? -24 : 540 * (1 - z)) + sy); g.scale(z, z); g.translate(-G0.cam.x, 0);
+    g.save(); g.beginPath(); g.rect(0, 0, v.W, v.top + v.h); g.clip(); g.fillStyle = court.place.dark; g.fillRect(0, 0, v.W, v.top + v.h);
+    g.translate(v.w / 2 + sx, v.up + sy); g.scale(z, z); g.translate(v.tall ? -G0.cam.x : -COURT / 2, 0);
     if (k > 1.001) { g.translate(fx, 300); g.scale(k, k); g.translate(-fx, -300); }
     drawCourt(g, G0, z);
     const order = b.owner && b.owner.i === 0 ? [1, 0] : [0, 1], held = b.owner;
@@ -1380,9 +1391,15 @@
     for (const p of G0.p) powerFront(g, G0, p);
     drawFx(g, G0, true); weather(g, G0);
     if (!G0.demo) for (const p of G0.p) { meter(g, G0, p); leapHint(g, G0, p); chargeRing(g, G0, p); superHint(g, G0, p); }
-    for (const t of G0.texts) { const q = t.t / t.life, s = q < 0.18 ? lerp(0.4, 1.15, q / 0.18) : lerp(1.15, 1, clamp((q - 0.18) / 0.1, 0, 1)); g.globalAlpha = clamp((1 - q) * 3, 0, 1); g.save(); g.translate(clamp(t.x, 60, COURT - 60), t.y - q * 26); g.scale(s, s); word(g, t.text, 0, 0, t.size, t.color); g.restore(); g.globalAlpha = 1; }
+    if (!G0.demo && v.tall) awayBall(g, G0);
+    for (const t of G0.texts) { const q = t.t / t.life, s = q < 0.18 ? lerp(0.4, 1.15, q / 0.18) : lerp(1.15, 1, clamp((q - 0.18) / 0.1, 0, 1)); g.globalAlpha = clamp((1 - q) * 3, 0, 1); g.save(); g.translate(inside(t.x, t.text.length * t.size * 0.29), t.y - q * 26); g.scale(s, s); word(g, t.text, 0, 0, t.size, t.color); g.restore(); g.globalAlpha = 1; }
     g.restore();
     if (G0.flash > 0) { g.fillStyle = 'rgba(255,250,235,' + (G0.flash * 0.45).toFixed(3) + ')'; g.fillRect(0, 0, v.W, v.top + v.h); }
+  }
+  // Upright the ball can be outside the picture: an arrow at the edge shows which way it is.
+  function awayBall(g, G0) {
+    const b = G0.ball, [l, r] = seen(), d = b.x < l - 4 ? -1 : b.x > r + 4 ? 1 : 0; if (!d || G0.phase !== 'play') return;
+    g.save(); g.translate(d < 0 ? l + 34 : r - 34, clamp(b.y, 190, FLOOR - 40)); g.scale(1 + Math.sin(G0.t * 9) * 0.05, 1 + Math.sin(G0.t * 9) * 0.05); g.fillStyle = LINE; g.beginPath(); g.moveTo(d * 32, 0); g.lineTo(d * 10, -21); g.lineTo(d * 10, 21); g.fill(); disc(g, 0, 0, 23); g.fillStyle = '#ffd23f'; g.beginPath(); g.moveTo(d * 27, 0); g.lineTo(d * 13, -14); g.lineTo(d * 13, 14); g.fill(); disc(g, 0, 0, 19); drawBall(g, 0, 0, b.rot); g.restore();
   }
   function trail(g, b) {
     const n = b.trail.length; if (n < 2) return; g.lineCap = 'round';
@@ -1391,14 +1408,14 @@
   // The first few times, tell a player who is stuck behind the other one that they can leap over.
   function leapHint(g, G0, p) {
     if (p.ai || save.leaps >= 6 || G0.phase !== 'play' || !canLeap(G0, p, G0.p[1 - p.i])) return;
-    const x = clamp(p.x, 90, COURT - 90), y = p.y - 178 * S(p) + Math.sin(G0.t * 9) * 3, w = 158; g.fillStyle = LINE; rr(g, x - w / 2 - 3, y - 19, w + 6, 40, 13); g.fill(); g.fillStyle = '#8a5cff'; rr(g, x - w / 2, y - 16, w, 32, 10); g.fill();
+    const x = inside(p.x, 84), y = p.y - 178 * S(p) + Math.sin(G0.t * 9) * 3, w = 158; g.fillStyle = LINE; rr(g, x - w / 2 - 3, y - 19, w + 6, 40, 13); g.fill(); g.fillStyle = '#8a5cff'; rr(g, x - w / 2, y - 16, w, 32, 10); g.fill();
     if (FINGERS) { word(g, 'TAP OVER!', x, y + 1, 19, '#fff', { line: 4 }); return; }
     g.fillStyle = '#fff'; rr(g, x - w / 2 + 6, y - 11, 24, 22, 6); g.fill(); if (p.i) { g.save(); g.translate(x - w / 2 + 18, y); g.strokeStyle = '#3a2470'; g.lineWidth = 4; g.lineCap = 'round'; g.beginPath(); g.moveTo(0, 7); g.lineTo(0, -7); g.moveTo(-6, -1); g.lineTo(0, -7); g.lineTo(6, -1); g.stroke(); g.restore(); } else word(g, 'W', x - w / 2 + 18, y + 1, 17, '#3a2470', { line: 0 }); word(g, 'JUMP OVER', x + 14, y + 1, 18, '#fff', { line: 4 });
   }
   // Your super is ready: say so, and keep the key in sight above your head until you use it.
   function superHint(g, G0, p) {
     if (p.ai || !p.readyT || G0.phase !== 'play' || (save.leaps < 6 && canLeap(G0, p, G0.p[1 - p.i])) || (p.state === 'shot' && !p.let)) return;
-    const y = p.y - 172 * S(p) + Math.sin(G0.t * 6) * 4, name = SUPERS[p.c.sup].name, big = p.readyT < 2.6, w = big ? 62 + name.length * 11.5 : 34, x = clamp(p.x, w / 2 + 10, COURT - w / 2 - 10), pop = Math.min(1, p.readyT / 0.15);
+    const y = p.y - 172 * S(p) + Math.sin(G0.t * 6) * 4, name = SUPERS[p.c.sup].name, big = p.readyT < 2.6, w = big ? 62 + name.length * 11.5 : 34, x = inside(p.x, w / 2 + 4), pop = Math.min(1, p.readyT / 0.15);
     if (FINGERS && !big) return; g.save(); g.translate(x, y); g.scale(pop, pop); g.fillStyle = LINE; rr(g, -w / 2 - 3, -19, w + 6, 40, 13); g.fill(); g.fillStyle = '#ffb81f'; rr(g, -w / 2, -16, w, 32, 10); g.fill();
     g.fillStyle = '#fff'; rr(g, -w / 2 + 5, -11, 24, 22, 6); g.fill(); if (FINGERS) { g.save(); g.translate(-w / 2 + 17, 0); g.scale(0.82, 0.82); icon(g, 'bolt', 22); g.fillStyle = '#e08a00'; g.beginPath(); g.moveTo(3, -12); g.lineTo(-7, 2); g.lineTo(0, 2); g.lineTo(-3, 12); g.lineTo(7, -3); g.lineTo(0, -3); g.closePath(); g.fill(); g.restore(); } else word(g, 'Z', -w / 2 + 17, 1, 18, '#3a2470', { line: 0 });
     if (big) word(g, name, 14, 1, 18, '#fff', { line: 4 }); g.restore();
@@ -1430,7 +1447,7 @@
   function chargeRing(g, G0, p) {
     if (p.ai || p.readyT || p.boostT > 0 || G0.phase !== 'play' || (save.leaps < 6 && canLeap(G0, p, G0.p[1 - p.i])) || (p.state === 'shot' && !p.let)) return;
     const k = p.power / 100, full = k >= 1, need = SUPERS[p.c.sup].need, mine = G0.ball.owner === p, big = clamp(0.92 / view.z, 1, 1.45), hit = p.gainT < 0.35 ? 1 - p.gainT / 0.35 : 0;
-    g.save(); g.translate(clamp(p.x, 40, COURT - 40), Math.max(96, p.y - 172 * S(p))); g.save(); g.scale(big * (1 + hit * 0.35), big * (1 + hit * 0.35)); g.lineCap = 'butt';
+    g.save(); g.translate(inside(p.x, 34), Math.max(96, p.y - 172 * S(p))); g.save(); g.scale(big * (1 + hit * 0.35), big * (1 + hit * 0.35)); g.lineCap = 'butt';
     g.fillStyle = LINE; disc(g, 0, 0, 22); g.fillStyle = '#5b4d86'; disc(g, 0, 0, 19); g.lineWidth = 7; const arc = (from, to, c) => { if (to - from < 0.004) return; g.strokeStyle = c; g.beginPath(); g.arc(0, 0, 15.5, -Math.PI / 2 + TAU * from, -Math.PI / 2 + TAU * to); g.stroke(); };
     arc(0, p.shown / 100, full && Math.sin(G0.t * 9) > 0 ? '#fff3b0' : '#ffc21c'); arc(p.shown / 100, k, '#fff'); g.fillStyle = LINE; disc(g, 0, 0, 12.5);
     if (FINGERS) icon(g, 'bolt', 15); else word(g, 'Z', 0, 1, 17, full ? '#ffd23f' : '#fff', { line: 0 }); g.restore();
@@ -1469,7 +1486,7 @@
   // The shot meter: fills up while you hold. Let go inside the green.
   function meter(g, G0, p) {
     if (p.ai || p.state !== 'shot' || p.let || p.tap !== null) return;
-    const q = G0.p[1 - p.i], best = apex(p), full = best + 0.2, w = green(p, q), H = 92, R = 10, x = p.x - p.face * 58 * S(p), y = p.y - 122 * S(p), Y = (t) => y + H - clamp(t / full, 0, 1) * H;
+    const q = G0.p[1 - p.i], best = apex(p), full = best + 0.2, w = green(p, q), m = FINGERS ? 1.3 : 1, H = 92 * m, R = 10 * m, x = inside(p.x - p.face * (58 * S(p) + (m - 1) * 20), 20), y = p.y - 122 * S(p) - (m - 1) * 46, Y = (t) => y + H - clamp(t / full, 0, 1) * H;
     g.fillStyle = LINE; rr(g, x - R - 4, y - 5, R * 2 + 8, H + 10, 13); g.fill(); g.save(); rr(g, x - R, y - 1, R * 2, H + 2, 9); g.clip(); g.fillStyle = '#4a3f6e'; g.fillRect(x - R, y - 1, R * 2, H + 2);
     g.fillStyle = '#ffb62e'; g.fillRect(x - R, Y(best + w * 2.2), R * 2, Math.max(3, Y(best - w * 2.2) - Y(best + w * 2.2))); g.fillStyle = '#2fe676'; g.fillRect(x - R, Y(best + w), R * 2, Math.max(4, Y(best - w) - Y(best + w))); g.restore();
     const t = Y(p.t), hot = Math.abs(p.t - best) <= w; g.fillStyle = hot ? '#d9ffe6' : '#fff'; g.strokeStyle = LINE; g.lineWidth = 2.6; rr(g, x - R - 6, t - 4, R * 2 + 12, 8, 4); g.stroke(); g.fill();
@@ -1588,32 +1605,35 @@
 
 
   /* ---------- Buttons, on the screen and for fingers ---------- */
-  const fingers = new Map(); // pointerId -> where that finger is.
-  let touch = NOKEYS(), lastPad = 0, padAt = -1, padUp = 0;
+  const fingers = new Map(); // pointerId -> where that finger is, and the button it is on.
+  const tapped = new Set(); // Buttons pressed since the last step, so a tap that is over before the game looks still counts.
+  let touch = NOKEYS(), lastPad = 0, padAt = -1, padUp = -1, wasTall = view.tall;
+  const noFingers = () => { fingers.clear(); tapped.clear(); touch = NOKEYS(); };
   // The buttons for a thumb. Sideways they lie over the bottom corners, upright under the picture.
   function pads() {
     const W = view.W, H = view.H;
-    if (view.tall) { const y = view.top + view.h, h = H - y, k = clamp(h / 300, 0.6, 1.06), m = y + h * 0.5 + 14 * k; return [
+    if (view.tall) { const y = view.top + view.h, h = H - y, k = clamp(h / 290, 0.6, 1.06), m = y + h * 0.5 + 14 * k; return [
       { act: 'l', x: 74 * k, y: m + 24 * k, r: 58 * k, icon: 'left' }, { act: 'r', x: 202 * k, y: m + 24 * k, r: 58 * k, icon: 'right' },
       { act: 'act', x: W - 82 * k, y: m + 40 * k, r: 68 * k }, { act: 'jump', x: W - 210 * k, y: m + 74 * k, r: 48 * k }, { act: 'dash', x: W - 190 * k, y: m - 42 * k, r: 44 * k }, { act: 'sup', x: W - 74 * k, y: m - 88 * k, r: 48 * k }]; }
-    return [{ act: 'l', x: 78, y: H - 72, r: 50, icon: 'left' }, { act: 'r', x: 192, y: H - 72, r: 50, icon: 'right' },
-      { act: 'act', x: W - 82, y: H - 78, r: 58 }, { act: 'jump', x: W - 194, y: H - 54, r: 40 }, { act: 'dash', x: W - 172, y: H - 146, r: 36 }, { act: 'sup', x: W - 62, y: H - 188, r: 40 }];
+    return [{ act: 'l', x: 72, y: H - 62, r: 52, icon: 'left' }, { act: 'r', x: 188, y: H - 62, r: 52, icon: 'right' },
+      { act: 'act', x: W - 70, y: H - 72, r: 60 }, { act: 'jump', x: W - 182, y: H - 54, r: 46 }, { act: 'dash', x: W - 280, y: H - 50, r: 41 }, { act: 'sup', x: W - 54, y: H - 188, r: 44 }];
+  }
+  // Which button a finger is on. It stays on the button it pressed until it is clearly on another one, so a thumb that rolls a
+  // little while it holds SHOOT doesn't let go too early. The arrows share the left side: a thumb slides from one to the other.
+  function padOf(f, list) {
+    const off = (b) => Math.hypot(f.x - b.x, f.y - b.y) / b.r; let best = null, near = 1.5; for (const b of list) { const d = off(b); if (d < near) { near = d; best = b; } }
+    if (f.pad || (!f.on && best && best.icon)) { f.pad = true; return f.x < (list[0].x + list[1].x) / 2 ? list[0] : list[1]; }
+    const own = list.find((b) => b.act === f.on); if (own && best !== own && off(own) < 2 && !(near < 0.9)) best = own; if (best && best.icon && f.on) best = own && off(own) < 2 ? own : null;
+    f.on = best ? best.act : f.on; return best;
   }
   function readTouch(g) {
-    const t = NOKEYS(), was = touch;
-    if (g.phase === 'play' && fingers.size) {
-      const list = pads();
-      for (const f of fingers.values()) {
-        let best = null, near = 1.5; for (const b of list) { const d = Math.hypot(f.x - b.x, f.y - b.y) / b.r; if (d < near) { near = d; best = b; } }
-        // The two arrows share the whole left side, so a thumb can slide from one to the other without looking.
-        if (f.pad || (best && (best.act === 'l' || best.act === 'r'))) { f.pad = true; best = f.x < (list[0].x + list[1].x) / 2 ? list[0] : list[1]; }
-        if (best) { if (best.act === 'dash') t.dash = 2; else t[best.act] = true; }
-      }
-    }
-    // Two quick taps on an arrow: a dash.
-    const dir = t.r ? 1 : t.l ? -1 : 0, wd = was.r ? 1 : was.l ? -1 : 0;
-    if (dir && dir !== wd) { if (dir === lastPad && g.t - padAt < 0.28 && g.t - padUp < 0.2) g.tapDash = dir; lastPad = dir; padAt = g.t; } if (!dir && wd) padUp = g.t;
+    if (view.tall !== wasTall) { wasTall = view.tall; noFingers(); } // The phone was turned: the buttons are somewhere else now.
+    const t = NOKEYS(); if (g.phase === 'play' && fingers.size) { const list = pads(); for (const f of fingers.values()) { const b = padOf(f, list); if (b) { if (b.act === 'dash') t.dash = 2; else t[b.act] = true; } } }
     touch = t;
+  }
+  function padDown(g, f) {
+    const b = padOf(f, pads()); if (!b) return; tapped.add(b.act); if (!b.icon) return;
+    const dir = b.act === 'r' ? 1 : -1; if (dir === lastPad && g.t - padAt < 0.28 && g.t - padUp < 0.2) { g.tapDash = dir; lastPad = 0; } else lastPad = dir; padAt = g.t; // Two quick taps on an arrow: a dash.
   }
   function icon(g, kind, s) {
     g.lineCap = g.lineJoin = 'round'; g.strokeStyle = '#fff'; g.fillStyle = '#fff'; g.lineWidth = s * 0.16;
@@ -1630,8 +1650,8 @@
     const me = G0.p[0], mine = G0.ball.owner === me, dr = dunkOf(me), near = mine && toHoop(me) < Math.max(dr, 88), calm = mine ? 1 : 1 - clamp(me.greed, 0, 1);
     for (const b of pads()) {
       const on = b.act === 'dash' ? !!touch.dash : touch[b.act], full = b.act !== 'sup' || canSuper(G0, me), col = b.act === 'act' ? (mine ? '#ff7a1c' : '#2f9cff') : b.act === 'sup' ? '#ffc21c' : b.act === 'jump' ? '#8a5cff' : '#5a5080';
-      g.save(); g.translate(b.x, b.y); if (on) g.scale(0.93, 0.93); g.globalAlpha = on ? 0.95 : full ? (view.tall ? 0.9 : 0.62) : 0.3;
-      const low = b.act === 'sup' && me.power < 100; if (low) g.globalAlpha = view.tall ? 0.9 : 0.7; else if (b.act === 'sup' && !full) g.globalAlpha = 0.6; // Full, but not now: still yellow.
+      g.save(); g.translate(b.x, b.y); if (on) g.scale(0.93, 0.93); g.globalAlpha = on ? 0.95 : full ? 0.9 : 0.4;
+      const low = b.act === 'sup' && me.power < 100; if (low) g.globalAlpha = 0.9; else if (b.act === 'sup' && !full) g.globalAlpha = 0.6; // Full, but not now: still yellow.
       g.fillStyle = LINE; disc(g, 0, 3, b.r + 3); g.fillStyle = low ? '#5a5080' : col; disc(g, 0, 0, b.r); if (low) fillUp(g, G0, me, b.r); g.fillStyle = 'rgba(255,255,255,0.2)'; g.beginPath(); g.arc(0, 0, b.r, Math.PI, TAU); g.fill(); g.globalAlpha = full ? 1 : 0.5;
       if (b.act === 'act' && calm < 0.95) { g.fillStyle = 'rgba(14,8,34,0.45)'; disc(g, 0, 0, b.r); g.strokeStyle = '#fff'; g.lineWidth = 6; g.beginPath(); g.arc(0, 0, b.r - 4, -Math.PI / 2, -Math.PI / 2 + TAU * calm); g.stroke(); } // Filling up: wait for it.
       if (b.icon) icon(g, b.icon, b.r);
@@ -1676,7 +1696,7 @@
     g.save(); g.translate(x + w / 2, y + h / 2); if (on) { const s = 1.03 + Math.sin(G0.t * 6) * 0.008; g.scale(s, s); }
     g.fillStyle = LINE; rr(g, -w / 2 - 3, -h / 2 - 3, w + 6, h + 11, 17); g.fill(); g.fillStyle = dark(o.col || '#ff7a1c', 0.4); rr(g, -w / 2, -h / 2 + 4, w, h, 14); g.fill(); g.fillStyle = o.col || '#ff7a1c'; rr(g, -w / 2, -h / 2, w, h, 14); g.fill(); g.fillStyle = 'rgba(255,255,255,0.18)'; rr(g, -w / 2, -h / 2, w, h * 0.46, 14); g.fill();
     if (on) { g.strokeStyle = '#fff'; g.lineWidth = 3.4; rr(g, -w / 2, -h / 2, w, h, 14); g.stroke(); }
-    word(g, text, 0, o.sub ? -h * 0.13 : 1, o.px || Math.min(30, h * 0.52), '#fff'); if (o.sub) word(g, o.sub, 0, h * 0.27, 13.5, '#ffe9cf', { line: 3 }); g.restore();
+    word(g, text, 0, o.sub ? -h * 0.13 : 1, o.px || Math.min(30, h * 0.52), '#fff'); if (o.sub) word(g, o.sub, 0, h * 0.27, FINGERS ? 18 : 13.5, '#ffe9cf', { line: 3 }); g.restore();
   }
   function dim(g, a) { g.fillStyle = 'rgba(14,8,34,' + a + ')'; g.fillRect(0, 0, view.W, view.H); }
   function drawMenu(g, G0) {
@@ -1688,9 +1708,10 @@
     button(g, G0, 'one', mid - w / 2, row, w, h, 'QUICK MATCH', () => { A.click(); G0.openPick(); }, { col: '#2f8fff', sub: 'Pick your rival' }); row += h + 20;
     button(g, G0, 'level', mid - w / 2, row, w, 52, 'LEVEL: ' + LEVELS[save.level].name, () => { A.click(); save.level = (save.level + 1) % 3; keep(); }, { col: '#6b46d8', px: 23 }); row += 52 + 24;
     if (tall) { // Upright there is room for how to play.
-      const x = 34, w2 = W - 68, y1 = Math.max(row + 10, H * 0.6), rows = [['SHOOT', 'Hold it to jump, let go in the green', '#ff7a1c'], ['STEAL', 'One good try. Mash it and you fall', '#2f9cff'], ['BLOCK', 'Jump up. With the ball it is a fake', '#8a5cff'], ['OVER', 'BLOCK, when your rival got past you', '#8a5cff'], ['DASH', 'Or two quick taps on an arrow', '#5a5080'], ['SUPER', 'When the ring over you is full', '#ffc21c']], rh = Math.min(62, (H - y1 - 74) / 6);
-      if (rh > 30) rows.forEach(([a, b, col], i) => { const yy = y1 + i * rh; g.fillStyle = 'rgba(30,19,66,0.9)'; rr(g, x, yy, w2, rh - 8, 12); g.fill(); g.fillStyle = col; rr(g, x + 6, yy + 6, 104, rh - 20, 9); g.fill(); word(g, a, x + 58, yy + (rh - 8) / 2 + 1, 19, '#fff', { line: 4 }); word(g, b, x + 126, yy + (rh - 8) / 2 + 1, 19, '#efe9ff', { align: 'left', line: 0 }); });
-    } else if (FINGERS) { word(g, tall ? 'Hold SHOOT to jump, let go in the green' : 'Hold SHOOT to jump and let go in the green. Two quick taps on an arrow is a dash.', mid, row + 14, 17, '#fff', { line: 4 }); }
+      const x = 34, w2 = W - 68, y1 = Math.max(row + 10, H * 0.6), rows = [['SHOOT', 'Hold it to jump, let go in the green', '#ff7a1c'], ['STEAL', 'One good try. Mash it and you fall', '#2f9cff'], ['BLOCK', 'Jump up. With the ball it is a fake', '#8a5cff'], ['OVER', 'BLOCK, when your rival got past you', '#8a5cff'], ['DASH', 'Or two quick taps on an arrow', '#5a5080'], ['SUPER', 'When the ring over you is full', '#ffc21c']], rh = Math.min(62, (H - y1 - 36) / 6);
+      if (rh > 36) rows.forEach(([a, b, col], i) => { const yy = y1 + i * rh; g.fillStyle = 'rgba(30,19,66,0.9)'; rr(g, x, yy, w2, rh - 8, 12); g.fill(); g.fillStyle = col; rr(g, x + 4, yy + 4, 108, rh - 16, 9); g.fill(); word(g, a, x + 58, yy + (rh - 8) / 2 + 1, 19, '#fff', { line: 4 }); word(g, b, x + 126, yy + (rh - 8) / 2 + 1, 19, '#efe9ff', { align: 'left', line: 0 }); });
+      else ['Hold SHOOT to jump, let go in the green.', 'Tap STEAL once. Mash it and you fall.', 'Two quick taps on an arrow is a dash.'].forEach((s, i) => word(g, s, mid, row + 16 + i * 32, 22, i % 2 ? '#cfc6ff' : '#fff', { line: 5 }));
+    } else if (FINGERS) { word(g, 'Hold SHOOT to jump and let go in the green.', mid, row + 14, 23, '#fff', { line: 5 }); word(g, 'Two quick taps on an arrow is a dash.', mid, row + 44, 23, '#cfc6ff', { line: 5 }); }
     else { const L = [['MOVE', 'A D'], ['SHOOT', 'SPACE'], ['STEAL', 'E'], ['BLOCK / FAKE', 'W'], ['DASH', 'SHIFT'], ['SUPER', 'Z']]; const cw = Math.min(150, (W - 40) / 6); L.forEach(([a, b], i) => { const x = mid + (i - 2.5) * cw; g.fillStyle = 'rgba(14,8,34,0.72)'; rr(g, x - cw / 2 + 5, row, cw - 10, 62, 12); g.fill(); word(g, b, x, row + 23, 22, '#ffd23f'); word(g, a, x, row + 46, 14, '#fff', { line: 3 }); }); word(g, 'One steal at a time: mash E and you fall over.   Z works when the ring over your head is full.', mid, row + 84, 15, '#cfc6ff', { line: 3 }); }
   }
   const demoPose = (t) => { const s = Math.sin(t * 3); return { ...REST, hip: -37 + s, ax: -12, bx: 13, nx: 27, ny: -52 - Math.abs(Math.sin(t * 7)) * 8, fx: -2 + 20, fy: -58 + s }; };
@@ -1699,20 +1720,20 @@
     let bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, '#1b1242'); bg.addColorStop(1, '#3a1f66'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
     g.save(); g.globalAlpha = 0.5; const kit = kitOf(c); g.fillStyle = kit; g.beginPath(); if (tall) { g.moveTo(0, 74); g.lineTo(W, 40); g.lineTo(W, H * 0.36); g.lineTo(0, H * 0.42); } else { g.moveTo(0, 0); g.lineTo(W * 0.4, 0); g.lineTo(W * 0.31, H); g.lineTo(0, H); } g.fill(); g.restore();
     const title = G0.cup ? 'PICK YOUR TEAM' : G0.who === 0 ? 'PICK YOUR STAR' : 'PICK YOUR RIVAL';
-    const px = tall ? 128 : W * 0.175, fy = tall ? H * 0.355 : 288, sc = Math.min(1.75, (fy - (tall ? 66 : 18)) / (140 * c.s));
+    const big = FINGERS, low = tall && H < 800, px = tall ? 128 : W * 0.175, fy = tall ? H * (low ? 0.37 : 0.355) : big ? 224 : 288, sc = Math.min(1.75, (fy - (low ? 56 : tall ? 66 : 18)) / (140 * c.s)); // big: larger letters, a phone shows them small.
     g.fillStyle = 'rgba(14,8,34,0.4)'; oval(g, px, fy + 3, 76, 14); g.fill(); g.save(); g.translate(px, fy); g.scale(sc * c.s, sc * c.s); const t = G0.t, u = Math.abs(Math.sin(t * 7));
     drawBody(g, c, demoPose(t), 'normal', { blink: Math.sin(t * 1.3) > 0.985, lx: 0.3, between: () => drawBall(g, 27, -13 - u * 30, t * 2) }); g.restore();
     // Name, team and what they are good at.
-    const ix = tall ? 262 : 22, iw = tall ? W - 284 : W * 0.29, iy = tall ? 88 : 312, al = { align: 'left' };
-    word(g, c.name.toUpperCase(), ix, iy + 6, Math.min(tall ? 29 : 26, iw / (c.name.length * 0.56)), '#fff', al); word(g, c.team, ix, iy + 31, Math.min(17, iw / (c.team.length * 0.52)), light(kit, 0.68), { ...al, line: 3 });
-    c.st.forEach((v, i) => { const y = iy + 54 + i * (tall ? 23 : 18); word(g, STAT[i], ix, y, 13.5, '#fff', { ...al, line: 3 }); for (let k = 0; k < 10; k++) { g.fillStyle = k < v ? '#ffd23f' : 'rgba(255,255,255,0.16)'; rr(g, ix + 74 + k * (iw - 78) / 10, y - 6, (iw - 78) / 10 - 2.5, 11, 3); g.fill(); } });
+    const ix = tall ? 262 : 22, iw = tall ? W - 278 : W * 0.3, iy = low ? 62 : tall ? 88 : big ? 246 : 312, row = tall ? (low ? 21 : 23) : big ? 20 : 18, al = { align: 'left' };
+    word(g, c.name.toUpperCase(), ix, iy + 6, Math.min(tall ? 29 : 26, iw / (c.name.length * 0.56)), '#fff', al); word(g, c.team, ix, iy + 31, Math.min(big ? 19 : 17, iw / (c.team.length * 0.52)), light(kit, 0.68), { ...al, line: 3 });
+    c.st.forEach((v, i) => { const y = iy + 54 + i * row, b0 = big ? 84 : 74; word(g, STAT[i], ix, y, big ? 16.5 : 13.5, '#fff', { ...al, line: 3 }); for (let k = 0; k < 10; k++) { g.fillStyle = k < v ? '#ffd23f' : 'rgba(255,255,255,0.16)'; rr(g, ix + b0 + k * (iw - b0 - 4) / 10, y - 6, (iw - b0 - 4) / 10 - 2.5, 11, 3); g.fill(); } });
     // The signature move, then the super.
-    const sy = iy + (tall ? 154 : 137), S0 = SUPERS[c.sup], S1 = SIGS[c.sig], gap2 = tall ? 58 : 50;
-    word(g, S1.name, ix, sy, 17, '#5dff8f', { ...al, line: 4 }); wrap(g, S1.text, ix, sy + 17, iw, 13);
-    if (!FINGERS) { g.fillStyle = '#ffd23f'; rr(g, ix, sy + gap2 - 10, 20, 19, 5); g.fill(); word(g, 'Z', ix + 10, sy + gap2 + 0.5, 15, '#3a2470', { line: 0 }); } word(g, S0.name, ix + (FINGERS ? 0 : 27), sy + gap2, 17, '#ffd23f', { ...al, line: 4 }); wrap(g, S0.text, ix, sy + gap2 + 17, iw, 13);
+    const sy = iy + 54 + row * 4 + (big && low ? 4 : big ? 9 : 11), small = big ? 16.5 : 13, S0 = SUPERS[c.sup], S1 = SIGS[c.sig], gap2 = big ? 62 : tall ? 58 : 50;
+    word(g, S1.name, ix, sy, big ? 20 : 17, '#5dff8f', { ...al, line: 4 }); wrap(g, S1.text, ix, sy + (big ? 19 : 17), iw, small);
+    if (!FINGERS) { g.fillStyle = '#ffd23f'; rr(g, ix, sy + gap2 - 10, 20, 19, 5); g.fill(); word(g, 'Z', ix + 10, sy + gap2 + 0.5, 15, '#3a2470', { line: 0 }); } word(g, S0.name, ix + (FINGERS ? 0 : 27), sy + gap2, big ? 20 : 17, '#ffd23f', { ...al, line: 4 }); wrap(g, S0.text, ix, sy + gap2 + (big ? 19 : 17), iw, small);
     // The cards.
-    const gx = tall ? 20 : W * 0.4 + 12, gw = W - gx - 20, gy = tall ? H * 0.46 : 72, cols = 4, rows = Math.ceil(N / cols), gap = tall ? 12 : 9, cw = (gw - gap * 3) / 4, ch = Math.min(136, (H - gy - (tall ? 100 : 72)) / rows - gap - 4);
-    word(g, title, tall ? W / 2 : gx + gw / 2, tall ? 38 : 42, tall ? 30 : 32, '#fff');
+    const gx = tall ? 20 : W * 0.4 + 12, gw = W - gx - 20, gy = low ? 336 : tall ? Math.max(392, H * 0.46) : 72, cols = 4, rows = Math.ceil(N / cols), gap = tall ? 12 : 9, cw = (gw - gap * 3) / 4, ch = Math.min(136, (H - gy - (tall ? 100 : 72)) / rows - gap - 4);
+    word(g, title, tall ? W / 2 : gx + gw / 2, low ? 28 : tall ? 38 : 42, tall ? 30 : 32, '#fff');
     CHARS.forEach((q, i) => {
       const x = gx + (i % cols) * (cw + gap), y = gy + Math.floor(i / cols) * (ch + gap + 4), on = G0.sel === i, k = kitOf(q), taken = G0.who === 1 && i === save.me;
       G0.ui.push({ id: 'c' + i, x, y, w: cw, h: ch, fn: () => { if (taken) { A.tone(150, 0.2, 'square', 0.04); return; } G0.choose(i); }, card: true });
@@ -1732,10 +1753,10 @@
       if (tall) { if (i) { g.moveTo(0, H * 0.54); g.lineTo(W, H * 0.46); g.lineTo(W, H); g.lineTo(0, H); } else { g.moveTo(0, 0); g.lineTo(W, 0); g.lineTo(W, H * 0.46); g.lineTo(0, H * 0.54); } } else if (i) { g.moveTo(W * 0.54, 0); g.lineTo(W, 0); g.lineTo(W, H); g.lineTo(W * 0.46, H); } else { g.moveTo(0, 0); g.lineTo(W * 0.54, 0); g.lineTo(W * 0.46, H); g.lineTo(0, H); }
       g.closePath(); g.save(); g.clip(); const c = g.createLinearGradient(0, 0, 0, H); c.addColorStop(0, dark(kit, 0.1)); c.addColorStop(1, dark(kit, 0.6)); g.fillStyle = c; g.fillRect(0, 0, W, H); g.globalAlpha = 0.12; word(g, p.c.num, tall ? W * (i ? 0.75 : 0.25) : W * (i ? 0.78 : 0.22), tall ? H * (i ? 0.75 : 0.22) : H * 0.42, 330, '#fff', { line: 0 }); g.globalAlpha = 1;
       const x = tall ? W * (i ? 0.7 : 0.3) : W * (i ? 0.77 : 0.23), y = tall ? H * (i ? 0.93 : 0.43) : H * 0.86; g.save(); g.translate(x, y); const q = Math.min(2.5, (tall ? H * 0.43 - 150 : 330) / ((p.c.look.hair === 'fro' ? 158 : 142) * p.c.s)); g.scale(-s * q * p.c.s, q * p.c.s); drawBody(g, p.c, { ...REST, nx: 14, ny: -52, fx: 20, fy: -46, ax: -15, bx: 15, hip: -36 + Math.sin(G0.wait * 5) }, 'focus', { face: -s, lx: 0.5 }); g.restore();
-      const tx = tall ? W * (i ? 0.27 : 0.73) : x, ty = tall ? H * (i ? 0.8 : 0.24) : H * 0.13; const [first, last] = p.c.name.toUpperCase().split(' '), room = tall ? W * 0.46 : W * 0.38; word(g, first, tx, ty - 40, 26, light(kit, 0.6)); word(g, last, tx, ty, Math.min(52, room / (last.length * 0.6)), '#fff', { line: 11 }); word(g, p.c.team.toUpperCase(), tx, ty + 38, Math.min(20, room / (p.c.team.length * 0.6)), light(kit, 0.6)); word(g, p.c.role, tx, ty + 62, 16, '#ffd23f', { line: 4 }); g.restore(); g.restore();
+      const tx = tall ? W * (i ? 0.27 : 0.73) : x, ty = tall ? H * (i ? 0.8 : 0.24) : H * 0.13; const [first, last] = p.c.name.toUpperCase().split(' '), room = tall ? W * 0.46 : W * (G0.cup ? 0.3 : 0.38); word(g, first, tx, ty - 40, 26, light(kit, 0.6)); word(g, last, tx, ty, Math.min(52, room / (last.length * 0.6)), '#fff', { line: 11 }); word(g, p.c.team.toUpperCase(), tx, ty + 38, Math.min(20, room / (p.c.team.length * 0.6)), light(kit, 0.6)); word(g, p.c.role, tx, ty + 62, 16, '#ffd23f', { line: 4 }); g.restore(); g.restore();
     });
     const v = clamp((G0.wait - 0.35) / 0.2, 0, 1) * (1 - out); if (v > 0) { g.save(); g.translate(W / 2, H / 2); const s = lerp(3, 1, v); g.scale(s, s); g.globalAlpha = v; g.rotate(-0.1); word(g, 'VS', 0, 0, 110, '#ffd23f', { line: 20, drop: 6 }); g.restore(); g.globalAlpha = 1; }
-    if (G0.cup && v > 0) { const name = ROUNDS[round(save.cup)], y = tall ? H / 2 - 96 : 34; g.globalAlpha = v; g.fillStyle = LINE; rr(g, W / 2 - 113, y - 22, 226, 48, 15); g.fill(); g.fillStyle = '#ffd23f'; rr(g, W / 2 - 110, y - 19, 220, 38, 12); g.fill(); word(g, name, W / 2, y + 1, 24, '#fff'); g.globalAlpha = 1; }
+    if (G0.cup && v > 0) { const name = ROUNDS[round(save.cup)], y = 34; g.globalAlpha = v; g.fillStyle = LINE; rr(g, W / 2 - 113, y - 22, 226, 48, 15); g.fill(); g.fillStyle = '#ffd23f'; rr(g, W / 2 - 110, y - 19, 220, 38, 12); g.fill(); word(g, name, W / 2, y + 1, 24, '#fff'); g.globalAlpha = 1; }
     // Which court it is this time, and what is special about it.
     const c = clamp((G0.wait - 0.6) / 0.25, 0, 1) * (1 - out); if (c > 0) {
       const notes = court.notes.join(' · '), h = notes ? 62 : 42, w = Math.min(W - 24, notes.length > 26 ? 440 : 340), y = tall ? H / 2 + 74 : H - h - 16 + (1 - ease(c)) * 90;
@@ -1749,20 +1770,21 @@
     const c = G0.cup && save.cup, sub = !c ? '' : c.done === 2 ? 'YOU WON THE CUP!' : c.done ? 'OUT IN THE ' + ROUNDS[c.out] : 'THROUGH TO THE ' + ROUNDS[round(c)];
     word(g, G0.winner === 0 ? 'YOU WIN!' : 'YOU LOSE', W / 2, y + (sub ? 34 : 45), sub ? 44 : 50, '#fff', { line: 10 }); if (sub) word(g, sub, W / 2, y + 69, 19, '#ffe9a0', { line: 5 });
     headAt(g, P[0].c, x + 74, y + 178, 1.12, 1, P[0].mood); headAt(g, P[1].c, x + w - 74, y + 178, 1.12, -1, P[1].mood); word(g, G0.score[0] + ' : ' + G0.score[1], W / 2, y + 138, 60, '#fff', { line: 11 });
-    [['3-POINTERS', 'threes'], ['DUNKS', 'dunks'], ['STEALS', 'steals'], ['BLOCKS', 'blocks']].forEach(([n, s], i) => { const yy = y + 204 + i * 25; g.fillStyle = i % 2 ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.1)'; rr(g, x + 60, yy - 12, w - 120, 24, 7); g.fill(); word(g, n, W / 2, yy, 15, '#cfc6ff', { line: 3 }); word(g, P[0].stat[s], x + 92, yy, 18, '#fff', { line: 3 }); word(g, P[1].stat[s], x + w - 92, yy, 18, '#fff', { line: 3 }); });
+    [['3-POINTERS', 'threes'], ['DUNKS', 'dunks'], ['STEALS', 'steals'], ['BLOCKS', 'blocks']].forEach(([n, s], i) => { const yy = y + 204 + i * 25; g.fillStyle = i % 2 ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.1)'; rr(g, x + 60, yy - 12, w - 120, 24, 7); g.fill(); word(g, n, W / 2, yy, FINGERS ? 17 : 15, '#cfc6ff', { line: 3 }); word(g, P[0].stat[s], x + 92, yy, 18, '#fff', { line: 3 }); word(g, P[1].stat[s], x + w - 92, yy, 18, '#fff', { line: 3 }); });
     const bw = (w - 62) / 2, by = y + h - 68;
     if (c) button(g, G0, 'on', x + 24, by, w - 48, 50, c.done === 2 ? 'LIFT THE TROPHY' : 'SEE THE BRACKET', () => { A.click(); if (c.done === 2) { G0.go('champ'); A.win(true); A.cheer(1.4); } else { G0.go('cup'); A.whoosh(); } }, { px: 25 });
     else { button(g, G0, 'again', x + 24, by, bw, 50, 'REMATCH', () => { A.click(); G0.match(); }, { px: 24 }); button(g, G0, 'pick', x + 38 + bw, by, bw, 50, 'NEW STARS', () => { A.click(); G0.openPick(); }, { col: '#6b46d8', px: 24 }); }
-    if (tall) word(g, 'Green shots: ' + P[0].stat.green, W / 2, by - 24, 15, '#5dff8f', { line: 3 });
+    if (tall) word(g, 'Green shots: ' + P[0].stat.green, W / 2, by - 24, 17, '#5dff8f', { line: 3 });
   }
 
   Object.assign(game, {
+    view, pads, take: (p) => take(game, p), // For the test scripts.
     draw() {
       layout(); const g = ctx; g.save(); g.fillStyle = '#160f33'; g.fillRect(0, 0, view.W, view.H); const old = this.ui; this.ui = [];
       if (this.phase === 'pick') drawPick(g, this); else if (this.phase === 'cup') drawCup(g, this); else if (this.phase === 'champ') drawChamp(g, this);
       else {
         drawWorld(g, this);
-        if (view.tall) { const y = view.top + view.h; const c = g.createLinearGradient(0, y, 0, view.H); c.addColorStop(0, '#2a1d58'); c.addColorStop(1, '#140c30'); g.fillStyle = c; g.fillRect(0, y, view.W, view.H - y); g.fillStyle = LINE; g.fillRect(0, y - 2, view.W, 5); }
+        if (view.top + view.h < view.H) { const y = view.top + view.h; const c = g.createLinearGradient(0, y, 0, view.H); c.addColorStop(0, '#2a1d58'); c.addColorStop(1, '#140c30'); g.fillStyle = c; g.fillRect(0, y, view.W, view.H - y); g.fillStyle = LINE; g.fillRect(0, y - 2, view.W, 5); }
         if (this.phase === 'menu') drawMenu(g, this); else if (this.phase === 'vs') drawVs(g, this);
         else { drawScore(g, this); if (this.phase === 'play') { if (FINGERS) drawPads(g, this); drawBanner(g, this); } else drawResult(g, this); }
       }
@@ -1787,11 +1809,12 @@
       if (pickIt) { this.ui[this.sel].fn(); return; } const d = dx || dy; if (d) { this.sel = (this.sel + d + n) % n; A.tone(440, 0.04, 'triangle', 0.04); }
     },
     // Someone who is still hammering the steal button must not skip the result.
-    tooSoon() { return this.wait < ({ result: 1.7, cup: 0.6, champ: 1.2 }[this.phase] || 0); },
+    tooSoon() { return this.wait < ({ result: this.calm ? 1.1 : 1.7, cup: 0.6, champ: 1.2 }[this.phase] || 0); },
     // Fingers and the mouse. The page tells the game about each one by itself, so both thumbs work at once.
     finger(kind, id, x, y) {
-      if (kind === 'up') { fingers.delete(id); return; } if (kind === 'move') { const f = fingers.get(id); if (f) { f.x = x; f.y = y; } return; }
-      if (this.phase === 'play') { fingers.set(id, { x, y }); return; }
+      if (kind === 'up') { const f = fingers.get(id); if (f && f.pad) padUp = this.t; fingers.delete(id); return; } if (kind === 'move') { const f = fingers.get(id); if (f) { f.x = x; f.y = y; } return; }
+      if (this.phase === 'play' || this.phase === 'vs') { const f = { x, y, pad: false, on: '' }; fingers.set(id, f); this.downAt = this.t; if (FINGERS && this.phase === 'play') padDown(this, f); return; }
+      this.calm = this.t - (this.downAt || 0) > 0.6; this.downAt = this.t; // Not in the middle of hammering a button.
       if (this.tooSoon()) return; const i = this.ui.findIndex((u) => x >= u.x && x <= u.x + u.w && y >= u.y && y <= u.y + u.h); if (i < 0) return;
       const u = this.ui[i]; if (u.card && this.sel !== i) { this.sel = i; A.tone(520, 0.05, 'triangle', 0.05); return; } const sel = this.sel; if (this.phase !== 'pick') this.sel = i; else if (!u.card) this.sel = sel; u.fn();
     },
@@ -1802,7 +1825,7 @@
   // The page's own handler follows one finger only. This game needs both thumbs, so it listens on the canvas itself.
   const cv = ctx.canvas, here = () => { const c = Arcade.current(); return c && c.id === 'dunkduel' && Arcade.playing(); };
   const spot = (e) => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * view.W, (e.clientY - r.top) / r.height * view.H]; };
-  cv.addEventListener('pointerdown', (e) => { if (!here()) return; e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (err) { /* Not every browser. */ } game.finger('down', e.pointerId, ...spot(e)); });
+  cv.addEventListener('pointerdown', (e) => { if (!here()) return; e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (err) { /* Not every browser. */ } if (e.pointerType === 'touch') FINGERS = true; game.finger('down', e.pointerId, ...spot(e)); });
   cv.addEventListener('pointermove', (e) => { if (here()) game.finger('move', e.pointerId, ...spot(e)); });
   for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) cv.addEventListener(t, (e) => game.finger('up', e.pointerId));
 
