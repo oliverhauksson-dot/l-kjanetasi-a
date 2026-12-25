@@ -3943,4 +3943,5 @@
   game._t = { LEVELS, BIKES, compile, THEMES, crusherY, sawPos, macePos, pose };
   if (typeof location !== 'undefined' && /[?&]frtest/.test(location.search)) window.FR = game;
   Arcade.register('fliprider', game);
+  Arcade.on('own', () => { if (game.save) game.save = loadSave(); }); // Another player on this device (OWN_SAVES in js/arcade.js), maybe in the middle of a level.
 })();

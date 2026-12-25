@@ -500,6 +500,7 @@
     const msg = document.createElement('p'); msg.className = 'lbmsg'; msg.setAttribute('aria-live', 'polite');
     row.append(name, pin, send); wrap.append(row, msg);
     const go = async () => {
+      if (send.disabled) return; // Enter twice: the first one is still on its way.
       const n = cleanName(name.value), p = pin.value.trim();
       if (!n) { msg.textContent = 'Type a name first (A-Z, 0-9).'; name.focus(); return; }
       if (!/^[0-9]{4}$/.test(p)) { msg.textContent = 'The PIN is 4 digits. Not an easy one like 1234.'; pin.focus(); return; }
@@ -552,24 +553,26 @@
     hide() { this.ask++; this.el.hidden = true; this.el.textContent = ''; },
     title: 'All-time top 10',
     async show(gid, g, score) {
-      const ask = ++this.ask;
+      const ask = ++this.ask, by = player.get(); // by: who played. Another tab can switch player before the board answers.
       this.g = g;
       // A new best goes in the outbox first: if the player starts the next game before the leaderboard has answered,
       // the sync a few seconds later still sends it.
       if (store.get(gid) === score) this.later(gid, g, score);
-      const { data, error } = await api(boardUrl(gid));
-      if (ask !== this.ask) return;
-      if (error || !Array.isArray(data.scores)) {
-        paintOffline(this.el, this.title);
-        if (error === OFFLINE && this.later(gid, g, score)) this.el.querySelector('p').textContent = LATER;
-        return;
-      }
+      const { data, error = OFFLINE } = await api(boardUrl(gid)), ok = !!data && Array.isArray(data.scores);
       // Every real score can be saved, so everyone gets a place. Only save when it beats the name's best ever.
       const beats = (best) => (g.lowerWins ? score < best : score > best);
-      const fits = score >= (this.MIN[gid] ?? 1) && (!data.me || beats(data.me.score));
+      const fits = ok && score >= (this.MIN[gid] ?? 1) && (!data.me || beats(data.me.score));
+      // The best on this device can be a guest's who played in between, so a score that is not a new best here can still be this player's best.
+      const waits = by && (ok ? fits : AGAIN.test(error)) && this.later(gid, g, score, by.name);
+      if (ask !== this.ask) return;
+      if (!ok) {
+        paintOffline(this.el, this.title);
+        if (waits) this.el.querySelector('p').textContent = error === OFFLINE ? LATER : BUSY;
+        return;
+      }
       paintBoard(this.el, this.title, data, gid); told(gid, data);
       if (!fits) { outbox.drop(gid, score); return; }
-      const me = player.get();
+      const me = by || player.get();
       if (me) this.autoSave(gid, score, me, ask); else this.askName(gid, score, ask);
     },
     // auto: it saves by itself, nobody typed the name just now. A name that was set free is then not taken again with an old PIN.
@@ -591,7 +594,7 @@
       const msg = document.createElement('p'); msg.className = 'lbmsg'; msg.textContent = 'Saving as ' + me.name + '...';
       this.el.insertBefore(msg, this.el.querySelector('ol'));
       const g = this.g, { data, error, taken } = await this.save(gid, score, me.name, me.pin, true);
-      if (!error || !(taken || AGAIN.test(error))) outbox.drop(gid, score); else this.later(gid, g, score, me.name);
+      if (!error || !(taken || AGAIN.test(error))) outbox.drop(gid, score, me.name); else this.later(gid, g, score, me.name);
       if (ask !== this.ask) { if (!error) { told(gid, data, true); emit('saved', { id: gid, me: data.me }); } return; } // The player is already in the next game.
       if (!error) { paintBoard(this.el, this.title, data, gid); told(gid, data, true); emit('saved', { id: gid, me: data.me }); return; }
       msg.remove();
@@ -604,10 +607,12 @@
       help.textContent = note || 'Save your score: pick a name and a 4-digit PIN. Already have a name? Type it with your PIN.';
       const form = nameForm('Save', async (name, pin, was) => {
         const { data, error } = await this.save(gid, score, name, pin, false, was);
-        if (ask !== this.ask) return null;
         if (error) return error;
-        name = data.name || name; player.set(name, pin); swapSaves(name); whoNote = ''; paintWho(); sync();
-        paintBoard(this.el, this.title, data, gid); told(gid, data, true);
+        name = data.name || name;
+        const here = ask === this.ask; // false: the player is already in the next game.
+        if (here || !player.get()) { signedIn(name, pin); whoNote = ''; paintWho(); sync(); }
+        if (here) paintBoard(this.el, this.title, data, gid);
+        told(gid, data, true);
         emit('saved', { id: gid, me: data.me });
         return null;
       });
@@ -628,22 +633,20 @@
     const now = player.get();
     if (now && now.name === me.name && now.pin === me.pin) { player.forget(); try { localStorage.setItem('arcade:pin-wrong', '1'); } catch (e) {} whoNote = WRONG_PIN; paintWho(); }
   }
+  let whoShown = '';
   function paintWho() {
+    const me = player.get(); whoShown = me ? me.name : '';
     if (!who) return;
     who.textContent = '';
-    const me = player.get();
     if (me) {
       const p = document.createElement('p');
       p.append('Playing as ');
       const b = document.createElement('b'); b.textContent = me.name; p.append(b, '. Your scores and badges save by themselves, on every device where you use this name.');
       const change = document.createElement('button'); change.className = 'link'; change.textContent = 'Switch player';
-      // Saves this device's latest scores with the old name one last time before letting go of its PIN, and then takes them
-      // off the device, so the next player starts clean. (Without internet they stay until the next player signs in.)
       change.addEventListener('click', () => {
-        const last = sync(me);
-        player.forget(); try { localStorage.setItem('arcade:left', me.name); } catch (e) {} putAway(me.name);
-        last.then((saved) => { if (saved) { dropKept(me.name); if (!player.get()) clearDevice(); } });
-        whoNote = ''; whoLeft = me.name; paintWho(); paintDaily();
+        const now = player.get(); // Another tab can have switched player since this was painted.
+        if (now && now.name === me.name) { leave(me); whoNote = ''; whoLeft = me.name; }
+        paintWho(); paintDaily();
       });
       who.append(p, change);
       if (whoNote) { const n = document.createElement('p'); n.className = 'lbmsg'; n.textContent = whoNote; who.appendChild(n); }
@@ -670,7 +673,7 @@
   async function signIn(name, pin, was) {
     const { data, error } = await api('/api/name', { name, pin, was });
     if (error) return { error };
-    player.set(data.name, pin); swapSaves(data.name); whoLeft = '';
+    signedIn(data.name, pin); whoLeft = '';
     whoNote = data.created ? 'Name saved! Remember your PIN for your other devices.' : 'Welcome back, ' + data.name + '! Your scores and badges from your other devices are on their way.';
     paintWho(); sync();
     return { data };
@@ -764,13 +767,14 @@
   // (POST /api/profile in leaderboard/worker.js), so they follow the player to every phone and computer.
   // sync() gets the server's copy, merges it with this device's (the better best score, the longer streak, every badge),
   // and saves the result on both sides. It runs on page load, after typing a name and PIN, and a few seconds after a game.
-  // "arcade:synced-as" remembers whose scores this device holds. "Switch player" empties the device once they are saved. If
-  // someone signs in with a different name before that, the device swaps to that player's scores instead of mixing the two.
+  // "arcade:synced-as" remembers whose scores this device holds. "Switch player" puts them away under that name and empties
+  // the device at once (leave()). Someone who signs in while the device still holds another player's scores (that player's
+  // PIN was wrong) gets a clean device too, instead of mixing the two.
   // Scores that couldn't go on the leaderboard because the internet was down wait in "arcade:outbox" and are sent at the next sync.
   // Endless Ski outfits unlock from the best Ski score, so they come along by themselves.
   const LATER = 'No internet right now. Your score will go on the leaderboard when you\'re back online.';
   const BUSY = 'The leaderboard is busy. Your score is kept and goes up the next time you play.';
-  const LOWER = ['memory', 'minigolf', 'gp']; // Fewer is better. The Apex GP tracks are read from its card, and the server sends its own list too.
+  const LOWER = ['memory', 'minigolf', 'lights', 'gp']; // Fewer is better. The Apex GP tracks are read from its card, and the server sends its own list too.
   const isObj = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
   const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
   const readJSON = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v === null || v === undefined ? d : v; } catch (e) { return d; } };
@@ -855,8 +859,8 @@
       writeJSON('arcade:outbox', list.filter((o) => o !== same).concat([s]).slice(-30));
     },
     // The leaderboard has this score (or doesn't want it): it no longer has to wait.
-    drop(gid, score) {
-      const me = (player.get() || {}).name, list = this.load(), left = list.filter((o) => !(o.game === gid && o.score === score && (!o.by || o.by === me)));
+    drop(gid, score, me = (player.get() || {}).name) {
+      const list = this.load(), left = list.filter((o) => !(o.game === gid && o.score === score && (!o.by || o.by === me)));
       if (left.length < list.length) writeJSON('arcade:outbox', left);
     },
   };
@@ -874,7 +878,7 @@
       if (error && (taken || AGAIN.test(error))) left.push(s); // Try again next time. Anything else (a refused score) is dropped.
       else if (!error && Array.isArray(data.scores)) { told(s.game, data, true); emit('saved', { id: s.game, me: data.me }); }
     }
-    const added = outbox.load().filter((o) => !list.some((s) => s.game === o.game && s.score === o.score));
+    const added = outbox.load().filter((o) => !list.some((s) => s.game === o.game && s.score === o.score && s.by === o.by));
     writeJSON('arcade:outbox', left.concat(added).slice(-30));
     return !bad;
   }
@@ -892,18 +896,26 @@
     const v = localStorage.getItem(from); localStorage.removeItem(from);
     try { localStorage.setItem(to, v || ''); } catch (e) { if (v !== null) localStorage.setItem(from, v); throw e; }
   }
+  const readText = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   // arcade:kept@<name>: the scores, streak and badges of a player who left, until they are saved with that name (they may have left without internet).
-  const dropKept = (name) => { try { localStorage.removeItem('arcade:kept@' + name); } catch (e) {} };
-  function putAway(name) {
-    try { if (localStorage.getItem('arcade:kept@' + name) === null) localStorage.setItem('arcade:kept@' + name, JSON.stringify(collect())); } catch (e) {}
+  // Everything on this device goes away under that name, and the device is empty. leaving: this player was playing until now.
+  // Answers null, or the copy when the browser's storage is so full that it could not be kept (then the device isn't emptied).
+  function putAway(name, leaving) {
+    const key = 'arcade:kept@' + name, old = readJSON(key, null), now = collect();
+    const copy = !isObj(old) ? now : leaving ? merge(now, old, lowerSet(), Date.now()) : old;
+    const put = () => { try { localStorage.setItem(key, JSON.stringify(copy)); return true; } catch (e) { return false; } };
+    let ok = copy === old || put();
+    if (!ok) { writeLocal(NOTHING, true); ok = put(); if (!ok) writeLocal(now); } // Full: make room first.
     let first = false; try { first = localStorage.getItem(OWN_SAVES[0] + '@' + name) === null; } catch (e) {}
     if (first) ghosts('').forEach((k) => { try { move(k, k + '@' + name); } catch (e) {} });
     OWN_SAVES.forEach((k) => { try {
       if (localStorage.getItem(k + '@' + name) !== null) return; // Put away already: what is here now is somebody else's.
       move(k, k + '@' + name);
     } catch (e) {} });
+    if (ok) clearDevice();
     try { if (localStorage.getItem('arcade:talk') === null && localStorage.getItem('arcade:talk@')) move('arcade:talk@', 'arcade:talk'); } catch (e) {} // A guest's chats (see takeOut()).
     emit('own');
+    return ok ? null : copy;
   }
   function takeOut(name) {
     let moved = false, away = false; try { away = localStorage.getItem(OWN_SAVES[0] + '@' + name) !== null; } catch (e) {}
@@ -927,13 +939,29 @@
   // At once when a name signs in, not when the sync has answered: a game that is opened in between would start empty, and
   // then save that over the player's own levels and coins.
   function swapSaves(name) {
-    let owner = null; try { owner = localStorage.getItem('arcade:synced-as'); } catch (e) {}
+    const owner = readText('arcade:synced-as');
     if (owner && owner !== name) putAway(owner);
     takeOut(name);
   }
-  // After "Switch player": the scores are safe with that name, so the device is empty for whoever plays next.
+  // "Switch player": this player's things are put away and the device is empty at once, so the next player starts clean.
+  // The last sync saves what was put away. Without internet, or when the page is closed, it stays put away until they are back.
+  // arcade:left: who left last, and when.
+  function leave(me) {
+    const owner = readText('arcade:synced-as');
+    if (owner && owner !== me.name) putAway(owner); // The device still holds somebody else's.
+    player.forget(); try { localStorage.setItem('arcade:left', me.name + '@' + Date.now()); } catch (e) {}
+    const copy = putAway(me.name, true), last = sync(me, copy);
+    if (copy) last.then((saved) => { if (saved && !player.get()) clearDevice(); });
+  }
+  // This player plays here from now on.
+  function signedIn(name, pin) {
+    const now = player.get(); // Somebody else, who signed in in another tab.
+    if (now && now.name !== name) leave(now);
+    player.set(name, pin); swapSaves(name);
+  }
+  const NOTHING = { best: {}, progress: {}, fish: [] };
   function clearDevice() {
-    writeLocal({ best: {}, progress: {}, fish: [] }, true);
+    writeLocal(NOTHING, true);
     try { localStorage.removeItem('arcade:synced-as'); } catch (e) {}
     paintBests(); emit('synced');
   }
@@ -944,7 +972,8 @@
   // The boards that take scores: every game card's, or its tracks'.
   const boardIds = () => new Set([...$c('.menu [data-game]:not([data-noboard])')].flatMap((c) => (c.dataset.boards ? c.dataset.boards.split(',').map((b) => b.split(':')[0]) : [c.dataset.game])));
   // Answers true when everything on this device is saved with the name.
-  async function syncOnce(me) {
+  // copy: the things of a player who is leaving, if they could not be kept on the device (putAway()).
+  async function syncOnce(me, copy) {
     if (!me) return false;
     if (!await sendOutbox(me)) { wrongPin(me); return false; }
     const { data, error, taken } = await api('/api/profile', { name: me.name, pin: me.pin });
@@ -952,8 +981,7 @@
     if (error || !data || !data.ok) return false; // Offline, or the wrong PIN.
     const low = lowerSet(data.lower), saved = isObj(data.data) ? data.data : {};
     const server = { best: mergeBest(saved.best, data.best, low), progress: saved.progress, fish: Array.isArray(saved.fish) ? saved.fish : [] };
-    let owner = null; try { owner = localStorage.getItem('arcade:synced-as'); } catch (e) {}
-    const swap = !!owner && owner !== me.name;
+    const owner = readText('arcade:synced-as'), swap = !!owner && owner !== me.name;
     // A streak from after tomorrow: either that day is wrong, or the clock of this device is behind. The web server knows the time.
     let time = Date.now();
     const lastDay = (c) => String((isObj(c.progress) && isObj(c.progress.streak) && c.progress.streak.last) || '');
@@ -962,38 +990,41 @@
     }
     // From here to writeLocal nothing waits, so a game can't save something in between that gets lost.
     const before = JSON.stringify(collect());
-    const here = (player.get() || {}).name === me.name; // Not at the last sync of a player who is leaving.
-    const kept = here ? readJSON('arcade:kept@' + me.name, null) : null;
-    let mine = swap ? { best: {}, progress: {}, fish: [] } : collect();
-    if (kept) mine = merge(mine, kept, low, time);
-    if (swap) putAway(owner);
-    if (here) takeOut(me.name);
+    // here: false when this player left. Then only what was put away is theirs: the device is the next player's.
+    const here = (player.get() || {}).name === me.name, keptKey = 'arcade:kept@' + me.name, keptText = readText(keptKey), kept = readJSON(keptKey, null) || copy;
+    if (!here && !isObj(kept)) return false;
+    let mine = swap || !here ? NOTHING : collect();
+    if (isObj(kept)) mine = merge(mine, kept, low, time);
+    if (here) { if (swap) putAway(owner); takeOut(me.name); }
     const both = merge(mine, server, low, time);
     // Bests that no board has: made here before the player had a name, or while signed out. They go up as well.
     // (A score the owner has removed is still in the player's own copy, so it doesn't come back. Wingsuit's page doesn't
     // save that copy, so its best only goes up for the first name on a device.)
-    // Not when this player left with "Switch player" and is back: what was played in between can be anybody's.
-    const ids = boardIds();
-    let left = null; try { left = localStorage.getItem('arcade:left'); } catch (e) {}
-    for (const [g, v] of Object.entries(mine.best)) {
-      if ((here && left === me.name) || !ids.has(g) || v < (board.MIN[g] ?? 1) || (owner && g === 'wingsuit')) continue;
+    // When this player left with "Switch player" and is back, only what was put away: what was played in between can be anybody's.
+    const ids = boardIds(), left = readText('arcade:left'), back = here && !!left && left.split('@')[0] === me.name;
+    for (const [g, v] of Object.entries(back ? (isObj(kept) && kept.best) || {} : mine.best)) {
+      if (!ids.has(g) || v < (board.MIN[g] ?? 1) || ((owner || ((back || !here) && data.data)) && g === 'wingsuit')) continue;
       if (server.best[g] === undefined || (low.has(g) ? v < server.best[g] : v > server.best[g])) outbox.add({ game: g, score: v, lower: low.has(g), by: me.name });
     }
-    writeLocal(both, swap);
-    try { localStorage.setItem('arcade:synced-as', me.name); } catch (e) {}
-    if (JSON.stringify(collect()) !== before) { paintBests(); emit('synced'); }
-    if (owner !== me.name) paintDaily();
+    if (here) {
+      writeLocal(both, swap);
+      try { localStorage.setItem('arcade:synced-as', me.name); } catch (e) {}
+      if (JSON.stringify(collect()) !== before) { paintBests(); emit('synced'); }
+      if (owner !== me.name) paintDaily();
+    }
     const put = plain(both) === plain(saved) ? {} : await api('/api/profile', { name: me.name, pin: me.pin, data: both });
-    if (here && !put.error) { dropKept(me.name); if (left === me.name) { try { localStorage.removeItem('arcade:left'); } catch (e) {} } }
+    // Saved, so it doesn't have to be kept anymore. Unless it is another copy by now: the player can have left again in the meantime.
+    const drop = (k, was) => { try { if (was !== null && localStorage.getItem(k) === was) localStorage.removeItem(k); } catch (e) {} };
+    if (!put.error) { drop(keptKey, keptText); if (back) drop('arcade:left', left); }
     await sendOutbox(me);
     return !put.error;
   }
   // One sync at a time, in order. me: the player to sync (the one on this device by default).
   let syncChain = Promise.resolve(), lastSync = 0, syncTimer = 0;
-  function sync(me) {
+  function sync(me, copy) {
     lastSync = Date.now();
     const who = me || player.get();
-    syncChain = syncChain.then(() => syncOnce(who)).catch(() => {});
+    syncChain = syncChain.then(() => syncOnce(who, copy)).catch(() => {});
     return syncChain;
   }
   // After a game (and after its score is saved), wait a moment so everything that game changed goes in one sync.
@@ -1002,6 +1033,12 @@
   // Coming back to the tab or the home screen app: get what was played on another device in the meantime.
   document.addEventListener('visibilitychange', () => { if (!document.hidden && player.get() && Date.now() - lastSync > 30000) sync(); });
   window.addEventListener('online', () => { if (player.get()) sync(); }); // The internet is back: send what was waiting.
+  // Another tab signed in or switched player: this one shows and saves the same player from now on.
+  let otherTab = 0;
+  const newPlayer = () => { whoNote = !player.get() && readText('arcade:pin-wrong') ? WRONG_PIN : ''; paintWho(); paintBests(); emit('own'); emit('synced'); };
+  window.addEventListener('storage', (e) => { if (e.key === 'arcade:name' || e.key === 'arcade:pin') { clearTimeout(otherTab); otherTab = setTimeout(newPlayer, 200); } });
+  window.addEventListener('pageshow', (e) => { if (e.persisted) newPlayer(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && ((player.get() || {}).name || '') !== whoShown) newPlayer(); }); // A tab that slept misses the storage event.
 
   /* ---------- Leaderboard page ---------- */
   const boards = $('#boards'), blist = $('#blist'), btabs = $('#btabs');
