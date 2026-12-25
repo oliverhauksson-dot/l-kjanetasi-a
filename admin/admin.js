@@ -159,16 +159,18 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => { t.hidden = true; }, undo ? 9000 : 4000);
   }
-  // A button for something that can't be undone: the first tap asks, the second one does it.
+  // A button for something that can't be undone: the first tap asks, the second one does it. A double click is one tap.
   function sure(btn, fn, ask = 'Tap again to confirm') {
     const text = btn.textContent;
-    let timer = 0;
+    let timer = 0, at = 0;
     btn.addEventListener('click', () => {
       if (!btn.classList.contains('sure')) {
+        at = Date.now();
         btn.classList.add('sure'); btn.textContent = ask;
         timer = setTimeout(() => { btn.classList.remove('sure'); btn.textContent = text; }, 4000);
         return;
       }
+      if (Date.now() - at < 400) return;
       clearTimeout(timer); btn.classList.remove('sure'); btn.textContent = text;
       fn();
     });
@@ -708,6 +710,7 @@
     } catch (err) { if (err.kind === 'wrong' || err.kind === 'wait') lock(SAY[err.kind], true); else toast(err.text || SAY[err.kind] || SAY.error); }
   });
   $('banform').addEventListener('submit', (e) => { e.preventDefault(); if ($('banname').value.trim()) $('banbtn').click(); }); // Enter counts as the first tap.
+  $('banname').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.repeat) e.preventDefault(); }); // Enter held down is one tap too.
   sure($('banbtn'), () => {
     const name = $('banname').value.trim();
     if (name) act('ban', { name }, (r) => { $('banname').value = ''; toast(r.name + ' is banned and off every board.'); });

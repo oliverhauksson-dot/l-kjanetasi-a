@@ -83,19 +83,19 @@ Object.setPrototypeOf(GAMES, null);
 // Names that are refused. Checked after removing spaces, dashes and look-alike digits (5H1T -> SHIT).
 // LONG words are blocked anywhere in a name; SHORT ones only as the whole name, so a name like CLASS still works.
 const LONG = ['FUCK', 'FVCK', 'SHIT', 'CUNT', 'BITCH', 'DICK', 'COCK', 'PUSSY', 'WHORE', 'SLUT', 'RETARD',
-  'PENIS', 'VAGINA', 'BOOB', 'PORN', 'CUMSHOT', 'BLOWJOB', 'JIZZ', 'PEDOPHIL', 'HITLER', 'SIEGHEIL', 'KKK', 'WANK', 'TWAT', 'BASTARD', 'ASSHOLE', 'DILDO',
+  'PENIS', 'VAGINA', 'BOOB', 'PORN', 'CUMSHOT', 'BLOWJOB', 'JIZZ', 'PEDOPHIL', 'HITLER', 'SIEGHEIL', 'WANK', 'TWAT', 'BASTARD', 'ASSHOLE', 'DILDO',
   'KUNTA', 'TYPP', 'HELVIT', 'DJOFUL', 'ANDSKOT', 'FOKK', 'RASSGAT', 'DRUSL', 'NAUDG', 'HOMMATITT'];
-const MEET = ['NIGG', 'NIGA', 'FAG', 'NAZI', 'PHUCK', 'HENTAI']; // Not looked for where two words meet: ARNI GAUTI, BJARNI GG, OLAF AGUST, ANNA ZIMSEN and CHEN TAI are fine names.
+// These not where two words meet: ARNI GAUTI, BJARNI GG, ERIK KK, OLAF AG, ANNA ZIMSEN and CHEN TAI are fine names. With a
+// space or a dash in it, such a word only counts from the start of a word: N IGGA and HEN TAI are refused.
+const MEET = ['KKK', 'NIGG', 'NIGA', 'FAG', 'NAZI', 'PHUCK', 'HENTAI'].map((w) => new RegExp(w + '|(?<![A-Z0-9])' + w.split('').join('[ _-]*')));
 const SHORT = ['ASS', 'TIT', 'TITS', 'SEX', 'CUM', 'FAP', 'GAY', 'HOMO', 'PISS', 'POO', 'POOP', 'JEW', 'KYS', 'FU', 'STFU', 'WTF', 'RAPE',
   'KUNT', 'PEDO', 'NEGRO', 'HOMMI', 'IABB']; // IABB is 1488, read as letters.
 function rude(name) {
   const plain = name.replace(/0/g, 'O').replace(/1/g, 'I').replace(/3/g, 'E').replace(/4/g, 'A').replace(/5/g, 'S').replace(/7/g, 'T').replace(/8/g, 'B');
   const flat = plain.replace(/[ _-]/g, '');
-  // The same, but two real words (3 letters or more, or a GG at the end) stay apart. N I G G A is still one word.
-  const apart = plain.split(/[ _-]+/).reduce((a, w) => a + (a.split(' ').pop().length > 2 && (w.length > 2 || w === 'GG') ? ' ' : '') + w, '');
   // HORA is not in LONG, because Thora, Thorarinn and Horatio are real names. A 6 or 9 can stand for a G, but only in these
   // two words: in every word it would hit names like ALFA99.
-  return SHORT.includes(flat) || /(?<!T)HORA(?!TI)/.test(flat) || /NIGG[AEU]|FAGGOT/.test(flat.replace(/[69]/g, 'G')) || LONG.some((w) => flat.includes(w)) || MEET.some((w) => apart.includes(w));
+  return SHORT.includes(flat) || /(?<!T)HORA(?!TI)/.test(flat) || /NIGG[AEU]|FAGGOT/.test(flat.replace(/[69]/g, 'G')) || LONG.some((w) => flat.includes(w)) || MEET.some((r) => r.test(plain));
 }
 
 const TOP = 10;
@@ -948,21 +948,27 @@ async function oops(request, env) {
    row runs out (until), for a page that could not say goodbye. Nothing in it says who the player is or where they are.
    Don't count by internet address here: a whole school shares one. Plausible does that (address + kind of browser), and
    showed 1 when 3 were playing on the same kind of computer.
-   The free plan counts every request and every row written. So the more pages there are, the longer they wait: up to
-   HERE_MAX pages tell again about 30 times a minute in all (coming, leaving and opening another game come on top of that).
+   The free plan counts every request and every row written. So the more pages there are, the longer they wait: 300
+   pages tell again about 30 times a minute in all, HERE_MAX pages about 60 (coming, leaving and opening another game come on
+   top of that).
    Past HERE_MAX new pages are not counted and write nothing.
    The table is made here the first time it is needed. */
 const HERE_EVERY = 60; // Seconds between two times a page tells that it is still open.
 const HERE_SPARE = 40; // Seconds a page may be late before it is not counted anymore.
-const HERE_MAX = 300; // Open pages that are counted at most.
+const HERE_MAX = 600; // Open pages that are counted at most.
+const HERE_HOME = 300; // ...and how many of them can be behind one internet address (a whole school shares one), so one address can never fill the list and hide everybody else.
 const HERE_ALSO = ['ladder', 'utlendingaleikurinn']; // Things to play that are not in GAMES.
 let hereTable = false;
 let hereLast = { at: 0, n: 0 }; // How many there were, looked up at most once a minute. New pages since then are counted on top.
 const HERE_NEW = 60; // New pages one internet address can add in a minute (a whole school shares one: the rest is counted a minute later).
 const hereNew = { from: 0, n: new Map() };
-function newPageOk(request) {
-  const now = Date.now(), home = homeOf(request.headers.get('cf-connecting-ip') || '');
-  if (now - hereNew.from >= 60000) { hereNew.from = now; hereNew.n.clear(); }
+const hereHomes = new Map(); // Internet address -> its open pages and when they run out. Only in the Worker's memory, never saved.
+function newPageOk(home) {
+  const now = Date.now();
+  if (now - hereNew.from >= 60000) {
+    hereNew.from = now; hereNew.n.clear();
+    for (const [h, pages] of hereHomes) { for (const [id, until] of pages) if (until < now) pages.delete(id); if (!pages.size) hereHomes.delete(h); }
+  }
   const n = (hereNew.n.get(home) || 0) + 1;
   hereNew.n.set(home, n);
   return n <= HERE_NEW;
@@ -978,9 +984,10 @@ async function here(request, env) {
   let body;
   try { body = await request.json(); } catch (e) { return json({ error: 'Bad request' }, 400); }
   if (!body || typeof body !== 'object' || typeof body.id !== 'string' || !DEV.test(body.id)) return json({ error: 'Bad request' }, 400);
-  const db = env.DB, now = Date.now();
+  const db = env.DB, now = Date.now(), home = homeOf(request.headers.get('cf-connecting-ip') || '');
   await makeHereTable(db);
   if (body.off) {
+    hereHomes.get(home)?.delete(body.id);
     await db.prepare('DELETE FROM here WHERE id = ?').bind(body.id).run();
     return json({ ok: true });
   }
@@ -989,14 +996,19 @@ async function here(request, env) {
     const [, left] = await db.batch([db.prepare('DELETE FROM here WHERE until < ?').bind(now), db.prepare('SELECT COUNT(*) AS n FROM here')]);
     hereLast.n = left.results[0].n;
   }
-  const every = Math.max(HERE_EVERY, Math.min(hereLast.n, HERE_MAX) * 2), g = typeof body.game === 'string' ? body.game : '', game = GAMES[g] || HERE_ALSO.includes(g) ? g : '';
+  const every = Math.max(HERE_EVERY, Math.min(hereLast.n, 300) * 2), g = typeof body.game === 'string' ? body.game : '', game = GAMES[g] || HERE_ALSO.includes(g) ? g : '';
   const until = now + (every + HERE_SPARE) * 1000;
   // A page that is counted already: its row changes. A new one: only while there is room, and not too many from one address.
   const up = await db.prepare('UPDATE here SET game = ?2, until = ?3 WHERE id = ?1').bind(body.id, game, until).run();
-  if (!up.meta.changes && hereLast.n < HERE_MAX && newPageOk(request)) {
+  if (!up.meta.changes) {
+    const room = hereLast.n < HERE_MAX && !(hereHomes.get(home)?.size >= HERE_HOME);
+    // Not counted (that writes nothing). With room left it asks again in a minute, so a whole class is counted after a few.
+    if (!room || !newPageOk(home)) return json({ ok: true, every: room ? HERE_EVERY : every });
     hereLast.n++; // Before the waiting, so pages that come at the same moment can't all slip under the limit.
     await db.prepare('INSERT INTO here (id, game, until) VALUES (?, ?, ?) ON CONFLICT (id) DO UPDATE SET game = excluded.game, until = excluded.until').bind(body.id, game, until).run();
   }
+  if (!hereHomes.has(home)) hereHomes.set(home, new Map());
+  hereHomes.get(home).set(body.id, until);
   return json({ ok: true, every });
 }
 // For the admin page: how many people are on the site, and how many of them have which game open, the busiest game first.
@@ -1212,7 +1224,9 @@ async function admin(request, env, ctx) {
   }
 
   // Everything below is about one name.
-  const name = cleanName(body.name);
+  // Until December 2026 a name could be saved with a space as its 12th letter. Such a name is taken as it is: without the space
+  // it is another player, and that one must not be removed or banned by mistake.
+  const clean = cleanName(body.name), name = clean && body.name.length === 12 && body.name === clean + ' ' ? body.name : clean;
   if (!name) return json({ error: 'Type a name first (A-Z, 0-9).' }, 400);
   if (act === 'name') return adminName(db, name);
   if (act === 'remove') {

@@ -46,11 +46,12 @@ const HOME = new URL('./', self.location).href;
 const LEFT = new URL('files-left', self.location).href; // Not a real file: the names of the files that could not be saved yet. Usually it isn't there.
 
 // Puts an answer in the saved copy, but only if it is the file that was asked for: a school filter or a wifi login can answer
-// 200 (all is well) with a web page of its own. The front page is known by its code, js/arcade.js. false: not saved.
+// 200 (all is well) with a web page of its own. The front page is known by its code, js/arcade.js, and the other
+// pages by the manifest they all name. false: not saved.
 async function keep(c, key, res) {
   if (res.status !== 200 || res.type !== 'basic') return false;
-  if (/\.(?!html$)\w+$/.test(key) && /text\/html/.test(res.headers.get('content-type') || '')) return false;
-  if (key === HOME && !(await res.clone().text()).includes('js/arcade.js')) return false;
+  if (/\.(?!html$)\w+$/.test(key)) { if (/text\/html/.test(res.headers.get('content-type') || '')) return false; }
+  else if (!(await res.clone().text()).includes(key === HOME ? 'js/arcade.js' : 'manifest.webmanifest')) return false;
   await c.put(key, res);
   return true;
 }

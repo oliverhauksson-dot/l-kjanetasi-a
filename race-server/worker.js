@@ -19,6 +19,7 @@
      ping                                      keeps the line open (answered "pong" without waking the room)
      {t:'track', i}                            the host picks the track (0-2)
      {t:'start'}                               the host starts the race
+     {t:'host'}                                is the host still there? If not, I am the host now
      {t:'fin', time, best, pits}               I crossed the line (seconds since the lights went out)
    Messages to a player:
      {t:'hi', you}                             your player number
@@ -48,19 +49,19 @@ const FLOOD_JAR = 600; // Messages a player may send at once: a minute of drivin
 
 // Names that are refused (the same idea as leaderboard/worker.js). Checked after removing spaces and look-alike digits.
 const LONG = ['FUCK', 'FVCK', 'SHIT', 'CUNT', 'BITCH', 'DICK', 'COCK', 'PUSSY', 'WHORE', 'SLUT', 'RETARD',
-  'PENIS', 'VAGINA', 'BOOB', 'PORN', 'CUMSHOT', 'BLOWJOB', 'JIZZ', 'PEDOPHIL', 'HITLER', 'SIEGHEIL', 'KKK', 'WANK', 'TWAT', 'BASTARD', 'ASSHOLE', 'DILDO',
+  'PENIS', 'VAGINA', 'BOOB', 'PORN', 'CUMSHOT', 'BLOWJOB', 'JIZZ', 'PEDOPHIL', 'HITLER', 'SIEGHEIL', 'WANK', 'TWAT', 'BASTARD', 'ASSHOLE', 'DILDO',
   'KUNTA', 'TYPP', 'HELVIT', 'DJOFUL', 'ANDSKOT', 'FOKK', 'RASSGAT', 'DRUSL', 'NAUDG', 'HOMMATITT'];
-const MEET = ['NIGG', 'NIGA', 'FAG', 'NAZI', 'PHUCK', 'HENTAI']; // Not looked for where two words meet: ARNI GAUTI, BJARNI GG, OLAF AGUST, ANNA ZIMSEN and CHEN TAI are fine names.
+// These not where two words meet: ARNI GAUTI, BJARNI GG, ERIK KK, OLAF AG, ANNA ZIMSEN and CHEN TAI are fine names. With a
+// space or a dash in it, such a word only counts from the start of a word: N IGGA and HEN TAI are refused.
+const MEET = ['KKK', 'NIGG', 'NIGA', 'FAG', 'NAZI', 'PHUCK', 'HENTAI'].map((w) => new RegExp(w + '|(?<![A-Z0-9])' + w.split('').join('[ _-]*')));
 const SHORT = ['ASS', 'TIT', 'TITS', 'SEX', 'CUM', 'FAP', 'GAY', 'HOMO', 'PISS', 'POO', 'POOP', 'JEW', 'KYS', 'FU', 'STFU', 'WTF', 'RAPE',
   'KUNT', 'PEDO', 'NEGRO', 'HOMMI', 'IABB']; // IABB is 1488, read as letters.
 function rude(name) {
   const plain = name.replace(/0/g, 'O').replace(/1/g, 'I').replace(/3/g, 'E').replace(/4/g, 'A').replace(/5/g, 'S').replace(/7/g, 'T').replace(/8/g, 'B');
   const flat = plain.replace(/[ _-]/g, '');
-  // The same, but two real words (3 letters or more, or a GG at the end) stay apart. N I G G A is still one word.
-  const apart = plain.split(/[ _-]+/).reduce((a, w) => a + (a.split(' ').pop().length > 2 && (w.length > 2 || w === 'GG') ? ' ' : '') + w, '');
   // HORA is not in LONG, because Thora, Thorarinn and Horatio are real names. A 6 or 9 can stand for a G, but only in these
   // two words: in every word it would hit names like ALFA99.
-  return SHORT.includes(flat) || /(?<!T)HORA(?!TI)/.test(flat) || /NIGG[AEU]|FAGGOT/.test(flat.replace(/[69]/g, 'G')) || LONG.some((w) => flat.includes(w)) || MEET.some((w) => apart.includes(w));
+  return SHORT.includes(flat) || /(?<!T)HORA(?!TI)/.test(flat) || /NIGG[AEU]|FAGGOT/.test(flat.replace(/[69]/g, 'G')) || LONG.some((w) => flat.includes(w)) || MEET.some((r) => r.test(plain));
 }
 // Icelandic and accented letters become plain ones, as in js/arcade.js: ÞÓRA is THORA and ÓLIVER is OLIVER.
 const plainName = (v) => String(v || '').toUpperCase().replace(/Þ/g, 'TH').replace(/Æ/g, 'AE').replace(/Ð/g, 'D').replace(/Ø/g, 'O').replace(/Ł/g, 'L').replace(/Đ/g, 'D').replace(/Œ/g, 'OE').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -203,10 +204,17 @@ export class RaceRoom extends DurableObject {
       await this.ctx.storage.setAlarm(Date.now() + RACE_MAX);
       this.all({ t: 'start', race: { n: r.n, grid, out: r.out }, track: r.track, laps: LAPS });
       this.all(this.roomMsg());
+    } else if (m.t === 'host' && !host && r.phase === 'lobby') {
+      // A player who waits for the start asks this once a minute. When nothing came from the host's phone for 2.5 minutes (a page
+      // pings every 20 seconds, a hidden one every minute), its line is dead, also when nothing said so. Then the one who asks is host.
+      const p = this.sockets().map((w) => [w, w.deserializeAttachment()]).find(([, q]) => q.id === r.host);
+      const seen = p && this.ctx.getWebSocketAutoResponseTimestamp(p[0]);
+      if (p && Date.now() - Math.max(seen ? seen.getTime() : 0, p[1].since) < 150000) return;
+      r.host = me.id; this.save(); this.all(this.roomMsg());
     } else if (m.t === 'fin' && r.phase === 'race' && me.racing && !r.results[me.id]) {
-      const time = num(m.time, 30, 3600);
+      const time = num(m.time, 190, 3600);
       const since = (Date.now() - (r.began || 0)) / 1000; // Seconds since START RACE.
-      if (time === null || since < 200 || time > since) return; // Nobody drives 3 laps in 200 seconds, or longer than the race is going on.
+      if (time === null || since < 200 || time > since + 5) return; // Nobody drives 3 laps in 200 seconds, or longer than the race is going on (5: a phone's clock can be a little fast).
       const first = !Object.keys(r.results).length;
       r.results[me.id] = { time: Math.round(time * 1000) / 1000, best: num(m.best, 1, 3600), pits: num(m.pits, 0, 20) || 0, name: me.name, slot: me.slot };
       this.save();

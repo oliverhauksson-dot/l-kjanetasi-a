@@ -58,6 +58,7 @@ html.has-talk.ticking body { padding-bottom: calc(132px + env(safe-area-inset-bo
 @media (min-width: 1180px) {
   html.has-talk:not(.ticking) #home > .tv { min-height: min(var(--tvlen, 0px), calc(100vh - 100px)); }
   html.has-talk:not(.ticking) .tv .tvscreen { min-height: clamp(130px, calc(100vh - 468px), calc((var(--tvw) - 38px) * .75)); }
+  html.has-talk .tvstrip { padding-right: 34px; } /* At the top of the page the button lies on the TV's corner: the text moves out from under it. */
   html.has-talk.ticking #home > .tv { min-height: min(var(--tvlen, 0px), calc(100vh - 136px)); }
   html.has-talk.ticking .tv .tvscreen { min-height: clamp(130px, calc(100vh - 504px), calc((var(--tvw) - 38px) * .75)); }
 }

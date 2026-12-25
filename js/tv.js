@@ -651,7 +651,7 @@
       else if (state === 'tuning') drawSnow();
       else if (state === 'play') {
         const t0 = performance.now(); // The steps of one frame stop after a few milliseconds, whatever the run looks like. The next frame goes on from there.
-        while (S.game.waiting && P.step()) if (performance.now() - t0 > 7) break; // Snake stands still until the player's first key: skipped.
+        while (S.game.waiting && P.step()) { want = P.time; if (performance.now() - t0 > 7) break; } // Snake stands still until the player's first key: skipped.
         if (P.time < lapseTo) {
           // With "reduce motion" the fast part is skipped, not shown: the picture stands still until it is over.
           const to = calmMq.matches ? lapseTo : Math.min(lapseTo, P.time + dt * speed);

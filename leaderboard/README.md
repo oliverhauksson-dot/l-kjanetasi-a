@@ -103,7 +103,8 @@ Good to know:
   class where everyone has the same kind of computer on the same connection. It counts pages that are showing: someone who
   switched to another tab, or has not touched the page for 10 minutes, is not in it. A page that could not say goodbye (the
   battery died) is counted for up to 2 minutes more (longer when many are open: about 4 minutes with 100, 11 with 300). It
-  counts up to about 300 pages; after that it says "or more". Your own visit to the site counts too, the admin page doesn't.
+  counts up to about 600 pages (300 of them from one internet address); after that it says "or more". Your own visit to the
+  site counts too, the admin page doesn't.
 - "Players today" counts internet addresses that opened a game, so a whole school behind one address counts as one. The
   Plausible numbers have the same problem: the same address with the same kind of browser is one visitor there.
 - Crashes: when a game stops with an error the player sees "Oops!", and the site tells the Worker which game and what

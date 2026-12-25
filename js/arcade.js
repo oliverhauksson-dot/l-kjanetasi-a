@@ -971,7 +971,14 @@
     if (owner && owner !== me.name) putAway(owner); // The device still holds somebody else's.
     player.forget(); try { localStorage.setItem('arcade:left', me.name + '@' + Date.now()); } catch (e) {}
     const copy = putAway(me.name, true), last = sync(me, copy);
-    if (copy) last.then((saved) => { if (saved && !player.get()) clearDevice(); });
+    // copy: only when the storage was full, so nothing could be put away. Then the device is emptied when the server has it all,
+    // except for what a guest has played better since.
+    if (copy) last.then((saved) => {
+      if (!saved || player.get()) return;
+      const { best } = collect();
+      for (const k in best) if (best[k] === copy.best[k]) delete best[k];
+      clearDevice(); writeLocal({ ...NOTHING, best }); paintBests();
+    });
   }
   // This player plays here from now on.
   function signedIn(name, pin) {
@@ -1602,9 +1609,10 @@
   let ownBacks = 0; // Steps back in the browser's history that closeGame asked for and that have not happened yet.
   // From the "Play next" row: the game screen stays open (and in full screen) and the new game starts.
   function switchGame(gid) {
+    if (cardOf(gid)?.hasAttribute('data-standalone')) { openGame(gid); return; } // Its own page: the Game over box stays as it was for the Back button.
     stopGame();
     // On a slow line the next game takes a moment. The old box must not stay up: its Play again would start the old game.
-    if (!GAMES[gid] && !cardOf(gid)?.hasAttribute('data-standalone')) showOverlay('Loading...', '', '', null);
+    if (!GAMES[gid]) showOverlay('Loading...', '', '', null);
     openGame(gid);
   }
   function closeGame() {

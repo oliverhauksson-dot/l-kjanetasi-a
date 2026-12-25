@@ -896,9 +896,14 @@
       try { net.ws = new WebSocket(raceUrl() + code + '?name=' + encodeURIComponent(name) + '&key=' + this.netKey + (make ? '&make=1&track=' + this.ti : '')); } catch (e) { this.netClosed(net); return; }
       net.ws.onopen = () => { net.open = true; };
       // Keeps the line open. Not from the game loop: that stands still while the page is in the background.
-      net.pinger = setInterval(() => this.netPing(net), 20000);
+      // Once a minute somebody who waits for the start asks if the host is still there. If not, the room makes them the host.
+      net.pinger = setInterval(() => { this.netPing(net); if (this.phase === 'room' && !this.isHost() && (net.waits = (net.waits || 0) + 1) % 3 === 0) this.netSendRaw({ t: 'host' }); }, 20000);
       net.ws.onmessage = (e) => { if (this.net === net) this.onNet(net, e.data); };
-      net.ws.onclose = () => { if (this.net === net) this.netClosed(net); };
+      net.ws.onclose = (e) => {
+        // The same browser came in again (a copied tab). This one stops here, or the two would throw each other out all the time.
+        if (e.code === 4002) net.error = 'This room is open in another tab.';
+        if (this.net === net) this.netClosed(net);
+      };
     },
     // Leave the room (quiet: without going back to the friends screen).
     leave(quiet) {
