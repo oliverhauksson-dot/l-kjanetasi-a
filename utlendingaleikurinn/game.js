@@ -87,7 +87,7 @@
   // Checks what a player typed. Returns { a } for a right answer, or { why } when it is not accepted.
   function check(P, typed) {
     const t = P.clean(typed);
-    if (!t) return { why: 'Type an answer first.' };
+    if (!t) return { why: /[^\s!-\/:-@[-`{-~]/.test(String(typed || '')) ? 'Write it with the letters A to Z.' : 'Type an answer first.' };
     // First the answer just as it was typed, with "+" and "#" spelled out: "C" is C, not C++. Everything else goes
     // on as before, where "Romeo Juliet" finds "Romeo + Juliet".
     const exact = P.exact.get(P.clean(spell(typed)));
@@ -279,7 +279,7 @@
     const rest = pool.concat(easy);
     while (out.length < n) out.push((rest.find((q) => !out.includes(q.id)) || rest[0]).id); // Never fewer than the room asked for.
     const ids = shuffle(out.slice(0, n));
-    store.set('recent', ids.concat(recent).slice(0, 400));
+    store.set('recent', ids.concat(recent.filter((id) => !ids.includes(id))).slice(0, 120));
     return ids;
   }
 
@@ -342,7 +342,7 @@
       let air = 0;
       if (mode === 'endless') { air = !pts ? -1 : x.tier === 4 && r.air < AIR ? 1 : 0; r.air += air; }
       r.phase = 'reveal';
-      if (opt.onReveal) opt.onReveal(r.i, x, isLast());
+      if (opt.onReveal) opt.onReveal(r.i, x, isLast(), r.scores[name]);
       later(after, REVEAL_MS);
       emit({ t: 'reveal', i: r.i, id: r.qs[r.i], res: ans ? { [name]: { a: x.a, tier: x.tier, pts, only: false } } : {}, scores: r.scores, last: isLast(), air: r.air, airBy: air });
       emit(room());
@@ -472,7 +472,8 @@
 
     /* The Daily Dive's memory (on this phone only): today's answers, and the day streak. */
     function dailyRec(day) { const d = store.get('daily', null); return d && d.day === day && Array.isArray(d.res) ? d : null; }
-    function streakNow(day) { const s = store.get('streak', null); return s && (s.last === day || s.last === dayBefore(day)) ? s.n : 0; }
+    // The day after counts too: a player who flew west, where it is still the day before.
+    function streakNow(day) { const s = store.get('streak', null); return s && [day, dayBefore(day), dayBefore(day, -1)].includes(s.last) ? s.n : 0; }
     // day: the day of the dive that is on the screen.
     function nextDive(day) {
       const p = el('p', 'utl-next', '');
@@ -529,7 +530,8 @@
       }
       if (mode === 'endless') {
         const more = () => pickQuestions(S.bank, 10);
-        conn = soloRoom(S.name, onMsg, { mode, qs: more(), more });
+        S.oldDeep = store.get('deep', 0); // The record before this dive. It is saved after every question: a dive that is left counts too.
+        conn = soloRoom(S.name, onMsg, { mode, qs: more(), more, onReveal: (i, x, last, pts) => { if (pts * 10 > store.get('deep', 0)) store.set('deep', pts * 10); } });
         return;
       }
       conn = soloRoom(S.name, onMsg);
@@ -539,7 +541,7 @@
       if (rec.done) return;
       rec.done = true; store.set('daily', rec);
       const s = store.get('streak', null) || { n: 0, last: '', best: 0 };
-      if (s.last !== rec.day) { s.n = s.last === dayBefore(rec.day) ? s.n + 1 : 1; s.last = rec.day; s.best = Math.max(s.best || 0, s.n); store.set('streak', s); }
+      if (s.last !== rec.day && s.last !== dayBefore(rec.day, -1)) { s.n = s.last === dayBefore(rec.day) ? s.n + 1 : 1; s.last = rec.day; s.best = Math.max(s.best || 0, s.n); store.set('streak', s); }
     }
     const send = (m) => { if (conn) conn.send(m); };
 
@@ -681,7 +683,9 @@
         input.select();
       });
       if (!watching && S.room && (S.room.got || []).includes(S.name)) { S.mine = false; input.disabled = go.disabled = true; give.hidden = true; fb.textContent = 'You already answered this one.'; } // Back after a dropped line.
-      give.addEventListener('click', () => { if (S.mine === null && !watching) lock(null); });
+      // Not in the first moment: the second click of a double click on "Dive" lands here.
+      const asked = performance.now();
+      give.addEventListener('click', () => { if (S.mine === null && !watching && performance.now() - asked > 700) lock(null); });
       if (!watching && matchMedia('(pointer: fine)').matches) input.focus();
       whoAnswered(S.room ? S.room.got : []);
       const n = ++tick;
@@ -701,6 +705,10 @@
         return true;
       };
       L.frame(run);
+      // That second click also takes the typing away from the box: give it back.
+      if (!watching && matchMedia('(pointer: fine)').matches) setTimeout(() => { if (n === tick && !input.disabled) input.focus(); }, 700);
+      // A hidden page draws no frames: this sends the answer in the box there too, just before the room's own clock ends.
+      if (S.solo && !watching) setTimeout(run, Math.max(0, S.ends - performance.now()) + 20);
     }
     function whoAnswered(names) {
       if (S.shown !== 'q' || !S.surf || !S.room) return;
@@ -816,8 +824,7 @@
 
     /* The end of an endless dive: out of air. */
     function endlessEnd(m) {
-      const pts = m.scores[S.name] || 0, depth = pts * 10, old = store.get('deep', 0);
-      if (depth > old) store.set('deep', depth);
+      const pts = m.scores[S.name] || 0, depth = pts * 10, old = S.oldDeep || 0;
       hud(fmtM(depth));
       const box = screen('end');
       box.append(el('h2', null, depth > old && old ? 'A new deepest dive!' : 'Out of air!'), el('div', 'utl-big', fmtM(depth)),
