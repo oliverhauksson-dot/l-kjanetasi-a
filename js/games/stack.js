@@ -91,7 +91,7 @@
         this.combo++; this.perfects++; this.bestCombo = Math.max(this.bestCombo, this.combo);
         b = { x: top.x, w: top.w, i: c.i, sy: 1, flash: 1, oy: 0 };
         let grew = 0;
-        if (this.combo >= 3) { grew = Math.min(GROW, START_W - b.w); b.x -= grew / 2; b.w += grew; }
+        if (this.combo >= 3) { grew = Math.min(GROW, START_W - b.w); b.w += grew; b.x -= clamp(b.x + b.w / 2 - (BASE_X + START_W / 2), 0, grew); } // It grows back towards the middle, so a very tall tower can't wander off the screen.
         tween(b, { flash: 0 }, 450, { ease: 'out' });
         sfx.tone(520 + Math.min(this.combo, 12) * 60, 0.12, 'triangle', 0.06);
         this.rings.push({ x: b.x, w: b.w, y, t: 0 });

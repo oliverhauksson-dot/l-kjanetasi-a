@@ -895,7 +895,7 @@
       btns.append(button('btn small', 'Spam', () => talkAct('talkset', { state: 'spam' }, () => toast('Moved to Spam. It is deleted after 30 days.'))));
     }
     btns.append(c.blocked ? button('btn small', 'Unblock player', () => talkAct('talkblock', { on: false }, () => toast(c.as + ' can write again.')))
-      : sure(button('btn small danger', 'Block player'), () => talkAct('talkblock', { on: true }, () => toast(c.as + ' can’t write any more.')), 'All their chats go to Spam. Sure?'));
+      : sure(button('btn small danger', 'Block player'), () => talkAct('talkblock', { on: true }, () => toast(c.as + ' is blocked in that browser.')), 'All their chats go to Spam, and that browser can’t write any more (another one still can). Sure?'));
     btns.append(sure(button('btn small danger', 'Delete chat'), () => talkAct('talkdelete', {}, () => { delete M.drafts[c.id]; toast('The chat is deleted.'); }), 'Gone for the player too. Sure?'));
     box.append(head, log, form, btns);
     log.scrollTop = stay < 0 ? log.scrollHeight : stay;

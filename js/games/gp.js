@@ -1278,7 +1278,7 @@
         this.ui.push({ x, y, w, h, hold });
       };
       if (TOUCH && this.phase !== 'done') {
-        if (!this.tilt) { button(8, H - 104, 76, 96, '◀', 'L', this.btn.L); button(90, H - 104, 76, 96, '▶', 'R', this.btn.R); }
+        if (!this.tilt || this.tiltSteer === undefined) { button(8, H - 104, 76, 96, '◀', 'L', this.btn.L); button(90, H - 104, 76, 96, '▶', 'R', this.btn.R); }
         button(W - 120, H - 112, 112, 104, 'BRAKE', 'B', this.btn.B, '#ff6b7a');
       }
       // Camera button.

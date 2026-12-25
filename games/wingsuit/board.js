@@ -106,10 +106,12 @@ function createBoard(){
    if(!name){msg.textContent='Type a name first (A-Z, 0-9).';return f.n.focus()}
    if(!/^[0-9]{4}$/.test(pin)){msg.textContent='The PIN is 4 digits. Not an easy one like 1234.';return f.p.focus()}
    f.querySelector('button').disabled=true;msg.textContent='Saving...';
-   const r=await api('/api/scores',{game:GAME,name,pin,score,was:oldName(f.n.value)});
+   // The first name on this device: every flight on it was this player's, so the best one goes on the board, not just the last.
+   const best=read('arcade:name')?score:Math.max(score,siteBest());
+   const r=await api('/api/scores',{game:GAME,name,pin,score:best,was:oldName(f.n.value)});
    if(r.error){msg.textContent=r.error;f.querySelector('button').disabled=false;return}
    name=r.data.name||name;
-   write('arcade:name',name);write('arcade:pin',pin);try{localStorage.removeItem('arcade:pin-wrong')}catch{}outbox.drop(score,name);
+   write('arcade:name',name);write('arcade:pin',pin);try{localStorage.removeItem('arcade:pin-wrong')}catch{}outbox.drop(best,name);
    took(r.data);saved();if(id===ask)panel([['ok','Saved as '+name],['',where()]])
   };
   return f

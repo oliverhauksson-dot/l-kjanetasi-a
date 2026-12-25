@@ -311,7 +311,7 @@
     const ty = b.sub ? -b.size * 0.45 : 0;
     ctx.font = font(b.size); ctx.lineWidth = 5; ctx.strokeStyle = C.bg; ctx.strokeText(b.text, 0, ty);
     ctx.fillStyle = b.color; ctx.fillText(b.text, 0, ty);
-    if (b.sub) { ctx.font = font(Math.round(b.size * 0.45)); ctx.fillStyle = C.ink; ctx.fillText(b.sub, 0, b.size * 0.75); }
+    if (b.sub) { ctx.font = font(Math.min(Math.round(b.size * 0.45), Math.floor((game.W - 12) / b.sub.length))); ctx.fillStyle = C.ink; ctx.fillText(b.sub, 0, b.size * 0.75); }
     ctx.restore();
   }
   function clearPlayFx() { if (playGroup) playGroup.removeAll(); pops = []; banner = null; clock = 0; }

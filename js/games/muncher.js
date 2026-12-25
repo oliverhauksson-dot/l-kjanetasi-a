@@ -133,7 +133,8 @@
         });
         if (g.state === 'home') continue;
         const gx = g.x + g.dx * g.p, gy = g.y + g.dy * g.p, px = pl.x + pl.dx * pl.p, py = pl.y + pl.dy * pl.p;
-        if (g.state !== 'eyes' && Math.hypot(gx - px, gy - py) < 0.7) {
+        const apart = Math.abs(gx - px); // In the side tunnel the left edge is right next to the right edge.
+        if (g.state !== 'eyes' && Math.hypot(Math.min(apart, MW - apart), gy - py) < 0.7) {
           if (this.fright > 0) {
             g.state = 'eyes'; this.chain++;
             this.score += 100 * 2 ** this.chain; setScore(this.score);

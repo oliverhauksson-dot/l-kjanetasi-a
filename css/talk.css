@@ -55,6 +55,8 @@ html.has-talk.ticking body { padding-bottom: calc(132px + env(safe-area-inset-bo
 /* Jurtu TV stays in view beside the front page, and css/arcade.css makes it as long as the window. A little shorter here, so its
    last channel isn't under the button. */
 @media (min-width: 1180px) {
+  html.has-talk:not(.ticking) #home > .tv { min-height: min(var(--tvlen, 0px), calc(100vh - 100px)); }
+  html.has-talk:not(.ticking) .tv .tvscreen { min-height: clamp(130px, calc(100vh - 468px), calc((var(--tvw) - 38px) * .75)); }
   html.has-talk.ticking #home > .tv { min-height: min(var(--tvlen, 0px), calc(100vh - 136px)); }
   html.has-talk.ticking .tv .tvscreen { min-height: clamp(130px, calc(100vh - 504px), calc((var(--tvw) - 38px) * .75)); }
 }

@@ -215,7 +215,7 @@
         let cost = 99 + k;
         if (a && a.k === 'table' && Math.sign(a.z) === -dir && b && b.k === 'table' && Math.sign(b.z) === dir) {
           cost = Math.abs(Math.abs(b.z) - depth) + Math.abs(b.x - tx) * 0.5 + Math.abs(f - 1) * 0.3 + Math.max(0, all.over - 0.12) * 2;
-          if (all.length > ev.length || !(all.over >= 0.03)) cost += 5;
+          if (all.length > ev.length || !(all.over >= 0.03) || Math.abs(b.z) > TL - 0.05 || Math.abs(b.x) > TW - 0.04) cost += 5; // So near the edge it can just miss the table.
         }
         if (!best || cost < best.cost) best = { s, cost };
         yield;
@@ -384,8 +384,17 @@
         const c = { ...b }; let top = c.y;
         for (let i = 0; i < 1200 && c.vy > 0; i++) { stepBall(c, 1 / 600, () => {}); top = Math.max(top, c.y); }
         this.tossTop = top;
+        // Where will the bat hit it? The serve is worked out bit by bit while the ball is in the air (see update), not in one go at the hit.
+        while (c.y > (top + TY) / 2) stepBall(c, SUB, () => {});
+        this.planMine({ x: c.x, y: c.y, z: c.z });
       }
       this.prevRel = null; this.prevA = null;
+    },
+    // Your serve goes where the bat aimed at the tap: across from the ball to the pointer.
+    planMine(pos) {
+      const lat = clamp((this.aimX - pos.x) * 3, -4, 4), fwd = 6.5;
+      const side = clamp(-lat * 40, -250, 250), tx = clamp(pos.x * 0.3 + lat * 0.18, -0.55, 0.55); // Aim inside the lines.
+      this.mine = { pos, search: serveSearch(pos, -1, tx, TL - 0.15, clamp(4 + 0.55 * fwd, 4, 10), clamp(80 + 25 * fwd, 80, 350), side), shot: null };
     },
     // Your serve: is the ball in the air waiting to be hit?
     serving() { const r = this.rally; return this.phase === 'play' && r && r.server === 'p' && r.hitter === null; },
@@ -448,6 +457,8 @@
       this.t += dt;
       const bat = this.bat, ai = this.ai;
       if (ai.serve && !ai.serve.shot) for (let i = 0; i < 2 && !ai.serve.shot; i++) { const r = ai.serve.search.next(); if (r.done) ai.serve.shot = r.value; }
+      const my = this.mine;
+      if (my && !my.shot) for (let i = 0; i < 2 && !my.shot; i++) { const r = my.search.next(); if (r.done) my.shot = r.value; }
       if (this.phase === 'pick') { this.dialStep(dt); return; } // Waiting for a level.
       // Arrow keys move the bat left and right.
       const k = this.keys, kx = (k.ArrowRight || k.KeyD ? 1 : 0) - (k.ArrowLeft || k.KeyA ? 1 : 0);
@@ -548,9 +559,9 @@
       const pos = { x: b.x, y: b.y, z: b.z };
       let s;
       if (kind === 'serve') {
-        const side = clamp(-lat * 40, -250, 250), tx = clamp(b.x * 0.3 + lat * 0.18, -0.55, 0.55); // Aim inside the lines.
-        if (fwd < 4.5) s = serveAim(pos, -1, tx, 0.4 + fwd * 0.06, 2.4 + 0.35 * fwd, -(240 - 40 * fwd), side);
-        else s = serveAim(pos, -1, tx, TL - 0.15, clamp(4 + 0.55 * fwd, 4, 10), clamp(80 + 25 * fwd, 80, 350), side);
+        const m = this.mine;
+        if (!m || Math.hypot(pos.x - m.pos.x, pos.y - m.pos.y, pos.z - m.pos.z) > 0.01) this.planMine(pos); // Not where it should be? Then once more from here.
+        s = this.mine.shot || finish(this.mine.search); this.mine = null;
       } else {
         const vin = Math.hypot(b.vx, b.vz), tIn = b.wx, sIn = b.wy;
         let speed, top, depth;

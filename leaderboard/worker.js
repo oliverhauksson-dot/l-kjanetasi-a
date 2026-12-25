@@ -72,9 +72,9 @@ const GAMES = {
   gp: { max: 0 }, // Apex GP has no board of its own (max 0 refuses every score), only one per track below. This line lets its plays be counted.
   // Apex GP: the fastest lap on each track, in hundredths of a second (6812 = 1:08.12). Lower is better.
   // The min is well below the best lap the game allows, so only made-up times are refused.
-  gpharbour: { min: 6600, max: 30000, lowerWins: true }, // Harbour City: a perfect lap is about 1:20.
-  gpvalley: { min: 6800, max: 30000, lowerWins: true }, // Pine Valley: a perfect lap is about 1:22.
-  gpdunes: { min: 7500, max: 30000, lowerWins: true }, // Dune Lights: a perfect lap is about 1:30.
+  gpharbour: { min: 6600, max: 360000, lowerWins: true }, // Harbour City: a perfect lap is about 1:20.
+  gpvalley: { min: 6800, max: 360000, lowerWins: true }, // Pine Valley: a perfect lap is about 1:22.
+  gpdunes: { min: 7500, max: 360000, lowerWins: true }, // Dune Lights: a perfect lap is about 1:30.
 };
 // Every object in JavaScript also answers to names like "constructor" and "toString". Without this line GAMES['constructor']
 // counted as a game, and a score sent for it by hand was saved. Now only the names listed above are games.
@@ -629,8 +629,8 @@ async function addTape(db, body, who) {
     db.prepare('SELECT COUNT(*) AS n FROM tapehits WHERE who = ? AND at > ?').bind(who, now - WINDOW),
     db.prepare('SELECT score FROM tapes WHERE game = ? AND day = ? AND name = ?').bind(game, day, name),
     db.prepare(best).bind(game, day, name),
-    db.prepare(`SELECT 1 AS yes FROM tapes WHERE game = ?1 AND json_extract(tape, '$.seed') = ?2 AND name != ?3
-      UNION ALL SELECT 1 FROM crowntapes WHERE game = ?1 AND json_extract(tape, '$.seed') = ?2 AND name != ?3 LIMIT 1`).bind(game, tape.seed, name),
+    db.prepare(`SELECT 1 AS yes FROM tapes WHERE game = ?1 AND json_extract(tape, '$.seed') = ?2 AND (name != ?3 OR day != ?4)
+      UNION ALL SELECT 1 FROM crowntapes WHERE game = ?1 AND json_extract(tape, '$.seed') = ?2 AND name != ?3 LIMIT 1`).bind(game, tape.seed, name, day),
   ]);
   if (copy.results[0]) return json({ error: 'Invalid run' }, 400); // Somebody else's run.
   if (hits.results[0].n >= TV_LIMIT) return json({ error: 'Slow down! Try again in a few minutes.' }, 429);
@@ -682,7 +682,7 @@ async function keepCrownTape(db, game, name, score, changed) {
   if (!CROWNS.includes(game) || !GAMES[game].tv) return;
   try {
     await makeTvTable(db);
-    if (changed) await db.prepare('DELETE FROM crowntapes WHERE game = ?').bind(game).run(); // A new champion: the old crown run is history.
+    if (changed) await db.prepare('DELETE FROM crowntapes WHERE game = ? AND name = ?').bind(game, name).run(); // A new champion's own old run is history. Another champion's stays: it is only shown while that player is #1.
     const c = await db.prepare('SELECT at, name, score, was FROM crowns WHERE game = ? ORDER BY at DESC LIMIT 1').bind(game).first();
     if (!c || c.name !== name || c.score !== score) return;
     const run = await db.prepare('SELECT tape FROM tapes WHERE game = ? AND name = ? AND score = ? ORDER BY day DESC LIMIT 1').bind(game, name, score).first();
@@ -942,7 +942,16 @@ const HERE_SPARE = 40; // Seconds a page may be late before it is not counted an
 const HERE_MAX = 300; // Open pages that are counted at most.
 const HERE_ALSO = ['ladder', 'utlendingaleikurinn']; // Things to play that are not in GAMES.
 let hereTable = false;
-let hereLast = { at: 0, n: 0 }; // How many there were, looked up at most once a minute.
+let hereLast = { at: 0, n: 0 }; // How many there were, looked up at most once a minute. New pages since then are counted on top.
+const HERE_NEW = 60; // New pages one internet address can add in a minute (a whole school shares one: the rest is counted a minute later).
+const hereNew = { from: 0, n: new Map() };
+function newPageOk(request) {
+  const now = Date.now(), home = homeOf(request.headers.get('cf-connecting-ip') || '');
+  if (now - hereNew.from >= 60000) { hereNew.from = now; hereNew.n.clear(); }
+  const n = (hereNew.n.get(home) || 0) + 1;
+  hereNew.n.set(home, n);
+  return n <= HERE_NEW;
+}
 async function makeHereTable(db) {
   if (hereTable) return;
   await db.prepare('CREATE TABLE IF NOT EXISTS here (id TEXT PRIMARY KEY, game TEXT NOT NULL, until INTEGER NOT NULL) WITHOUT ROWID').run();
@@ -961,14 +970,18 @@ async function here(request, env) {
     return json({ ok: true });
   }
   if (now - hereLast.at > 60000) {
+    hereLast.at = now; // At once, so only one of the pages that come at the same moment looks it up.
     const [, left] = await db.batch([db.prepare('DELETE FROM here WHERE until < ?').bind(now), db.prepare('SELECT COUNT(*) AS n FROM here')]);
-    hereLast = { at: now, n: left.results[0].n };
+    hereLast.n = left.results[0].n;
   }
-  const every = Math.max(HERE_EVERY, Math.min(hereLast.n, HERE_MAX) * 2), game = GAMES[body.game] || HERE_ALSO.includes(body.game) ? body.game : '';
+  const every = Math.max(HERE_EVERY, Math.min(hereLast.n, HERE_MAX) * 2), g = typeof body.game === 'string' ? body.game : '', game = GAMES[g] || HERE_ALSO.includes(g) ? g : '';
   const until = now + (every + HERE_SPARE) * 1000;
-  await (hereLast.n < HERE_MAX
-    ? db.prepare('INSERT INTO here (id, game, until) VALUES (?, ?, ?) ON CONFLICT (id) DO UPDATE SET game = excluded.game, until = excluded.until').bind(body.id, game, until)
-    : db.prepare('UPDATE here SET game = ?2, until = ?3 WHERE id = ?1').bind(body.id, game, until)).run();
+  // A page that is counted already: its row changes. A new one: only while there is room, and not too many from one address.
+  const up = await db.prepare('UPDATE here SET game = ?2, until = ?3 WHERE id = ?1').bind(body.id, game, until).run();
+  if (!up.meta.changes && hereLast.n < HERE_MAX && newPageOk(request)) {
+    hereLast.n++; // Before the waiting, so pages that come at the same moment can't all slip under the limit.
+    await db.prepare('INSERT INTO here (id, game, until) VALUES (?, ?, ?) ON CONFLICT (id) DO UPDATE SET game = excluded.game, until = excluded.until').bind(body.id, game, until).run();
+  }
   return json({ ok: true, every });
 }
 // For the admin page: how many people are on the site, and how many of them have which game open, the busiest game first.

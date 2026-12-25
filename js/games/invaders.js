@@ -8,7 +8,7 @@
     intro: 'Shoot the aliens before they land. Dodge their shots. You have 3 ships.',
     hint: '<kbd>←</kbd><kbd>→</kbd> move, <kbd>Space</kbd> fire. On a phone: drag to move, tap to fire. <kbd>P</kbd> to pause',
     reset() {
-      this.score = 0; this.lives = 3; this.wave = 1; this.px = this.W / 2 - 16; this.left = this.right = false; this.target = null;
+      this.score = 0; this.lives = 3; this.wave = 1; this.px = this.W / 2 - 16; this.left = this.right = this.trigger = false; this.target = null;
       this.newWave();
       this.booms = []; // Looks only: aliens bursting apart when hit.
     },
@@ -30,7 +30,7 @@
     key(e, down) {
       if (e.code === 'ArrowLeft' || e.code === 'KeyA') { this.left = down; this.target = null; }
       if (e.code === 'ArrowRight' || e.code === 'KeyD') { this.right = down; this.target = null; }
-      if (e.code === 'Space' && down) this.fire();
+      if (e.code === 'Space') { this.trigger = down; if (down) this.fire(); }
     },
     twoThumbs: 'fire', // One thumb moves the ship and the other one shoots.
     point(p) { this.target = p.x; },
@@ -40,6 +40,7 @@
       if (this.left) this.px -= 300 * dt;
       if (this.right) this.px += 300 * dt;
       this.px = clamp(this.px, 8, this.W - 40);
+      if (this.trigger) this.fire(); // Space held down keeps firing, also while an arrow key is pressed (a keyboard only repeats the last key).
       if (this.inv > 0) this.inv -= dt;
 
       const alive = this.aliens.filter((a) => a.alive);
