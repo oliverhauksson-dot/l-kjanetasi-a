@@ -18,8 +18,8 @@ function createBoard(){
  const readJSON=(k,d)=>{try{const v=JSON.parse(read(k));return v??d}catch{return d}};
  const AGAIN=/offline right now|Slow down|Server error|Too many wrong PINs/; // Answers that mean "try this score again later", as in js/arcade.js.
  // Icelandic and accented letters become plain ones, as in js/arcade.js: ÞÓRA is THORA (she used to become RA).
- const plainName=v=>String(v||'').toUpperCase().replace(/Þ/g,'TH').replace(/Æ/g,'AE').replace(/Ð/g,'D').replace(/Ø/g,'O').normalize('NFD').replace(/[\u0300-\u036f]/g,'');
- const tidyName=s=>s.replace(/[^A-Z0-9 _-]/g,'').replace(/\s+/g,' ').trim().slice(0,12);
+ const plainName=v=>String(v||'').toUpperCase().replace(/Þ/g,'TH').replace(/Æ/g,'AE').replace(/Ð/g,'D').replace(/Ø/g,'O').replace(/Ł/g,'L').replace(/Đ/g,'D').replace(/Œ/g,'OE').normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+ const tidyName=s=>s.replace(/[^A-Z0-9 _-]/g,'').replace(/\s+/g,' ').trim().slice(0,12).trim();
  const cleanName=v=>tidyName(plainName(v));
  // SIGRÚN used to be saved as SIGRN: the leaderboard gets the old spelling too, and answers with the name that has this PIN.
  const oldName=v=>{const was=tidyName(String(v||'').toUpperCase());return was&&was!==cleanName(v)?was:undefined};
@@ -104,7 +104,7 @@ function createBoard(){
    e.preventDefault();
    let name=cleanName(f.n.value);const pin=f.p.value.trim(),msg=f.querySelector('small');
    if(!name){msg.textContent='Type a name first (A-Z, 0-9).';return f.n.focus()}
-   if(!/^[0-9]{4}$/.test(pin)){msg.textContent='The PIN is 4 digits, like 2580.';return f.p.focus()}
+   if(!/^[0-9]{4}$/.test(pin)){msg.textContent='The PIN is 4 digits. Not an easy one like 1234.';return f.p.focus()}
    f.querySelector('button').disabled=true;msg.textContent='Saving...';
    const r=await api('/api/scores',{game:GAME,name,pin,score,was:oldName(f.n.value)});
    if(r.error){msg.textContent=r.error;f.querySelector('button').disabled=false;return}

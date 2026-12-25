@@ -354,9 +354,11 @@
   const fmt = (gid, v) => { const k = fmtKind(gid); return k && FMT[k] && v !== null && v !== undefined ? FMT[k](v) : String(v); };
   const fmtBest = (gid) => { const v = store.get(gid); return v === null ? '—' : fmt(gid, v); };
   function refreshMenu() { $$('[data-best]').forEach((el) => { el.textContent = fmtBest(el.dataset.best); }); paintDaily(); paintWho(); emit('home'); }
+  // Long numbers get smaller letters next to the game on a phone held sideways (css/arcade.css).
+  function showNum(el, v) { el.textContent = v; el.classList.toggle('long', el.textContent.length > 5); }
   function setScore(v) {
     if (phase === 'play' && v > lastScore && !game.quietScore) { sfx.point(); popScore(); }
-    lastScore = v; scoreEl.textContent = v;
+    lastScore = v; showNum(scoreEl, v);
   }
   // The score number jumps up a little and settles back each time it goes up.
   let scoreTw = null;
@@ -447,8 +449,8 @@
   const AGAIN = /offline right now|Slow down|Server error|Too many wrong PINs/; // Answers that mean "try this score again later". Any other error is final.
   // Icelandic and accented letters become plain ones: ÞÓRA is THORA and ÓLIVER is OLIVER (they used to be dropped: RA, LIVER).
   // leaderboard/worker.js does the same.
-  const plainName = (v) => String(v || '').toUpperCase().replace(/Þ/g, 'TH').replace(/Æ/g, 'AE').replace(/Ð/g, 'D').replace(/Ø/g, 'O').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  const tidyName = (s) => s.replace(/[^A-Z0-9 _-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 12);
+  const plainName = (v) => String(v || '').toUpperCase().replace(/Þ/g, 'TH').replace(/Æ/g, 'AE').replace(/Ð/g, 'D').replace(/Ø/g, 'O').replace(/Ł/g, 'L').replace(/Đ/g, 'D').replace(/Œ/g, 'OE').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const tidyName = (s) => s.replace(/[^A-Z0-9 _-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 12).trim();
   const cleanName = (v) => tidyName(plainName(v));
   // The name as it was saved before December 2026: SIGRÚN was SIGRN. It goes along when a name is typed, so the leaderboard
   // finds the player's old name (with the same PIN) instead of making a new, empty one. undefined: there is no other spelling.
@@ -496,7 +498,7 @@
     const go = async () => {
       const n = cleanName(name.value), p = pin.value.trim();
       if (!n) { msg.textContent = 'Type a name first (A-Z, 0-9).'; name.focus(); return; }
-      if (!/^[0-9]{4}$/.test(p)) { msg.textContent = 'The PIN is 4 digits, like 2580.'; pin.focus(); return; }
+      if (!/^[0-9]{4}$/.test(p)) { msg.textContent = 'The PIN is 4 digits. Not an easy one like 1234.'; pin.focus(); return; }
       send.disabled = true; msg.textContent = 'Saving...';
       const err = await submit(n, p, oldName(name.value));
       if (err && wrap.isConnected) { msg.textContent = err; send.disabled = false; }
@@ -711,7 +713,7 @@
       e.preventDefault();
       const n = cleanName(name.value), p = pin.value.trim();
       if (!n) { msg.textContent = 'Type a name first (A-Z, 0-9).'; name.focus(); return; }
-      if (!/^[0-9]{4}$/.test(p)) { msg.textContent = 'The PIN is 4 digits, like 2580.'; pin.focus(); return; }
+      if (!/^[0-9]{4}$/.test(p)) { msg.textContent = 'The PIN is 4 digits. Not an easy one like 1234.'; pin.focus(); return; }
       go.disabled = true; go.textContent = 'Signing in…'; msg.textContent = '';
       const { data, error } = await signIn(n, p, oldName(name.value));
       if (error) { msg.textContent = error; go.disabled = false; go.textContent = 'Sign in or create account'; return; }
@@ -933,7 +935,7 @@
   }
   function paintBests() {
     $$('[data-best]').forEach((el) => { el.textContent = fmtBest(el.dataset.best); });
-    if (game && !screen.hidden) bestEl.textContent = fmtBest(game.boardId || id);
+    if (game && !screen.hidden) showNum(bestEl, fmtBest(game.boardId || id));
   }
   // The boards that take scores: every game card's, or its tracks'.
   const boardIds = () => new Set([...$c('.menu [data-game]:not([data-noboard])')].flatMap((c) => (c.dataset.boards ? c.dataset.boards.split(',').map((b) => b.split(':')[0]) : [c.dataset.game])));
@@ -1398,7 +1400,7 @@
     const better = !none && (prev === null || (game.lowerWins ? score < prev : score > prev));
     if (better && (score > 0 || game.lowerWins)) store.set(bid, score);
     if (window.track) window.track('game_over', { game_name: id, score });
-    bestEl.textContent = fmtBest(bid);
+    showNum(bestEl, fmtBest(bid));
     const line = msg || (game.label + ': ' + fmt(bid, score) + '.');
     if (title) sfx.win(); else sfx.lose();
     // The Daily Word Ladder is one try a day: its game over goes back to the front page instead of playing again.
@@ -1418,7 +1420,7 @@
   // match counts like any finished game (best score, streak, badges), but the game stays on the screen and keeps running.
   function ended(score) {
     const prev = store.get(id), better = score > 0 && (prev === null || score > prev);
-    if (better) { store.set(id, score); bestEl.textContent = fmtBest(id); }
+    if (better) { store.set(id, score); showNum(bestEl, fmtBest(id)); }
     if (window.track) window.track('game_over', { game_name: id, score });
     emit('over', { id, board: id, score, prev, better, lowerWins: false, daily, title: game.title, none: false });
   }
@@ -1500,7 +1502,7 @@
     screen.style.setProperty('--c', game.color);
     $('#gtitle').textContent = game.title + (daily ? ' · Daily' : ''); $('#slabel').textContent = game.label;
     $('#blabel').textContent = game.bestLabel || (game.lowerWins ? 'Fewest' : 'Best');
-    bestEl.textContent = fmtBest(game.boardId || gid); $('#hint').innerHTML = game.hint + (!PAGE && !daily && cardOf(gid) ? ' <a href="' + ROOT + 'games/' + gid + '.html">Tips and full guide</a>' : ''); // On the front page: the way to the game's own page.
+    showNum(bestEl, fmtBest(game.boardId || gid)); $('#hint').innerHTML = game.hint + (!PAGE && !daily && cardOf(gid) ? ' <a href="' + ROOT + 'games/' + gid + '.html">Tips and full guide</a>' : ''); // On the front page: the way to the game's own page.
     $('#mem').hidden = !game.dom; cv.hidden = !!game.dom;
     watchStart();
     if (!game.dom) {
@@ -1900,7 +1902,7 @@
     scores: async (gid) => { const { data, error } = await api(boardUrl(gid)); if (error || !data || !Array.isArray(data.scores)) return null; told(gid, data); return data; },
     root: ROOT, // The site's top folder, for files a game reads (like the Higher or Lower questions).
     // For games with a board per track: show the best score for that board at the top of the game screen.
-    best: (bid) => { bestEl.textContent = fmtBest(bid); },
+    best: (bid) => { showNum(bestEl, fmtBest(bid)); },
     fmt,
     // For js/ticker.js: opens the Leaderboard page on one board (a game, or an Apex GP track). Front page only.
     boards: (bid) => { if (boards) openBoards(bid); },

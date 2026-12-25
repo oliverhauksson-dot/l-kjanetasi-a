@@ -138,7 +138,7 @@
   if (/^\d{1,8}(\.\d+)?$/.test(q.get('beat') || '')) {
     const day = q.has('daily') ? q.get('on') || A.today() : null;
     const gid = day ? A.dailyGame(day) : q.get('play');
-    const from = String(q.get('from') || '').toUpperCase().replace(/[^A-Z0-9 _-]/g, '').slice(0, 12).trim() || 'Your friend';
+    const from = String(q.get('from') || '').toUpperCase().replace(/[^A-Z0-9 _-]/g, '').slice(0, 12).trim() || 'your friend';
     // board: a game with a board per track (Apex GP) also says which track (&board=gpvalley).
     const its = ((gid && card(gid) && card(gid).dataset.boards) || '').split(',').map((b) => b.split(':')[0]);
     const board = !day && its.includes(q.get('board')) ? q.get('board') : gid;
@@ -193,7 +193,7 @@
       const gap = Math.abs(chal.score - d.score);
       const note = el('span', 'chalres', won
         ? '🏆 You beat ' + chal.from + '\'s ' + show(chal.score) + '!'
-        : chal.from + '\'s ' + show(chal.score) + ' still stands. ' + (gap === 0 ? 'You tied it, one more!' : timed() ? (gap / 100).toFixed(2) + ' s faster to go.' : gap + (d.lowerWins ? ' fewer' : ' more') + ' to go.'));
+        : chal.from[0].toUpperCase() + chal.from.slice(1) + '\'s ' + show(chal.score) + ' still stands. ' + (gap === 0 ? 'You tied it, one more!' : timed() ? (gap / 100).toFixed(2) + ' s faster to go.' : gap + (d.lowerWins ? ' fewer' : ' more') + ' to go.'));
       line.append(' ', note);
       if (won && !chal.won) { chal.won = true; P.beat++; }
       paintChal(d);

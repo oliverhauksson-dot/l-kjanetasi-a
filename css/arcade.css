@@ -1031,7 +1031,8 @@ html.touchui .game.full .hud .stat b { font-size: 14px; }
   html.touchui .game.full .hud .stat { order: 5; text-align: center; justify-items: center; }
   html.touchui .game.full .hud .stat:first-of-type { margin-top: auto; }
   html.touchui .game.full .hud .stat span { font-size: 8px; max-width: 60px; overflow: hidden; text-overflow: ellipsis; }
-  html.touchui .game.full .hud .stat b { font-size: 12px; }
+  html.touchui .game.full .hud .stat b { font-size: 12px; white-space: nowrap; }
+  html.touchui .game.full .hud .stat b.long { font-size: 8px; }
 }
 /* The first-game messages (badges, streaks) come up from the bottom while a game is open, not over ◀ and the score. */
 html.touchui.lock .toasts { top: auto; bottom: max(14px, env(safe-area-inset-bottom)); }

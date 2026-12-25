@@ -68,12 +68,14 @@
     let data = null;
     try { data = await res.json(); } catch (e) {}
     if (res.ok && data && data.ok) return data;
-    const kind = { 403: 'wrong', 429: 'wait', 503: 'setup', 404: 'old', 405: 'old', 501: 'old' }[res.status] || 'error';
+    const crowd = res.status === 429 && !/password/i.test((data && data.error) || ''); // Only too many requests from this address (a school) in 10 seconds: no reason to lock the page.
+    const kind = crowd ? 'crowd' : { 403: 'wrong', 429: 'wait', 503: 'setup', 404: 'old', 405: 'old', 501: 'old' }[res.status] || 'error';
     throw { kind, text: data && data.error, gone: !!(data && data.gone) };
   }
   const SAY = {
     wrong: 'Wrong password.',
     wait: 'Too many wrong tries. Try again in 15 minutes.',
+    crowd: 'The server is busy. Try again in a few seconds.',
     offline: 'Could not reach the server. Check the internet and try again.',
     error: 'The server could not answer. Try again in a moment.',
     setup: 'No admin password has been set yet.',
@@ -705,11 +707,10 @@
       if (r.names.length === 1) showWho(r.names[0]); else { $('who').hidden = true; whoName = ''; }
     } catch (err) { if (err.kind === 'wrong' || err.kind === 'wait') lock(SAY[err.kind], true); else toast(err.text || SAY[err.kind] || SAY.error); }
   });
-  $('banform').addEventListener('submit', (e) => {
-    e.preventDefault();
+  $('banform').addEventListener('submit', (e) => { e.preventDefault(); if ($('banname').value.trim()) $('banbtn').click(); }); // Enter counts as the first tap.
+  sure($('banbtn'), () => {
     const name = $('banname').value.trim();
-    if (!name) return;
-    act('ban', { name }, (r) => { $('banname').value = ''; toast(r.name + ' is banned and off every board.'); });
+    if (name) act('ban', { name }, (r) => { $('banname').value = ''; toast(r.name + ' is banned and off every board.'); });
   });
   function banned() {
     const ul = $('banned');
@@ -941,5 +942,7 @@
     }
   });
 
+  // Going to another page in this tab locks the admin page: browsers keep a page for the Back button just as it was left.
+  window.addEventListener('pagehide', () => { if (key) lock(''); });
   $('key').focus();
 })();
