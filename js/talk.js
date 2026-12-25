@@ -155,7 +155,7 @@
     hideTip(); untold = false;
     if (playing()) { after = true; return; } // From a notification, in the middle of a game: after the game.
     try { await show(); await fetchBox(); } catch (e) { return; }
-    if (!open && !playing()) T.box.open();
+    if (!open && !playing() && !document.getElementById('signin-pop')) T.box.open(); // The sign-in box can come while the chat is still loading.
   }
   const T = window.JurtuTalk = {
     ROOT, FACE, load, save, note, makeKey, ask, paint, playing, start, box: null,

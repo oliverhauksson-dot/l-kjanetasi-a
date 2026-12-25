@@ -1540,7 +1540,13 @@
     daily = day || null;
     if (!daily) Math.random = realRandom;
     let g;
-    try { g = await load(gid); } catch (e) {
+    // On a slow line nothing would show for seconds, on a page that is locked for full screen already. So the game screen comes first.
+    const late = GAMES[gid] ? 0 : setTimeout(() => {
+      if (ask !== openAsk || !screen.hidden) return;
+      $('#gtitle').textContent = $('#hint').textContent = ''; showOverlay('Loading...', '', '', null); showScreen(true); fit();
+    }, 600);
+    try { g = await load(gid); clearTimeout(late); } catch (e) {
+      clearTimeout(late);
       if (ask !== openAsk) return; // Another game was picked in the meantime.
       if (newer) { // This page is from before the last update: load it again, with the game that was picked.
         if (PAGE === gid) { location.hash = 'play'; location.reload(); } else location.replace(ROOT + (day ? '?daily' : '?play=' + gid));
@@ -2039,4 +2045,6 @@
   else if (params.has('board') && !params.has('beat')) openBoards(params.get('board')); // With beat= it is a friend's challenge on that board (Apex GP track, Smoothie Slice mode): the game opens.
   else if (startId && document.querySelector('[data-game="' + CSS.escape(startId) + '"]')) { setFull(true); openGame(startId); }
   else maybeAskSignIn();
+  // A game that a link opened starts by itself. If Google's cookie message comes over it (visitors in Europe), it waits.
+  if (isFull()) { let n = 0; const t = setInterval(() => { if (cookieBoxOpen() && phase === 'play') { pause(); clearInterval(t); } else if (++n > 60) clearInterval(t); }, 250); }
 })();
