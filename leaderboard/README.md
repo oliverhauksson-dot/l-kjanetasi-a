@@ -320,4 +320,5 @@ A game with no leaderboard still needs a line, so its plays are counted for "mos
 ## What was taken out (December 2026)
 
 The old chat between players, the weekly boards, the old Daily Challenge boards and Blackjack are gone from `worker.js`: the site had
-stopped using all four. Their old tables are still in the database and nothing reads them. Nothing was deleted from the database.
+stopped using all four. Their old tables may still be in the database (`scores`, `daily`, `rooms`, `members`, `messages`, `blocks`,
+`reports`, `kicked`, `hits`). Nothing reads them, and `DROP TABLE IF EXISTS` in the D1 console takes one away for good.

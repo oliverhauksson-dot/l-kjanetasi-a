@@ -354,15 +354,27 @@
     const to = unread.length ? (unread.length === 1 ? unread[0] : null) : chats.find((c) => book[c.id]) || (chats.length === 1 ? chats[0] : null);
     if (to) goChat(to.id); else goList();
   }
+  // On a phone the window covers the page, so it looks like a page of its own and the Back button closes it. For that it gets a
+  // step in the browser's history. js/arcade.js and js/sidebar.js ask T.box.back() first if a Back was only about that step.
+  let step = false, own = 0, seen = null, ours = false;
+  function stepBack(e) {
+    if (e === seen) return ours;
+    seen = e; ours = true;
+    if (own) own--; else if (step && !(history.state && history.state.talk)) { step = false; close(); } else ours = false;
+    return ours;
+  }
+  window.addEventListener('popstate', stepBack);
   function open() {
     if (isOpen || T.playing()) return;
     isOpen = true; from = document.activeElement;
+    if (phone.matches) { try { history.pushState(Object.assign({}, history.state, { talk: 1 }), ''); step = true; } catch (e) {} }
     win.hidden = false; dim.hidden = false; T.opened(true); size();
     begin(); tick();
   }
   function close() {
     if (!isOpen) return;
     isOpen = false; run++; notice = ''; clearTimeout(timer);
+    if (step) { step = false; if (history.state && history.state.talk) { own++; try { history.back(); } catch (e) { own--; } } }
     const inside = win.contains(document.activeElement) || document.activeElement === document.body;
     const bar = win.querySelector('.talk-sure'); if (bar) bar.remove();
     win.hidden = true; dim.hidden = true; T.opened(false);
@@ -405,7 +417,7 @@
   if (phone.addEventListener) phone.addEventListener('change', size);
 
   T.box = {
-    open, close,
+    open, close, back: stepBack,
     // js/talk.js heard of an answer: show it at once.
     async news(n) { if (!isOpen || busy || view === 'wait' || n <= total()) return; await refresh(); if (isOpen && !busy && n > total()) await list(); },
     // Another tab changed what is on this device, or (other) another player is here now: "Switch player".

@@ -1609,12 +1609,15 @@ async function talkSend(db, owner, body, whoIn) {
     const same = text.length < 20 ? 0 : (await db.prepare('SELECT COUNT(DISTINCT talk) AS n FROM (SELECT talk, me, text, at FROM talkmsgs ORDER BY id DESC LIMIT 200) WHERE me = 0 AND text = ? AND at > ?').bind(text, now - 864e5).first()).n;
     if (links >= 2 || same >= 3) state = 'spam';
   }
-  await db.batch([
-    ...(isNew ? [db.prepare('INSERT INTO talks (id, owner, kind, state, at, last, lastby, spamat) VALUES (?1, ?2, ?3, ?4, ?5, ?5, 0, ?6) ON CONFLICT DO NOTHING').bind(id, owner, body.kind, state, now, state === 'spam' ? now : 0)] : []),
-    db.prepare('INSERT INTO talkmsgs (talk, me, text, at, mid) SELECT ?1, 0, ?2, ?3, ?4 WHERE EXISTS (SELECT 1 FROM talks WHERE id = ?1 AND owner = ?5) ON CONFLICT DO NOTHING').bind(id, text, now, mid, owner),
+  // The two limits are in here once more, for messages that are sent at the very same moment.
+  const done = await db.batch([
+    ...(isNew ? [db.prepare(`INSERT INTO talks (id, owner, kind, state, at, last, lastby, spamat) SELECT ?1, ?2, ?3, ?4, ?5, ?5, 0, ?6 WHERE (SELECT COUNT(*) FROM talks WHERE owner = ?2) < ${TALK_MINE} ON CONFLICT DO NOTHING`).bind(id, owner, body.kind, state, now, state === 'spam' ? now : 0)] : []),
+    db.prepare(`INSERT INTO talkmsgs (talk, me, text, at, mid) SELECT ?1, 0, ?2, ?3, ?4 WHERE EXISTS (SELECT 1 FROM talks WHERE id = ?1 AND owner = ?5)
+      AND (SELECT COUNT(*) FROM (SELECT me FROM talkmsgs WHERE talk = ?1 ORDER BY id DESC LIMIT ${TALK_ROW}) WHERE me = 0) < ${TALK_ROW} ON CONFLICT DO NOTHING`).bind(id, text, now, mid, owner),
     // A new message opens a solved chat again.
-    db.prepare("UPDATE talks SET last = ?1, lastby = 0, state = CASE WHEN state = 'done' THEN 'open' ELSE state END WHERE id = ?2 AND owner = ?3").bind(now, id, owner),
+    db.prepare("UPDATE talks SET last = ?1, lastby = 0, state = CASE WHEN state = 'done' THEN 'open' ELSE state END WHERE id = ?2 AND owner = ?3 AND EXISTS (SELECT 1 FROM talkmsgs WHERE talk = ?2 AND mid = ?4)").bind(now, id, owner, mid),
   ]);
+  if (!done[isNew ? 1 : 0].meta.changes && !done[isNew ? 2 : 1].meta.changes) return talkNo('That is a lot of messages at once. Wait a little and try again.', 429);
   return talkOne(db, owner, id, false);
 }
 

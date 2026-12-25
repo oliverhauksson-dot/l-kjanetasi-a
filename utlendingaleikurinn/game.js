@@ -724,7 +724,7 @@
       box.appendChild(head);
       const names = Object.keys(m.scores);
       const tierOf = (n) => { const x = m.res[n]; return x && x.a ? x.tier : 0; };
-      const said = (n) => { const x = m.res[n], a = x && x.a ? P.byKey[x.a] : null; return a ? a.name : x && x.a ? x.a : (x ? 'gave up' : 'no answer'); };
+      const said = (n) => { const x = m.res[n], a = x && x.a ? P.byKey[x.a] : null; return a ? a.name : x && x.a ? 'an answer this page doesn\'t know' : (x ? 'gave up' : 'no answer'); }; // Never the bare text: a script could put rude words in it.
       const cards = names.map((n) => {
         const x = m.res[n], t = tierOf(n);
         return { who: n, ans: said(n), tier: t, m: TIER_PTS[t] * 10, only: !!(x && x.only), me: n === S.name, label: t ? '+' + TIER_PTS[t] : '0', mine: t ? '+' + x.pts : '0' };

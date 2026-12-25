@@ -218,7 +218,8 @@
   // Searching looks through every game, so a picked category lets go.
   if (box) box.addEventListener('input', () => { if (current && box.value) { history.replaceState(history.state, '', plain()); show(''); } });
   // The browser's Back and Forward buttons move between the categories.
-  window.addEventListener('popstate', () => act(hashKey(location.hash), 'back'));
+  const talkStep = (e) => { const t = window.JurtuTalk; return !!(t && t.box && t.box.back(e)); }; // Only the chat window (js/talk-box.js) was closed.
+  window.addEventListener('popstate', (e) => { if (!talkStep(e)) act(hashKey(location.hash), 'back'); });
   window.addEventListener('hashchange', () => { const key = hashKey(location.hash); if (key !== current) act(key, 'back'); });
 
   // When the page opens: after js/arcade.js and js/popular.js have set up the cards.

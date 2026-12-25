@@ -1572,7 +1572,8 @@
   });
   $('#back').addEventListener('click', () => closeGame());
   let closingFromBack = false;
-  window.addEventListener('popstate', () => {
+  window.addEventListener('popstate', (e) => {
+    const talk = window.JurtuTalk; if (talk && talk.box && talk.box.back(e)) return; // Only the chat window (js/talk-box.js) was closed.
     if (ownBacks) {
       // The step back that closeGame asked for has arrived: it is not the player's back button. If the player already
       // opened another game in the meantime, that game stays open and gets a history step of its own.
