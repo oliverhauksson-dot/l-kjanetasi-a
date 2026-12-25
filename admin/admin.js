@@ -62,6 +62,7 @@
       res = await fetch(API + '/api/admin', {
         method: 'POST', headers: { 'content-type': 'application/json' }, cache: 'no-store', referrerPolicy: 'no-referrer',
         body: JSON.stringify(Object.assign({ key, act }, more)),
+        signal: window.AbortSignal && AbortSignal.timeout ? AbortSignal.timeout(30000) : undefined, // A stuck connection must not block the buttons for minutes.
       });
     } catch (e) { throw { kind: 'offline' }; }
     let data = null;
@@ -809,8 +810,10 @@
   }
   // One change to the open chat. The server answers with the chat as it is now.
   let talkBusy = false;
+  const BUSY = 'Not done yet: the last one is still on its way to the server. Try again in a moment.';
   async function talkAct(name, more, done) {
-    if (talkBusy || !M.chat) return;
+    if (talkBusy) { toast(BUSY); return; }
+    if (!M.chat) return;
     talkBusy = true; document.body.classList.add('busy');
     const id = M.chat.id;
     try {
@@ -851,12 +854,16 @@
     text.id = 'answer'; label.htmlFor = 'answer'; text.rows = 3; text.maxLength = 4000; text.placeholder = 'Write an answer'; text.value = M.drafts[c.id] || '';
     text.addEventListener('input', () => { M.drafts[c.id] = text.value; });
     const reply = async (done) => {
-      if (talkBusy) return;
+      if (talkBusy) { if (!text.readOnly) toast(BUSY); return; } // readOnly: a double click, this answer is the one on its way.
       const said = text.value.trim(); if (!said) { text.focus(); return; }
       // The same answer keeps its id until it has arrived, so a bad connection can't send it twice.
       const mid = M.mids[c.id] && M.mids[c.id].said === said ? M.mids[c.id] : (M.mids[c.id] = { said, mid: crypto.randomUUID() });
       text.readOnly = true;
-      await talkAct('talkreply', { text: said, mid: mid.mid, done }, () => { delete M.drafts[c.id]; delete M.mids[c.id]; toast(done ? 'Sent and solved.' : 'Sent.'); });
+      await talkAct('talkreply', { text: said, mid: mid.mid, done }, () => {
+        delete M.drafts[c.id]; delete M.mids[c.id];
+        const now = M.chat && M.chat.id === c.id ? M.chat.msgs.slice(c.msgs.length) : null; // null: another chat is open by now.
+        toast(now && now.some((m) => !m.me) ? 'Sent. But the player had just written something new: read it above your answer.' : 'Sent' + (now ? '' : ' to ' + c.as) + (done ? ' and solved.' : '.'));
+      });
       text.readOnly = false;
     };
     form.addEventListener('submit', (e) => { e.preventDefault(); reply(false); });
@@ -913,7 +920,7 @@
   }
   $('refresh').addEventListener('click', async () => {
     $('state').textContent = 'Loading…';
-    try { S = await call('see'); paint(); visits(); } catch (e) {
+    try { S = await call('see'); paint(); visits(); freshTalks(); } catch (e) {
       if (e.kind === 'wrong' || e.kind === 'wait') lock(SAY[e.kind], true); else $('state').textContent = SAY[e.kind] || SAY.error;
     }
   });

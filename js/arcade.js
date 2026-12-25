@@ -892,6 +892,7 @@
       if (localStorage.getItem(k + '@' + name) !== null) return; // Put away already: what is here now is somebody else's.
       move(k, k + '@' + name);
     } catch (e) {} });
+    try { if (localStorage.getItem('arcade:talk') === null && localStorage.getItem('arcade:talk@')) move('arcade:talk@', 'arcade:talk'); } catch (e) {} // A guest's chats (see takeOut()).
     emit('own');
   }
   function takeOut(name) {
@@ -903,6 +904,10 @@
     OWN_SAVES.forEach((k) => { try {
       const was = localStorage.getItem(k + '@' + name);
       if (was === null) return;
+      if (k === 'arcade:talk') { // The key to a guest's chats is not a game save: without it nobody could ever read the answers.
+        if (!was) { localStorage.removeItem(k + '@' + name); return; } // This name had no chats: the guest's go along, as with a new name.
+        if (localStorage.getItem(k)) move(k, k + '@'); // It has its own: the guest's wait until "Switch player" (putAway()).
+      }
       localStorage.removeItem(k); // What is here now is a guest's.
       if (was) move(k + '@' + name, k); else localStorage.removeItem(k + '@' + name);
       moved = true;

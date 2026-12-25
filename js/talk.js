@@ -185,7 +185,13 @@
   });
   // Another tab read an answer or wrote something, or "Switch player" was pressed there.
   mine = (load() || {}).key || '';
-  window.addEventListener('storage', (e) => { if (e.key === KEEP || e.key === null) { paint(); mine = (load() || {}).key || ''; if (T.box) T.box.own(); } });
+  // There js/arcade.js puts a key away under arcade:talk@<name>, or takes one out: then somebody else is here now.
+  window.addEventListener('storage', (e) => {
+    const other = !!e.key && e.key.startsWith(KEEP + '@');
+    if (!other && e.key !== KEEP && e.key !== null) return;
+    if (other) try { sessionStorage.removeItem('arcade:talk-draft'); } catch (err) {}
+    paint(); mine = (load() || {}).key || ''; if (T.box) T.box.own(other);
+  });
   // "Switch player": js/arcade.js has put the key of the one before away. What they were writing goes, and so do their
   // notifications: the next player must not get "Jurtu answered you" about somebody else's chat.
   function swapped() {

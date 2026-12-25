@@ -116,9 +116,11 @@
       b.dataset.kind = k; pick.append(b);
     }
     const mark = () => { pick.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.kind === kind))); hint(kind ? KINDS[kind][2] : 'Write your message'); };
-    const more = el('a', '', 'Privacy policy'); more.href = T.ROOT + 'privacy.html#talk';
+    const more = el('a', '', 'Privacy policy'); more.href = T.ROOT + 'privacy.html#chat'; // Not #talk: that opens the chat, on every page.
+    more.addEventListener('click', () => { if (phone.matches) close(); }); // On a phone it would cover the page it goes to.
     const safe = el('div', 'talk-safe', icon(ICON.lock), el('p', '', 'Anonymous, even when you are signed in. Please don’t write your real name, PIN, phone number or address. ', more));
     body.append(hi, el('p', 'talk-q', 'What is it about?'), pick, safe);
+    text.disabled = send.disabled = false;
     if (info.closed) shutUp(); else say(missed.new);
     mark(); form.classList.toggle('off', !!info.closed); notice = '';
   }
@@ -230,20 +232,24 @@
       if (k !== key) return;
       if (!r.ok && !r.gone) { yes.disabled = false; say(r.error); return; }
       bar.remove(); drop(id, '', r.any === 0);
-      if (!chats.length && r.any) { const l = await list(); if (l && l.ok && view === 'new' && !text.value) goList(); } // Another tab started one more.
+      if (!chats.length && r.any && view === 'new') { const l = await list(); if (l && l.ok && view === 'new' && !text.value) goList(); } // Another tab started one more.
     }, 'Delete');
     bar.append(yes, button('talk-keep', () => { bar.remove(); bin.focus(); }, 'Keep'));
     body.before(bar); yes.focus();
+  }
+  // What was being written in a chat that is gone becomes a new message.
+  function moveOut(id, why) {
+    const d = book[id], was = book.new; store(id); delete missed[id];
+    store('new', { text: ((was ? was.text + '\n\n' : '') + d.text).slice(0, MOST), kind: was ? was.kind : '' }); missed.new = why;
   }
   // A chat that is not there any more. why: what to tell the player when it was not their own doing; then what they were writing
   // in it becomes a new message. last: the server has no chat left with this key. Then the key goes too, so a next message can't
   // be tied to the old ones. Never do that just because a list is empty: another tab may be sending the first message.
   function drop(id, why, last) {
-    const here = cur === id, lost = why ? (here ? text.value : (book[id] || {}).text || '').trim() : '', was = book.new;
-    chats = chats.filter((c) => c.id !== id); store(id); delete missed[id];
-    if (lost) { store('new', { text: ((was ? was.text + '\n\n' : '') + lost).slice(0, MOST), kind: was ? was.kind : '' }); missed.new = why; }
+    const here = cur === id, lost = !!why && !!book[id];
+    chats = chats.filter((c) => c.id !== id); if (lost) moveOut(id, why); else { store(id); delete missed[id]; }
     if (last && !info.closed) { const s = T.load(); if (s && s.key === key) T.save(null); key = ''; info = {}; T.paint(); } else keep();
-    if (!here) { if (view === 'list') paintList(); return; }
+    if (!here) { if (view === 'list') paintList(); else if (view === 'wait') begin(); return; } // 'wait': closed and opened again in the meantime.
     if (lost) { goNew(); focus(); return; }
     notice = why || ''; goList();
     if (why && view === 'new') say(why);
@@ -255,6 +261,9 @@
     if (mine !== run || k !== key) return null;
     if (!r.ok) return r;
     ahead = Date.now() - r.now; chats = r.talks; info = { as: r.as, told: r.told, push: r.push, closed: r.closed };
+    // A first message that arrived although no answer came: it is a chat now.
+    if (!busy && book.new && book.new.mid && chats.some((c) => c.mid === book.new.mid)) { store('new'); delete missed.new; }
+    if (!busy) for (const at of Object.keys(book)) if (at !== 'new' && at !== cur && !chats.some((c) => c.id === at)) moveOut(at, 'That chat is not there any more. You can send this as a new message.');
     keep();
     return r;
   }
@@ -269,11 +278,15 @@
     if (!r.ok) { if (!chat.msgs) { body.textContent = ''; body.append(again(r.error, () => goChat(id))); } return; }
     got(r);
   }
+  // The Send button lost the focus while it was off.
+  const refocus = () => { if (!isOpen) return; if (mouse.matches) text.focus({ preventScroll: true }); else if (!win.contains(document.activeElement)) win.focus({ preventScroll: true }); };
   const again = (msg, act) => el('div', 'talk-again', el('p', '', msg), button('talk-bb', act, 'Try again'));
   function got(r, jump) {
     ahead = Date.now() - r.now;
     const first = !chat.msgs, was = first ? 0 : chat.msgs.length, m = r.talk.msgs, last = m[m.length - 1];
     chat = r.talk; if (m.length !== was) lively = Date.now();
+    const d = book[chat.id];
+    if (d && d.mid && d.mid === chat.mid) { store(chat.id); delete missed[chat.id]; tried = null; text.value = ''; grow(); say(''); } // It arrived although no answer came.
     let c = chats.find((x) => x.id === chat.id);
     if (!c) { c = { id: chat.id }; chats.unshift(c); }
     const looking = isOpen && !document.hidden;
@@ -307,7 +320,7 @@
       if (r.gone) { drop(id, 'That chat is not there any more. You can send this as a new message.'); return; }
       if (r.closed) { info.closed = true; if (view === 'chat' || view === 'new') shutUp(); return; }
       missed[where] = r.error;
-      if (here) say(r.error); else if (view === 'list') paintList();
+      if (here) { say(r.error); refocus(); } else if (view === 'list') paintList();
       return;
     }
     tried = null; store(where);
@@ -315,7 +328,7 @@
     text.value = ''; grow();
     if (isNew) { cur = r.talk.id; chat = { id: cur, kind: r.talk.kind, done: false, msgs: null }; page('chat'); hint('Write a message'); }
     drawn = ''; got(r, true);
-    if (mouse.matches) text.focus(); else if (!win.contains(document.activeElement)) win.focus({ preventScroll: true }); // The send button lost the focus while it was off.
+    refocus();
     if (isNew) { const l = await list(); if (l && l.ok) { sub.textContent = 'You are ' + info.as; back.hidden = false; paintAfter(); body.scrollTop = body.scrollHeight; } }
   });
   text.addEventListener('input', () => { grow(); draft(); delete missed[spot()]; if (!text.disabled) say(''); });

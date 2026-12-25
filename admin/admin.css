@@ -219,6 +219,7 @@ input::placeholder, textarea::placeholder { color: #7783a8; }
 }
 @media (max-width: 560px) {
   body { padding: 18px 10px 72px; }
+  .tabs { flex-wrap: wrap; } /* All of them are on the screen, with the red numbers. */
   .panel { padding: 14px 12px; }
   .tile { padding: 12px 14px; }
   .tnum { font-size: 28px; }

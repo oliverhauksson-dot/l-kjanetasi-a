@@ -1378,12 +1378,15 @@ function talkText(raw) {
 }
 const talkEmpty = (text) => !/[\p{L}\p{N}\p{Extended_Pictographic}?!]/u.test(text); // Only dots, spaces or invisible letters.
 // The internet address, scrambled for talkhits only, and in another way every hour (or day): when. The secret is needed because
-// there are few enough addresses to try them all. ADMIN_KEY is always there where the owner can answer. One home can have 256
-// of the blocks homeOf() makes of the newer addresses, so here they count together: half of the fourth group is left out.
+// there are few enough addresses to try them all. Without VISITOR_KEY it is a random one that is only in the memory of this
+// Worker, so then another copy of the Worker counts by itself. Never ADMIN_KEY: somebody with a copy of the database could
+// guess passwords with it. One home can have 256 of the blocks homeOf() makes of the newer addresses, so here they count
+// together: half of the fourth group is left out.
+let talkSalt = '';
 async function talkWho(request, env, when) {
   const ip = homeOf(request.headers.get('cf-connecting-ip') || ''), g = ip.split(':');
   if (g.length === 4) g[3] = g[3].padStart(4, '0').slice(0, 2);
-  const secret = [env.VISITOR_KEY, env.ADMIN_KEY].map((k) => (typeof k === 'string' ? k.trim() : '')).find(Boolean) || '';
+  const secret = (typeof env.VISITOR_KEY === 'string' && env.VISITOR_KEY.trim()) || (talkSalt = talkSalt || crypto.randomUUID());
   return (await talkHash('who', g.join(':') + '|' + when + '|' + secret)).slice(0, 24);
 }
 // Counts one more for who in slot, unless there are most already: then nothing is written and the answer is false.
@@ -1436,11 +1439,13 @@ async function talk(request, env) {
   }
   return json({ error: 'Bad request' }, 400);
 }
-// The player's chats, the one with the newest message first. A player is not told that a chat was filed as spam.
+// The player's chats, the one with the newest message first. A player is not told that a chat was filed as spam. mid: the id of
+// the message that started it, so the browser sees that a message arrived although no answer came.
 async function talkList(db, owner) {
   const [chats, blocked, told] = await db.batch([
     db.prepare(`SELECT t.id, t.kind, t.state, t.last, t.lastby,
       (SELECT text FROM talkmsgs m WHERE m.talk = t.id ORDER BY m.id LIMIT 1) AS first,
+      (SELECT mid FROM talkmsgs m WHERE m.talk = t.id ORDER BY m.id LIMIT 1) AS mid,
       (SELECT text FROM talkmsgs m WHERE m.talk = t.id ORDER BY m.id DESC LIMIT 1) AS newest,
       (SELECT COUNT(*) FROM talkmsgs m WHERE m.talk = t.id AND m.id > t.seen AND m.me = 1) AS n
       FROM talks t WHERE t.owner = ? ORDER BY t.last DESC`).bind(owner),
@@ -1450,21 +1455,21 @@ async function talkList(db, owner) {
   const cut = (s) => [...String(s || '')].slice(0, 120).join('');
   return json({
     ok: true, now: Date.now(), as: talkName(owner), closed: !!blocked.results[0], told: !!told.results[0], push: chats.results.length ? await pushName(db) : null,
-    talks: chats.results.map((t) => ({ id: t.id, kind: t.kind, done: t.state === 'done', last: t.last, mine: !t.lastby, first: cut(t.first), newest: cut(t.newest), n: t.n })),
+    talks: chats.results.map((t) => ({ id: t.id, kind: t.kind, done: t.state === 'done', last: t.last, mine: !t.lastby, first: cut(t.first), newest: cut(t.newest), n: t.n, mid: t.mid })),
   });
 }
 // One chat with its messages, oldest first. n: the answers in it that are not read yet. seen: now they are, the player has
-// them on the screen.
+// them on the screen. mid: the id of the player's own newest message.
 async function talkOne(db, owner, id, seen) {
   const [chat, msgs] = await db.batch([
     db.prepare('SELECT id, kind, state, seen FROM talks WHERE id = ? AND owner = ?').bind(id, owner),
-    db.prepare(`SELECT id, me, text, at FROM talkmsgs WHERE talk = ?1 AND EXISTS (SELECT 1 FROM talks WHERE id = ?1 AND owner = ?2) ORDER BY id DESC LIMIT ${TALK_SHOW}`).bind(id, owner),
+    db.prepare(`SELECT id, me, text, at, mid FROM talkmsgs WHERE talk = ?1 AND EXISTS (SELECT 1 FROM talks WHERE id = ?1 AND owner = ?2) ORDER BY id DESC LIMIT ${TALK_SHOW}`).bind(id, owner),
   ]);
   const t = chat.results[0];
   if (!t) return json(TALK_GONE, 404);
   const list = msgs.results.reverse(), newest = list.reduce((n, m) => (m.me ? m.id : n), 0);
   if (seen && newest > t.seen) await db.prepare('UPDATE talks SET seen = ?1 WHERE id = ?2 AND owner = ?3 AND seen < ?1').bind(newest, id, owner).run();
-  return json({ ok: true, now: Date.now(), talk: { id: t.id, kind: t.kind, done: t.state === 'done', n: seen ? 0 : list.filter((m) => m.me && m.id > t.seen).length, msgs: list.map((m) => ({ me: !m.me, text: m.text, at: m.at })) } });
+  return json({ ok: true, now: Date.now(), talk: { id: t.id, kind: t.kind, done: t.state === 'done', n: seen ? 0 : list.filter((m) => m.me && m.id > t.seen).length, mid: list.reduce((v, m) => (m.me ? v : m.mid), null), msgs: list.map((m) => ({ me: !m.me, text: m.text, at: m.at })) } });
 }
 async function talkSend(db, owner, body, whoIn) {
   const mid = body.mid, isNew = body.talk === undefined, long = 'That message is too long. Please make it shorter.';

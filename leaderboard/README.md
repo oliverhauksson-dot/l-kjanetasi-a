@@ -177,8 +177,9 @@ the database keeps a scrambled copy of it. Their leaderboard name, PIN and inter
 they are signed in. You see a made-up name, like Sleepy Penguin 42, that stays the same for all chats of one player.
 Two things in Cloudflare keep it that way:
 
-- Set `VISITOR_KEY` (see above). The counts against spam hold a scrambled copy of the internet address, and the secret is what
-  stops somebody with a copy of the database from working the address out.
+- Set `VISITOR_KEY` (see above). The Worker keeps a scrambled copy of internet addresses to stop spam and cheating, and the
+  secret is what stops somebody with a copy of the database from working the addresses out. The limits per connection below
+  count better with it too.
 - Keep **invocation logs** off for this Worker (Settings > Observability): they hold a line with the internet address and the
   time of every request, and somebody could lay those beside the times of the messages.
 
