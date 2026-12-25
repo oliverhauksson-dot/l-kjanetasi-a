@@ -10,10 +10,14 @@
      list (in utlendingaleikurinn/questions.js) and send only a valid answer's key and how rare it is (tier 1-4).
    - When everyone has answered, or the time is up, the room shows all answers. Rarer answers score more, and an answer
      nobody else in the room gave gets a bonus. After the last question comes the podium, then back to the lobby.
-   - Nothing is saved anywhere: there is no leaderboard. When the last player leaves, the room is wiped.
+   - Nothing is saved anywhere: there is no leaderboard. When the last player leaves, the room waits 3 minutes for
+     someone to come back (a phone often drops the line while its player sends the code to a friend). Then it is wiped.
    Scores are kept by name, so a player whose phone drops out can join again with the same name and keep their points.
+   The phone sends a random key of its own too: with the same name and key it takes its old place, also when the room
+   hasn't noticed yet that the old line is dead.
 
-   Address: wss://pocketarcade.net/api/race/quiz/<CODE>?name=<NAME>[&make=1]   (make=1 makes the room)
+   Address: wss://pocketarcade.net/api/race/quiz/<CODE>?name=<NAME>[&key=<KEY>][&make=1]
+            (make=1 makes the room; pages from before the key don't send one)
    Messages from a player (JSON text):
      {t:'set', n, secs}        the host sets the number of questions (5, 7, 10) and seconds (20, 30, 45) (lobby)
      {t:'start', qs}           the host starts: the question ids, n of them (lobby)
@@ -30,6 +34,7 @@
      {t:'end', scores, best: {name, a, id, pts}}   the game is over (podium)
      {t:'error', msg}          then the line closes (msg 'taken' means: that code is in use, pick another) */
 import { DurableObject } from 'cloudflare:workers';
+import { Flood } from './flood.js';
 
 const MAX = 8; // Players in a room.
 const COUNTS = [5, 7, 10];
@@ -38,18 +43,22 @@ const TIER_PTS = [0, 10, 25, 50, 100]; // Tier 1 = the answer everyone thinks of
 const ONLY = 25; // Bonus for an answer nobody else in the room gave (when at least 2 players answered).
 const GRACE = 1500; // Extra time for slow phone lines after the clock hits 0.
 const REVEAL = 11000; // How long the answers stay up before the next question (the sinking takes up to ~6 s).
-const FLOOD = 20; // Messages one player may send in a second.
+const EMPTY = 180000; // How long a room without players is kept.
+const FLOOD_JAR = 60; // Messages one player may send at once. A script that goes on is cut off (flood.js).
 
 // Names that are refused: the same lists as the race rooms in worker.js (copied, so this file stands on its own).
 const LONG = ['FUCK', 'SHIT', 'CUNT', 'BITCH', 'DICK', 'COCK', 'PUSSY', 'WHORE', 'SLUT', 'FAG', 'NIGG', 'NIGA', 'RETARD',
   'PENIS', 'VAGINA', 'BOOB', 'PORN', 'NAZI', 'HITLER', 'KKK', 'WANK', 'TWAT', 'BASTARD', 'ASSHOLE', 'DILDO',
-  'KUNTA', 'TYPPI', 'HORA', 'HELVIT', 'DJOFULL', 'FOKK'];
+  'KUNTA', 'TYPPI', 'HELVIT', 'DJOFULL', 'FOKK'];
 const SHORT = ['ASS', 'TIT', 'TITS', 'SEX', 'CUM', 'FAP', 'GAY', 'HOMO', 'PISS', 'POO', 'POOP', 'JEW', 'KYS', 'FU', 'STFU', 'WTF', 'RAPE'];
 function rude(name) {
   const flat = name.replace(/[ _-]/g, '').replace(/0/g, 'O').replace(/1/g, 'I').replace(/3/g, 'E').replace(/4/g, 'A').replace(/5/g, 'S').replace(/7/g, 'T').replace(/8/g, 'B');
-  return SHORT.includes(flat) || LONG.some((w) => flat.includes(w));
+  // HORA is a rude word in Icelandic, but Thora, Thorarinn and Horatio are real names. A 6 or a 9 can stand for a G.
+  return SHORT.includes(flat) || /(?<!T)HORA(?!TI)/.test(flat) || /NIGG[AEU]|FAGGOT/.test(flat.replace(/[69]/g, 'G')) || LONG.some((w) => flat.includes(w));
 }
-const cleanName = (v) => String(v || '').toUpperCase().replace(/[^A-Z0-9 _-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 12);
+// Iceland's letters and accents become plain letters, as on the page itself: ÞÓRA is THORA.
+const cleanName = (v) => String(v || '').toUpperCase().replace(/Þ/g, 'TH').replace(/Ð/g, 'D').replace(/Æ/g, 'AE').replace(/[ÖØ]/g, 'O')
+  .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Z0-9 _-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 12);
 const ID = /^[a-z0-9-]{1,24}$/; // A question id or an answer key.
 
 export class QuizRoom extends DurableObject {
@@ -57,14 +66,14 @@ export class QuizRoom extends DurableObject {
     super(ctx, env);
     this.ctx = ctx;
     this.room = null;
-    this.flood = new Map();
+    this.flood = new Flood(FLOOD_JAR, FLOOD_JAR);
     ctx.blockConcurrencyWhile(async () => { this.room = (await ctx.storage.get('room')) || null; });
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
   }
 
   sockets(except) { return this.ctx.getWebSockets().filter((w) => w !== except && w.deserializeAttachment()); }
   players(except) { return this.sockets(except).map((w) => w.deserializeAttachment()).sort((a, b) => a.slot - b.slot); }
-  save() { this.ctx.storage.put('room', this.room); }
+  save() { this.room.at = Date.now(); this.ctx.storage.put('room', this.room); } // at: when something last happened here.
   send(ws, msg) { try { ws.send(typeof msg === 'string' ? msg : JSON.stringify(msg)); } catch (e) { /* That line just closed. */ } }
   all(msg, except) { const text = JSON.stringify(msg); for (const w of this.sockets(except)) this.send(w, text); }
   // The players taking part in the game that is on (by name).
@@ -84,28 +93,44 @@ export class QuizRoom extends DurableObject {
     const make = url.searchParams.get('make') === '1';
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
+    const asked = cleanName(url.searchParams.get('name')), key = String(url.searchParams.get('key') || '').slice(0, 40);
+    let old = null; // The place this same phone still has in the room, on a line that is dead or about to be closed.
+    if (key && !make) for (const w of this.sockets()) {
+      const p = w.deserializeAttachment();
+      if (p.key !== key || p.asked !== asked) continue;
+      old = p;
+      w.serializeAttachment(null);
+      try { w.close(4002, 'joined again'); } catch (e) { /* Already closed. */ }
+    }
     const others = this.players();
+    // Empty for too long: the room is over. The alarm wipes it, but one left behind by a restart has no alarm.
+    if (this.room && !old && !others.length && !(Date.now() - this.room.at < EMPTY)) { this.room = null; await this.ctx.storage.deleteAll(); }
     const refuse = (msg) => {
       server.accept();
       server.send(JSON.stringify({ t: 'error', msg }));
       server.close(4000, 'refused');
       return new Response(null, { status: 101, webSocket: client });
     };
-    if (make && others.length) return refuse('taken');
-    if (!make && !others.length) return refuse('No room with that code. Check the letters.');
+    if (make && this.room) return refuse('taken');
+    if (!make && !this.room) return refuse('No room with that code. Check the letters.');
     if (others.length >= MAX) return refuse('That room is full (' + MAX + ' players).');
-    if (make || !this.room) {
+    if (make) {
       this.room = { code, host: 0, next: 1, phase: 'lobby', n: 7, secs: 30, qs: [], i: -1, ends: 0, answers: {}, scores: {}, best: null };
       await this.ctx.storage.deleteAlarm();
+    } else if (!others.length && !old) { // The first one back in an empty room: the game goes on where it stopped.
+      const w = this.room;
+      if (w.phase === 'q') await this.ctx.storage.setAlarm(Math.max(w.ends + GRACE, Date.now() + 1000));
+      else if (w.phase === 'reveal') await this.ctx.storage.setAlarm(Date.now() + 1000);
+      else await this.ctx.storage.deleteAlarm();
     }
     const r = this.room;
     const used = new Set(others.map((p) => p.slot));
     let slot = 0; while (used.has(slot)) slot++;
-    let name = cleanName(url.searchParams.get('name'));
+    let name = old ? old.name : asked;
     if (!name || rude(name)) name = 'PLAYER ' + (slot + 1);
     const names = new Set(others.map((p) => p.name));
     if (names.has(name)) { let k = 2; while (names.has(name.slice(0, 10) + ' ' + k)) k++; name = name.slice(0, 10) + ' ' + k; }
-    const me = { id: r.next++, name, slot };
+    const me = { id: r.next++, name, slot, asked, key };
     if (!r.host || !others.some((p) => p.id === r.host)) r.host = me.id;
     this.ctx.acceptWebSocket(server);
     server.serializeAttachment(me);
@@ -117,10 +142,9 @@ export class QuizRoom extends DurableObject {
 
   async webSocketMessage(ws, msg) {
     const me = ws.deserializeAttachment(), r = this.room;
-    if (!me || !r || typeof msg !== 'string' || msg.length > 1000) return;
-    const sec = Math.floor(Date.now() / 1000), f = this.flood.get(me.id);
-    if (!f || f.sec !== sec) this.flood.set(me.id, { sec, n: 1 });
-    else if (++f.n > FLOOD) { try { ws.close(4001, 'too fast'); } catch (e) {} return; }
+    if (!me || !r) return;
+    if (this.flood.count(me.id) === 'cut') { try { ws.close(4001, 'too fast'); } catch (e) {} await this.left(ws); return; }
+    if (typeof msg !== 'string' || msg.length > 1000) return;
     let m; try { m = JSON.parse(msg); } catch (e) { return; }
     if (!m || typeof m !== 'object') return;
     const host = me.id === r.host;
@@ -197,6 +221,12 @@ export class QuizRoom extends DurableObject {
   async alarm() {
     const r = this.room;
     if (!r) return;
+    if (!this.players().length) { // Nobody is here: wipe the room when it has been empty for long enough.
+      const wait = r.at + EMPTY - Date.now();
+      if (wait > 0) await this.ctx.storage.setAlarm(Date.now() + wait);
+      else { this.room = null; await this.ctx.storage.deleteAll(); }
+      return;
+    }
     if (r.phase === 'q') await this.reveal();
     else if (r.phase === 'reveal') await this.after();
   }
@@ -211,7 +241,7 @@ export class QuizRoom extends DurableObject {
     if (!me || !r) return;
     ws.serializeAttachment(null);
     const rest = this.players(ws);
-    if (!rest.length) { this.room = null; await this.ctx.storage.deleteAlarm(); await this.ctx.storage.deleteAll(); return; }
+    if (!rest.length) { r.host = 0; this.save(); await this.ctx.storage.setAlarm(Date.now() + EMPTY); return; } // See alarm().
     if (r.host === me.id) r.host = rest[0].id;
     this.save();
     this.all(this.roomMsg(ws), ws);

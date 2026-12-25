@@ -11,11 +11,13 @@
    Change CACHE (v1 -> v2) only if you want every phone to throw away its saved copy.
    The two --- lines at the very top tell GitHub Pages to fill in the list of games from _data/games.json. */
 const CACHE = 'arcade-v1';
+// The time the site was published. It makes this file new at every update, so the offline copy of all the games is refreshed too.
+const BUILT = "{{ site.time | date: '%s' }}";
 const GAMES = [{% for g in site.data.games %}{% unless g.standalone %}'{{ g.id }}', {% endunless %}{% endfor %}'ladder']; // From _data/games.json. Word Ladder is only the Daily Challenge, so it is not in that list.
 // The 3D games: the ones with "three": true in _data/games.json. Offline they are no use without three.js, so their code is saved with it.
 const GAMES3D = [{% for g in site.data.games %}{% if g.three %}'{{ g.id }}', {% endif %}{% endfor %}];
 const THREE = new URL('js/vendor/three.module.min.js', self.location).href;
-const CORE = ['./', 'css/arcade.css', 'css/xmas.css', 'js/arcade.js', 'js/vendor/tween.umd.min.js', 'js/stats.js', 'js/season.js', 'js/countdowns.js', 'js/search.js', 'js/progress.js', 'js/popular.js', 'fonts/fonts.css',
+const CORE = ['./', 'css/arcade.css', 'js/arcade.js', 'js/vendor/tween.umd.min.js', 'js/stats.js', 'js/countdowns.js', 'js/search.js', 'js/progress.js', 'js/popular.js', 'fonts/fonts.css',
   'fonts/press-start-2p.woff2', 'fonts/ibm-plex-mono-400.woff2', 'fonts/ibm-plex-mono-600.woff2',
   'manifest.webmanifest', 'icons/icon-192.png',
   ...GAMES.filter((g) => !GAMES3D.includes(g)).map((g) => 'js/games/' + g + '.js')];
@@ -31,14 +33,21 @@ CORE.push('js/tv.js', 'tv/demo.json');
 CORE.push('js/ticker.js');
 // The world champion's crown in Snake (who wears it always comes from the internet; offline the last name heard of is shown).
 CORE.push('js/crown.js');
+// Counts who is on the site right now, for the admin page (offline it does nothing).
+CORE.push('js/here.js');
 // The sidebar on the left of every page, with Home, search and the game categories.
 CORE.push('css/sidebar.css', 'js/sidebar.js');
 // The top 5 and the rows of games on the front page, and the game picker of the Leaderboard on phones.
-CORE.push('js/shelves.js', 'js/boardpick.js');
+CORE.push('js/shelves.js', 'js/rows.js', 'js/boardpick.js');
+// Talk to Jurtu, the private chat with the owner (the chats themselves always come from the internet).
+CORE.push('css/talk.css', 'js/talk.js', 'js/talk-box.js');
 const HOME = new URL('./', self.location).href;
 
 self.addEventListener('install', (e) => {
   self.skipWaiting();
+  // This file only ever looks at GET (see 'fetch' below). Chrome can be told so: then a message to the server doesn't wait
+  // for this script to be started first, and the goodbye of a page that is being closed (js/here.js) is not lost.
+  if (e.addRoutes) e.waitUntil(e.addRoutes({ condition: { requestMethod: 'POST' }, source: 'network' }).catch(() => {}));
   e.waitUntil(saveCore());
 });
 
@@ -49,12 +58,26 @@ async function version() {
   try { const { v } = await (await fetch('version.json', { cache: 'no-store' })).json(); return /^\d+$/.test(v) ? '?v=' + v : ''; } catch (e) { return ''; }
 }
 
+// GitHub gives every file a new mark (ETag) each time the site is published, also the files that did not change. The mark
+// ends with the file's size, so a file with the same size is most likely the same file. That saves a returning visitor
+// about 0.3 MB of games after every update. A copy older than a week is always asked for again, in case it did change.
+const WEEK = 7 * 24 * 60 * 60 * 1000;
+const sizeOf = (res) => ((res.headers.get('etag') || '').match(/-([0-9a-f]+)"$/) || [])[1];
+
 // Saves one file, under its plain name (without ?v=...), so there is one copy per file.
 // Everything in css/ and js/ is asked for with ?v=, as the pages do; only js/vendor/ and the fonts are not.
 async function save(c, u, v) {
   try {
-    const key = new URL(u, self.location).href;
-    const res = await fetch(key + (/^(css|js)\//.test(u) && !u.startsWith('js/vendor/') ? v : ''));
+    const key = new URL(u, self.location).href, old = await c.match(key), tag = old && old.headers.get('etag');
+    const from = key + (/^(css|js)\//.test(u) && !u.startsWith('js/vendor/') ? v : '');
+    // Saved before: only ask if it has changed.
+    if (old && sizeOf(old) && Date.now() - Date.parse(old.headers.get('date')) < WEEK) {
+      // A name without ?v= can be in the browser's own cache from before the update: no-cache asks the server.
+      const now = await fetch(from, { method: 'HEAD', cache: from === key ? 'no-cache' : 'default' }).catch(() => null);
+      if (now && now.ok && sizeOf(now) === sizeOf(old)) return;
+    }
+    // (When it hasn't changed at all, the answer is a short "no", 304, and the saved copy stays.)
+    const res = await fetch(from, tag ? { headers: { 'If-None-Match': tag } } : {});
     if (res.status === 200 && res.type === 'basic') await c.put(key, res);
   } catch (e) { /* One missing file must not stop the rest from being saved. */ }
 }
@@ -129,10 +152,31 @@ self.addEventListener('message', (e) => {
   }))));
 });
 
+/* ---------- Talk to Jurtu: "Jurtu answered you" ----------
+   A player can turn notifications on in the chat (js/talk-box.js). When the owner answers, the server sends an empty message
+   here through the browser's maker (leaderboard/worker.js, pushTell). The words are here, so the answer itself is only ever
+   read on the site. Browsers want something shown for every message, also when the site is open. */
+const chatPages = async () => (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).filter((c) => !/\/(wingsuit(\.html)?|(utlendingaleikurinn|admin)\/.*)$/.test(new URL(c.url).pathname)); // The pages with a chat.
+self.addEventListener('push', (e) => {
+  e.waitUntil((async () => {
+    for (const c of await chatPages()) c.postMessage({ talk: 'news' });
+    await self.registration.showNotification('Jurtu answered you', { body: 'Tap to read the answer on jurtu.com.', icon: 'icons/icon-192.png', tag: 'talk', renotify: true });
+  })());
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  e.waitUntil((async () => {
+    const open = await chatPages(), page = open.find((c) => c.focused) || open.find((c) => c.visibilityState === 'visible') || open[0];
+    if (page) { try { await page.focus(); page.postMessage({ talk: 'open' }); return; } catch (err) { /* This browser doesn't let it: open a new one. */ } }
+    await self.clients.openWindow(HOME + '#talk');
+  })());
+});
+
 // Offline, and this page was never opened before, so there is no saved copy of it. A game's own page (games/<id>.html)
 // sends the player to that game on the saved front page instead; any other page shows the saved front page.
 function offlinePage(url) {
   const game = url.pathname.match(/\/games\/([a-z]+)(\.html)?$/);
-  if (game && GAMES.includes(game[1])) return Response.redirect(HOME + '?play=' + game[1], 302);
-  return caches.match(HOME);
+  if (game && GAMES.includes(game[1])) return Response.redirect(HOME + (game[1] === 'ladder' ? '?daily' : '?play=' + game[1]), 302); // Word Ladder is the Daily Challenge.
+  // Sent there, not just shown there: the front page's own files are found from its own address, not from /games/ or /quiz/.
+  return caches.match(HOME).then((hit) => (!hit ? Response.error() : url.pathname === new URL(HOME).pathname ? hit : Response.redirect(HOME, 302)));
 }

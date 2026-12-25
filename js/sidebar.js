@@ -39,7 +39,8 @@
     try { localStorage.setItem(RECENT, JSON.stringify(list)); } catch (e) {}
   }
   // A game card, a Play next card or a Most liked card: noted the moment it is tapped (Wingsuit leaves the page at once).
-  document.addEventListener('click', (e) => { const c = e.target.closest && e.target.closest('[data-game]'); if (c) played(c.dataset.game); }, true);
+  // Taps that don't open the game (the thumbs up, holding a card to see its preview) are stopped before they get here.
+  document.addEventListener('click', (e) => { const c = e.target.closest && e.target.closest('[data-game]'); if (c) played(c.dataset.game); });
   // Every game that opens, also from a friend's challenge link or the Random button (not the Daily Challenge).
   // The page's scripts all run before DOMContentLoaded (they are "defer"), so js/arcade.js is ready by then.
   const ready = (fn) => { if (document.readyState === 'complete') fn(); else document.addEventListener('DOMContentLoaded', fn); };
@@ -65,7 +66,8 @@
   side.addEventListener('click', (e) => {
     const a = e.target.closest('a');
     if (!a) return;
-    if (phone.matches) setOpen(false);
+    // On a tablet or small laptop the slim bar stays open while a link in it has the focus, so a click lets go of it.
+    if (phone.matches) setOpen(false); else if (e.detail) a.blur(); // e.detail is 0 for the keyboard, which keeps its place.
     if (front) go(a, e);
   });
   if (!front) return;
@@ -82,7 +84,12 @@
   // The test for each kind of list: is this card (or box) in it? For Recently played also its place in the list.
   function picker(key) {
     if (key === 'all') return (el) => !!el.dataset.game; // Every card, and none of the other boxes.
-    if (key === 'new') return (el) => !!(el.dataset.new && el.dataset.new >= today);
+    if (key === 'new') {
+      // With nothing marked new right now, the 4 games that were new most recently.
+      const dated = cards().map((c) => c.dataset.new).filter(Boolean).sort().reverse();
+      const from = dated.length && dated[0] < today ? dated[Math.min(3, dated.length - 1)] : today;
+      return (el) => !!(el.dataset.new && el.dataset.new >= from);
+    }
     if (key === 'recent') {
       // Before this list existed, the games with a saved best score count as played.
       let list = recent();
@@ -131,7 +138,7 @@
   const scrollTo = (el, how) => {
     if (!el) return;
     if (how !== 'load') { el.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'start' }); return; }
-    // Opened from a link (jurtu.com/#sports): the Christmas countdown and the pictures above are still being put in,
+    // Opened from a link (jurtu.com/#sports): the rows of games above are still being put in,
     // so wait until the page has loaded, then jump there. Not if the player has scrolled by then.
     const y0 = window.scrollY;
     const jump = () => setTimeout(() => { if (Math.abs(window.scrollY - y0) < 4) el.scrollIntoView({ block: 'start' }); }, 60);
@@ -164,6 +171,7 @@
       return;
     }
     toGames();
+    if (how !== 'back') clearSearch(); // Home, Daily and TV are hidden while searching. Closing a game ('back') keeps the search.
     const search = box && box.closest('.gsearch');
     if (catLink(key)) {
       // The search box, the category buttons and the heading come to the top, with the games right under them.

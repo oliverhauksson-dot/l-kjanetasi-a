@@ -13,7 +13,7 @@ the thumbs up each game got (the "Most liked" row on the front page), and the la
 It also hands out the newest records for the strip of moving text along the bottom of the front page (see "The record
 strip" below).
 
-The site itself lives on **jurtu.com** (its DNS is at Wix), while the Worker stays on `pocketarcade.net/api/*` (that DNS is on Cloudflare).
+The site itself lives on **jurtu.com** (its DNS is on Cloudflare since 21 December 2026), while the Worker stays on `pocketarcade.net/api/*` (also on Cloudflare).
 On jurtu.com the games call `https://pocketarcade.net/api/...` directly; the Worker's CORS headers allow that. So:
 
 - Keep `pocketarcade.net` renewed, on Cloudflare, with its records orange-clouded. If that domain goes, the leaderboards,
@@ -52,6 +52,7 @@ If a build fails, nothing changes: the Worker keeps running the code it had. The
 
 `jurtu.com/admin/` is a page only for the owner of the site: the numbers (players today, games started per day, likes,
 every game's record), every full leaderboard, and buttons to remove a score, ban a name or reset a forgotten PIN.
+Under **Messages** are the private messages from players (see "Talk to Jurtu" below).
 It also lists games that crashed on players' devices. Its files are in `admin/` in the repository.
 
 Anyone can open the address, but all they get is a password box. Every number and every button goes through this
@@ -70,21 +71,41 @@ because the code is public on GitHub. It is a secret kept in Cloudflare.
 above with Variable name `PLAUSIBLE_KEY` and the key as Value. The Worker asks Plausible for the numbers, so the key never
 reaches a browser. The site's name in Plausible is `jurtu.com` in worker.js; a variable `PLAUSIBLE_SITE` changes it.
 
+**A secret for the scrambled addresses (one time, optional):** the Worker never keeps a visitor's internet address, only a
+scrambled copy that changes every day, to count things like wrong PINs and one play per visitor. There are only about 4
+billion addresses, so someone who stole the database could try them all and find the real ones. A secret mixed in stops that.
+Do the same steps as above with Variable name `VISITOR_KEY` and any long random text as Value (30 letters or more; you never
+have to type it again, so nobody needs to remember it). Everything works without it too. On the day you set or
+change it, that day's limits start over and people who already played are counted a second time in "Players today". The
+Worker also wipes the scrambled address from older likes as new ones come in, by itself, with or without the secret.
+
 Good to know:
 
-- Never put `ADMIN_KEY` or `PLAUSIBLE_KEY` in `wrangler.toml` or anywhere else in the repository. A secret set in Cloudflare stays there
+- Never put `ADMIN_KEY`, `PLAUSIBLE_KEY` or `VISITOR_KEY` in `wrangler.toml` or anywhere else in the repository. A secret set in Cloudflare stays there
   when the Worker updates, as long as no file here uses the same name.
 - To change the password, do the steps again with a new value. Pages that are open lock themselves.
-- Without the secret, or with one shorter than 12 letters, the admin part refuses everyone.
+- Without `ADMIN_KEY`, or with one shorter than 12 letters, the admin part refuses everyone.
 - Wrong passwords: 3 in 15 minutes from one visitor, 15 in 15 minutes from everyone together, then nobody gets in
   until the 15 minutes have passed (also not with the right password). So nobody can guess it by trying.
 - The page never saves the password in the browser. Closing or reloading the page, or **Lock**, forgets it, and it
   asks again. Let your browser's or phone's password manager remember it for you.
 - **Remove** takes a score off a board. It waits under "Removed scores" for 30 days and can be put back with one tap.
 - **Ban** takes a name off every board and locks it for good: nobody can use it again with any PIN, until the ban is lifted.
+  Then it is free for the first one who types it, so the old player's badges and streak are deleted at that moment.
+- A name that is off a game's board is off Jurtu TV for that game too. A browser that has the front page open, or had it open
+  in the last 10 minutes, can still show it for a while.
+- **Delete this player** deletes everything saved about a player, for good. See "Deleting everything saved about a player".
 - **Reset the PIN** is for a player who forgot theirs. The scores stay. The next person to type the name picks a new
-  PIN, so tell the player to do it right away.
-- "Players today" counts internet addresses that opened a game, so a whole school behind one address counts as one.
+  PIN, so tell the player to do it right away. A device that is still signed in with the old PIN does not take the name
+  back: it forgets that PIN and asks for the name and PIN again.
+- "People on the site now" is counted by this Worker, not by Plausible. Every open page tells it about once a minute that it
+  is still there, and once more when it is closed (`js/here.js`, `POST /api/here`). So it is right within seconds, also for a
+  class where everyone has the same kind of computer on the same connection. It counts pages that are showing: someone who
+  switched to another tab, or has not touched the page for 10 minutes, is not in it. A page that could not say goodbye (the
+  battery died) is counted for up to 2 minutes more (longer when many are open: about 4 minutes with 100, 11 with 300). It
+  counts up to about 300 pages; after that it says "or more". Your own visit to the site counts too, the admin page doesn't.
+- "Players today" counts internet addresses that opened a game, so a whole school behind one address counts as one. The
+  Plausible numbers have the same problem: the same address with the same kind of browser is one visitor there.
 - Crashes: when a game stops with an error the player sees "Oops!", and the site tells the Worker which game and what
   the error said (`POST /api/oops`). One visitor counts once per game per day. Nothing about the player is kept.
 
@@ -123,14 +144,80 @@ DELETE FROM best WHERE game = 'snake' AND name = 'BADNAME';
 ```
 
 To take the name off every board: `DELETE FROM best WHERE name = 'BADNAME';`
+The name is then off Jurtu TV too, by itself.
 If the name ever was number 1 in Snake, also run `DELETE FROM crowns WHERE name = 'BADNAME' OR was = 'BADNAME';` and `DELETE FROM crowntapes WHERE name = 'BADNAME' OR was = 'BADNAME';` (see "The crown" below).
 To also free up the name for someone else: `DELETE FROM players WHERE name = 'BADNAME';`
+
+## Deleting everything saved about a player
+
+contact.html says a player can ask for this. On the admin page, find the name and press **Delete this player** (twice). That
+deletes the name and its PIN, every score (also under "Removed scores"), the copy of their badges, streak and best scores,
+and their runs on Jurtu TV. There is no way back. The name is free again after that; a banned name stays banned.
+A device that is still signed in can't save anything with the name after that: it asks for the name and PIN again. If someone
+then types the name, it is a new player, and the scores on that device go up with it. So a player who wants everything gone
+should press **Switch player** first on every device where they use the name.
+
+Private messages (Talk to Jurtu) are not deleted with a name, because nothing says which chat belongs to which name. The player
+deletes a chat with the bin button in it, or you do it under **Messages**.
+
+## Talk to Jurtu
+
+Players can write to you privately with the round button in the corner of the site (`GET` and `POST /api/talk`). You read and
+answer under **Messages** on the admin page. Nothing has to be set up: the Worker makes its tables, and the key pair that
+notifications need, by itself the first time.
+
+**On the admin page**
+
+- **Waiting for you**: the player wrote last. The number on the tab counts these, and who has waited longest is on top.
+- **Answered**, **Solved** and **Spam** are the other three lists. When a player writes again in a solved chat, it goes back
+  to Waiting for you.
+- The kind (Bug, Game idea, Feature, Feedback, Something else) is what the player picked. You can change it in the chat.
+- **Block player**: they can't write any more, and all their chats go to Spam. They can still read your answers. The block ends
+  by itself after 180 days, and somebody who clears their browser can write again as a new player. **Unblock** puts their
+  chats back where they were.
+- **Pause**: nobody can send anything until you turn it on again. The button goes away within half a day, except for players who
+  have chats already: they can still read them.
+- "read" under your answer means the player has opened it.
+
+**Who is it?** You don't see it, and the database doesn't say it. The player's browser makes up one long random key, and
+the database keeps a scrambled copy of it. Their leaderboard name, PIN and internet address are not with the chat, not even when
+they are signed in. You see a made-up name, like Sleepy Penguin 42, that stays the same for all chats of one player.
+Two things in Cloudflare keep it that way:
+
+- Set `VISITOR_KEY` (see above). The Worker keeps a scrambled copy of internet addresses to stop spam and cheating, and the
+  secret is what stops somebody with a copy of the database from working the addresses out. The limits per connection below
+  count better with it too.
+- Keep **invocation logs** off for this Worker (Settings > Observability): they hold a line with the internet address and the
+  time of every request, and somebody could lay those beside the times of the messages.
+
+**Against spam**: at most 1000 letters a message, 10 messages in a row without an answer and 20 chats for one player. One
+internet connection can start 10 new chats an hour and 30 a day, everyone together 200 a day. More messages in chats that are
+there already are counted apart: 60 an hour and 200 a day from one connection, 1000 a day from everyone. A first message with
+two or more links in it, or one that three other chats of the last day have too, goes straight to Spam, so look there now and
+then. The numbers are at the top of "Talk to Jurtu" in `worker.js` (`TALK_...`).
+
+**What is deleted when**: a chat 180 days after its last message, spam 30 days after it was moved there (or after its last
+message, if that came later), a block after 180 days, and the counts of messages per connection the next day.
+privacy.html says the same: change both together.
+
+**Notifications**: a player can turn them on in the chat. The Worker then sends an empty message through the maker of the
+player's browser when you answer, and the site itself (`sw.js`) shows "Jurtu answered you". On an iPhone that only works when the site is on the
+home screen; everyone else sees a red dot on the button.
+
+## Blocking words
+
 To block a word in names, add it to `LONG` (blocked anywhere in a name) or `SHORT` (blocked only as the whole name) at the top of `worker.js`.
+A name that was taken before a word was blocked stays on the boards until you ban it.
 
 ## Cheating
 
-Nobody can use someone else's name without its PIN, and one visitor gets only 10 wrong PINs an hour (one name gets 50 from everyone), so guessing a PIN takes days.
-There are no real accounts, so a determined cheater can still send a fake score. The Worker refuses scores higher than a very good player can reach (each game has a maximum at the top of `worker.js`; raise one if real players hit it), names with rude words, scores sent from other websites, and more than 20 scores from one visitor in 10 minutes. That stops almost everyone.
+Nobody can use someone else's name without its PIN. A name that exists with a wrong PIN always says "Wrong PIN" and how many guesses are left; it never makes a new player.
+One visitor gets 3 different wrong PINs an hour for one name, and 40 for all names together (one name gets 50 from everyone), so guessing a PIN takes days. The same wrong PIN twice counts once.
+After the third one that name can't sign in from that address for an hour, not even with the right PIN. (If the right one did work, a guesser would see which guess is right.) A school or a family shares one address, so there one joker can lock a name for an hour. It still works from every other address, like a phone's own internet.
+One visitor can take at most 100 new names in an hour (`NEW_NAMES`), so nobody can take all the nice names or fill the database with made-up players.
+There are no real accounts, so a determined cheater can still send a fake score. The Worker refuses scores higher than a very good player can reach (each game has a maximum at the top of `worker.js`; raise one if real players hit it), names with rude words, scores sent from other websites, and more than 200 scores from one visitor in 10 minutes. More than 200 requests of any kind in 10 seconds are refused too. That stops almost everyone.
+A visitor is one internet address. A whole school or family shares one, so these numbers are not as low as they would be for one player.
+With the newer, longer addresses (IPv6) one home has billions of them, so there everyone with the same first half counts as one visitor.
 
 ## Likes (thumbs up)
 
@@ -159,8 +246,10 @@ the game's own code (`js/tv.js`), so what you see is the real run.
   game (`TV_RUNS`), however old they are. Older ones are deleted when a new run of that game comes in. One tape can be at most 120,000 letters (`TAPE_MAX`); a
   normal one is 1,000 to 10,000.
 - The Worker cannot check that a run is real. Every browser does that instead: it plays the tape with the picture off
-  and only shows it if it ends with the score it says. So a made-up score is never shown. The worst a cheater can do
-  is take one of a day's three places with a tape that nobody gets to see.
+  and only shows it if it ends with the score it says. So a made-up score is never shown.
+- A run only gets one of the day's three places when its score is on the game's board too. A run that arrives before its
+  score waits for it (the newest 10 of each game, `TV_WAIT`) and is not shown until then. So a cheater can't fill the
+  day's places with made-up runs without putting the made-up scores on the board, where you can see and remove them.
 - Before anyone has played a game today, the TV shows one of its older runs, a different one each day. That is what the
   30 runs are for: the list in the answer to `GET /api/plays` has all of them. The demo runs in `tv/demo.json` (played by a
   bot) are only for a game that no player has a run of yet: after a game's first run by a player, its bot never
@@ -175,8 +264,9 @@ if the new champion's run never arrives, the TV has no crown run until the next 
 own record keeps the crown, and the TV keeps the run that won it. The Worker makes the table by itself.
 
 To see what is on: `SELECT game, day, name, score FROM tapes ORDER BY day DESC, game, score DESC;` in the D1 console,
-and `SELECT game, name, score, was FROM crowntapes;` for the crown's run.
-To take a run off: `DELETE FROM tapes WHERE game = 'snake' AND name = 'BADNAME';` and, if it is the crown's run,
+and `SELECT game, name, score, was FROM crowntapes;` for the crown's run. (The first list also has the runs that wait for their score.)
+A run is only shown while its score is on that game's board, so **Remove** and **Ban** on the admin page take it off the TV.
+To take off only a run: `DELETE FROM tapes WHERE game = 'snake' AND name = 'BADNAME';` and, if it is the crown's run,
 `DELETE FROM crowntapes WHERE name = 'BADNAME';`
 
 ## The record strip (news)
@@ -215,6 +305,13 @@ still saved and the top 10 still answered, just without the crown part.
 To look at it: `SELECT * FROM crowns ORDER BY at DESC;` in the D1 console.
 To give another game a crown: add its id to `CROWNS` in `worker.js` and to `GAMES` in `js/crown.js`.
 
+## The free limit of the database
+
+Cloudflare's free plan counts every row the database reads. When 5 million are used up in a day, the leaderboards, sign-in,
+likes and TV stop until midnight UTC. So the Worker keeps what many visitors ask for in its memory for a short time: the news for 20 seconds, the play
+counts, likes and TV list for 1 minute, and the number of names on a board for 10 minutes. A player who saves
+something sees it at once. Somebody else can see it that much later. (See "Kept in memory" in `worker.js`.)
+
 ## A new game
 
 Add one line for it to `GAMES` at the top of `worker.js`, with the highest score a very good player can really reach.
@@ -222,5 +319,5 @@ A game with no leaderboard still needs a line, so its plays are counted for "mos
 
 ## What was taken out (December 2026)
 
-The chat, the weekly boards, the old Daily Challenge boards and Blackjack are gone from `worker.js`: the site had
+The old chat between players, the weekly boards, the old Daily Challenge boards and Blackjack are gone from `worker.js`: the site had
 stopped using all four. Their old tables are still in the database and nothing reads them. Nothing was deleted from the database.

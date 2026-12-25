@@ -50,6 +50,7 @@
 
   <nav class="tabs" role="tablist" aria-label="Admin pages">
     <button role="tab" type="button" id="tab-overview" aria-controls="overview" aria-selected="true">Overview</button>
+    <button role="tab" type="button" id="tab-messages" aria-controls="messages" aria-selected="false">Messages <b class="count" id="waitcount" hidden></b></button>
     <button role="tab" type="button" id="tab-scores" aria-controls="scores" aria-selected="false">Scores</button>
     <button role="tab" type="button" id="tab-names" aria-controls="names" aria-selected="false">Names</button>
     <button role="tab" type="button" id="tab-crashes" aria-controls="crashes" aria-selected="false">Crashes <b class="count" id="crashcount" hidden></b></button>
@@ -59,13 +60,17 @@
 
   <!-- Overview: how the site is doing. -->
   <section class="page" id="overview" role="tabpanel" aria-labelledby="tab-overview">
+    <!-- Who is on the site right now (js/here.js tells the server, act "live" asks it). -->
+    <div class="now" id="now" hidden>
+      <p class="live"><i aria-hidden="true"></i><b id="nowpeople"></b></p>
+      <p class="nowgames" id="nowgames"></p>
+    </div>
     <div class="tiles" id="tiles"></div>
 
-    <!-- Visitors from Plausible (leaderboard/worker.js, acts "visits" and "live"). The Plausible key stays in Cloudflare. -->
+    <!-- Visitors from Plausible (leaderboard/worker.js, act "visits"). The Plausible key stays in Cloudflare. -->
     <section class="panel" id="visits">
       <div class="phead">
         <h2>Visitors (Plausible)</h2>
-        <p class="live" id="vlive" hidden><i aria-hidden="true"></i><span></span></p>
         <div class="pbtns">
           <label class="vh" for="vrange">Which days</label>
           <select id="vrange">
@@ -117,6 +122,25 @@
       <a href="https://dash.cloudflare.com/" rel="noopener noreferrer" target="_blank">Cloudflare</a>
       <a href="https://github.com/oliverhauksson-dot/l-kjanetasi-a/pulls" rel="noopener noreferrer" target="_blank">GitHub</a>
     </p>
+  </section>
+
+  <!-- Messages: Talk to Jurtu, the players' private chats. Nobody's name is known here, also not of players who are signed in. -->
+  <section class="page" id="messages" role="tabpanel" aria-labelledby="tab-messages" hidden>
+    <div class="two talktwo">
+      <section class="panel talkpanel">
+        <div class="phead">
+          <h2>Talk to Jurtu</h2>
+          <div class="pbtns">
+            <label class="vh" for="talkkind">Which kind</label>
+            <select id="talkkind"></select>
+          </div>
+        </div>
+        <div class="talkboxes" id="talkboxes" role="group" aria-label="Which chats"></div>
+        <ul class="rows talks" id="talks"></ul>
+        <div class="talkfoot"><span class="muted small" id="talkstate"></span><button class="btn small" type="button" id="talkpause">Pause</button></div>
+      </section>
+      <section class="panel" id="chat"><p class="muted small">Tap a chat to read it.</p></section>
+    </div>
   </section>
 
   <!-- Scores: look through the boards and take out scores that are cheated. -->

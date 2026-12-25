@@ -17,7 +17,10 @@
         b.className = 'mc'; b.id = 'card' + i; b.dataset.sym = sym;
         b.setAttribute('aria-label', 'Hidden card');
         b.innerHTML = '<i class="back-face"></i><i class="front-face" style="color:' + col + '">' + sym + '</i>';
-        b.addEventListener('click', () => this.flip(b));
+        // A finger flips the card when it lands. With two thumbs the second one often lands before the first has lifted,
+        // and then the phone sends no click at all. The click is for the mouse and the keyboard.
+        b.addEventListener('pointerdown', (e) => { b.touched = e.pointerType !== 'mouse'; if (b.touched) this.flip(b); });
+        b.addEventListener('click', () => { if (b.touched) b.touched = false; else this.flip(b); });
         grid.appendChild(b);
       });
     },
@@ -29,7 +32,7 @@
       this.moves++; setScore(this.moves);
       if (a.dataset.sym === b.dataset.sym) {
         a.classList.add('done'); b.classList.add('done');
-        if (++this.found === SYMBOLS.length) this.timer = setTimeout(() => over(this.moves, 'All 8 pairs in ' + this.moves + ' moves.', 'Cleared!'), 450);
+        if (++this.found === SYMBOLS.length) this.timer = setTimeout(() => this.finish(), 450);
       } else {
         this.lock = true;
         this.timer = setTimeout(() => {
@@ -38,6 +41,9 @@
         }, 800);
       }
     },
+    finish() { clearTimeout(this.timer); over(this.moves, 'All 8 pairs in ' + this.moves + ' moves.', 'Cleared!'); },
+    // Leaving right after the last pair: the game is done, so it counts.
+    finishNow() { if (this.found === SYMBOLS.length) this.finish(); },
     stop() { clearTimeout(this.timer); },
   };
 

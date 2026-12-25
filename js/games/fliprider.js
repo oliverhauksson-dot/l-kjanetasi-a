@@ -41,7 +41,9 @@
   const KEY = 'arcade:fliprider-levels';
   const GHOST = 'arcade:fliprider-ghost-';
   const GHOST_FPS = 20;
-  const TOUCH = typeof matchMedia === 'function' && (matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window);
+  // A phone or tablet. A laptop with a touchscreen has a mouse and keys too, so it is told the keys; the thumb buttons
+  // come up there at the first real touch (see touchy).
+  const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 
   // The bikes. top: top speed at the tyre (px/s), engine: how hard it pulls, spin: how fast it turns (handling),
   // stab: how steady it is (holds its angle in the air, soaks up landings). price: coins to buy it.
@@ -1014,6 +1016,8 @@
       this.cam.x = this.bike.B.x + 120; this.cam.y = this.bike.B.y - 40;
       for (let i = 0; i < 10; i++) this.puff(c.x + (fx() - 0.5) * 60, c.y - 6, (fx() - 0.5) * 60, -fx() * 40, '#ffffff', 10, 0.6);
     },
+    // Leaving while the fireworks over the finish line still go: the level is finished, so it counts.
+    finishNow() { if (this.phase === 'done') { this.firework = null; this.finishLevel(); } },
     finishLevel() {
       const i = this.levelIdx, def = LEVELS[i];
       const T = Math.max(this.time - this.bonus, def.par[0] * 0.5);
@@ -1307,8 +1311,10 @@
         }
         this.stuck = inp.gas && Math.hypot(B.vx, B.vy) < 12 ? this.stuck + dt : 0;
         if (this.stuck > 3) { this.stuck = 0; this.crash('stuck'); }
-        // Also stuck: holding gas for 4 seconds without getting anywhere (say, hooked on a moving platform).
-        if (!(B.x < (this.progX ?? -1e9) + 40)) { this.progX = B.x; this.noProg = 0; } else if (inp.gas) this.noProg += dt;
+        // Also stuck: holding gas for 4 seconds without getting anywhere (say, hooked on a moving platform). Riding back
+        // for a coin is getting somewhere too, so far enough back counts. (The widest platform moves 140 px.)
+        const from = this.progX ?? -1e9;
+        if (!(B.x < from + 40 && B.x > from - 160)) { this.progX = B.x; this.noProg = 0; } else if (inp.gas) this.noProg += dt;
         if (this.noProg > 4) { this.noProg = 0; this.progX = -1e9; this.crash('stuck'); return; }
         if (B.y > L.deathY || L.pits.some((p) => B.x > p.x1 && B.x < p.x2 && B.y > p.y)) this.crash('fall');
       }
@@ -1942,7 +1948,7 @@
     },
     // The main menu.
     drawTitle() {
-      const mt = this.menuT || 0, list = Object.keys(THEMES), th = THEMES[list[Math.floor(mt / 7) % list.length]];
+      const mt = this.menuT || 0, list = LOADER.worlds, th = THEMES[list[Math.floor(mt / 7) % list.length]];
       drawBackdrop(th, { x: mt * 90, y: -40, z: 1 }, mt);
       const sh = ctx.createLinearGradient(0, 0, 0, H); sh.addColorStop(0, 'rgba(13,10,21,0.25)'); sh.addColorStop(0.6, 'rgba(13,10,21,0.45)'); sh.addColorStop(1, 'rgba(13,10,21,0.8)');
       ctx.fillStyle = sh; ctx.fillRect(0, 0, W, H);
@@ -2316,7 +2322,19 @@
       for (const [x, y, s] of blobs) { g.beginPath(); g.arc(x + s * 0.25, y - s * 0.3, s * 0.55, 0, TAU); g.fill(); }
     });
   }
+  // One world's pictures are about 50 MB on an iPad, so only the last two worlds that were on screen are kept.
+  // Any other world is painted again when it comes back (on the title screen, the map, in the garage or as a level starts).
+  let shown = null;
+  const artOf = (th) => ['fr-sky-' + th.sky.join() + th.deco, 'fr-far-' + th.farKind + th.far, 'fr-mid-' + th.midKind + th.mid, 'fr-near-' + th.nearKind + th.near];
+  function keepArt(th) {
+    if (!shown) shown = LOADER.worlds.map((name) => THEMES[name]);
+    if (shown[0] === th) return;
+    shown = [th, ...shown.filter((o) => o !== th)].slice(0, 2);
+    const keep = shown.flatMap(artOf);
+    Arcade.dropLayers((key) => /^fr-(sky|far|mid|near)-/.test(key) && !keep.includes(key));
+  }
   function drawBackdrop(th, cam, t) {
+    keepArt(th);
     ctx.drawImage(skyArt(th), 0, 0, W, H);
     if (th.night) {
       for (let i = 0; i < 12; i++) {
@@ -2634,12 +2652,16 @@
     g.globalCompositeOperation = 'source-over';
   }
   function roundRectG(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
-  // The loading screen paints every world's pictures once, one world a frame, so nothing stutters later.
+  // The loading screen paints the pictures of the world you ride next and of the one before it, so nothing stutters later.
+  // One world is about 50 MB on an iPad, so the others wait until you get there (they are painted when they are first drawn).
+  // Every world's little tile for the level map is painted here too.
   // Small steps, so the loading bar moves smoothly while the pictures are painted.
-  const LOADER = { done: false, steps: Object.keys(THEMES).flatMap((name) => {
+  const DONE = Object.keys(loadSave().lv).length;
+  const WORLDS = [...new Set(LEVELS.slice(Math.max(0, Math.min(DONE, LEVELS.length - 1) - 1), DONE + 1).map((lv) => lv.theme))];
+  const LOADER = { done: false, worlds: WORLDS, steps: Object.keys(THEMES).map((name) => () => tileArt(name)).concat(WORLDS.flatMap((name) => {
     const th = THEMES[name];
-    return [() => { skyArt(th); tileArt(name); }, () => layerImg(th, 'far', th.farKind, th.far, 0.4), () => layerImg(th, 'mid', th.midKind, th.mid, 0.25), () => layerImg(th, 'near', th.nearKind, th.near, 0.12)];
-  }) };
+    return [() => skyArt(th), () => layerImg(th, 'far', th.farKind, th.far, 0.4), () => layerImg(th, 'mid', th.midKind, th.mid, 0.25), () => layerImg(th, 'near', th.nearKind, th.near, 0.12)];
+  })) };
   // The picture on a level's tile on the map.
   function tileArt(theme) {
     const th = THEMES[theme];

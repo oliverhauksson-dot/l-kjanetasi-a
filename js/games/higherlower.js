@@ -79,16 +79,18 @@
     return { title, topics: usable, skipped };
   }
 
-  let quiz = null, quizError = '';
+  let quiz = null, quizError = '', ready = null;
   // Asks the server every time if the file changed (no-cache), so a new week's questions show up right away.
-  const ready = fetch((Arcade.root || '') + FILE, { cache: 'no-cache' }) // From the site's top folder, also on the game's own page.
+  // If it could not load (no internet for a moment), the next time the game is opened asks again.
+  const ask = () => ready || (ready = fetch((Arcade.root || '') + FILE, { cache: 'no-cache' }) // From the site's top folder, also on the game's own page.
     .then((r) => { if (!r.ok) throw new Error(r.status); return r.text(); })
     .then((text) => {
       quiz = parse(text);
       if (quiz.skipped.length) console.warn('Higher or Lower skipped these lines in ' + FILE + ':', quiz.skipped);
       if (!quiz.topics.length) quizError = 'There are no questions yet. Every TOPIC in ' + FILE + ' needs at least 2 cards.';
     })
-    .catch(() => { quizError = 'The questions could not load. Check your connection and try again.'; });
+    .catch(() => { quizError = 'The questions could not load. Check your connection and try again.'; ready = null; }));
+  ask();
 
   // A Commons file name becomes a 250 pixel wide picture, and its credit links to the file's page on Commons.
   // A wide or big photo on a sharp screen (most phones) asks for 500 pixels, so it does not look blurry.
@@ -126,21 +128,30 @@
   const game = {
     dom: true, color: 'var(--cyan)', title: 'Higher or Lower', label: 'In a row',
     hint: 'Tap <b>HIGHER</b> or <b>LOWER</b>, or press <kbd>↑</kbd> / <kbd>↓</kbd>',
+    shareText: (s) => 'I got ' + s.score + ' right in a row in Higher or Lower on jurtu.com. Can you beat it?',
     reset() {
       this.stop();
       this.score = 0; this.lock = true; this.topic = null; this.inTopic = 0;
       const box = $('#mem'); box.className = 'hl'; box.onclick = null; box.innerHTML = '';
       this.box = box;
       const run = this.run = {}; // A new run (Play again) makes the old one's waiting steps do nothing.
+      if (!quiz && !ready) quizError = '';
       if (quiz || quizError) this.begin();
       else {
         box.append(el('p', 'hlmsg', 'Loading the questions...'));
-        ready.then(() => { if (this.run === run) this.begin(); });
+        ask().then(() => { if (this.run === run) this.begin(); });
       }
     },
     begin() {
       const box = this.box; box.innerHTML = '';
-      if (quizError) { box.append(el('p', 'hlmsg', quizError)); return; }
+      if (quizError) {
+        const note = el('div', 'hlmsg'); note.append(el('p', '', quizError));
+        if (!quiz) { // It could not load: a button that asks for the file again.
+          const again = el('button', 'hlb hi', 'TRY AGAIN'); again.style.marginTop = '18px'; again.addEventListener('click', () => this.reset());
+          note.append(again);
+        }
+        box.append(note); return;
+      }
       this.decks = new Map();
       this.titleEl = el('p', 'hltitle', quiz.title); this.titleEl.hidden = !quiz.title;
       this.tagEl = el('p', 'hltag');
@@ -274,8 +285,12 @@
         if (!right) {
           sfx.hit(); // The game over screen shakes and plays the lose sound.
           const unit = this.right.topic.unit ? ' ' + this.right.topic.unit : '';
-          this.later(() => over(this.score, this.left.short + ': ' + fmt(a, this.left.topic) + unit + '. ' + this.right.short + ': ' + fmt(b, this.right.topic) + unit + '. ' +
-            this.score + ' right in a row.'), 900);
+          this.ending = () => {
+            this.ending = null;
+            over(this.score, this.left.short + ': ' + fmt(a, this.left.topic) + unit + '. ' + this.right.short + ': ' + fmt(b, this.right.topic) + unit + '. ' +
+              this.score + ' right in a row.');
+          };
+          this.later(this.ending, 900);
           return;
         }
         this.score++; setScore(this.score);
@@ -324,8 +339,11 @@
       if (e.code === 'ArrowUp' || e.code === 'KeyW') { e.preventDefault(); this.guess(1); }
       else if (e.code === 'ArrowDown' || e.code === 'KeyS') { e.preventDefault(); this.guess(-1); }
     },
+    // Leaving while the wrong answer is still shown: the game is over, so the score counts.
+    ending: null,
+    finishNow() { if (this.ending) this.ending(); },
     stop() {
-      this.run = null;
+      this.run = null; this.ending = null;
       this.timers.forEach(clearTimeout); this.timers = [];
       cancelAnimationFrame(this.raf);
     },

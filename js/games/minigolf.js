@@ -2,7 +2,6 @@
    Nine adventure holes in real 3D, played against three bots with made-up gamer names. Everyone putts at the
    same time. The bots' balls are see-through and yours rolls straight through them. Your own total shots are your
    score (fewer is better), and a hole stops at 7 shots. Water or falling off the course costs one shot.
-   From 1 December to 6 January (or with ?xmas on the address) every hole gets a Christmas look.
 
    The 3D picture is drawn with three.js (js/vendor, only downloaded for the 3D games) and copied onto the arcade's
    canvas every frame. The ball physics are worked out here, not by three.js. A hole is made of:
@@ -15,7 +14,13 @@
 
   let T = null, failed = false;
   const here = document.currentScript ? document.currentScript.src : location.href;
-  import(new URL('../vendor/three.module.min.js', here).href).then((m) => { T = m; }, () => { failed = true; });
+  // Asked for again each time the game is opened, until it is there. The ?again is for browsers that remember a failed import.
+  let tries = 0;
+  const load3d = () => {
+    failed = false;
+    import(new URL('../vendor/three.module.min.js', here).href + (tries++ ? '?again=' + tries : '')).then((m) => { T = m; }, () => { failed = true; });
+  };
+  load3d();
 
   const W = 400, H = 640;
   const R = 0.5, CUP = 1.15, GRAV = 30, MAX_SHOTS = 7, MAX_SPEED = 78, STEP_UP = 0.35;
@@ -25,14 +30,6 @@
   const lerp = (a, b, k) => a + (b - a) * k;
   const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
   const ease = (k) => k * k * (3 - 2 * k);
-  // Christmas look: 1 December to 6 January, or ?xmas on the address (?xmas=off hides it).
-  const XMAS = (() => {
-    const q = new URLSearchParams(location.search).get('xmas');
-    if (q === 'off') return false;
-    if (q !== null) return true;
-    const d = new Date(), m = d.getMonth();
-    return m === 11 || (m === 0 && d.getDate() <= 6);
-  })();
 
   /* ---------- Building a hole ---------- */
   function Hole(name, par, tee, cup) {
@@ -233,6 +230,8 @@
     const k = (t % b.period) / b.period;
     if (k < 0.55) return 0; if (k < 0.68) return (k - 0.55) / 0.13; if (k < 0.84) return 1; return 1 - (k - 0.84) / 0.16;
   }
+  // The drawbridge that is going up under a resting ball (or has just rolled it onto the bank), if any.
+  const liftedBy = (b, Hl, t) => Hl.bridges.find((br) => b.x > br.x0 && b.x < br.x1 && b.z > br.z0 && b.z < br.z1 + 0.5 && lift(br, t) > 0.04);
   // The highest surface under a point that a ball whose bottom is at foot can stand on. Its height goes in GY.
   function ground(Hl, x, z, foot, t) {
     let best = null, by = -Infinity;
@@ -366,7 +365,8 @@
     b.ls += b.lv * dt; p = b.ls / rho;
     b.x = loopX(L, p); b.y = L.y + L.R - rho * Math.cos(p); b.z = L.z + rho * Math.sin(p);
     if (p >= TAU) { b.loop = null; b.x = L.x + L.off; b.z = L.z + 0.05; b.y = L.y + R; b.vx = 0; b.vz = b.lv; b.vy = 0; b.air = false; return; }
-    if (p <= 0) { b.loop = null; b.x = L.x; b.z = L.z - 0.05; b.y = L.y + R; b.vx = 0; b.vz = b.lv; b.vy = 0; b.air = false; return; }
+    // Rolled back out at the bottom. A ball that runs out of speed down there is let go too: the friction would hold it in the loop's mouth.
+    if (p <= 0 || (p < 0.1 && Math.abs(b.lv) < 0.1)) { b.loop = null; b.x = L.x; b.z = L.z - 0.05; b.y = L.y + R; b.vx = 0; b.vz = Math.min(b.lv, 0); b.vy = 0; b.air = false; return; }
     if (p > Math.PI / 2 && p < 1.5 * Math.PI && b.lv * b.lv / rho < -GRAV * Math.cos(p)) {
       b.loop = null; b.air = true; b.vz = b.lv * Math.cos(p); b.vy = b.lv * Math.sin(p); b.vx = 0;
     }
@@ -520,7 +520,7 @@
   const hitDelay = (pw) => SWING * Math.sqrt((swingBack(pw) - PUTT_REST) / (swingBack(pw) - PUTT_THRU));
   const INTRO = 3.2; // The fly-over at the start of a hole, in seconds.
   // Bits of grass, sand, ice or wood that fly up when a ball is hit or lands.
-  const FLECK = { grass: ['#3f9a4c', '#6cc35a', '#2f7a3f'], sand: ['#e3cf94', '#c9b276'], ice: ['#ffffff', '#cfeeff'], wood: ['#b07a46', '#8f5f33'], stone: ['#b9b5c4', '#8b8796'], basalt: XMAS ? ['#ffffff', '#dfe8f5'] : ['#6a5a55', '#8c7a72'] };
+  const FLECK = { grass: ['#3f9a4c', '#6cc35a', '#2f7a3f'], sand: ['#e3cf94', '#c9b276'], ice: ['#ffffff', '#cfeeff'], wood: ['#b07a46', '#8f5f33'], stone: ['#b9b5c4', '#8b8796'], basalt: ['#6a5a55', '#8c7a72'] };
   // What the bots say.
   const CHAT = {
     ace: ['EZ ACE', 'no way!!', 'did u see that'], under: ['ez', 'lets gooo', 'too easy', 'clean'], par: ['gg', 'nice', 'ok ok', 'par is par'],
@@ -547,8 +547,9 @@
     intro: 'Pull back and let go to putt. Play 9 holes against 3 bots in as few shots as you can.',
     hint: 'Pull back anywhere and let go to putt; slide sideways to aim. Or <kbd>←</kbd><kbd>→</kbd> aim, <kbd>↑</kbd><kbd>↓</kbd> power, <kbd>Space</kbd> putt, <kbd>C</kbd> view the hole. <kbd>P</kbd> to pause',
     // Closing the game gives the 3D picture's memory back (see Arcade.free3d). draw() builds it again next time.
-    stop() { if (G) { lastQ = G.q; if (Arcade.free3d) Arcade.free3d(G.r); G = null; } },
+    stop() { lastQ = null; if (G) { if (Arcade.free3d) Arcade.free3d(G.r); G = null; } },
     reset() {
+      if (failed && !T) load3d();
       this.holes = makeHoles();
       const names = NAMES.slice().sort(() => Math.random() - 0.5).slice(0, 3);
       const skills = SKILL.slice().sort(() => Math.random() - 0.5);
@@ -621,6 +622,7 @@
       if (!d || !d.from || d.button) return;
       if (d.aiming && this.canPutt() && this.aim.p >= 0.04) this.swingStart();
     },
+    cancel() { this.drag = null; }, // Paused, or the phone took the finger away, while pulling back: no putt.
     point(p) {
       const d = this.drag;
       if (!d) return;
@@ -768,6 +770,7 @@
       // A soft tick that rises in pitch as you pull back harder.
       const step = Math.floor(this.aim.p * 12);
       if (step !== this.pstep) { if (this.canPutt() && this.pstep !== undefined) sfx.tone(260 + this.aim.p * 700, 0.03, 'sine', 0.03); this.pstep = step; }
+      let br;
       this.budget = 2; // The bots try at most two putts in their heads each step, so a slow phone doesn't stutter.
       for (const p of this.players) {
         const b = p.ball;
@@ -803,7 +806,13 @@
           // When your ball stops, the aim turns toward the next turn of the hole, to help a little.
           if (p.you && b.rest && !p.done) { const to = Hl.route[Math.min(nearest(Hl, b) + 1, Hl.route.length - 1)]; this.aim.a = Math.atan2(to[0] - b.x, to[2] - b.z); }
         } else if (p.shots >= MAX_SHOTS) this.settle(p);
-        else if (collide(b, Hl, this.t, null, true)) b.rest = false; // A spinning bar or a puck knocked a resting ball.
+        else if ((br = liftedBy(b, Hl, this.t))) {
+          // The bridge goes up under a resting ball: it rolls down to the hinge, onto the castle side (x: clear of the castle walls).
+          // A putt planned or started from the old spot is called off.
+          b.x = clamp(b.x, -1.7, 1.7); b.z = Math.min(br.z1 + 0.5, b.z + 14 * dt);
+          b.y = R + Math.max(0, br.z1 - b.z) * Math.tan(Math.min(0.6, lift(br, this.t) * 1.25));
+          p.plan = p.club = null;
+        } else if (collide(b, Hl, this.t, null, true)) b.rest = false; // A spinning bar or a puck knocked a resting ball.
         else if (!p.you || this.auto) this.think(p);
       }
       for (const p of this.players) { for (const tr of p.trail) tr.life -= dt; if (p.trail.length) p.trail = p.trail.filter((tr) => tr.life > 0); }
@@ -840,7 +849,7 @@
         if (Hl.puff !== undefined && k !== Hl.puff) {
           const v = vol(V.cx, V.cz);
           if (v > 0) sfx.tone(52, 0.7, 'sawtooth', 0.04 * v, 38);
-          this.burst(V.cx, V.rim + 0.6, V.cz + V.r0 * 0.85, XMAS ? ['#ffffff', '#e8eef8'] : ['#9a969e', '#b4b0b8', '#ff8a3a'], 16, 2.5, 7, 1.2);
+          this.burst(V.cx, V.rim + 0.6, V.cz + V.r0 * 0.85, ['#9a969e', '#b4b0b8', '#ff8a3a'], 16, 2.5, 7, 1.2);
         }
         Hl.puff = k;
       }
@@ -904,6 +913,8 @@
       }
       if (this.podT > 5.6) this.endRound();
     },
+    // The player leaves during the last score card or the podium: the round is over, so it counts.
+    finishNow() { if (this.phase === 'podium' || (this.phase === 'card' && this.n + 1 === this.holes.length)) this.endRound(); },
     endRound() {
       const me = this.me(), tot = (p) => p.card.reduce((s, v) => s + v, 0);
       const mine = tot(me), place = 1 + this.players.filter((p) => !p.you && tot(p) < mine).length;
@@ -985,8 +996,8 @@
       animateHole(Hl, this.t);
       const now = performance.now(), fdt = Math.min(0.1, (now - (G.last || now)) / 1000); G.last = now;
       // A phone that can't keep up gets fewer extras (see quality()). It is judged on 3 seconds of play, not a number of frames,
-      // so a very slow phone gets the lighter picture after seconds instead of half a minute.
-      if (fdt > 0) { G.watch += fdt; G.lag = G.lag * 0.97 + fdt * 0.03; if (G.watch > 3 && G.lag > 1 / 38 && G.q > -1) { quality(G.q - 1); if (Arcade.gfx) Arcade.gfx.keep('minigolf', G.q); G.watch = 0; G.lag = 1 / 60; } }
+      // so a very slow phone gets the lighter picture after seconds instead of half a minute. Arcade.gfx.step takes it back if it doesn't help.
+      if (fdt > 0) { G.watch += fdt; G.lag = G.lag * 0.97 + fdt * 0.03; if (G.watch > 3 && Arcade.gfx?.step) { const q = Arcade.gfx.step('minigolf', G, G.lag, 1 / 38); if (q !== G.q) { quality(q); G.lag = 1 / 60; } G.watch = 0; } }
       if (pod) this.drawPodium(); else { G.group.visible = true; if (G.pod) G.pod.visible = false; this.drawBalls(fdt, now); }
       const cam = G.cam;
       cam.position.set(...this.cam.p); cam.lookAt(...this.cam.l);
@@ -1122,7 +1133,6 @@
         }
       }
       ctx.globalAlpha = 1;
-      if (XMAS) this.snow();
       if ((this.phase === 'podium' || this.phase === 'end') && this.final) { this.podiumHud(); ctx.restore(); return; }
       // The aim line: dots to the first bounce, then a short line the way it bounces off.
       if (this.canPutt() && !this.overview) {
@@ -1324,24 +1334,14 @@
       ctx.fillText(this.n + 1 < this.holes.length ? 'TAP FOR THE NEXT HOLE' : 'TAP FOR THE RESULTS', W / 2, y0 + 196);
       ctx.globalAlpha = 1;
     },
-    snow() {
-      this.flakes = this.flakes || Array.from({ length: 60 }, (_, i) => ({ x: (i * 97) % W, y: (i * 53) % H, s: 18 + (i % 7) * 6, r: 1 + (i % 3) }));
-      const now = performance.now() / 1000, dt = Math.min(0.05, now - (this.lastSnow || now)); this.lastSnow = now;
-      ctx.fillStyle = 'rgba(255,255,255,.8)';
-      for (const f of this.flakes) { f.y += f.s * dt; f.x += Math.sin(f.y / 30) * 8 * dt; if (f.y > H) { f.y = -4; } ctx.fillRect(f.x, f.y, f.r, f.r); }
-    },
   };
 
   /* ---------- 3D ---------- */
-  let G = null, lastQ = null; // lastQ: the picture quality this phone ended up at, kept for the next time the game is opened.
-  // The colours of the sky islands: by day, and for Christmas at dusk with snow.
-  const LOOK = XMAS
-    ? { zenith: '#0a1034', horizon: '#7d5b98', below: '#262d5c', fog: '#3d3a72', glow: ['#ff9c86', 0.08, 0.55, 300],
-      land: '#eef3fc', lip: '#d5dff0', soil: '#6a5c6c', rock: ['#7a7690', '#3c3850'], stones: '#e9eef8', turf: ['#46a453', '#3d964a'],
-      side: '#8a6446', rail: 'candy', railTop: '#ffffff', hemi: ['#cdd8ff', '#6a6595', 1.75], sun: ['#ffd8b8', 1.9], leaf: ['#2c7546', '#3b8a53'], lamp: '#ffc56a' }
-    : { zenith: '#2c7ce0', horizon: '#c3e6ff', below: '#8fc4ef', fog: '#c8e7ff', glow: ['#fff0c0', 0.2, 0.9, 170],
+  let G = null, lastQ = null; // lastQ: the picture quality the game was opened with (Arcade.gfx knows what helped here before).
+  // The colours of the sky islands.
+  const LOOK = { zenith: '#2c7ce0', horizon: '#c3e6ff', below: '#8fc4ef', fog: '#c8e7ff', glow: ['#fff0c0', 0.2, 0.9, 170],
       land: '#6cbd59', lip: '#529e47', soil: '#8b5d39', rock: ['#9c8b7d', '#5f4f45'], stones: '#a39488', turf: ['#48a654', '#3f994b'],
-      side: '#9a6a40', rail: 'wood', railTop: '#ebc189', hemi: ['#e4f3ff', '#6e8b55', 1.75], sun: ['#ffe2b8', 2.6], leaf: ['#2e7849', '#3e8e56'], lamp: '#ffd98a' };
+      side: '#9a6a40', railTop: '#ebc189', hemi: ['#e4f3ff', '#6e8b55', 1.75], sun: ['#ffe2b8', 2.6], leaf: ['#2e7849', '#3e8e56'], lamp: '#ffd98a' };
   function canvasTex(w, h, paint, rep = 1) {
     const c = document.createElement('canvas'); c.width = w; c.height = h; paint(c.getContext('2d'), w, h);
     const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(rep, rep); t.anisotropy = 4;
@@ -1370,7 +1370,7 @@
     m.renderOrder = -5; m.frustumCulled = false;
     return m;
   }
-  // Everything far away in the sky moves with the camera: the sky, the sun glow, and at Christmas the moon, stars and northern lights.
+  // Everything far away in the sky moves with the camera: the sky and the sun glow.
   function makeSky() {
     const sky = new T.Group(), keep = (o) => { o.renderOrder = -4; o.frustumCulled = false; sky.add(o); return o; };
     const dir = (az, el, d) => new T.Vector3(Math.sin(az) * Math.cos(el) * d, Math.sin(el) * d, Math.cos(az) * Math.cos(el) * d);
@@ -1378,46 +1378,7 @@
     sky.add(skyBall(480));
     const glow = keep(sprite(soft([[0, 'rgba(255,255,255,1)'], [0.1, 'rgba(255,255,255,.8)'], [0.35, 'rgba(255,255,255,.2)'], [1, 'rgba(255,255,255,0)']]), LOOK.glow[0], LOOK.glow[2]));
     glow.position.copy(dir(-0.55, LOOK.glow[1], 440)); glow.scale.setScalar(LOOK.glow[3]);
-    G.aurora = [];
-    if (!XMAS) return sky;
-    const moon = keep(sprite(soft([[0, 'rgba(255,255,255,1)'], [0.2, 'rgba(255,255,255,1)'], [0.24, 'rgba(255,255,255,.35)'], [0.5, 'rgba(255,255,255,.08)'], [1, 'rgba(255,255,255,0)']]), '#fff4dc', 1));
-    moon.position.copy(dir(0.55, 0.42, 440)); moon.scale.setScalar(70);
-    const rnd = seeded(21);
-    for (const [n, size, op] of [[520, 1.4, 0.75], [160, 2.4, 0.95]]) {
-      const pos = [];
-      for (let i = 0; i < n; i++) pos.push(...dir(rnd() * TAU, 0.05 + Math.pow(rnd(), 0.8) * 1.45, 450).toArray());
-      const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
-      keep(new T.Points(g, new T.PointsMaterial({ color: '#ffffff', size, sizeAttenuation: false, transparent: true, opacity: op, depthWrite: false, fog: false })));
-    }
-    // Northern lights: bands of light that hang low over the horizon and slowly wave.
-    const tex = canvasTex(256, 64, (g, w, h) => {
-      const r = seeded(4);
-      for (let x = 0; x < w; x++) {
-        const k = (0.3 + 0.7 * Math.abs(Math.sin(x * 0.07 + Math.sin(x * 0.023) * 3))) * (0.7 + r() * 0.3), gr = g.createLinearGradient(0, h, 0, 0);
-        gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.08, 'rgba(255,255,255,' + k + ')'); gr.addColorStop(0.45, 'rgba(255,255,255,' + k * 0.4 + ')'); gr.addColorStop(1, 'rgba(255,255,255,0)');
-        g.fillStyle = gr; g.fillRect(x, 0, 1, h);
-      }
-    });
-    [['#4dffa8', -0.35, 0.16], ['#38d9ff', 0.3, 0.2], ['#c77dff', 0.95, 0.13]].forEach(([col, az, el], k) => {
-      const n = 48, g = new T.BufferGeometry(), uv = [], idx = [];
-      for (let i = 0; i <= n; i++) { uv.push(i / n, 0, i / n, 1); if (i < n) idx.push(i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3); }
-      g.setAttribute('position', new T.Float32BufferAttribute(new Float32Array((n + 1) * 6), 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
-      const m = keep(new T.Mesh(g, new T.MeshBasicMaterial({ map: tex, color: col, transparent: true, opacity: 0.6, blending: T.AdditiveBlending, side: T.DoubleSide, depthWrite: false, fog: false })));
-      G.aurora.push({ m, n, az, el, k });
-    });
     return sky;
-  }
-  function waveAurora(t) {
-    for (const A of G.aurora) {
-      const p = A.m.geometry.attributes.position, span = 1.1;
-      for (let i = 0; i <= A.n; i++) {
-        const u = i / A.n, az = A.az - span / 2 + span * u + Math.sin(u * 5 + t * 0.12 + A.k) * 0.05, d = 430 + Math.sin(u * 7 + t * 0.4 + A.k) * 28;
-        const lo = A.el + Math.sin(u * 4 + t * 0.25 + A.k * 2) * 0.035, hi = lo + 0.24 * (0.75 + 0.25 * Math.sin(u * 9 + t * 0.5));
-        const sx = Math.sin(az) * d, sz = Math.cos(az) * d;
-        p.setXYZ(i * 2, sx * Math.cos(lo), Math.sin(lo) * d, sz * Math.cos(lo)); p.setXYZ(i * 2 + 1, sx * Math.cos(hi), Math.sin(hi) * d, sz * Math.cos(hi));
-      }
-      p.needsUpdate = true;
-    }
   }
 
   function setup() {
@@ -1447,7 +1408,7 @@
     }, 1 / 6);
     const isle = canvasTex(128, 128, (g, w, h) => {
       g.fillStyle = LOOK.land; g.fillRect(0, 0, w, h);
-      const r = seeded(13); for (let i = 0; i < 1800; i++) { g.fillStyle = XMAS ? (r() < 0.5 ? 'rgba(255,255,255,.6)' : 'rgba(140,160,215,.14)') : (r() < 0.5 ? 'rgba(255,255,150,.08)' : 'rgba(0,40,0,.12)'); g.fillRect(r() * w, r() * h, 1 + r() * 2, 1 + r() * 2); }
+      const r = seeded(13); for (let i = 0; i < 1800; i++) { g.fillStyle = r() < 0.5 ? 'rgba(255,255,150,.08)' : 'rgba(0,40,0,.12)'; g.fillRect(r() * w, r() * h, 1 + r() * 2, 1 + r() * 2); }
     }, 1 / 8);
     const sand = canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#e8d49a'; g.fillRect(0, 0, w, h); const r = seeded(14); for (let i = 0; i < 900; i++) { g.fillStyle = r() < 0.5 ? '#d6bf82' : '#f6e6b8'; g.fillRect(r() * w, r() * h, 1 + r() * 2, 1 + r() * 2); } }, 1 / 5);
     const ice = canvasTex(256, 256, (g, w, h) => {
@@ -1466,12 +1427,12 @@
       g.fillStyle = 'rgba(70,35,12,.45)'; g.fillRect(0, h - 4, w, 4); g.fillRect(63, 0, 2, h); g.fillStyle = 'rgba(255,230,190,.3)'; g.fillRect(0, 0, w, 2);
     });
     const sideTex = canvasTex(64, 64, (g, w, h) => { g.fillStyle = LOOK.side; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(60,30,10,.35)'; for (let y = 0; y < h; y += 16) g.fillRect(0, y, w, 2); const r = seeded(18); for (let i = 0; i < 30; i++) { g.fillStyle = 'rgba(255,220,180,.1)'; g.fillRect(0, r() * h, w, 1); } }, 1 / 2);
-    // The volcano path: dark rock (snowy at Christmas), and the cone with glowing cracks.
-    const basalt = canvasTex(64, 64, (g, w, h) => { g.fillStyle = XMAS ? '#e4ecf8' : '#6a5a55'; g.fillRect(0, 0, w, h); g.fillStyle = XMAS ? '#c9d6ea' : '#574945'; for (let i = 0; i < 70; i++) g.fillRect((i * 37) % w, (i * 19) % h, 3, 2); g.fillStyle = XMAS ? '#ffffff' : '#7c6b64'; for (let i = 0; i < 40; i++) g.fillRect((i * 23) % w, (i * 41) % h, 2, 2); }, 1 / 4);
+    // The volcano path: dark rock, and the cone with glowing cracks.
+    const basalt = canvasTex(64, 64, (g, w, h) => { g.fillStyle = '#6a5a55'; g.fillRect(0, 0, w, h); g.fillStyle = '#574945'; for (let i = 0; i < 70; i++) g.fillRect((i * 37) % w, (i * 19) % h, 3, 2); g.fillStyle = '#7c6b64'; for (let i = 0; i < 40; i++) g.fillRect((i * 23) % w, (i * 41) % h, 2, 2); }, 1 / 4);
     const crack = (glow) => canvasTex(128, 64, (g, w, h) => {
-      g.fillStyle = glow ? '#000000' : XMAS ? '#dfe8f5' : '#4a3c3a'; g.fillRect(0, 0, w, h);
-      if (!glow) { g.fillStyle = XMAS ? '#c4d2e6' : '#3a2f2e'; for (let i = 0; i < 90; i++) g.fillRect((i * 29) % w, (i * 13) % h, 4, 3); }
-      g.strokeStyle = glow ? (XMAS ? '#ffd56b' : '#ff7a2a') : XMAS ? '#e9c25a' : '#c2461c'; g.lineWidth = 2;
+      g.fillStyle = glow ? '#000000' : '#4a3c3a'; g.fillRect(0, 0, w, h);
+      if (!glow) { g.fillStyle = '#3a2f2e'; for (let i = 0; i < 90; i++) g.fillRect((i * 29) % w, (i * 13) % h, 4, 3); }
+      g.strokeStyle = glow ? '#ff7a2a' : '#c2461c'; g.lineWidth = 2;
       const r = seeded(5);
       for (let i = 0; i < 9; i++) { let x = r() * w, y = 0; g.beginPath(); g.moveTo(x, y); while (y < h) { x += (r() - 0.5) * 14; y += 6 + r() * 8; g.lineTo(x, y); } g.stroke(); }
     }, 1);
@@ -1498,8 +1459,6 @@
     G.cloud = canvasTex(128, 64, (g, w, h) => { const r = seeded(31); for (let i = 0; i < 16; i++) { const x = 22 + r() * 84, y = 24 + r() * 18, rr = 10 + r() * 15, gr = g.createRadialGradient(x, y, 0, x, y, rr); gr.addColorStop(0, 'rgba(255,255,255,.9)'); gr.addColorStop(0.6, 'rgba(255,255,255,.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); } });
     G.cloud.wrapS = G.cloud.wrapT = T.ClampToEdgeWrapping;
     G.glowTex = soft([[0, 'rgba(255,255,255,1)'], [0.25, 'rgba(255,255,255,.5)'], [1, 'rgba(255,255,255,0)']]);
-    const candy = canvasTex(32, 32, (g, w, h) => { g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h); g.fillStyle = '#e2384d'; for (let i = -2; i < 4; i++) { g.beginPath(); g.moveTo(i * 16, 0); g.lineTo(i * 16 + 8, 0); g.lineTo(i * 16 + 8 + 32, h); g.lineTo(i * 16 + 32, h); g.fill(); } }, 1);
-    const stick = candy.clone(); stick.repeat.set(1, 7); stick.needsUpdate = true;
     const lam = (o) => new T.MeshLambertMaterial(o), std = (o) => new T.MeshStandardMaterial(o), basic = (o) => new T.MeshBasicMaterial(o);
     G.m = {
       grass: lam({ map: turf }), isle: lam({ map: isle }), basalt: lam({ map: basalt }), sand: lam({ map: sand }), wood: lam({ map: wood }), stone: lam({ map: brick }),
@@ -1509,30 +1468,29 @@
       fall: basic({ map: G.fall, alphaMap: fade, transparent: true, depthWrite: false, side: T.DoubleSide }),
       under: lam({ vertexColors: true, flatShading: true, side: T.DoubleSide }),
       side: lam({ map: sideTex }), ao: basic({ map: ao, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }),
-      rail: LOOK.rail === 'candy' ? lam({ map: candy }) : lam({ map: plank }), railTop: lam({ color: LOOK.railTop }),
-      mill: lam({ color: XMAS ? '#c9875a' : '#f2e6cf' }), roof: lam({ color: XMAS ? '#ffffff' : '#b24a3a' }), sail: lam({ color: '#f4ecdc', side: T.DoubleSide }),
-      hedge: lam({ color: '#2f7a3f' }), castle: lam({ map: brick }), rock: lam({ color: '#6b5a52' }), lip: lam({ color: LOOK.rail === 'candy' ? '#e2384d' : '#a8763f' }),
+      rail: lam({ map: plank }), railTop: lam({ color: LOOK.railTop }),
+      mill: lam({ color: '#f2e6cf' }), roof: lam({ color: '#b24a3a' }), sail: lam({ color: '#f4ecdc', side: T.DoubleSide }),
+      hedge: lam({ color: '#2f7a3f' }), castle: lam({ map: brick }), rock: lam({ color: '#6b5a52' }), lip: lam({ color: '#a8763f' }),
       trunk: lam({ color: '#6b4a2b' }), leaf: lam({ color: LOOK.leaf[0], flatShading: true }), leaf2: lam({ color: LOOK.leaf[1], flatShading: true }),
-      snow: lam({ color: '#ffffff' }), coal: lam({ color: '#1b1b24' }), carrot: lam({ color: '#ff8a2a' }), scarf: lam({ color: XMAS ? '#e2384d' : '#4fb8e8' }),
+      snow: lam({ color: '#ffffff' }), coal: lam({ color: '#1b1b24' }), carrot: lam({ color: '#ff8a2a' }), scarf: lam({ color: '#4fb8e8' }),
       bumper: std({ color: '#ff5b93', emissive: '#ff2a6a', emissiveIntensity: 0.3, roughness: 0.16, metalness: 0.05 }),
       chrome: std({ color: '#e9eef5', metalness: 1, roughness: 0.22 }),
       cap: std({ color: '#fff3a0', emissive: '#ffd56b', emissiveIntensity: 0.45, roughness: 0.3 }),
       bar: lam({ color: '#f4ecdc' }), stripe: std({ color: '#ff6b9a', emissive: '#ff2a6a', emissiveIntensity: 0.5, roughness: 0.3 }),
       puck: std({ color: '#1b1b24', roughness: 0.25, metalness: 0.3 }),
-      loopRail: LOOK.rail === 'candy' ? lam({ map: candy }) : lam({ map: plank }), track: new T.MeshLambertMaterial({ color: XMAS ? '#e2384d' : '#5ce1e6', side: T.DoubleSide }),
-      lava: basic({ color: XMAS ? '#ffd56b' : '#ff6a2a' }), cone: lam({ map: basalt }),
+      loopRail: lam({ map: plank }), track: new T.MeshLambertMaterial({ color: '#5ce1e6', side: T.DoubleSide }),
+      lava: basic({ color: '#ff6a2a' }), cone: lam({ map: basalt }),
       crater: std({ map: crack(false), emissive: '#ffffff', emissiveMap: crack(true), emissiveIntensity: 0.9, roughness: 0.9 }),
-      cup: basic({ color: '#05070a' }), cupRim: lam({ color: '#ffffff' }), pole: XMAS ? lam({ map: stick }) : lam({ color: '#f4ecdc' }), gold: std({ color: '#ffd56b', metalness: 0.8, roughness: 0.3 }),
-      flag: new T.MeshLambertMaterial({ color: XMAS ? '#e2384d' : '#ff6b9a', side: T.DoubleSide }),
-      bulbs: ['#ff5a5a', '#ffd56b', '#5ce1e6', '#b8e65c', '#ff9ae0'].map((c) => basic({ color: c })),
-      white: lam({ color: '#ffffff' }), glowW: basic({ color: '#ffffff' }), lamp: basic({ color: LOOK.lamp }), iron: lam({ color: '#3b3542' }),
-      stones: lam({ color: LOOK.stones, flatShading: true }), icicle: lam({ color: '#dff4ff' }), tuft: lam({ color: '#3f9a4c' }),
+      cup: basic({ color: '#05070a' }), cupRim: lam({ color: '#ffffff' }), pole: lam({ color: '#f4ecdc' }), gold: std({ color: '#ffd56b', metalness: 0.8, roughness: 0.3 }),
+      flag: new T.MeshLambertMaterial({ color: '#ff6b9a', side: T.DoubleSide }),
+      white: lam({ color: '#ffffff' }), lamp: basic({ color: LOOK.lamp }), iron: lam({ color: '#3b3542' }),
+      stones: lam({ color: LOOK.stones, flatShading: true }), tuft: lam({ color: '#3f9a4c' }),
       lily: lam({ color: '#4f9c43', side: T.DoubleSide }), bloom: lam({ color: '#ff9ad5' }),
-      cloud: new T.SpriteMaterial({ map: G.cloud, color: XMAS ? '#8c83c0' : '#ffffff', transparent: true, opacity: XMAS ? 0.55 : 0.92, depthWrite: false }),
+      cloud: new T.SpriteMaterial({ map: G.cloud, color: '#ffffff', transparent: true, opacity: 0.92, depthWrite: false }),
     };
     G.geo = {
       bulb: new T.SphereGeometry(0.12, 6, 4), trunk: new T.CylinderGeometry(0.3, 0.35, 1.2, 6), cone: new T.ConeGeometry(1.7, 3.2, 8), top: new T.ConeGeometry(1.2, 2.6, 8),
-      cap: new T.ConeGeometry(0.75, 1.3, 8), gift: new T.BoxGeometry(1, 1, 1), flower: new T.IcosahedronGeometry(0.15, 0), tuft: new T.ConeGeometry(0.1, 0.5, 3),
+      flower: new T.IcosahedronGeometry(0.15, 0), tuft: new T.ConeGeometry(0.1, 0.5, 3),
       stone: new T.DodecahedronGeometry(0.6, 0), merlon: new T.BoxGeometry(0.7, 0.8, 0.7), pool: new T.CircleGeometry(1.3, 16).rotateX(-Math.PI / 2),
       blob: new T.PlaneGeometry(1.9, 1.9).rotateX(-Math.PI / 2),
     };
@@ -1584,13 +1542,12 @@
       const plate = add(new T.Mesh(new T.BoxGeometry(3.3, 0.12, 3.3), new T.MeshStandardMaterial({ color: col, metalness: 0.7, roughness: 0.3 }))); plate.position.set(x, h - 0.06, 0);
     });
     // A red carpet up to the top step.
-    const carpet = add(new T.Mesh(new T.BoxGeometry(2.2, 0.05, 5.6), new T.MeshLambertMaterial({ color: XMAS ? '#c8283c' : '#d33a4a' })), false, true); carpet.position.set(0, 0.025, -4.4);
+    const carpet = add(new T.Mesh(new T.BoxGeometry(2.2, 0.05, 5.6), new T.MeshLambertMaterial({ color: '#d33a4a' })), false, true); carpet.position.set(0, 0.025, -4.4);
     const trees = [];
     for (let i = 0; i < 10; i++) { const x = -11 + i * 2.4 + (rnd() - 0.5), z = 4.5 + rnd() * 4; if (inPoly(out, x, z)) trees.push([x, z, 0.7 + rnd() * 0.5, rnd() * TAU]); }
     many(g, G.geo.trunk, M.trunk, trees, ([x, z, k, r]) => [x, 0.6 * k, z, k, r]);
     many(g, G.geo.cone, M.leaf, trees, ([x, z, k, r]) => [x, 2.3 * k, z, k, r]);
     many(g, G.geo.top, M.leaf2, trees, ([x, z, k, r]) => [x, 3.9 * k, z, k, r]);
-    if (XMAS) many(g, G.geo.cap, M.snow, trees, ([x, z, k, r]) => [x, 4.75 * k, z, k, r], null, false);
     for (let i = 0; i < 8; i++) { const s = new T.Sprite(M.cloud), a = rnd() * TAU, d = 20 + rnd() * 60, k = 30 + rnd() * 30; s.position.set(Math.sin(a) * d, -14 - rnd() * 20, Math.cos(a) * d); s.scale.set(k, k / 2, 1); g.add(s); }
     G.scene.add(g);
   }
@@ -1751,12 +1708,10 @@
     for (const b of Hl.boxes) {
       const m = add(new T.Mesh(new T.BoxGeometry(b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0), M[b.look] || M.wood));
       m.position.set((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2);
-      // Castle walls get battlements on top (with snow at Christmas).
+      // Castle walls get battlements on top.
       if (b.look === 'castle') for (let x = b.x0 + 0.35; x < b.x1 - 0.3; x += 1.1) for (const z of [b.z0 + 0.35, b.z1 - 0.35]) {
         const c = add(new T.Mesh(G.geo.merlon, M.castle)); c.position.set(x + 0.2, b.y1 + 0.4, z);
-        if (XMAS) { const s = add(new T.Mesh(G.geo.merlon, M.snow), false); s.position.set(x + 0.2, b.y1 + 0.86, z); s.scale.set(1.05, 0.18, 1.05); }
       }
-      if (XMAS && b.look === 'hedge') for (let x = b.x0 + 0.5; x < b.x1; x += 1.1) { const l = add(new T.Mesh(G.geo.bulb, M.bulbs[Math.floor(x * 7 + 70) % 5]), false, false); l.position.set(x, b.y1 + 0.05, b.z0 - 0.02); }
     }
     // Snowmen, with a scarf.
     for (const p of Hl.posts) {
@@ -1766,7 +1721,7 @@
       const sc = add(new T.Mesh(new T.TorusGeometry(p.r * 0.5, 0.13, 6, 18), M.scarf)); sc.rotation.x = Math.PI / 2; sc.position.set(p.x, p.y0 + p.r * 2.6, p.z);
       const nose = add(new T.Mesh(new T.ConeGeometry(0.12, 0.6, 8), M.carrot)); nose.rotation.x = -Math.PI / 2; nose.position.set(p.x, p.y0 + p.r * 3, p.z - p.r * 0.5 - 0.2);
       for (const dx of [-0.18, 0.18]) { const e = add(new T.Mesh(new T.SphereGeometry(0.08, 6, 4), M.coal), false); e.position.set(p.x + dx, p.y0 + p.r * 3.15, p.z - p.r * 0.45); }
-      const hat = add(new T.Mesh(new T.CylinderGeometry(0.4, 0.4, 0.6, 12), XMAS ? M.bulbs[0] : M.coal)); hat.position.set(p.x, p.y0 + p.r * 3.55, p.z);
+      const hat = add(new T.Mesh(new T.CylinderGeometry(0.4, 0.4, 0.6, 12), M.coal)); hat.position.set(p.x, p.y0 + p.r * 3.55, p.z);
     }
     // Pinball bumpers: glossy, with a chrome ring and a glow that flares when hit.
     for (const p of Hl.bumpers) {
@@ -1792,7 +1747,6 @@
         const arm = new T.Group(); arm.rotation.z = k * Math.PI / 2;
         const blade = new T.Mesh(new T.BoxGeometry(ml.len - 1, 1.5, 0.08), M.sail); blade.position.x = (ml.len - 1) / 2 + 0.8; blade.castShadow = true; arm.add(blade);
         const spar = new T.Mesh(new T.BoxGeometry(ml.len, 0.18, 0.18), M.trunk); spar.position.x = ml.len / 2; arm.add(spar);
-        if (XMAS) for (let x = 1.5; x < ml.len; x += 1.2) { const l = new T.Mesh(G.geo.bulb, M.bulbs[(k + Math.floor(x)) % 5]); l.position.set(x, 0.85, 0.1); arm.add(l); }
         g.add(arm);
       }
       const hub = new T.Mesh(new T.CylinderGeometry(0.5, 0.5, 0.6, 12), M.trunk); hub.rotation.x = Math.PI / 2; g.add(hub);
@@ -1807,14 +1761,14 @@
       const V = Hl.volcano;
       const core = add(new T.Mesh(new T.CylinderGeometry(V.r0 + 0.1, V.r0 + 0.4, V.rim - base + 0.2, 32, 1, true), M.crater)); core.position.set(V.cx, (V.rim + base) / 2, V.cz);
       const ring = add(new T.Mesh(new T.TorusGeometry(V.r0 + 0.12, 0.16, 8, 48), M.lava), false, false); ring.rotation.x = Math.PI / 2; ring.position.set(V.cx, V.rim, V.cz);
-      for (let k = 0; k < 4; k++) { const a = k * TAU / 4 + 0.4; glow(V.cx + Math.cos(a) * (V.r0 + 0.2), V.rim + 0.3, V.cz + Math.sin(a) * (V.r0 + 0.2), 3.2, XMAS ? '#ffd56b' : '#ff7a2a', 0.35); }
-      G.dyn.smoke = Array.from({ length: 8 }, (_, i) => { const m = add(new T.Mesh(new T.SphereGeometry(1, 10, 8), new T.MeshLambertMaterial({ color: XMAS ? '#ffffff' : '#b4b0b8', transparent: true, opacity: 0.4, depthWrite: false })), false, false); m.k = i / 8; return m; });
+      for (let k = 0; k < 4; k++) { const a = k * TAU / 4 + 0.4; glow(V.cx + Math.cos(a) * (V.r0 + 0.2), V.rim + 0.3, V.cz + Math.sin(a) * (V.r0 + 0.2), 3.2, '#ff7a2a', 0.35); }
+      G.dyn.smoke = Array.from({ length: 8 }, (_, i) => { const m = add(new T.Mesh(new T.SphereGeometry(1, 10, 8), new T.MeshLambertMaterial({ color: '#b4b0b8', transparent: true, opacity: 0.4, depthWrite: false })), false, false); m.k = i / 8; return m; });
       G.dyn.smokeAt = [V.cx, V.rim, V.cz + V.r0 * 0.85];
       // Lava bubbles that rise out of the glowing ring and pop.
       G.dyn.bubbles = Array.from({ length: 7 }, (_, i) => { const m = add(new T.Mesh(G.geo.bulb, M.lava), false, false); m.k = i * 0.37; return m; });
       G.dyn.lava = V;
     }
-    // The cup, and its flag on a pole with a gold knob (a candy cane at Christmas). The flag waves and pops up when a ball drops in.
+    // The cup, and its flag on a pole with a gold knob. The flag waves and pops up when a ball drops in.
     const c = Hl.cup, cupY = c[1] + 0.02;
     const hole = add(new T.Mesh(new T.CircleGeometry(CUP, 28), M.cup), false, false); hole.rotation.x = -Math.PI / 2; hole.position.set(c[0], cupY, c[2]);
     const rim = add(new T.Mesh(new T.RingGeometry(CUP, CUP + 0.14, 28), M.cupRim), false, false); rim.rotation.x = -Math.PI / 2; rim.position.set(c[0], cupY + 0.005, c[2]);
@@ -1851,19 +1805,10 @@
     many(grp, G.geo.trunk, M.trunk, trees, ([x, z, k, r]) => [x, base + 0.6 * k, z, k, r]);
     many(grp, G.geo.cone, M.leaf, trees, ([x, z, k, r]) => [x, base + 2.3 * k, z, k, r]);
     many(grp, G.geo.top, M.leaf2, trees, ([x, z, k, r]) => [x, base + 3.9 * k, z, k, r]);
-    if (XMAS) {
-      many(grp, G.geo.cap, M.snow, trees, ([x, z, k, r]) => [x, base + 4.75 * k, z, k, r], null, false);
-      const lights = trees.flatMap((t, i) => Array.from({ length: 6 }, (_, j) => [t, i, j]));
-      many(grp, G.geo.bulb, M.glowW, lights, ([[x, z, k], i, j]) => { const a = j * 1.3 + i, h = 1.2 + j * 0.62, rr = (h < 3.6 ? 1.7 * (3.9 - h) / 3.2 : 1.2 * (5.2 - h) / 2.6) + 0.06; return [x + Math.cos(a) * rr * k, base + h * k, z + Math.sin(a) * rr * k, 1, 0]; },
-        ([, i, j]) => ['#ff5a5a', '#ffd56b', '#5ce1e6', '#b8e65c', '#ff9ae0'][(i + j) % 5], false);
-      const gifts = trees.filter((t, i) => i % 3 === 0);
-      many(grp, G.geo.gift, M.white, gifts, ([x, z, k, r]) => [x + 1.9, base + 0.35 * k, z + 0.8, 0.7 * k, r], (t, i) => ['#e2384d', '#3f9a5c', '#4f7dff', '#ffd56b'][i % 4]);
-    } else {
-      const fl = pick(80, 900, (x, z) => onIsle(x, z, 0.6) && offCourse(x, z, 0.9));
-      many(grp, G.geo.flower, M.white, fl, ([x, z, k, r]) => [x, base + 0.16, z, k, r], (t, i) => ['#ff8fc8', '#ffe066', '#ffffff', '#b99cff', '#ff9a5c'][i % 5], false);
-      const tu = pick(110, 900, (x, z) => onIsle(x, z, 0.4) && offCourse(x, z, 0.6));
-      many(grp, G.geo.tuft, M.tuft, tu, ([x, z, k, r]) => [x, base + 0.2 * k, z, k, r], null, false);
-    }
+    const fl = pick(80, 900, (x, z) => onIsle(x, z, 0.6) && offCourse(x, z, 0.9));
+    many(grp, G.geo.flower, M.white, fl, ([x, z, k, r]) => [x, base + 0.16, z, k, r], (t, i) => ['#ff8fc8', '#ffe066', '#ffffff', '#b99cff', '#ff9a5c'][i % 5], false);
+    const tu = pick(110, 900, (x, z) => onIsle(x, z, 0.4) && offCourse(x, z, 0.6));
+    many(grp, G.geo.tuft, M.tuft, tu, ([x, z, k, r]) => [x, base + 0.2 * k, z, k, r], null, false);
     // Rocks round the edge.
     const rocks = Array.from({ length: 14 }, () => { const p = out[Math.floor(rnd() * out.length)], f = 0.9 + rnd() * 0.06; return [cx + (p[0] - cx) * f, cz + (p[1] - cz) * f, 0.6 + rnd() * 0.9, rnd() * TAU]; });
     many(grp, G.geo.stone, M.stones, rocks, ([x, z, k, r]) => [x, base + 0.15 * k, z, k, r, k * 0.6]);
@@ -1879,14 +1824,11 @@
       G.dyn.lamps.push({ s: glow(x, base + 2.02, z, 2.6, LOOK.lamp, 0.6), k: k * 1.7 });
     }
     if (posts.length) { add(new T.Mesh(merge(posts), M.iron)); add(new T.Mesh(merge(lamps), M.lamp), false, false); }
-    // Roots under the rim, and waterfalls off the edge (icicles at Christmas).
-    const roots = [], ice = [];
+    // Roots under the rim, and waterfalls off the edge.
+    const roots = [];
     for (let i = 0; i < 9; i++) { const p = out[Math.floor(rnd() * out.length)], l = 2 + rnd() * 3; roots.push([new T.ConeGeometry(0.16, l, 4).rotateX(Math.PI), MX().makeTranslation(cx + (p[0] - cx) * 0.95, base - 1.2 - l / 2, cz + (p[1] - cz) * 0.95)]); }
     add(new T.Mesh(merge(roots), M.trunk), false, false);
-    if (XMAS) {
-      for (let i = 0; i < 40; i++) { const p = out[Math.floor(rnd() * out.length)], l = 0.6 + rnd() * 1.2; ice.push([new T.ConeGeometry(0.15, l, 5).rotateX(Math.PI), MX().makeTranslation(cx + (p[0] - cx) * 1.005, base - 0.5 - l / 2, cz + (p[1] - cz) * 1.005)]); }
-      add(new T.Mesh(merge(ice), M.icicle), false, false);
-    } else for (const f of [0.07, 0.57]) {
+    for (const f of [0.07, 0.57]) {
       const p = out[Math.round(out.length * f)], dx = p[0] - cx, dz = p[1] - cz, l = Math.hypot(dx, dz), nx = dx / l, nz = dz / l, h = deep * 0.8;
       const fall = add(new T.Mesh(new T.PlaneGeometry(2.4, h), M.fall), false, false); fall.position.set(p[0] + nx * 0.3, base - h / 2 + 0.1, p[1] + nz * 0.3); fall.rotation.y = Math.atan2(nx, nz);
       const pool = add(new T.Mesh(G.geo.pool, M.water), false, false); pool.position.set(p[0] - nx * 1.1, base + 0.03, p[1] - nz * 1.1);
@@ -1898,7 +1840,7 @@
       const sx = 5 + far() * 9, sz = 5 + far() * 9, o = outline(fx, fz, sx, sz, 20, far, 0.25), [t2, r2] = island(o, fy, 5 + far() * 8, far);
       const cones = [];
       for (let k = 0, n = 1 + Math.floor(far() * 4); k < n; k++) { const s = 0.8 + far() * 0.8, tx = fx + (far() - 0.5) * sx, tz = fz + (far() - 0.5) * sz; cones.push([G.geo.cone, MX().compose(new T.Vector3(tx, fy + 2.3 * s, tz), new T.Quaternion(), new T.Vector3(s, s, s))], [G.geo.top, MX().compose(new T.Vector3(tx, fy + 3.9 * s, tz), new T.Quaternion(), new T.Vector3(s, s, s))]); }
-      const tm = new T.Mesh(merge(cones), XMAS ? M.snow : M.leaf);
+      const tm = new T.Mesh(merge(cones), M.leaf);
       for (const m of [t2, r2, tm]) { grp.add(m); G.dyn.far.push(m); }
     }
     for (let i = 0; i < 18; i++) {
@@ -1945,7 +1887,6 @@
     for (const p of d.pads) { p.m.position.y = p.y + Math.sin(t * 1.4 + p.k) * 0.04; p.m.rotation.z += 0.0008; }
     for (const l of d.lamps) l.s.material.opacity = 0.5 + Math.sin(t * 7 + l.k) * 0.06 + Math.sin(t * 13 + l.k * 2) * 0.04;
     for (const c of d.clouds) c.s.position.x = c.cx + ((c.x + c.v * t + 220) % 440 + 440) % 440 - 220;
-    if (G.aurora.length) waveAurora(t);
   }
 
   Arcade.register('minigolf', golf);

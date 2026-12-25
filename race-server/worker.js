@@ -9,8 +9,9 @@
    - Each player's phone drives its own car and sends where it is about 10 times a second. The room passes that on to
      the others. Crashes are worked out on each phone for its own car (js/games/gp.js), so the room never has to.
    - The room keeps who is in it, who is the host (the first player; the next one if they leave), the track, and the
-     finish times. When the last player leaves, the room is wiped.
-   Address: wss://pocketarcade.net/api/race/<CODE>?name=<NAME>[&make=1&track=0]
+     finish times. When the last player leaves, the room waits 3 minutes for someone to come back (a phone often drops
+     the line while its player sends the code to a friend). Then it is wiped.
+   Address: wss://pocketarcade.net/api/race/<CODE>?name=<NAME>[&key=<made up by the phone>][&make=1&track=0]
             (make=1 makes the room, without it the player joins one). https://pocketarcade.net/api/race/ping says {"ok":true}.
 
    Messages from a player (text):
@@ -28,6 +29,7 @@
      {t:'end', results}                        the race is over (everyone finished, or time ran out)
      {t:'error', msg}                          then the line closes (msg 'taken' means: that code is in use, pick another) */
 import { DurableObject } from 'cloudflare:workers';
+import { Flood, tooManyJoins } from './flood.js';
 // The live quiz rooms of Útlendingaleikurinn (jurtu.com/utlendingaleikurinn) live in the same Worker: see quiz.js.
 export { QuizRoom } from './quiz.js';
 
@@ -40,18 +42,23 @@ const TRACKS = 3; // Harbour City, Pine Valley, Dune Lights.
 const LAPS = 3;
 const RACE_MAX = 20 * 60 * 1000; // A race that is still going after 20 minutes ends by itself.
 const AFTER_FIRST = 60 * 1000; // After the winner crosses the line, the others have 60 seconds to finish.
-const FLOOD = 40; // Messages one player may send in a second (a car sends 10).
+const EMPTY = 3 * 60 * 1000; // How long a room without players is kept.
+const FLOOD = 40; // Messages from one player in a second that are all passed on (a car sends 10). Car positions above that are skipped.
+const FLOOD_JAR = 600; // Messages a player may send at once: a minute of driving, after bad signal. A script that goes on is cut off (flood.js).
 
 // Names that are refused (the same idea as leaderboard/worker.js). Checked after removing spaces and look-alike digits.
 const LONG = ['FUCK', 'SHIT', 'CUNT', 'BITCH', 'DICK', 'COCK', 'PUSSY', 'WHORE', 'SLUT', 'FAG', 'NIGG', 'NIGA', 'RETARD',
   'PENIS', 'VAGINA', 'BOOB', 'PORN', 'NAZI', 'HITLER', 'KKK', 'WANK', 'TWAT', 'BASTARD', 'ASSHOLE', 'DILDO',
-  'KUNTA', 'TYPPI', 'HORA', 'HELVIT', 'DJOFULL', 'FOKK'];
+  'KUNTA', 'TYPPI', 'HELVIT', 'DJOFULL', 'FOKK'];
 const SHORT = ['ASS', 'TIT', 'TITS', 'SEX', 'CUM', 'FAP', 'GAY', 'HOMO', 'PISS', 'POO', 'POOP', 'JEW', 'KYS', 'FU', 'STFU', 'WTF', 'RAPE'];
 function rude(name) {
   const flat = name.replace(/[ _-]/g, '').replace(/0/g, 'O').replace(/1/g, 'I').replace(/3/g, 'E').replace(/4/g, 'A').replace(/5/g, 'S').replace(/7/g, 'T').replace(/8/g, 'B');
-  return SHORT.includes(flat) || LONG.some((w) => flat.includes(w));
+  // HORA is refused, but not in THORA, THORARINN and HORATIO (real names). A 6 or a 9 can stand for a G.
+  return SHORT.includes(flat) || /(?<!T)HORA(?!TI)/.test(flat) || /NIGG[AEU]|FAGGOT/.test(flat.replace(/[69]/g, 'G')) || LONG.some((w) => flat.includes(w));
 }
-const cleanName = (v) => String(v || '').toUpperCase().replace(/[^A-Z0-9 _-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 12);
+// Icelandic and accented letters become plain ones, as in js/arcade.js: ÞÓRA is THORA and ÓLIVER is OLIVER.
+const plainName = (v) => String(v || '').toUpperCase().replace(/Þ/g, 'TH').replace(/Æ/g, 'AE').replace(/Ð/g, 'D').replace(/Ø/g, 'O').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const cleanName = (v) => plainName(v).replace(/[^A-Z0-9 _-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 12);
 const num = (v, lo, hi) => (typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi ? v : null);
 
 export default {
@@ -69,6 +76,7 @@ export default {
     if (!allowed(request.headers.get('origin'), env)) return new Response('Forbidden', { status: 403 });
     const code = m[2].toUpperCase();
     if (!CODE.test(code)) return new Response('Bad code', { status: 400 });
+    if (tooManyJoins(request)) return new Response('Too many rooms from here. Try again in a few minutes.', { status: 429 });
     const rooms = m[1] ? env.QUIZ : env.ROOMS;
     return rooms.get(rooms.idFromName(code)).fetch(request);
   },
@@ -79,7 +87,7 @@ export class RaceRoom extends DurableObject {
     super(ctx, env);
     this.ctx = ctx;
     this.room = null;
-    this.flood = new Map(); // Messages per player in the current second (forgotten when the room sleeps, which is fine).
+    this.flood = new Flood(FLOOD, FLOOD_JAR);
     // The room's state is kept in storage, because the room sleeps between messages (and wakes up as a new copy).
     ctx.blockConcurrencyWhile(async () => { this.room = (await ctx.storage.get('room')) || null; });
     // "ping" is answered without waking the room up.
@@ -89,12 +97,12 @@ export class RaceRoom extends DurableObject {
   // Everyone in the room (leaving out one line that is closing).
   sockets(except) { return this.ctx.getWebSockets().filter((w) => w !== except && w.deserializeAttachment()); }
   players(except) { return this.sockets(except).map((w) => w.deserializeAttachment()).sort((a, b) => a.slot - b.slot); }
-  save() { this.ctx.storage.put('room', this.room); }
+  save() { this.room.at = Date.now(); this.ctx.storage.put('room', this.room); } // at: when something last happened here.
   send(ws, msg) { try { ws.send(typeof msg === 'string' ? msg : JSON.stringify(msg)); } catch (e) { /* That line just closed. */ } }
   all(msg, except) { const text = JSON.stringify(msg); for (const w of this.sockets(except)) this.send(w, text); }
   roomMsg(except) {
     const r = this.room;
-    return { t: 'room', code: r.code, host: r.host, track: r.track, laps: LAPS, phase: r.phase, players: this.players(except), results: r.results || {} };
+    return { t: 'room', code: r.code, host: r.host, track: r.track, laps: LAPS, phase: r.phase, players: this.players(except).map(({ id, name, slot, racing }) => ({ id, name, slot, racing })), results: r.results || {} }; // Never the key: with it somebody else could take the place.
   }
 
   async fetch(request) {
@@ -103,45 +111,62 @@ export class RaceRoom extends DurableObject {
     const make = url.searchParams.get('make') === '1';
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
+    // The same phone again (it sends a key of its own), while the room has not noticed yet that its old line is dead: the new
+    // line takes the old one's place. Otherwise the host comes back as "OLIVER 2", and nobody can start the race.
+    const asked = cleanName(url.searchParams.get('name')), key = String(url.searchParams.get('key') || '').slice(0, 40);
+    let old = null;
+    if (key && !make) for (const w of this.sockets()) {
+      const p = w.deserializeAttachment();
+      if (p.key !== key || p.asked !== asked) continue;
+      old = p;
+      w.serializeAttachment(null);
+      try { w.close(4002, 'joined again'); } catch (e) { /* Already closed. */ }
+    }
     const others = this.players();
+    // Empty for too long: the room is over. The alarm wipes it, but one left behind by a restart has no alarm.
+    if (this.room && !old && !others.length && !(Date.now() - this.room.at < EMPTY)) { this.room = null; await this.ctx.storage.deleteAll(); }
     const refuse = (msg) => {
       server.accept(); // A plain line, just to say why, then closed.
       server.send(JSON.stringify({ t: 'error', msg }));
       server.close(4000, 'refused');
       return new Response(null, { status: 101, webSocket: client });
     };
-    if (make && others.length) return refuse('taken');
-    if (!make && !others.length) return refuse('No room with that code. Check the letters.');
+    if (make && this.room) return refuse('taken');
+    if (!make && !this.room) return refuse('No room with that code. Check the letters.');
     if (others.length >= MAX) return refuse('That room is full (8 players).');
-    if (make || !this.room) {
+    if (make) {
       const t = Math.floor(Number(url.searchParams.get('track')));
       this.room = { code, host: 0, next: 1, track: t >= 0 && t < TRACKS ? t : 0, phase: 'lobby', n: 0, grid: [], results: {}, out: 1 };
     }
+    // A new room, or the first one back in an empty one: it no longer has to be wiped, and a race that everybody left is over.
+    if (!others.length) { this.room.phase = 'lobby'; await this.ctx.storage.deleteAlarm(); }
     const r = this.room;
     const used = new Set(others.map((p) => p.slot));
     let slot = 0; while (used.has(slot)) slot++;
-    let name = cleanName(url.searchParams.get('name'));
+    let name = old ? old.name : asked;
     if (!name || rude(name)) name = 'PLAYER ' + (slot + 1);
     // Two players with the same name get a number on the end.
     const names = new Set(others.map((p) => p.name));
     if (names.has(name)) { let k = 2; while (names.has(name.slice(0, 10) + ' ' + k)) k++; name = name.slice(0, 10) + ' ' + k; }
-    const me = { id: r.next++, name, slot, racing: false };
+    const me = { id: r.next++, name, slot, racing: false, asked, key };
     if (!r.host || !others.some((p) => p.id === r.host)) r.host = me.id;
     this.ctx.acceptWebSocket(server);
     server.serializeAttachment(me);
     this.save();
     this.send(server, { t: 'hi', you: me.id });
     this.all(this.roomMsg());
+    if (old && old.racing) await this.checkEnd(); // The old line was still in the race: the others need not wait for it.
     return new Response(null, { status: 101, webSocket: client });
   }
 
   async webSocketMessage(ws, msg) {
     const me = ws.deserializeAttachment(), r = this.room;
-    if (!me || !r || typeof msg !== 'string' || msg.length > 400) return;
-    // Too many messages: that player is cut off.
-    const sec = Math.floor(Date.now() / 1000), f = this.flood.get(me.id);
-    if (!f || f.sec !== sec) this.flood.set(me.id, { sec, n: 1 });
-    else if (++f.n > FLOOD) { try { ws.close(4001, 'too fast'); } catch (e) {} return; }
+    if (!me || !r) return;
+    // Too many messages in a second. After a few seconds of bad signal a phone's waiting messages all come at once: then the
+    // extra car positions are skipped (they are old) and the rest still counts, like a finish. Only a real flood is cut off.
+    const speed = this.flood.count(me.id);
+    if (speed === 'cut') { try { ws.close(4001, 'too fast'); } catch (e) {} await this.left(ws); return; }
+    if (typeof msg !== 'string' || msg.length > 400 || (speed === 'extra' && msg[0] === '[')) return;
 
     if (msg[0] === '[') {
       // A car: passed on to the others in the race, as it is (after checking it is just a few numbers).
@@ -198,8 +223,19 @@ export class RaceRoom extends DurableObject {
     this.all({ t: 'end', results: r.results }, except);
     this.all(this.roomMsg(except), except);
   }
-  // Time ran out (20 minutes, or 60 seconds after the winner): the race ends for the ones still driving.
-  async alarm() { if (this.room && this.room.phase === 'race') await this.endRace(); }
+  // Time ran out (20 minutes, or 60 seconds after the winner): the race ends for the ones still driving. In an empty room:
+  // nobody came back, so it is wiped. (A race's alarm that is left after a restart can come too early for that. Then it waits.)
+  async alarm() {
+    const r = this.room;
+    if (!r) return;
+    if (!this.players().length) {
+      const wait = r.at + EMPTY - Date.now();
+      if (wait > 0) await this.ctx.storage.setAlarm(Date.now() + wait);
+      else { this.room = null; await this.ctx.storage.deleteAll(); }
+      return;
+    }
+    if (r.phase === 'race') await this.endRace();
+  }
 
   async webSocketClose(ws, code) {
     try { ws.close(1000, 'bye'); } catch (e) { /* Already closed. */ }
@@ -211,7 +247,7 @@ export class RaceRoom extends DurableObject {
     if (!me || !r) return;
     ws.serializeAttachment(null); // So this line is never counted again.
     const rest = this.players(ws);
-    if (!rest.length) { this.room = null; await this.ctx.storage.deleteAlarm(); await this.ctx.storage.deleteAll(); return; } // Empty: the room is wiped.
+    if (!rest.length) { r.phase = 'lobby'; r.host = 0; this.save(); await this.ctx.storage.setAlarm(Date.now() + EMPTY); return; } // See alarm().
     if (r.host === me.id) r.host = rest[0].id;
     this.save();
     this.all(this.roomMsg(ws), ws);

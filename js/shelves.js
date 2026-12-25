@@ -64,6 +64,8 @@
   }
 
   // A row that goes on past the edge fades out there, so it is clear that it slides. also() hears every change.
+  // One listener for all rows: a listener for each row kept every old row in memory each time the rows were made again.
+  addEventListener('resize', () => home.querySelectorAll('.strip').forEach((s) => s.dispatchEvent(new Event('scroll'))));
   function edges(strip, also) {
     const paint = () => {
       const l = strip.scrollLeft > 4, r = strip.scrollLeft + strip.clientWidth < strip.scrollWidth - 4;
@@ -71,7 +73,6 @@
       if (also) also(l, r);
     };
     strip.addEventListener('scroll', paint, { passive: true });
-    addEventListener('resize', paint);
     requestAnimationFrame(paint);
   }
 
@@ -139,10 +140,14 @@
     return shelf('trending', icon.firstChild, 'Trending this week', list.map((c) => tile(c, 0, n(week, c) > n(last, c))));
   }
 
+  // On a first visit the counts for Trending this week are still on their way: its empty place on the page (index.html)
+  // stays until they are here, or for 8 seconds.
+  let early = !load('arcade:plays') && shelfA.querySelector('.shelf.wait');
+  if (early) setTimeout(() => { if (early) { early = null; paintRows(); } }, 8000);
   function paintRows() {
     const defs = side ? [...side.querySelectorAll('a[data-cat]')] : [];
     const a = [], b = [];
-    const hot = trending(); if (hot) a.push(hot); // Right under the top 5.
+    const hot = trending() || early; if (hot) a.push(hot); // Right under the top 5.
     defs.forEach((def) => {
       const key = def.dataset.cat;
       if (key === 'all') return; // That is the big list itself.
@@ -150,6 +155,8 @@
       if (r) (key === 'recent' || key === 'new' ? a : b).push(r);
     });
     shelfA.replaceChildren(...a);
+    // For js/rows.js: which rows to keep room for at the next visit. (Not while an empty one is still waiting.)
+    if (!early) try { localStorage.setItem('arcade:rows', a.map((r) => r.dataset.row).join(' ')); } catch (e) {}
     // At the end of the rows, the way to every game at once.
     const every = side && side.querySelector('a[data-cat="all"]');
     if (every) {
@@ -172,7 +179,6 @@
       fromCounts = true;
     } else list = all.filter((c) => !isNew(c)).concat(all.filter(isNew));
     strip.replaceChildren(...list.slice(0, TOP).map((c, i) => tile(c, i + 1)));
-    top.hidden = false;
   }
 
   top.dataset.row = 'top5';
@@ -180,10 +186,11 @@
   edges(strip); // On a phone the top 5 slides too.
   paintTop();
   paintRows();
-  home.classList.add('has-shelves');
+  home.classList.add('has-shelves'); top.hidden = false; // Right in index.html already. This is for a page from before it was.
   // The first play counts on this device just came in: the top 5 and the rows are put right once. Later counts wait
   // for the next visit, so nothing moves under a finger (js/popular.js does the same with the big list).
   document.addEventListener('arcade-plays', (e) => {
+    early = null;
     if (fromCounts) {
       // Weekly counts for the first time (the server just got them): Trending this week comes in once.
       if (e.detail && e.detail.week && !shelfA.querySelector('[data-row="trending"]')) setTimeout(paintRows, 0);
