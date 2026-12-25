@@ -105,7 +105,7 @@
     // Small typos: 1 letter off from 5 letters on, 2 letters off from 9 letters on. Two different answers just as
     // close means we can't tell which one was meant.
     for (const [word, list] of [[t, P.index], [raw, P.full]]) {
-      const max = word.length >= 9 ? 2 : word.length >= 5 ? 1 : 0;
+      const max = word.length >= 9 && (list === P.index || word === t) ? 2 : word.length >= 5 ? 1 : 0; // With the word that is left out still there, 2 is too many: "Golf cheese" is no "Goat cheese".
       if (!max) continue;
       let best = max + 1, hit = null, tie = false;
       for (const [k, a] of list) {
@@ -297,13 +297,13 @@
      race-server/quiz.js, so the screens don't care which one they talk to. */
   // A random key this tab keeps, also when the page is loaded again, so the room knows it again: a player whose line dropped gets their own place and
   // points back, also while the room still thinks the old line is open. The other players never see it.
-  // One for each tab: two tabs with the same name are two players. A tab that is closed leaves its key with the code of its room, so
-  // a new tab that goes back there is the same player again.
+  // One for each tab: two tabs with the same name are two players. But the tab writes its key down with the room, so when it was closed (gone) or
+  // the phone stopped it (nothing written for 8 seconds), a new tab that goes back to that room is the same player again.
   let pageKey = '';
   function myKey(code) {
     try { pageKey = pageKey || sessionStorage.getItem('utl:key') || ''; } catch (e) { /* No storage: for this page only. */ }
     const last = pageKey || !code ? null : store.get('room', null);
-    if (last && last.key && last.code === code) pageKey = last.key;
+    if (last && last.key && last.code === code && (last.gone || Math.abs(Date.now() - last.at) > 8000)) pageKey = last.key;
     if (!pageKey) pageKey = Array.from({ length: 24 }, () => Math.floor(Math.random() * 36).toString(36)).join('');
     try { sessionStorage.setItem('utl:key', pageKey); } catch (e) { /* The same. */ }
     return pageKey;
@@ -390,7 +390,9 @@
     const me = typed;
     const S = { room: null, you: 0, name: me, solo: false, mode: 'room', bank: null, q: null, P: null, mine: null, ends: 0, reveal: null, end: null, shown: '' };
     let conn = null, tick = 0;
-    L.onEnd(() => { tick++; if (conn && !S.solo && S.room) store.set('room', { code: S.room.code, at: Date.now(), key: myKey() }); if (conn) conn.close(); conn = null; });
+    const keepRoom = (gone) => { if (conn && !S.solo && S.room) store.set('room', { code: S.room.code, at: Date.now(), key: myKey(), gone }); }; // To get back in fast, see myKey().
+    const stillHere = setInterval(keepRoom, 3000);
+    L.onEnd(() => { tick++; clearInterval(stillHere); keepRoom(true); if (conn) conn.close(); conn = null; });
 
     const root = el('div', 'utl');
     stage.textContent = ''; stage.appendChild(root);
@@ -561,8 +563,8 @@
       if (m.t === 'hi') { S.you = m.you; S.name = m.name; return; }
       if (m.t === 'room') {
         const was = S.room && S.room.phase;
-        if (!S.solo && (!S.room || S.room.code !== m.code)) store.set('room', { code: m.code, at: Date.now() });
-        S.room = m;
+        const other = !S.room || S.room.code !== m.code;
+        S.room = m; if (other) keepRoom();
         if (m.qs && m.qs.length) loadQs(m.qs).catch(() => {}); // Get this game's questions ready.
         if (m.phase === 'lobby') return lobby();
         if (m.phase === 'q') { if (!S.q || S.q.i !== m.i) question({ i: m.i, id: m.qs[m.i], secs: m.secs, left: m.left }); else whoAnswered(m.got); }

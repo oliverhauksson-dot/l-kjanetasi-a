@@ -259,8 +259,9 @@ the game's own code (`js/tv.js`), so what you see is the real run.
 table `crowntapes` (one row per game), so it is not deleted with them. The TV shows it with a crown and "The run that
 took the crown from OLIVER": on the day it was won, and now and then on days nobody plays, for as long as the one who
 won it is number 1. The score and the run reach the Worker
-apart, so the copy is made when the second of the two arrives. When the crown changes hands the old row goes at once;
-if the new champion's run never arrives, the TV has no crown run until the next change. A champion who beats their
+apart, so the copy is made when the second of the two arrives. When the crown changes hands the old row is not shown any
+more, and the new champion's run takes its place; if that run never arrives, the TV has no crown run until the next change
+(or until the old champion takes the crown back). A champion who beats their
 own record keeps the crown, and the TV keeps the run that won it. The Worker makes the table by itself.
 
 To see what is on: `SELECT game, day, name, score FROM tapes ORDER BY day DESC, game, score DESC;` in the D1 console,

@@ -47,10 +47,10 @@ const EMPTY = 180000; // How long a room without players is kept.
 const FLOOD_JAR = 60; // Messages one player may send at once. A script that goes on is cut off (flood.js).
 
 // Names that are refused: the same lists as the race rooms in worker.js (copied, so this file stands on its own).
-const LONG = ['FUCK', 'PHUCK', 'FVCK', 'SHIT', 'CUNT', 'BITCH', 'DICK', 'COCK', 'PUSSY', 'WHORE', 'SLUT', 'RETARD',
-  'PENIS', 'VAGINA', 'BOOB', 'PORN', 'HENTAI', 'CUMSHOT', 'BLOWJOB', 'JIZZ', 'PEDOPHIL', 'HITLER', 'SIEGHEIL', 'KKK', 'WANK', 'TWAT', 'BASTARD', 'ASSHOLE', 'DILDO',
+const LONG = ['FUCK', 'FVCK', 'SHIT', 'CUNT', 'BITCH', 'DICK', 'COCK', 'PUSSY', 'WHORE', 'SLUT', 'RETARD',
+  'PENIS', 'VAGINA', 'BOOB', 'PORN', 'CUMSHOT', 'BLOWJOB', 'JIZZ', 'PEDOPHIL', 'HITLER', 'SIEGHEIL', 'KKK', 'WANK', 'TWAT', 'BASTARD', 'ASSHOLE', 'DILDO',
   'KUNTA', 'TYPP', 'HELVIT', 'DJOFUL', 'ANDSKOT', 'FOKK', 'RASSGAT', 'DRUSL', 'NAUDG', 'HOMMATITT'];
-const MEET = ['NIGG', 'NIGA', 'FAG', 'NAZI']; // Not looked for where two words meet: ARNI GAUTI, BJARNI GG, OLAF AGUST and ANNA ZIMSEN are fine names.
+const MEET = ['NIGG', 'NIGA', 'FAG', 'NAZI', 'PHUCK', 'HENTAI']; // Not looked for where two words meet: ARNI GAUTI, BJARNI GG, OLAF AGUST, ANNA ZIMSEN and CHEN TAI are fine names.
 const SHORT = ['ASS', 'TIT', 'TITS', 'SEX', 'CUM', 'FAP', 'GAY', 'HOMO', 'PISS', 'POO', 'POOP', 'JEW', 'KYS', 'FU', 'STFU', 'WTF', 'RAPE',
   'KUNT', 'PEDO', 'NEGRO', 'HOMMI', 'IABB']; // IABB is 1488, read as letters.
 function rude(name) {

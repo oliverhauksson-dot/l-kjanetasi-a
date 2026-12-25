@@ -130,7 +130,7 @@ function cleanName(raw) {
   return name.length ? name : null;
 }
 
-const NEW_SPELLING = Date.parse('2026-12-25'); // A name made after this day was most likely typed with the new spelling, so it is probably nobody's old one.
+const NEW_SPELLING = Date.parse('2027-01-01'); // A name made after this day was most likely typed with the new spelling, so it is probably nobody's old one. (A few days after the site itself learned it.)
 const dayOf = (ms) => new Date(ms).toISOString().slice(0, 10);
 
 // Until December 2026 the site left those letters out, so SIGRÚN became SIGRN. Now it sends SIGRUN, and the old spelling
