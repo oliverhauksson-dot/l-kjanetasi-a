@@ -500,7 +500,7 @@
     const cx = W / 2, low = view.H - (view.tall ? 150 : 66), beat = 1 + 0.05 * Math.sin(S.t * 5), lv = LEVELS[game.level];
     if (r.mode === 'ready') {
       // On a wide picture the words stand low, so they never cover the first hook.
-      const tall = view.tall, tx = tall ? cx : view.W * 0.62, top = view.H * (tall ? 0.19 : 0.63);
+      const tall = view.tall, tx = tall ? cx : view.W * 0.62, top = tall ? Math.min(view.H * 0.19, toY(r.L.hooks[0].y) - (game.level ? 90 : 146)) : view.H * 0.63; // Upright: always above the first hook.
       if (game.level === 0) { words(g, 'STICK', tx - (tall ? 0 : 98), top, tall ? 84 : 66, '#fff', { tilt: -0.03 }); words(g, 'SWING', tx + (tall ? 0 : 108), top + (tall ? 78 : 0), tall ? 84 : 66, '#ffd23f', { tilt: -0.03 }); }
       else { words(g, 'LEVEL ' + (game.level + 1), tx, top, tall ? 62 : 54); if (lv.tip) words(g, lv.tip, tx, top + (tall ? 50 : 44), 25, '#ffd23f'); }
       words(g, 'HOLD TO SWING', cx, low, 34, '#fff', { k: beat });
