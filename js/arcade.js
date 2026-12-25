@@ -1544,6 +1544,7 @@
     const late = GAMES[gid] ? 0 : setTimeout(() => {
       if (ask !== openAsk || !screen.hidden) return;
       $('#gtitle').textContent = $('#hint').textContent = ''; showOverlay('Loading...', '', '', null); showScreen(true); fit();
+      if (!(history.state && history.state.arcadeGame)) { try { history.pushState({ arcadeGame: 1 }, ''); } catch (e) {} } // As below: Back closes it.
     }, 600);
     try { g = await load(gid); clearTimeout(late); } catch (e) {
       clearTimeout(late);
