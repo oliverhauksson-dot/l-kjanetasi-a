@@ -25,7 +25,7 @@
   /* ---------- Words and numbers ---------- */
   const NAMES = Object.fromEntries(window.ADMIN_GAMES || []);
   // Boards that are not a game of their own in the site's list.
-  Object.assign(NAMES, { gpharbour: 'Apex GP · Harbour City', gpvalley: 'Apex GP · Pine Valley', gpdunes: 'Apex GP · Dune Lights', slicerush: 'Smoothie Slice · 60-Second Rush', ladder: 'Word Ladder', other: 'Not in a game' });
+  Object.assign(NAMES, { gpharbour: 'Apex GP · Harbour City', gpvalley: 'Apex GP · Pine Valley', gpdunes: 'Apex GP · Dune Lights', slicerush: 'Smoothie Slice · 60-Second Rush', ladder: 'Word Ladder', utlendingaleikurinn: 'Útlendingaleikurinn', other: 'Not in a game' });
   const gname = (id) => NAMES[id] || id;
   const num = (n) => Number(n || 0).toLocaleString('en-US');
   const DAY = 864e5;
@@ -119,7 +119,7 @@
       S = await call('see');
       $('door').hidden = true; $('app').hidden = false;
       $('key').value = ''; say.textContent = '';
-      paint(); visits();
+      paint(); visits(); askLive();
     } catch (e) {
       remember('');
       say.textContent = SAY[e.kind] || SAY.error;
@@ -228,16 +228,11 @@
 
   /* ---------- Visitors (Plausible) ----------
      Asked separately from "see", so a slow answer from Plausible never holds up the rest. Q is what is being looked at:
-     which days, and the filters (rows that were tapped). "Now on the site" is asked again every minute. */
+     which days, and the filters (rows that were tapped). */
   const Q = { range: '30d', from: '', to: '', filters: [] };
   const KIND = { country: 'Country', city: 'City', source: 'Came from', page: 'Page', entry: 'Entry page', exit: 'Exit page', device: 'Device', browser: 'Browser', os: 'System' };
   const LISTS = [['country', 'Countries'], ['city', 'Cities'], ['source', 'Came from'], ['page', 'Top pages'], ['entry', 'Entry pages (first page)'], ['exit', 'Exit pages (last page)'], ['device', 'Devices'], ['browser', 'Browsers'], ['os', 'Systems']];
   let vData = null, vAsk = 0;
-  function live(n) {
-    const box = $('vlive');
-    box.hidden = n === null || n === undefined;
-    if (!box.hidden) box.querySelector('span').textContent = num(n) + (n === 1 ? ' person on the site now' : ' people on the site now');
-  }
   function filterBar() {
     const bar = $('vfilters');
     bar.textContent = '';
@@ -274,7 +269,6 @@
     ['vtiles', 'vchart', 'vlists', 'vhint'].forEach((id) => { $(id).hidden = !v; });
     $('vtiles').textContent = ''; $('vlists').textContent = ''; say.textContent = '';
     if (!v) {
-      live(null);
       if (why === 'nokey') say.textContent = 'Add your Plausible API key in Cloudflare once: Workers & Pages > spring-morning-a0d9 > Settings > Variables and Secrets > Add. Type: Secret. Name: PLAUSIBLE_KEY. Value: the key. Then press Deploy and Refresh here.';
       else say.textContent = {
         old: 'The leaderboard server needs the newest worker.js before it can show visitors.',
@@ -283,7 +277,6 @@
       }[why] || 'Plausible could not answer right now. ' + text;
       return;
     }
-    live(v.live);
     const span = v.from === v.to ? dayText(v.from) : dayText(v.from) + ' to ' + dayText(v.to);
     say.textContent = span + (Q.filters.length ? ', only the visitors in the filter.' : '.');
     // Tiles, each with an arrow against the same number of days just before.
@@ -382,12 +375,35 @@
     e.preventDefault();
     Q.range = 'custom'; Q.from = $('vfrom').value; Q.to = $('vto').value; visits();
   });
-  // "Now on the site" and new private messages, every minute while this page is open and showing.
-  setInterval(async () => {
+
+  /* ---------- On the site right now ----------
+     Counted by the leaderboard server itself, not by Plausible: every open page tells it that it is there (js/here.js).
+     Asked again every 20 seconds while this page is open and showing. r.playing: [[game, how many], ...]. An older
+     server doesn't send it: its r.live is Plausible's number, which misses people, so that one is not shown. */
+  function live(r) {
+    const list = $('nowgames'), games = r && r.playing, n = games ? r.live : 0;
+    $('now').hidden = !r;
+    list.textContent = '';
+    if (!games) { $('nowpeople').textContent = 'To see who is on the site now, paste the newest worker.js into Cloudflare.'; return; }
+    $('nowpeople').textContent = num(n) + (r.more ? ' or more' : '') + (n === 1 ? ' person on the site now' : ' people on the site now');
+    if (!n) return;
+    if (!games.length) list.append('Nobody is in a game.');
+    const rest = n - games.reduce((sum, g) => sum + g[1], 0);
+    for (const [g, k] of games) { const s = el('span', 'chip', gname(g)); s.append(el('b', '', num(k))); list.append(s); }
+    if (games.length && rest) list.append(el('span', 'muted', num(rest) + ' not in a game'));
+  }
+  async function askLive() {
     if (!key || document.hidden || $('app').hidden) return;
-    try { const r = await call('live'); if (vData) live(r.live); if (r.wait !== undefined) waiting(r.wait); } catch (e) {}
-    freshTalks();
-  }, 60000);
+    const k = key;
+    try { const r = await call('live'); live(r); if (r.wait !== undefined) waiting(r.wait); } catch (e) {
+      // The password was changed: asking on with the old one would use up the tries for the new one.
+      if (e.kind === 'wrong') { if (k === key) lock(SAY.wrong, true); } else live(null); // No answer: rather no number than an old one.
+    }
+  }
+  setInterval(askLive, 20000);
+  // And new private messages, every minute.
+  setInterval(() => { if (key && !document.hidden && !$('app').hidden) freshTalks(); }, 60000);
+  document.addEventListener('visibilitychange', askLive);
 
   // The 30 days up to today, oldest first: [{ day, n }] for one game, or for all of them ('').
   function series(game) {
@@ -920,7 +936,7 @@
   }
   $('refresh').addEventListener('click', async () => {
     $('state').textContent = 'Loading…';
-    try { S = await call('see'); paint(); visits(); freshTalks(); } catch (e) {
+    try { S = await call('see'); paint(); visits(); askLive(); freshTalks(); } catch (e) {
       if (e.kind === 'wrong' || e.kind === 'wait') lock(SAY[e.kind], true); else $('state').textContent = SAY[e.kind] || SAY.error;
     }
   });

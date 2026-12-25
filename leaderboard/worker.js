@@ -16,6 +16,8 @@
                                              also week: { ski: 40, ... } (the last 7 days, today too) and lastweek: {...}
                                              (the 7 days before), for the "Trending this week" row on the front page
    POST /api/plays { game }               -> { ok: true }   (counts one play; one per visitor per game per day)
+   How many people are on the site right now, only for the admin page (see "On the site right now" further down):
+   POST /api/here { id, game[, off] }     -> { ok: true, every }   (an open page tells that it is still there)
    Thumbs up (see "Likes" further down). The answer to GET /api/plays also carries them, so the front page asks once:
    liked: the games with at least one like, most liked first; likes: { game: number }, only for games with 100 or more.
    POST /api/likes { game, dev, on }      -> { ok: true, on }   (dev: the device's own random id; on: false takes the like back)
@@ -725,13 +727,13 @@ export default {
       ? { 'access-control-allow-origin': origin, 'access-control-allow-methods': 'GET, POST', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '86400', vary: 'Origin' }
       : { vary: 'Origin' };
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
-    // Three addresses have their own part at the end of this file: POST /api/oops (a game crashed, see "Crashes"),
-    // POST /api/admin (the owner's admin page, see "Admin") and /api/talk (private messages to the owner, see "Talk to
-    // Jurtu"). Everything else is in handle() below.
+    // Four addresses have their own part at the end of this file: POST /api/oops (a game crashed, see "Crashes"),
+    // POST /api/here (a page is open, see "On the site right now"), POST /api/admin (the owner's admin page, see "Admin") and
+    // /api/talk (private messages to the owner, see "Talk to Jurtu"). Everything else is in handle() below.
     const path = new URL(request.url).pathname;
     let res;
     try {
-      res = tooFast(request) ? json({ error: 'Slow down! Try again in a few minutes.' }, 429) : await (path === '/api/admin' ? admin(request, env, ctx) : path === '/api/talk' ? talk(request, env) : path === '/api/oops' ? oops(request, env) : handle(request, env));
+      res = tooFast(request) ? json({ error: 'Slow down! Try again in a few minutes.' }, 429) : await (path === '/api/admin' ? admin(request, env, ctx) : path === '/api/talk' ? talk(request, env) : path === '/api/oops' ? oops(request, env) : path === '/api/here' ? here(request, env) : handle(request, env));
     } catch (e) {
       // Something went wrong that nothing further down expected. Without this the visitor gets Cloudflare's own
       // "Error 1101" page, which the website can't read. The error is in the Worker's log in Cloudflare.
@@ -876,6 +878,61 @@ async function oops(request, env) {
   return json({ ok: true });
 }
 
+/* ---------- On the site right now ----------
+   The admin page says how many people are on the site right now, and in which games. Every open page tells it here
+   (js/here.js), about once a minute while it is showing, and once more when it is closed or put away.
+   POST /api/here { id, game }            -> { ok: true, every }   (every: seconds until the page should tell again)
+   POST /api/here { id, off: 1 }          -> { ok: true }          (the page is closed, or something came in front of it)
+   Table here has one row per open page: a random number the page made up, the game that is open ('' for none) and when the
+   row runs out (until), for a page that could not say goodbye. Nothing in it says who the player is or where they are.
+   Don't count by internet address here: a whole school shares one. Plausible does that (address + kind of browser), and
+   showed 1 when 3 were playing on the same kind of computer.
+   The free plan counts every request and every row written. So the more pages there are, the longer they wait: up to
+   HERE_MAX pages tell again about 30 times a minute in all (coming, leaving and opening another game come on top of that).
+   Past HERE_MAX new pages are not counted and write nothing.
+   The table is made here the first time it is needed. */
+const HERE_EVERY = 60; // Seconds between two times a page tells that it is still open.
+const HERE_SPARE = 40; // Seconds a page may be late before it is not counted anymore.
+const HERE_MAX = 300; // Open pages that are counted at most.
+const HERE_ALSO = ['ladder', 'utlendingaleikurinn']; // Things to play that are not in GAMES.
+let hereTable = false;
+let hereLast = { at: 0, n: 0 }; // How many there were, looked up at most once a minute.
+async function makeHereTable(db) {
+  if (hereTable) return;
+  await db.prepare('CREATE TABLE IF NOT EXISTS here (id TEXT PRIMARY KEY, game TEXT NOT NULL, until INTEGER NOT NULL) WITHOUT ROWID').run();
+  hereTable = true;
+}
+async function here(request, env) {
+  if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
+  if (!SITES.includes(request.headers.get('origin'))) return json({ error: 'Forbidden' }, 403);
+  let body;
+  try { body = await request.json(); } catch (e) { return json({ error: 'Bad request' }, 400); }
+  if (!body || typeof body !== 'object' || typeof body.id !== 'string' || !DEV.test(body.id)) return json({ error: 'Bad request' }, 400);
+  const db = env.DB, now = Date.now();
+  await makeHereTable(db);
+  if (body.off) {
+    await db.prepare('DELETE FROM here WHERE id = ?').bind(body.id).run();
+    return json({ ok: true });
+  }
+  if (now - hereLast.at > 60000) {
+    const [, left] = await db.batch([db.prepare('DELETE FROM here WHERE until < ?').bind(now), db.prepare('SELECT COUNT(*) AS n FROM here')]);
+    hereLast = { at: now, n: left.results[0].n };
+  }
+  const every = Math.max(HERE_EVERY, Math.min(hereLast.n, HERE_MAX) * 2), game = GAMES[body.game] || HERE_ALSO.includes(body.game) ? body.game : '';
+  const until = now + (every + HERE_SPARE) * 1000;
+  await (hereLast.n < HERE_MAX
+    ? db.prepare('INSERT INTO here (id, game, until) VALUES (?, ?, ?) ON CONFLICT (id) DO UPDATE SET game = excluded.game, until = excluded.until').bind(body.id, game, until)
+    : db.prepare('UPDATE here SET game = ?2, until = ?3 WHERE id = ?1').bind(body.id, game, until)).run();
+  return json({ ok: true, every });
+}
+// For the admin page: how many people are on the site, and how many of them have which game open, the busiest game first.
+async function hereNow(db) {
+  await makeHereTable(db);
+  const { results } = await db.prepare('SELECT game, COUNT(*) AS n FROM here WHERE until >= ? GROUP BY game ORDER BY n DESC, game').bind(Date.now()).all();
+  const live = results.reduce((n, r) => n + r.n, 0);
+  return { live, more: live >= HERE_MAX, playing: results.filter((r) => r.game).map((r) => [r.game, r.n]) }; // more: there can be more than that.
+}
+
 /* ---------- Admin ----------
    For the admin page (admin/ on the site, jurtu.com/admin/): the site's numbers, and tidying the leaderboards.
    Everything goes through one address, and every request must carry the admin password:
@@ -906,7 +963,8 @@ async function oops(request, env) {
                              free again after that, but a banned name stays banned
      clear                   empties the crash list
      visits  { range, from, to, filters }  visitor numbers from Plausible (see "Visitors" below), or why there are none
-     live                    how many people are on the site right now (Plausible), and how many chats wait for an answer
+     live                    how many people are on the site right now, and in which games (see "On the site right now" above),
+                             and how many private messages wait for an answer
      talks, talk, talkreply, talkset, talkblock, talkdelete, talkpause     the players' private messages (see "Talk to
                              Jurtu: the owner's side" at the end of this file)
    Tables bin, oops and oopsed are made here the first time they are needed. */
@@ -1056,7 +1114,7 @@ async function admin(request, env, ctx) {
   const act = body.act;
   if (act === 'see') return adminSee(db);
   if (act === 'visits') return adminVisits(env, body);
-  if (act === 'live') return adminLive(env, db);
+  if (act === 'live') return json(Object.assign({ ok: true, wait: (await db.prepare(TALK_WAIT).first()).n }, await hereNow(db)));
   if (typeof act === 'string' && act.startsWith('talk')) return adminTalk(db, body, ctx);
   if (act === 'clear') {
     await db.prepare('DELETE FROM oops').run();
@@ -1168,10 +1226,10 @@ async function admin(request, env, ctx) {
      range    day | 7d | 30d | month | 12mo | custom (then from and to, YYYY-MM-DD). Days are UTC days (Iceland's time).
      filters  up to 5 [kind, value] pairs, kind one of VISIT_DIMS, e.g. ['country', 'Iceland']: only those visitors.
    It answers the totals, the same totals for the period just before (for the up/down arrows), visitors over time
-   (by hour for one day, by month past 92 days, by day otherwise), the top 10 of each list in VISIT_DIMS, and how many
-   are on the site now. That is 12 questions to Plausible (Stats API v2, and v1 for "now"); Plausible allows 600 an hour.
-   live: only "now" (1 question), for the admin page to ask every minute while it is open. The same answer says how many
-   private messages wait for an answer. */
+   (by hour for one day, by month past 92 days, by day otherwise), and the top 10 of each list in VISIT_DIMS. That is 12
+   questions to Plausible (Stats API v2); Plausible allows 600 an hour.
+   Plausible knows a visitor by internet address and kind of browser. So a class where everyone has the same computer on the
+   same connection is one visitor here. How many are on the site right now is counted without it: "On the site right now". */
 const PLAUSIBLE_SITE = 'jurtu.com';
 const VISIT_DIMS = { country: 'visit:country_name', city: 'visit:city_name', source: 'visit:source', page: 'event:page', entry: 'visit:entry_page', exit: 'visit:exit_page', device: 'visit:device', browser: 'visit:browser', os: 'visit:os' };
 Object.setPrototypeOf(VISIT_DIMS, null);
@@ -1195,14 +1253,6 @@ async function askPlausible(key, path, init) {
     throw err;
   }
   return data;
-}
-async function liveCount(key, site) {
-  try { const n = await askPlausible(key, '/api/v1/stats/realtime/visitors?site_id=' + encodeURIComponent(site), { method: 'GET' }); return Number.isFinite(Number(n)) ? Number(n) : null; } catch (e) { return null; }
-}
-async function adminLive(env, db) {
-  const { key, site } = plausible(env), { n: wait } = await db.prepare(TALK_WAIT).first();
-  if (!key) return json({ ok: true, live: null, why: 'nokey', wait });
-  return json({ ok: true, live: await liveCount(key, site), wait });
 }
 const isDay = (d) => typeof d === 'string' && /^\d{4}-\d\d-\d\d$/.test(d) && !Number.isNaN(Date.parse(d + 'T00:00:00Z'));
 const addDays = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
@@ -1249,8 +1299,7 @@ async function adminVisits(env, body) {
   const top = (rows) => rows.map((r) => [String(r.dimensions[0]), Number(r.metrics[0]) || 0]).filter((r) => r[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 10);
   const kinds = Object.keys(VISIT_DIMS);
   try {
-    const [now, totals, prev, series, ...lists] = await Promise.all([
-      liveCount(key, site),
+    const [totals, prev, series, ...lists] = await Promise.all([
       ask([from, to], TOTALS, null),
       ask([prevFrom, prevTo], TOTALS, null),
       ask([from, to], ['visitors', 'pageviews'], 'time:' + interval),
@@ -1264,7 +1313,7 @@ async function adminVisits(env, body) {
     if (interval === 'hour') for (let h = 0; h < 24; h++) slots.push(String(h).padStart(2, '0'));
     else if (interval === 'month') { for (let m = from.slice(0, 7); m <= to.slice(0, 7);) { slots.push(m); const d = new Date(m + '-01T00:00:00Z'); d.setUTCMonth(d.getUTCMonth() + 1); m = d.toISOString().slice(0, 7); } }
     else for (let d = from; d <= to; d = addDays(d, 1)) slots.push(d);
-    const out = { site, range, from, to, interval, live: now, totals: first(totals), prev: first(prev), series: slots.map((k) => [k, ...(got[k] || [0, 0])]), lists: {} };
+    const out = { site, range, from, to, interval, totals: first(totals), prev: first(prev), series: slots.map((k) => [k, ...(got[k] || [0, 0])]), lists: {} };
     kinds.forEach((k, i) => { out.lists[k] = top(lists[i]); });
     return json({ ok: true, visits: out });
   } catch (e) {

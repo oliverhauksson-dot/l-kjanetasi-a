@@ -12,6 +12,8 @@
 <meta name="apple-mobile-web-app-title" content="jurtu.com">
 <link rel="preload" href="{{ include.root }}fonts/archivo-wide-700.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{{ include.root }}fonts/fonts.css">
+<!-- Tells the leaderboard server that this page is open, for "people on the site now" on the admin page. -->
+<script src="{{ include.root }}js/here.js?v={{ site.time | date: '%s' }}" defer></script>
 <!-- Privacy-friendly analytics by Plausible. js/stats.js holds Plausible's two setup lines and must come first. -->
 <script src="{{ include.root }}js/stats.js?v={{ site.time | date: '%s' }}"></script>
 <script async src="https://plausible.io/js/pa-ox2vORn5nT5_muIE5Je-V.js"></script>
