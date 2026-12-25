@@ -203,16 +203,19 @@
   //   Their ids say where they are: "wband3-41" is question 41 of bank/band-3.json.
   let bankPromise = null;
   function loadBank() {
-    if (!bankPromise) bankPromise = Promise.all([
+    // The list of the bank's files comes when it comes: nothing waits for it (a request that hangs would keep the menu away).
+    if (!bankPromise) bankPromise = (
       window.UtlBank ? Promise.resolve(window.UtlBank) : new Promise((resolve, reject) => {
         const s = document.createElement('script');
         s.src = here('questions.js');
         s.onload = () => resolve(window.UtlBank);
         s.onerror = () => reject(new Error('load'));
         document.head.appendChild(s);
-      }),
-      fetch(here('bank/index.json')).then((r) => (r.ok ? r.json() : null)).catch(() => null), // Without it: hand-written only.
-    ]).then(([bank, index]) => { bank.index = index; return bank; }, (e) => { bankPromise = null; throw e; });
+      })
+    ).then((bank) => {
+      fetch(here('bank/index.json')).then((r) => (r.ok ? r.json() : null)).then((index) => { bank.index = index; }).catch(() => {}); // Without it: hand-written only.
+      return bank;
+    }, (e) => { bankPromise = null; throw e; });
     return bankPromise;
   }
   const WID = /^w([a-z]+)(\d+)-(\d+)$/;
@@ -249,7 +252,9 @@
     const index = bank.index && bank.index.cats ? bank.index.cats : null;
     const nEasy = Math.min(n, Math.round(n * EASY_SHARE)), nOther = n - nEasy;
     const nHand = index ? Math.min(nOther, Math.max(1, Math.round(nOther * 0.35))) : nOther;
-    const fresh = (list) => shuffle(list.slice()).sort((a, b) => seen.has(a.id) - seen.has(b.id)); // A stable sort: each half stays shuffled.
+    const age = new Map(recent.map((id, i) => [id, i]).reverse()); // 0 is the last one played.
+    const old = (q) => (age.has(q.id) ? age.get(q.id) : 1e9);
+    const fresh = (list) => shuffle(list.slice()).sort((a, b) => old(b) - old(a)); // New ones first (shuffled), then the ones played longest ago.
     const easy = fresh(bank.QS.filter(isEasy)), pool = fresh(bank.QS.filter((q) => !isEasy(q)));
     const topics = new Set();
     const take = (list, k) => { // The first k of the list: a new topic each, while there are new topics to take.
@@ -279,7 +284,7 @@
     const rest = pool.concat(easy);
     while (out.length < n) out.push((rest.find((q) => !out.includes(q.id)) || rest[0]).id); // Never fewer than the room asked for.
     const ids = shuffle(out.slice(0, n));
-    store.set('recent', ids.concat(recent.filter((id) => !ids.includes(id))).slice(0, 120));
+    store.set('recent', ids.concat(recent.filter((id) => !ids.includes(id))).slice(0, 400));
     return ids;
   }
 
@@ -659,7 +664,7 @@
       input.setAttribute('autocapitalize', 'off'); input.setAttribute('autocorrect', 'off'); input.setAttribute('enterkeyhint', 'send'); input.setAttribute('aria-label', 'Your answer');
       const go = el('button', 'btn', 'Go'); go.type = 'submit';
       form.append(input, go);
-      const fb = el('p', 'utl-fb', '');
+      const fb = el('p', 'utl-fb', ''); fb.setAttribute('role', 'status'); // Read out by screen readers.
       const give = el('button', 'link', 'I give up on this one'); give.type = 'button';
       // The sea on top: everyone hangs over the water as a name tag and drops in when they have answered.
       S.surf = window.UtlDive.surface(box, { cls: 'top' });
