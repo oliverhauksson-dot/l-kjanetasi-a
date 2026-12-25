@@ -172,7 +172,10 @@
       // Ghosts
       for (const g of this.ghosts) {
         let gx, gy;
-        if (g.state === 'home') { gx = g.hx * s; gy = 9 * s + Math.sin(this.t * 5 + g.i) * 3; }
+        if (g.state === 'home') {
+          const up = Math.max(0, 1 - g.wait / 0.4); // It is seen coming out through the door, instead of jumping onto whoever stands there.
+          gx = (g.hx + (9 - g.hx) * up) * s; gy = (9 - 2 * up) * s + Math.sin(this.t * 5 + g.i) * 3 * (1 - up);
+        }
         else { gx = (g.x + g.dx * g.p) * s; gy = (g.y + g.dy * g.p) * s; }
         const blink = this.fright > 0 && this.fright < 1.5 && Math.floor(this.t * 6) % 2;
         const body = g.state === 'eyes' ? null : (this.fright > 0 && g.state === 'chase') ? (blink ? '#f4ecdc' : '#3d5afe') : g.col;

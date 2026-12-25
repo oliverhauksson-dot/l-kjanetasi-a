@@ -684,9 +684,11 @@
   // Opening the front page without a leaderboard name asks once per visit: sign in with a name and PIN, or play as a guest.
   // It waits for Google's cookie message (visitors in Europe), and stays away from links straight into a game, a challenge, the Daily or a board.
   const ASKED = 'arcade:signin-asked';
+  let asked = false; // For a browser that keeps nothing (cookies off): otherwise it would ask before every Play again.
   // then: what to do once the box is gone (the next game, when "Play again" brought the box up). Answers true if the box opened.
   function askSignIn(then) {
-    if (player.get() || $('#signin-pop')) return false;
+    if (asked || player.get() || $('#signin-pop')) return false;
+    asked = true;
     try { if (sessionStorage.getItem(ASKED)) return false; sessionStorage.setItem(ASKED, '1'); } catch (e) {}
     const pop = document.createElement('div'); pop.id = 'signin-pop'; pop.className = 'signin-pop';
     pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-modal', 'true'); pop.setAttribute('aria-labelledby', 'signin-title');
@@ -1265,9 +1267,10 @@
   // from the bottom edge of an iPhone, where a swipe up goes to the home screen and leaves Safari.
   // The games you drag in take a drag anywhere: under the game is where the thumb rests, and there it doesn't cover the game.
   // (Pong only beside the game: its bat follows how high the finger is, so under the game it would stick at the bottom.)
+  // (Start Lights is here and not in ANYWHERE because it also wants to know where the finger is: its menu and the two players.)
   // A mouse that slips off the edge of the first four keeps moving the bat or the ship too.
   const ANYWHERE = new Set(['flappy', 'runner', 'stack', 'fishing', 'rhythm', 'stickswing']), SWIPE_ANYWHERE = new Set(['snake', 'muncher']);
-  const DRAG_ANYWHERE = new Set(['breakout', 'invaders', 'pong', 'pingpong', 'chase', 'territory', 'ski']), MOUSE_ANYWHERE = new Set(['breakout', 'invaders', 'pong', 'pingpong']);
+  const DRAG_ANYWHERE = new Set(['breakout', 'invaders', 'pong', 'pingpong', 'chase', 'territory', 'ski', 'lights']), MOUSE_ANYWHERE = new Set(['breakout', 'invaders', 'pong', 'pingpong']);
   const beside = (e) => { const r = cv.getBoundingClientRect(); return e.clientY > r.top && e.clientY < r.bottom; };
   let anyFinger = null, anySwipe = null;
   screen.addEventListener('pointerdown', (e) => {

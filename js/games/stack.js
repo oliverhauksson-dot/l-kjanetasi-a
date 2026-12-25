@@ -70,6 +70,7 @@
     press(down) { if (down) this.drop(); },
     drop() {
       if (this.dead || !this.cur) return;
+      if (!this.score && this.t < 0.35) return; // The second half of a double click on Play again: it used to end the new game at once.
       const c = this.cur, top = this.blocks[this.blocks.length - 1];
       // The block moved on since the last frame was drawn. Drop it where it is at the moment of the tap,
       // not where it was a frame ago: on a fast tower that was up to 15 pixels off, so a perfect was partly luck.

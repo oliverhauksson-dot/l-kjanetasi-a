@@ -155,7 +155,7 @@
     chalBox.hidden = !forThis(d);
     if (chalBox.hidden) return;
     chalBox.textContent = '';
-    const what = d.id === 'higherlower' ? 'run' : (d.label || 'score').toLowerCase(); // That game's label is "In a row".
+    const what = d.id === 'higherlower' ? 'run' : /^(points|moves|strokes)$/i.test(d.label || '') ? 'score' : (d.label || 'score').toLowerCase(); // That game's label is "In a row". Nobody says "ANNA's points of 900".
     chalBox.append(el('span', 'ticon', chal.won ? '🏆' : '⚔️'), el('span', '', chal.won
       ? 'You beat ' + chal.from + '! Send them a challenge back.'
       : 'Challenge: beat ' + chal.from + '\'s ' + what + ' of ' + show(chal.score) + (chal.board !== chal.gid ? ' (' + (timed() ? chal.board.replace(/^gp/, '') + ' track' : boardName()) + ')' : '') + (timed() ? '' : d.lowerWins ? ' (fewer is better)' : '') + '.'));
@@ -193,7 +193,7 @@
       const gap = Math.abs(chal.score - d.score);
       const note = el('span', 'chalres', won
         ? '🏆 You beat ' + chal.from + '\'s ' + show(chal.score) + '!'
-        : chal.from[0].toUpperCase() + chal.from.slice(1) + '\'s ' + show(chal.score) + ' still stands. ' + (gap === 0 ? 'You tied it, one more!' : timed() ? (gap / 100).toFixed(2) + ' s faster to go.' : gap + (d.lowerWins ? ' fewer' : ' more') + ' to go.'));
+        : chal.from[0].toUpperCase() + chal.from.slice(1) + '\'s ' + show(chal.score) + ' still stands. ' + (gap === 0 ? 'You tied it, one more!' : timed() ? (gap / 100).toFixed(2) + ' s faster to go.' : gap + (d.daily ? ' too few this time.' : (d.lowerWins ? ' fewer' : ' more') + ' to go.')));
       line.append(' ', note);
       if (won && !chal.won) { chal.won = true; P.beat++; }
       paintChal(d);
