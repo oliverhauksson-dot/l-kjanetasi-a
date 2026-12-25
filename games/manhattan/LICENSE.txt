@@ -1,0 +1,49 @@
+Manhattan Landscape (https://jurtu.com/games/manhattan.html): where everything comes from
+========================================================================================
+
+1. The map (city.js, net.js, lanefix.js, corners.js, cornerdata.js, streetdata.js, photodata.js, parkwalks.js,
+   railsdata.js and wallsdata.js)
+
+   These files are a database made from the sources below. The database is made available under the Open Database License
+   (ODbL) v1.0: https://opendatacommons.org/licenses/odbl/1-0/
+   Any rights in individual contents of the database are licensed under the Database Contents License:
+   https://opendatacommons.org/licenses/dbcl/1-0/
+   You may copy it, share it, change it and build on it, as long as you credit the sources, share a changed database under
+   the same licence and keep it open. The files here are the whole database: city.js and net.js hold a gzip file as text
+   (base64), with a list of the tables at its start (core.js, unpack(), shows how to read it).
+
+   - (c) OpenStreetMap contributors, ODbL: https://www.openstreetmap.org/copyright
+   - Overture Maps Foundation, https://overturemaps.org, release 2026-12-16.0: buildings, transportation, base (ODbL)
+     and places. Attribution: https://docs.overturemaps.org/attribution
+     The places come from Meta, Microsoft, PinMeTo, Krick, RenderSEO, DAC, BrightQuery, Birdeye, Uberall and the
+     OpenTravel Alliance (CDLA Permissive 2.0: https://cdla.dev/permissive-2-0/), AllThePlaces (CC0) and Foursquare:
+       Copyright 2024 Foursquare Labs, Inc. All rights reserved.
+       Licensed under the Apache License, Version 2.0: https://www.apache.org/licenses/LICENSE-2.0
+       Foursquare data was transformed to the Overture schema. Changed: 2026-03-18.
+     Changed here too: only the names in Manhattan, shortened to fit on a shop sign, put on the nearest shop front, and some
+     replaced by a plain word such as "Market".
+   - NYC Open Data, https://opendata.cityofnewyork.us: roadbeds, pavements, medians, plazas, centre lines, bicycle and bus
+     lanes, street signs, building shapes, tax lots, landmarks, trees, bus shelters, bins, meters, news stands, hydrants and
+     more. Building footprints, kerbs and pavements are survey data of the City of New York.
+   - The city's aerial photos (NYC Orthos 2022 and 2024) were only used to measure where the paint on the road lies.
+     No part of a photo is in these files.
+
+   The City of New York, OpenStreetMap, Overture Maps Foundation and the other sources do not vouch for this page and have
+   nothing to do with it. The map can be wrong or out of date: don't find your way with it.
+
+2. People (crowddata.js)
+   The bodies are made from the MakeHuman base mesh, CC0: http://www.makehumancommunity.org
+   Clothes, colours and the way they move are our own.
+
+3. Letters (fonts/)
+   Abril Fatface, Archivo Black, Bebas Neue, Cinzel, Josefin Sans, Lobster, Oswald, Overpass, Pacifico, Playfair Display and
+   Rubik, each (c) its Project Authors, SIL Open Font License 1.1: https://openfontlicense.org
+   They come from Google Fonts (https://fonts.google.com), cut down to Latin letters.
+
+4. three.js (../../js/vendor/three.module.min.js)
+   MIT License, (c) three.js authors: see ../../js/vendor/three-LICENSE.txt
+
+5. Everything else (the code, the sky, the vehicles, the bicycle, the look of walls, windows, shops and streets)
+   Made for jurtu.com. Shop names are names of real places on the map and belong to their owners. The signs are drawn by us in
+   lettering of our own, without anyone's logo, and none of the shops has paid for being here or has anything to do with
+   jurtu.com.

@@ -22,7 +22,7 @@
   function playing() {
     const A = window.Arcade, now = A && A.current && A.current();
     if (now) return now.id;
-    const own = location.pathname.match(/\/games\/(wingsuit)(\.html)?$|\/(utlendingaleikurinn)\//);
+    const own = location.pathname.match(/\/games\/(wingsuit|manhattan)(\.html)?$|\/(utlendingaleikurinn)\//);
     return own ? own[1] || own[3] : '';
   }
   // keepalive: the message still arrives when the page is being closed. The body is plain text, so the browser doesn't

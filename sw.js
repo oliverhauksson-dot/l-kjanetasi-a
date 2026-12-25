@@ -121,13 +121,14 @@ self.addEventListener('fetch', (e) => {
   // and megabytes of clips have no place in the offline copy. Offline, a card simply has no preview.
   if (url.pathname.includes('/previews/')) return;
   const key = url.origin + url.pathname; // Saved without ?v=..., so one copy per file.
+  const keep = !/\/games\/manhattan(\/|\.html$|$)/.test(url.pathname); // Manhattan Landscape is 12 MB of map: too big for the offline copy.
   // A page (navigate) is asked again by its address, because a page request can't be copied with new settings.
   // redirect: 'manual' lets the browser follow redirects (like /games to /games/) the normal way.
   const fresh = req.mode === 'navigate'
     ? new Request(req.url, { cache: 'no-cache', credentials: 'include', redirect: 'manual' })
     : new Request(req, { cache: 'no-cache' });
   e.respondWith(fetch(fresh).then((res) => {
-    if (res.status === 200 && res.type === 'basic') {
+    if (keep && res.status === 200 && res.type === 'basic') {
       const copy = res.clone(), saved = caches.open(CACHE).then((c) => c.put(key, copy));
       if (key === THREE) finish(e, saved.then(saveGames3d));
     }
@@ -156,7 +157,7 @@ self.addEventListener('message', (e) => {
    A player can turn notifications on in the chat (js/talk-box.js). When the owner answers, the server sends an empty message
    here through the browser's maker (leaderboard/worker.js, pushTell). The words are here, so the answer itself is only ever
    read on the site. Browsers want something shown for every message, also when the site is open. */
-const chatPages = async () => (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).filter((c) => !/\/(wingsuit(\.html)?|(utlendingaleikurinn|admin)\/.*)$/.test(new URL(c.url).pathname)); // The pages with a chat.
+const chatPages = async () => (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).filter((c) => !/\/((wingsuit|manhattan)(\.html)?|(utlendingaleikurinn|admin)\/.*)$/.test(new URL(c.url).pathname)); // The pages with a chat.
 self.addEventListener('push', (e) => {
   e.waitUntil((async () => {
     for (const c of await chatPages()) c.postMessage({ talk: 'news' });

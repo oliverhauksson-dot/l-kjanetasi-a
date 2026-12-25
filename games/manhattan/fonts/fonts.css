@@ -1,0 +1,12 @@
+/* The letters on the street signs and the shops (Google Fonts, Open Font License: see ../LICENSE.txt). Only Latin letters. */
+@font-face{font-family:'Abril Fatface';font-weight:400;font-display:swap;src:url(abril-fatface.woff2) format('woff2')}
+@font-face{font-family:'Archivo Black';font-weight:400;font-display:swap;src:url(archivo-black.woff2) format('woff2')}
+@font-face{font-family:'Bebas Neue';font-weight:400;font-display:swap;src:url(bebas-neue.woff2) format('woff2')}
+@font-face{font-family:'Cinzel';font-weight:700;font-display:swap;src:url(cinzel.woff2) format('woff2')}
+@font-face{font-family:'Josefin Sans';font-weight:600;font-display:swap;src:url(josefin-sans.woff2) format('woff2')}
+@font-face{font-family:'Lobster';font-weight:400;font-display:swap;src:url(lobster.woff2) format('woff2')}
+@font-face{font-family:'Oswald';font-weight:600;font-display:swap;src:url(oswald.woff2) format('woff2')}
+@font-face{font-family:'Overpass';font-weight:600 800;font-display:swap;src:url(overpass.woff2) format('woff2')}
+@font-face{font-family:'Pacifico';font-weight:400;font-display:swap;src:url(pacifico.woff2) format('woff2')}
+@font-face{font-family:'Playfair Display';font-weight:800;font-display:swap;src:url(playfair-display.woff2) format('woff2')}
+@font-face{font-family:'Rubik';font-weight:700;font-display:swap;src:url(rubik.woff2) format('woff2')}
