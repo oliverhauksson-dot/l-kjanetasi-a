@@ -52,6 +52,7 @@ If a build fails, nothing changes: the Worker keeps running the code it had. The
 
 `jurtu.com/admin/` is a page only for the owner of the site: the numbers (players today, games started per day, likes,
 every game's record), every full leaderboard, and buttons to remove a score, ban a name or reset a forgotten PIN.
+Under **Messages** are the private messages from players (see "Talk to Jurtu" below).
 It also lists games that crashed on players' devices. Its files are in `admin/` in the repository.
 
 Anyone can open the address, but all they get is a password box. Every number and every button goes through this
@@ -97,7 +98,14 @@ Good to know:
 - **Reset the PIN** is for a player who forgot theirs. The scores stay. The next person to type the name picks a new
   PIN, so tell the player to do it right away. A device that is still signed in with the old PIN does not take the name
   back: it forgets that PIN and asks for the name and PIN again.
-- "Players today" counts internet addresses that opened a game, so a whole school behind one address counts as one.
+- "People on the site now" is counted by this Worker, not by Plausible. Every open page tells it about once a minute that it
+  is still there, and once more when it is closed (`js/here.js`, `POST /api/here`). So it is right within seconds, also for a
+  class where everyone has the same kind of computer on the same connection. It counts pages that are showing: someone who
+  switched to another tab, or has not touched the page for 10 minutes, is not in it. A page that could not say goodbye (the
+  battery died) is counted for up to 2 minutes more (longer when many are open: about 4 minutes with 100, 11 with 300). It
+  counts up to about 300 pages; after that it says "or more". Your own visit to the site counts too, the admin page doesn't.
+- "Players today" counts internet addresses that opened a game, so a whole school behind one address counts as one. The
+  Plausible numbers have the same problem: the same address with the same kind of browser is one visitor there.
 - Crashes: when a game stops with an error the player sees "Oops!", and the site tells the Worker which game and what
   the error said (`POST /api/oops`). One visitor counts once per game per day. Nothing about the player is kept.
 
@@ -148,6 +156,53 @@ and their runs on Jurtu TV. There is no way back. The name is free again after t
 A device that is still signed in can't save anything with the name after that: it asks for the name and PIN again. If someone
 then types the name, it is a new player, and the scores on that device go up with it. So a player who wants everything gone
 should press **Switch player** first on every device where they use the name.
+
+Private messages (Talk to Jurtu) are not deleted with a name, because nothing says which chat belongs to which name. The player
+deletes a chat with the bin button in it, or you do it under **Messages**.
+
+## Talk to Jurtu
+
+Players can write to you privately with the round button in the corner of the site (`GET` and `POST /api/talk`). You read and
+answer under **Messages** on the admin page. Nothing has to be set up: the Worker makes its tables, and the key pair that
+notifications need, by itself the first time.
+
+**On the admin page**
+
+- **Waiting for you**: the player wrote last. The number on the tab counts these, and who has waited longest is on top.
+- **Answered**, **Solved** and **Spam** are the other three lists. When a player writes again in a solved chat, it goes back
+  to Waiting for you.
+- The kind (Bug, Game idea, Feature, Feedback, Something else) is what the player picked. You can change it in the chat.
+- **Block player**: they can't write any more, and all their chats go to Spam. They can still read your answers. The block ends
+  by itself after 180 days, and somebody who clears their browser can write again as a new player. **Unblock** puts their
+  chats back where they were.
+- **Pause**: nobody can send anything until you turn it on again. The button goes away within half a day, except for players who
+  have chats already: they can still read them.
+- "read" under your answer means the player has opened it.
+
+**Who is it?** You don't see it, and the database doesn't say it. The player's browser makes up one long random key, and
+the database keeps a scrambled copy of it. Their leaderboard name, PIN and internet address are not with the chat, not even when
+they are signed in. You see a made-up name, like Sleepy Penguin 42, that stays the same for all chats of one player.
+Two things in Cloudflare keep it that way:
+
+- Set `VISITOR_KEY` (see above). The Worker keeps a scrambled copy of internet addresses to stop spam and cheating, and the
+  secret is what stops somebody with a copy of the database from working the addresses out. The limits per connection below
+  count better with it too.
+- Keep **invocation logs** off for this Worker (Settings > Observability): they hold a line with the internet address and the
+  time of every request, and somebody could lay those beside the times of the messages.
+
+**Against spam**: at most 1000 letters a message, 10 messages in a row without an answer and 20 chats for one player. One
+internet connection can start 10 new chats an hour and 30 a day, everyone together 200 a day. More messages in chats that are
+there already are counted apart: 60 an hour and 200 a day from one connection, 1000 a day from everyone. A first message with
+two or more links in it, or one that three other chats of the last day have too, goes straight to Spam, so look there now and
+then. The numbers are at the top of "Talk to Jurtu" in `worker.js` (`TALK_...`).
+
+**What is deleted when**: a chat 180 days after its last message, spam 30 days after it was moved there (or after its last
+message, if that came later), a block after 180 days, and the counts of messages per connection the next day.
+privacy.html says the same: change both together.
+
+**Notifications**: a player can turn them on in the chat. The Worker then sends an empty message through the maker of the
+player's browser when you answer, and the site itself (`sw.js`) shows "Jurtu answered you". On an iPhone that only works when the site is on the
+home screen; everyone else sees a red dot on the button.
 
 ## Blocking words
 
@@ -264,5 +319,5 @@ A game with no leaderboard still needs a line, so its plays are counted for "mos
 
 ## What was taken out (December 2026)
 
-The chat, the weekly boards, the old Daily Challenge boards and Blackjack are gone from `worker.js`: the site had
+The old chat between players, the weekly boards, the old Daily Challenge boards and Blackjack are gone from `worker.js`: the site had
 stopped using all four. Their old tables are still in the database and nothing reads them. Nothing was deleted from the database.

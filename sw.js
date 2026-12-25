@@ -33,14 +33,21 @@ CORE.push('js/tv.js', 'tv/demo.json');
 CORE.push('js/ticker.js');
 // The world champion's crown in Snake (who wears it always comes from the internet; offline the last name heard of is shown).
 CORE.push('js/crown.js');
+// Counts who is on the site right now, for the admin page (offline it does nothing).
+CORE.push('js/here.js');
 // The sidebar on the left of every page, with Home, search and the game categories.
 CORE.push('css/sidebar.css', 'js/sidebar.js');
 // The top 5 and the rows of games on the front page, and the game picker of the Leaderboard on phones.
 CORE.push('js/shelves.js', 'js/rows.js', 'js/boardpick.js');
+// Talk to Jurtu, the private chat with the owner (the chats themselves always come from the internet).
+CORE.push('css/talk.css', 'js/talk.js', 'js/talk-box.js');
 const HOME = new URL('./', self.location).href;
 
 self.addEventListener('install', (e) => {
   self.skipWaiting();
+  // This file only ever looks at GET (see 'fetch' below). Chrome can be told so: then a message to the server doesn't wait
+  // for this script to be started first, and the goodbye of a page that is being closed (js/here.js) is not lost.
+  if (e.addRoutes) e.waitUntil(e.addRoutes({ condition: { requestMethod: 'POST' }, source: 'network' }).catch(() => {}));
   e.waitUntil(saveCore());
 });
 
@@ -145,11 +152,31 @@ self.addEventListener('message', (e) => {
   }))));
 });
 
+/* ---------- Talk to Jurtu: "Jurtu answered you" ----------
+   A player can turn notifications on in the chat (js/talk-box.js). When the owner answers, the server sends an empty message
+   here through the browser's maker (leaderboard/worker.js, pushTell). The words are here, so the answer itself is only ever
+   read on the site. Browsers want something shown for every message, also when the site is open. */
+const chatPages = async () => (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).filter((c) => !/\/(wingsuit(\.html)?|(utlendingaleikurinn|admin)\/.*)$/.test(new URL(c.url).pathname)); // The pages with a chat.
+self.addEventListener('push', (e) => {
+  e.waitUntil((async () => {
+    for (const c of await chatPages()) c.postMessage({ talk: 'news' });
+    await self.registration.showNotification('Jurtu answered you', { body: 'Tap to read the answer on jurtu.com.', icon: 'icons/icon-192.png', tag: 'talk', renotify: true });
+  })());
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  e.waitUntil((async () => {
+    const open = await chatPages(), page = open.find((c) => c.focused) || open.find((c) => c.visibilityState === 'visible') || open[0];
+    if (page) { try { await page.focus(); page.postMessage({ talk: 'open' }); return; } catch (err) { /* This browser doesn't let it: open a new one. */ } }
+    await self.clients.openWindow(HOME + '#talk');
+  })());
+});
+
 // Offline, and this page was never opened before, so there is no saved copy of it. A game's own page (games/<id>.html)
 // sends the player to that game on the saved front page instead; any other page shows the saved front page.
 function offlinePage(url) {
   const game = url.pathname.match(/\/games\/([a-z]+)(\.html)?$/);
-  if (game && GAMES.includes(game[1])) return Response.redirect(HOME + '?play=' + game[1], 302);
+  if (game && GAMES.includes(game[1])) return Response.redirect(HOME + (game[1] === 'ladder' ? '?daily' : '?play=' + game[1]), 302); // Word Ladder is the Daily Challenge.
   // Sent there, not just shown there: the front page's own files are found from its own address, not from /games/ or /quiz/.
   return caches.match(HOME).then((hit) => (!hit ? Response.error() : url.pathname === new URL(HOME).pathname ? hit : Response.redirect(HOME, 302)));
 }

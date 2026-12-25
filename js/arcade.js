@@ -15,6 +15,7 @@
    the other is still down, that one takes over) or 'fire' (the finger that drags moves, the others only press) changes that.
    boardId (a game with several leaderboards, like Apex GP with one per track: the board the next score goes on),
    bestLabel (the word in front of the best score, instead of Best / Fewest),
+   W and H can be getters: a game that takes the shape of the screen reads Arcade.room() in them (Dunk Duel),
    tape (a number: runs of this game can be recorded for Jurtu TV, see "Jurtu TV: recording a run" below; raise the
    number whenever the game's rules or speeds change, so older recordings are no longer played), tvH (how much of the
    game's height Jurtu TV shows, for a game with buttons under the board).
@@ -736,8 +737,8 @@
   const cookieBoxOpen = () => !!$('.fc-consent-root');
   function askSignInAfterGame() {
     if (!signInWaits) return;
-    const ask = openAsk; // Not over a game that was picked in the meantime and is still loading.
-    setTimeout(() => { if (ask === openAsk && !home.hidden && !cookieBoxOpen()) askSignIn(); }, 700);
+    const ask = openAsk; // Not over a game that was picked in the meantime and is still loading, or over the private chat (js/talk.js).
+    setTimeout(() => { if (ask === openAsk && !home.hidden && !cookieBoxOpen() && !document.documentElement.classList.contains('talk-open')) askSignIn(); }, 700);
   }
   // "Play again" on the Game Over box.
   function playAgain() {
@@ -871,7 +872,8 @@
   // have no leaderboard): each name on a shared device has its own. While a player is away theirs wait under <key>@<name>
   // (empty: that player had none).
   const OWN_SAVES = ['arcade:fliprider-levels', 'arcade:ladder-days', 'arcade:ladder', 'wingsuit.flightRecords.v1', 'arcade:rhythm-save', 'territory:save',
-    'arcade:towergrind', 'arcade:towergrindwave', 'arcade:slicerelax', 'arcade:lights-fast', 'arcade:ski-outfit'];
+    'arcade:towergrind', 'arcade:towergrindwave', 'arcade:slicerelax', 'arcade:lights-fast', 'arcade:ski-outfit', 'dunkduel-save',
+    'arcade:talk']; // The last one is the key to this player's private chats with the owner (js/talk.js): the next player on a shared computer must not see them.
   // Flip Rider's ghosts (your best run of a level, one key per level) go along with its levels. who: '' for the ones in use now,
   // '@<name>' for the ones that wait for that player.
   const ghosts = (who) => { try { return Object.keys(localStorage).filter((k) => /^arcade:fliprider-ghost-\d+(@|$)/.test(k) && k.replace(/^[^@]*/, '') === who); } catch (e) { return []; } };
@@ -890,6 +892,7 @@
       if (localStorage.getItem(k + '@' + name) !== null) return; // Put away already: what is here now is somebody else's.
       move(k, k + '@' + name);
     } catch (e) {} });
+    try { if (localStorage.getItem('arcade:talk') === null && localStorage.getItem('arcade:talk@')) move('arcade:talk@', 'arcade:talk'); } catch (e) {} // A guest's chats (see takeOut()).
     emit('own');
   }
   function takeOut(name) {
@@ -901,6 +904,10 @@
     OWN_SAVES.forEach((k) => { try {
       const was = localStorage.getItem(k + '@' + name);
       if (was === null) return;
+      if (k === 'arcade:talk') { // The key to a guest's chats is not a game save: without it nobody could ever read the answers.
+        if (!was) { localStorage.removeItem(k + '@' + name); return; } // This name had no chats: the guest's go along, as with a new name.
+        if (localStorage.getItem(k)) move(k, k + '@'); // It has its own: the guest's wait until "Switch player" (putAway()).
+      }
       localStorage.removeItem(k); // What is here now is a guest's.
       if (was) move(k + '@' + name, k); else localStorage.removeItem(k + '@' + name);
       moved = true;
@@ -1155,7 +1162,7 @@
     chase: 'Drag anywhere to drive', tower: 'Tap the grass to build, tap a tower to upgrade', fishing: 'Hold to cast, tap to hook, hold to reel',
     stack: 'Tap anywhere to drop the block', minigolf: 'Pull back and let go to putt', words: 'Tap the letters to make a word',
     higherlower: 'Tap HIGHER or LOWER', pool: 'Drag on the table to aim, pull the power bar to shoot', gp: 'Steer with ◀ ▶, brake with BRAKE',
-    pingpong: 'Slide left and right, your bat swings by itself', lights: 'Tap the moment the lights turn green', slice: 'Swipe to slice the fruit, not the chillies',
+    pingpong: 'Slide left and right, your bat swings by itself', lights: 'Tap the moment the lights change', slice: 'Swipe to slice the fruit, not the chillies',
     ladder: 'Tap the letters to make the next word', ski: 'Hold a side to steer, swipe up and let go to jump',
     fliprider: 'Left buttons lean, right buttons brake and gas', territory: 'Drag to steer, loop back to your land to capture it',
   };
@@ -1403,6 +1410,15 @@
     tapeEnd(none ? null : score);
   }
 
+  // For a game that shows the end of a match itself and goes on from there (Dunk Duel: the next round of the cup). The
+  // match counts like any finished game (best score, streak, badges), but the game stays on the screen and keeps running.
+  function ended(score) {
+    const prev = store.get(id), better = score > 0 && (prev === null || score > prev);
+    if (better) { store.set(id, score); bestEl.textContent = fmtBest(id); }
+    if (window.track) window.track('game_over', { game_name: id, score });
+    emit('over', { id, board: id, score, prev, better, lowerWins: false, daily, title: game.title, none: false });
+  }
+
   // Google's game ads (AdSense H5 Games Ads): "Play again" may show one full-screen ad before the next game starts,
   // never during play. At most one every 3 games and 2 minutes here, and Google can show fewer.
   // Until Google approves jurtu.com for game ads (or with an ad blocker) no ad shows and the next game starts straight away.
@@ -1566,12 +1582,12 @@
   // At game over the screen can still scroll, to reach Play next and the top 10.
   document.addEventListener('touchmove', (e) => { if (phase === 'play' && isFull() && !screen.hidden && e.cancelable) e.preventDefault(); }, { passive: false });
 
-  /* ---------- Daily challenge box on the front page ---------- */
+  /* ---------- Daily challenge box on the front page and on games/ladder.html ---------- */
   const dailyBox = $('#daily');
   let dailyShown = '';
   function paintDaily() {
     const day = today(), gid = dailyGame(day);
-    if (!dailyBox) return; // The Daily Challenge box is only on the front page.
+    if (!dailyBox) return; // The box (_includes/daily-box.html) is only on the front page and on Word Ladder's own page.
     // Word Ladder is only the daily, not a game in the list, so it has no card: its name and picture are in the box itself.
     dailyBox.style.setProperty('--c', 'var(--lime)');
     $('#dday').textContent = new Date(day + 'T12:00:00Z').toLocaleDateString('en', { month: 'short', day: 'numeric', timeZone: 'UTC' }).toUpperCase();
@@ -1604,27 +1620,35 @@
   const newDay = () => { if (dailyBox && !document.hidden && !home.hidden && dailyShown && dailyShown !== today()) paintDaily(); };
   document.addEventListener('visibilitychange', newDay);
   setInterval(newDay, 60000);
+  // The box is on two pages. Back to one of them with the browser's Back button: the ladder may have been played on the other.
+  window.addEventListener('pageshow', (e) => { if (e.persisted && !home.hidden) paintDaily(); });
 
   /* ---------- Full screen ---------- */
   // Uses the browser's Fullscreen API. Where that is missing (iPhone Safari), the game screen is
   // instead stretched over the whole page, which still hides the rest of the site.
   const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
   const isFull = () => screen.classList.contains('full');
+  // The height left for the game in full screen, after the buttons and score at the top.
+  function room() {
+    const cs = getComputedStyle(screen), gap = parseFloat(cs.rowGap) || 0;
+    let h = screen.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 12; // 12 = the frame around the stage
+    [...screen.children].forEach((el) => {
+      if (el === stage || el.hidden) return;
+      if (phase === 'over' && (el === next || el === board.el)) return; // At game over the screen scrolls, so these two take no room from the game.
+      if (touch && !el.offsetParent) return; // Phones and tablets: the bar down the side (fixed) and the hidden keyboard line take no height.
+      h -= el.offsetHeight + gap;
+    });
+    return h;
+  }
+  // For a game that takes the shape of the screen (Dunk Duel): the room it has, or null when it is not in full screen.
+  function roomFor() {
+    if (!isFull() || screen.hidden) return null;
+    const cs = getComputedStyle(screen);
+    return { w: screen.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 6, h: room() }; // 6 = the frame at the sides
+  }
   function fit() {
     // In full screen a canvas game grows as big as it can while keeping its shape.
     if (!game) return;
-    // The height left for the game in full screen, after the buttons and score at the top.
-    const room = () => {
-      const cs = getComputedStyle(screen), gap = parseFloat(cs.rowGap) || 0;
-      let h = screen.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 12; // 12 = the frame around the stage
-      [...screen.children].forEach((el) => {
-        if (el === stage || el.hidden) return;
-        if (phase === 'over' && (el === next || el === board.el)) return; // At game over the screen scrolls, so these two take no room from the game.
-        if (touch && !el.offsetParent) return; // Phones and tablets: the bar down the side (fixed) and the hidden keyboard line take no height.
-        h -= el.offsetHeight + gap;
-      });
-      return h;
-    };
     if (game.dom) {
       // A square board (Memory) shrinks to fit a short screen, like a phone turned sideways, so no row is cut off.
       // On a tablet (fingers, and at least 600 px each way) the board gets bigger.
@@ -1632,6 +1656,9 @@
       stage.style.maxWidth = (game.square && isFull() ? Math.max(220, Math.min(cap, Math.floor(room()))) : cap) + 'px';
       return;
     }
+    // A game that takes the shape of the screen, on a phone that was turned: the canvas gets the new shape first, then its place is measured.
+    const turned = Math.abs(cv.width / cv.height - game.W / game.H) > 0.02;
+    if (turned) { cv.width = Math.round(game.W * dpr); cv.height = Math.round(game.H * dpr); }
     let scale = 1;
     if (isFull()) {
       const w = Math.max(160, Math.floor(room() * game.W / game.H));
@@ -1643,7 +1670,7 @@
     // Full screen, never more pixels than the screen has there: an upright game on a phone held sideways is shown small.
     const ratio = window.devicePixelRatio || 1, most = isFull() && cv.clientWidth ? ratio * cv.clientWidth / game.W : 4;
     const d = Math.max(0.5, Math.min(Math.min(ratio, 2) * scale, most, 4) * (game.ownQuality ? 1 : SOFT[speed.level]));
-    if (Math.abs(d - dpr) > 0.05) {
+    if (Math.abs(d - dpr) > 0.05 || turned) {
       dpr = d; cv.width = Math.round(game.W * dpr); cv.height = Math.round(game.H * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       if (phase !== 'idle' && phase !== 'crashed') paint(); // Not a game that was just closed: a 3D game would build its whole scene again.
@@ -1833,9 +1860,9 @@
 
   /* ---------- What game files can use ---------- */
   window.Arcade = {
-    ctx, C, $, rand, clamp, font, shuffle, cached, dropLayers, store, sfx, setScore, over,
+    ctx, C, $, rand, clamp, font, shuffle, cached, dropLayers, store, sfx, setScore, over, ended,
     tween, pop, shake, calm, banner: showBanner, // Smooth animation: see "Smooth animation" above.
-    seeded, withRandom, lag, touch, gfx,
+    seeded, withRandom, lag, touch, gfx, room: roomFor,
     playing: () => phase === 'play',
     register(gid, g) { GAMES[gid] = g; },
     // For 3D games: gives the graphics memory back when the game is closed. A game calls it from stop() with its three.js
@@ -1846,6 +1873,7 @@
     stat: (kind, n = 1) => emit('stat', { id, kind, n }),
     // For js/progress.js (streaks, badges, challenges).
     on, today, dailyGame, player,
+    load, // Fetches a game's code without opening it (js/ladder-days.js reads the old ladders from it).
     daily: () => daily, // The day of the Daily Challenge being played, or null.
     current: () => (id && !screen.hidden ? { id, daily } : null),
     // Every game's card (the front page menu, or the hidden copy on a game page), and one game's card.

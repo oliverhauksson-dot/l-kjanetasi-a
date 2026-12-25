@@ -16,6 +16,8 @@
                                              also week: { ski: 40, ... } (the last 7 days, today too) and lastweek: {...}
                                              (the 7 days before), for the "Trending this week" row on the front page
    POST /api/plays { game }               -> { ok: true }   (counts one play; one per visitor per game per day)
+   How many people are on the site right now, only for the admin page (see "On the site right now" further down):
+   POST /api/here { id, game[, off] }     -> { ok: true, every }   (an open page tells that it is still there)
    Thumbs up (see "Likes" further down). The answer to GET /api/plays also carries them, so the front page asks once:
    liked: the games with at least one like, most liked first; likes: { game: number }, only for games with 100 or more.
    POST /api/likes { game, dev, on }      -> { ok: true, on }   (dev: the device's own random id; on: false takes the like back)
@@ -31,7 +33,8 @@
    down): GET /api/plays also carries tvcrown: [{ game, name, score, at, was }], and
    GET  /api/tv?game=snake&crown=1                 -> { game, day: 'crown', name, score, at, tape }
    The crown (see "Crowns" further down): the number 1 of Snake is its world champion. The answers to /api/scores for
-   Snake also carry lost: { at } when that name was number 1 and someone took the crown from them. */
+   Snake also carry lost: { at } when that name was number 1 and someone took the crown from them.
+   Private messages to the owner, without a name (see "Talk to Jurtu" at the end of this file): /api/talk. */
 
 // The best score a very good player can really reach in each game (for Memory, the fewest moves).
 // Anything outside is refused, so a faked "Snake: 400" can't take the top spot. Raise a number if real players hit it.
@@ -56,6 +59,7 @@ const GAMES = {
   higherlower: { max: 1000 }, // Higher or Lower: right guesses in a row.
   pool: { max: 100000 }, // 3D Pool: points for balls potted plus a win bonus, against the computer.
   pingpong: { max: 1000 }, // Ping Pong: 1 a point won, 10 a game won, 40 for winning the match (best of 3).
+  dunkduel: { max: 100000, noBoard: true }, // Dunk Duel: the number of cups won. It has no leaderboard (see noBoard in the next line); it is here so its plays and likes are counted.
   territory: { max: 1000000, noBoard: true }, // Territory.io: 1 a square of land captured and 100 a knock-out, x2 on Normal and x3 on Hard. Endless, so the cap is generous. noBoard: the site shows no leaderboard for it, so it is never in the news either.
   fliprider: { max: 40000 }, // Flip Rider: the total of the best points on its 20 levels, at most 2000 a level.
   lights: { min: 100, max: 1000, lowerWins: true }, // Start Lights: the average of 5 reaction times in milliseconds. Under 100 is a jump start in the game, 1000 its slowest time.
@@ -333,7 +337,7 @@ async function addPlay(db, game, who) {
     const row = await db.prepare('INSERT INTO plays (game, day, n) VALUES (?, ?, 1) ON CONFLICT (game, day) DO UPDATE SET n = n + 1 RETURNING n').bind(game, day).first();
     // Tidying reads both tables from end to end, so it is only done at a game's first play of the day, not at every play
     // (the free plan counts every row read).
-    if (row && row.n === 1) await makeAdminTables(db), await makeSaveTable(db), await makeGuessTable(db), await db.batch([
+    if (row && row.n === 1) await makeAdminTables(db), await makeSaveTable(db), await makeGuessTable(db), await makeTalkTables(db), await db.batch([
       db.prepare('DELETE FROM played WHERE day < ?').bind(dayOf(now - 864e5)),
       db.prepare('DELETE FROM plays WHERE day < ?').bind(dayOf(now - KEEP_PLAYS * 864e5)),
       db.prepare('DELETE FROM saves WHERE since < ?').bind(now - WINDOW),
@@ -341,6 +345,7 @@ async function addPlay(db, game, who) {
       db.prepare('DELETE FROM oops WHERE day < ?').bind(dayOf(now - OOPS_DAYS * 864e5)),
       db.prepare('DELETE FROM oopsed WHERE day < ?').bind(day),
       ...oldTries(db, now),
+      ...oldTalks(db, now),
     ]);
   }
   return json({ ok: true });
@@ -716,18 +721,19 @@ async function crowned(db, game, name, out, before) {
 
 export default {
   // Lets jurtu.com read the answers, even though the Worker lives on pocketarcade.net.
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const origin = request.headers.get('origin');
     const cors = SITES.includes(origin)
       ? { 'access-control-allow-origin': origin, 'access-control-allow-methods': 'GET, POST', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '86400', vary: 'Origin' }
       : { vary: 'Origin' };
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
-    // Two addresses have their own part at the end of this file: POST /api/oops (a game crashed, see "Crashes") and
-    // POST /api/admin (the owner's admin page, see "Admin"). Everything else is in handle() below.
+    // Four addresses have their own part at the end of this file: POST /api/oops (a game crashed, see "Crashes"),
+    // POST /api/here (a page is open, see "On the site right now"), POST /api/admin (the owner's admin page, see "Admin") and
+    // /api/talk (private messages to the owner, see "Talk to Jurtu"). Everything else is in handle() below.
     const path = new URL(request.url).pathname;
     let res;
     try {
-      res = tooFast(request) ? json({ error: 'Slow down! Try again in a few minutes.' }, 429) : await (path === '/api/admin' ? admin(request, env) : path === '/api/oops' ? oops(request, env) : handle(request, env));
+      res = tooFast(request) ? json({ error: 'Slow down! Try again in a few minutes.' }, 429) : await (path === '/api/admin' ? admin(request, env, ctx) : path === '/api/talk' ? talk(request, env) : path === '/api/oops' ? oops(request, env) : path === '/api/here' ? here(request, env) : handle(request, env));
     } catch (e) {
       // Something went wrong that nothing further down expected. Without this the visitor gets Cloudflare's own
       // "Error 1101" page, which the website can't read. The error is in the Worker's log in Cloudflare.
@@ -872,6 +878,61 @@ async function oops(request, env) {
   return json({ ok: true });
 }
 
+/* ---------- On the site right now ----------
+   The admin page says how many people are on the site right now, and in which games. Every open page tells it here
+   (js/here.js), about once a minute while it is showing, and once more when it is closed or put away.
+   POST /api/here { id, game }            -> { ok: true, every }   (every: seconds until the page should tell again)
+   POST /api/here { id, off: 1 }          -> { ok: true }          (the page is closed, or something came in front of it)
+   Table here has one row per open page: a random number the page made up, the game that is open ('' for none) and when the
+   row runs out (until), for a page that could not say goodbye. Nothing in it says who the player is or where they are.
+   Don't count by internet address here: a whole school shares one. Plausible does that (address + kind of browser), and
+   showed 1 when 3 were playing on the same kind of computer.
+   The free plan counts every request and every row written. So the more pages there are, the longer they wait: up to
+   HERE_MAX pages tell again about 30 times a minute in all (coming, leaving and opening another game come on top of that).
+   Past HERE_MAX new pages are not counted and write nothing.
+   The table is made here the first time it is needed. */
+const HERE_EVERY = 60; // Seconds between two times a page tells that it is still open.
+const HERE_SPARE = 40; // Seconds a page may be late before it is not counted anymore.
+const HERE_MAX = 300; // Open pages that are counted at most.
+const HERE_ALSO = ['ladder', 'utlendingaleikurinn']; // Things to play that are not in GAMES.
+let hereTable = false;
+let hereLast = { at: 0, n: 0 }; // How many there were, looked up at most once a minute.
+async function makeHereTable(db) {
+  if (hereTable) return;
+  await db.prepare('CREATE TABLE IF NOT EXISTS here (id TEXT PRIMARY KEY, game TEXT NOT NULL, until INTEGER NOT NULL) WITHOUT ROWID').run();
+  hereTable = true;
+}
+async function here(request, env) {
+  if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
+  if (!SITES.includes(request.headers.get('origin'))) return json({ error: 'Forbidden' }, 403);
+  let body;
+  try { body = await request.json(); } catch (e) { return json({ error: 'Bad request' }, 400); }
+  if (!body || typeof body !== 'object' || typeof body.id !== 'string' || !DEV.test(body.id)) return json({ error: 'Bad request' }, 400);
+  const db = env.DB, now = Date.now();
+  await makeHereTable(db);
+  if (body.off) {
+    await db.prepare('DELETE FROM here WHERE id = ?').bind(body.id).run();
+    return json({ ok: true });
+  }
+  if (now - hereLast.at > 60000) {
+    const [, left] = await db.batch([db.prepare('DELETE FROM here WHERE until < ?').bind(now), db.prepare('SELECT COUNT(*) AS n FROM here')]);
+    hereLast = { at: now, n: left.results[0].n };
+  }
+  const every = Math.max(HERE_EVERY, Math.min(hereLast.n, HERE_MAX) * 2), game = GAMES[body.game] || HERE_ALSO.includes(body.game) ? body.game : '';
+  const until = now + (every + HERE_SPARE) * 1000;
+  await (hereLast.n < HERE_MAX
+    ? db.prepare('INSERT INTO here (id, game, until) VALUES (?, ?, ?) ON CONFLICT (id) DO UPDATE SET game = excluded.game, until = excluded.until').bind(body.id, game, until)
+    : db.prepare('UPDATE here SET game = ?2, until = ?3 WHERE id = ?1').bind(body.id, game, until)).run();
+  return json({ ok: true, every });
+}
+// For the admin page: how many people are on the site, and how many of them have which game open, the busiest game first.
+async function hereNow(db) {
+  await makeHereTable(db);
+  const { results } = await db.prepare('SELECT game, COUNT(*) AS n FROM here WHERE until >= ? GROUP BY game ORDER BY n DESC, game').bind(Date.now()).all();
+  const live = results.reduce((n, r) => n + r.n, 0);
+  return { live, more: live >= HERE_MAX, playing: results.filter((r) => r.game).map((r) => [r.game, r.n]) }; // more: there can be more than that.
+}
+
 /* ---------- Admin ----------
    For the admin page (admin/ on the site, jurtu.com/admin/): the site's numbers, and tidying the leaderboards.
    Everything goes through one address, and every request must carry the admin password:
@@ -902,9 +963,12 @@ async function oops(request, env) {
                              free again after that, but a banned name stays banned
      clear                   empties the crash list
      visits  { range, from, to, filters }  visitor numbers from Plausible (see "Visitors" below), or why there are none
-     live                    how many people are on the site right now (Plausible)
+     live                    how many people are on the site right now, and in which games (see "On the site right now" above),
+                             and how many private messages wait for an answer
+     talks, talk, talkreply, talkset, talkblock, talkdelete, talkpause     the players' private messages (see "Talk to
+                             Jurtu: the owner's side" at the end of this file)
    Tables bin, oops and oopsed are made here the first time they are needed. */
-const ADMIN_V = 2; // The admin page shows a note when this number is lower than the one it was written for.
+const ADMIN_V = 3; // The admin page shows a note when this number is lower than the one it was written for.
 const ADMIN_MIN = 12; // The shortest password that is accepted as ADMIN_KEY.
 const ADMIN_TRIES = 3; // Wrong passwords one visitor can send in ADMIN_WINDOW...
 const ADMIN_ALL_TRIES = 15; // ...and everyone together.
@@ -931,12 +995,14 @@ async function makeAdminTables(db) {
   await makePlayTables(db);
   await makeLikeTables(db);
   await makeOopsTables(db);
+  await makeTalkTables(db);
   await db.batch([
     db.prepare('CREATE TABLE IF NOT EXISTS bin (game TEXT NOT NULL, name TEXT NOT NULL, score INTEGER NOT NULL, at INTEGER NOT NULL, gone INTEGER NOT NULL, PRIMARY KEY (game, name))'),
     db.prepare('CREATE TABLE IF NOT EXISTS profiles (name TEXT PRIMARY KEY, data TEXT NOT NULL, at INTEGER NOT NULL)'),
   ]);
   adminTables = true;
 }
+const TALK_WAIT = "SELECT COUNT(*) AS n FROM talks WHERE state = 'open' AND lastby = 0"; // Chats that wait for an answer.
 const hasBoard = (game) => GAMES[game].max > 0 && !GAMES[game].noBoard;
 // Is this score suspiciously good? Within a tenth of the best the server accepts at all for that game.
 function near(game, score) {
@@ -959,7 +1025,7 @@ function toBin(db, name, game, now) {
 async function adminSee(db) {
   const now = Date.now(), today = dayOf(now), start = Date.parse(today), month = dayOf(now - 29 * 864e5);
   // One trip to the database for the whole page.
-  const [plays, seen, thumbs, tops, newest, scores, people, banned, crashes, bin] = await db.batch([
+  const [plays, seen, thumbs, tops, newest, scores, people, banned, crashes, bin, wait] = await db.batch([
     db.prepare('SELECT game, day, n FROM plays WHERE day >= ? ORDER BY day').bind(month),
     db.prepare('SELECT day, COUNT(DISTINCT who) AS n FROM played WHERE day >= ? GROUP BY day').bind(dayOf(now - 864e5)),
     db.prepare('SELECT game, n FROM liked WHERE n > 0'),
@@ -975,6 +1041,7 @@ async function adminSee(db) {
     db.prepare(`SELECT game, text, SUM(n) AS n, SUM(CASE WHEN day >= ? THEN n ELSE 0 END) AS week, MAX(at) AS last
       FROM oops WHERE day >= ? GROUP BY game, text ORDER BY last DESC LIMIT 100`).bind(dayOf(now - 6 * 864e5), month),
     db.prepare('SELECT game, name, score, at, gone FROM bin WHERE gone >= ? ORDER BY gone DESC LIMIT 200').bind(now - BIN_DAYS * 864e5),
+    db.prepare(TALK_WAIT),
   ]);
   const boards = {};
   for (const g in GAMES) boards[g] = { n: 0, top: null, low: !!GAMES[g].lowerWins, off: !hasBoard(g) };
@@ -999,7 +1066,7 @@ async function adminSee(db) {
     plays: list.map((r) => [r.game, r.day, r.n]),
     boards, likes,
     newest: newest.results.filter((r) => GAMES[r.game]).map((r) => ({ game: r.game, name: r.name, score: r.score, at: r.at, near: near(r.game, r.score) })),
-    crashes: crashes.results, bin: bin.results.filter((r) => GAMES[r.game]), banned: banned.results,
+    crashes: crashes.results, bin: bin.results.filter((r) => GAMES[r.game]), banned: banned.results, wait: wait.results[0].n,
   });
 }
 async function adminName(db, name) {
@@ -1018,7 +1085,7 @@ async function adminName(db, name) {
     scores: rows.map((r, i) => ({ game: r.game, score: r.score, at: r.at, rank: ahead[i].results[0].n + 1 })).sort((a, b) => a.rank - b.rank || b.at - a.at),
   });
 }
-async function admin(request, env) {
+async function admin(request, env, ctx) {
   if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
   if (!SITES.includes(request.headers.get('origin'))) return json({ error: 'Forbidden' }, 403);
   const secret = typeof env.ADMIN_KEY === 'string' ? env.ADMIN_KEY.trim() : ''; // A space pasted in by accident must not lock the owner out.
@@ -1047,7 +1114,8 @@ async function admin(request, env) {
   const act = body.act;
   if (act === 'see') return adminSee(db);
   if (act === 'visits') return adminVisits(env, body);
-  if (act === 'live') return adminLive(env);
+  if (act === 'live') return json(Object.assign({ ok: true, wait: (await db.prepare(TALK_WAIT).first()).n }, await hereNow(db)));
+  if (typeof act === 'string' && act.startsWith('talk')) return adminTalk(db, body, ctx);
   if (act === 'clear') {
     await db.prepare('DELETE FROM oops').run();
     return json({ ok: true });
@@ -1158,9 +1226,10 @@ async function admin(request, env) {
      range    day | 7d | 30d | month | 12mo | custom (then from and to, YYYY-MM-DD). Days are UTC days (Iceland's time).
      filters  up to 5 [kind, value] pairs, kind one of VISIT_DIMS, e.g. ['country', 'Iceland']: only those visitors.
    It answers the totals, the same totals for the period just before (for the up/down arrows), visitors over time
-   (by hour for one day, by month past 92 days, by day otherwise), the top 10 of each list in VISIT_DIMS, and how many
-   are on the site now. That is 12 questions to Plausible (Stats API v2, and v1 for "now"); Plausible allows 600 an hour.
-   live: only "now" (1 question), for the admin page to ask every minute while it is open. */
+   (by hour for one day, by month past 92 days, by day otherwise), and the top 10 of each list in VISIT_DIMS. That is 12
+   questions to Plausible (Stats API v2); Plausible allows 600 an hour.
+   Plausible knows a visitor by internet address and kind of browser. So a class where everyone has the same computer on the
+   same connection is one visitor here. How many are on the site right now is counted without it: "On the site right now". */
 const PLAUSIBLE_SITE = 'jurtu.com';
 const VISIT_DIMS = { country: 'visit:country_name', city: 'visit:city_name', source: 'visit:source', page: 'event:page', entry: 'visit:entry_page', exit: 'visit:exit_page', device: 'visit:device', browser: 'visit:browser', os: 'visit:os' };
 Object.setPrototypeOf(VISIT_DIMS, null);
@@ -1184,14 +1253,6 @@ async function askPlausible(key, path, init) {
     throw err;
   }
   return data;
-}
-async function liveCount(key, site) {
-  try { const n = await askPlausible(key, '/api/v1/stats/realtime/visitors?site_id=' + encodeURIComponent(site), { method: 'GET' }); return Number.isFinite(Number(n)) ? Number(n) : null; } catch (e) { return null; }
-}
-async function adminLive(env) {
-  const { key, site } = plausible(env);
-  if (!key) return json({ ok: true, live: null, why: 'nokey' });
-  return json({ ok: true, live: await liveCount(key, site) });
 }
 const isDay = (d) => typeof d === 'string' && /^\d{4}-\d\d-\d\d$/.test(d) && !Number.isNaN(Date.parse(d + 'T00:00:00Z'));
 const addDays = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
@@ -1238,8 +1299,7 @@ async function adminVisits(env, body) {
   const top = (rows) => rows.map((r) => [String(r.dimensions[0]), Number(r.metrics[0]) || 0]).filter((r) => r[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 10);
   const kinds = Object.keys(VISIT_DIMS);
   try {
-    const [now, totals, prev, series, ...lists] = await Promise.all([
-      liveCount(key, site),
+    const [totals, prev, series, ...lists] = await Promise.all([
       ask([from, to], TOTALS, null),
       ask([prevFrom, prevTo], TOTALS, null),
       ask([from, to], ['visitors', 'pageviews'], 'time:' + interval),
@@ -1253,10 +1313,427 @@ async function adminVisits(env, body) {
     if (interval === 'hour') for (let h = 0; h < 24; h++) slots.push(String(h).padStart(2, '0'));
     else if (interval === 'month') { for (let m = from.slice(0, 7); m <= to.slice(0, 7);) { slots.push(m); const d = new Date(m + '-01T00:00:00Z'); d.setUTCMonth(d.getUTCMonth() + 1); m = d.toISOString().slice(0, 7); } }
     else for (let d = from; d <= to; d = addDays(d, 1)) slots.push(d);
-    const out = { site, range, from, to, interval, live: now, totals: first(totals), prev: first(prev), series: slots.map((k) => [k, ...(got[k] || [0, 0])]), lists: {} };
+    const out = { site, range, from, to, interval, totals: first(totals), prev: first(prev), series: slots.map((k) => [k, ...(got[k] || [0, 0])]), lists: {} };
     kinds.forEach((k, i) => { out.lists[k] = top(lists[i]); });
     return json({ ok: true, visits: out });
   } catch (e) {
     return visitFail(e);
   }
+}
+
+/* ---------- Talk to Jurtu ----------
+   Private messages from players to the owner of the site: a bug, an idea for a game, a wish, or anything else. The round
+   button in the corner of every page opens it (js/talk.js, js/talk-box.js), and the owner reads and answers on the admin
+   page ("Admin" above, the acts whose name starts with talk).
+
+   Everybody is anonymous, even a player who is signed in:
+   - The browser makes up one long random key the first time something is sent, and that key is all there is. Whoever has it
+     can read those chats, so it is only ever sent inside a message (POST), never in an address, and the database keeps
+     only a scrambled copy (owner). The website never sends the leaderboard name, the PIN or the id used for likes along.
+   - What a chat says about the player is what the player wrote in it. The owner sees a made-up name, like "Sleepy Penguin 42",
+     so two players can be told apart.
+   - How many messages an internet address sent is counted (table talkhits), but apart from the chats: nothing in the
+     database says which chat an address wrote in. The scrambled address there is made in its own way (talkWho()), with a
+     secret in it. DON'T use visitor() for it: tries, saves, played and guesses keep that one, and through them it leads to a
+     leaderboard name. DON'T add who, a name or a game to these tables either.
+   Because nothing ties a chat to a name, "Delete this player" on the admin page can't find it. The player deletes a chat with
+   the button in it.
+
+   GET  /api/talk                                          -> { ok, on }      on: false while the owner has paused it
+   POST /api/talk { key, act: 'send', text, mid, kind }    -> { ok, talk }    a new chat. kind is one of TALK_KINDS
+   POST /api/talk { key, act: 'send', text, mid, talk }    -> { ok, talk }    one more message in a chat
+        mid: a random id for this message. Sent twice (a bad connection), it still only counts once.
+   POST /api/talk { key, act: 'list' }                     -> { ok, as, talks, closed, told, push }
+   POST /api/talk { key, act: 'read', talk, seen }         -> { ok, talk }    seen: the answers are on the player's screen now
+   POST /api/talk { key, act: 'peek' }                     -> { ok, n, any }  n: answers not read yet, any: chats there are
+   POST /api/talk { key, act: 'delete', talk }             -> { ok, any }     gone for good, for both
+   POST /api/talk { key, act: 'push', url }                -> { ok, told }    where to send a notification (null: nowhere)
+
+   Against spam: only from the site itself; TALK_TEXT letters a message; at most TALK_ROW messages in a row without an answer
+   and TALK_MINE chats for one key; and the limits in TALK_NEW and TALK_MSGS for an internet address and for everybody
+   together, so nobody can fill the database. New chats and messages in a chat that is there already are counted apart, so a
+   flood of new chats can't stop the players who are answering the owner. A first message with two or more links in it, or
+   one that three other chats of the same day have too, goes to the Spam list on the admin page. The owner can block a player
+   (table talkblocks) and pause the whole thing.
+   A chat is deleted TALK_KEEP days after its last message, spam TALK_SPAM days after it was filed as spam (oldTalks(), once a
+   day from addPlay()).
+   The tables are made here the first time they are needed, so no SQL has to be run in the D1 Console for this. */
+const TALK_KINDS = ['bug', 'game', 'feature', 'feedback', 'other'];
+const TALK_TEXT = 1000; // Letters in one message.
+const TALK_ROW = 10;
+const TALK_MINE = 20;
+// New chats, and messages in chats that are there already. A whole school shares one address, so hour and day are not tiny.
+const TALK_NEW = { hour: 10, day: 30, all: 200 }; // One address in an hour, one address in a day, everybody in a day.
+const TALK_MSGS = { hour: 60, day: 200, all: 1000 };
+const TALK_KEEP = 180; // Days.
+const TALK_SPAM = 30;
+const TALK_SHOW = 300; // The newest messages of a chat that are sent to the website.
+const TALK_KEY = /^[A-Za-z0-9_-]{40,64}$/;
+const TALK_ID = /^[0-9a-f]{16}$/;
+const TALK_MID = /^[A-Za-z0-9-]{16,64}$/;
+let talkTables = false;
+async function makeTalkTables(db) {
+  if (talkTables) return;
+  await db.batch([
+    // state: open, done (solved) or spam. lastby: 0 when the newest message is the player's, 1 when it is the owner's.
+    // seen: the newest answer the player has read. aseen: the newest message the owner has read. Both are ids in talkmsgs.
+    // spamat: when it was filed as spam. was: the state it had before that.
+    db.prepare("CREATE TABLE IF NOT EXISTS talks (id TEXT PRIMARY KEY, owner TEXT NOT NULL, kind TEXT NOT NULL, state TEXT NOT NULL, at INTEGER NOT NULL, last INTEGER NOT NULL, lastby INTEGER NOT NULL, seen INTEGER NOT NULL DEFAULT 0, aseen INTEGER NOT NULL DEFAULT 0, spamat INTEGER NOT NULL DEFAULT 0, was TEXT NOT NULL DEFAULT 'open')"),
+    db.prepare('CREATE INDEX IF NOT EXISTS talks_by_owner ON talks (owner)'),
+    db.prepare('CREATE INDEX IF NOT EXISTS talks_by_state ON talks (state, lastby, last)'),
+    // me: 0 the player wrote it, 1 the owner.
+    db.prepare('CREATE TABLE IF NOT EXISTS talkmsgs (id INTEGER PRIMARY KEY AUTOINCREMENT, talk TEXT NOT NULL, me INTEGER NOT NULL, text TEXT NOT NULL, at INTEGER NOT NULL, mid TEXT NOT NULL)'),
+    db.prepare('CREATE UNIQUE INDEX IF NOT EXISTS talkmsgs_by_mid ON talkmsgs (talk, mid)'),
+    db.prepare('CREATE INDEX IF NOT EXISTS talkmsgs_by_talk ON talkmsgs (talk, id)'),
+    // WITHOUT ROWID: so the order in which the rows came in is not kept, which would say who wrote first.
+    db.prepare('CREATE TABLE IF NOT EXISTS talkhits (who TEXT NOT NULL, slot TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (who, slot)) WITHOUT ROWID'),
+    db.prepare('CREATE TABLE IF NOT EXISTS talkblocks (owner TEXT PRIMARY KEY, at INTEGER NOT NULL)'),
+    db.prepare('CREATE TABLE IF NOT EXISTS talkpush (owner TEXT PRIMARY KEY, url TEXT NOT NULL, at INTEGER NOT NULL)'),
+    db.prepare('CREATE TABLE IF NOT EXISTS talkset (k TEXT PRIMARY KEY, v TEXT NOT NULL)'),
+  ]);
+  talkTables = true;
+}
+// Everything that is too old. The messages go first, because they are found through their chat.
+function oldTalks(db, now) {
+  const old = "SELECT id FROM talks WHERE last < ?1 OR (state = 'spam' AND MAX(last, spamat) < ?2)", ages = [now - TALK_KEEP * 864e5, now - TALK_SPAM * 864e5];
+  return [
+    db.prepare(`DELETE FROM talkmsgs WHERE talk IN (${old})`).bind(...ages),
+    db.prepare(`DELETE FROM talks WHERE id IN (${old})`).bind(...ages),
+    db.prepare('DELETE FROM talkpush WHERE owner NOT IN (SELECT owner FROM talks)'),
+    db.prepare('DELETE FROM talkblocks WHERE at < ?').bind(ages[0]),
+    oldHits(db, now),
+  ];
+}
+// The counts of earlier hours and earlier days are of no use any more. A slot starts with d and the day, or with h and the hour.
+const talkHour = (now) => new Date(now).toISOString().slice(0, 13);
+const oldHits = (db, now) => db.prepare("DELETE FROM talkhits WHERE slot < ?1 OR (slot >= 'h' AND slot < ?2)").bind('d' + dayOf(now), 'h' + talkHour(now));
+let talkSwept = '';
+async function talkHash(what, text) {
+  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('talk|' + what + '|' + text));
+  return [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+// "Sleepy Penguin 42": the same for all chats of one player, and it says nothing about who that is.
+const TALK_LOOKS = ['Sleepy', 'Brave', 'Snowy', 'Speedy', 'Happy', 'Tiny', 'Clever', 'Golden', 'Cosmic', 'Lucky', 'Quiet', 'Jolly', 'Turbo', 'Frosty', 'Sunny', 'Mighty', 'Curious', 'Neon', 'Fluffy', 'Bouncy'];
+const TALK_ANIMALS = ['Penguin', 'Puffin', 'Fox', 'Otter', 'Panda', 'Koala', 'Tiger', 'Whale', 'Owl', 'Seal', 'Rabbit', 'Turtle', 'Dolphin', 'Hedgehog', 'Reindeer', 'Lynx', 'Falcon', 'Badger', 'Gecko', 'Moose', 'Llama', 'Squid', 'Beaver', 'Raven'];
+function talkName(owner) {
+  const n = (from) => parseInt(owner.slice(from, from + 6), 16);
+  return TALK_LOOKS[n(0) % TALK_LOOKS.length] + ' ' + TALK_ANIMALS[n(6) % TALK_ANIMALS.length] + ' ' + (10 + n(12) % 90);
+}
+// Tidies a message: no invisible control letters (some turn the text around), at most one empty line in a row.
+function talkText(raw) {
+  const text = String(raw).replace(/\r\n?/g, '\n').replace(/\t/g, ' ').replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u200e\u200f\u2028-\u202e\u2066-\u2069\ufeff]/g, '')
+    .split('\n').map((line) => line.trimEnd()).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  return text.toWellFormed ? text.toWellFormed() : text;
+}
+const talkEmpty = (text) => !/[\p{L}\p{N}\p{Extended_Pictographic}?!]/u.test(text); // Only dots, spaces or invisible letters.
+// The internet address, scrambled for talkhits only, and in another way every hour (or day): when. The secret is needed because
+// there are few enough addresses to try them all. Without VISITOR_KEY it is a random one that is only in the memory of this
+// Worker, so then another copy of the Worker counts by itself. Never ADMIN_KEY: somebody with a copy of the database could
+// guess passwords with it. One home can have 256 of the blocks homeOf() makes of the newer addresses, so here they count
+// together: half of the fourth group is left out.
+let talkSalt = '';
+async function talkWho(request, env, when) {
+  const ip = homeOf(request.headers.get('cf-connecting-ip') || ''), g = ip.split(':');
+  if (g.length === 4) g[3] = g[3].padStart(4, '0').slice(0, 2);
+  const secret = (typeof env.VISITOR_KEY === 'string' && env.VISITOR_KEY.trim()) || (talkSalt = talkSalt || crypto.randomUUID());
+  return (await talkHash('who', g.join(':') + '|' + when + '|' + secret)).slice(0, 24);
+}
+// Counts one more for who in slot, unless there are most already: then nothing is written and the answer is false.
+async function talkHit(db, who, slot, most) {
+  return !!await db.prepare('INSERT INTO talkhits (who, slot, n) VALUES (?1, ?2, 1) ON CONFLICT (who, slot) DO UPDATE SET n = n + 1 WHERE n < ?3 RETURNING n').bind(who, slot, most).first();
+}
+// Is it paused? Asked for every message, so it is kept in memory for a minute (see "Kept in memory" above).
+let talkPause = null;
+async function talkPaused(db) {
+  if (!fresh(talkPause, PLAYS_KEPT)) {
+    const row = await db.prepare("SELECT v FROM talkset WHERE k = 'paused'").first();
+    talkPause = { on: !!row && row.v === '1', at: Date.now() };
+  }
+  return talkPause.on;
+}
+const TALK_GONE = { error: 'This chat is not there any more.', gone: true };
+const talkNo = (error, status, more) => json(Object.assign({ error }, more), status);
+
+async function talk(request, env) {
+  const db = env.DB;
+  if (request.method === 'GET') {
+    await makeTalkTables(db);
+    return new Response(JSON.stringify({ ok: true, on: !await talkPaused(db) }), { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=300' } });
+  }
+  if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
+  if (!SITES.includes(request.headers.get('origin'))) return json({ error: 'Forbidden' }, 403);
+  let body;
+  try { body = await request.json(); } catch (e) { return json({ error: 'Bad request' }, 400); }
+  if (!body || typeof body !== 'object' || typeof body.key !== 'string' || !TALK_KEY.test(body.key)) return json({ error: 'Bad request' }, 400);
+  if (body.talk !== undefined && (typeof body.talk !== 'string' || !TALK_ID.test(body.talk))) return json({ error: 'Bad request' }, 400);
+  await makeTalkTables(db);
+  const owner = await talkHash('key', body.key), act = body.act;
+  if (act === 'send') return talkSend(db, owner, body, (when) => talkWho(request, env, when));
+  if (act === 'list') return talkList(db, owner);
+  if (act === 'peek') {
+    const row = await db.prepare(`SELECT COUNT(*) AS chats, COALESCE(SUM((SELECT COUNT(*) FROM talkmsgs m WHERE m.talk = t.id AND m.id > t.seen AND m.me = 1)), 0) AS n FROM talks t WHERE t.owner = ?`).bind(owner).first();
+    return json({ ok: true, n: row.n, any: row.chats });
+  }
+  if (act === 'push') return talkPush(db, owner, body.url);
+  if (body.talk && act === 'read') return talkOne(db, owner, body.talk, body.seen === true);
+  if (body.talk && act === 'delete') {
+    // Only the player's own chat: both lines ask for the owner too.
+    await db.batch([
+      db.prepare('DELETE FROM talkmsgs WHERE talk = ?1 AND EXISTS (SELECT 1 FROM talks WHERE id = ?1 AND owner = ?2)').bind(body.talk, owner),
+      db.prepare('DELETE FROM talks WHERE id = ? AND owner = ?').bind(body.talk, owner),
+    ]);
+    const { n } = await db.prepare('SELECT COUNT(*) AS n FROM talks WHERE owner = ?').bind(owner).first();
+    if (!n) await db.prepare('DELETE FROM talkpush WHERE owner = ?').bind(owner).run();
+    return json({ ok: true, any: n });
+  }
+  return json({ error: 'Bad request' }, 400);
+}
+// The player's chats, the one with the newest message first. A player is not told that a chat was filed as spam. mid: the id of
+// the message that started it, so the browser sees that a message arrived although no answer came.
+async function talkList(db, owner) {
+  const [chats, blocked, told] = await db.batch([
+    db.prepare(`SELECT t.id, t.kind, t.state, t.last, t.lastby,
+      (SELECT text FROM talkmsgs m WHERE m.talk = t.id ORDER BY m.id LIMIT 1) AS first,
+      (SELECT mid FROM talkmsgs m WHERE m.talk = t.id ORDER BY m.id LIMIT 1) AS mid,
+      (SELECT text FROM talkmsgs m WHERE m.talk = t.id ORDER BY m.id DESC LIMIT 1) AS newest,
+      (SELECT COUNT(*) FROM talkmsgs m WHERE m.talk = t.id AND m.id > t.seen AND m.me = 1) AS n
+      FROM talks t WHERE t.owner = ? ORDER BY t.last DESC`).bind(owner),
+    db.prepare('SELECT 1 AS yes FROM talkblocks WHERE owner = ?').bind(owner),
+    db.prepare('SELECT 1 AS yes FROM talkpush WHERE owner = ?').bind(owner),
+  ]);
+  const cut = (s) => [...String(s || '')].slice(0, 120).join('');
+  return json({
+    ok: true, now: Date.now(), as: talkName(owner), closed: !!blocked.results[0], told: !!told.results[0], push: chats.results.length ? await pushName(db) : null,
+    talks: chats.results.map((t) => ({ id: t.id, kind: t.kind, done: t.state === 'done', last: t.last, mine: !t.lastby, first: cut(t.first), newest: cut(t.newest), n: t.n, mid: t.mid })),
+  });
+}
+// One chat with its messages, oldest first. n: the answers in it that are not read yet. seen: now they are, the player has
+// them on the screen. mid: the id of the player's own newest message.
+async function talkOne(db, owner, id, seen) {
+  const [chat, msgs] = await db.batch([
+    db.prepare('SELECT id, kind, state, seen FROM talks WHERE id = ? AND owner = ?').bind(id, owner),
+    db.prepare(`SELECT id, me, text, at, mid FROM talkmsgs WHERE talk = ?1 AND EXISTS (SELECT 1 FROM talks WHERE id = ?1 AND owner = ?2) ORDER BY id DESC LIMIT ${TALK_SHOW}`).bind(id, owner),
+  ]);
+  const t = chat.results[0];
+  if (!t) return json(TALK_GONE, 404);
+  const list = msgs.results.reverse(), newest = list.reduce((n, m) => (m.me ? m.id : n), 0);
+  if (seen && newest > t.seen) await db.prepare('UPDATE talks SET seen = ?1 WHERE id = ?2 AND owner = ?3 AND seen < ?1').bind(newest, id, owner).run();
+  return json({ ok: true, now: Date.now(), talk: { id: t.id, kind: t.kind, done: t.state === 'done', n: seen ? 0 : list.filter((m) => m.me && m.id > t.seen).length, mid: list.reduce((v, m) => (m.me ? v : m.mid), null), msgs: list.map((m) => ({ me: !m.me, text: m.text, at: m.at })) } });
+}
+async function talkSend(db, owner, body, whoIn) {
+  const mid = body.mid, isNew = body.talk === undefined, long = 'That message is too long. Please make it shorter.';
+  if (typeof body.text !== 'string' || typeof mid !== 'string' || !TALK_MID.test(mid) || (isNew && !TALK_KINDS.includes(body.kind))) return json({ error: 'Bad request' }, 400);
+  if (body.text.length > TALK_TEXT * 3) return talkNo(long, 400); // Before the tidying, which takes longer for a long text.
+  const text = talkText(body.text);
+  if (text.length > TALK_TEXT) return talkNo(long, 400);
+  // A new chat's id is made from the message that starts it, so sending that one again finds the same chat.
+  const id = isNew ? (await talkHash('chat', owner + '|' + mid)).slice(0, 16) : body.talk;
+  const [had, blocked, mine, tail] = await db.batch([
+    db.prepare('SELECT 1 AS yes FROM talkmsgs WHERE talk = ? AND mid = ?').bind(id, mid),
+    db.prepare('SELECT 1 AS yes FROM talkblocks WHERE owner = ?').bind(owner),
+    db.prepare('SELECT id FROM talks WHERE owner = ?').bind(owner),
+    db.prepare(`SELECT me, text FROM talkmsgs WHERE talk = ?1 AND EXISTS (SELECT 1 FROM talks WHERE id = ?1 AND owner = ?2) ORDER BY id DESC LIMIT ${TALK_ROW}`).bind(id, owner),
+  ]);
+  if (had.results[0]) return talkOne(db, owner, id, false); // It arrived the first time.
+  if (blocked.results[0]) return talkNo('You can’t send messages here any more.', 403, { closed: true });
+  if (!isNew && !mine.results.some((t) => t.id === id)) return json(TALK_GONE, 404);
+  if (talkEmpty(text)) return talkNo('Write a few words first.', 400);
+  if (await talkPaused(db)) return talkNo('Talk to Jurtu is taking a short break. Please try again another day.', 503);
+  if (isNew && mine.results.length >= TALK_MINE) return talkNo('You have a lot of chats already. Write in one of them, or delete an old one.', 429);
+  const last = tail.results;
+  if (last[0] && !last[0].me && last[0].text === text) return talkNo('You just sent that.', 400);
+  if (last.length >= TALK_ROW && last.every((m) => !m.me)) return talkNo('That is a lot of messages in a row. Wait for an answer first.', 429);
+  // The visitor's own limits come first, so somebody who is over them can't use up what is there for everybody.
+  const now = Date.now(), day = dayOf(now), hour = talkHour(now), what = isNew ? ' new' : ' more', most = isNew ? TALK_NEW : TALK_MSGS;
+  const many = 'A lot of messages came from your internet connection. Try again ';
+  if (!await talkHit(db, await whoIn(hour), 'h' + hour + what, most.hour)) return talkNo(many + 'in an hour.', 429);
+  if (!await talkHit(db, await whoIn(day), 'd' + day + what, most.day)) return talkNo(many + 'tomorrow.', 429);
+  if (!await talkHit(db, '*', 'd' + day + what, most.all)) return talkNo('Jurtu got a lot of messages today. Please try again tomorrow.', 429);
+  if (talkSwept !== hour) { talkSwept = hour; await oldHits(db, now).run(); }
+  let state = 'open';
+  if (isNew) {
+    // Only real links: a player who asks for a game like agar.io or slither.io is no spammer. Links to this site don't count.
+    const links = (text.match(/(?:https?:\/\/|www\.)\S+/gi) || []).filter((l) => !/^(https?:\/\/)?(www\.)?jurtu\.com(?![\w-]|\.\w)/i.test(l)).length;
+    // Only the newest messages are looked through, so this reads few rows however many there are.
+    // Short ones ("Add more games") can be the same by accident.
+    const same = text.length < 20 ? 0 : (await db.prepare('SELECT COUNT(DISTINCT talk) AS n FROM (SELECT talk, me, text, at FROM talkmsgs ORDER BY id DESC LIMIT 200) WHERE me = 0 AND text = ? AND at > ?').bind(text, now - 864e5).first()).n;
+    if (links >= 2 || same >= 3) state = 'spam';
+  }
+  await db.batch([
+    ...(isNew ? [db.prepare('INSERT INTO talks (id, owner, kind, state, at, last, lastby, spamat) VALUES (?1, ?2, ?3, ?4, ?5, ?5, 0, ?6) ON CONFLICT DO NOTHING').bind(id, owner, body.kind, state, now, state === 'spam' ? now : 0)] : []),
+    db.prepare('INSERT INTO talkmsgs (talk, me, text, at, mid) SELECT ?1, 0, ?2, ?3, ?4 WHERE EXISTS (SELECT 1 FROM talks WHERE id = ?1 AND owner = ?5) ON CONFLICT DO NOTHING').bind(id, text, now, mid, owner),
+    // A new message opens a solved chat again.
+    db.prepare("UPDATE talks SET last = ?1, lastby = 0, state = CASE WHEN state = 'done' THEN 'open' ELSE state END WHERE id = ?2 AND owner = ?3").bind(now, id, owner),
+  ]);
+  return talkOne(db, owner, id, false);
+}
+
+/* ---------- Talk to Jurtu: notifications ----------
+   A player who wants to know about an answer while the site is closed can turn notifications on. The browser then gives an
+   address at its own maker (Google, Mozilla, Apple or Microsoft), which is kept in table talkpush until the player turns it
+   off or their last chat is gone. The message that is sent there is empty: what the notification says is in sw.js, so the
+   answer itself never goes through another company.
+   The makers want to know that every message comes from the same site: it is signed with a key pair, made here the first time
+   and kept in table talkset (k 'vapid'). The secret half never leaves the server. */
+// Only the browsers' own addresses. Without this, somebody could make this server send requests to any address they like.
+const PUSH_HOSTS = /^(fcm\.googleapis\.com|jmt17\.google\.com|([a-z0-9-]+\.)*push\.services\.mozilla\.com|([a-z0-9-]+\.)*push\.apple\.com|([a-z0-9-]+\.)*notify\.windows\.com)$/;
+function pushUrl(raw) {
+  if (typeof raw !== 'string' || raw.length > 1000) return null;
+  try { const u = new URL(raw); return u.protocol === 'https:' && !u.port && !u.username && !u.password && PUSH_HOSTS.test(u.hostname) ? u.href : null; } catch (e) { return null; }
+}
+const b64url = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const unb64url = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+let pushKeys = null;
+async function getPushKeys(db) {
+  if (pushKeys) return pushKeys;
+  const ask = () => db.prepare("SELECT v FROM talkset WHERE k = 'vapid'").first();
+  let row = await ask();
+  if (!row) {
+    const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+    const { kty, crv, x, y, d } = await crypto.subtle.exportKey('jwk', pair.privateKey);
+    await db.prepare("INSERT INTO talkset (k, v) VALUES ('vapid', ?) ON CONFLICT DO NOTHING").bind(JSON.stringify({ kty, crv, x, y, d })).run();
+    row = await ask(); // Another copy of this Worker may have been first: then everybody uses that one.
+  }
+  const jwk = JSON.parse(row.v);
+  const secret = await crypto.subtle.importKey('jwk', jwk, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+  pushKeys = { secret, open: b64url([4, ...unb64url(jwk.x), ...unb64url(jwk.y)]) };
+  return pushKeys;
+}
+// The public half, which the browser needs. Without it the website simply doesn't offer notifications.
+async function pushName(db) { try { return (await getPushKeys(db)).open; } catch (e) { console.error('push keys', e && e.message); return null; } }
+async function talkPush(db, owner, raw) {
+  if (raw === null) { await db.prepare('DELETE FROM talkpush WHERE owner = ?').bind(owner).run(); return json({ ok: true, told: false }); }
+  const url = pushUrl(raw);
+  if (!url) return talkNo('Notifications don’t work in this browser.', 400);
+  const done = await db.prepare('INSERT INTO talkpush (owner, url, at) SELECT ?1, ?2, ?3 WHERE EXISTS (SELECT 1 FROM talks WHERE owner = ?1) ON CONFLICT (owner) DO UPDATE SET url = excluded.url, at = excluded.at').bind(owner, url, Date.now()).run();
+  if (!done.meta.changes) return json(TALK_GONE, 404);
+  // One browser belongs to one player: after "Switch player" the one before must not get their answers told here any more.
+  await db.prepare('DELETE FROM talkpush WHERE url = ? AND owner != ?').bind(url, owner).run();
+  return json({ ok: true, told: true });
+}
+// Tells the player's browser that there is an answer. Whatever goes wrong here, the answer itself is saved already.
+async function pushTell(db, owner) {
+  try {
+    const row = await db.prepare('SELECT url FROM talkpush WHERE owner = ?').bind(owner).first(), url = row && pushUrl(row.url);
+    if (!url) return;
+    const { secret, open } = await getPushKeys(db), enc = new TextEncoder(), part = (o) => b64url(enc.encode(JSON.stringify(o)));
+    const head = part({ typ: 'JWT', alg: 'ES256' }) + '.' + part({ aud: new URL(url).origin, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: 'https://jurtu.com/contact.html' });
+    const sign = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, secret, enc.encode(head));
+    // ttl: how many seconds the browser's maker keeps it for a phone that is off. Two weeks.
+    const res = await fetch(url, { method: 'POST', redirect: 'manual', headers: { ttl: '1209600', urgency: 'normal', authorization: `vapid t=${head}.${b64url(sign)}, k=${open}` } });
+    if (res.status === 404 || res.status === 410) await db.prepare('DELETE FROM talkpush WHERE owner = ? AND url = ?').bind(owner, row.url).run(); // The player turned it off in the browser.
+    else if (res.status >= 300) console.error('push', new URL(url).hostname, res.status);
+  } catch (e) { console.error('push', e && e.message); }
+}
+
+/* ---------- Talk to Jurtu: the owner's side ----------
+   For the Messages page of the admin page. admin() has checked the password before anything here runs.
+     talks      { box, kind, from }     a page of chats: box wait (the player wrote last), answered, done or spam
+     talk       { talk }                one chat with all its messages. Opening it counts as read
+     talkreply  { talk, text, mid, done }  answers, and with done marks it as solved too. The player gets a notification
+     talkset    { talk, kind, state }   another kind, or state open, done or spam
+     talkblock  { talk, on }            on: nothing more from this player, and all their chats go to spam. on: false lifts it,
+                                        and the chats that went there with the block get the state back that they had
+     talkdelete { talk }                deletes a chat for good, for the player too
+     talkpause  { on }                  on: nobody can send messages until it is lifted. Reading still works */
+const TALK_PAGE = 50;
+const TALK_BOXES = { wait: "state = 'open' AND lastby = 0", answered: "state = 'open' AND lastby = 1", done: "state = 'done'", spam: "state = 'spam'" };
+Object.setPrototypeOf(TALK_BOXES, null);
+// Files chats as spam. The days until it is deleted count from now, also for an old chat (see oldTalks()).
+const TALK_TO_SPAM = "UPDATE talks SET was = state, spamat = ?1, state = 'spam' WHERE state != 'spam' AND ";
+async function adminTalk(db, body, ctx) {
+  const act = body.act, now = Date.now();
+  await makeTalkTables(db);
+  if (act === 'talks') {
+    const where = TALK_BOXES[body.box], kind = TALK_KINDS.includes(body.kind) ? body.kind : null, from = Number.isInteger(body.from) && body.from > 0 ? body.from : 0;
+    if (!where) return json({ error: 'Bad request' }, 400);
+    const [counts, rows] = await db.batch([
+      db.prepare("SELECT CASE WHEN state != 'open' THEN state WHEN lastby = 0 THEN 'wait' ELSE 'answered' END AS box, kind, COUNT(*) AS n FROM talks GROUP BY 1, 2"),
+      // Who has waited longest comes first, everything else newest first.
+      db.prepare(`SELECT t.id, t.owner, t.kind, t.state, t.last, t.lastby,
+        (SELECT text FROM talkmsgs m WHERE m.talk = t.id ORDER BY m.id DESC LIMIT 1) AS newest,
+        (SELECT COUNT(*) FROM talkmsgs m WHERE m.talk = t.id) AS n,
+        (SELECT COUNT(*) FROM talkmsgs m WHERE m.talk = t.id AND m.id > t.aseen AND m.me = 0) AS fresh
+        FROM talks t WHERE ${where} ${kind ? 'AND kind = ?3' : ''} ORDER BY t.last ${body.box === 'wait' ? 'ASC' : 'DESC'}, t.id LIMIT ?1 OFFSET ?2`).bind(TALK_PAGE + 1, from, ...(kind ? [kind] : [])),
+    ]);
+    const list = rows.results.slice(0, TALK_PAGE);
+    talkPause = null;
+    return json({
+      ok: true, now, on: !await talkPaused(db), counts: counts.results.map((r) => [r.box, r.kind, r.n]), more: rows.results.length > TALK_PAGE,
+      talks: list.map((t) => ({ id: t.id, as: talkName(t.owner), kind: t.kind, state: t.state, last: t.last, mine: !!t.lastby, newest: [...String(t.newest || '')].slice(0, 160).join(''), n: t.n, fresh: t.fresh })),
+    });
+  }
+  if (act === 'talkpause') {
+    await db.prepare("INSERT INTO talkset (k, v) VALUES ('paused', ?) ON CONFLICT (k) DO UPDATE SET v = excluded.v").bind(body.on ? '1' : '0').run();
+    talkPause = null;
+    return json({ ok: true, on: !body.on });
+  }
+  // Everything below is about one chat.
+  const id = body.talk;
+  if (typeof id !== 'string' || !TALK_ID.test(id)) return json({ error: 'Bad request' }, 400);
+  const chat = await db.prepare('SELECT owner, state FROM talks WHERE id = ?').bind(id).first();
+  if (!chat) return json({ error: 'This chat is gone. The player may have deleted it.', gone: true }, 404);
+  if (act === 'talk') return adminOne(db, id);
+  if (act === 'talkreply') {
+    if (typeof body.mid !== 'string' || !TALK_MID.test(body.mid) || typeof body.text !== 'string') return json({ error: 'Bad request' }, 400);
+    const text = body.text.length > TALK_TEXT * 12 ? body.text : talkText(body.text);
+    if (!text) return json({ error: 'Write an answer first.' }, 400);
+    if (text.length > TALK_TEXT * 4) return json({ error: 'That answer is too long.' }, 400);
+    const [put] = await db.batch([
+      db.prepare('INSERT INTO talkmsgs (talk, me, text, at, mid) SELECT ?1, 1, ?2, ?3, ?4 WHERE EXISTS (SELECT 1 FROM talks WHERE id = ?1) ON CONFLICT DO NOTHING').bind(id, text, now, body.mid),
+      // Only when this answer is the newest message. The admin page sends it again when the connection broke, and by then the
+      // player may have written back: that message must not disappear from the list of those that wait.
+      db.prepare('UPDATE talks SET last = ?1, lastby = 1, state = ?2 WHERE id = ?3 AND (SELECT mid FROM talkmsgs WHERE talk = ?3 ORDER BY id DESC LIMIT 1) = ?4').bind(now, body.done ? 'done' : 'open', id, body.mid),
+    ]);
+    if (put.meta.changes) { const job = pushTell(db, chat.owner); if (ctx && ctx.waitUntil) ctx.waitUntil(job); else await job; }
+    return adminOne(db, id);
+  }
+  if (act === 'talkset') {
+    if (body.kind !== undefined) {
+      if (!TALK_KINDS.includes(body.kind)) return json({ error: 'Bad request' }, 400);
+      await db.prepare('UPDATE talks SET kind = ? WHERE id = ?').bind(body.kind, id).run();
+    }
+    if (body.state !== undefined) {
+      if (!['open', 'done', 'spam'].includes(body.state)) return json({ error: 'Bad request' }, 400);
+      if (body.state === 'spam') await db.prepare(TALK_TO_SPAM + 'id = ?2').bind(now, id).run();
+      else await db.prepare('UPDATE talks SET state = ? WHERE id = ?').bind(body.state, id).run();
+    }
+    return adminOne(db, id);
+  }
+  if (act === 'talkblock') {
+    await db.batch(body.on ? [
+      db.prepare('INSERT INTO talkblocks (owner, at) VALUES (?, ?) ON CONFLICT DO NOTHING').bind(chat.owner, now),
+      db.prepare(TALK_TO_SPAM + 'owner = ?2').bind(now, chat.owner),
+      db.prepare('DELETE FROM talkpush WHERE owner = ?').bind(chat.owner),
+    ] : [
+      db.prepare("UPDATE talks SET state = was WHERE owner = ?1 AND state = 'spam' AND spamat >= (SELECT at FROM talkblocks WHERE owner = ?1)").bind(chat.owner),
+      db.prepare('DELETE FROM talkblocks WHERE owner = ?').bind(chat.owner),
+    ]);
+    return adminOne(db, id);
+  }
+  if (act === 'talkdelete') {
+    await db.batch([
+      db.prepare('DELETE FROM talkmsgs WHERE talk = ?').bind(id),
+      db.prepare('DELETE FROM talks WHERE id = ?').bind(id),
+      db.prepare('DELETE FROM talkpush WHERE owner = ?1 AND NOT EXISTS (SELECT 1 FROM talks WHERE owner = ?1)').bind(chat.owner),
+    ]);
+    return json({ ok: true });
+  }
+  return json({ error: 'Bad request' }, 400);
+}
+async function adminOne(db, id) {
+  const [chat, msgs] = await db.batch([
+    db.prepare(`SELECT t.*, (SELECT COUNT(*) FROM talks o WHERE o.owner = t.owner) AS chats, EXISTS (SELECT 1 FROM talkblocks b WHERE b.owner = t.owner) AS blocked,
+      EXISTS (SELECT 1 FROM talkpush p WHERE p.owner = t.owner) AS told FROM talks t WHERE t.id = ?`).bind(id),
+    db.prepare(`SELECT id, me, text, at FROM talkmsgs WHERE talk = ? ORDER BY id DESC LIMIT ${TALK_SHOW}`).bind(id),
+  ]);
+  const t = chat.results[0];
+  if (!t) return json({ error: 'This chat is gone. The player may have deleted it.', gone: true }, 404);
+  const list = msgs.results.reverse(), newest = list.reduce((n, m) => (m.me ? n : m.id), 0);
+  if (newest > t.aseen) await db.prepare('UPDATE talks SET aseen = ?1 WHERE id = ?2 AND aseen < ?1').bind(newest, id).run();
+  // read: the player has seen this answer. The owner never gets the player's key, not even the scrambled copy.
+  return json({ ok: true, now: Date.now(), talk: {
+    id: t.id, as: talkName(t.owner), kind: t.kind, state: t.state, at: t.at, chats: t.chats, blocked: !!t.blocked, told: !!t.told,
+    msgs: list.map((m) => ({ me: !!m.me, text: m.text, at: m.at, read: !!m.me && m.id <= t.seen })),
+  } });
 }
