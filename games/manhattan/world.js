@@ -20,7 +20,7 @@ function push(x,y,r,h,L=near(x,y)){for(const i of L){if(D.bh[i]/10<h)continue;co
   if(In){const l=b||1;x=nx+(nx-x)/l*r;y=ny+(ny-y)/l*r}else if(b<r){x=nx+(x-nx)/(b||1)*r;y=ny+(y-ny)/(b||1)*r}}return[x,y]}
 const TIPS={tour:'Drag to look around, or pick Fly, Walk or Bike. ',fly:'W A S D to move, drag to look, Shift goes faster, Space and C for up and down. B: ride a bicycle, T: watch the flight. ',walk:'W A S D to walk, drag to look, Shift runs, Space jumps. B: ride a bicycle. ',bike:'W to pedal, S to brake, A and D to steer, Shift to sprint. Space hops, E rings the bell, V changes the view, M turns the sound off, B gets off. '}
 let mode='fly'
-function setMode(m,at){const was=mode;if(m=='bike'&&!mount(at))m='walk';mode=m;fly=m=='fly'||m=='tour';vy=0;seen();for(const k in TIPS)document.body.classList.toggle(k,k==m);for(const b of $('mode').children){const on=b.dataset.m==m;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)}$('keys').textContent=TIPS[m];if(was=='bike'&&m!='bike')leave(m);if(m=='walk'&&roof(pos.x,-pos.z)>3){const s=street(pos.x,-pos.z,openSky);if(s){pos.x=s[0];pos.z=-s[1];vel.set(0,0,0)}}}
+function setMode(m,at){const was=mode;if(m=='bike'&&!mount(at))m='walk';mode=m;fly=m=='fly'||m=='tour';vy=0;seen();for(const k in TIPS)document.body.classList.toggle(k,k==m);for(const b of $('mode').children){const on=b.dataset.m==m;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)}$('keys').textContent=TIPS[m];if(was=='bike'&&m!='bike')leave(m);if(m=='walk'&&D){const wet=was!='bike'&&(under??=makeUnder(D)).at(pos.x,-pos.z).wet,s=(wet||roof(pos.x,-pos.z)>3)&&street(pos.x,-pos.z,openSky,wet?20:4);if(s){const p=wet&&kerb(s[0],s[1])||s,far=Math.hypot(p[0]-pos.x,p[1]+pos.z)>60;pos.x=p[0];pos.z=-p[1];vel.set(0,0,0);if(far&&window.NY){fresh();shK='';lifeWarm();refill();warm(touch?160:320)}}}}
 const setFly=f=>setMode(f?'fly':'walk')
 // ---------- the flight over the city: it starts by itself, and stops where you are when you drag the picture or press a key.
 // The buttons go away after 5 quiet seconds (12 at the start); moving the mouse or one tap brings them back.
@@ -28,10 +28,14 @@ let tour=null,tt=0,quietAt=0
 const seen=()=>{quietAt=performance.now();document.body.classList.remove('idle')}
 function fly1(t){tour??=makeTour(ll);tt=t??tour.nearest(pos.x,-pos.z);const p=tour.where(tt);pos.set(p[0],p[2],-p[1]);yaw=-p[3]*Math.PI/180;pit=p[4]*Math.PI/180;cam.rotation.set(pit,yaw,0,'YXZ');dome.position.copy(pos);vel.set(0,0,0);setMode('tour');for(const b of $('go').children)b.classList.remove('on');fresh();shK='';if(window.NY){lifeWarm();refill();warm(touch?160:320)}}
 const mine=()=>{if(mode=='tour')setMode('fly')}
+// (The tap that brings them back must not press the button that comes up under the finger: its click is dropped.)
+let woke=false
+addEventListener('pointerdown',()=>{woke=document.body.classList.contains('idle')},{passive:true,capture:true})
+addEventListener('click',e=>{if(woke&&e.detail){e.preventDefault();e.stopPropagation()}woke=false},true)
 for(const e of['pointermove','pointerdown','keydown','focusin','wheel'])addEventListener(e,seen,{passive:true,capture:true})
 const openSky=p=>roof(p[0],p[1])<3
 function roof(x,y){let h=0;for(const i of near(x,y))if(inside(x*10,y*10,off[i],D.rn[roff[i]]))h=Math.max(h,D.bh[i]/10);return h}
-function street(x,y,ok){let b=1e9,o=null;for(let r=0;r<4&&!o;r++)for(let a=-r;a<=r;a++)for(let c=-r;c<=r;c++)for(const p of NG.get((x>>6)+a+','+((y>>6)+c))||[]){const d=Math.hypot(p[0]-x,p[1]-y);if(d<b&&(!ok||ok(p))){b=d;o=p}}return o}
+function street(x,y,ok,far=4){let b=1e9,o=null;for(let r=0;r<far&&!o;r++)for(let a=-r;a<=r;a++)for(let c=-r;c<=r;c++)for(const p of NG.get((x>>6)+a+','+((y>>6)+c))||[]){const d=Math.hypot(p[0]-x,p[1]-y);if(d<b&&(!ok||ok(p))){b=d;o=p}}return o}
 const ll=(la,lo)=>[(lo+73.98566)*Math.cos(40.7484*Math.PI/180)*111320,(la-40.7484)*111132]
 // name, [lat, lon], height, compass heading, look up or down, fly, metres to the right of the middle of the street
 const GO=[['Midtown from the air',[40.7418,-73.9962],270,52,-9,1],['Times Square',[40.75775,-73.98570],1.8,24,9,0,4],['East Village',[40.7272,-73.9856],1.8,29,8,0,-3],['Murray Hill',[40.7437,-73.9762],170,300,2,1],['SoHo',[40.7233,-74.0005],1.8,32,9,0,3],['Flatiron',[40.74235,-73.98905],1.8,196,12,0,0],['Park Avenue',[40.7738,-73.9620],1.8,29,5,0,7],['East Village roofs',[40.7265,-73.9865],70,20,-22,1],['Central Park',[40.7652,-73.9735],60,8,-9,1],['Wall Street',[40.70690,-74.01050],1.8,298,12,0,0],['Downtown from the river',[40.7005,-74.0275],70,48,2,1],['Harlem',[40.80960,-73.94960],1.8,118,5,0,6],['Whole island',[40.688,-74.030],1100,31,-17,1]]
@@ -45,7 +49,7 @@ $('c').addEventListener('wheel',e=>{e.preventDefault();mine();if(fly){v3.set(0,0
 for(const[b,s]of[['up',1],['dn',-1]]){$(b).onpointerdown=e=>{ud=s;e.preventDefault()};$(b).onpointerup=$(b).onpointercancel=$(b).onpointerleave=()=>ud=0}
 $('sprint').onpointerdown=e=>{fast=1;e.preventDefault()};$('sprint').onpointerup=$('sprint').onpointercancel=$('sprint').onpointerleave=()=>fast=0;$('hop').onpointerdown=e=>{hop=1;e.preventDefault()};$('bell').onpointerdown=e=>{ring();e.preventDefault()};$('view').onpointerdown=e=>{view1=!view1;e.preventDefault()}}
 // ---------- on the bicycle
-let hop=0,fast=0,view1=false,look=0,lookT=0,follow=0,cd=4,ch=0,hold=0,duck=0,under,close=[],qx=1e9,qy=1e9,quiet=false;const sound=makeSound()
+let hop=0,fast=0,view1=false,look=0,lookT=0,follow=0,cd=4,ch=0,hold=0,duck=0,under,close=[],qx=1e9,qy=1e9,quiet=(()=>{try{return localStorage.getItem('arcade:sound')==='0'}catch{return false}})();const sound=makeSound() // arcade:sound is the sound button of the whole site ('0' is off)
 // the houses within reach of the bicycle and of the camera behind it
 function houses(x,y){if(Math.hypot(x-qx,y-qy)<3)return;qx=x;qy=y;close=[];for(const i of near(x,y)){if(D.bh[i]<10)continue;const a=off[i],n=D.rn[roff[i]];let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(let j=a;j<a+n;j++){x0=Math.min(x0,D.X[j]);x1=Math.max(x1,D.X[j]);y0=Math.min(y0,D.Y[j]);y1=Math.max(y1,D.Y[j])}if(x>x0/10-19&&x<x1/10+19&&y>y0/10-19&&y<y1/10+19)close.push(i)}}
 const inHouse=(x,y,h=1)=>{for(const i of close)if(D.bh[i]/10>=h&&inside(x*10,y*10,off[i],D.rn[roff[i]]))return true;return false}
@@ -55,7 +59,7 @@ function mount(at){if(!D)return false;under??=makeUnder(D);let[x,y,h]=at||[pos.x
   const p=lane(x,y,h),here=!at&&!fly&&!under.at(x,y).wet&&roof(x,y)<1,from=pos.clone();if(p&&!((here||at)&&Math.hypot(p[0]-x,p[1]-y)>(at?40:30)))[x,y,h]=p;else if(!here){const s=street(x,y,openSky);if(!s)return false;x=s[0];y=s[1];h=Math.PI/2-s[3];if(at&&Math.cos(h-at[2])<0)h+=Math.PI}
   qx=1e9;houses(x,y);cars(x,y);indoors(inHouse);B.place(x,y,h);follow=B.h;look=0;pit=rest();cd=9;ch=B.z;vel.set(0,0,0);fast=hop=0;if(!quiet)sound.start();ride(0,0,0,0);if(!at&&from.distanceTo(pos)>30){fresh();refill();warm(touch?160:320)}return true}
 function leave(m){sound.stop();cam.near=.25;size();if(m=='walk'){let p=[B.x-Math.sin(B.h)*.9,B.y+Math.cos(B.h)*.9];if(roof(p[0],p[1])>1)p=[B.x,B.y];pos.set(p[0],1.8,-p[1]);pit=clamp(pit,-.3,.5)}else pos.y=Math.max(pos.y,6)}
-const ring=()=>{B.bell=1.6;if(!quiet)sound.ring()},mute=()=>{quiet=!quiet;quiet?sound.stop():sound.start()}
+const ring=()=>{B.bell=1.6;if(!quiet)sound.ring()},mute=()=>{quiet=!quiet;quiet?sound.stop():sound.start();try{localStorage.setItem('arcade:sound',quiet?'0':'1')}catch{}told()},told=()=>{$('snd').textContent=quiet?'Sound off':'Sound on';$('snd').setAttribute('aria-pressed',!quiet)};told();$('snd').onclick=()=>{mute();$('c').focus()}
 const rest=()=>view1?-.30:innerHeight<420?-.24:-.15,turn=a=>a-Math.round(a/(Math.PI*2))*Math.PI*2
 // how low the leaves of the nearest trees hang over a point (street.js gives every tree its size)
 let CR=null;function crown(x,y){if(!CR){CR=new Map();for(let i=0;i<D.trx.length;i++){const k=(D.trx[i]/80|0)*4096+(D.try[i]/80|0);let l=CR.get(k);if(!l)CR.set(k,l=[]);l.push(i)}}
@@ -106,7 +110,7 @@ function tune(f){slow=f<27?slow+1:0;good=f>56?good+1:0;mid=f<50?mid+1:0
   else if(slow>5&&reach>3000){reach=reach>6000?5500:2900;slow=0;fresh()}
   else if(slow>4&&less())slow=0}
 function frame(t){requestAnimationFrame(frame);const raw=Math.min(.2,(t-last)/1000||0),dt=Math.min(.05,raw);last=t;U.uT.value=t/1000+(window.NY?.skip||0);move(dt);dome.position.copy(pos);cam.updateMatrixWorld();refill();tick(pos);live(raw,!fly,mode=='bike'?B:null);if(mode=='bike')$('kmh').textContent=Math.round(Math.abs(B.v)*3.6)+' km/h';fr++;if(t-ft>500){const f=Math.round(fr*1000/(t-ft));fr=0;ft=t;$('fps').textContent=f+' fps';where();if(!Q.has('shot')&&document.hasFocus())tune(f)}
-  if(mode=='tour'&&t-quietAt>5000)document.body.classList.add('idle')
+  if(mode=='tour'&&t-quietAt>5000&&!document.activeElement?.matches('button:focus-visible,a:focus-visible'))document.body.classList.add('idle')
   shade();if(!R.getContext().isContextLost())R.render(scene,cam)}
 // draws one of everything behind the green sheet: the graphics programs are then ready when you come down to the street
 function first(){const z=[];scene.traverse(o=>{if(!o.isInstancedMesh&&!o.geometry?.isInstancedBufferGeometry||o.visible&&o.count!==0)return;z.push([o,o.visible,o.count]);o.visible=true;if(o.isInstancedMesh)o.count=Math.max(1,o.count)});move(0);cam.updateMatrixWorld();shade();R.render(scene,cam);for(const[o,v,c]of z){o.visible=v;if(o.isInstancedMesh)o.count=c}shK=''}

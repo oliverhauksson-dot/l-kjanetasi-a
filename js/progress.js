@@ -298,7 +298,8 @@
 
   // Older players already have best scores saved: count those games as tried, so their badges show up right away.
   cards().forEach((c) => { const gid = c.dataset.game; if (A.store.get(gid) !== null && !P.played[gid]) P.played[gid] = 1; });
-  if (!P.total) P.total = Object.values(P.played).reduce((s, v) => s + v, 0);
+  // (Not Manhattan Landscape: it is tried by looking at it, but nothing is finished there. See games/manhattan/visit.js.)
+  if (!P.total) P.total = Object.entries(P.played).reduce((s, [g, v]) => (g === 'manhattan' ? s : s + v), 0);
   check();
   paintHome();
   const now = A.current(); if (now) paintChal(Object.assign({}, now, { label: '' }));

@@ -48,6 +48,7 @@ button:hover{background:#1d3446}button:focus-visible{outline:3px solid #ffd400}b
 .touch #pad{display:block}.touch.fly #ud{display:flex}.tour #pad{display:none!important}.touch.bike #rb{display:grid}.touch .keys{display:none}
 @media(max-height:380px){.touch #pad{bottom:100px}.touch #ud,.touch #rb{bottom:100px}.touch #kmh{position:fixed;left:154px;bottom:100px}}@media(max-width:640px){#sign b{font-size:16px}#sign b+b{font-size:13px}}@media(max-width:640px) and (min-height:440px){#top{top:auto;bottom:268px;flex-direction:column;align-items:flex-end;right:18px}body:not(.touch) #top{bottom:130px}}
 #home{display:inline-flex;align-items:center;min-height:40px;padding:2px 14px 0;margin-bottom:4px;border-radius:8px;background:#12202bd9;color:#fff;text-decoration:none;pointer-events:auto}#home:hover{background:#1d3446}#home:focus-visible{outline:3px solid #ffd400}
+#snd{display:none}.bike #snd{display:block}
 #title{position:fixed;left:0;right:0;top:34%;text-align:center;pointer-events:none;text-shadow:0 2px 24px #0008,0 1px 3px #0009;opacity:0;transition:opacity 1.6s}.tour #title.on{opacity:1}
 #title h1{font-size:clamp(38px,8.4vw,112px);line-height:1;letter-spacing:-.02em;font-weight:800;margin:0;padding:0 16px}#title p{font-size:clamp(15px,1.6vw,22px);margin:12px 0 0;padding:0 20px}
 #top,#go,#home,#keys{transition:opacity .6s}.tour.idle #top,.tour.idle #go,.tour.idle #home,.tour.idle #keys{opacity:0;pointer-events:none}.tour.idle canvas{cursor:none}
@@ -59,7 +60,7 @@ button:hover{background:#1d3446}button:focus-visible{outline:3px solid #ffd400}b
 <canvas id="c" tabindex="0" aria-label="3D view of Manhattan"></canvas>
 <div id="title"><h1>Manhattan Landscape</h1><p>Real streets, real buildings. Drag to look around yourself.</p></div>
 <div id="sign"><a id="home" href="../">◀ jurtu.com</a><b id="s1"></b><b id="s2"></b><i id="kmh"></i></div>
-<div id="top"><span id="fps">0 fps</span><div id="mode" role="group" aria-label="How to get about"><button data-m="tour" class="on">Tour</button><button data-m="fly">Fly</button><button data-m="walk">Walk</button><button data-m="bike">Bike</button></div><button id="night">Night</button></div>
+<div id="top"><span id="fps">0 fps</span><div id="mode" role="group" aria-label="How to get about"><button data-m="tour" class="on">Tour</button><button data-m="fly">Fly</button><button data-m="walk">Walk</button><button data-m="bike">Bike</button></div><button id="night">Night</button><button id="snd">Sound on</button></div>
 <div id="pad"><i></i></div><div id="ud"><button id="up">Up</button><button id="dn">Down</button></div><div id="rb"><button id="hop">Hop</button><button id="bell">Bell</button><button id="view">View</button><button id="sprint">Fast</button></div>
 <div id="bar"><div id="go"></div><p><span class="keys" id="keys"></span>Map: <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>, <a href="https://docs.overturemaps.org/attribution">Overture Maps Foundation</a> (open licence ODbL). Roads, signs and trees: <a href="https://opendata.cityofnewyork.us/">NYC Open Data</a>. <a href="manhattan-guide.html">About this map</a></p></div>
 <div id="wait"><h1>Manhattan Landscape</h1><p id="msg">Getting the map (8 MB)</p><i><i id="pr"></i></i><a href="../">◀ Back to jurtu.com</a></div>

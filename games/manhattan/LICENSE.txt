@@ -20,8 +20,8 @@ Manhattan Landscape (https://jurtu.com/games/manhattan.html): where everything c
        Copyright 2024 Foursquare Labs, Inc. All rights reserved.
        Licensed under the Apache License, Version 2.0: https://www.apache.org/licenses/LICENSE-2.0
        Foursquare data was transformed to the Overture schema. Changed: 2026-03-18.
-     Changed here too: only the names in Manhattan, shortened to fit on a shop sign, put on the nearest shop front, and some
-     replaced by a plain word such as "Market".
+     Changed here too: only the names in Manhattan, shortened to fit on a shop sign, put on the nearest shop front, and about
+     400 replaced by a plain word such as "Market".
    - NYC Open Data, https://opendata.cityofnewyork.us: roadbeds, pavements, medians, plazas, centre lines, bicycle and bus
      lanes, street signs, building shapes, tax lots, landmarks, trees, bus shelters, bins, meters, news stands, hydrants and
      more. Building footprints, kerbs and pavements are survey data of the City of New York.
@@ -37,13 +37,12 @@ Manhattan Landscape (https://jurtu.com/games/manhattan.html): where everything c
 
 3. Letters (fonts/)
    Abril Fatface, Archivo Black, Bebas Neue, Cinzel, Josefin Sans, Lobster, Oswald, Overpass, Pacifico, Playfair Display and
-   Rubik, each (c) its Project Authors, SIL Open Font License 1.1: https://openfontlicense.org
-   They come from Google Fonts (https://fonts.google.com), cut down to Latin letters.
+   Rubik, under the SIL Open Font License 1.1. Who made each of them, and the licence itself: fonts/OFL.txt
 
 4. three.js (../../js/vendor/three.module.min.js)
    MIT License, (c) three.js authors: see ../../js/vendor/three-LICENSE.txt
 
 5. Everything else (the code, the sky, the vehicles, the bicycle, the look of walls, windows, shops and streets)
-   Made for jurtu.com. Shop names are names of real places on the map and belong to their owners. The signs are drawn by us in
-   lettering of our own, without anyone's logo, and none of the shops has paid for being here or has anything to do with
+   Made for jurtu.com. Shop names are names of real places on the map and belong to their owners. The signs are drawn by us with
+   the letters of section 3, without anyone's logo, and none of the shops has paid for being here or has anything to do with
    jurtu.com.
