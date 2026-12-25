@@ -46,6 +46,12 @@ const HOME = new URL('./', self.location).href;
 const DONE = new URL('saved-version', self.location).href; // Not a real file: it remembers which version of the site was saved completely.
 // Is this answer the file that was asked for? A school filter can answer 200 with a web page of its own.
 const good = (res, path) => res.status === 200 && res.type === 'basic' && !(/\.(js|css|json|txt|woff2|png|jpg|svg|webmanifest)$/.test(path) && /text\/html/.test(res.headers.get('content-type') || ''));
+// Saves an answer if it is the file that was asked for. The front page is known by its code, js/arcade.js: a filter's own page doesn't have it.
+async function put(c, key, res) {
+  if (!good(res, new URL(key).pathname) || (key === HOME && !(await res.clone().text()).includes('js/arcade.js'))) return false;
+  await c.put(key, res);
+  return true;
+}
 
 self.addEventListener('install', (e) => {
   self.skipWaiting();
@@ -82,7 +88,7 @@ async function save(c, u, v) {
     }
     // (When it hasn't changed at all, the answer is a short "no", 304, and the saved copy stays.)
     const res = await fetch(from, tag ? { headers: { 'If-None-Match': tag } } : {});
-    if (good(res, new URL(key).pathname)) { await c.put(key, res); return true; }
+    if (await put(c, key, res)) return true;
     return res.status === 304 || res.status === 404;
   } catch (e) { return false; /* One missing file must not stop the rest from being saved. */ }
 }
@@ -145,9 +151,9 @@ self.addEventListener('fetch', (e) => {
   e.respondWith(fetch(fresh).then((res) => {
     if (res.status >= 500) return caches.match(key).then((hit) => hit || res); // The web host has a problem: the saved copy still works.
     if (req.mode === 'navigate' && res.ok) finish(e, finishCore());
-    if (keep && good(res, url.pathname)) {
-      const copy = res.clone(), saved = caches.open(CACHE).then((c) => c.put(key, copy));
-      if (key === THREE) finish(e, saved.then(saveGames3d));
+    if (keep && res.status === 200) {
+      const copy = res.clone(), saved = caches.open(CACHE).then((c) => put(c, key, copy));
+      finish(e, key === THREE ? saved.then(saveGames3d) : saved);
     }
     return res;
   }).catch(() => caches.match(key).then((hit) => hit || (req.mode === 'navigate' ? offlinePage(url) : Response.error()))));
@@ -164,7 +170,7 @@ self.addEventListener('message', (e) => {
       if (url.origin !== self.location.origin || url.pathname.startsWith('/api/') || url.pathname.includes('/previews/') || BIG.test(url.pathname)) return;
       if (await c.match(key)) return;
       const res = await fetch(url.href, { cache: 'force-cache' });
-      if (good(res, url.pathname)) await c.put(key, res);
+      await put(c, key, res);
       if (key === THREE) await saveGames3d();
     } catch (err) { /* A file that can't be saved now is saved the next time it is used. */ }
   }))));
