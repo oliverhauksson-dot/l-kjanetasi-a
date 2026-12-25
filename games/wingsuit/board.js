@@ -22,7 +22,7 @@ function createBoard(){
  const tidyName=s=>s.replace(/[^A-Z0-9 _-]/g,'').replace(/\s+/g,' ').trim().slice(0,12).trim();
  const cleanName=v=>tidyName(plainName(v));
  // SIGRÚN used to be saved as SIGRN: the leaderboard gets the old spelling too, and answers with the name that has this PIN.
- const oldName=v=>{const was=tidyName(String(v||'').toUpperCase());return was&&was!==cleanName(v)?was:undefined};
+ const oldName=v=>{const up=String(v||'').toUpperCase(),name=cleanName(v),was=tidyName(up),mid=cleanName(up.replace(/[ŁĐŒ]/g,''));return{...(was&&was!==name&&{was}),...(mid&&mid!==name&&mid!==was&&{mid})}};
  const fmt=n=>Math.floor(n).toLocaleString('en-US');
  const $=id=>document.getElementById(id);
  const player=()=>{const name=read('arcade:name')||'',pin=read('arcade:pin')||'';return name&&/^[0-9]{4}$/.test(pin)?{name,pin}:null};
@@ -108,7 +108,7 @@ function createBoard(){
    f.querySelector('button').disabled=true;msg.textContent='Saving...';
    // The first name on this device: every flight on it was this player's, so the best one goes on the board, not just the last.
    const best=read('arcade:name')?score:Math.max(score,siteBest());
-   const r=await api('/api/scores',{game:GAME,name,pin,score:best,was:oldName(f.n.value)});
+   const r=await api('/api/scores',{game:GAME,name,pin,score:best,...oldName(f.n.value)});
    if(r.error){msg.textContent=r.error;f.querySelector('button').disabled=false;return}
    name=r.data.name||name;
    write('arcade:name',name);write('arcade:pin',pin);try{localStorage.removeItem('arcade:pin-wrong')}catch{}outbox.drop(best,name);

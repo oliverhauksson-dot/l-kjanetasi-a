@@ -154,7 +154,7 @@ export class RaceRoom extends DurableObject {
     // Two players with the same name get a number on the end.
     const names = new Set(others.map((p) => p.name));
     if (names.has(name)) { let k = 2; while (names.has(name.slice(0, 10) + ' ' + k)) k++; name = name.slice(0, 10) + ' ' + k; }
-    const me = { id: r.next++, name, slot, racing: false, asked, key };
+    const me = { id: r.next++, name, slot, racing: false, asked, key, since: Date.now() };
     if (!r.host || !others.some((p) => p.id === r.host)) r.host = me.id;
     this.ctx.acceptWebSocket(server);
     server.serializeAttachment(me);
@@ -170,7 +170,7 @@ export class RaceRoom extends DurableObject {
     if (!me || !r) return;
     // Too many messages in a second. After a few seconds of bad signal a phone's waiting messages all come at once: then the
     // extra car positions are skipped (they are old) and the rest still counts, like a finish. Only a real flood is cut off.
-    const speed = this.flood.count(me.id);
+    const speed = this.flood.count(me.id, me.since);
     if (speed === 'cut') { try { ws.close(4001, 'too fast'); } catch (e) {} await this.left(ws); return; }
     if (typeof msg !== 'string' || msg.length > 400 || (speed === 'extra' && msg[0] === '[')) return;
 

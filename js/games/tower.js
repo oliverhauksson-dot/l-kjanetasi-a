@@ -382,10 +382,11 @@
     cancel() { this.aiming = false; },
     esc() { if (!this.choosing) return false; this.choosing = false; return true; }, // Esc in the ENHANCE choice only goes back.
     // Some buttons put other buttons in the same place (ENHANCE: the choice, BACK: SELL, a mode card: the map). The second tap of
-    // a quick double tap was meant for the first button, so for a moment after such a change taps don't count.
-    swap() { this.swapAt = performance.now(); },
+    // a quick double tap was meant for the first button, so for a moment after such a change a tap in that same place doesn't count.
+    swap() { this.swapAt = performance.now(); this.swapP = this.hover && { x: this.hover.x, y: this.hover.y }; },
     tap() {
-      const p = this.hover; if (!p || performance.now() - this.swapAt < 400) return;
+      const p = this.hover, s = this.swapP;
+      if (!p || (s && performance.now() - this.swapAt < 400 && Math.hypot(p.x - s.x, p.y - s.y) < 40)) return;
       if (this.state === 'menu') { const b = MODE_BTN.find((m) => inside(p, m)); if (b) { this.begin(b.m); this.swap(); } return; }
       if (p.y < MAP_H) return this.aim !== null ? this.usePower(this.aim, p) : this.tapMap(p);
       for (let i = 0; i < POWERS.length; i++) if (inside(p, powBtn(i))) return this.powerButton(i);

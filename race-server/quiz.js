@@ -14,7 +14,7 @@
      someone to come back (a phone often drops the line while its player sends the code to a friend). Then it is wiped.
    Scores are kept by name, so a player whose phone drops out can join again with the same name and keep their points.
    The phone sends a random key of its own too: with the same name and key it takes its old place, also when the room
-   hasn't noticed yet that the old line is dead.
+   hasn't noticed yet that the old line is dead. Somebody else who types that name in the middle of a game becomes "OLI 2".
 
    Address: wss://pocketarcade.net/api/race/quiz/<CODE>?name=<NAME>[&key=<KEY>][&make=1]
             (make=1 makes the room; pages from before the key don't send one)

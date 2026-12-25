@@ -168,7 +168,7 @@ CREATE TABLE IF NOT EXISTS crowns (
   PRIMARY KEY (game, at)
 );
 
--- Jurtu TV: the run that won a game's crown, one row per game, kept while the one who won it is number 1.
+-- Jurtu TV: the run that won a game's crown, one row per game, shown while the one who won it is number 1.
 -- worker.js makes this table by itself too (see "The crown's run" there).
 CREATE TABLE IF NOT EXISTS crowntapes (
   game TEXT PRIMARY KEY,

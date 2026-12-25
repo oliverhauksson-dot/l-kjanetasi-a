@@ -58,7 +58,7 @@
     const strips = [];
     lines.filter((m) => m[1] === 'strip').forEach((m) => m[2].split(';').forEach((r) => r.trim() && strips.push(new RegExp(r.trim()))));
     const clean = (s) => { let n = norm(s); for (const r of strips) { const t = n.replace(r, ''); if (t) n = t; } return n; };
-    const P = { q, answers: [], byKey: {}, index: new Map(), exact: new Map(), no: new Map(), clean };
+    const P = { q, answers: [], byKey: {}, index: new Map(), full: new Map(), exact: new Map(), no: new Map(), clean };
     for (const m of lines) {
       if (m[1] === 'strip') continue;
       for (const item of m[2].split(';')) {
@@ -76,6 +76,7 @@
         for (const n of names) {
           const c = clean(n), x = clean(spell(n));
           if (c && !P.index.has(c)) P.index.set(c, a);
+          if (strips.length && norm(n) !== c && !P.full.has(norm(n))) P.full.set(norm(n), a); // The whole name, for typos in the part that is left out ("Blue cheeze").
           if (x && !P.exact.has(x)) P.exact.set(x, a); // With "+" and "#" spelled out, see check.
         }
       }
@@ -88,6 +89,8 @@
   function check(P, typed) {
     const t = P.clean(typed);
     if (!t) return { why: /[^\s!-\/:-@[-`{-~]/.test(String(typed || '')) ? 'Write it with the letters A to Z.' : 'Type an answer first.' };
+    const raw = norm(typed), no = P.no.get(raw) || (!P.index.has(raw) && P.no.get(raw.replace(/s$/, '')));
+    if (no) return { why: no }; // "Tulip" is no tree, although "Tulip tree" is.
     // First the answer just as it was typed, with "+" and "#" spelled out: "C" is C, not C++. Everything else goes
     // on as before, where "Romeo Juliet" finds "Romeo + Juliet".
     const exact = P.exact.get(P.clean(spell(typed)));
@@ -101,12 +104,13 @@
     for (const x of tries) if (P.no.has(x)) return { why: P.no.get(x) };
     // Small typos: 1 letter off from 5 letters on, 2 letters off from 9 letters on. Two different answers just as
     // close means we can't tell which one was meant.
-    const max = t.length >= 9 ? 2 : t.length >= 5 ? 1 : 0;
-    if (max) {
+    for (const [word, list] of [[t, P.index], [raw, P.full]]) {
+      const max = word.length >= 9 ? 2 : word.length >= 5 ? 1 : 0;
+      if (!max) continue;
       let best = max + 1, hit = null, tie = false;
-      for (const [k, a] of P.index) {
+      for (const [k, a] of list) {
         if (k.length < 4) continue;
-        const d = dist(t, k, max);
+        const d = dist(word, k, max);
         if (d < best) { best = d; hit = a; tie = false; } else if (d === best && hit && a !== hit) tie = true;
       }
       if (hit && !tie) return { a: hit };
@@ -293,17 +297,20 @@
      race-server/quiz.js, so the screens don't care which one they talk to. */
   // A random key this tab keeps, also when the page is loaded again, so the room knows it again: a player whose line dropped gets their own place and
   // points back, also while the room still thinks the old line is open. The other players never see it.
-  // One for each tab: two tabs with the same name are two players.
+  // One for each tab: two tabs with the same name are two players. A tab that is closed leaves its key with the code of its room, so
+  // a new tab that goes back there is the same player again.
   let pageKey = '';
-  function myKey() {
+  function myKey(code) {
     try { pageKey = pageKey || sessionStorage.getItem('utl:key') || ''; } catch (e) { /* No storage: for this page only. */ }
+    const last = pageKey || !code ? null : store.get('room', null);
+    if (last && last.key && last.code === code) pageKey = last.key;
     if (!pageKey) pageKey = Array.from({ length: 24 }, () => Math.floor(Math.random() * 36).toString(36)).join('');
     try { sessionStorage.setItem('utl:key', pageKey); } catch (e) { /* The same. */ }
     return pageKey;
   }
   function liveRoom(code, make, name, onmsg, onclose) {
     let ws, ping, closed = false;
-    try { ws = new WebSocket(SERVER + code + '?name=' + encodeURIComponent(name) + '&key=' + myKey() + (make ? '&make=1' : '')); } catch (e) { setTimeout(() => onclose('Can\'t reach the room server.'), 0); return { send() {}, close() {} }; }
+    try { ws = new WebSocket(SERVER + code + '?name=' + encodeURIComponent(name) + '&key=' + myKey(code) + (make ? '&make=1' : '')); } catch (e) { setTimeout(() => onclose('Can\'t reach the room server.'), 0); return { send() {}, close() {} }; }
     let opened = false, out = 0; // out: pings nobody answered. Three: the line is dead, also when nothing said so.
     ws.onopen = () => { opened = true; ping = setInterval(() => { if (++out > 2) { const gone = ws.onclose; ws.onclose = null; try { ws.close(); } catch (e) {} gone(); return; } try { ws.send('ping'); } catch (e) {} }, 20000); };
     ws.onmessage = (e) => { out = 0; if (e.data === 'pong') return; let m; try { m = JSON.parse(e.data); } catch (x) { return; } onmsg(m); };
@@ -383,7 +390,7 @@
     const me = typed;
     const S = { room: null, you: 0, name: me, solo: false, mode: 'room', bank: null, q: null, P: null, mine: null, ends: 0, reveal: null, end: null, shown: '' };
     let conn = null, tick = 0;
-    L.onEnd(() => { tick++; if (conn) conn.close(); conn = null; });
+    L.onEnd(() => { tick++; if (conn && !S.solo && S.room) store.set('room', { code: S.room.code, at: Date.now(), key: myKey() }); if (conn) conn.close(); conn = null; });
 
     const root = el('div', 'utl');
     stage.textContent = ''; stage.appendChild(root);

@@ -457,8 +457,12 @@
   const tidyName = (s) => s.replace(/[^A-Z0-9 _-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 12).trim();
   const cleanName = (v) => tidyName(plainName(v));
   // The name as it was saved before December 2026: SIGRÚN was SIGRN. It goes along when a name is typed, so the leaderboard
-  // finds the player's old name (with the same PIN) instead of making a new, empty one. undefined: there is no other spelling.
-  const oldName = (v) => { const was = tidyName(String(v || '').toUpperCase()); return was && was !== cleanName(v) ? was : undefined; };
+  // finds the player's old name (with the same PIN) instead of making a new, empty one. mid: how it was saved in the last days of
+  // December 2026, when only these three letters were still left out (BŁAŻEJ was BAZEJ). Not there: there is no other spelling.
+  const oldName = (v) => {
+    const up = String(v || '').toUpperCase(), name = cleanName(v), was = tidyName(up), mid = cleanName(up.replace(/[ŁĐŒ]/g, ''));
+    return { ...(was && was !== name && { was }), ...(mid && mid !== name && mid !== was && { mid }) };
+  };
   const player = {
     get() {
       try {
@@ -577,7 +581,7 @@
     },
     // auto: it saves by itself, nobody typed the name just now. A name that was set free is then not taken again with an old PIN.
     async save(gid, score, name, pin, auto, was) {
-      const r = await api('/api/scores', { game: gid, name, pin, score, was, ...(auto && { auto: 1 }) });
+      const r = await api('/api/scores', { game: gid, name, pin, score, ...was, ...(auto && { auto: 1 }) });
       if (r.error || r.data.all) return r; // all: the answer is already the all-time board.
       // An older copy of the server answers with a weekly board, which the site no longer shows, so ask for the all-time one.
       const all = await api(boardUrl(gid, name));
@@ -671,7 +675,7 @@
   // Signs in with a leaderboard name and PIN: a new name is claimed, a taken one needs its PIN (POST /api/name).
   // Used by the box under the Daily Challenge and by the "Don't forget to sign in" popup.
   async function signIn(name, pin, was) {
-    const { data, error } = await api('/api/name', { name, pin, was });
+    const { data, error } = await api('/api/name', { name, pin, ...was });
     if (error) return { error };
     signedIn(data.name, pin); whoLeft = '';
     if (!player.get()) return { error: 'Your name could not be kept in this browser: its storage is full or blocked.' };

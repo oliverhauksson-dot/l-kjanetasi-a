@@ -82,10 +82,10 @@ Object.setPrototypeOf(GAMES, null);
 
 // Names that are refused. Checked after removing spaces, dashes and look-alike digits (5H1T -> SHIT).
 // LONG words are blocked anywhere in a name; SHORT ones only as the whole name, so a name like CLASS still works.
-const LONG = ['FUCK', 'PHUCK', 'FVCK', 'SHIT', 'CUNT', 'BITCH', 'DICK', 'COCK', 'PUSSY', 'WHORE', 'SLUT', 'RETARD',
-  'PENIS', 'VAGINA', 'BOOB', 'PORN', 'HENTAI', 'CUMSHOT', 'BLOWJOB', 'JIZZ', 'PEDOPHIL', 'HITLER', 'SIEGHEIL', 'KKK', 'WANK', 'TWAT', 'BASTARD', 'ASSHOLE', 'DILDO',
+const LONG = ['FUCK', 'FVCK', 'SHIT', 'CUNT', 'BITCH', 'DICK', 'COCK', 'PUSSY', 'WHORE', 'SLUT', 'RETARD',
+  'PENIS', 'VAGINA', 'BOOB', 'PORN', 'CUMSHOT', 'BLOWJOB', 'JIZZ', 'PEDOPHIL', 'HITLER', 'SIEGHEIL', 'KKK', 'WANK', 'TWAT', 'BASTARD', 'ASSHOLE', 'DILDO',
   'KUNTA', 'TYPP', 'HELVIT', 'DJOFUL', 'ANDSKOT', 'FOKK', 'RASSGAT', 'DRUSL', 'NAUDG', 'HOMMATITT'];
-const MEET = ['NIGG', 'NIGA', 'FAG', 'NAZI']; // Not looked for where two words meet: ARNI GAUTI, BJARNI GG, OLAF AGUST and ANNA ZIMSEN are fine names.
+const MEET = ['NIGG', 'NIGA', 'FAG', 'NAZI', 'PHUCK', 'HENTAI']; // Not looked for where two words meet: ARNI GAUTI, BJARNI GG, OLAF AGUST, ANNA ZIMSEN and CHEN TAI are fine names.
 const SHORT = ['ASS', 'TIT', 'TITS', 'SEX', 'CUM', 'FAP', 'GAY', 'HOMO', 'PISS', 'POO', 'POOP', 'JEW', 'KYS', 'FU', 'STFU', 'WTF', 'RAPE',
   'KUNT', 'PEDO', 'NEGRO', 'HOMMI', 'IABB']; // IABB is 1488, read as letters.
 function rude(name) {
@@ -130,7 +130,7 @@ function cleanName(raw) {
   return name.length ? name : null;
 }
 
-const NEW_SPELLING = Date.parse('2026-12-25'); // A name made after this day was typed with the new spelling, so it is nobody's old one.
+const NEW_SPELLING = Date.parse('2026-12-25'); // A name made after this day was most likely typed with the new spelling, so it is probably nobody's old one.
 const dayOf = (ms) => new Date(ms).toISOString().slice(0, 10);
 
 // Until December 2026 the site left those letters out, so SIGRÚN became SIGRN. Now it sends SIGRUN, and the old spelling
@@ -140,19 +140,23 @@ const dayOf = (ms) => new Date(ms).toISOString().slice(0, 10);
 // A name whose PIN the owner has reset is not in players until someone picks a new PIN, but its scores are still there: then
 // it counts as somebody's too, so that player gets back the name that has their scores.
 async function nameOf(db, body, who) {
+  if (body.mid) { // The third spelling, of names with a Ł, Đ or Œ and another such letter: BŁAŻEJ was BAZEJ for some days.
+    const r = await nameOf(db, { name: body.name, was: body.mid, pin: body.pin }, who);
+    if (r.error || r.name !== cleanName(body.name)) return r;
+  }
   const name = cleanName(body.name), was = cleanName(body.was);
   if (!name || !was || was === name) return { name };
   const { results } = await db.prepare('SELECT name, at FROM players WHERE name IN (?, ?)').bind(name, was).all();
   const ids = Object.keys(GAMES), scored = async (n, before) => !!(await db.prepare(`SELECT 1 AS yes FROM best WHERE game IN (${ids.map(() => '?').join(',')}) AND name = ? AND at < ? LIMIT 1`).bind(...ids, n, before).first());
   const taken = async (n) => results.some((r) => r.name === n) || await scored(n, 9e15);
-  // LI is only the old spelling of OLI (typed as ÓLI) if there was a LI before the new spelling came.
   const old = results.find((r) => r.name === was);
-  if ((!old || old.at >= NEW_SPELLING) && !(await scored(was, NEW_SPELLING))) return { name };
-  if (!old) return { name: !(await taken(name)) && !rude(was) ? was : name };
+  if (!old) return { name: !(await taken(name)) && await taken(was) && !rude(was) ? was : name };
   const me = await login(db, was, body.pin, who);
   if (!me.error) return { name: was };
   // 400: not a PIN at all, or a name that is not allowed anymore. The check of the name itself says so too.
   if (me.status === 400 || await taken(name)) return { name };
+  // The wrong PIN for LI, typed as ÓLI: a mistake if there was a LI before the new spelling came. A newer LI is somebody else.
+  if (old.at >= NEW_SPELLING && !(await scored(was, NEW_SPELLING))) return { name };
   return me.status === 403 ? { ...me, error: `Wrong PIN for ${was} (your name used to be saved like that). Not you? Then type ${name}.` } : me;
 }
 
@@ -558,7 +562,7 @@ const TV_KEEP = 3; // Runs kept per game per day. The second and third are shown
 const TV_RUNS = 30; // Runs kept per game, the newest days first: on days nobody plays, the TV shows a different one of these each day.
 const TV_WAIT = 10; // Runs kept per game that wait for their score, the newest ones. Runs of a name that was taken off the board are among them.
 const TAPE_MAX = 120000; // Letters in one tape. Two minutes of Snake is 1,500 to 9,000, so this is a run of half an hour.
-const DEMO_SEEDS = [89602448, 1547643287, 3265421530]; // The dice of the runs in tv/demo.json.
+const DEMO_SEEDS = [89602448, 1547643287, 3265421530, 3918051338]; // The dice of the runs in tv/demo.json, and of the one it had before.
 const TV_LIMIT = 30; // Tapes one visitor can get onto the TV in 10 minutes.
 let tvTable = false;
 async function makeTvTable(db) {
@@ -667,13 +671,13 @@ async function addTape(db, body, who) {
 /* ---------- The crown's run ----------
    Jurtu TV also shows the run that won a game's crown (see "Crowns" below), not only the best runs of the day:
    "The run that took the crown from OLIVER". The day's runs are deleted in time, so that one run is copied to a
-   table of its own (crowntapes, one row per game) and stays for as long as the one who won it is number 1.
+   table of its own (crowntapes, one row per game) and stays there until a later champion's run takes its place.
    - The score and the run arrive apart (POST /api/scores, then POST /api/tv a moment later, or the other way round),
      so this is tried from both: whichever comes second finds the other and makes the copy.
    - It is only copied when the run has exactly the score that took the crown. A champion who beats their own record
      later keeps the crown, and the TV keeps showing the run that won it.
-   - When the crown changes hands the old row goes at once. If the new champion's run never arrives (no run is
-     recorded on some devices), the TV simply has no crown run until the next change.
+   - When the crown changes hands the old row is not shown any more, and the next champion's run takes its place. If that
+     run never arrives (no run is recorded on some devices), the TV simply has no crown run until the next change.
    - GET /api/plays lists it (tvcrown) only while its name is number 1, and names the old champion (was) only while
      that name is on the top 10. So nothing is shown that the board doesn't show: a name taken off the board is gone
      from here too.
@@ -837,7 +841,7 @@ async function handle(request, env) {
   let body;
   try { body = await request.json(); } catch (e) { return json({ error: 'Bad request' }, 400); }
   if (!body || typeof body !== 'object') return json({ error: 'Bad request' }, 400);
-  if (['game', 'name', 'was', 'pin', 'score', 'dev'].some((k) => body[k] !== null && typeof body[k] === 'object')) return json({ error: 'Bad request' }, 400);
+  if (['game', 'name', 'was', 'mid', 'pin', 'score', 'dev'].some((k) => body[k] !== null && typeof body[k] === 'object')) return json({ error: 'Bad request' }, 400);
   const now = Date.now();
   const who = await visitor(request, env);
   if (isPlays) return addPlay(env.DB, body.game, who);

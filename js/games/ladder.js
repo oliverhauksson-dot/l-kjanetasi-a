@@ -124,7 +124,7 @@
       this.start = p.start; this.target = p.target; this.par = p.par;
       this.first = this.day ? results()[this.day] || null : null; // Today's ladder was already played on this device.
       this.steps = []; this.input = ''; this.hints = 0; this.t = 0; this.done = false; this.solved = false; this.reveal = null;
-      this.quitArmed = 0; this.later = null; this.ptr = null; this.pressed = null; this.burst = []; this.last = null;
+      this.quitArmed = 0; this.hintAt = -9; this.later = null; this.ptr = null; this.pressed = null; this.burst = []; this.last = null;
       this.msg = ''; this.msgA = { a: 0, s: 1 }; this.shakeRow = { dx: 0 }; this.goalHop = [0, 1, 2, 3].map(() => ({ y: 0 }));
       this.flash = { a: 0 }; this.show = { a: 0 }; tween(this.show, { a: 1 }, 350, { ease: 'out' });
       setScore(0);
@@ -265,7 +265,7 @@
       const p = this.ptr; if (!p) return;
       const on = (b) => p.x >= b.x - 4 && p.x <= b.x + b.w + 4 && p.y >= b.y - 4 && p.y <= b.y + b.h + 6;
       if (on(BTN.undo)) { this.undo(); return; }
-      if (on(BTN.hint)) { if (this.t - (this.hintAt ?? -9) < 0.6) return; this.hintAt = this.t; this.useHint(); return; } // A double tap buys one hint.
+      if (on(BTN.hint)) { if (this.t - this.hintAt < 0.6) return; this.hintAt = this.t; this.useHint(); return; } // A double tap buys one hint.
       if (on(BTN.quit)) this.giveUp();
     },
     keyRects() {

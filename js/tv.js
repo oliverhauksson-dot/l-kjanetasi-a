@@ -591,15 +591,16 @@
     paintInfo(); el('tvgame').textContent = titleOf(gid); paintLive();
     let list = choices(gid);
     if (!list.some((c) => c.from !== 'demo')) { await getDemos(); if (my !== token) return; list = choices(gid); }
+    let oldRules = -1; // When the newest run from before the game's rules changed came in. The ones before it aren't asked for either.
     for (let n = 0; n < list.length; n++) {
       const c = list[n];
-      if (known(c) === 0) continue;
+      if (known(c) === 0 || (c.from === 'server' && c.at <= oldRules)) continue;
       const tape = await tapeOf(c); if (my !== token) return;
       if (!tape) { if (c.from !== 'demo' && !demos) { await getDemos(); if (my !== token) return; list = list.concat(choices(gid).filter((x) => x.from === 'demo')); } continue; }
       let copy = null;
       try { copy = await copyOf(gid, tape.coarse, ctx, 'screen'); } catch (e) { copy = null; }
       if (my !== token) return;
-      if (copy && tape.gv < copy.game.tape) known(c, false); // From before the game's rules changed: it is not asked for again.
+      if (copy && tape.gv < copy.game.tape) { known(c, false); if (c.from === 'server' && c.at > oldRules) oldRules = c.at; } // From before the game's rules changed: it is not asked for again.
       if (!copy || copy.game.tape !== tape.gv) continue;
       if (known(c) !== 1) { const ok = known(c, await check(tape)); if (my !== token) return; if (!ok) continue; }
       const wait = 520 - (performance.now() - tuneAt);
