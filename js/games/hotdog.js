@@ -156,13 +156,23 @@
     /* ---- Saving ---- Each player on a shared device has their own (OWN_SAVES in js/arcade.js), so everything is read again at reset(). */
     load() {
       if (this.unsaved) return; // Nothing can be kept on this device: carry on with what is in memory.
-      let s = null; try { s = JSON.parse(localStorage.getItem(SAVE)); } catch (e) {} s = s && typeof s === 'object' && s.day > 0 ? s : { day: 1 };
+      let s = null; try { this.seen = localStorage.getItem(SAVE); s = JSON.parse(this.seen); } catch (e) {} s = s && typeof s === 'object' && s.day > 0 ? s : { day: 1 };
       const n = (v) => Math.max(0, Math.round(Number(v) || 0)); this.day = Math.max(1, Math.floor(s.day)); this.money = n(s.money); this.served = n(s.served); this.best = Math.max(n(s.best), this.record()); this.tries = clamp(n(s.tries), 0, 5);
       for (const u of UPGRADES) this.up[u.id] = clamp(n(s.up && s.up[u.id]), 0, u.cost.length); this.fresh = { ...s.fresh }; this.knows = { ...s.knows };
+      // In the middle of a day (see save() and the end of this file): as many boards as this save has.
+      const b = this.up.plate ? 2 : 1; while (this.plates.length < b) this.plates.push(emptyPlate());
+      if (this.plates.length > b) { this.plates.length = b; this.on = 0; this.pours = this.pours.filter((q) => q.i < b); if (this.drag && this.drag.i >= b) this.drag = null; }
     },
     record() { return (Arcade.store && Arcade.store.get('hotdog')) || 0; }, // The best day the site knows of, also from another device.
-    save(o) { try { localStorage.setItem(SAVE, JSON.stringify({ day: this.day, money: this.money, served: this.served, best: this.best, tries: this.tries, up: this.up, fresh: this.fresh, knows: this.knows, ...o })); this.unsaved = false; } catch (e) { this.unsaved = true; } },
-    wipe(known) { this.day = 1; this.money = 0; this.served = 0; this.best = this.record(); this.tries = 0; for (const u of UPGRADES) this.up[u.id] = 0; this.fresh = {}; if (!known) this.knows = {}; this.save(); this.toMenu(); }, // known: the same player starts over, and doesn't need the help again.
+    // The game can be open in two tabs. seen: the save as this tab last read or wrote it. When the other tab has played on since
+    // and is further, its save stays and this tab goes on from there.
+    behind() {
+      let now = null, s = null; try { now = localStorage.getItem(SAVE); s = JSON.parse(now); } catch (e) {}
+      return now !== null && now !== this.seen && !!s && (s.day > this.day || (s.day === this.day && s.served > this.served));
+    },
+    save(o) { if (this.behind()) { this.load(); return; } this.write(o); },
+    write(o) { try { const text = JSON.stringify({ day: this.day, money: this.money, served: this.served, best: this.best, tries: this.tries, up: this.up, fresh: this.fresh, knows: this.knows, ...o }); localStorage.setItem(SAVE, text); this.seen = text; this.unsaved = false; } catch (e) { this.unsaved = true; } },
+    wipe(known) { this.day = 1; this.money = 0; this.served = 0; this.best = this.record(); this.tries = 0; for (const u of UPGRADES) this.up[u.id] = 0; this.fresh = {}; if (!known) this.knows = {}; this.write(); this.toMenu(); }, // known: the same player starts over, and doesn't need the help again.
 
     reset() { this.load(); this.toMenu(); },
     clear() { this.people = []; this.fx = []; this.bits = []; this.pours = []; this.drag = this.back = null; this.gull = null; this.plates = this.up.plate ? [emptyPlate(), emptyPlate()] : [emptyPlate()]; this.on = 0; this.pot = []; for (let i = 0; i < 4 + 2 * this.up.pot; i++) this.pot.push({ heat: 1, t: -9 }); this.hearts = HEARTS; this.streak = 0; this.earned = 0; this.shown = 0; layout(); },
@@ -794,6 +804,6 @@
     g.restore(); g.save(); if (game.phase === 'menu') menuCard(); else if (game.phase === 'result') resultCard(); else if (game.phase === 'shop') { shopCard(); effects(); } g.restore();
   }
 
-  if (Arcade.on) Arcade.on('own', () => { game.unsaved = false; }); // Another player on this device: reset() reads their save.
+  if (Arcade.on) Arcade.on('own', () => { game.unsaved = false; game.load(); }); // Another player on this device, maybe in the middle of a day: from here on it is their save.
   Arcade.register('hotdog', game);
 })();
