@@ -46,7 +46,7 @@ function createBoard(){
   add(score,by){
    const list=this.load(),same=list.find(o=>o.game===GAME&&(o.by||by)===by);
    if(same&&same.score>=score)return;
-   write('arcade:outbox',JSON.stringify(list.filter(o=>o!==same).concat([{game:GAME,score,lower:false,by}]).slice(-30)))
+   write('arcade:outbox',JSON.stringify(list.filter(o=>o!==same).concat([{game:GAME,score,lower:false,by}]).slice(-150)))
   },
   find(by){return this.load().find(o=>o.game===GAME&&(o.by||by)===by)},
   // The leaderboard has this score (or doesn't want it): it, and any lower one, no longer has to wait.

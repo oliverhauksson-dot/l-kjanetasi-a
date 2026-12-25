@@ -601,6 +601,9 @@
     if (lastQ === null) lastQ = Arcade.gfx ? Arcade.gfx.start('ski', 2, -1) : 2;
     try { renderer = new T.WebGLRenderer({ canvas: glCanvas, antialias: lastQ >= 0, powerPreference: 'high-performance' }); }
     catch (e) { failed = true; return; }
+    // A computer short of graphics memory can take the 3D picture away. The game stands still until it is back.
+    glCanvas.addEventListener('webglcontextlost', () => { if (S && S.renderer === renderer) S.lost = true; });
+    glCanvas.addEventListener('webglcontextrestored', () => { if (S && S.renderer === renderer) S.lost = false; });
     vA = new T.Vector3(); vB = new T.Vector3();
     LAMP_ON = new T.Color('#fff2c4'); TMP_C = new T.Color();
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
@@ -1484,7 +1487,8 @@
 
   /* ---------- The game ---------- */
   const ski = {
-    get W() { if (!locked) { const wide = window.innerWidth > window.innerHeight; W = wide ? 640 : 450; H = wide ? 360 : 600; } return W; },
+    get W() { if (!locked || !ski.go) { // Until you drop in, a phone that is turned gets the other shape.
+      const wide = window.innerWidth > window.innerHeight; W = wide ? 640 : 450; H = wide ? 360 : 600; } return W; },
     get H() { return H; },
     color: 'var(--violet)', title: 'Endless Ski', label: 'Score',
     ownQuality: 1, lowest: false, // The shell leaves the picture quality to this game (see setQuality()); lowest: it can't go lighter.
@@ -1531,7 +1535,7 @@
     // Closing the game gives the 3D picture's memory back (see Arcade.free3d). draw() builds it again next time, on a new canvas.
     stop() {
       if (this.locker) this.closeLocker(); // Leaving the game from the locker keeps the new outfit.
-      locked = false; lastQ = null; if (S) { forgetScene(); if (Arcade.free3d) Arcade.free3d(S.renderer); S = null; glCanvas = document.createElement('canvas'); }
+      locked = false; lastQ = null; if (T) failed = false; if (S) { forgetScene(); if (Arcade.free3d) Arcade.free3d(S.renderer); S = null; glCanvas = document.createElement('canvas'); }
     },
 
     key(e, down) {
@@ -1640,7 +1644,8 @@
       if (in_(U.done)) return this.closeLocker();
       if (in_(U.random)) return this.randomOutfit();
       // A row: the left part is its name, then tap the left half of the rest for the one before, the right half for the next.
-      U.rows.forEach((r, i) => { if (!in_(r)) return; this.locker.row = i; const mid = r.x + r.w * 0.3; if (p.x >= mid) this.change(i, p.x < (mid + r.x + r.w) / 2 ? -1 : 1); });
+      const i = U.rows.findIndex(in_), r = U.rows[i]; // One row: a tap between two rows must not change both.
+      if (r) { this.locker.row = i; const mid = r.x + r.w * 0.3; if (p.x >= mid) this.change(i, p.x < (mid + r.x + r.w) / 2 ? -1 : 1); }
     },
 
     /* ----- The mountain ahead ----- */
@@ -2068,6 +2073,8 @@
     },
     hit(what, msg) {
       this.jumpFlight = false;
+      // Points won in this same moment (a trick landed right at the fence) count.
+      const sc = Math.floor(this.d) + this.coins * 10 + this.bonus; if (sc > this.score) { this.score = sc; setScore(sc); }
       this.crash = { t: 0, what, msg, m: Math.floor(this.d), vx: this.vx };
       this.shake = 1; snd.crash();
       this.puff(60, this.x, this.y + 0.5, this.d, 5, 5, this.parts, 0.8, 2.5);
@@ -2087,7 +2094,7 @@
     },
 
     update(dt) {
-      if (!S) return; // Still downloading the 3D engine: the gate stays shut until there is something to see.
+      if (!S || S.lost) return; // Still downloading the 3D engine: the gate stays shut until there is something to see.
       if (!this.go) { this.gateUpdate(dt); this.moveBits(dt); return; }
       this.t += dt;
       if (this.crash) {
@@ -2205,7 +2212,15 @@
         if (inrun) this.x = center(this.d);
 
         // Stay on the snow, or fly when it drops away faster than gravity can pull you down.
-        const g = this.ground(this.x, this.d), gv = (g - this.lastG) / dt; this.lastG = g;
+        let g = this.ground(this.x, this.d);
+        if (!pipe && !this.pipeAir && g - y0 > 1.5) { // Into the tall side of a jump: it knocks you aside, it doesn't lift you to the top.
+          const s = Math.sign(this.vx + bend * this.v * 0.5) || 1, x2 = this.x - s * 0.6, g2 = this.ground(x2, this.d);
+          if (g2 - y0 < 1.5) {
+            this.x = x2; g = g2; this.vx = -s * 6;
+            if (!this.bump) { this.v *= 0.7; this.bump = 0.5; this.mult = 1; this.multT = 0; this.shake = 0.6; snd.clank(); this.pop('OUCH!', 'SPEED LOST', '#ff6b9a'); }
+          }
+        }
+        const gv = (g - this.lastG) / dt; this.lastG = g;
         // The village: ski into a wall and you crash. Come in high enough and you are on the roof.
         const hs = this.houseAt(this.x, this.d);
         if (hs && y0 < roofY(hs, this.x, this.d) - 1.4) {
@@ -2631,11 +2646,12 @@
     /* ----- Drawing ----- */
     draw() {
       if (T && !S && !failed) initScene();
+      if (S && S.lost) { this.drawLoading('3D IS COMING BACK...', ''); return; }
       if (!S) { this.drawLoading(!failed ? 'LOADING 3D...' : T ? 'SORRY, YOUR BROWSER' : '3D DIDN\'T LOAD', !failed ? '' : T ? 'CAN\'T SHOW 3D GAMES' : 'CHECK YOUR CONNECTION'); return; }
       if (!this.cam) this.moveBits(0);
       this.sync();
       ctx.save();
-      if (this.shake > 0) ctx.translate(rand(-1, 1) * this.shake * 8, rand(-1, 1) * this.shake * 6);
+      if (this.shake > 0 && !Arcade.calm()) ctx.translate(rand(-1, 1) * this.shake * 8, rand(-1, 1) * this.shake * 6);
       ctx.drawImage(glCanvas, -6, -6, W + 12, H + 12);
       ctx.restore();
       this.drawHud();

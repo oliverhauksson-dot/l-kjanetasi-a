@@ -28,6 +28,7 @@ html.ticking .talk-btn { bottom: calc(54px + env(safe-area-inset-bottom, 0px)); 
 @media (hover: hover) { .talk-btn:hover { border-color: var(--t-blue); box-shadow: 0 0 0 4px rgba(5, 6, 14, .55), 0 10px 26px rgba(0, 0, 0, .55), 0 0 34px rgba(47, 107, 255, .7); } .talk-btn:hover .talk-word { max-width: 150px; opacity: 1; margin-right: 18px; } }
 .talk-btn:focus-visible { outline: 3px solid var(--t-gold); outline-offset: 3px; }
 .talk-btn:focus-visible .talk-word, .talk-btn.hi .talk-word { max-width: 150px; opacity: 1; margin-right: 18px; }
+.talk-tip:not([hidden]) + .talk-btn .talk-word { max-width: 0 !important; margin-right: 0 !important; opacity: 0 !important; } /* "Jurtu answered you" is beside it: the words would lie over that. */
 .talk-btn:active { transform: translateY(1px); }
 .talk-dot {
   position: absolute; top: -7px; left: -7px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; display: grid; place-items: center;

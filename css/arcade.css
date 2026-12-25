@@ -227,7 +227,7 @@ html.lock, html.lock body { overflow: hidden; }
 }
 .lb h4 { font: 11px/1.4 var(--display); margin: 0; color: var(--muted); letter-spacing: 1px; }
 .lb p { color: var(--muted); font-size: 13px; margin: 0; }
-.lb ol { list-style: none; margin: 0; padding: 0; text-align: left; max-height: 260px; overflow-y: auto; position: relative; }
+.lb ol { list-style: none; margin: 0; padding: 0; text-align: left; max-height: 320px; overflow-y: auto; position: relative; } /* Ten rows of 30 px, and a bit. */
 .lb p.lbme { color: var(--c); }
 .lb li { display: grid; grid-template-columns: 3.5ch 1fr auto; gap: 8px; padding: 3px 8px; border-radius: 6px; }
 .lb li:nth-child(-n+3) span:first-child { color: var(--gold); }
@@ -350,6 +350,15 @@ input.pin::placeholder { -webkit-text-security: none; }
   .hlask { font-size: 13px; }
   .hlb { padding: 12px 8px; }
 }
+/* Set by squeeze() in js/games/higherlower.js when the two buttons would not fit on the screen. */
+.hl.tight { min-height: 0; padding: 10px 12px; gap: 8px; }
+.hl.tight .hltitle, .hl.tight .hlask { display: none; }
+.hl.tight .hlc { min-height: 0; gap: 3px; padding-bottom: 6px; }
+.hl.tight .hln { min-height: 0; font-size: 13px; line-height: 1.2; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.hl.tighter { padding: 6px 10px; gap: 6px; }
+.hl.tighter .hln { -webkit-line-clamp: 2; }
+.hl.tighter .hlc.large .hlimg, .hl.tighter .hlc.large .hle, .hl.tighter .hlimg { width: 44px; height: 44px; font-size: 24px; }
+.hl.tighter .hlb { padding: 10px 8px; }
 .hlb:active, .hlb.picked { transform: translateY(2px); box-shadow: 0 2px 0 rgba(0, 0, 0, .45); }
 .hlb.picked { outline: 3px solid var(--ink); outline-offset: 2px; }
 .hlb:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
@@ -887,6 +896,7 @@ html:root .marquee h1.lit { background: none; filter: none; }
    It is fixed to the window and lies on top of the page, so nothing on the page moves or changes size. The page only
    gets more room under the footer (html.ticking), so the strip never covers the last links.
    It is inside #home, so it is gone while a game, the Leaderboard page or My badges is open. */
+html.ticking { scroll-padding-bottom: 60px; } /* With the Tab key, nothing stops under the strip. */
 .ticker {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 6;
   display: flex; align-items: stretch;

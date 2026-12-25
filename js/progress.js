@@ -100,11 +100,11 @@
     ['rjall', '🎧', 'Rhythm master', 'Finish all 15 levels of Rhythm Jumper.', () => !!P.flags.rjall],
     ['night', '🦉', 'Night owl', 'Finish a game between midnight and 5 am.', () => !!P.flags.night],
   ];
-  // Checks every badge and returns the ones that were just earned.
-  function check() {
+  // Checks every badge and returns the ones that were just earned. changed: false when nothing was added to what is saved.
+  function check(changed = true) {
     const got = [];
     BADGES.forEach(([bid, , , , test]) => { if (!P.badges[bid] && test()) { P.badges[bid] = Date.now(); got.push(bid); } });
-    save();
+    if (changed || got.length) save();
     return got;
   }
   const badge = (bid) => BADGES.find((b) => b[0] === bid);
@@ -292,7 +292,7 @@
   // Scores and badges from the player's other devices just arrived (js/arcade.js, "Your scores on every device"): load them.
   A.on('synced', () => {
     try { P = Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { P = fresh(); }
-    check();
+    check(false); // Not saved again: another tab can be emptying the device right now ("Switch player").
     paintHome();
     if (prof && !prof.hidden) openProfile();
   });

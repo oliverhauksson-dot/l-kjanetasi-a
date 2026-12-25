@@ -595,8 +595,8 @@
       this.el.insertBefore(msg, this.el.querySelector('ol'));
       const g = this.g, { data, error, taken } = await this.save(gid, score, me.name, me.pin, true);
       if (!error || !(taken || AGAIN.test(error))) outbox.drop(gid, score, me.name); else this.later(gid, g, score, me.name);
-      if (ask !== this.ask) { if (!error) { told(gid, data, true); emit('saved', { id: gid, me: data.me }); } return; } // The player is already in the next game.
-      if (!error) { paintBoard(this.el, this.title, data, gid); told(gid, data, true); emit('saved', { id: gid, me: data.me }); return; }
+      if (ask !== this.ask) { if (!error) scoreSaved(gid, me.name, data); return; } // The player is already in the next game.
+      if (!error) { paintBoard(this.el, this.title, data, gid); scoreSaved(gid, me.name, data); return; }
       msg.remove();
       if (taken) { wrongPin(me); this.askName(gid, score, ask, WRONG_PIN); return; }
       const p = document.createElement('p'); p.className = 'lbmsg'; p.textContent = error === OFFLINE ? LATER : /wrong PINs/.test(error) ? error + ' Your score is kept.' : AGAIN.test(error) ? BUSY : error;
@@ -853,11 +853,11 @@
   }
   const outbox = {
     load() { const l = readJSON('arcade:outbox', []); return Array.isArray(l) ? l : []; },
-    // Keeps only the best waiting score for each board and name, and at most 30. by: whose score it is (older entries don't say).
+    // Keeps only the best waiting score for each board and name, and at most 150 (one name can have a best on every board). by: whose score it is (older entries don't say).
     add(s) {
       const list = this.load(), same = list.find((o) => o.game === s.game && (o.by || s.by) === s.by);
       if (same && (s.lower ? same.score <= s.score : same.score >= s.score)) return;
-      writeJSON('arcade:outbox', list.filter((o) => o !== same).concat([s]).slice(-30));
+      writeJSON('arcade:outbox', list.filter((o) => o !== same).concat([s]).slice(-150));
     },
     // The leaderboard has this score (or doesn't want it): it no longer has to wait.
     drop(gid, score, me = (player.get() || {}).name) {
@@ -865,6 +865,19 @@
       if (left.length < list.length) writeJSON('arcade:outbox', left);
     },
   };
+  // This player's score went on the board. js/progress.js gives the badges for it, but only to the player who is here. For one
+  // who left ("Switch player") it is written down with the things that were put away: they get the badges when they are back.
+  function scoreSaved(gid, name, data) {
+    const here = (player.get() || {}).name === name, place = data.me;
+    told(gid, here ? data : { scores: data.scores }, here);
+    if (here) { emit('saved', { id: gid, me: place }); return; }
+    const kept = readJSON('arcade:kept@' + name, null);
+    if (!isObj(kept)) return;
+    const p = isObj(kept.progress) ? kept.progress : {}, flags = isObj(p.flags) ? p.flags : {};
+    if (place && place.rank <= 10) flags.top10 = true;
+    if (place && place.rank === 1) flags.number1 = true;
+    writeJSON('arcade:kept@' + name, { ...kept, progress: { ...p, flags, saved: num(p.saved) + 1 } });
+  }
   // Answers false when the PIN is wrong. It stops right there, because every try counts as a wrong guess.
   async function sendOutbox(me) {
     const list = outbox.load();
@@ -877,10 +890,10 @@
       const { data, error, taken } = await api('/api/scores', { game: s.game, name: me.name, pin: me.pin, score: s.score, auto: 1 });
       if (taken) bad = true;
       if (error && (taken || AGAIN.test(error))) left.push(s); // Try again next time. Anything else (a refused score) is dropped.
-      else if (!error && Array.isArray(data.scores)) { told(s.game, data, true); emit('saved', { id: s.game, me: data.me }); }
+      else if (!error && Array.isArray(data.scores)) { scoreSaved(s.game, me.name, data); }
     }
     const added = outbox.load().filter((o) => !list.some((s) => s.game === o.game && s.score === o.score && s.by === o.by));
-    writeJSON('arcade:outbox', left.concat(added).slice(-30));
+    writeJSON('arcade:outbox', left.concat(added).slice(-150));
     return !bad;
   }
   // Things that stay on this device (Flip Rider's levels, bikes and coins, today's ladder, Wingsuit's records, the bests that
@@ -1034,11 +1047,12 @@
   // Coming back to the tab or the home screen app: get what was played on another device in the meantime.
   document.addEventListener('visibilitychange', () => { if (!document.hidden && player.get() && Date.now() - lastSync > 30000) sync(); });
   window.addEventListener('online', () => { if (player.get()) sync(); }); // The internet is back: send what was waiting.
-  // Another tab signed in or switched player: this one shows and saves the same player from now on.
-  let otherTab = 0;
+  // Another tab signed in, switched player or finished a game: this one shows the same from now on.
   const newPlayer = () => { whoNote = !player.get() && readText('arcade:pin-wrong') ? WRONG_PIN : ''; paintWho(); paintBests(); emit('own'); emit('synced'); };
-  window.addEventListener('storage', (e) => { if (e.key === 'arcade:name' || e.key === 'arcade:pin') { clearTimeout(otherTab); otherTab = setTimeout(newPlayer, 200); } });
-  window.addEventListener('pageshow', (e) => { if (e.persisted) newPlayer(); });
+  const look = () => { if (((player.get() || {}).name || '') !== whoShown) newPlayer(); else { paintBests(); emit('synced'); } };
+  let otherTab = 0;
+  window.addEventListener('storage', (e) => { if (/^arcade:(name|pin|progress)$/.test(e.key)) { clearTimeout(otherTab); otherTab = setTimeout(look, 200); } });
+  window.addEventListener('pageshow', (e) => { if (e.persisted) look(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && ((player.get() || {}).name || '') !== whoShown) newPlayer(); }); // A tab that slept misses the storage event.
 
   /* ---------- Leaderboard page ---------- */
@@ -1424,7 +1438,7 @@
     inGame++; try { game.reset(); } finally { inGame--; }
   }
   function startGame() {
-    try { fresh(); if (!game.dom) game.draw(); } catch (e) { crashed(e); return; }
+    try { fresh(); fit(); if (!game.dom) game.draw(); } catch (e) { crashed(e); return; }
     play();
   }
   function pause() {
@@ -1803,7 +1817,7 @@
   const GAME_KEYS = ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
   document.addEventListener('keydown', (e) => {
     if (screen.hidden || $('#signin-pop')) return; // With the sign-in box open, keys belong to the box (Esc closes it, not the game).
-    const onButton = document.activeElement && document.activeElement.tagName === 'BUTTON';
+    const onButton = document.activeElement && document.activeElement.tagName === 'BUTTON' && !$('#mem').contains(document.activeElement); // A card or answer button of the finished game keeps the focus after a click.
     if (document.activeElement && document.activeElement.tagName === 'INPUT') return; // Typing a leaderboard name.
     if (e.code === 'Escape') { if (phase === 'play' && game.esc && game.esc()) return; closeGame(); return; } // esc(): a game can use Esc to close a box of its own first.
     if (phase === 'play') {
