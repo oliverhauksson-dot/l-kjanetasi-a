@@ -13,9 +13,12 @@
    square (a dom game whose board is square, so it shrinks to fit a short full screen),
    Two fingers: the newest finger plays and older ones are ignored. twoThumbs: 'steer' (hold to steer: when a thumb lifts and
    the other is still down, that one takes over) or 'fire' (the finger that drags moves, the others only press) changes that.
+   second({x, y}): another finger lands while one plays. Answer true and the first one goes on playing (Hot Dog Rush: it holds
+   something), false and the new one takes over as usual.
+   letGoAt (the place where the finger lifts counts as its last move, for things that are dragged and dropped with a flick),
    boardId (a game with several leaderboards, like Apex GP with one per track: the board the next score goes on),
    bestLabel (the word in front of the best score, instead of Best / Fewest),
-   W and H can be getters: a game that takes the shape of the screen reads Arcade.room() in them (Dunk Duel),
+   W and H can be getters: a game that takes the shape of the screen reads Arcade.room() in them (Dunk Duel, Stick Swing),
    tape (a number: runs of this game can be recorded for Jurtu TV, see "Jurtu TV: recording a run" below; raise the
    number whenever the game's rules or speeds change, so older recordings are no longer played), tvH (how much of the
    game's height Jurtu TV shows, for a game with buttons under the board).
@@ -872,7 +875,7 @@
   // have no leaderboard): each name on a shared device has its own. While a player is away theirs wait under <key>@<name>
   // (empty: that player had none).
   const OWN_SAVES = ['arcade:fliprider-levels', 'arcade:ladder-days', 'arcade:ladder', 'wingsuit.flightRecords.v1', 'arcade:rhythm-save', 'territory:save',
-    'arcade:towergrind', 'arcade:towergrindwave', 'arcade:slicerelax', 'arcade:lights-fast', 'arcade:ski-outfit', 'dunkduel-save',
+    'arcade:towergrind', 'arcade:towergrindwave', 'arcade:slicerelax', 'arcade:lights-fast', 'arcade:ski-outfit', 'dunkduel-save', 'arcade:stickswing-levels', 'arcade:hotdog:save',
     'arcade:talk']; // The last one is the key to this player's private chats with the owner (js/talk.js): the next player on a shared computer must not see them.
   // Flip Rider's ghosts (your best run of a level, one key per level) go along with its levels. who: '' for the ones in use now,
   // '@<name>' for the ones that wait for that player.
@@ -1204,7 +1207,7 @@
   // The games you drag in take a drag anywhere: under the game is where the thumb rests, and there it doesn't cover the game.
   // (Pong only beside the game: its bat follows how high the finger is, so under the game it would stick at the bottom.)
   // A mouse that slips off the edge of the first four keeps moving the bat or the ship too.
-  const ANYWHERE = new Set(['flappy', 'runner', 'stack', 'fishing', 'rhythm']), SWIPE_ANYWHERE = new Set(['snake', 'muncher']);
+  const ANYWHERE = new Set(['flappy', 'runner', 'stack', 'fishing', 'rhythm', 'stickswing']), SWIPE_ANYWHERE = new Set(['snake', 'muncher']);
   const DRAG_ANYWHERE = new Set(['breakout', 'invaders', 'pong', 'pingpong', 'chase', 'territory', 'ski']), MOUSE_ANYWHERE = new Set(['breakout', 'invaders', 'pong', 'pingpong']);
   const beside = (e) => { const r = cv.getBoundingClientRect(); return e.clientY > r.top && e.clientY < r.bottom; };
   let anyFinger = null, anySwipe = null;
@@ -1410,7 +1413,7 @@
     tapeEnd(none ? null : score);
   }
 
-  // For a game that shows the end of a match itself and goes on from there (Dunk Duel: the next round of the cup). The
+  // For a game that shows the end of a match itself and goes on from there (Dunk Duel: the next round of the cup, Stick Swing: the next level). The
   // match counts like any finished game (best score, streak, badges), but the game stays on the screen and keeps running.
   function ended(score) {
     const prev = store.get(id), better = score > 0 && (prev === null || score > prev);
@@ -1784,6 +1787,7 @@
   const cvDown = (e) => {
     if (phase !== 'play' || (e.pointerType === 'mouse' && e.button > 0)) return;
     e.preventDefault();
+    if (finger !== null && finger !== e.pointerId && game.second && game.second(toGame(e))) return; // The first finger goes on.
     // Keep getting this finger's events even if it slides off the game screen, so a held jump or drag always ends.
     try { cv.setPointerCapture(e.pointerId); } catch (err) {}
     if (game.twoThumbs === 'fire' && fingers.size) { fingers.set(e.pointerId, e); feed('press', true, e); return; } // Another thumb is down: this one shoots, until it drags.
@@ -1824,6 +1828,7 @@
     if (gone && was && phase === 'play' && game && game.cancel) game.cancel();
     if (phase === 'play' && game && game.tap && swipeStart && !swipeStart.moved && !gone) feed('tap');
     swipeStart = null;
+    if (was && !gone && phase === 'play' && game && game.letGoAt && game.point) feed('point', toGame(e));
     if (was && phase === 'play' && game && game.press) feed('press', false);
     if (phase === 'play' && game && game.twoThumbs === 'steer' && fingers.size + resting.size) { // The other thumb is still down: it steers now.
       const other = [...fingers.values(), ...[...resting.values()].map((r) => r.at)].pop();
