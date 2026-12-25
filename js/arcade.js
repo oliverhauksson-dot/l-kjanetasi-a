@@ -737,8 +737,8 @@
   const cookieBoxOpen = () => !!$('.fc-consent-root');
   function askSignInAfterGame() {
     if (!signInWaits) return;
-    const ask = openAsk; // Not over a game that was picked in the meantime and is still loading.
-    setTimeout(() => { if (ask === openAsk && !home.hidden && !cookieBoxOpen()) askSignIn(); }, 700);
+    const ask = openAsk; // Not over a game that was picked in the meantime and is still loading, or over the private chat (js/talk.js).
+    setTimeout(() => { if (ask === openAsk && !home.hidden && !cookieBoxOpen() && !document.documentElement.classList.contains('talk-open')) askSignIn(); }, 700);
   }
   // "Play again" on the Game Over box.
   function playAgain() {
@@ -872,7 +872,8 @@
   // have no leaderboard): each name on a shared device has its own. While a player is away theirs wait under <key>@<name>
   // (empty: that player had none).
   const OWN_SAVES = ['arcade:fliprider-levels', 'arcade:ladder-days', 'arcade:ladder', 'wingsuit.flightRecords.v1', 'arcade:rhythm-save', 'territory:save',
-    'arcade:towergrind', 'arcade:towergrindwave', 'arcade:slicerelax', 'arcade:lights-fast', 'arcade:ski-outfit', 'dunkduel-save'];
+    'arcade:towergrind', 'arcade:towergrindwave', 'arcade:slicerelax', 'arcade:lights-fast', 'arcade:ski-outfit', 'dunkduel-save',
+    'arcade:talk']; // The last one is the key to this player's private chats with the owner (js/talk.js): the next player on a shared computer must not see them.
   // Flip Rider's ghosts (your best run of a level, one key per level) go along with its levels. who: '' for the ones in use now,
   // '@<name>' for the ones that wait for that player.
   const ghosts = (who) => { try { return Object.keys(localStorage).filter((k) => /^arcade:fliprider-ghost-\d+(@|$)/.test(k) && k.replace(/^[^@]*/, '') === who); } catch (e) { return []; } };
@@ -891,6 +892,7 @@
       if (localStorage.getItem(k + '@' + name) !== null) return; // Put away already: what is here now is somebody else's.
       move(k, k + '@' + name);
     } catch (e) {} });
+    try { if (localStorage.getItem('arcade:talk') === null && localStorage.getItem('arcade:talk@')) move('arcade:talk@', 'arcade:talk'); } catch (e) {} // A guest's chats (see takeOut()).
     emit('own');
   }
   function takeOut(name) {
@@ -902,6 +904,10 @@
     OWN_SAVES.forEach((k) => { try {
       const was = localStorage.getItem(k + '@' + name);
       if (was === null) return;
+      if (k === 'arcade:talk') { // The key to a guest's chats is not a game save: without it nobody could ever read the answers.
+        if (!was) { localStorage.removeItem(k + '@' + name); return; } // This name had no chats: the guest's go along, as with a new name.
+        if (localStorage.getItem(k)) move(k, k + '@'); // It has its own: the guest's wait until "Switch player" (putAway()).
+      }
       localStorage.removeItem(k); // What is here now is a guest's.
       if (was) move(k + '@' + name, k); else localStorage.removeItem(k + '@' + name);
       moved = true;
