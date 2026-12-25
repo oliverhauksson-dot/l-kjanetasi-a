@@ -2009,7 +2009,7 @@
     lastCheck = Date.now();
     try {
       const { v } = await (await fetch(ROOT + 'version.json', { cache: 'no-store', signal: window.AbortSignal && AbortSignal.timeout ? AbortSignal.timeout(2000) : undefined })).json();
-      if (/^\d+$/.test(v) && '?v=' + v !== VERSION) { newer = true; if (!quiet) reloadIfNewer(); }
+      if (/^\d+$/.test(v) && +v > +VERSION.slice(3)) { newer = true; if (!quiet) reloadIfNewer(); }
     } catch (e) { /* Offline: try again next time. */ }
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { reloadIfNewer(); checkVersion(); } });
