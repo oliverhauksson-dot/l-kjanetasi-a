@@ -179,6 +179,9 @@
       this.hints++;
       pop(BTN.hint.x + BTN.hint.w / 2, BTN.hint.y + BTN.hint.h + 14, '-' + HINT_COST, C.pink, 11);
       sfx.tone(660, 0.05, 'triangle', 0.05); sfx.tone(880, 0.08, 'triangle', 0.05);
+      // The best way goes through a word that is on the ladder already: back to that one, instead of having it twice.
+      const at = way[1] === this.start ? 0 : this.steps.findIndex((s) => s.w === way[1]) + 1;
+      if (at || way[1] === this.start) { this.steps.length = at; this.input = ''; this.say('Hint: back to ' + up(way[1]), 1400); return; }
       this.say('Hint: ' + up(way[1]), 1100);
       this.addStep(way[1], true);
     },

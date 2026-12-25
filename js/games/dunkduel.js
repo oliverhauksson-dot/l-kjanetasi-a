@@ -387,7 +387,7 @@
       b.live = false; b.shot = null;
       if (this.phase !== 'play' && this.phase !== 'menu') return;
       this.score[w.i] += pts; w.hot = true; this.next = l.i; this.play = 'scored'; this.wait = 0; this.last = w.i; this.hype = 1;
-      this.charge(w, 9); this.charge(l, 9); w.stat.pts += pts; if (pts % 3 === 0) w.stat.threes++;
+      this.charge(w, 9); this.charge(l, 9); w.stat.pts += pts; if (pts % 3 === 0 && !shot.dunk) w.stat.threes++;
       mood(w, 'happy', 1.6); mood(l, 'sad', 1.2);
       this.text('+' + pts, HOOPS[side].x - HOOPS[side].d * 60, RIM_Y - 40, light(kitOf(w.c), 0.3), 46, 1.1);
       if (shot.fire) { this.shake(9); burst(this, HOOPS[side].x, RIM_Y, 26, ['#ffd23f', '#ff7b1c', '#fff2c2'], 330); }
@@ -1512,7 +1512,9 @@
     } catch (e) { return null; }
   }
   save.cup = goodCup(save.cup);
-  if (Arcade.on) Arcade.on('own', () => { Object.assign(save, readSave()); save.cup = goodCup(save.cup); }); // Another player on this device (OWN_SAVES in js/arcade.js).
+  const reread = () => { Object.assign(save, readSave()); save.cup = goodCup(save.cup); };
+  if (Arcade.on) Arcade.on('own', reread); // Another player on this device (OWN_SAVES in js/arcade.js).
+  addEventListener('storage', (e) => { if (e.key === SAVE && !game.cup) reread(); }); // The game is open in another tab too: don't write over its cup.
 
   // The trophy: (0, 0) is the middle of its foot, about 100 high.
   function trophy(g, x, y, s) {
