@@ -1792,6 +1792,8 @@
     if (!fsEl() && ownExit) { ownExit = false; if (!screen.hidden && isFull()) askFull(); fit(); return; }
     if (fsEl()) away = false;
     else if (isFull() && !screen.hidden && (away || !document.hasFocus())) { away = false; pause(); fit(); return; }
+    // Esc with the sign-in box open over the game: that was meant for the box, not for the game.
+    if (!fsEl() && isFull() && !screen.hidden && $('#signin-pop')) { const g = $('#signin-pop .sguest'); if (g) g.click(); fit(); return; }
     if (!fsEl() && isFull()) { if (!screen.hidden) closeGame(); else { screen.classList.remove('full'); paintFull(); } } else fit();
   };
   document.addEventListener('fullscreenchange', onFsChange);

@@ -124,6 +124,7 @@
   // on the page, wait until the page is 5 seconds old, then go ahead if the message is not on the screen.
   function busy() {
     if (document.querySelector('.fc-consent-root') || document.getElementById('signin-pop')) return true;
+    if (/\b(lock|talk-open)\b/.test(document.documentElement.className)) return true; // A game is open or loading, or the chat is open.
     return typeof window.__tcfapi === 'function' && performance.now() < 5000;
   }
   let waitT = 0;
