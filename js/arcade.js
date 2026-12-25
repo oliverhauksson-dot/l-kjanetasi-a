@@ -1249,6 +1249,7 @@
     if (!text && !turn) return;
     tipEl.textContent = text;
     if (turn) { const b = document.createElement('b'); b.textContent = turn; tipEl.appendChild(b); }
+    tipEl.classList.toggle('aside', wide && !!turn); // An upright game on a phone held sideways: beside the game, not over its menu.
     tipEl.hidden = false; tipWide = wide;
     tipTimer = setTimeout(() => { tipEl.classList.add('out'); tipTimer = setTimeout(hideTip, 450); }, 4500);
   }

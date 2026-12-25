@@ -103,10 +103,10 @@ canvas,#retry{-webkit-tap-highlight-color:transparent}
  #stick{width:110px;height:110px;background:linear-gradient(90deg,transparent 49%,#fff5 50%,transparent 51%),linear-gradient(transparent 49%,#fff5 50%,transparent 51%),#07192780}
  #thumb{width:42px;height:42px;border-radius:50%;background:#ffca43df;pointer-events:none}
  #touch #stopFlight{position:fixed;left:50%;bottom:5%;transform:translateX(-50%);width:48px;height:48px;font:900 17px Arial}
- #weather{bottom:auto;top:23%;max-width:45%;font-size:9px}
+ #weather{bottom:auto;top:max(23%,86px);max-width:45%;font-size:9px}
  #touchGuide{display:block;margin:1vh 0;font-size:12px}
  footer,#start span,#start:after{display:none}
- #home{padding:0 5%}#homeBest{margin-top:1vh}#arcadeHome{margin-top:0}
+ #home{padding:0 5% 0 max(5%,env(safe-area-inset-left))}#homeBest{margin-top:1vh}#arcadeHome{margin-top:0}
  #hint{bottom:1%;font-size:10px}#introCopy p{display:none}
  #pause p{max-width:88vw}#sound,#quit{padding:.9em 1.2em}
  #muted{bottom:24%}
@@ -126,7 +126,7 @@ canvas,#retry{-webkit-tap-highlight-color:transparent}
 #board small{flex-basis:100%;color:var(--gold);letter-spacing:.04em;text-transform:none}
 @media(pointer:coarse),(hover:none){#board{font-size:10px;gap:2px;margin-top:6px}#board ol{display:none}#board input{padding:6px 8px}}
 @media(max-width:560px) and (min-height:640px){#introCopy{margin-top:36vh}}
-@media(max-width:560px){#quality{right:3%;width:48%;padding:8px 2px}#inspect{right:auto;left:3%}#weather{top:13%;max-width:92%}#hint aside{flex-wrap:wrap}}
+@media(max-width:560px){#quality{right:3%;width:48%;padding:8px 2px}#inspect{right:auto;left:3%}#weather{top:max(13%,86px);max-width:92%}#hint aside{flex-wrap:wrap}}
 </style></head><body>
 <div id="loading"><div><span id="loadText">Loading Wingsuit…</span><a href="../">← Back to Jurtu</a></div></div>
 <canvas></canvas><div id="ui">

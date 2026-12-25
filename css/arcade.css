@@ -1057,6 +1057,7 @@ html.touchui.lock .toasts { top: auto; bottom: max(14px, env(safe-area-inset-bot
   background: rgba(6, 11, 31, .74); border: 1px solid rgba(213, 230, 255, .22); color: #eef5ff; font: 600 13px/1.35 var(--body);
   transition: opacity .4s;
 }
+.tip.aside { position: fixed; z-index: 3; left: auto; right: max(8px, env(safe-area-inset-right)); top: max(10px, env(safe-area-inset-top)); transform: none; max-width: calc(50vw - 140px); }
 .tip b { display: block; color: var(--amber); font-weight: 600; }
 .tip.out { opacity: 0; }
 .ready {
