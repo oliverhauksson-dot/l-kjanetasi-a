@@ -60,6 +60,7 @@ const GAMES = {
   pool: { max: 100000 }, // 3D Pool: points for balls potted plus a win bonus, against the computer.
   pingpong: { max: 1000 }, // Ping Pong: 1 a point won, 10 a game won, 40 for winning the match (best of 3).
   dunkduel: { max: 100000, noBoard: true }, // Dunk Duel: the number of cups won. It has no leaderboard (see noBoard in the next line); it is here so its plays and likes are counted.
+  stickswing: { max: 40, noBoard: true }, // Stick Swing: how many of its 40 levels are cleared. No leaderboard, the same as Dunk Duel.
   hotdog: { max: 100000, noBoard: true }, // Hot Dog Rush: the most money made in one day, in dollars. No leaderboard either.
   territory: { max: 1000000, noBoard: true }, // Territory.io: 1 a square of land captured and 100 a knock-out, x2 on Normal and x3 on Hard. Endless, so the cap is generous. noBoard: the site shows no leaderboard for it, so it is never in the news either.
   fliprider: { max: 40000 }, // Flip Rider: the total of the best points on its 20 levels, at most 2000 a level.

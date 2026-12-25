@@ -26,5 +26,6 @@
   {"id": "slice", "name": "Smoothie Slice", "updated": "2026-12-12", "preview": true},
   {"id": "wingsuit", "name": "Wingsuit", "updated": "2026-12-20", "standalone": true},
   {"id": "dunkduel", "name": "Dunk Duel", "updated": "2026-12-24", "preview": true},
-  {"id": "hotdog", "name": "Hot Dog Rush", "updated": "2026-12-25", "preview": true}
+  {"id": "hotdog", "name": "Hot Dog Rush", "updated": "2026-12-25", "preview": true},
+  {"id": "stickswing", "name": "Stick Swing", "updated": "2026-12-25", "preview": true}
 ]
