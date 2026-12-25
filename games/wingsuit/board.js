@@ -187,6 +187,9 @@ function createBoard(){
  let left=null,reloading=false;
  window.addEventListener?.('pagehide',()=>{left=who()});
  window.addEventListener?.('pageshow',e=>{if(e.persisted&&left!==null&&who()!==left){reloading=true;location.reload()}});
+ // The same when somebody else signed in in another tab while this one was hidden.
+ let here=null;
+ if(typeof document==='object')document.addEventListener?.('visibilitychange',()=>{if(document.hidden)here=who();else if(here!==null&&who()!==here){reloading=true;location.reload()}});
  countPlay();boot();
  // reloading: a flight that is still on the screen is the first player's. It was saved when the page was left.
  return {started,ended,finished,siteBest,get reloading(){return reloading}}

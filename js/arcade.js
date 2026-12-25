@@ -674,6 +674,7 @@
     const { data, error } = await api('/api/name', { name, pin, was });
     if (error) return { error };
     signedIn(data.name, pin); whoLeft = '';
+    if (!player.get()) return { error: 'Your name could not be kept in this browser: its storage is full or blocked.' };
     whoNote = data.created ? 'Name saved! Remember your PIN for your other devices.' : 'Welcome back, ' + data.name + '! Your scores and badges from your other devices are on their way.';
     paintWho(); sync();
     return { data };

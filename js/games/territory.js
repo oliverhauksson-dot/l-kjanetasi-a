@@ -119,6 +119,11 @@
   };
   const save = readSave();
   Arcade.on('own', () => Object.assign(save, readSave())); // Another player on this device (OWN_SAVES in js/arcade.js).
+  // The game can be open in two tabs, or on a page that comes back with the back button. Take over what the other one saved,
+  // or this one's old copy would wipe its coins and skins. (Nothing stored, or storage blocked: keep what is in memory.)
+  const freshSave = () => { try { if (localStorage.getItem(SAVE_KEY)) Object.assign(save, readSave()); } catch (e) {} };
+  window.addEventListener('storage', (e) => { if (e.key === SAVE_KEY) freshSave(); });
+  window.addEventListener('pageshow', (e) => { if (e.persisted) freshSave(); });
   const writeSave = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* Private mode: nothing is kept. */ } };
 
   /* ---------- Levels and bot styles ---------- */
@@ -556,7 +561,8 @@
     update(dt) {
       now += dt; this.t += dt;
       const list = alive.slice(), n = list.length, start = n ? Math.floor(now * 61) % n : 0;
-      for (let k = 0; k < n; k++) { const p = list[(start + k) % n]; if (p.alive) stepPlayer(p, dt); }
+      // Before your first move everyone waits, or the bots could take all your land before you have started.
+      if (!(this.waiting && human)) for (let k = 0; k < n; k++) { const p = list[(start + k) % n]; if (p.alive) stepPlayer(p, dt); }
       // Bots that went out come back, a few seconds later.
       this.respawns.sort((a, b) => a - b);
       const bots = alive.filter((p) => p.bot).length;

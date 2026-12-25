@@ -59,7 +59,11 @@
       try{sessionStorage.setItem('wingsuit-lost','1');localStorage.setItem('wingsuit-graphics','3')}catch{}
       document.getElementById('loadText').textContent='Switching to lighter graphics…';
       setTimeout(()=>location.reload(),600);
-    }else document.getElementById('loadText').textContent='Your graphics chip could not keep up with Wingsuit. Try closing other tabs, or another browser (Chrome works best).';
+    }else{
+      // Phones also take the picture away from a tab that was in the background for a while, so trying again can help.
+      document.getElementById('loadText').textContent='Your graphics chip could not keep up with Wingsuit. Try closing other tabs, or another browser (Chrome works best). Tap here to try again.';
+      loading.style.cursor='pointer';loading.onclick=()=>{try{sessionStorage.removeItem('wingsuit-lost')}catch{}location.reload()};
+    }
   });
   document.addEventListener('DOMContentLoaded',()=>{
     window.removeEventListener('error',bootError,true);
