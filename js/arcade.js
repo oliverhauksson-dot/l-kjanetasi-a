@@ -183,7 +183,8 @@
       loading[gid] = new Promise((resolve, reject) => {
         const s = document.createElement('script');
         s.src = ROOT + 'js/games/' + gid + '.js' + VERSION;
-        s.onload = () => (GAMES[gid] ? resolve(GAMES[gid]) : reject(new Error('Game did not register: ' + gid)));
+        // Not the game? Some school filters answer with a page of their own. Then it is asked for again at the next tap.
+        s.onload = () => { if (GAMES[gid]) { resolve(GAMES[gid]); return; } delete loading[gid]; s.remove(); reject(new Error('Game did not register: ' + gid)); };
         s.onerror = () => { delete loading[gid]; s.remove(); reject(new Error('Could not load ' + gid)); };
         document.head.appendChild(s);
       });
@@ -1466,12 +1467,14 @@
 
   function showScreen(gameOpen) {
     home.hidden = gameOpen; screen.hidden = !gameOpen;
+    document.querySelectorAll('#side, .topnav').forEach((el) => { el.inert = gameOpen; }); // The Tab key must not walk to links that are behind the game.
     if (boards) { boards.hidden = true; $('#profile').hidden = true; } // Only the front page has these two.
   }
 
   let openAsk = 0; // Counts the games that were asked for. On a slow line one can arrive after another was picked, or after BACK.
   async function openGame(gid, day) {
     if (cardOf(gid)?.hasAttribute('data-standalone')) {
+      if (screen.hidden) setFull(false); // iPhones keep this page for the Back button, and it must scroll then.
       location.assign(ROOT + 'games/' + gid + '.html');
       return;
     }
@@ -1489,6 +1492,7 @@
     }
     if (ask !== openAsk) return; // Another game was picked while this one was loading, or the player went back.
     game = g;
+    if (!isFull()) { screen.classList.add('full'); paintFull(); } // Esc was pressed while the game was loading. The first click asks for real full screen again.
     showScreen(true);
     // A history step for the open game, so the phone's back swipe (or Android's back button) closes the game
     // and goes back to the games, instead of leaving the site.
@@ -1549,7 +1553,7 @@
   $$('[data-game]').forEach((b) => {
     const gid = b.dataset.game;
     // Games open in full screen. The browser only allows that straight from a click, so it is asked for here.
-    b.addEventListener('click', () => { setFull(true); openGame(gid); });
+    b.addEventListener('click', () => { if (!b.hasAttribute('data-standalone')) setFull(true); openGame(gid); });
     // Start downloading a game as soon as the player shows interest in it.
     const warm = () => load(gid).catch(() => {});
     b.addEventListener('pointerenter', warm, { once: true });
@@ -1624,7 +1628,7 @@
   document.addEventListener('visibilitychange', newDay);
   setInterval(newDay, 60000);
   // The box is on two pages. Back to one of them with the browser's Back button: the ladder may have been played on the other.
-  window.addEventListener('pageshow', (e) => { if (e.persisted && !home.hidden) paintDaily(); });
+  window.addEventListener('pageshow', (e) => { if (e.persisted && screen.hidden && isFull()) setFull(false); if (e.persisted && !home.hidden) paintDaily(); });
 
   /* ---------- Full screen ---------- */
   // Uses the browser's Fullscreen API. Where that is missing (iPhone Safari), the game screen is
@@ -1717,6 +1721,12 @@
   let ownExit = false, away = false;
   document.addEventListener('visibilitychange', () => { away = !fsEl(); });
   const onFsChange = () => {
+    if (fsEl() === document.documentElement && !isFull()) { // The game was closed before the browser had finished going full screen.
+      ownExit = true;
+      const x = (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      if (x && x.catch) x.catch(() => { ownExit = false; });
+      return;
+    }
     if (!fsEl() && ownExit) { ownExit = false; if (!screen.hidden && isFull()) askFull(); fit(); return; }
     if (fsEl()) away = false;
     else if (isFull() && !screen.hidden && (away || !document.hasFocus())) { away = false; pause(); fit(); return; }
@@ -1735,8 +1745,9 @@
     // let people pinch to zoom on purpose (on the front page and the info pages).
     const vp = document.querySelector('meta[name="viewport"]');
     if (vp && !/maximum-scale/.test(vp.content)) vp.content += ', maximum-scale=1';
-    // While a game is open, a pinch (two fingers, like steering with both thumbs) must not zoom the page.
-    ['gesturestart', 'gesturechange'].forEach((t) => document.addEventListener(t, (e) => { if (isFull() && !screen.hidden) e.preventDefault(); }, { passive: false }));
+    // While a game is open, a pinch (two fingers, like steering with both thumbs) must not zoom the page. A page that was
+    // zoomed in before the game was opened can still be pinched back.
+    ['gesturestart', 'gesturechange'].forEach((t) => document.addEventListener(t, (e) => { if (isFull() && !screen.hidden && !(window.visualViewport && visualViewport.scale > 1.02)) e.preventDefault(); }, { passive: false }));
   }
 
   /* ---------- Input ---------- */
@@ -1915,7 +1926,11 @@
   // So when they come back to it, it asks version.json (it changes every time the site is published) if there is a newer one.
   // If there is, the page reloads, but only on the front page, so nobody loses a game. In a game it waits until they're back on the front page.
   let newer = false, lastCheck = Date.now();
-  const reloadIfNewer = () => { if (newer && !home.hidden) location.reload(); };
+  // Without ?play=... in the address: with it the game that was just closed would open again.
+  const reloadIfNewer = () => {
+    if (!newer || home.hidden) return;
+    if (/[?&](play|board|daily|profile)\b/.test(location.search)) location.replace(location.pathname.replace(/^\/{2,}/, '/') + location.hash); else location.reload();
+  };
   async function checkVersion() {
     if (!/^\?v=\d+$/.test(VERSION) || Date.now() - lastCheck < 60000) return; // At most once a minute. A copy on your own computer has no version.
     lastCheck = Date.now();
@@ -1952,7 +1967,7 @@
     // A game page starts its game right away when it was opened from Play next (#play) or a friend's challenge (?play=<game>).
     // Otherwise it waits for the Play button, so the page stays quick to load and easy to read.
     const now = location.hash === '#play' || startId === PAGE;
-    if (location.hash === '#play') history.replaceState(null, '', location.pathname + location.search); // So a copied address doesn't start the game.
+    if (location.hash === '#play') history.replaceState(null, '', location.pathname.replace(/^\/{2,}/, '/') + location.search); // So a copied address doesn't start the game.
     if (now && cardOf(PAGE)) { setFull(true); openGame(PAGE); }
   } else if (params.has('daily')) openDaily();
   else if (params.has('board') && !params.has('beat')) openBoards(params.get('board')); // With beat= it is a friend's challenge on that board (Apex GP track, Smoothie Slice mode): the game opens.

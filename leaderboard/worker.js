@@ -82,10 +82,10 @@ Object.setPrototypeOf(GAMES, null);
 // LONG words are blocked anywhere in a name; SHORT ones only as the whole name, so a name like CLASS still works.
 const LONG = ['FUCK', 'PHUCK', 'FVCK', 'SHIT', 'CUNT', 'BITCH', 'DICK', 'COCK', 'PUSSY', 'WHORE', 'SLUT', 'RETARD',
   'PENIS', 'VAGINA', 'BOOB', 'PORN', 'HENTAI', 'CUMSHOT', 'BLOWJOB', 'JIZZ', 'PEDOPHIL', 'HITLER', 'SIEGHEIL', 'KKK', 'WANK', 'TWAT', 'BASTARD', 'ASSHOLE', 'DILDO',
-  'KUNTA', 'TYPP', 'HELVIT', 'DJOFUL', 'ANDSKOT', 'FOKK', 'RASSGAT', 'DRUSL', 'NAUDG', 'FAVITI', 'HALFVITI', 'HOMMATITT'];
+  'KUNTA', 'TYPP', 'HELVIT', 'DJOFUL', 'ANDSKOT', 'FOKK', 'RASSGAT', 'DRUSL', 'NAUDG', 'HOMMATITT'];
 const MEET = ['NIGG', 'NIGA', 'FAG', 'NAZI']; // Not looked for where two words meet: ARNI GAUTI, BJARNI GG, OLAF AGUST and ANNA ZIMSEN are fine names.
 const SHORT = ['ASS', 'TIT', 'TITS', 'SEX', 'CUM', 'FAP', 'GAY', 'HOMO', 'PISS', 'POO', 'POOP', 'JEW', 'KYS', 'FU', 'STFU', 'WTF', 'RAPE',
-  'KUNT', 'HOE', 'PEDO', 'NEGRO', 'NEGRI', 'HOMMI', 'MELLA', 'IABB']; // IABB is 1488, read as letters.
+  'KUNT', 'PEDO', 'NEGRO', 'HOMMI', 'IABB']; // IABB is 1488, read as letters.
 function rude(name) {
   const plain = name.replace(/0/g, 'O').replace(/1/g, 'I').replace(/3/g, 'E').replace(/4/g, 'A').replace(/5/g, 'S').replace(/7/g, 'T').replace(/8/g, 'B');
   const flat = plain.replace(/[ _-]/g, '');

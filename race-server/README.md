@@ -52,8 +52,9 @@ until midnight UTC (nothing is charged on the Free plan). Players' cars are sent
 3 minutes, so the code still works when the host's phone dropped the line while the code was sent to a friend. After that
 nothing is stored.
 
-So that one person with a script can't use up the day (`flood.js`): a player who goes on sending more than 20 messages a
-second is cut off. A phone with bad signal sends its waiting messages all at once, so 600 at once are fine (60 in the quiz).
+To make it hard for one person with a script to use up the day (`flood.js`; it slows such a person down, but can't stop somebody who
+keeps at it): a player who goes on sending more than 20 messages a
+second is cut off. A phone with bad signal sends its waiting messages all at once, so up to 600 at once are fine after a minute of driving (60 in the quiz).
 One internet address can make or join 300 rooms in 10 minutes. A whole school shares one address, so that number is not
 small.
 

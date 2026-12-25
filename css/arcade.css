@@ -123,7 +123,7 @@ header.marquee { position: relative; display: grid; gap: 12px; text-align: left;
 }
 #gsearch::placeholder { color: var(--muted); }
 #gsearch:focus { outline: none; border-color: var(--cyan); box-shadow: 0 0 0 3px rgba(127, 178, 255, .25); }
-.gnone { margin: 0; color: var(--muted); text-align: center; }
+.gnone { margin: 0; color: var(--muted); text-align: center; overflow-wrap: anywhere; }
 .gnone b { color: var(--ink); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
@@ -1035,6 +1035,10 @@ html.touchui .game.full .hud .stat b { font-size: 14px; }
 }
 /* The first-game messages (badges, streaks) come up from the bottom while a game is open, not over ◀ and the score. */
 html.touchui.lock .toasts { top: auto; bottom: max(14px, env(safe-area-inset-bottom)); }
+/* A phone held sideways: at the right edge, so Play again can be seen. */
+@media (orientation: landscape) and (max-height: 520px) {
+  html.touchui.lock .toasts { top: 8px; bottom: auto; left: auto; right: max(8px, env(safe-area-inset-right)); transform: none; width: min(200px, 26vw); }
+}
 /* The tip over the game, and the "tap to start" of Sleigh Ride and Ski Runner. They never catch a finger. */
 .tip, .ready { position: absolute; left: 50%; transform: translateX(-50%); pointer-events: none; text-align: center; }
 .tip {
@@ -1208,6 +1212,7 @@ html:not(.row-recent) .w-recent, .no-trending .w-trending, .no-new .w-new { disp
     font: 9px/1 var(--display); color: var(--on); background: var(--gold);
   }
   .bpmore svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+  @media (max-width: 359px) { .boards .bpmore { font-size: 0; gap: 0; } } /* Only the icon, so the game's name fits. */
   /* The panel: the game buttons, one under the other. */
   .boards #btabs {
     position: fixed; z-index: 12; top: 0; bottom: 0; left: 0; width: min(312px, 86vw); margin: 0;

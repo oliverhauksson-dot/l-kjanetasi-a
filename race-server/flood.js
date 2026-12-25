@@ -11,7 +11,7 @@ export class Flood {
   count(id) {
     const now = Date.now(), sec = Math.floor(now / 1000);
     let f = this.lines.get(id);
-    if (!f) this.lines.set(id, f = { left: this.jar, at: now, sec, n: 0 });
+    if (!f) this.lines.set(id, f = { left: Math.min(this.jar, 100), at: now, sec, n: 0 });
     f.left = Math.min(this.jar, f.left + (now - f.at) / 1000 * STEADY) - 1; f.at = now;
     if (f.sec !== sec) { f.sec = sec; f.n = 0; }
     f.n++;

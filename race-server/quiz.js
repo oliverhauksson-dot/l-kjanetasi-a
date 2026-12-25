@@ -47,18 +47,24 @@ const EMPTY = 180000; // How long a room without players is kept.
 const FLOOD_JAR = 60; // Messages one player may send at once. A script that goes on is cut off (flood.js).
 
 // Names that are refused: the same lists as the race rooms in worker.js (copied, so this file stands on its own).
-const LONG = ['FUCK', 'SHIT', 'CUNT', 'BITCH', 'DICK', 'COCK', 'PUSSY', 'WHORE', 'SLUT', 'FAG', 'NIGG', 'NIGA', 'RETARD',
-  'PENIS', 'VAGINA', 'BOOB', 'PORN', 'NAZI', 'HITLER', 'KKK', 'WANK', 'TWAT', 'BASTARD', 'ASSHOLE', 'DILDO',
-  'KUNTA', 'TYPPI', 'HELVIT', 'DJOFULL', 'FOKK'];
-const SHORT = ['ASS', 'TIT', 'TITS', 'SEX', 'CUM', 'FAP', 'GAY', 'HOMO', 'PISS', 'POO', 'POOP', 'JEW', 'KYS', 'FU', 'STFU', 'WTF', 'RAPE'];
+const LONG = ['FUCK', 'PHUCK', 'FVCK', 'SHIT', 'CUNT', 'BITCH', 'DICK', 'COCK', 'PUSSY', 'WHORE', 'SLUT', 'RETARD',
+  'PENIS', 'VAGINA', 'BOOB', 'PORN', 'HENTAI', 'CUMSHOT', 'BLOWJOB', 'JIZZ', 'PEDOPHIL', 'HITLER', 'SIEGHEIL', 'KKK', 'WANK', 'TWAT', 'BASTARD', 'ASSHOLE', 'DILDO',
+  'KUNTA', 'TYPP', 'HELVIT', 'DJOFUL', 'ANDSKOT', 'FOKK', 'RASSGAT', 'DRUSL', 'NAUDG', 'HOMMATITT'];
+const MEET = ['NIGG', 'NIGA', 'FAG', 'NAZI']; // Not looked for where two words meet: ARNI GAUTI, BJARNI GG, OLAF AGUST and ANNA ZIMSEN are fine names.
+const SHORT = ['ASS', 'TIT', 'TITS', 'SEX', 'CUM', 'FAP', 'GAY', 'HOMO', 'PISS', 'POO', 'POOP', 'JEW', 'KYS', 'FU', 'STFU', 'WTF', 'RAPE',
+  'KUNT', 'PEDO', 'NEGRO', 'HOMMI', 'IABB']; // IABB is 1488, read as letters.
 function rude(name) {
-  const flat = name.replace(/[ _-]/g, '').replace(/0/g, 'O').replace(/1/g, 'I').replace(/3/g, 'E').replace(/4/g, 'A').replace(/5/g, 'S').replace(/7/g, 'T').replace(/8/g, 'B');
-  // HORA is a rude word in Icelandic, but Thora, Thorarinn and Horatio are real names. A 6 or a 9 can stand for a G.
-  return SHORT.includes(flat) || /(?<!T)HORA(?!TI)/.test(flat) || /NIGG[AEU]|FAGGOT/.test(flat.replace(/[69]/g, 'G')) || LONG.some((w) => flat.includes(w));
+  const plain = name.replace(/0/g, 'O').replace(/1/g, 'I').replace(/3/g, 'E').replace(/4/g, 'A').replace(/5/g, 'S').replace(/7/g, 'T').replace(/8/g, 'B');
+  const flat = plain.replace(/[ _-]/g, '');
+  // The same, but two real words (3 letters or more, or a GG at the end) stay apart. N I G G A is still one word.
+  const apart = plain.split(/[ _-]+/).reduce((a, w) => a + (a.split(' ').pop().length > 2 && (w.length > 2 || w === 'GG') ? ' ' : '') + w, '');
+  // HORA is not in LONG, because Thora, Thorarinn and Horatio are real names. A 6 or 9 can stand for a G, but only in these
+  // two words: in every word it would hit names like ALFA99.
+  return SHORT.includes(flat) || /(?<!T)HORA(?!TI)/.test(flat) || /NIGG[AEU]|FAGGOT/.test(flat.replace(/[69]/g, 'G')) || LONG.some((w) => flat.includes(w)) || MEET.some((w) => apart.includes(w));
 }
 // Iceland's letters and accents become plain letters, as on the page itself: ÞÓRA is THORA.
-const cleanName = (v) => String(v || '').toUpperCase().replace(/Þ/g, 'TH').replace(/Ð/g, 'D').replace(/Æ/g, 'AE').replace(/[ÖØ]/g, 'O')
-  .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Z0-9 _-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 12);
+const cleanName = (v) => String(v || '').toUpperCase().replace(/Þ/g, 'TH').replace(/Ð/g, 'D').replace(/Æ/g, 'AE').replace(/[ÖØ]/g, 'O').replace(/Ł/g, 'L').replace(/Đ/g, 'D').replace(/Œ/g, 'OE')
+  .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Z0-9 _-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 12).trim();
 const ID = /^[a-z0-9-]{1,24}$/; // A question id or an answer key.
 
 export class QuizRoom extends DurableObject {
@@ -105,12 +111,7 @@ export class QuizRoom extends DurableObject {
     const others = this.players();
     // Empty for too long: the room is over. The alarm wipes it, but one left behind by a restart has no alarm.
     if (this.room && !old && !others.length && !(Date.now() - this.room.at < EMPTY)) { this.room = null; await this.ctx.storage.deleteAll(); }
-    const refuse = (msg) => {
-      server.accept();
-      server.send(JSON.stringify({ t: 'error', msg }));
-      server.close(4000, 'refused');
-      return new Response(null, { status: 101, webSocket: client });
-    };
+    const refuse = (msg) => new Response(msg, { status: 409 }); // worker.js tells the player (this room can go back to sleep at once).
     if (make && this.room) return refuse('taken');
     if (!make && !this.room) return refuse('No room with that code. Check the letters.');
     if (others.length >= MAX) return refuse('That room is full (' + MAX + ' players).');
@@ -126,9 +127,12 @@ export class QuizRoom extends DurableObject {
     const r = this.room;
     const used = new Set(others.map((p) => p.slot));
     let slot = 0; while (used.has(slot)) slot++;
-    let name = old ? old.name : asked;
+    // Back after a dropped line: the name this phone had in the game that is on, also when it was given a number.
+    const back = key && Object.keys(r.keys || {}).find((n) => r.keys[n] === asked + '|' + key && !others.some((p) => p.name === n));
+    let name = old ? old.name : back || asked;
     if (!name || rude(name)) name = 'PLAYER ' + (slot + 1);
-    const names = new Set(others.map((p) => p.name));
+    // Somebody else can't take the name, and with it the points, of a player whose line dropped in the middle of a game.
+    const names = new Set(others.map((p) => p.name).concat(r.phase === 'lobby' || back || old ? [] : Object.keys(r.keys || {}).filter((n) => n === name && r.keys[n] !== asked + '|' + key)));
     if (names.has(name)) { let k = 2; while (names.has(name.slice(0, 10) + ' ' + k)) k++; name = name.slice(0, 10) + ' ' + k; }
     const me = { id: r.next++, name, slot, asked, key };
     if (!r.host || !others.some((p) => p.id === r.host)) r.host = me.id;
@@ -137,6 +141,7 @@ export class QuizRoom extends DurableObject {
     this.save();
     this.send(server, { t: 'hi', you: me.id, name });
     this.all(this.roomMsg());
+    if (r.phase === 'end') this.send(server, { t: 'end', scores: r.scores, best: r.best });
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -156,7 +161,8 @@ export class QuizRoom extends DurableObject {
     } else if (m.t === 'start' && host && r.phase === 'lobby') {
       if (!Array.isArray(m.qs) || m.qs.length !== r.n || !m.qs.every((q) => typeof q === 'string' && ID.test(q))) return;
       r.qs = m.qs; r.scores = {}; r.best = null;
-      for (const p of this.players()) r.scores[p.name] = 0;
+      r.keys = {};
+      for (const p of this.players()) { r.scores[p.name] = 0; if (p.key) r.keys[p.name] = p.asked + '|' + p.key; }
       await this.ask(0);
     } else if (m.t === 'ans' && r.phase === 'q' && m.i === r.i && r.scores[me.name] !== undefined && !r.answers[me.name]) {
       const a = typeof m.a === 'string' && (m.a === '' || ID.test(m.a)) ? m.a : null;
@@ -211,6 +217,7 @@ export class QuizRoom extends DurableObject {
   // After a reveal: the next question, or the podium.
   async after() {
     const r = this.room;
+    if (!this.playing().length) { r.phase = 'lobby'; r.i = -1; r.qs = []; r.answers = {}; this.save(); await this.ctx.storage.deleteAlarm(); this.all(this.roomMsg()); return; }
     if (r.i < r.qs.length - 1) return this.ask(r.i + 1);
     r.phase = 'end';
     this.save();

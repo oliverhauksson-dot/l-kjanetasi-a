@@ -496,7 +496,7 @@
   async function tapeOf(c) {
     try {
       if (c.tape) return await unpack(c.tape);
-      const r = await fetch(API + '/api/tv?game=' + c.game + (c.from === 'crown' ? '&crown=1' : '&day=' + c.day + '&name=' + encodeURIComponent(c.name)) + '&s=' + c.score);
+      const r = await fetch(API + '/api/tv?game=' + c.game + (c.from === 'crown' ? '&crown=1' : '&day=' + c.day + '&name=' + encodeURIComponent(c.name)) + '&s=' + c.score, window.AbortSignal && AbortSignal.timeout ? { signal: AbortSignal.timeout(8000) } : undefined); // No answer in 8 seconds: the next run.
       const d = r.ok ? await r.json() : null;
       if (c.from === 'crown' && d && (d.name !== c.name || d.score !== c.score)) return null; // The crown has changed hands since the list was made.
       return d && d.tape && d.tape.g === c.game ? await unpack(d.tape) : null;
@@ -583,7 +583,7 @@
   /* Changing channel: snow, then the best run of that game that can be played and checks out. */
   async function tune(i) {
     const my = ++token;
-    if (!chans.length) { sect.hidden = true; state = 'off'; return; }
+    if (!chans.length) { sect.hidden = true; state = 'off'; demos = demoAsk = null; return; } // The internet may be back later: see 'online' below.
     ch = ((i % chans.length) + chans.length) % chans.length;
     const gid = chans[ch];
     state = 'tuning'; tuneAt = performance.now(); P = null; now = null;
@@ -650,6 +650,7 @@
       else if (state === 'tuning') drawSnow();
       else if (state === 'play') {
         const t0 = performance.now(); // The steps of one frame stop after a few milliseconds, whatever the run looks like. The next frame goes on from there.
+        while (S.game.waiting && P.step()) if (performance.now() - t0 > 7) break; // Snake stands still until the player's first key: skipped.
         if (P.time < lapseTo) {
           // With "reduce motion" the fast part is skipped, not shown: the picture stands still until it is over.
           const to = calmMq.matches ? lapseTo : Math.min(lapseTo, P.time + dt * speed);
@@ -674,6 +675,8 @@
   if (home) new MutationObserver(kick).observe(home, { attributes: true, attributeFilter: ['hidden', 'class'] }); // A game opening or closing, and searching.
   new MutationObserver(kick).observe(document.body, { childList: true }); // The sign-in box opening or closing.
   if ('ResizeObserver' in window) new ResizeObserver(() => { fit(); if (S && P && state !== 'tuning') { try { paint(S); } catch (e) {} } }).observe(screenBox);
+  // Back online after the TV had nothing to show: try all channels again.
+  addEventListener('online', () => { if (!sect.hidden) return; chans = CHANNELS.filter((g) => A.card(g)); demos = demoAsk = null; sect.hidden = false; paintChips(); kick(); });
   // A fresh list of runs from the server, or a run of this device's own that just went on TV.
   document.addEventListener('arcade-plays', (e) => {
     if (!e.detail || !Array.isArray(e.detail.tv)) return;

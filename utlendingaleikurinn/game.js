@@ -129,8 +129,8 @@
   };
   // The same name rule as jurtu.com's leaderboards and the room server: capitals, digits, space, _ and -, at most 12.
   // Iceland's letters are made plain first, so ÞÓRA BJÖRK becomes THORA BJORK and not RA BJRK.
-  const cleanName = (v) => String(v || '').toUpperCase().replace(/Þ/g, 'TH').replace(/Ð/g, 'D').replace(/Æ/g, 'AE').replace(/[ÖØ]/g, 'O')
-    .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Z0-9 _-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 12);
+  const cleanName = (v) => String(v || '').toUpperCase().replace(/Þ/g, 'TH').replace(/Ð/g, 'D').replace(/Æ/g, 'AE').replace(/[ÖØ]/g, 'O').replace(/Ł/g, 'L').replace(/Đ/g, 'D').replace(/Œ/g, 'OE')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Z0-9 _-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 12).trim();
   const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const fmtM = (m) => Math.round(m).toLocaleString('en-US') + ' m';
 
@@ -299,9 +299,9 @@
   function liveRoom(code, make, name, onmsg, onclose) {
     let ws, ping, closed = false;
     try { ws = new WebSocket(SERVER + code + '?name=' + encodeURIComponent(name) + '&key=' + myKey() + (make ? '&make=1' : '')); } catch (e) { setTimeout(() => onclose('Can\'t reach the room server.'), 0); return { send() {}, close() {} }; }
-    let opened = false;
-    ws.onopen = () => { opened = true; ping = setInterval(() => { try { ws.send('ping'); } catch (e) {} }, 20000); };
-    ws.onmessage = (e) => { if (e.data === 'pong') return; let m; try { m = JSON.parse(e.data); } catch (x) { return; } onmsg(m); };
+    let opened = false, out = 0; // out: pings nobody answered. Three: the line is dead, also when nothing said so.
+    ws.onopen = () => { opened = true; ping = setInterval(() => { if (++out > 2) { const gone = ws.onclose; ws.onclose = null; try { ws.close(); } catch (e) {} gone(); return; } try { ws.send('ping'); } catch (e) {} }, 20000); };
+    ws.onmessage = (e) => { out = 0; if (e.data === 'pong') return; let m; try { m = JSON.parse(e.data); } catch (x) { return; } onmsg(m); };
     ws.onclose = () => { clearInterval(ping); if (!closed) onclose(opened ? 'The connection was lost.' : 'Can\'t reach the room server. Check the internet and try again.'); closed = true; };
     return {
       send(m) { if (ws.readyState === 1) ws.send(JSON.stringify(m)); },
@@ -414,16 +414,17 @@
       const last = store.get('room', null); // The last room joined, for 2 hours, so a dropped player can get back in fast.
       if (last && Date.now() - last.at < 2 * 3600 * 1000) code.value = last.code; code.setAttribute('autocapitalize', 'characters'); code.setAttribute('aria-label', 'Room code');
       const jb = el('button', 'btn blue', 'Join'); jb.type = 'submit';
+      code.addEventListener('focus', () => code.select());
       join.append(code, jb);
       const who = el('input', 'utl-name'); who.maxLength = 12; who.placeholder = 'YOUR NAME'; who.autocomplete = 'nickname'; who.value = typed;
       who.setAttribute('autocapitalize', 'characters'); who.setAttribute('aria-label', 'Your name'); who.spellcheck = false;
       // A room needs a name the others can see. It is remembered on this device for next time.
       const named = () => {
-        S.name = typed = cleanName(who.value); who.value = S.name;
-        if (!S.name) { note.textContent = 'Type your name first.'; who.focus(); return false; }
+        const raw = who.value.trim(); S.name = typed = cleanName(raw); who.value = S.name;
+        if (!S.name) { note.textContent = raw ? 'Write your name with the letters A to Z.' : 'Type your name first.'; who.focus(); return false; }
         store.set('name', S.name); return true;
       };
-      join.addEventListener('submit', (e) => { e.preventDefault(); const c = code.value.toUpperCase().replace(/[^A-Z]/g, ''); if (!named()) return; if (c.length !== 4) { note.textContent = 'A room code is 4 letters.'; return; } open(c, false); });
+      join.addEventListener('submit', (e) => { e.preventDefault(); const c = code.value.toUpperCase().replace(/[^A-Z]/g, ''); if (!named()) return; if (c.length !== 4) { note.textContent = 'A room code is 4 letters.'; return; } if (/[AEIOUY]/.test(c)) { note.textContent = 'Room codes have no vowels (A E I O U Y). Check the letters.'; return; } open(c, false); });
       const note = el('p', 'msg', msg || '');
       const how = el('ol', 'utl-how');
       ['Everyone gets the same question, like "Name a dog breed".', 'Type one right answer before the time runs out.',
@@ -607,7 +608,7 @@
         opts.forEach((o) => { const b = el('button', o === cur ? 'on' : '', String(o)); b.type = 'button'; b.disabled = !host; b.addEventListener('click', () => fn(o)); row.appendChild(b); });
         return row;
       };
-      box.append(seg('Questions', [5, 7, 10], r.n, (n) => send({ t: 'set', n, secs: r.secs })),
+      box.append(seg('Questions', [5, 7, 10], r.n, (n) => { S.room.n = n; send({ t: 'set', n, secs: r.secs }); }),
         seg('Seconds each', [20, 30, 45], r.secs, (secs) => send({ t: 'set', n: r.n, secs })));
       if (host) {
         box.appendChild(btn(S.solo ? 'Start' : 'Start the game', 'big', () => {
@@ -679,6 +680,7 @@
         form.classList.remove('shake'); void form.offsetWidth; form.classList.add('shake');
         input.select();
       });
+      if (!watching && S.room && (S.room.got || []).includes(S.name)) { S.mine = false; input.disabled = go.disabled = true; give.hidden = true; fb.textContent = 'You already answered this one.'; } // Back after a dropped line.
       give.addEventListener('click', () => { if (S.mine === null && !watching) lock(null); });
       if (!watching && matchMedia('(pointer: fine)').matches) input.focus();
       whoAnswered(S.room ? S.room.got : []);

@@ -47,18 +47,24 @@ const FLOOD = 40; // Messages from one player in a second that are all passed on
 const FLOOD_JAR = 600; // Messages a player may send at once: a minute of driving, after bad signal. A script that goes on is cut off (flood.js).
 
 // Names that are refused (the same idea as leaderboard/worker.js). Checked after removing spaces and look-alike digits.
-const LONG = ['FUCK', 'SHIT', 'CUNT', 'BITCH', 'DICK', 'COCK', 'PUSSY', 'WHORE', 'SLUT', 'FAG', 'NIGG', 'NIGA', 'RETARD',
-  'PENIS', 'VAGINA', 'BOOB', 'PORN', 'NAZI', 'HITLER', 'KKK', 'WANK', 'TWAT', 'BASTARD', 'ASSHOLE', 'DILDO',
-  'KUNTA', 'TYPPI', 'HELVIT', 'DJOFULL', 'FOKK'];
-const SHORT = ['ASS', 'TIT', 'TITS', 'SEX', 'CUM', 'FAP', 'GAY', 'HOMO', 'PISS', 'POO', 'POOP', 'JEW', 'KYS', 'FU', 'STFU', 'WTF', 'RAPE'];
+const LONG = ['FUCK', 'PHUCK', 'FVCK', 'SHIT', 'CUNT', 'BITCH', 'DICK', 'COCK', 'PUSSY', 'WHORE', 'SLUT', 'RETARD',
+  'PENIS', 'VAGINA', 'BOOB', 'PORN', 'HENTAI', 'CUMSHOT', 'BLOWJOB', 'JIZZ', 'PEDOPHIL', 'HITLER', 'SIEGHEIL', 'KKK', 'WANK', 'TWAT', 'BASTARD', 'ASSHOLE', 'DILDO',
+  'KUNTA', 'TYPP', 'HELVIT', 'DJOFUL', 'ANDSKOT', 'FOKK', 'RASSGAT', 'DRUSL', 'NAUDG', 'HOMMATITT'];
+const MEET = ['NIGG', 'NIGA', 'FAG', 'NAZI']; // Not looked for where two words meet: ARNI GAUTI, BJARNI GG, OLAF AGUST and ANNA ZIMSEN are fine names.
+const SHORT = ['ASS', 'TIT', 'TITS', 'SEX', 'CUM', 'FAP', 'GAY', 'HOMO', 'PISS', 'POO', 'POOP', 'JEW', 'KYS', 'FU', 'STFU', 'WTF', 'RAPE',
+  'KUNT', 'PEDO', 'NEGRO', 'HOMMI', 'IABB']; // IABB is 1488, read as letters.
 function rude(name) {
-  const flat = name.replace(/[ _-]/g, '').replace(/0/g, 'O').replace(/1/g, 'I').replace(/3/g, 'E').replace(/4/g, 'A').replace(/5/g, 'S').replace(/7/g, 'T').replace(/8/g, 'B');
-  // HORA is refused, but not in THORA, THORARINN and HORATIO (real names). A 6 or a 9 can stand for a G.
-  return SHORT.includes(flat) || /(?<!T)HORA(?!TI)/.test(flat) || /NIGG[AEU]|FAGGOT/.test(flat.replace(/[69]/g, 'G')) || LONG.some((w) => flat.includes(w));
+  const plain = name.replace(/0/g, 'O').replace(/1/g, 'I').replace(/3/g, 'E').replace(/4/g, 'A').replace(/5/g, 'S').replace(/7/g, 'T').replace(/8/g, 'B');
+  const flat = plain.replace(/[ _-]/g, '');
+  // The same, but two real words (3 letters or more, or a GG at the end) stay apart. N I G G A is still one word.
+  const apart = plain.split(/[ _-]+/).reduce((a, w) => a + (a.split(' ').pop().length > 2 && (w.length > 2 || w === 'GG') ? ' ' : '') + w, '');
+  // HORA is not in LONG, because Thora, Thorarinn and Horatio are real names. A 6 or 9 can stand for a G, but only in these
+  // two words: in every word it would hit names like ALFA99.
+  return SHORT.includes(flat) || /(?<!T)HORA(?!TI)/.test(flat) || /NIGG[AEU]|FAGGOT/.test(flat.replace(/[69]/g, 'G')) || LONG.some((w) => flat.includes(w)) || MEET.some((w) => apart.includes(w));
 }
 // Icelandic and accented letters become plain ones, as in js/arcade.js: ÞÓRA is THORA and ÓLIVER is OLIVER.
-const plainName = (v) => String(v || '').toUpperCase().replace(/Þ/g, 'TH').replace(/Æ/g, 'AE').replace(/Ð/g, 'D').replace(/Ø/g, 'O').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-const cleanName = (v) => plainName(v).replace(/[^A-Z0-9 _-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 12);
+const plainName = (v) => String(v || '').toUpperCase().replace(/Þ/g, 'TH').replace(/Æ/g, 'AE').replace(/Ð/g, 'D').replace(/Ø/g, 'O').replace(/Ł/g, 'L').replace(/Đ/g, 'D').replace(/Œ/g, 'OE').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const cleanName = (v) => plainName(v).replace(/[^A-Z0-9 _-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 12).trim();
 const num = (v, lo, hi) => (typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi ? v : null);
 
 export default {
@@ -78,7 +84,12 @@ export default {
     if (!CODE.test(code)) return new Response('Bad code', { status: 400 });
     if (tooManyJoins(request)) return new Response('Too many rooms from here. Try again in a few minutes.', { status: 429 });
     const rooms = m[1] ? env.QUIZ : env.ROOMS;
-    return rooms.get(rooms.idFromName(code)).fetch(request);
+    const res = await rooms.get(rooms.idFromName(code)).fetch(request);
+    if (res.status !== 409) return res;
+    // Refused: a plain line, just to say why, then closed.
+    const msg = await res.text(), [client, server] = Object.values(new WebSocketPair());
+    server.accept(); server.send(JSON.stringify({ t: 'error', msg })); server.close(4000, 'refused');
+    return new Response(null, { status: 101, webSocket: client });
   },
 };
 
@@ -125,12 +136,7 @@ export class RaceRoom extends DurableObject {
     const others = this.players();
     // Empty for too long: the room is over. The alarm wipes it, but one left behind by a restart has no alarm.
     if (this.room && !old && !others.length && !(Date.now() - this.room.at < EMPTY)) { this.room = null; await this.ctx.storage.deleteAll(); }
-    const refuse = (msg) => {
-      server.accept(); // A plain line, just to say why, then closed.
-      server.send(JSON.stringify({ t: 'error', msg }));
-      server.close(4000, 'refused');
-      return new Response(null, { status: 101, webSocket: client });
-    };
+    const refuse = (msg) => new Response(msg, { status: 409 }); // worker.js tells the player (this room can go back to sleep at once).
     if (make && this.room) return refuse('taken');
     if (!make && !this.room) return refuse('No room with that code. Check the letters.');
     if (others.length >= MAX) return refuse('That room is full (8 players).');
@@ -172,7 +178,7 @@ export class RaceRoom extends DurableObject {
       // A car: passed on to the others in the race, as it is (after checking it is just a few numbers).
       if (r.phase !== 'race' || !me.racing) return;
       let c; try { c = JSON.parse(msg); } catch (e) { return; }
-      if (!Array.isArray(c) || c.length > 12 || !c.every((x) => typeof x === 'number' && Number.isFinite(x))) return;
+      if (!Array.isArray(c) || c.length > 12 || !c.every((x, i) => typeof x === 'number' && Math.abs(x) <= (i === 2 ? 150 : 1e5))) return;
       const text = '{"t":"s","id":' + me.id + ',"c":' + msg + '}';
       for (const w of this.sockets(ws)) { const p = w.deserializeAttachment(); if (p.racing) this.send(w, text); }
       return;
@@ -183,21 +189,24 @@ export class RaceRoom extends DurableObject {
     if (m.t === 'track' && host && r.phase === 'lobby') {
       const i = num(m.i, 0, TRACKS - 1);
       if (i === null || i !== Math.floor(i)) return;
-      r.track = i; this.save(); this.all(this.roomMsg());
+      if (i === r.track) return;
+      r.track = i; this.all(this.roomMsg());
+      this.saving = this.saving || setTimeout(() => { this.saving = 0; if (this.room) this.save(); }, 1000); // One save for a lot of taps on the arrows.
     } else if (m.t === 'start' && host && r.phase === 'lobby') {
       // Everyone in the room races. The grid order is drawn at random; out is the wait after the fifth red light.
       const list = this.sockets();
       const grid = list.map((w) => w.deserializeAttachment().id);
       for (let i = grid.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [grid[i], grid[j]] = [grid[j], grid[i]]; }
       for (const w of list) { const p = w.deserializeAttachment(); p.racing = true; w.serializeAttachment(p); }
-      r.phase = 'race'; r.n++; r.grid = grid; r.results = {}; r.out = 0.6 + Math.random() * 1.2;
+      r.phase = 'race'; r.began = Date.now(); r.n++; r.grid = grid; r.results = {}; r.out = 0.6 + Math.random() * 1.2;
       this.save();
       await this.ctx.storage.setAlarm(Date.now() + RACE_MAX);
       this.all({ t: 'start', race: { n: r.n, grid, out: r.out }, track: r.track, laps: LAPS });
       this.all(this.roomMsg());
     } else if (m.t === 'fin' && r.phase === 'race' && me.racing && !r.results[me.id]) {
       const time = num(m.time, 30, 3600);
-      if (time === null) return;
+      const since = (Date.now() - (r.began || 0)) / 1000; // Seconds since START RACE.
+      if (time === null || since < 200 || time > since) return; // Nobody drives 3 laps in 200 seconds, or longer than the race is going on.
       const first = !Object.keys(r.results).length;
       r.results[me.id] = { time: Math.round(time * 1000) / 1000, best: num(m.best, 1, 3600), pits: num(m.pits, 0, 20) || 0, name: me.name, slot: me.slot };
       this.save();

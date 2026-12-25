@@ -37,7 +37,7 @@
   const tried = () => cards().filter((c) => P.played[c.dataset.game]).length;
   // The most days in a row with a solved Daily Word Ladder (the first try of the day counts).
   function ladderRun() {
-    const days = [...new Set((Array.isArray(P.ladderDays) ? P.ladderDays : []).map(String))].sort();
+    const days = [...new Set((Array.isArray(P.ladderDays) ? P.ladderDays : []).map(String))].filter((d) => !Number.isNaN(Date.parse(d + 'T12:00:00Z'))).sort();
     let best = 0, run = 0, prev = '';
     days.forEach((d) => {
       const next = prev && new Date(Date.parse(prev + 'T12:00:00Z') + 864e5).toISOString().slice(0, 10);
@@ -135,12 +135,13 @@
   // A link like ?play=stack&beat=40&from=OLIVER (or ?daily&on=2026-11-21&beat=...) from the "Challenge a friend" button.
   const q = new URLSearchParams(location.search);
   let chal = null;
-  if (q.has('beat') && Number.isFinite(Number(q.get('beat')))) {
+  if (/^\d{1,8}(\.\d+)?$/.test(q.get('beat') || '')) {
     const day = q.has('daily') ? q.get('on') || A.today() : null;
     const gid = day ? A.dailyGame(day) : q.get('play');
-    const from = String(q.get('from') || '').toUpperCase().replace(/[^A-Z0-9 _-]/g, '').slice(0, 12) || 'Your friend';
+    const from = String(q.get('from') || '').toUpperCase().replace(/[^A-Z0-9 _-]/g, '').slice(0, 12).trim() || 'Your friend';
     // board: a game with a board per track (Apex GP) also says which track (&board=gpvalley).
-    const board = !day && q.get('board') && /^[a-z]+$/.test(q.get('board')) ? q.get('board') : gid;
+    const its = ((gid && card(gid) && card(gid).dataset.boards) || '').split(',').map((b) => b.split(':')[0]);
+    const board = !day && its.includes(q.get('board')) ? q.get('board') : gid;
     if (gid && (card(gid) || day) && (!day || day === A.today())) chal = { gid, board, day, score: Math.round(Number(q.get('beat'))), from, won: false };
   }
   const chalBox = el('div', 'chal'); chalBox.hidden = true;
