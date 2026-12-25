@@ -22,6 +22,15 @@ CREATE TABLE IF NOT EXISTS saves (
   n INTEGER NOT NULL
 );
 
+-- The pages that are open right now, for "people on the site now" on the admin page (POST /api/here). id is a random number
+-- the page made up, and until is when the row runs out. DON'T add a name or a who here: it is only for counting.
+-- worker.js makes this table by itself too.
+CREATE TABLE IF NOT EXISTS here (
+  id TEXT PRIMARY KEY,
+  game TEXT NOT NULL,
+  until INTEGER NOT NULL
+) WITHOUT ROWID;
+
 -- Player names. Each name belongs to whoever used it first, and only works with that player's 4-digit PIN.
 -- Only a hash of the PIN is kept.
 CREATE TABLE IF NOT EXISTS players (

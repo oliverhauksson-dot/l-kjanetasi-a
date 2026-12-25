@@ -59,13 +59,17 @@
 
   <!-- Overview: how the site is doing. -->
   <section class="page" id="overview" role="tabpanel" aria-labelledby="tab-overview">
+    <!-- Who is on the site right now (js/here.js tells the server, act "live" asks it). -->
+    <div class="now" id="now" hidden>
+      <p class="live"><i aria-hidden="true"></i><b id="nowpeople"></b></p>
+      <p class="nowgames" id="nowgames"></p>
+    </div>
     <div class="tiles" id="tiles"></div>
 
-    <!-- Visitors from Plausible (leaderboard/worker.js, acts "visits" and "live"). The Plausible key stays in Cloudflare. -->
+    <!-- Visitors from Plausible (leaderboard/worker.js, act "visits"). The Plausible key stays in Cloudflare. -->
     <section class="panel" id="visits">
       <div class="phead">
         <h2>Visitors (Plausible)</h2>
-        <p class="live" id="vlive" hidden><i aria-hidden="true"></i><span></span></p>
         <div class="pbtns">
           <label class="vh" for="vrange">Which days</label>
           <select id="vrange">
