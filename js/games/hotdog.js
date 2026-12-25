@@ -1,4 +1,4 @@
-/* Hot Dog Rush (working name, game id "hotdog"). Loaded on demand by js/arcade.js the first time the game is opened.
+/* Hot Dog Rush (game id "hotdog"). Loaded on demand by js/arcade.js the first time the game is opened.
    You stand inside a small hot dog stand and look out over the counter. Customers show what they want in a bubble.
    One hot dog: a bun, onions, a hot sausage from the pot, sauces, and then you give it to the one who asked for it.
    - Everything is dragged: things from the counter to the board, the finished hot dog to the customer or into the bin.
@@ -11,6 +11,8 @@
      comes again. The money is always kept.
    Days and a shop: every day has a number of customers and some early days bring something new (NEWS, dayPlan()). New toppings are unlocked in the shop.
    Between two days the money buys upgrades (UPGRADES). Day, money and upgrades are saved on this device (SAVE).
+   On jurtu.com every day that ends counts for the streak and the badges (Arcade.ended), and the best score is the most
+   money made in one day. There is no leaderboard (noBoard).
 
    How the file is laid out: 1. numbers to turn, 2. sound, 3. where things are on the screen (layout()), 4. the game,
    5. drawing things, 6. drawing the screens, 7. the shop and the cards between days.
@@ -22,7 +24,7 @@
   const TAU = Math.PI * 2, INK = '#2a1a2e';
   const FONT = '"Lilita One", "Arial Black", Impact, sans-serif';
   if (typeof FontFace === 'function' && typeof document !== 'undefined' && document.fonts) {
-    try { const f = new FontFace('Lilita One', 'url(' + (Arcade.root || '') + 'fonts/lilita-one.woff2)'); document.fonts.add(f); f.load().catch(() => {}); } catch (e) {}
+    try { const f = new FontFace('Lilita One', 'url(' + (Arcade.root || '') + 'fonts/lilita-one.woff2)'); document.fonts.add(f); f.load().then(() => game.repaint(), () => {}); } catch (e) {}
   }
 
   /* ---------- 1. Numbers to turn ---------- */
@@ -107,7 +109,8 @@
      board, and wide (computers, and phones on their side) with everything on one counter. L holds the places. */
   let L = {};
   function layout() {
-    const iw = Math.max(1, window.innerWidth), ih = Math.max(1, window.innerHeight), two = game.up.plate > 0;
+    const box = Arcade.room && Arcade.room(), two = game.up.plate > 0; // room: what the site has left for the game under its own bar.
+    const iw = Math.max(1, Math.round(box ? box.w : window.innerWidth)), ih = Math.max(1, Math.round(box ? box.h : window.innerHeight));
     if (L.iw === iw && L.ih === ih && L.two === two) return;
     const r = iw / ih, l = { iw, ih, two, tall: r < 1.2 };
     if (l.tall) {
@@ -144,17 +147,22 @@
   /* ---------- 4. The game ---------- */
   const emptyPlate = () => ({ bun: 0, saus: 0, raw: 0, crispy: 0, ket: 0, mus: 0, rem: 0, wob: 0, goal: null, wait: 0 }); // Each thing: when it was put on. goal: the customer it is for.
   const game = {
-    color: 'var(--red)', title: 'Hot Dog Rush', label: 'Dollars', quietScore: true,
+    color: 'var(--pink)', title: 'Hot Dog Rush', label: 'Dollars', bestLabel: 'Best day', quietScore: true, noBoard: true, letGoAt: true,
     intro: 'Make every hot dog the way they asked, before they get angry.',
-    hint: 'Drag things to the board, then drag the hot dog to the customer. Keys <kbd>1</kbd> to <kbd>7</kbd>, <kbd>Q</kbd><kbd>W</kbd><kbd>E</kbd> to serve, <kbd>Backspace</kbd> for the bin.',
+    hint: 'Drag with the mouse, or <kbd>1</kbd> to <kbd>7</kbd> and <kbd>Q</kbd> <kbd>W</kbd> <kbd>E</kbd> to serve. <kbd>Backspace</kbd> bin, <kbd>P</kbd> pause.',
     get W() { layout(); return L.W; }, get H() { layout(); return L.H; },
-    up: { mus: 0, raw: 0, rem: 0, pot: 0, heat: 0, plate: 0, buns: 0, coffee: 0, tips: 0, scare: 0 }, fresh: {}, knows: {}, day: 1, money: 0, served: 0, best: 0, tries: 0, inset: 0, t: 0, phase: 'menu', fx: [], pours: [], bits: [], people: [], plates: [emptyPlate()], pot: [], btns: [],
+    up: { mus: 0, raw: 0, rem: 0, pot: 0, heat: 0, plate: 0, buns: 0, coffee: 0, tips: 0, scare: 0 }, fresh: {}, knows: {}, day: 1, money: 0, served: 0, best: 0, tries: 0, sure: -9, inset: 0, t: 0, phase: 'menu', fx: [], pours: [], bits: [], people: [], plates: [emptyPlate()], pot: [], btns: [],
 
-    /* ---- Saving ---- The first test versions counted in krónur (then the save has no usd): 20 of those are 1 dollar. */
-    load() { try { const s = JSON.parse(localStorage.getItem(SAVE)); if (s && s.day > 0) { this.day = Math.floor(s.day); const per = s.usd ? 1 : 20; this.money = Math.max(0, Math.round((Number(s.money) || 0) / per)); this.served = s.served || 0; this.best = Math.round((s.best || 0) / per); this.tries = clamp(Math.floor(s.tries) || 0, 0, 5); for (const u of UPGRADES) this.up[u.id] = clamp(Math.floor(s.up && s.up[u.id]) || 0, 0, u.cost.length);
-      this.fresh = { ...s.fresh }; this.knows = s.knows ? { ...s.knows } : this.day > 1 ? { bun: 1, pot: 1, crispy: 1, ket: 1, give: 1, bin: 1 } : {}; } } catch (e) {} },
-    save(o) { try { localStorage.setItem(SAVE, JSON.stringify({ usd: 1, day: this.day, money: this.money, served: this.served, best: this.best, tries: this.tries, up: this.up, fresh: this.fresh, knows: this.knows, ...o })); } catch (e) {} },
-    wipe() { this.day = 1; this.money = 0; this.served = 0; this.best = 0; this.tries = 0; for (const u of UPGRADES) this.up[u.id] = 0; this.fresh = {}; this.knows = {}; this.save(); this.toMenu(); },
+    /* ---- Saving ---- Each player on a shared device has their own (OWN_SAVES in js/arcade.js), so everything is read again at reset(). */
+    load() {
+      if (this.unsaved) return; // Nothing can be kept on this device: carry on with what is in memory.
+      let s = null; try { s = JSON.parse(localStorage.getItem(SAVE)); } catch (e) {} s = s && typeof s === 'object' && s.day > 0 ? s : { day: 1 };
+      const n = (v) => Math.max(0, Math.round(Number(v) || 0)); this.day = Math.max(1, Math.floor(s.day)); this.money = n(s.money); this.served = n(s.served); this.best = Math.max(n(s.best), this.record()); this.tries = clamp(n(s.tries), 0, 5);
+      for (const u of UPGRADES) this.up[u.id] = clamp(n(s.up && s.up[u.id]), 0, u.cost.length); this.fresh = { ...s.fresh }; this.knows = { ...s.knows };
+    },
+    record() { return (Arcade.store && Arcade.store.get('hotdog')) || 0; }, // The best day the site knows of, also from another device.
+    save(o) { try { localStorage.setItem(SAVE, JSON.stringify({ day: this.day, money: this.money, served: this.served, best: this.best, tries: this.tries, up: this.up, fresh: this.fresh, knows: this.knows, ...o })); this.unsaved = false; } catch (e) { this.unsaved = true; } },
+    wipe(known) { this.day = 1; this.money = 0; this.served = 0; this.best = this.record(); this.tries = 0; for (const u of UPGRADES) this.up[u.id] = 0; this.fresh = {}; if (!known) this.knows = {}; this.save(); this.toMenu(); }, // known: the same player starts over, and doesn't need the help again.
 
     reset() { this.load(); this.toMenu(); },
     clear() { this.people = []; this.fx = []; this.bits = []; this.pours = []; this.drag = this.back = null; this.gull = null; this.plates = this.up.plate ? [emptyPlate(), emptyPlate()] : [emptyPlate()]; this.on = 0; this.pot = []; for (let i = 0; i < 4 + 2 * this.up.pot; i++) this.pot.push({ heat: 1, t: -9 }); this.hearts = HEARTS; this.streak = 0; this.earned = 0; this.shown = 0; layout(); },
@@ -165,8 +173,13 @@
     },
     news() { const l = TOPS.filter((q) => this.fresh[q] === this.day).map((q) => NAME[q].toLowerCase()); return NEWS[this.day] || (l.length ? 'New: ' + l.join(', ') : this.plan.n + ' customers today'); },
     busy() { return this.phase === 'day'; },
-    // Leaving the game, or a pause: what is in the hand goes back to where it was.
-    stop() { this.drop(true); wash(); },
+    // A pause, or the phone takes the finger away: what is in the hand goes back to where it was.
+    cancel() { this.drop(true); },
+    stop() { this.drop(true); wash(); if (!TOUCH) ctx.canvas.style.cursor = ''; },
+    finishNow() { if (this.phase === 'closing') this.toResult(); }, // Left at the "Closing time!" sign: the day counts.
+    // Another finger lands while one plays. True: the first one holds something and keeps it, and this one can only shoo the
+    // seagull. A thumb that just rests on the screen, on a tub or not, gives way.
+    second(p) { const d = this.drag; if (!d || (d.far <= 10 && this.t - d.t0 > 0.3) || this.t - d.at > 4) return false; this.poke(p); return true; },
     repaint() { wash(); }, // The font came late: draw the kept pictures again.
 
     /* ---- Orders and customers ---- */
@@ -287,9 +300,9 @@
       if (!k) { const c = this.people.find((q) => q.state === 'wait' && p.y > L.aw && p.y < L.cy && Math.abs(p.x - L.px[q.slot]) < (L.px[1] - L.px[0]) / 2); if (c && bun) this.say(L.px[c.slot], L.py + 84 * L.ps, 'Drag it to me', '#fff', 0.8); return; }
       if (k === 'dog') { this.on = i; if (!this.plates[i].bun) return; } else if (!this.can(k)) return this.no(k, 'Unlock it in the shop');
       const s = k === 'pot' ? this.hot() : undefined; if (k === 'pot') { if (!s) return this.no('pot', 'Not hot yet'); s.held = true; }
-      const h = this.home(k, i); this.back = null; this.pours = this.pours.filter((q) => q.k !== k); this.drag = { k, i, s, px: h.x, py: h.y, x0: p.x, y0: p.y, t0: this.t, far: 0 }; snd.pick(); this.move(p);
+      const h = this.home(k, i); this.back = null; this.pours = this.pours.filter((q) => q.k !== k); this.drag = { k, i, s, px: h.x, py: h.y, x0: p.x, y0: p.y, t0: this.t, at: this.t, far: 0 }; snd.pick(); this.move(p);
     },
-    move(p) { const d = this.drag; if (!d) return; d.x = d.ix = p.x; d.y = p.y; d.iy = p.y - (TOUCH ? (d.k === 'dog' ? 30 : 44) : 0); d.far = Math.max(d.far, Math.hypot(p.x - d.x0, p.y - d.y0)); const q = this.gull; if (q && !q.off && !q.got && d.far > 10 && Math.hypot(p.x - q.x, p.y - q.y) < 56 * Math.max(L.u, 0.8)) this.shoo(); }, // Waving at the seagull with full hands works too.
+    move(p) { const d = this.drag; if (!d) return; d.at = this.t; d.x = d.ix = p.x; d.y = p.y; d.iy = p.y - (TOUCH ? (d.k === 'dog' ? 30 : 44) : 0); d.far = Math.max(d.far, Math.hypot(p.x - d.x0, p.y - d.y0)); const q = this.gull; if (q && !q.off && !q.got && d.far > 10 && Math.hypot(p.x - q.x, p.y - q.y) < 56 * Math.max(L.u, 0.8)) this.shoo(); }, // Waving at the seagull with full hands works too.
     /* Where a thing lands if it is let go now. It doesn't have to be on the board: near it is enough, and so is more than half of
        the way there. Only what stays at its own place, or goes away from the board, flies back. */
     boardAt(d) {
@@ -317,17 +330,20 @@
       if (c) { if (!this.serve(c.slot, d.i, at)) home(); } else if (j >= 0) { [this.plates[d.i], this.plates[j]] = [this.plates[j], p]; for (const q of this.pours) q.i = this.plates.indexOf(q.p); this.on = j; snd.bun(); } else home();
     },
     /* ---- Fingers, mouse and keys ----  The shell calls press(true) and then point() when a finger lands (js/arcade.js). */
-    press(down, lost) { if (down) this.armed = true; else { this.armed = false; this.drop(lost); } },
-    point(p) {
-      this.mouse = p; if (!this.armed) { this.move(p); return; } this.armed = false;
+    press(down, lost) { if (down) this.armed = true; else { this.armed = false; this.drop(lost === true); this.show(); } },
+    point(p) { this.mouse = p; if (this.armed) this.pressAt(p); else this.move(p); this.show(); },
+    show() { if (!TOUCH) ctx.canvas.style.cursor = this.cursor(); }, // The hand that grabs.
+    pressAt(p) {
+      this.armed = false;
       if (!this.busy()) { const b = this.btns.find((q) => inBox(p, q)); if (b) this.button(b.id); return; }
-      if (this.pt < 0.3 || this.poke(p)) return; this.drop(); this.grab(p);
+      if (this.pt < 0.3 || this.poke(p)) return; this.drop(true); this.grab(p); // Another finger took over: what the first one held goes home.
     },
     // A tap on the seagull. A second finger may do this while the first one drags.
     poke(p) { const q = this.gull; return !!(this.busy() && q && !q.off && !q.got && Math.hypot(p.x - q.x, p.y - q.y) < 84 * Math.max(L.u, 0.8) && this.shoo()); },
     key(e, down) {
-      const c = e.code;
-      if (!down || e.repeat) return;
+      const c = e.code; if (!down || e.ctrlKey || e.metaKey || e.altKey) return;
+      if ((c === 'Tab' || c === 'Backspace') && this.busy() && e.preventDefault) e.preventDefault(); // They would jump to a button of the page, or go back.
+      if (e.repeat) return;
       if (!this.busy()) {
         if (this.phase === 'shop' && /^(Digit|Numpad)\d$/.test(c)) { const u = this.wares()[(Number(c.slice(-1)) + 9) % 10]; if (u) this.button('buy-' + u.id); return; }
         if (c === 'Enter' || c === 'Space' || c === 'NumpadEnter') { const b = this.btns.find((q) => q.main); if (b) this.button(b.id); } return;
@@ -343,6 +359,7 @@
       if (this.pt < (this.phase === 'shop' ? 0.7 : 0.35)) return; // A double click on the last card must not buy or skip anything.
       if (id === 'open') { snd.bell(); this.startDay(); }
       else if (id === 'shop') { snd.tick(); this.openShop(); }
+      else if (id === 'again') { snd.tick(); if (this.t - this.sure < 3) { this.sure = -9; this.wipe(true); } else this.sure = this.t; } // Asks once more first.
       else if (id.startsWith('buy-')) {
         const u = UPGRADES.find((q) => q.id === id.slice(4)), n = this.up[u.id];
         if (n >= u.cost.length || (this.boughtId === u.id && this.t - this.bought < 0.4)) return; if (this.money < u.cost[n]) { this.poor = this.t; this.poorId = u.id; snd.nope(); return; }
@@ -398,7 +415,7 @@
       const s = this.st, won = this.hearts > 0; this.phase = 'result'; this.pt = 0; this.won = won;
       const joy = s.sold ? s.joy / s.sold : 0; this.stars = !won ? 0 : s.lost === 0 && joy >= 0.42 ? 3 : s.lost <= 1 ? 2 : 1;
       this.rec = won && this.earned > this.best && this.best > 0; if (this.earned > this.best) this.best = this.earned;
-      if (won) this.day++; this.tries = won ? 0 : Math.min(5, this.tries + 1); this.save(); snd.done(won); // tries: a day that comes again is a little kinder every time.
+      if (won) this.day++; this.tries = won ? 0 : Math.min(5, this.tries + 1); this.save(); snd.done(won); if (Arcade.ended) Arcade.ended(this.earned); // tries: a day that comes again is a little kinder every time.
     },
     say(x, y, text, col, d) { this.fx.push({ kind: 'say', x, y, text, col, t: 0, d }); },
     coins(x, y, n) { for (let i = 0; i < n; i++) this.fx.push({ kind: 'coin', x: x + rand(-24, 24), y: y + rand(-16, 16), t: -i * 0.05, d: 0.6 }); },
@@ -722,11 +739,12 @@
   function card(w, h, y = L.H / 2) { const x = L.W / 2, k = back(game.pt / 0.3), z = lerp(0.9, 1, k); g.fillStyle = 'rgba(14,8,32,' + 0.5 * clamp(game.pt * 5, 0, 1) + ')'; g.fillRect(0, 0, L.W, L.H); g.translate(x, y); g.scale(z, z); g.translate(-x, -y); rr(x - w / 2, y - h / 2 + 8, w, h, 24); fill(INK); rr(x - w / 2, y - h / 2, w, h, 24); fill('#fff3dc'); stroke(INK, 4); return { x, t: y - h / 2, b: y + h / 2 }; }
   const zoom = () => (L.tall ? clamp(L.H / 760, 0.8, 1) : clamp(L.H / 800, 0.8, 1.3));
   function menuCard() {
-    const z = zoom(), { W, H } = L, x = W / 2, w = Math.min(W - 24, 470 * z), b = { x, y: L.boards[0].y }; g.fillStyle = 'rgba(14,8,32,.34)'; g.fillRect(0, 0, W, H);
+    const z = zoom(), { W, H } = L, x = W / 2, w = Math.min(W - 24, 470 * z); g.fillStyle = 'rgba(14,8,32,.34)'; g.fillRect(0, 0, W, H);
     const ty = L.tall ? H * 0.2 : H * 0.25, j = calm() ? 0 : Math.sin(game.t * 2) * 0.012; g.save(); g.translate(x, ty); g.rotate(-0.03 + j); text('HOT DOG', 0, -34 * z, 74 * z, '#fff', { out: INK, ow: 15 * z, max: W - 40 }); text('RUSH', 0, 34 * z, 82 * z, '#ffd23f', { out: INK, ow: 15 * z }); g.restore();
     const dw = Math.min(W * 0.72, 360 * z); hotdog(x, ty + 132 * z, dw, { saus: 1, raw: true, crispy: true, ket: true, mus: true, rem: true }, true); const y = L.tall ? H * 0.56 : ty + 285 * z, first = game.day === 1 && game.served === 0;
     rr(x - w / 2, y - 48 * z, w, 96 * z, 20); fill('rgba(26,16,40,.86)'); text(first ? 'Make it the way they asked,' : 'Day ' + game.day, x, y - 18 * z, (first ? 24 : 32) * z, '#fff', { max: w - 28 }); text(first ? 'before they get angry.' : 'You have ' + usd(game.money), x, y + 18 * z, 24 * z, first ? '#fff' : '#ffd23f', { max: w - 28 });
-    button('open', x, y + 102 * z, Math.min(w, 330 * z), 70 * z, first ? 'Open the stand' : 'Open day ' + game.day, { main: true, fs: 32 * z }); if (!first) button('shop', x, y + 176 * z, Math.min(w, 210 * z), 50 * z, 'Shop', { fs: 23 * z }); b.x = 0;
+    button('open', x, y + 102 * z, Math.min(w, 330 * z), 70 * z, first ? 'Open the stand' : 'Open day ' + game.day, { main: true, fs: 32 * z }); if (!first) button('shop', x, y + 176 * z, Math.min(w, 210 * z), 50 * z, 'Shop', { fs: 23 * z });
+    if (game.day > 1) { const sure = game.t - game.sure < 3; button('again', x, y + 232 * z, Math.min(w, 210 * z), 36 * z, sure ? 'Sure? ' + TAP + ' again' : 'Start from day 1', { fs: 17 * z }); }
   }
   function resultCard() {
     const z = zoom(), s = game.st, w = Math.min(L.W - 20, 460 * z), h = 500 * z, c = card(w, h), won = game.won, d = won ? game.day - 1 : game.day; text(won ? 'Day ' + d + ' done!' : 'Closed early', c.x, c.t + 48 * z, 42 * z, won ? '#d8323c' : '#6a4a9c', { max: w - 40 });
@@ -776,5 +794,6 @@
     g.restore(); g.save(); if (game.phase === 'menu') menuCard(); else if (game.phase === 'result') resultCard(); else if (game.phase === 'shop') { shopCard(); effects(); } g.restore();
   }
 
+  if (Arcade.on) Arcade.on('own', () => { game.unsaved = false; }); // Another player on this device: reset() reads their save.
   Arcade.register('hotdog', game);
 })();
