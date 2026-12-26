@@ -259,6 +259,8 @@
         }
       } else if (s === 'show' && this.showT > 0.5) this.next();
     },
+    // The game is paused (or the phone takes the finger away) with the rod swung back: the rod comes down again, nothing is cast.
+    cancel() { if (this.state === 'charge') { this.state = 'aim'; this.charge = 0; this.held = false; } },
     onRelease() {
       if (this.state === 'charge') this.cast();
     },
@@ -378,7 +380,7 @@
       this.state = 'aim'; this.landed = null;
     },
     // Leaving while the last catch still shows after sunset: the day is over, so the score counts.
-    finishNow() { if (this.left <= 0 && ['lift', 'show', 'lost'].includes(this.state)) this.finish(); },
+    finishNow() { if (this.left <= 0 && ['fight', 'lift', 'show', 'lost'].includes(this.state)) this.finish(); },
     finish() {
       if (this.state === 'done') return;
       this.state = 'done';

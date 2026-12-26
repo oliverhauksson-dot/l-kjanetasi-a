@@ -618,6 +618,7 @@
       if (down && !e.repeat && c === 'KeyL') { this.click('levels'); return; } if (down && !e.repeat && c === 'KeyR') { this.start(this.level); return; }
       if (KEYS.includes(c) && !e.repeat) { this.press(down); this.tapped = false; if (this.wait) this.go(); }
     },
+    esc() { if (!this.page) return false; this.click('close'); return true; }, // Esc closes the list of levels first, not the game.
     stop() {},
 
     draw() {

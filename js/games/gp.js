@@ -423,6 +423,7 @@
       const me = this.me;
       // You (or the autopilot after the finish, in the pits, and in tests).
       this.drive(me, dt);
+      me.parked = me.v < 1 && !me.pit ? (me.parked || 0) + dt : 0; // Seconds your car has stood still outside its box (see aiStep).
       for (const c of this.cars) if (c.ai) this.aiStep(c, dt);
       if (this.net) this.netStep(dt);
       this.contacts();
@@ -605,7 +606,9 @@
       if (c.d < lo || c.d > hi) {
         const into = c.d > hi ? 1 : -1, nd = c.d > hi ? hi : lo;
         const rel = wrapA(c.th - tr.ang[i]), sinr = Math.sin(rel) * into; // How straight into the wall the car is going.
-        const p = at(tr, c.s, nd); c.x = p.x; c.z = p.z; c.d = nd;
+        // Straight sideways from the nearest point of the track, as locate() measures it. (By way of at() a car against a wall in a
+        // bend was put back a little every step, and stood still with its wheels turning.)
+        c.x -= tr.tz[i] * (nd - c.d); c.z += tr.tx[i] * (nd - c.d); c.d = nd;
         if (sinr > 0) {
           const hit = c.v * sinr;
           c.v *= Math.max(0.35, 1 - 1.2 * sinr);
@@ -714,7 +717,12 @@
         let gap = o.s - c.s; if (gap < -tr.L / 2) gap += tr.L; if (gap > tr.L / 2) gap -= tr.L;
         const lat = o.d - c.d;
         if (gap > 3 && gap < 38 && Math.abs(lat) < 2.2 && c.v > 35) c.tow = Math.max(c.tow, 1 - gap / 38);
-        if (!free) { if (gap > 0 && gap < 12 && Math.abs(lat) < 2.2) follow = Math.min(follow, o.v); continue; }
+        if (!free) {
+          // In the pit lane: wait behind the car in front, but go round one that is parked there (it stands still, and not in its box).
+          if (o.parked > 3 && gap > -8 && gap < 20 && Math.abs(o.d - want) < 2.3) { const od = Math.abs(o.d); want = tr.side * (od - 2.3 > tr.divD + 1.2 ? od - 2.3 : od + 2.3); }
+          if (gap > 0 && gap < 12 && Math.abs(lat) < 2.2 && !(o.parked > 3 && gap > 5)) follow = Math.min(follow, o.v);
+          continue;
+        }
         if (gap > 0 && gap < 30 && Math.abs(o.d - want) < 2.4 && o.v < vt + 2) {
           if (c.passT <= 0) {
             const left = o.d - 3.1, right = o.d + 3.1, okL = left > -hw + 1.2, okR = right < hw - 1.2;
@@ -877,22 +885,31 @@
     connect(code, make, tries) {
       this.leave(true);
       const name = Arcade.player && Arcade.player.lastName ? Arcade.player.lastName() : '';
-      const net = { code, make, tries, you: 0, host: 0, players: [], phase: 'lobby', track: this.ti, results: {}, race: null, error: '', lag: 0.1, pingT: 2, pingAt: 0, sendT: 0, open: false, ws: null };
-      this.net = net; this.toScreen('room');
+      const net = { code, make, tries, you: 0, host: 0, players: [], phase: 'lobby', track: this.ti, results: {}, race: null, error: '', lag: 0.1, pingT: 2, pingAt: 0, sendT: 0, open: false, ws: null, from: performance.now() };
+      this.net = net; this.toScreen('room'); this.backAt = performance.now();
       // So the room knows this phone again when its line dropped and the room has not noticed yet. The others never see it.
-      this.netKey = this.netKey || Math.random().toString(36).slice(2) + Date.now().toString(36);
+      if (!this.netKey) {
+        try { this.netKey = sessionStorage.getItem('gp:key'); } catch (e) { /* No storage: for this page only. */ }
+        this.netKey = this.netKey || Math.random().toString(36).slice(2) + Date.now().toString(36);
+        try { sessionStorage.setItem('gp:key', this.netKey); } catch (e) { /* The same. */ }
+      }
       try { net.ws = new WebSocket(raceUrl() + code + '?name=' + encodeURIComponent(name) + '&key=' + this.netKey + (make ? '&make=1&track=' + this.ti : '')); } catch (e) { this.netClosed(net); return; }
       net.ws.onopen = () => { net.open = true; };
       // Keeps the line open. Not from the game loop: that stands still while the page is in the background.
-      net.pinger = setInterval(() => this.netPing(net), 20000);
+      // Once a minute somebody who waits for the start asks if the host is still there. If not, the room makes them the host.
+      net.pinger = setInterval(() => { this.netPing(net); if (this.phase === 'room' && !this.isHost() && (net.waits = (net.waits || 0) + 1) % 3 === 0) this.netSendRaw({ t: 'host' }); }, 20000);
       net.ws.onmessage = (e) => { if (this.net === net) this.onNet(net, e.data); };
-      net.ws.onclose = () => { if (this.net === net) this.netClosed(net); };
+      net.ws.onclose = (e) => {
+        // The same browser came in again (a copied tab). This one stops here, or the two would throw each other out all the time.
+        if (e.code === 4002) net.error = 'This room is open in another tab.';
+        if (this.net === net) this.netClosed(net);
+      };
     },
     // Leave the room (quiet: without going back to the friends screen).
     leave(quiet) {
       const net = this.net;
       if (!net) return;
-      this.net = null; clearInterval(net.pinger);
+      this.net = null; clearInterval(net.pinger); clearTimeout(net.timer);
       if (net.ws) { net.ws.onclose = null; net.ws.onmessage = null; try { net.ws.close(1000); } catch (e) {} }
       this.mode = saved('gpmode', 0) === 1 ? 'tt' : 'race';
       if (!quiet) this.toScreen('friends');
@@ -901,11 +918,17 @@
       net.ws = null; clearInterval(net.pinger);
       // The code was already in use: pick another one (a few tries).
       if (net.make && net.error === 'taken' && net.tries < 5) { this.connect(newCode(), true, net.tries + 1); return; }
-      // The line dropped in the room (a phone often does that while its player sends the code to a friend): go back in.
-      // again: it was tried, and the room hasn't answered yet, so it is not tried for ever.
-      if (this.phase === 'room' && net.open && !net.error && !net.again) {
-        this.connect(net.code, false, 0);
-        if (this.net) { this.net.again = true; this.net.made = net.make || net.made; }
+      // The line dropped in the room (a phone often does that while its player sends the code to a friend): go back in,
+      // at once and then after 1, 2, 4 and 8 seconds, because the internet can be away for a moment. again: how many
+      // times it was tried. It starts over when the line has held for 10 seconds.
+      const again = net.was && performance.now() - net.from > 10000 ? 0 : net.again || 0;
+      if (this.phase === 'room' && (net.was || again) && !net.error && again < 5) {
+        net.open = false; // The room says CONNECTING...
+        net.timer = setTimeout(() => {
+          if (this.net !== net) return; // LEAVE was pressed.
+          this.connect(net.code, false, 0);
+          if (this.net) { this.net.again = again + 1; this.net.made = net.make || net.made; }
+        }, again ? 1000 * 2 ** (again - 1) : 0);
         return;
       }
       const msg = net.again ? 'Lost the connection to the room.' : net.error && net.error !== 'taken' ? net.error : net.open ? 'Lost the connection to the room.' : 'Can\'t reach the race server. Check your connection and try again.';
@@ -925,6 +948,7 @@
     },
     onNet(net, data) {
       const now = performance.now() / 1000;
+      net.deaf = 0;
       if (data === 'pong') { const rtt = now - net.pingAt; if (rtt > 0 && rtt < 3) net.lag = clamp(net.lag * 0.7 + rtt * 0.3, 0.02, 0.35); return; }
       let m; try { m = JSON.parse(data); } catch (e) { return; }
       if (!m) return;
@@ -933,7 +957,7 @@
       else if (m.t === 'error') net.error = String(m.msg || '');
       else if (m.t === 'room') {
         const was = net.players.length;
-        net.again = false; // We are in: the next time the line drops, it is tried again.
+        net.was = true; // We are in: when the line drops, it is tried again.
         net.code = m.code; net.host = m.host; net.players = m.players || []; net.phase = m.phase; net.track = m.track;
         if (this.phase === 'room' && m.track !== this.ti) this.ti = m.track;
         for (const c of this.cars) if (c.remote && !net.players.some((p) => p.id === c.id)) c.left = true;
@@ -952,18 +976,24 @@
       }
     },
     // A ping keeps the line open, and measures how long news takes. Every 20 seconds (see connect), and every 2 in a race.
-    netPing(net) { net.pingAt = performance.now() / 1000; this.netSendRaw('ping'); },
+    netPing(net) {
+      const now = net.pingAt = performance.now() / 1000;
+      // Nothing came back for 30 seconds: the line is dead, also when nothing said so.
+      if (!net.deaf) net.deaf = now;
+      else if (now - net.deaf > 30 && net.ws && this.net === net) { const ws = net.ws; ws.onclose = null; try { ws.close(); } catch (e) {} this.netClosed(net); return; }
+      this.netSendRaw('ping');
+    },
     netTick(dt) {
       const net = this.net;
       net.pingT -= dt;
-      if (net.pingT <= 0 && this.me && !MENUS.has(this.phase)) { net.pingT = 2; this.netPing(net); }
+      if (net.pingT <= 0 && this.me && !net.over && !MENUS.has(this.phase)) { net.pingT = 2; this.netPing(net); }
     },
     // In a race: send my car, and move the friends' cars.
     netStep(dt) {
       const net = this.net, tr = this.tr, me = this.me, now = performance.now() / 1000;
       if (!me) return;
       net.sendT -= dt;
-      if (net.sendT <= 0 && net.ws && net.ws.readyState === 1 && net.ws.bufferedAmount < 2000) {
+      if (net.sendT <= 0 && !net.over && net.ws && net.ws.readyState === 1 && net.ws.bufferedAmount < 2000) {
         net.sendT = 0.1;
         const r = (x, k = 100) => Math.round(x * k) / k, hr = wrapA(me.h - at(tr, me.s, me.d).a);
         const flags = (me.pit ? 2 : 0) | (me.pit && me.pit.stage === 'stop' ? 1 : 0) | (me.finished ? 4 : 0);
@@ -971,7 +1001,7 @@
       }
       for (const c of this.cars) {
         if (!c.remote || !c.net) continue;
-        const st = c.net.c, heard = now - c.net.at, num = (k) => (Number.isFinite(st[k]) ? st[k] : 0);
+        const st = c.net.c, heard = now - c.net.at, num = (k) => (Math.abs(st[k]) < 1e6 ? +st[k] : 0);
         c.stale = heard > 3;
         // Where the car is now: where it was, moved on by its speed for as long as the news took to get here.
         const v = num(2), ahead = v * Math.min(0.6, heard + net.lag), aim = num(0) + ahead;
@@ -994,7 +1024,7 @@
       for (const o of this.cars) {
         if (o === me || o.left || o.stale || !o.seen || (o.pit && o.pit.stage === 'stop')) continue;
         const ds = wrapS(o.s - me.s, tr.L), dd = o.d - me.d;
-        if (Math.abs(ds) >= LEN || Math.abs(dd) >= WID) continue;
+        if (!(Math.abs(ds) < LEN && Math.abs(dd) < WID)) continue; // Also for a number that isn't one.
         const penS = LEN - Math.abs(ds), penD = WID - Math.abs(dd), fresh = this.t - (o.bumpAt ?? -9) > 0.35;
         moved = true;
         if (penD / WID < penS / LEN) {
@@ -1066,7 +1096,7 @@
     backToRoom() {
       const net = this.net;
       if (!net || net.lost || !net.ws) { this.leave(true); this.toScreen('friends', net && net.lost ? 'Lost the connection to the room.' : ''); return; }
-      this.ti = net.track; this.toScreen('room');
+      this.ti = net.track; this.toScreen('room'); this.backAt = performance.now();
     },
     isHost() { return !!(this.net && this.net.you && this.net.host === this.net.you); },
     roomTrack(dir) {
@@ -1074,7 +1104,7 @@
       this.pickTrack(dir); this.net.track = this.ti; this.netSendRaw({ t: 'track', i: this.ti });
     },
     roomStart() {
-      if (!this.isHost() || this.net.phase !== 'lobby' || !this.ready()) return;
+      if (!this.isHost() || this.net.phase !== 'lobby' || !this.ready() || performance.now() - (this.backAt || -1e4) < 800) return; // Not the second tap of a double tap on BACK TO ROOM.
       this.netSendRaw({ t: 'start' });
     },
 
@@ -1253,7 +1283,7 @@
         this.ui.push({ x, y, w, h, hold });
       };
       if (TOUCH && this.phase !== 'done') {
-        if (!this.tilt) { button(8, H - 104, 76, 96, '◀', 'L', this.btn.L); button(90, H - 104, 76, 96, '▶', 'R', this.btn.R); }
+        if (!this.tilt || this.tiltSteer === undefined) { button(8, H - 104, 76, 96, '◀', 'L', this.btn.L); button(90, H - 104, 76, 96, '▶', 'R', this.btn.R); }
         button(W - 120, H - 112, 112, 104, 'BRAKE', 'B', this.btn.B, '#ff6b7a');
       }
       // Camera button.

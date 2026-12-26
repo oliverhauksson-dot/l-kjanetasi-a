@@ -95,7 +95,12 @@
         const bx = ROAD + i * PITCH, by = ROAD + j * PITCH;
         const px = clamp(car.x, bx, bx + BLOCK), py = clamp(car.y, by, by + BLOCK);
         const dx = car.x - px, dy = car.y - py, d = Math.hypot(dx, dy);
-        if (d >= R || d === 0) continue;
+        if (d === 0) { // Pushed right into a building in a pile-up: out again at the nearest side.
+          const l = car.x - bx, r = bx + BLOCK - car.x, t = car.y - by, b = by + BLOCK - car.y, m = Math.min(l, r, t, b);
+          if (m === l) car.x = bx - R; else if (m === r) car.x = bx + BLOCK + R; else if (m === t) car.y = by - R; else car.y = by + BLOCK + R;
+          continue;
+        }
+        if (d >= R) continue;
         const nx = dx / d, ny = dy / d;
         car.x += nx * (R - d); car.y += ny * (R - d);
         const vn = car.vx * nx + car.vy * ny;
@@ -247,6 +252,8 @@
     try {
       G.r = new T.WebGLRenderer({ antialias: lastQ >= 0 });
     } catch (e) { failed = true; G = null; return; }
+    // A computer short of graphics memory can take the 3D picture away. The game stands still until it is back.
+    { const me = G, c = G.r.domElement; c.addEventListener('webglcontextlost', () => { me.lost = true; }); c.addEventListener('webglcontextrestored', () => { me.lost = false; }); }
     G.r.shadowMap.enabled = true; G.r.shadowMap.type = T.PCFSoftShadowMap;
     G.r.setPixelRatio(1);
     G.q = 2; G.lag = 0; G.watch = 0; // Quality, see quality(): 2 = everything, 1 = smaller picture and shadows, 0 = no shadows.
@@ -376,7 +383,7 @@
     hint: '<kbd>←</kbd><kbd>↑</kbd><kbd>→</kbd><kbd>↓</kbd> or <kbd>WASD</kbd> to drive, drag anywhere on a phone, <kbd>P</kbd> to pause',
 
     // Closing the game gives the 3D picture's memory back (see Arcade.free3d). draw() builds it again next time.
-    stop() { lastQ = null; if (G) { if (Arcade.free3d) Arcade.free3d(G.r); G = null; } },
+    stop() { lastQ = null; if (T) failed = false; if (G) { if (Arcade.free3d) Arcade.free3d(G.r); G = null; } },
     reset() {
       if (failed && !T) load3d();
       this.t = 0; this.clock = 0; this.bonus = 0; this.score = 0; this.lives = LIVES;
@@ -466,7 +473,7 @@
     // Leaving in the moment after the last crash: the game is over, so the score counts.
     finishNow() { if (this.freeze > 0 && this.lives <= 0) this.finish(); },
     update(dt) {
-      if (!G) return; // Still downloading the 3D engine.
+      if (!G || G.lost) return; // Still downloading the 3D engine, or the 3D picture is gone for a moment.
       this.clock += dt;
       this.shake = Math.max(0, this.shake - dt);
       this.tickBits(dt);
@@ -576,6 +583,7 @@
     },
     // Bump a car off the traffic. Police that hit traffic hard spin out.
     dodge(c, mine) {
+      if (c.pass > 0) return;
       for (const t of this.traffic) {
         const dx = c.x - t.x, dy = c.y - t.y, d = Math.hypot(dx, dy);
         if (d >= R * 2 || d === 0) continue;
@@ -599,6 +607,7 @@
         if (Math.random() < dt * 12) this.puff(c.x, c.y, '#5a5e66', 5, 1.2);
         return;
       }
+      if (c.pass > 0) c.pass -= dt;
       const pl = this.pl;
       let aim;
       const gap = Math.hypot(pl.x - c.x, pl.y - c.y);
@@ -620,7 +629,7 @@
         const turn = Math.abs(wrap(aim - c.a));
         drive(c, aim, turn > 1.1 ? 0.25 : 1, turn > 1.1 && c.speed > 110, dt, spec);
         c.stuck = c.speed < 25 ? c.stuck + dt : 0;
-        if (c.stuck > 1) { c.back = 0.6; c.stuck = 0; }
+        if (c.stuck > 1) { c.back = 0.6; c.stuck = 0; c.pass = 2.5; } // Behind a car that can't move either: after backing up it squeezes past.
       }
       const hit = bump(c);
       if (hit > 175) this.wreck(c, 2.5);
@@ -695,10 +704,10 @@
     draw() {
       const W = this.W, H = this.H;
       if (!G && T && !failed) build();
-      if (!G) {
+      if (!G || G.lost) {
         ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
         ctx.fillStyle = C.ink; ctx.font = font(12); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText(failed ? "3D DIDN'T LOAD" : 'LOADING CITY...', W / 2, H / 2);
+        ctx.fillText(failed ? "3D DIDN'T LOAD" : G ? '3D IS COMING BACK...' : 'LOADING CITY...', W / 2, H / 2);
         if (failed) { ctx.font = font(8); ctx.fillStyle = C.muted; ctx.fillText(T ? 'This device can\'t show 3D games' : 'Check your connection and try again', W / 2, H / 2 + 24); }
         return;
       }
@@ -734,7 +743,7 @@
       });
 
       // Camera: high up and behind, tilted down at the street you're on.
-      const sh = this.shake > 0 ? this.shake * 10 : 0, cx = this.cam.x + rand(-sh, sh), cz = this.cam.y + rand(-sh, sh);
+      const sh = this.shake > 0 && !Arcade.calm() ? this.shake * 10 : 0, cx = this.cam.x + rand(-sh, sh), cz = this.cam.y + rand(-sh, sh);
       G.cam.position.set(cx, 680, cz + 380); G.cam.lookAt(cx, 0, cz - 20);
       G.sun.position.set(cx - 260, 620, cz - 300); G.sun.target.position.set(cx, 0, cz); G.sun.target.updateMatrixWorld();
 

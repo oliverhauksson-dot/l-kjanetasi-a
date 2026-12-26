@@ -58,7 +58,7 @@
     const strips = [];
     lines.filter((m) => m[1] === 'strip').forEach((m) => m[2].split(';').forEach((r) => r.trim() && strips.push(new RegExp(r.trim()))));
     const clean = (s) => { let n = norm(s); for (const r of strips) { const t = n.replace(r, ''); if (t) n = t; } return n; };
-    const P = { q, answers: [], byKey: {}, index: new Map(), exact: new Map(), no: new Map(), clean };
+    const P = { q, answers: [], byKey: {}, index: new Map(), full: new Map(), exact: new Map(), no: new Map(), clean };
     for (const m of lines) {
       if (m[1] === 'strip') continue;
       for (const item of m[2].split(';')) {
@@ -76,6 +76,7 @@
         for (const n of names) {
           const c = clean(n), x = clean(spell(n));
           if (c && !P.index.has(c)) P.index.set(c, a);
+          if (strips.length && norm(n) !== c && !P.full.has(norm(n))) P.full.set(norm(n), a); // The whole name, for typos in the part that is left out ("Blue cheeze").
           if (x && !P.exact.has(x)) P.exact.set(x, a); // With "+" and "#" spelled out, see check.
         }
       }
@@ -87,7 +88,9 @@
   // Checks what a player typed. Returns { a } for a right answer, or { why } when it is not accepted.
   function check(P, typed) {
     const t = P.clean(typed);
-    if (!t) return { why: 'Type an answer first.' };
+    if (!t) return { why: /[^\s!-\/:-@[-`{-~]/.test(String(typed || '')) ? 'Write it with the letters A to Z.' : 'Type an answer first.' };
+    const raw = norm(typed), no = P.no.get(raw) || (!P.index.has(raw) && P.no.get(raw.replace(/s$/, '')));
+    if (no) return { why: no }; // "Tulip" is no tree, although "Tulip tree" is.
     // First the answer just as it was typed, with "+" and "#" spelled out: "C" is C, not C++. Everything else goes
     // on as before, where "Romeo Juliet" finds "Romeo + Juliet".
     const exact = P.exact.get(P.clean(spell(typed)));
@@ -101,12 +104,13 @@
     for (const x of tries) if (P.no.has(x)) return { why: P.no.get(x) };
     // Small typos: 1 letter off from 5 letters on, 2 letters off from 9 letters on. Two different answers just as
     // close means we can't tell which one was meant.
-    const max = t.length >= 9 ? 2 : t.length >= 5 ? 1 : 0;
-    if (max) {
+    for (const [word, list] of [[t, P.index], [raw, P.full]]) {
+      const max = word.length >= 9 && (list === P.index || word === t) ? 2 : word.length >= 5 ? 1 : 0; // With the word that is left out still there, 2 is too many: "Golf cheese" is no "Goat cheese".
+      if (!max) continue;
       let best = max + 1, hit = null, tie = false;
-      for (const [k, a] of P.index) {
+      for (const [k, a] of list) {
         if (k.length < 4) continue;
-        const d = dist(t, k, max);
+        const d = dist(word, k, max);
         if (d < best) { best = d; hit = a; tie = false; } else if (d === best && hit && a !== hit) tie = true;
       }
       if (hit && !tie) return { a: hit };
@@ -129,8 +133,8 @@
   };
   // The same name rule as jurtu.com's leaderboards and the room server: capitals, digits, space, _ and -, at most 12.
   // Iceland's letters are made plain first, so ÞÓRA BJÖRK becomes THORA BJORK and not RA BJRK.
-  const cleanName = (v) => String(v || '').toUpperCase().replace(/Þ/g, 'TH').replace(/Ð/g, 'D').replace(/Æ/g, 'AE').replace(/[ÖØ]/g, 'O')
-    .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Z0-9 _-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 12);
+  const cleanName = (v) => String(v || '').toUpperCase().replace(/Þ/g, 'TH').replace(/Ð/g, 'D').replace(/Æ/g, 'AE').replace(/[ÖØ]/g, 'O').replace(/Ł/g, 'L').replace(/Đ/g, 'D').replace(/Œ/g, 'OE')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Z0-9 _-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 12).trim();
   const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const fmtM = (m) => Math.round(m).toLocaleString('en-US') + ' m';
 
@@ -203,16 +207,19 @@
   //   Their ids say where they are: "wband3-41" is question 41 of bank/band-3.json.
   let bankPromise = null;
   function loadBank() {
-    if (!bankPromise) bankPromise = Promise.all([
+    // The list of the bank's files comes when it comes: nothing waits for it (a request that hangs would keep the menu away).
+    if (!bankPromise) bankPromise = (
       window.UtlBank ? Promise.resolve(window.UtlBank) : new Promise((resolve, reject) => {
         const s = document.createElement('script');
         s.src = here('questions.js');
         s.onload = () => resolve(window.UtlBank);
         s.onerror = () => reject(new Error('load'));
         document.head.appendChild(s);
-      }),
-      fetch(here('bank/index.json')).then((r) => (r.ok ? r.json() : null)).catch(() => null), // Without it: hand-written only.
-    ]).then(([bank, index]) => { bank.index = index; return bank; }, (e) => { bankPromise = null; throw e; });
+      })
+    ).then((bank) => {
+      fetch(here('bank/index.json')).then((r) => (r.ok ? r.json() : null)).then((index) => { bank.index = index; }).catch(() => {}); // Without it: hand-written only.
+      return bank;
+    }, (e) => { bankPromise = null; throw e; });
     return bankPromise;
   }
   const WID = /^w([a-z]+)(\d+)-(\d+)$/;
@@ -249,7 +256,9 @@
     const index = bank.index && bank.index.cats ? bank.index.cats : null;
     const nEasy = Math.min(n, Math.round(n * EASY_SHARE)), nOther = n - nEasy;
     const nHand = index ? Math.min(nOther, Math.max(1, Math.round(nOther * 0.35))) : nOther;
-    const fresh = (list) => shuffle(list.slice()).sort((a, b) => seen.has(a.id) - seen.has(b.id)); // A stable sort: each half stays shuffled.
+    const age = new Map(recent.map((id, i) => [id, i]).reverse()); // 0 is the last one played.
+    const old = (q) => (age.has(q.id) ? age.get(q.id) : 1e9);
+    const fresh = (list) => shuffle(list.slice()).sort((a, b) => old(b) - old(a)); // New ones first (shuffled), then the ones played longest ago.
     const easy = fresh(bank.QS.filter(isEasy)), pool = fresh(bank.QS.filter((q) => !isEasy(q)));
     const topics = new Set();
     const take = (list, k) => { // The first k of the list: a new topic each, while there are new topics to take.
@@ -279,7 +288,7 @@
     const rest = pool.concat(easy);
     while (out.length < n) out.push((rest.find((q) => !out.includes(q.id)) || rest[0]).id); // Never fewer than the room asked for.
     const ids = shuffle(out.slice(0, n));
-    store.set('recent', ids.concat(recent).slice(0, 400));
+    store.set('recent', ids.concat(recent.filter((id) => !ids.includes(id))).slice(0, 400));
     return ids;
   }
 
@@ -288,20 +297,23 @@
      race-server/quiz.js, so the screens don't care which one they talk to. */
   // A random key this tab keeps, also when the page is loaded again, so the room knows it again: a player whose line dropped gets their own place and
   // points back, also while the room still thinks the old line is open. The other players never see it.
-  // One for each tab: two tabs with the same name are two players.
+  // One for each tab: two tabs with the same name are two players. But the tab writes its key down with the room, so when it was closed (gone) or
+  // the phone stopped it (nothing written for 8 seconds), a new tab that goes back to that room is the same player again.
   let pageKey = '';
-  function myKey() {
+  function myKey(code) {
     try { pageKey = pageKey || sessionStorage.getItem('utl:key') || ''; } catch (e) { /* No storage: for this page only. */ }
+    const last = pageKey || !code ? null : store.get('room', null);
+    if (last && last.key && last.code === code && (last.gone || Math.abs(Date.now() - last.at) > 8000)) pageKey = last.key;
     if (!pageKey) pageKey = Array.from({ length: 24 }, () => Math.floor(Math.random() * 36).toString(36)).join('');
     try { sessionStorage.setItem('utl:key', pageKey); } catch (e) { /* The same. */ }
     return pageKey;
   }
   function liveRoom(code, make, name, onmsg, onclose) {
     let ws, ping, closed = false;
-    try { ws = new WebSocket(SERVER + code + '?name=' + encodeURIComponent(name) + '&key=' + myKey() + (make ? '&make=1' : '')); } catch (e) { setTimeout(() => onclose('Can\'t reach the room server.'), 0); return { send() {}, close() {} }; }
-    let opened = false;
-    ws.onopen = () => { opened = true; ping = setInterval(() => { try { ws.send('ping'); } catch (e) {} }, 20000); };
-    ws.onmessage = (e) => { if (e.data === 'pong') return; let m; try { m = JSON.parse(e.data); } catch (x) { return; } onmsg(m); };
+    try { ws = new WebSocket(SERVER + code + '?name=' + encodeURIComponent(name) + '&key=' + myKey(code) + (make ? '&make=1' : '')); } catch (e) { setTimeout(() => onclose('Can\'t reach the room server.'), 0); return { send() {}, close() {} }; }
+    let opened = false, out = 0; // out: pings nobody answered. Three: the line is dead, also when nothing said so.
+    ws.onopen = () => { opened = true; ping = setInterval(() => { if (++out > 2) { const gone = ws.onclose; ws.onclose = null; try { ws.close(); } catch (e) {} gone(); return; } try { ws.send('ping'); } catch (e) {} }, 20000); };
+    ws.onmessage = (e) => { out = 0; if (e.data === 'pong') return; let m; try { m = JSON.parse(e.data); } catch (x) { return; } onmsg(m); };
     ws.onclose = () => { clearInterval(ping); if (!closed) onclose(opened ? 'The connection was lost.' : 'Can\'t reach the room server. Check the internet and try again.'); closed = true; };
     return {
       send(m) { if (ws.readyState === 1) ws.send(JSON.stringify(m)); },
@@ -342,7 +354,7 @@
       let air = 0;
       if (mode === 'endless') { air = !pts ? -1 : x.tier === 4 && r.air < AIR ? 1 : 0; r.air += air; }
       r.phase = 'reveal';
-      if (opt.onReveal) opt.onReveal(r.i, x, isLast());
+      if (opt.onReveal) opt.onReveal(r.i, x, isLast(), r.scores[name]);
       later(after, REVEAL_MS);
       emit({ t: 'reveal', i: r.i, id: r.qs[r.i], res: ans ? { [name]: { a: x.a, tier: x.tier, pts, only: false } } : {}, scores: r.scores, last: isLast(), air: r.air, airBy: air });
       emit(room());
@@ -378,7 +390,9 @@
     const me = typed;
     const S = { room: null, you: 0, name: me, solo: false, mode: 'room', bank: null, q: null, P: null, mine: null, ends: 0, reveal: null, end: null, shown: '' };
     let conn = null, tick = 0;
-    L.onEnd(() => { tick++; if (conn) conn.close(); conn = null; });
+    const keepRoom = (gone) => { if (conn && !S.solo && S.room) store.set('room', { code: S.room.code, at: Date.now(), key: myKey(), gone }); }; // To get back in fast, see myKey().
+    const stillHere = setInterval(keepRoom, 3000);
+    L.onEnd(() => { tick++; clearInterval(stillHere); keepRoom(true); if (conn) conn.close(); conn = null; });
 
     const root = el('div', 'utl');
     stage.textContent = ''; stage.appendChild(root);
@@ -414,16 +428,17 @@
       const last = store.get('room', null); // The last room joined, for 2 hours, so a dropped player can get back in fast.
       if (last && Date.now() - last.at < 2 * 3600 * 1000) code.value = last.code; code.setAttribute('autocapitalize', 'characters'); code.setAttribute('aria-label', 'Room code');
       const jb = el('button', 'btn blue', 'Join'); jb.type = 'submit';
+      code.addEventListener('focus', () => code.select());
       join.append(code, jb);
       const who = el('input', 'utl-name'); who.maxLength = 12; who.placeholder = 'YOUR NAME'; who.autocomplete = 'nickname'; who.value = typed;
       who.setAttribute('autocapitalize', 'characters'); who.setAttribute('aria-label', 'Your name'); who.spellcheck = false;
       // A room needs a name the others can see. It is remembered on this device for next time.
       const named = () => {
-        S.name = typed = cleanName(who.value); who.value = S.name;
-        if (!S.name) { note.textContent = 'Type your name first.'; who.focus(); return false; }
+        const raw = who.value.trim(); S.name = typed = cleanName(raw); who.value = S.name;
+        if (!S.name) { note.textContent = raw ? 'Write your name with the letters A to Z.' : 'Type your name first.'; who.focus(); return false; }
         store.set('name', S.name); return true;
       };
-      join.addEventListener('submit', (e) => { e.preventDefault(); const c = code.value.toUpperCase().replace(/[^A-Z]/g, ''); if (!named()) return; if (c.length !== 4) { note.textContent = 'A room code is 4 letters.'; return; } open(c, false); });
+      join.addEventListener('submit', (e) => { e.preventDefault(); const c = code.value.toUpperCase().replace(/[^A-Z]/g, ''); if (!named()) return; if (c.length !== 4) { note.textContent = 'A room code is 4 letters.'; return; } if (/[AEIOUY]/.test(c)) { note.textContent = 'Room codes have no vowels (A E I O U Y). Check the letters.'; return; } open(c, false); });
       const note = el('p', 'msg', msg || '');
       const how = el('ol', 'utl-how');
       ['Everyone gets the same question, like "Name a dog breed".', 'Type one right answer before the time runs out.',
@@ -471,7 +486,8 @@
 
     /* The Daily Dive's memory (on this phone only): today's answers, and the day streak. */
     function dailyRec(day) { const d = store.get('daily', null); return d && d.day === day && Array.isArray(d.res) ? d : null; }
-    function streakNow(day) { const s = store.get('streak', null); return s && (s.last === day || s.last === dayBefore(day)) ? s.n : 0; }
+    // The day after counts too: a player who flew west, where it is still the day before.
+    function streakNow(day) { const s = store.get('streak', null); return s && [day, dayBefore(day), dayBefore(day, -1)].includes(s.last) ? s.n : 0; }
     // day: the day of the dive that is on the screen.
     function nextDive(day) {
       const p = el('p', 'utl-next', '');
@@ -528,7 +544,8 @@
       }
       if (mode === 'endless') {
         const more = () => pickQuestions(S.bank, 10);
-        conn = soloRoom(S.name, onMsg, { mode, qs: more(), more });
+        S.oldDeep = store.get('deep', 0); // The record before this dive. It is saved after every question: a dive that is left counts too.
+        conn = soloRoom(S.name, onMsg, { mode, qs: more(), more, onReveal: (i, x, last, pts) => { if (pts * 10 > store.get('deep', 0)) store.set('deep', pts * 10); } });
         return;
       }
       conn = soloRoom(S.name, onMsg);
@@ -538,7 +555,7 @@
       if (rec.done) return;
       rec.done = true; store.set('daily', rec);
       const s = store.get('streak', null) || { n: 0, last: '', best: 0 };
-      if (s.last !== rec.day) { s.n = s.last === dayBefore(rec.day) ? s.n + 1 : 1; s.last = rec.day; s.best = Math.max(s.best || 0, s.n); store.set('streak', s); }
+      if (s.last !== rec.day && s.last !== dayBefore(rec.day, -1)) { s.n = s.last === dayBefore(rec.day) ? s.n + 1 : 1; s.last = rec.day; s.best = Math.max(s.best || 0, s.n); store.set('streak', s); }
     }
     const send = (m) => { if (conn) conn.send(m); };
 
@@ -546,8 +563,8 @@
       if (m.t === 'hi') { S.you = m.you; S.name = m.name; return; }
       if (m.t === 'room') {
         const was = S.room && S.room.phase;
-        if (!S.solo && (!S.room || S.room.code !== m.code)) store.set('room', { code: m.code, at: Date.now() });
-        S.room = m;
+        const other = !S.room || S.room.code !== m.code;
+        S.room = m; if (other) keepRoom();
         if (m.qs && m.qs.length) loadQs(m.qs).catch(() => {}); // Get this game's questions ready.
         if (m.phase === 'lobby') return lobby();
         if (m.phase === 'q') { if (!S.q || S.q.i !== m.i) question({ i: m.i, id: m.qs[m.i], secs: m.secs, left: m.left }); else whoAnswered(m.got); }
@@ -607,7 +624,7 @@
         opts.forEach((o) => { const b = el('button', o === cur ? 'on' : '', String(o)); b.type = 'button'; b.disabled = !host; b.addEventListener('click', () => fn(o)); row.appendChild(b); });
         return row;
       };
-      box.append(seg('Questions', [5, 7, 10], r.n, (n) => send({ t: 'set', n, secs: r.secs })),
+      box.append(seg('Questions', [5, 7, 10], r.n, (n) => { S.room.n = n; send({ t: 'set', n, secs: r.secs }); }),
         seg('Seconds each', [20, 30, 45], r.secs, (secs) => send({ t: 'set', n: r.n, secs })));
       if (host) {
         box.appendChild(btn(S.solo ? 'Start' : 'Start the game', 'big', () => {
@@ -656,7 +673,7 @@
       input.setAttribute('autocapitalize', 'off'); input.setAttribute('autocorrect', 'off'); input.setAttribute('enterkeyhint', 'send'); input.setAttribute('aria-label', 'Your answer');
       const go = el('button', 'btn', 'Go'); go.type = 'submit';
       form.append(input, go);
-      const fb = el('p', 'utl-fb', '');
+      const fb = el('p', 'utl-fb', ''); fb.setAttribute('role', 'status'); // Read out by screen readers.
       const give = el('button', 'link', 'I give up on this one'); give.type = 'button';
       // The sea on top: everyone hangs over the water as a name tag and drops in when they have answered.
       S.surf = window.UtlDive.surface(box, { cls: 'top' });
@@ -679,7 +696,10 @@
         form.classList.remove('shake'); void form.offsetWidth; form.classList.add('shake');
         input.select();
       });
-      give.addEventListener('click', () => { if (S.mine === null && !watching) lock(null); });
+      if (!watching && S.room && (S.room.got || []).includes(S.name)) { S.mine = false; input.disabled = go.disabled = true; give.hidden = true; fb.textContent = 'You already answered this one.'; } // Back after a dropped line.
+      // Not in the first moment: the second click of a double click on "Dive" lands here.
+      const asked = performance.now();
+      give.addEventListener('click', () => { if (S.mine === null && !watching && performance.now() - asked > 700) lock(null); });
       if (!watching && matchMedia('(pointer: fine)').matches) input.focus();
       whoAnswered(S.room ? S.room.got : []);
       const n = ++tick;
@@ -699,6 +719,10 @@
         return true;
       };
       L.frame(run);
+      // That second click also takes the typing away from the box: give it back.
+      if (!watching && matchMedia('(pointer: fine)').matches) setTimeout(() => { if (n === tick && !input.disabled) input.focus(); }, 700);
+      // A hidden page draws no frames: this sends the answer in the box there too, just before the room's own clock ends.
+      if (S.solo && !watching) setTimeout(run, Math.max(0, S.ends - performance.now()) + 20);
     }
     function whoAnswered(names) {
       if (S.shown !== 'q' || !S.surf || !S.room) return;
@@ -722,7 +746,7 @@
       box.appendChild(head);
       const names = Object.keys(m.scores);
       const tierOf = (n) => { const x = m.res[n]; return x && x.a ? x.tier : 0; };
-      const said = (n) => { const x = m.res[n], a = x && x.a ? P.byKey[x.a] : null; return a ? a.name : x && x.a ? x.a : (x ? 'gave up' : 'no answer'); };
+      const said = (n) => { const x = m.res[n], a = x && x.a ? P.byKey[x.a] : null; return a ? a.name : x && x.a ? 'an answer this page doesn\'t know' : (x ? 'gave up' : 'no answer'); }; // Never the bare text: a script could put rude words in it.
       const cards = names.map((n) => {
         const x = m.res[n], t = tierOf(n);
         return { who: n, ans: said(n), tier: t, m: TIER_PTS[t] * 10, only: !!(x && x.only), me: n === S.name, label: t ? '+' + TIER_PTS[t] : '0', mine: t ? '+' + x.pts : '0' };
@@ -814,8 +838,7 @@
 
     /* The end of an endless dive: out of air. */
     function endlessEnd(m) {
-      const pts = m.scores[S.name] || 0, depth = pts * 10, old = store.get('deep', 0);
-      if (depth > old) store.set('deep', depth);
+      const pts = m.scores[S.name] || 0, depth = pts * 10, old = S.oldDeep || 0;
       hud(fmtM(depth));
       const box = screen('end');
       box.append(el('h2', null, depth > old && old ? 'A new deepest dive!' : 'Out of air!'), el('div', 'utl-big', fmtM(depth)),

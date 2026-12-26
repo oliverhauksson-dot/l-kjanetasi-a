@@ -500,11 +500,15 @@
       if (d > 6 && Math.random() < 0.5) this.bits.push({ kind: 'star', x: p.x + rnd(-8, 8), y: p.y + rnd(-8, 8), vx: rnd(-20, 20), vy: rnd(-20, 20), g: 0, r: rnd(1.2, 2.8), c: '#fff', t: 0, life: 0.35 });
       if (this.state === 'play') this.cut(b, a, p, Math.atan2(dy, dx));
     },
+    // MODES in the middle of a run: a new best is saved first, with the Game over box.
+    leave() {
+      if (this.state === 'play' && this.mode !== 'relax' && this.score > (store.get(MODES[this.mode].board) || 0)) { this.why = 'left'; this.finish(); } else this.menu();
+    },
     tapped(from, p) {
       if (this.state === 'menu') {
         const card = CARDS.find((c) => inside(from, c) && inside(p, c));
         if (card) { snd.click(); this.begin(card.m); }
-      } else if ((this.state === 'play' || this.state === 'intro') && inside(from, PILL) && inside(p, PILL)) { snd.click(); this.menu(); }
+      } else if ((this.state === 'play' || this.state === 'intro') && inside(from, PILL) && inside(p, PILL)) { snd.click(); this.leave(); }
     },
     key(e, down) {
       if (!down || e.repeat) return;
@@ -512,7 +516,7 @@
       if (this.state === 'menu') {
         const i = ['Digit1', 'Digit2', 'Digit3'].indexOf(c), j = ['Numpad1', 'Numpad2', 'Numpad3'].indexOf(c);
         if (i >= 0 || j >= 0) { snd.click(); this.begin(ORDER[Math.max(i, j)]); } else if (c === 'Space' || c === 'Enter') { snd.click(); this.begin(this.last); }
-      } else if (c === 'KeyM' && (this.state === 'play' || this.state === 'intro')) this.menu();
+      } else if (c === 'KeyM' && (this.state === 'play' || this.state === 'intro')) this.leave();
     },
 
     /* ---------- Slicing ---------- */
@@ -734,8 +738,8 @@
         if (better) store.set('slicerelax', s);
         Arcade.best('slicerelax');
         over(null, 'You sliced ' + n + ' fruit for ' + s + ' points.' + (better && best !== null ? ' A new Relax best!' : !better && best !== null ? ' Your Relax best is ' + best + '.' : '') + combo, 'Smoothie time!');
-      } else if (this.mode === 'rush') over(s, 'You scored ' + s + ' in 60 seconds, with ' + n + ' fruit sliced.' + combo, 'Time\'s up!');
-      else over(s, (this.why === 'chilli' ? 'You sliced a hot chilli! ' : 'Three fruit got away. ') + 'Score: ' + s + ', with ' + n + ' fruit sliced.' + combo);
+      } else if (this.mode === 'rush') over(s, 'You scored ' + s + (this.why === 'left' ? '' : ' in 60 seconds') + ', with ' + n + ' fruit sliced.' + combo, this.why === 'left' ? undefined : 'Time\'s up!');
+      else over(s, (this.why === 'chilli' ? 'You sliced a hot chilli! ' : this.why === 'left' ? '' : 'Three fruit got away. ') + 'Score: ' + s + ', with ' + n + ' fruit sliced.' + combo);
     },
 
     /* ---------- Drawing ---------- */
@@ -990,7 +994,15 @@
   if (cv) {
     const mine = () => { const c = Arcade.current(); return !!c && c.id === 'slice' && Arcade.playing(); };
     const at = (e) => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; };
-    cv.addEventListener('pointerdown', (e) => { if (mine() && (e.pointerType !== 'mouse' || e.button === 0)) game.finger('down', e.pointerId, at(e)); });
+    // A swipe may start beside the picture (on a computer or a phone held sideways it is narrow): the picture then follows that finger.
+    (document.getElementById('game') || cv).addEventListener('pointerdown', (e) => {
+      if (!mine() || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      if (e.target !== cv) {
+        if (e.target.closest && e.target.closest('button, a, input, .ov, .lb, .next, .hud')) return;
+        e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+      }
+      game.finger('down', e.pointerId, at(e));
+    });
     cv.addEventListener('pointermove', (e) => {
       if (!mine() || !game.blades.has(e.pointerId)) return;
       // A fast swipe is reported in a few big steps; the browser can hand over the smaller steps in between.

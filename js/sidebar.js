@@ -27,7 +27,8 @@
   if (btn) btn.addEventListener('click', () => setOpen(!isOpen()));
   if (dim) dim.addEventListener('click', () => setOpen(false));
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && isOpen()) { setOpen(false); if (btn) btn.focus(); } });
-  const unphone = () => { if (!phone.matches && isOpen()) setOpen(false); };
+  // A link that keeps the focus would keep the slim bar of a wide screen open.
+  const unphone = () => { if (!phone.matches && isOpen()) { setOpen(false); if (side.contains(document.activeElement)) document.activeElement.blur(); } };
   if (phone.addEventListener) phone.addEventListener('change', unphone); else if (phone.addListener) phone.addListener(unphone);
 
   /* ---------- Recently played ---------- */
@@ -152,7 +153,7 @@
   function clearSearch() {
     if (box && box.value) { box.value = ''; box.dispatchEvent(new Event('input')); }
   }
-  const plain = () => location.pathname + location.search;
+  const plain = () => location.pathname.replace(/^\/{2,}/, '/') + location.search; // '//games' would be read as the name of another site.
   const hashKey = (h) => { try { return decodeURIComponent(h.slice(1)); } catch (e) { return ''; } };
   const track = (item) => { if (window.track) window.track('sidebar', { item }); };
 
@@ -190,13 +191,13 @@
   // how: 'all' for the category buttons and ◀ HOME, which stay by the games instead of going up to the top.
   function go(a, e, how) {
     const url = new URL(a.href, location.href);
-    if (url.pathname !== location.pathname) return; // Another page (Game guides, About...): the browser goes there.
+    if (url.pathname !== location.pathname || (e && (e.ctrlKey || e.metaKey || e.shiftKey))) return; // Another page (Game guides, About...) or a new tab: the browser goes there.
     e.preventDefault();
     const key = hashKey(url.hash);
     track(key || 'home');
     if (catLink(key)) {
       if (location.hash !== url.hash) history.pushState(null, '', plain() + url.hash);
-    } else if (!key && location.hash) history.pushState(null, '', plain());
+    } else if (location.hash && (!key || $(key))) history.pushState(null, '', plain()); // Also for a part of the front page, like Jurtu TV: the list is closed then.
     act(key, how || 'click');
   }
 
@@ -217,7 +218,8 @@
   // Searching looks through every game, so a picked category lets go.
   if (box) box.addEventListener('input', () => { if (current && box.value) { history.replaceState(history.state, '', plain()); show(''); } });
   // The browser's Back and Forward buttons move between the categories.
-  window.addEventListener('popstate', () => act(hashKey(location.hash), 'back'));
+  const talkStep = (e) => { const t = window.JurtuTalk; return !!(t && t.box && t.box.back(e)); }; // Only the chat window (js/talk-box.js) was closed.
+  window.addEventListener('popstate', (e) => { if (!talkStep(e)) act(hashKey(location.hash), 'back'); });
   window.addEventListener('hashchange', () => { const key = hashKey(location.hash); if (key !== current) act(key, 'back'); });
 
   // When the page opens: after js/arcade.js and js/popular.js have set up the cards.

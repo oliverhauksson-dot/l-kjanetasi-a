@@ -8,7 +8,7 @@
    What each act does is listed above "Admin" in leaderboard/worker.js. */
 (() => {
   const API = /(^|\.)jurtu\.com$/.test(location.hostname) ? 'https://pocketarcade.net' : '';
-  const V = 3; // The server tells its own number (v). A smaller one means the server is running older code than this page.
+  const V = 4; // The server tells its own number (v). A smaller one means the server is running older code than this page.
   const $ = (id) => document.getElementById(id);
   const el = (tag, cls, text) => {
     const e = document.createElement(tag);
@@ -68,12 +68,14 @@
     let data = null;
     try { data = await res.json(); } catch (e) {}
     if (res.ok && data && data.ok) return data;
-    const kind = { 403: 'wrong', 429: 'wait', 503: 'setup', 404: 'old', 405: 'old', 501: 'old' }[res.status] || 'error';
+    const crowd = res.status === 429 && !/password/i.test((data && data.error) || ''); // Only too many requests from this address (a school) in 10 seconds: no reason to lock the page.
+    const kind = crowd ? 'crowd' : { 403: 'wrong', 429: 'wait', 503: 'setup', 404: 'old', 405: 'old', 501: 'old' }[res.status] || 'error';
     throw { kind, text: data && data.error, gone: !!(data && data.gone) };
   }
   const SAY = {
     wrong: 'Wrong password.',
     wait: 'Too many wrong tries. Try again in 15 minutes.',
+    crowd: 'The server is busy. Try again in a few seconds.',
     offline: 'Could not reach the server. Check the internet and try again.',
     error: 'The server could not answer. Try again in a moment.',
     setup: 'No admin password has been set yet.',
@@ -157,16 +159,18 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => { t.hidden = true; }, undo ? 9000 : 4000);
   }
-  // A button for something that can't be undone: the first tap asks, the second one does it.
+  // A button for something that can't be undone: the first tap asks, the second one does it. A double click is one tap.
   function sure(btn, fn, ask = 'Tap again to confirm') {
     const text = btn.textContent;
-    let timer = 0;
+    let timer = 0, at = 0;
     btn.addEventListener('click', () => {
       if (!btn.classList.contains('sure')) {
+        at = Date.now();
         btn.classList.add('sure'); btn.textContent = ask;
         timer = setTimeout(() => { btn.classList.remove('sure'); btn.textContent = text; }, 4000);
         return;
       }
+      if (Date.now() - at < 400) return;
       clearTimeout(timer); btn.classList.remove('sure'); btn.textContent = text;
       fn();
     });
@@ -634,6 +638,23 @@
     loadBoard();
   }
   $('boardgame').addEventListener('change', loadBoard);
+  // Scores the server could not see coming from a real game, and that would be in a top 10.
+  function held() {
+    const ul = $('held'), list = S.held || [];
+    ul.textContent = '';
+    $('heldbox').hidden = !list.length;
+    $('heldcount').hidden = !list.length; $('heldcount').textContent = num(list.length);
+    for (const r of list) {
+      const li = el('li'), main = el('span', 'what');
+      main.append(nameBtn(r.name), el('span', 'sc', points(r.game, r.score)), el('span', 'muted', gname(r.game) + ' · ' + (r.why === 'fast' ? 'too many points for the time' : 'no proof of a real game')));
+      const yes = el('button', 'btn small', 'Put on the board'), no = el('button', 'btn small danger', 'Delete');
+      yes.type = no.type = 'button';
+      yes.addEventListener('click', () => act('heldok', { game: r.game, name: r.name }, (a) => toast(a.kept ? r.name + ' has a better score there already, so that one stays.' : r.name + "'s score is on the board.")));
+      no.addEventListener('click', () => act('heldno', { game: r.game, name: r.name }, () => toast('Deleted.')));
+      li.append(main, el('span', 'when muted', ago(r.at, S.now)), yes, no);
+      ul.append(li);
+    }
+  }
   function bin() {
     const ul = $('bin');
     ul.textContent = '';
@@ -705,11 +726,11 @@
       if (r.names.length === 1) showWho(r.names[0]); else { $('who').hidden = true; whoName = ''; }
     } catch (err) { if (err.kind === 'wrong' || err.kind === 'wait') lock(SAY[err.kind], true); else toast(err.text || SAY[err.kind] || SAY.error); }
   });
-  $('banform').addEventListener('submit', (e) => {
-    e.preventDefault();
+  $('banform').addEventListener('submit', (e) => { e.preventDefault(); if ($('banname').value.trim()) $('banbtn').click(); }); // Enter counts as the first tap.
+  $('banname').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.repeat) e.preventDefault(); }); // Enter held down is one tap too.
+  sure($('banbtn'), () => {
     const name = $('banname').value.trim();
-    if (!name) return;
-    act('ban', { name }, (r) => { $('banname').value = ''; toast(r.name + ' is banned and off every board.'); });
+    if (name) act('ban', { name }, (r) => { $('banname').value = ''; toast(r.name + ' is banned and off every board.'); });
   });
   function banned() {
     const ul = $('banned');
@@ -894,7 +915,7 @@
       btns.append(button('btn small', 'Spam', () => talkAct('talkset', { state: 'spam' }, () => toast('Moved to Spam. It is deleted after 30 days.'))));
     }
     btns.append(c.blocked ? button('btn small', 'Unblock player', () => talkAct('talkblock', { on: false }, () => toast(c.as + ' can write again.')))
-      : sure(button('btn small danger', 'Block player'), () => talkAct('talkblock', { on: true }, () => toast(c.as + ' can’t write any more.')), 'All their chats go to Spam. Sure?'));
+      : sure(button('btn small danger', 'Block player'), () => talkAct('talkblock', { on: true }, () => toast(c.as + ' is blocked in that browser.')), 'All their chats go to Spam, and that browser can’t write any more (another one still can). Sure?'));
     btns.append(sure(button('btn small danger', 'Delete chat'), () => talkAct('talkdelete', {}, () => { delete M.drafts[c.id]; toast('The chat is deleted.'); }), 'Gone for the player too. Sure?'));
     box.append(head, log, form, btns);
     log.scrollTop = stay < 0 ? log.scrollHeight : stay;
@@ -927,7 +948,7 @@
     for (const [id, name] of window.ADMIN_GAMES || []) { const o = el('option', '', name); o.value = id; pick.append(o); }
     pick.value = was;
     tiles(); drawChart(); gamesTable();
-    newest(); boardList(); bin();
+    held(); newest(); boardList(); bin();
     banned(); crashes();
     waiting(S.wait || 0);
     if (!$('messages').hidden) loadTalks();
@@ -941,5 +962,7 @@
     }
   });
 
+  // Going to another page in this tab locks the admin page: browsers keep a page for the Back button just as it was left.
+  window.addEventListener('pagehide', () => { if (key) lock(''); });
   $('key').focus();
 })();

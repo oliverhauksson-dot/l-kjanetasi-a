@@ -13,7 +13,7 @@
   if (!box || !menu) return;
 
   // Lower case, no accents, and only letters and digits, so "snap-grid", "Snap Grid" and "snapgrid" all match.
-  const norm = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  const norm = (s) => s.toLowerCase().replace(/þ/g, 'th').replace(/ð/g, 'd').replace(/æ/g, 'ae').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 
   // How many letters must change, go, come or swap places to turn a into b (Damerau-Levenshtein distance).
   function dist(a, b) {
@@ -47,13 +47,13 @@
   }
 
   const filter = () => {
-    const words = norm(box.value).split(' ').filter(Boolean);
+    const typed = box.value.trim(), words = norm(typed).split(' ').filter(Boolean);
     let shown = 0;
     menu.querySelectorAll('[data-game]').forEach((card) => {
       const h = card.querySelector('h2');
       const name = norm(h ? h.textContent : card.dataset.game);
       const text = name + ' ' + name.replace(/ /g, ''); // "snap grid" and "snapgrid" both find Snap Grid.
-      const hit = words.every((w) => text.includes(w));
+      const hit = words.length ? words.every((w) => text.includes(w)) : !typed; // Only a "?" or a smiley: no game has that.
       card.hidden = !hit;
       // A name that starts with the search (or has a word that does) comes first.
       const first = words.length && (' ' + name).includes(' ' + words[0]);
@@ -65,9 +65,9 @@
     // No name has it: show the closest games instead, the closest first.
     const near = shown === 0 && words.length ? closest([...menu.querySelectorAll('[data-game]')], words) : [];
     near.forEach((card, i) => { card.hidden = false; card.style.order = String(i - near.length); });
-    document.getElementById('home').classList.toggle('searching', words.length > 0);
+    document.getElementById('home').classList.toggle('searching', !!typed);
     none.hidden = shown > 0;
-    if (shown === 0) none.querySelector('b').textContent = box.value.trim();
+    if (shown === 0) none.querySelector('b').textContent = typed;
     const mean = document.getElementById('gmean'); if (mean) mean.hidden = !near.length;
   };
 
@@ -99,7 +99,7 @@
     if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
     const t = document.activeElement;
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
-    if (box.offsetParent === null) return; // The front page isn't showing.
+    if (box.offsetParent === null || document.querySelector('.signin-pop')) return; // The front page isn't showing, or a box is open over it.
     e.preventDefault(); box.focus();
   });
   // The browser can refill the box when you come back to the page, so filter once at the start.

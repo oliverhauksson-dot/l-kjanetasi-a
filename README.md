@@ -114,7 +114,7 @@ run of yet: once a player's run is there, the bot never comes back on that chann
 their device (`arcade:tv-mine`), so their TV shows it even if the server could not be reached.
 
 A game with a crown (Snake, `js/crown.js`) has one more run on its channel: the run that won the crown, with a crown
-by the name and "The run that took the crown from OLIVER". The server keeps it for as long as the one who won it is
+by the name and "The run that took the crown from OLIVER". The TV shows it for as long as the one who won it is
 number 1. On the day it was won it takes turns with the best run of the day, and after that it is one of the runs that
 come by on days nobody plays ("The crown's run" in `js/tv.js` and `leaderboard/worker.js`).
 

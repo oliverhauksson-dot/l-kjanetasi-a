@@ -51,7 +51,7 @@
   <nav class="tabs" role="tablist" aria-label="Admin pages">
     <button role="tab" type="button" id="tab-overview" aria-controls="overview" aria-selected="true">Overview</button>
     <button role="tab" type="button" id="tab-messages" aria-controls="messages" aria-selected="false">Messages <b class="count" id="waitcount" hidden></b></button>
-    <button role="tab" type="button" id="tab-scores" aria-controls="scores" aria-selected="false">Scores</button>
+    <button role="tab" type="button" id="tab-scores" aria-controls="scores" aria-selected="false">Scores <b class="count" id="heldcount" hidden></b></button>
     <button role="tab" type="button" id="tab-names" aria-controls="names" aria-selected="false">Names</button>
     <button role="tab" type="button" id="tab-crashes" aria-controls="crashes" aria-selected="false">Crashes <b class="count" id="crashcount" hidden></b></button>
   </nav>
@@ -145,6 +145,11 @@
 
   <!-- Scores: look through the boards and take out scores that are cheated. -->
   <section class="page" id="scores" role="tabpanel" aria-labelledby="tab-scores" hidden>
+    <section class="panel" id="heldbox" hidden>
+      <div class="phead"><h2>Scores to check</h2></div>
+      <p class="muted small">These would be in a top 10, but the server can't see that they come from a real game. That can be a cheater, or a player whose internet was gone. Nobody sees them until you put them on the board. After 30 days they are deleted.</p>
+      <ul class="rows" id="held"></ul>
+    </section>
     <div class="two">
       <section class="panel">
         <div class="phead"><h2>Newest scores</h2></div>
@@ -193,7 +198,7 @@
         <form class="find" id="banform" autocomplete="off">
           <label class="vh" for="banname">Name to ban</label>
           <input id="banname" type="text" maxlength="12" placeholder="Name to ban" autocapitalize="characters" spellcheck="false">
-          <button class="btn" type="submit">Ban</button>
+          <button class="btn" type="button" id="banbtn">Ban</button>
         </form>
         <ul class="rows" id="banned"></ul>
       </section>
