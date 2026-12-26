@@ -19,7 +19,7 @@
     other: ['Something else', line('M5 5.5h14a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5h-7L7.5 20v-3.5H5A1.5 1.5 0 0 1 3.5 15V7A1.5 1.5 0 0 1 5 5.5ZM8.5 11h.01M12 11h.01M15.5 11h.01'), 'Write your message'],
   };
   const ICON = {
-    back: line('M14.5 5.5 8 12l6.5 6.5'), close: line('M6 6l12 12M18 6 6 18'), send: line('M4.5 12 20 4.5 15.5 20l-3.7-6.3Zm7.3 1.7L20 4.5'),
+    back: line('M14.5 5.5 8 12l6.5 6.5'), close: line('M6 6l12 12M18 6 6 18'),
     bin: line('M5 7h14M9.5 7V4.5h5V7M7 7l.8 12.5h8.4L17 7M10.5 10.5v5.5M13.5 10.5v5.5'), lock: line('M7 11V8a5 5 0 0 1 10 0v3M6 11h12a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1ZM12 14.5v2'),
     bell: line('M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15ZM10 20.5a2 2 0 0 0 4 0'), plus: line('M12 5v14M5 12h14'),
   };
@@ -54,14 +54,70 @@
   back.setAttribute('aria-label', 'Back to your messages'); bin.setAttribute('aria-label', 'Delete this chat'); shut.setAttribute('aria-label', 'Close');
   const body = el('div', 'talk-body'), foot = el('div', 'talk-foot'), oops = el('p', 'talk-oops'), form = el('form', 'talk-form');
   oops.setAttribute('role', 'status');
-  const text = el('textarea', ''), count = el('span', 'talk-count'), send = el('button', 'talk-send', icon(ICON.send));
+  const text = el('textarea', ''), count = el('span', 'talk-count'), send = el('button', 'talk-send'), sent = el('span', 'talk-who');
   text.rows = 1; text.id = 'talk-text'; text.maxLength = MOST; text.setAttribute('aria-label', 'Your message'); text.autocomplete = 'off'; text.enterKeyHint = mouse.matches ? 'send' : 'enter';
-  send.type = 'submit'; send.setAttribute('aria-label', 'Send');
-  form.append(text, count, send); foot.append(oops, form);
+  send.type = 'submit'; sent.setAttribute('role', 'status');
+  form.append(text, count, send, sent); foot.append(oops, form);
   const win = el('section', 'talk-box', el('header', 'talk-head', back, face, el('div', 'talk-t', title, sub), bin, shut), body, foot);
   win.id = 'talkbox'; win.hidden = true; win.tabIndex = -1; win.setAttribute('role', 'dialog'); win.setAttribute('aria-labelledby', 'talk-title');
   const dim = el('div', 'talk-dim'); dim.hidden = true; dim.addEventListener('click', () => close());
   document.body.append(dim, win);
+
+  /* ---------- The Send button ----------
+     The words fold away into a paper plane, the plane waits for the server, flies off when the message has arrived, and "Sent"
+     comes in its place. When it didn't arrive, the button says "Try again".
+     This is FoldSend from React Bits (reactbits.dev), Copyright (c) 2026 David Haz, MIT + Commons Clause
+     (https://github.com/DavidHDev/react-bits/blob/main/LICENSE.md), written again without React and Motion, which this site
+     doesn't have. The movements are in css/talk.css, by send.dataset.state:
+     ready -> fold -> wait (only when the server takes longer than the folding) -> fly -> done -> ready, or -> error. */
+  const FOLD = 480, FLY = 570, REST = 1700; // How long it folds, flies and says "Sent" (ms). FOLD and FLY are in css/talk.css too.
+  const calm = matchMedia('(prefers-reduced-motion: reduce)'); // Then nothing moves, only the words and the sign change.
+  const plane = (() => {
+    // The plane's lines: flat, half folded, folded. The numbers in between are worked out here: Safari can't do that in CSS.
+    const LINES = [
+      ['M4 12 Q2 11 4 10.4 L26 3.8 Q29 3 28 6 L21 28 Q20.4 30 19.3 28 L14 18 Q13.8 17.5 13.2 17.2 Z', 'M4 11 Q2 10 4 10 L28 9 Q30 9 28 11 L9 23 Q7 24 8 22 L12 16 Q12.5 15 11 14.5 Z', 'M4 9 Q2 7 5 7.4 L29 11 Q31 11.4 29 13 L9 27 Q7 28 8 26 L11 16 Q11.2 15.4 10.5 15 Z'],
+      ['M14 18 L27.5 4.5', 'M12 15 L28 10', 'M11 15.5 L29 12'],
+      ['M14 18 L14 18 L14 18', 'M12 15 L9 22 L15 18', 'M11 15.5 L16 22 L17 14.5'],
+    ];
+    const SAY = { ready: 'Send message', fold: 'Sending', wait: 'Sending', fly: 'Sending', done: 'Sent', error: 'Try again' };
+    const svg = (cls, ...d) => '<svg class="' + cls + '" viewBox="0 0 32 32">' + d.map((x) => '<path d="' + x + '" pathLength="1"/>').join('') + '</svg>';
+    const sign = el('span', 'fs-tile'), word = el('span', '');
+    sign.innerHTML = svg('fs-trail', 'M-6 17 Q55 14 148 -114', 'M2 23 Q45 22 103 -42') + '<span class="fs-plane"><svg class="fs-paper" viewBox="0 0 32 32"><path/><path/><path/></svg></span>' + svg('fs-yes', 'M5.5 16 L12.5 23 L26.5 9') + svg('fs-no', 'M5 11 A12 12 0 1 1 5 21 M5 4 V12 H13');
+    const row = el('span', 'fs-row', sign, el('span', 'fs-label', word)), back = el('span', 'fs-back');
+    row.setAttribute('aria-hidden', 'true'); send.append(back, row);
+    const paper = [...sign.querySelectorAll('.fs-paper path')];
+    const mix = (a, b, t) => { const to = b.match(/-?[\d.]+/g); let i = 0; return a.replace(/-?[\d.]+/g, (n) => +(+n + (to[i++] - n) * t).toFixed(2)); };
+    const soft = (t) => t * t * (3 - 2 * t);
+    function shape(t) { paper.forEach((e, i) => { const [a, b, c] = LINES[i]; e.setAttribute('d', t < .5 ? mix(a, b, soft(t * 2)) : mix(b, c, soft(t * 2 - 1))); }); } // t: 0 flat, 1 folded.
+    let state = '', timer = 0, frame = 0;
+    function set(to) {
+      clearTimeout(timer); cancelAnimationFrame(frame);
+      if (to === state) return;
+      state = send.dataset.state = to; sent.textContent = to === 'done' ? 'Sent' : to === 'fold' ? 'Sending' : to === 'wait' || to === 'fly' ? sent.textContent : '';
+      send.setAttribute('aria-label', to === 'error' ? 'Not sent. Try again' : SAY[to]);
+      if (to === 'ready' || to === 'done' || to === 'error') word.textContent = SAY[to]; // While it is sending the last word fades out.
+      shape(to === 'wait' || to === 'fly' ? 1 : 0);
+    }
+    set('ready');
+    return {
+      set,
+      // Answers when the plane is folded: not before that can it fly.
+      fold() {
+        set('fold');
+        if (calm.matches) { set('wait'); return null; }
+        const from = performance.now(), step = (now) => { const t = Math.min(1, Math.max(0, (now - from) / FOLD)); shape(t); if (t < 1) frame = requestAnimationFrame(step); };
+        frame = requestAnimationFrame(step);
+        return new Promise((ok) => setTimeout(() => { if (state === 'fold') set('wait'); ok(); }, FOLD));
+      },
+      fly() {
+        const land = () => { set('done'); timer = setTimeout(() => set('ready'), REST); };
+        if (calm.matches) { land(); return; }
+        set('fly'); timer = setTimeout(() => (text.value ? set('ready') : land()), FLY); // Somebody is writing the next one already: "Sent" would be in the way.
+      },
+      // Somebody writes on: the button is for the next message now.
+      typed() { if (state === 'done' || state === 'error') set('ready'); },
+    };
+  })();
 
   /* ---------- What is on it ---------- */
   let isOpen = false, view = '', cur = '', key = '', chats = [], info = {}, chat = null, kind = '', busy = false, tried = null, sending = '', from = null, run = 0, asked = 0, timer = 0, lively = 0;
@@ -84,14 +140,14 @@
   function grow() {
     text.style.height = 'auto'; text.style.height = Math.min(text.scrollHeight, 150) + 'px';
     const left = MOST - text.value.length;
-    count.textContent = left < 150 ? String(left) : ''; form.classList.toggle('has', !!text.value.trim());
+    count.textContent = left < 150 ? left + ' left' : ''; form.classList.toggle('has', !!text.value.trim());
   }
   const hint = (t) => { text.placeholder = t; grow(); };
-  function page(to) {
+  function page(to, flying) {
     const sure = win.querySelector('.talk-sure'); if (sure) sure.remove(); // "Delete this chat?" is about the chat it was asked in.
     view = to; if (to === 'chat') lively = Date.now(); tick(); say(''); body.textContent = ''; body.className = 'talk-body pg-' + to; win.dataset.page = to;
     back.hidden = to === 'list' || to === 'wait' || !chats.length; bin.hidden = to !== 'chat';
-    foot.hidden = to === 'list' || to === 'wait';
+    foot.hidden = to === 'list' || to === 'wait'; if (!busy && !flying) plane.set('ready');
     title.textContent = to === 'chat' && chat ? KINDS[chat.kind] ? KINDS[chat.kind][0] : 'Chat' : 'Talk to Jurtu';
     sub.textContent = to === 'list' && info.as ? 'You are ' + info.as : to === 'chat' && info.as ? 'You are ' + info.as : 'Private and anonymous';
   }
@@ -310,13 +366,14 @@
     }
     store(where, { text: text.value, kind, mid: tried.mid }); delete missed[where];
     if (isNew) T.note(k, { any: chats.length + 1 }); // Even if no answer comes, the message can have arrived: so it is asked about.
-    busy = true; sending = where; asked++; say(''); form.classList.add('busy'); send.disabled = true; text.readOnly = true;
-    const r = await T.ask(k, 'send', Object.assign({ text: said, mid: tried.mid }, isNew ? { kind: kind || 'other' } : { talk: id }));
-    busy = false; sending = ''; form.classList.remove('busy'); send.disabled = false; text.readOnly = false;
-    if (k !== key) return; // Another player took over while it was on its way.
+    busy = true; sending = where; asked++; say(''); send.disabled = true; text.readOnly = true;
+    const [r] = await Promise.all([T.ask(k, 'send', Object.assign({ text: said, mid: tried.mid }, isNew ? { kind: kind || 'other' } : { talk: id })), plane.fold()]);
+    busy = false; sending = ''; send.disabled = false; text.readOnly = false;
+    if (k !== key) { plane.set('ready'); return; } // Another player took over while it was on its way.
     const here = cur === id && view === on; // false: the player went to another page of the window in the meantime.
     if (!here && view === 'chat' && chat && !chat.msgs) refresh(); // Another chat was opened, and had to wait for this one.
     if (!r.ok) {
+      plane.set(here && !r.gone && !r.closed ? 'error' : 'ready');
       if (r.gone) { drop(id, 'That chat is not there any more. You can send this as a new message.'); return; }
       if (r.closed) { info.closed = true; if (view === 'chat' || view === 'new') shutUp(); return; }
       missed[where] = r.error;
@@ -324,14 +381,16 @@
       return;
     }
     tried = null; store(where);
-    if (!here) { if (view !== 'wait') list().then(() => { if (view === 'list') paintList(); }); return; } // 'wait': the list is on its way already.
+    if (!here) { plane.set('ready'); if (view !== 'wait') list().then(() => { if (view === 'list') paintList(); }); return; } // 'wait': the list is on its way already.
     text.value = ''; grow();
-    if (isNew) { cur = r.talk.id; chat = { id: cur, kind: r.talk.kind, done: false, msgs: null }; page('chat'); hint('Write a message'); }
+    if (isOpen) plane.fly(); else plane.set('ready');
+    if (isNew) { cur = r.talk.id; chat = { id: cur, kind: r.talk.kind, done: false, msgs: null }; page('chat', true); hint('Write a message'); }
     drawn = ''; got(r, true);
     refocus();
     if (isNew) { const l = await list(); if (l && l.ok) { sub.textContent = 'You are ' + info.as; back.hidden = false; paintAfter(); body.scrollTop = body.scrollHeight; } }
   });
-  text.addEventListener('input', () => { grow(); draft(); delete missed[spot()]; if (!text.disabled) say(''); });
+  text.addEventListener('input', () => { grow(); draft(); delete missed[spot()]; if (!text.disabled) say(''); if (!busy) plane.typed(); });
+  form.addEventListener('click', (e) => { if (e.target === form && !text.disabled) text.focus(); }); // Beside the button: still the box to write in.
   // 229: in Safari, the Enter that only finishes a Japanese, Chinese or Korean word.
   text.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229 && mouse.matches) { e.preventDefault(); form.requestSubmit ? form.requestSubmit() : send.click(); } });
 

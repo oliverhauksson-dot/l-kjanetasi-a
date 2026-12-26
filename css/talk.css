@@ -160,22 +160,86 @@ html.ticking .talk-box { bottom: calc(124px + env(safe-area-inset-bottom, 0px));
 .talk-foot { flex: none; padding: 10px 12px 12px; border-top: 1px solid var(--t-edge); background: #0b1026; }
 .talk-oops { font-size: 12.5px; line-height: 1.45; color: #ffa27a; }
 .talk-oops:not(:empty) { padding: 0 4px 9px; }
-.talk-form { position: relative; display: flex; align-items: flex-end; gap: 8px; }
+.talk-form {
+  position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 8px; padding: 0 5px 5px 0; cursor: text;
+  background: rgba(5, 6, 14, .75); border: 1px solid var(--t-edge); border-radius: 17px;
+}
+.talk-form:focus-within { border-color: var(--t-blue); box-shadow: 0 0 0 3px rgba(127, 178, 255, .25); }
 .talk-box textarea {
-  flex: 1; min-width: 0; display: block; min-height: 46px; max-height: 150px; margin: 0; padding: 11px 14px; resize: none; overflow-y: auto; scrollbar-width: thin;
-  font: 14px/1.6 var(--t-body); color: var(--t-ink); background: rgba(5, 6, 14, .75); border: 1px solid var(--t-edge); border-radius: 14px; appearance: none; -webkit-appearance: none;
+  flex: 1 1 100%; width: 100%; min-width: 0; display: block; min-height: 44px; max-height: 150px; margin: 0; padding: 11px 14px 9px; resize: none; overflow-y: auto; scrollbar-width: thin;
+  font: 14px/1.6 var(--t-body); color: var(--t-ink); background: none; border: 0; border-radius: 16px; appearance: none; -webkit-appearance: none;
 }
 .talk-box textarea::placeholder { color: #7f89a8; opacity: 1; }
-.talk-box textarea:focus { outline: none; border-color: var(--t-blue); box-shadow: 0 0 0 3px rgba(127, 178, 255, .25); }
+.talk-box textarea:focus { outline: none; }
 .talk-box textarea:disabled { opacity: .5; }
-.talk-count { position: absolute; right: 0; bottom: 50px; width: 46px; text-align: center; font-size: 11px; line-height: 1.2; color: var(--t-gold); } /* Above the Send button. */
-.talk-send { flex: none; display: grid; place-items: center; width: 46px; height: 46px; padding: 0; color: var(--t-muted) !important; background: rgba(127, 178, 255, .12); border: 0; border-radius: 14px; transition: background .15s, color .15s; }
-.talk-send .talk-i { width: 22px; height: 22px; }
-.talk-box .talk-send:disabled { opacity: .55; }
-.talk-form.has .talk-send { color: #05060e !important; background: var(--t-ink); }
-.talk-form.has .talk-send:hover { background: #fff; box-shadow: 0 0 0 4px rgba(127, 178, 255, .22); }
-.talk-form.busy .talk-send .talk-i { animation: talk-busy .7s ease-in-out infinite alternate; }
-@keyframes talk-busy { to { transform: translate(4px, -4px); opacity: .4; } }
+.talk-count { margin-right: auto; padding-left: 14px; font-size: 11px; line-height: 1.2; color: var(--t-gold); }
+
+/* The Send button: the words fold into a paper plane that flies off (js/talk-box.js, "The Send button"; after FoldSend from
+   React Bits by David Haz, see there). --w and --h: its size. The plane flies --x to the right and --h * 2.2 up. */
+.talk-send {
+  --w: 166px; --h: 42px; --x: 98px; --fold: .48s; --fly: .57s; --quick: .32s; --ease: cubic-bezier(.22, 1, .36, 1);
+  position: relative; flex: none; display: grid; place-items: center; width: var(--w); height: var(--h); padding: 0; color: #fff !important;
+  background: none; border: 0; border-radius: 13px; isolation: isolate; user-select: none; -webkit-user-select: none; transition: transform .25s cubic-bezier(.3, 1.8, .5, 1);
+}
+.talk-send > * { grid-area: 1 / 1; pointer-events: none; }
+.talk-send:active:not(:disabled) { transform: scale(.965); }
+.talk-form:not(.has) .talk-send[data-state="ready"], .talk-send[data-state="done"] { color: var(--t-ink) !important; }
+.talk-form:not(.has) .talk-send[data-state="ready"] { color: var(--t-muted) !important; }
+.talk-box .talk-send[data-state="ready"]:disabled { opacity: .55; }
+/* The coloured part behind it, which gets small around the plane. */
+.fs-back { width: 100%; height: 100%; border-radius: 13px; background: #1f49b8; box-shadow: inset 0 0 0 1px rgba(160, 190, 255, .3); transition: width var(--quick) var(--ease), border-radius var(--quick) var(--ease), background .2s; }
+.talk-form:not(.has) .talk-send[data-state="ready"] .fs-back, .talk-send[data-state="done"] .fs-back { background: #18204a; box-shadow: inset 0 0 0 1px rgba(160, 190, 255, .16); }
+.talk-form.has .talk-send[data-state="ready"]:hover .fs-back, .talk-send[data-state="error"]:hover .fs-back { background: #2a5ad8; box-shadow: inset 0 0 0 1px rgba(160, 190, 255, .5), 0 0 0 4px rgba(127, 178, 255, .16); }
+.talk-send:is([data-state="fold"], [data-state="wait"], [data-state="fly"]) .fs-back { width: calc(var(--h) + 12px); border-radius: 17px; transition-delay: .07s; }
+.talk-send[data-state="done"] .fs-back { width: 88px; }
+.fs-row { display: flex; align-items: center; justify-content: center; min-width: 0; }
+/* The words. 1fr to 0fr: as wide as they are, to nothing. */
+.fs-label { display: grid; grid-template-columns: 1fr; transition: grid-template-columns var(--quick) var(--ease), opacity .19s .11s, transform var(--quick) var(--ease), filter var(--quick) var(--ease); }
+.fs-label > span { min-width: 0; overflow: hidden; padding-left: 9px; white-space: nowrap; font: 10px/1.6 var(--t-head); letter-spacing: .2px; }
+.talk-send:is([data-state="fold"], [data-state="wait"], [data-state="fly"]) .fs-label { grid-template-columns: 0fr; opacity: 0; transform: translateX(-6px); filter: blur(3px); transition-duration: var(--quick), .07s, var(--quick), var(--quick); transition-delay: .07s, 0s, 0s, 0s; }
+.talk-send:is([data-state="fold"], [data-state="wait"], [data-state="fly"]) .fs-label > span { padding-left: 0; transition: padding-left var(--quick) var(--ease) .07s; }
+.talk-send:is([data-state="done"], [data-state="error"]) .fs-label { animation: fs-word .26s var(--ease); }
+@keyframes fs-word { from { opacity: 0; transform: translateY(5px); } }
+/* The plane, and the signs that take its place. */
+.fs-tile { position: relative; flex: none; display: grid; place-items: center; width: 19px; height: 19px; perspective: 160px; }
+.fs-tile > * { grid-area: 1 / 1; width: 100%; height: 100%; }
+.fs-tile svg { overflow: visible; fill: none; stroke: currentColor; stroke-width: 2.15; stroke-linecap: round; stroke-linejoin: round; }
+.fs-plane { transform-style: preserve-3d; animation: fs-in .18s ease-out; }
+.fs-plane path:last-child { fill: currentColor; fill-opacity: .29; stroke-width: 1.45; opacity: 0; }
+.talk-send:is([data-state="fold"], [data-state="wait"], [data-state="fly"]) .fs-plane path:last-child { opacity: .85; }
+.talk-send:is([data-state="done"], [data-state="error"]) .fs-plane, .talk-send:not([data-state="done"]) .fs-yes, .talk-send:not([data-state="error"]) .fs-no, .talk-send:not([data-state="fly"]) .fs-trail { display: none; }
+@keyframes fs-in { from { opacity: 0; transform: scale(.86); } }
+.talk-send[data-state="fold"] .fs-paper { animation: fs-fold var(--fold) linear; }
+@keyframes fs-fold {
+  0%, 100% { transform: none; }
+  33% { transform: scale(.9) rotate(-11deg) rotateX(58deg) rotateY(13deg); }
+  50% { transform: scale(.86) rotate(-16deg) rotateX(24deg) rotateY(20deg); }
+  67% { transform: scale(.9) rotate(-11deg) rotateX(-10deg) rotateY(13deg); }
+}
+.talk-send[data-state="wait"] .fs-plane { animation: fs-wait 1.15s ease-in-out infinite; }
+@keyframes fs-wait { 50% { transform: translateY(-2px) rotate(-4deg); } }
+.talk-send[data-state="fly"] .fs-plane { animation: fs-fly var(--fly) ease-in forwards; }
+@keyframes fs-fly {
+  0% { opacity: 1; transform: none; }
+  18% { opacity: 1; transform: translate(-6px, 2px) scale(.94) rotate(6deg) rotateX(23deg); }
+  46% { opacity: 1; transform: translate(calc(var(--x) * .15), calc(var(--h) * -.1)) scale(1.1) rotate(-6deg) rotateX(4deg); }
+  74% { opacity: .92; transform: translate(calc(var(--x) * .57), calc(var(--h) * -.76)) scale(.94) rotate(-23deg) rotateX(-24deg); }
+  100% { opacity: 0; transform: translate(var(--x), calc(var(--h) * -2.2)) scale(.55) rotate(-43deg) rotateX(-55deg); }
+}
+.fs-trail path { stroke-width: 2; stroke-dasharray: 0 1; opacity: 0; animation: fs-trail var(--fly) ease-in; }
+.fs-trail path + path { stroke-width: 1.5; }
+@keyframes fs-trail {
+  0% { stroke-dasharray: 0 1; stroke-dashoffset: 0; opacity: 0; }
+  40% { stroke-dasharray: .16 1; stroke-dashoffset: 0; opacity: .5; }
+  70% { stroke-dasharray: .28 1; stroke-dashoffset: -.24; opacity: .36; }
+  100% { stroke-dasharray: 0 1; stroke-dashoffset: -.98; opacity: 0; }
+}
+.fs-tile .fs-yes { stroke: var(--t-lime); stroke-width: 2.6; animation: fs-yes var(--quick) var(--ease); }
+.fs-tile .fs-no { stroke: #ffb798; stroke-width: 2.6; animation: fs-no var(--quick) var(--ease); }
+.fs-yes path { stroke-dasharray: 1 1; animation: fs-draw var(--quick) var(--ease); }
+@keyframes fs-draw { from { stroke-dashoffset: 1; } }
+@keyframes fs-yes { from { opacity: 0; transform: scale(.65) rotate(-10deg); } }
+@keyframes fs-no { from { opacity: 0; transform: scale(.65) rotate(-120deg); } }
 
 /* ---------- Phones: it comes up from the bottom and fills the screen ---------- */
 @media (max-width: 559px), (max-height: 520px) {
@@ -195,15 +259,28 @@ html.ticking .talk-box { bottom: calc(124px + env(safe-area-inset-bottom, 0px));
   .talk-box[data-page="chat"] .talk-ava { display: none; } /* Room for "You are Sleepy Penguin 42". */
   .talk-box[data-page="chat"] .talk-t p { white-space: normal; }
   /* 16px: iPhones don't zoom in on it. And never higher than what the keyboard leaves, or the Send button is cut off. */
-  .talk-box textarea { font-size: 16px; line-height: 1.4; max-height: clamp(46px, calc(var(--talk-h, 100vh) - 122px), 150px); }
+  .talk-box textarea { font-size: 16px; line-height: 1.4; max-height: clamp(44px, calc(var(--talk-h, 100vh) - 160px), 150px); }
+  .talk-send { --h: 44px; }
+  .talk-box.typing .talk-head { min-height: 52px; padding-block: 4px; }
+  .talk-box.typing .talk-foot { padding: 7px 8px 8px; }
   .talk-box.typing .talk-body { padding-block: 6px; }
   .talk-box { font-size: 15px; }
   .talk-kind { min-height: 44px; }
 }
-@media (max-height: 520px) { .talk-head { min-height: 48px; padding-block: 2px; } }
+/* A phone held sideways: only the plane, beside the words. */
+@media (max-height: 520px) {
+  .talk-head { min-height: 48px; padding-block: 2px; }
+  .talk-form { flex-wrap: nowrap; align-items: flex-end; padding: 1px 1px 1px 0; }
+  .talk-box textarea { flex: 1 1 0; width: auto; max-height: clamp(44px, calc(var(--talk-h, 100vh) - 92px), 150px); }
+  .talk-count { margin: 0 0 16px; padding: 0; }
+  .talk-send { --w: 44px; --x: 24px; }
+  .fs-tile .fs-trail { transform: scaleX(.28); transform-origin: 40% 50%; } /* It climbs steeper here. */
+  .fs-label, .talk-send:is([data-state="done"], [data-state="error"]) .fs-label { display: none; }
+  .talk-send[data-state] .fs-back { width: 100%; }
+}
 @keyframes talk-up { from { transform: translateY(40px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
-  .talk-eyes, .talk-tip, .talk-box, .talk-form.busy .talk-send .talk-i { animation: none !important; }
-  .talk-btn, .talk-word { transition: none; }
+  .talk-eyes, .talk-tip, .talk-box, .talk-send * { animation: none !important; }
+  .talk-btn, .talk-word, .talk-send, .talk-send * { transition: none !important; }
 }
 @media print { .talk-btn, .talk-tip, .talk-box, .talk-dim { display: none !important; } }
