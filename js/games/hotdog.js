@@ -7,10 +7,12 @@
    - Keys work too: they put things straight on the board.
    - A wrong hot dog stays in play, so it can be fixed. One that only lacks something costs nothing. Something nobody asked
      for costs the customer some patience, and the row.
-   - A customer who gives up costs a heart. Three hearts a day: with none left the stand closes early and the same day
+   - A customer who gives up costs a heart. Three hearts a day, more from the shop: with none left the stand closes early and the same day
      comes again. The money is always kept.
    Days and a shop: every day has a number of customers and some early days bring something new (NEWS, dayPlan()). New toppings are unlocked in the shop.
    Between two days the money buys upgrades (UPGRADES). Day, money and upgrades are saved on this device (SAVE).
+   Places (PLACES): the stand can move to five of them. Each has its own days, people, thief and view, and people there pay
+   more. All upgrades come along. Ten days at a place (DAYS) bring a prize, and the days go on after that.
    On jurtu.com every day that ends counts for the streak and the badges (Arcade.ended), and the best score is the most
    money made in one day. There is no leaderboard (noBoard).
 
@@ -33,30 +35,51 @@
   const PRICE = 5, TOPPING = 2, NICE = 1, TIP = 3; // Dollars. NICE: a PERFECT, the right hot dog while the customer's bar is still green (GREEN).
   const GREEN = 0.55, TIMES2 = 5, TIMES3 = 12;          // TIMES: right in a row for double and triple money.
   const HEARTS = 3, DIVE = 3.6; // DIVE: seconds from the first scream of the seagull until it has the hot dog.
-  const TOPS = ['raw', 'crispy', 'ket', 'mus', 'rem'];
-  const SAUCE = { ket: 1, mus: 1, rem: 1 };
-  const GULL_DAY = 4, TWO_DAY = 5, THREE_DAY = 7, FAR = 1.15; // The seagull, orders of two, three customers at once. FAR: on a wide screen everything is further apart, so all have that much more time.
-  const NEWS = { 4: 'Watch out for the seagull!', 5: 'New: some want two hot dogs', 7: 'Now three at a time' };
-  // A day: how many customers, how many at once, how long they wait and how close they come after each other (seconds).
-  function dayPlan(d) {
-    return { n: [0, 5, 7, 9, 10, 11][d] || Math.min(24, 6 + d), slots: d < THREE_DAY ? 2 : 3, wait: d < 13 ? 42 - 1.5 * (d - 1) : Math.max(14, 25.5 - 0.7 * (d - 12)), gap: Math.max(2, 9 - 0.6 * d) };
-  }
-  // What the shop sells. cost: the price of each step. The words say what the next step does.
-  // top: a topping. Until it is bought nobody orders it, and it is locked on the counter.
-  const UPGRADES = [
-    { id: 'mus', name: 'Mustard', cost: [25], text: ['People pay $2 for it'], top: 1 },
-    { id: 'raw', name: 'Raw onion', cost: [45], text: ['People pay $2 for it'], top: 1 },
-    { id: 'rem', name: 'Remoulade', cost: [80], text: ['People pay $2 for it'], top: 1 },
-    { id: 'pot', name: 'Bigger pot', cost: [45, 225], text: ['6 sausages, not 4', '8 sausages, not 6'] },
-    { id: 'heat', name: 'Hotter stove', cost: [35, 175], text: ['Sausages heat faster', 'Even faster'] },
-    { id: 'buns', name: 'Bun machine', cost: [110], text: ['Buns come by themselves'] },
-    { id: 'coffee', name: 'Hot coffee', cost: [60, 240, 550], text: ['They wait longer', 'Even longer', 'So much longer'] },
-    { id: 'tips', name: 'Tip jar', cost: [75, 275, 600], text: ['Tips are 1.5 times', 'Tips are double', 'Tips are triple'] },
-    { id: 'plate', name: 'Second board', cost: [300], text: ['Make two at once'] },
-    { id: 'scare', name: 'Scarecrow', cost: [125], text: ['Fewer seagulls'], from: GULL_DAY },
+  const TOPS = ['raw', 'crispy', 'jal', 'ket', 'mus', 'rem', 'bbq'];
+  const SAUCE = { ket: 1, mus: 1, rem: 1, bbq: 1 };
+  const GULL_DAY = 4, TWO_DAY = 5, THREE_DAY = 7, FAR = 1.15; // The seagull, orders of two, three customers at once: counted in level(), so at the later places they come sooner. FAR: on a wide screen everything is further apart, so all have that much more time.
+  const DAYS = 10;          // Days at one place until its prize.
+  // Where the stand can be. cost: moving there the first time (after that it is free). pay: everything is worth that much more.
+  // hard: how many days ahead of the harbour its first day is (dayPlan()). foe: who steals the hot dogs there (FOES). to: 'at the ...'.
+  const PLACES = [
+    { id: 'harbour', name: 'Harbour', to: 'at the harbour', cost: 0, pay: 1, hard: 0, foe: 'gull', prize: 400, cloth: ['#d8323c', '#fff6ea'] },
+    { id: 'beach', name: 'Beach', to: 'at the beach', cost: 1000, pay: 1.5, hard: 2, foe: 'crab', prize: 1000, cloth: ['#149fb4', '#fff6ea'] },
+    { id: 'city', name: 'Big city', to: 'in the big city', cost: 3500, pay: 2, hard: 4, foe: 'coon', prize: 2500, cloth: ['#ffc21a', '#3a2c57'] },
+    { id: 'stadium', name: 'Stadium', to: 'at the stadium', cost: 9000, pay: 3, hard: 9, foe: 'ball', prize: 6000, cloth: ['#2c9b4b', '#fff6ea'] },
+    { id: 'moon', name: 'The Moon', to: 'on the Moon', cost: 25000, pay: 5, hard: 13, foe: 'ufo', prize: 20000, cloth: ['#6a4ad0', '#dfe6ff'] },
   ];
-  const NAME = { bun: 'Bun', raw: 'Raw onion', crispy: 'Crispy onion', saus: 'Sausage', ket: 'Ketchup', mus: 'Mustard', rem: 'Remoulade' };
-  const STEPS = ['raw', 'crispy', 'saus', 'ket', 'mus', 'rem']; // The order things are put on in: onions under the sausage, sauces on top.
+  // name: what it is called. walks: it comes along the counter, the others fly in.
+  const FOES = { gull: { name: 'seagull' }, crab: { name: 'crab', walks: 1 }, coon: { name: 'raccoon', walks: 1 }, ball: { name: 'football' }, ufo: { name: 'UFO' } };
+  // A day: how many customers, how many at once, how long they wait and how close they come after each other (seconds).
+  // d is the level: the day at the harbour, and `hard` days more at the other places.
+  function dayPlan(d) {
+    return { n: [0, 5, 7, 9, 10, 11][d] || Math.min(20, 6 + d), slots: d < THREE_DAY ? 2 : 3, wait: d < 13 ? 42 - 1.5 * (d - 1) : Math.max(14, 25.5 - 0.7 * (d - 12)), gap: Math.max(2, 9 - 0.6 * d) };
+  }
+  // What the shop sells. cost: the price of each step. The words say what the next step does. tab: 0 food, 1 kitchen, 2 guests.
+  // top: a topping. Until it is bought nobody orders it, and it is locked on the counter. at: only once you have been to that place.
+  const UPGRADES = [
+    { id: 'mus', tab: 0, name: 'Mustard', cost: [30], text: ['People pay $2 for it'], top: 1 },
+    { id: 'raw', tab: 0, name: 'Raw onion', cost: [60], text: ['People pay $2 for it'], top: 1 },
+    { id: 'rem', tab: 0, name: 'Remoulade', cost: [110], text: ['People pay $2 for it'], top: 1 },
+    { id: 'jal', tab: 0, name: 'Jalapeño', cost: [600], text: ['People pay $2 for it'], top: 1, at: 1 },
+    { id: 'bbq', tab: 0, name: 'BBQ sauce', cost: [1800], text: ['People pay $2 for it'], top: 1, at: 2 },
+    { id: 'best', tab: 0, name: 'Better sausage', cost: [150, 450, 1300, 3500, 9000], text: ['A hot dog is $6', 'A hot dog is $7', 'A hot dog is $8', 'A hot dog is $9', 'A hot dog is $10'] },
+    { id: 'pot', tab: 1, name: 'Bigger pot', cost: [70, 350], text: ['6 sausages, not 4', '8 sausages, not 6'] },
+    { id: 'heat', tab: 1, name: 'Hotter stove', cost: [60, 280, 1100, 3200], text: ['Sausages heat faster', 'Even faster', 'Much faster', 'Hot in no time'] },
+    { id: 'buns', tab: 1, name: 'Bun machine', cost: [180], text: ['Buns come by themselves'] },
+    { id: 'plate', tab: 1, name: 'Second board', cost: [500], text: ['Make two at once'] },
+    { id: 'hand', tab: 1, name: 'Sausage robot', cost: [4000], text: ['Puts the sausage in'] },
+    { id: 'gold', tab: 1, name: 'Golden stand', cost: [60000], text: ['Pays 1.5 times as much'], at: 4 },
+    { id: 'coffee', tab: 2, name: 'Hot coffee', cost: [90, 380, 1100, 3000, 8000], text: ['They wait longer', 'Even longer', 'Much longer', 'So much longer', 'The longest wait'] },
+    { id: 'tips', tab: 2, name: 'Tip jar', cost: [110, 420, 1200, 3200, 8500], text: ['Tips are 1.5 times', 'Tips are double', 'Tips are triple', 'Tips are 4 times', 'Tips are 5 times'] },
+    { id: 'sign', tab: 2, name: 'Big sign', cost: [250, 1000, 3500], text: ['2 more customers', '4 more customers', '6 more customers'] },
+    { id: 'heart', tab: 2, name: 'Extra heart', cost: [700, 4500], text: ['4 hearts, not 3', '5 hearts, not 4'] },
+    { id: 'charm', tab: 2, name: 'Lucky charm', cost: [450, 2500], text: ['Saves your row once', 'Saves it twice a day'] },
+    { id: 'scare', tab: 2, name: 'Scarecrow', cost: [160, 900], text: ['Fewer thieves', 'Even fewer thieves'], from: GULL_DAY },
+  ];
+  const TABS = ['Food', 'Kitchen', 'Guests'], NONE = () => Object.fromEntries(UPGRADES.map((u) => [u.id, 0]));
+  const NAME = { bun: 'Bun', raw: 'Raw onion', crispy: 'Crispy onion', jal: 'Jalapeño', saus: 'Sausage', ket: 'Ketchup', mus: 'Mustard', rem: 'Remoulade', bbq: 'BBQ sauce' };
+  const STEPS = ['raw', 'crispy', 'jal', 'saus', 'ket', 'mus', 'rem', 'bbq']; // The order things are put on in: onions under the sausage, sauces on top.
   const SAVE = 'arcade:hotdog:save';
 
   const lerp = (a, b, k) => a + (b - a) * k;
@@ -95,6 +118,13 @@
     streak() { [659, 784, 988, 1319].forEach((f, i) => this.note(f, 0.18, 'triangle', 0.07, i * 0.07)); },
     mad() { this.note(150, 0.16, 'sawtooth', 0.07, 0, 110); this.note(130, 0.3, 'sawtooth', 0.07, 0.17, 75); },
     gull() { for (let i = 0; i < 3; i++) { this.note(1250, 0.09, 'sawtooth', 0.045, i * 0.17, 1750); this.note(1750, 0.1, 'sawtooth', 0.045, i * 0.17 + 0.08, 950); } },
+    foe(k) { // Each thief is heard before it is there.
+      if (k === 'crab') for (let i = 0; i < 6; i++) this.hiss(0.03, 0.13, 'bandpass', i % 2 ? 2600 : 3400, 0, i * 0.09);
+      else if (k === 'coon') for (let i = 0; i < 4; i++) this.note(520, 0.08, 'sawtooth', 0.04, i * 0.11, 760);
+      else if (k === 'ball') { this.note(2300, 0.16, 'square', 0.03); this.note(2300, 0.34, 'square', 0.03, 0.2); }
+      else if (k === 'ufo') for (let i = 0; i < 4; i++) this.note(380, 0.16, 'sine', 0.08, i * 0.15, i % 2 ? 420 : 900);
+      else this.gull();
+    },
     flap() { this.hiss(0.12, 0.1, 'bandpass', 500, 1200); this.hiss(0.12, 0.08, 'bandpass', 500, 1200, 0.13); },
     pick() { this.note(420, 0.05, 'sine', 0.05, 0, 620); },
     bin() { this.note(110, 0.14, 'square', 0.05, 0, 70); this.hiss(0.18, 0.08, 'bandpass', 900, 400, 0.03); },
@@ -109,24 +139,24 @@
      board, and wide (computers, and phones on their side) with everything on one counter. L holds the places. */
   let L = {};
   function layout() {
-    const box = Arcade.room && Arcade.room(), two = game.up.plate > 0; // room: what the site has left for the game under its own bar.
+    const box = Arcade.room && Arcade.room(), two = game.up.plate > 0, more = game.up.jal + game.up.bbq > 0; // room: what the site has left for the game under its own bar. more: a fourth tub and a fourth bottle.
     const iw = Math.max(1, Math.round(box ? box.w : window.innerWidth)), ih = Math.max(1, Math.round(box ? box.h : window.innerHeight));
-    if (L.iw === iw && L.ih === ih && L.two === two) return;
-    const r = iw / ih, l = { iw, ih, two, tall: r < 1.2 };
+    if (L.iw === iw && L.ih === ih && L.two === two && L.more === more) return;
+    const r = iw / ih, l = { iw, ih, two, more, tall: r < 1.2 };
     if (l.tall) {
       l.H = r < 390 / 700 ? clamp(390 / r, 700, 844) : 700; l.W = Math.round(Math.max(390, l.H * r)); if (r > 0.62 && ih < 640) { l.H = 580; l.W = Math.max(390, Math.round(580 * r)); }
       l.H = Math.round(l.H);
-      const { W, H } = l, k = clamp((H - 560) / 284, 0, 1), cx = W / 2, sp = Math.min((W - 6) / 3, 200), cw = Math.min((W - 8) / 4, 128);
+      const { W, H } = l, k = clamp((H - 560) / 284, 0, 1), cx = W / 2, sp = Math.min((W - 6) / 3, 200), cw = Math.min((W - 8) / (more ? 5 : 4), 128);
       Object.assign(l, { u: 0.86, aw: lerp(42, 56, k), n: Math.max(9, 2 * Math.round(W / 72) + 1), cy: lerp(266, 404, k), ps: lerp(0.52, 0.78, k), hud: { y: lerp(23, 27, k), s: 0.84 }, base: lerp(226, 330, k), hs: lerp(0.56, 0.72, k) });
       l.py = l.cy - 184 * l.ps; l.px = [-1, 0, 1].map((i) => cx + i * sp);
       l.bub = { w: Math.min(sp - 8, 132), h: lerp(76, 90, k), s: lerp(0.8, 0.9, k) }; l.bub.y = l.py - 80 * l.ps - 10 - l.bub.h / 2;
       const by = l.cy + lerp(66, 102, k), bh = lerp(108, 168, k), hw = lerp(200, 250, k);
       l.boards = two ? [-1, 1].map((i) => ({ x: cx + i * 92, y: by, w: 176, h: bh, hw: 146 })) : [{ x: cx, y: by, w: Math.min(350, W - 32), h: bh, hw }];
-      const r1 = by + bh / 2 + lerp(50, 60, k), r2 = H - lerp(46, 70, k), th = lerp(74, 86, k), X = [-1.5, -0.5, 0.5, 1.5].map((i) => cx + i * cw), tw = Math.min(cw - 8, 104), bs = lerp(0.76, 0.96, k);
-      l.tubs = { bun: { x: X[0], y: r1, w: tw, h: th }, raw: { x: X[1], y: r1, w: tw, h: th }, crispy: { x: X[2], y: r1, w: tw, h: th } };
-      l.pot = { x: X[3], y: r1, w: tw, h: th };
-      l.bottles = { ket: { x: X[0], y: r2, s: bs }, mus: { x: X[1], y: r2, s: bs }, rem: { x: X[2], y: r2, s: bs } };
-      l.bin = { x: X[3], y: r2 + 4, s: bs };
+      const r1 = by + bh / 2 + lerp(50, 60, k), r2 = H - lerp(46, 70, k), th = lerp(74, 86, k), X = (more ? [-2, -1, 0, 1, 2] : [-1.5, -0.5, 0.5, 1.5]).map((i) => cx + i * cw), tw = Math.min(cw - (more ? 6 : 8), 104), bs = lerp(0.76, 0.96, k);
+      l.tubs = { bun: { x: X[0], y: r1, w: tw, h: th }, raw: { x: X[1], y: r1, w: tw, h: th }, crispy: { x: X[2], y: r1, w: tw, h: th }, ...(more && { jal: { x: X[3], y: r1, w: tw, h: th } }) };
+      l.pot = { x: X[X.length - 1], y: r1, w: tw, h: th };
+      l.bottles = { ket: { x: X[0], y: r2, s: bs }, mus: { x: X[1], y: r2, s: bs }, rem: { x: X[2], y: r2, s: bs }, ...(more && { bbq: { x: X[3], y: r2, s: bs } }) };
+      l.bin = { x: X[X.length - 1], y: r2 + 4, s: bs };
     } else {
       if (ih < 520) { l.H = 620; l.W = clamp(620 * r, 1000, 1500); } else { l.W = Math.max(1120, Math.min(760 * r, 1760)); l.H = l.W / Math.min(r, 2.32); }
       l.W = Math.round(l.W); l.H = Math.round(l.H);
@@ -136,42 +166,54 @@
       l.bub = { w: 184 * H / 800, h: 116 * H / 800, s: 1.3 * H / 800 }; l.bub.y = l.py - 80 * l.ps - 14 - l.bub.h / 2;
       const by = l.cy + (H - l.cy) * 0.5, small = ih < 520, sx = small ? clamp(W / (1290 * u), 1, 1.36) : 1, big = small ? 1.18 : 1, at = (x, y) => ({ x: cx + x * u * sx, y: by + y * u }); // A phone on its side: everything wider apart and bigger, for fingers.
       l.boards = two ? [-1, 1].map((i) => ({ x: cx + i * 117 * u, y: by, w: 222 * u, h: 212 * u, hw: 186 * u })) : [{ x: cx, y: by, w: 430 * u, h: 220 * u, hw: 326 * u }];
-      l.tubs = {}; ['bun', 'raw', 'crispy'].forEach((k, i) => { l.tubs[k] = { ...at(-560 + 130 * i, small ? 0 : -22), w: 116 * u * big, h: 106 * u * big }; });
-      l.pot = { ...at(326, 0), w: 140 * u, h: 130 * u };
-      l.bottles = {}; ['ket', 'mus', 'rem'].forEach((k, i) => { l.bottles[k] = { ...at(442 + 70 * i, small ? -46 : -34), s: 1.1 * u * big }; });
+      l.tubs = {}; (more ? ['bun', 'raw', 'crispy', 'jal'] : ['bun', 'raw', 'crispy']).forEach((k, i) => { l.tubs[k] = { ...(more ? at(-586 + 98 * i, small ? 0 : -22) : at(-560 + 130 * i, small ? 0 : -22)), w: (more ? 90 * Math.min(big, sx) : 116 * big) * u, h: 106 * u * big }; });
+      l.pot = { ...at(more ? 306 : 326, 0), w: (more ? 124 : 140) * u, h: 130 * u };
+      l.bottles = {}; (more ? ['ket', 'mus', 'rem', 'bbq'] : ['ket', 'mus', 'rem']).forEach((k, i) => { l.bottles[k] = { ...at((more ? 404 : 442) + (more ? 61 : 70) * i, small ? -46 : -34), s: (more ? 1.04 * Math.min(big, sx) : 1.1 * big) * u }; });
       l.bin = { ...at(small ? 512 : 452, small ? 92 : 104), s: (small ? 1 : 0.74) * u };
     }
     L = l; flakes = null; wash();
   }
 
   /* ---------- 4. The game ---------- */
-  const emptyPlate = () => ({ bun: 0, saus: 0, raw: 0, crispy: 0, ket: 0, mus: 0, rem: 0, wob: 0, goal: null, wait: 0 }); // Each thing: when it was put on. goal: the customer it is for.
+  const emptyPlate = () => ({ bun: 0, saus: 0, raw: 0, crispy: 0, jal: 0, ket: 0, mus: 0, rem: 0, bbq: 0, wob: 0, goal: null, wait: 0 }); // Each thing: when it was put on. goal: the customer it is for.
   const game = {
     color: 'var(--pink)', title: 'Hot Dog Rush', label: 'Dollars', bestLabel: 'Best day', quietScore: true, noBoard: true, letGoAt: true,
     intro: 'Make every hot dog the way they asked, before they get angry.',
-    hint: 'Drag with the mouse, or <kbd>1</kbd> to <kbd>7</kbd> and <kbd>Q</kbd> <kbd>W</kbd> <kbd>E</kbd> to serve. <kbd>Backspace</kbd> bin, <kbd>P</kbd> pause.',
+    hint: 'Drag with the mouse, or <kbd>1</kbd> to <kbd>9</kbd> and <kbd>Q</kbd> <kbd>W</kbd> <kbd>E</kbd> to serve. <kbd>Backspace</kbd> bin, <kbd>P</kbd> pause.',
     get W() { layout(); return L.W; }, get H() { layout(); return L.H; },
-    up: { mus: 0, raw: 0, rem: 0, pot: 0, heat: 0, plate: 0, buns: 0, coffee: 0, tips: 0, scare: 0 }, fresh: {}, knows: {}, day: 1, money: 0, served: 0, best: 0, tries: 0, sure: -9, inset: 0, t: 0, phase: 'menu', fx: [], pours: [], bits: [], people: [], plates: [emptyPlate()], pot: [], btns: [],
+    up: NONE(), where: 0, days: PLACES.map(() => 1), own: PLACES.map((p, i) => (i ? 0 : 1)), tab: 0, fresh: {}, knows: {}, day: 1, money: 0, served: 0, best: 0, tries: 0, sure: -9, inset: 0, t: 0, phase: 'menu', fx: [], pours: [], bits: [], people: [], plates: [emptyPlate()], pot: [], btns: [],
 
     /* ---- Saving ---- Each player on a shared device has their own (OWN_SAVES in js/arcade.js), so everything is read again at reset(). */
     load() {
       if (this.unsaved) return; // Nothing can be kept on this device: carry on with what is in memory.
       let s = null; try { s = JSON.parse(localStorage.getItem(SAVE)); } catch (e) {} s = s && typeof s === 'object' && s.day > 0 ? s : { day: 1 };
-      const n = (v) => Math.max(0, Math.round(Number(v) || 0)); this.day = Math.max(1, Math.floor(s.day)); this.money = n(s.money); this.served = n(s.served); this.best = Math.max(n(s.best), this.record()); this.tries = clamp(n(s.tries), 0, 5);
+      const n = (v) => Math.max(0, Math.round(Number(v) || 0)); this.where = 0; this.days = PLACES.map((p, i) => Math.max(1, n(s.days ? s.days[i] : i ? 1 : s.day))); this.own = PLACES.map((p, i) => (i && !(s.own && s.own[i]) ? 0 : 1)); // A save from before the places has no days: that was the harbour.
+      if (this.own[n(s.where)]) this.where = n(s.where); this.day = Math.max(1, n(s.day)); this.days[this.where] = this.day; this.money = n(s.money); this.served = n(s.served); this.best = Math.max(n(s.best), this.record()); this.tries = clamp(n(s.tries), 0, 5);
       for (const u of UPGRADES) this.up[u.id] = clamp(n(s.up && s.up[u.id]), 0, u.cost.length); this.fresh = { ...s.fresh }; this.knows = { ...s.knows };
     },
     record() { return (Arcade.store && Arcade.store.get('hotdog')) || 0; }, // The best day the site knows of, also from another device.
-    save(o) { try { localStorage.setItem(SAVE, JSON.stringify({ day: this.day, money: this.money, served: this.served, best: this.best, tries: this.tries, up: this.up, fresh: this.fresh, knows: this.knows, ...o })); this.unsaved = false; } catch (e) { this.unsaved = true; } },
-    wipe(known) { this.day = 1; this.money = 0; this.served = 0; this.best = this.record(); this.tries = 0; for (const u of UPGRADES) this.up[u.id] = 0; this.fresh = {}; if (!known) this.knows = {}; this.save(); this.toMenu(); }, // known: the same player starts over, and doesn't need the help again.
+    save(o) { this.days[this.where] = (o && o.day) || this.day; try { localStorage.setItem(SAVE, JSON.stringify({ day: this.day, where: this.where, days: this.days, own: this.own, money: this.money, served: this.served, best: this.best, tries: this.tries, up: this.up, fresh: this.fresh, knows: this.knows, ...o })); this.unsaved = false; } catch (e) { this.unsaved = true; } },
+    wipe(known) { this.day = 1; this.where = 0; this.days = PLACES.map(() => 1); this.own = PLACES.map((p, i) => (i ? 0 : 1)); this.tab = 0; wash(); this.money = 0; this.served = 0; this.best = this.record(); this.tries = 0; for (const u of UPGRADES) this.up[u.id] = 0; this.fresh = {}; if (!known) this.knows = {}; this.save(); this.toMenu(); }, // known: the same player starts over, and doesn't need the help again.
 
     reset() { this.load(); this.toMenu(); },
-    clear() { this.people = []; this.fx = []; this.bits = []; this.pours = []; this.drag = this.back = null; this.gull = null; this.plates = this.up.plate ? [emptyPlate(), emptyPlate()] : [emptyPlate()]; this.on = 0; this.pot = []; for (let i = 0; i < 4 + 2 * this.up.pot; i++) this.pot.push({ heat: 1, t: -9 }); this.hearts = HEARTS; this.streak = 0; this.earned = 0; this.shown = 0; layout(); },
+    clear() { this.people = []; this.fx = []; this.bits = []; this.pours = []; this.drag = this.back = null; this.gull = null; this.plates = this.up.plate ? [emptyPlate(), emptyPlate()] : [emptyPlate()]; this.on = 0; this.pot = []; for (let i = 0; i < 4 + 2 * this.up.pot; i++) this.pot.push({ heat: 1, t: -9 }); this.hearts = this.most(); this.luck = this.up.charm; this.streak = 0; this.earned = 0; this.shown = 0; layout(); },
     toMenu() { this.clear(); this.phase = 'menu'; this.pt = 0; this.host = { look: LOOKS[0], x: 0 }; setScore(0); },
+    place() { return PLACES[this.where]; },
+    pay() { return this.place().pay * (this.up.gold ? 1.5 : 1); },
+    level() { return this.place().hard + this.day; }, // How hard the day is.
+    stamp() { return this.where * 1000 + this.day; }, // One number for this day at this place.
+    most() { return HEARTS + this.up.heart; },
     startDay() {
-      this.clear(); this.plan = dayPlan(this.day); this.phase = 'day'; this.pt = 0; this.left = this.plan.n; this.came = 0; this.next = 1.6; this.gullIn = rand(12, 18);
+      this.clear(); this.plan = dayPlan(this.level()); this.plan.n = Math.max(this.plan.n, this.where ? 10 : 0) + 2 * this.up.sign; this.prize = 0; this.phase = 'day'; this.pt = 0; this.left = this.plan.n; this.came = 0; this.next = 1.6; this.gullIn = rand(12, 18);
       this.st = { sold: 0, tips: 0, perfect: 0, lost: 0, wrong: 0, joy: 0 }; setScore(0);
     },
-    news() { const l = TOPS.filter((q) => this.fresh[q] === this.day).map((q) => NAME[q].toLowerCase()); return NEWS[this.day] || (l.length ? 'New: ' + l.join(', ') : this.plan.n + ' customers today'); },
+    foeDay() { return this.where ? 2 : GULL_DAY; }, // The first day with a thief.
+    news() {
+      const l = TOPS.filter((q) => this.fresh[q] === this.stamp()).map((q) => NAME[q].toLowerCase()), v = this.level(), first = this.day === 1;
+      if (this.day === this.foeDay()) return 'Watch out for the ' + FOES[this.place().foe].name + '!'; if (first && this.where) return 'New place, better pay!';
+      if (v === TWO_DAY) return 'New: some want two hot dogs'; if (v === THREE_DAY) return 'Now three at a time'; if (this.day === DAYS) return 'Last day before the prize!';
+      return l.length ? 'New: ' + l.join(', ') : this.plan.n + ' customers today';
+    },
     busy() { return this.phase === 'day'; },
     // A pause, or the phone takes the finger away: what is in the hand goes back to where it was.
     cancel() { this.drop(true); },
@@ -184,13 +226,13 @@
 
     /* ---- Orders and customers ---- */
     order() {
-      const have = TOPS.filter((t) => this.can(t)), d = this.day, o = { n: 1 };
+      const have = TOPS.filter((t) => this.can(t)), first = this.day === 1 && !this.where, d = this.level(), o = { n: 1 }, some = Math.min(0.52, 2.6 / have.length); // some: with more toppings on the counter an order doesn't get longer and longer.
       let want;
-      if (d === 1 && this.came < 2) want = this.came ? ['crispy', 'ket'] : ['ket'];
-      else if (have.length > 3 && Math.random() < 0.22) want = have; // Eina með öllu.
+      if (first && this.came < 2) want = this.came ? ['crispy', 'ket'] : ['ket'];
+      else if (have.length > 3 && Math.random() < (have.length > 5 ? 0.12 : 0.22)) want = have; // Eina með öllu.
       else {
-        want = have.filter(() => Math.random() < 0.52);
-        const fresh = have.filter((t) => this.fresh[t] === d);
+        want = have.filter(() => Math.random() < some);
+        const fresh = have.filter((t) => this.fresh[t] === this.stamp());
         if (fresh.length && !fresh.some((t) => want.includes(t)) && Math.random() < 0.6) want.push(pick(fresh));
         if (!want.length && (d < 3 || Math.random() < 0.6)) want = [pick(have)];
       }
@@ -201,11 +243,11 @@
     },
     arrive() {
       const free = [1, 0, 2].filter((i) => !this.people.some((p) => p.slot === i && p.state !== 'gone' && p.state !== 'bye')).slice(0);
-      const open = this.day === 1 && this.st.sold + this.st.lost < 1 ? 1 : this.plan.slots;
+      const first = this.day === 1 && !this.where, open = first && this.st.sold + this.st.lost < 1 ? 1 : this.plan.slots;
       if (!free.length || this.people.filter((p) => p.state === 'in' || p.state === 'wait').length >= open) return false;
       const slot = pick(free), o = this.order(), used = this.people.map((p) => p.look);
-      const look = pick(LOOKS.filter((l) => !used.includes(l)));
-      const wait = (this.plan.wait + o.k * 0.8) * (o.n > 1 ? 1.45 : 1) * (1 + 0.12 * this.up.coffee) * (1 + 0.08 * this.tries) * (L.tall ? 1 : FAR) * (this.day === 1 && this.came < 2 ? 1.5 : 1);
+      const look = pick(LOOKS.filter((l) => (l.at || 0) === this.where && !used.includes(l)));
+      const wait = (this.plan.wait + o.k * 0.8) * (o.n > 1 ? 1.45 : 1) * (1 + 0.12 * this.up.coffee) * (1 + 0.08 * this.tries) * (L.tall ? 1 : FAR) * (first && this.came < 2 ? 1.5 : 1);
       this.people.push({ slot, look, o, wait, left: wait, state: 'in', t: 0, from: slot === 0 ? -1 : slot === 2 ? 1 : pick([-1, 1]), miss: null, blink: rand(1, 4), pop: 0 });
       this.came++; return true;
     },
@@ -221,15 +263,15 @@
       if (!p.bun) { this.say(L.px[slot], L.py + 20, 'Nothing to give yet', '#fff', 0.8); snd.nope(); return false; }
       const d = this.diff(p, c.o), more = this.extra(p, c.o);
       if (d.length) { c.miss = d; c.missT = this.t; } // The order shows what is different.
-      if (more.length) { c.left -= c.wait * 0.12; this.st.wrong++; this.streak = 0; no('No ' + NAME[more[0]].toLowerCase() + ', please!'); snd.wrong(); return false; }
+      if (more.length) { c.left -= c.wait * 0.12; this.st.wrong++; this.breakRow(); no('No ' + NAME[more[0]].toLowerCase() + ', please!'); snd.wrong(); return false; }
       if (d.length) { no('And ' + NAME[d[0]].toLowerCase() + ', please!'); snd.nope(); return false; } // Only something missing: that costs nothing.
       const perfect = c.left / c.wait > GREEN ? 1 : 0; if (perfect) { this.st.perfect++; this.nice = (this.nice || 0) + 1; } else this.nice = 0;
       this.learn('give'); const joy = clamp(c.left / c.wait, 0, 1), before = this.mult();
-      this.streak++; const m = this.mult(), tip = Math.round(TIP * joy * [1, 1.5, 2, 3][this.up.tips]);
-      const sum = (PRICE + TOPPING * c.o.k + NICE * perfect + tip) * m, b = L.boards[i];
-      this.money += sum; this.earned += sum; this.st.sold++; this.st.tips += tip * m; this.st.joy += joy; this.served++; setScore(this.earned);
+      this.streak++; const m = this.mult(), pay = this.pay(), tip = Math.round(TIP * joy * [1, 1.5, 2, 3, 4, 5][this.up.tips]);
+      const sum = Math.round((PRICE + this.up.best + TOPPING * c.o.k + NICE * perfect + tip) * pay) * m, b = L.boards[i];
+      this.money += sum; this.earned += sum; this.st.sold++; this.st.tips += Math.round(tip * pay) * m; this.st.joy += joy; this.served++; setScore(this.earned);
       this.fx.push({ kind: 'dog', p: { ...p }, x: from ? from.x : b.x, y: from ? from.y : b.y + 4, w: b.hw, tx: L.px[slot], ty: L.py + 38 * L.ps, t: 0, d: from ? 0.18 : 0.28 });
-      this.say(L.px[slot], L.py - 66 * L.ps, '+' + usd(sum), '#ffd84a', 1.25); this.coins(L.px[slot], L.py + 40, Math.min(9, 3 + Math.floor(sum / 6)));
+      this.say(L.px[slot], L.py - 66 * L.ps, '+' + usd(sum), '#ffd84a', 1.25); this.coins(L.px[slot], L.py + 40, Math.min(9, 3 + Math.floor(sum / 6 / pay)));
       snd.money(m); if (m > before) { snd.streak(); this.say(L.W / 2, L.cy - 24, m + ' times the money!', '#ff9a3c', 1.6); }
       if (perfect) { snd.perfect(this.nice - 1); this.say(L.px[slot], L.py - 100 * L.ps, 'PERFECT!', '#5ff09a', 1.1); if (!calm()) for (let n = 0; n < 12; n++) this.bits.push({ k: 'star', x: L.px[slot], y: L.py + 10 * L.ps, vx: rand(-190, 190), vy: rand(-230, 10), a: 0, life: rand(0.4, 0.7), s: L.ps * 1.3 }); }
       this.gone(i); this.save(); if (this.plates.length > 1) { const j = this.plates.findIndex((q) => q.saus); if (j >= 0) this.on = j; }
@@ -238,8 +280,9 @@
       return true;
     },
     mult() { return this.streak >= TIMES3 ? 3 : this.streak >= TIMES2 ? 2 : 1; },
+    breakRow() { if (this.streak > 0 && this.luck > 0) { this.luck--; this.say(L.W / 2, L.cy - 24, 'Lucky! The row goes on', '#5ff09a', 1.6); } else this.streak = 0; },
     lose(c) {
-      c.state = 'mad'; c.t = 0; this.left--; this.st.lost++; this.hearts--; this.streak = 0; this.broke = this.t; snd.mad(); this.say(L.px[c.slot], L.py - 74 * L.ps, 'I give up!', '#ff6a5c', 1.1);
+      c.state = 'mad'; c.t = 0; this.left--; this.st.lost++; this.hearts--; this.breakRow(); this.broke = this.t; snd.mad(); this.say(L.px[c.slot], L.py - 74 * L.ps, 'I give up!', '#ff6a5c', 1.1);
       if (this.hearts <= 0) for (const p of this.people) if (p !== c && (p.state === 'wait' || p.state === 'in')) { p.state = 'mad'; p.t = -rand(0.1, 0.4); }
     },
 
@@ -274,8 +317,8 @@
       if (k === 'pot') { if (p.saus) return no('It has a sausage'); if (!s) return no('Not hot yet'); s.heat = 0; s.t = this.t; s.held = false; p.saus = this.t; snd.sausage(); this.learn(k); return true; }
       if (p[k]) return no('It has that'); p[k] = this.t; this.learn(k);
       if (SAUCE[k]) { const h = this.home(k), q = from || h; this.pours = this.pours.filter((v) => v.k !== k); this.pours.push({ k, i, p, t: 0, x: q.x, y: q.y }); return true; }
-      if (k === 'raw') snd.chop(); else snd.crunch();
-      for (let n = 0; n < 16; n++) this.bits.push({ k, x: b.x + rand(-0.42, 0.42) * b.hw, y: b.y - b.hw * 0.3 - rand(0, 30), vx: rand(-20, 20), vy: rand(40, 140), a: rand(0, 6), end: b.y + rand(-0.1, 0.16) * b.hw, s: b.hw / 200 });
+      if (k === 'raw' || k === 'jal') snd.chop(); else snd.crunch();
+      for (let n = 0; n < (k === 'jal' ? 8 : 16); n++) this.bits.push({ k, x: b.x + rand(-0.42, 0.42) * b.hw, y: b.y - b.hw * 0.3 - rand(0, 30), vx: rand(-20, 20), vy: rand(40, 140), a: rand(0, 6), end: b.y + rand(-0.1, 0.16) * b.hw, s: b.hw / 200 });
       return true;
     },
     take(k) { // A key: the thing goes straight to the board. With two it is the marked one, or the other if there is no room for it.
@@ -287,7 +330,7 @@
     no(k, words, at) { this.shakeK = k; this.shakeT = this.t; const q = at || this.home(k, this.on); if (q) this.say(q.x, q.y - (at ? at.h * 0.3 : 44 * L.u), words, '#fff', 0.75); snd.nope(); },
     gone(i) { this.plates[i] = emptyPlate(); if (this.drag && this.drag.k === 'dog' && this.drag.i === i) this.drag = null; }, // Also when a key took the hot dog that is in the hand.
     bin(i = this.on, from) { if (!this.busy()) return; const p = this.plates[i]; if (!p.bun) return; const b = L.boards[i]; this.fx.push({ kind: 'dog', p: { ...p }, x: from ? from.x : b.x, y: from ? from.y : b.y + 4, w: b.hw, tx: L.bin.x, ty: L.bin.y - 30 * L.bin.s, t: 0, d: 0.22 }); this.gone(i); snd.bin(); this.binT = this.t; this.learn('bin'); },
-    shoo() { const q = this.gull; if (!q || q.off || q.got) return false; q.off = true; q.t = 0; q.x0 = q.x; q.y0 = q.y; snd.flap(); this.knows.gull = 1; this.money++; this.earned++; setScore(this.earned); this.save(); this.say(q.x, q.y - 40, 'Shoo! +$1', '#fff', 0.9); return true; },
+    shoo() { const q = this.gull; if (!q || q.off || q.got) return false; q.off = true; q.t = 0; q.x0 = q.x; q.y0 = q.y; snd.flap(); const v = Math.round(this.pay()); this.knows[this.place().foe] = 1; this.money += v; this.earned += v; setScore(this.earned); this.save(); this.say(q.x, q.y - 40, 'Shoo! +$' + v, '#fff', 0.9); return true; },
 
     /* ---- Picking things up ----
        drag: k is what is in the hand ('dog' = the hot dog of board i), x and y the finger or mouse, ix and iy where the thing
@@ -345,29 +388,42 @@
       if ((c === 'Tab' || c === 'Backspace') && this.busy() && e.preventDefault) e.preventDefault(); // They would jump to a button of the page, or go back.
       if (e.repeat) return;
       if (!this.busy()) {
-        if (this.phase === 'shop' && /^(Digit|Numpad)\d$/.test(c)) { const u = this.wares()[(Number(c.slice(-1)) + 9) % 10]; if (u) this.button('buy-' + u.id); return; }
+        const no = /^(Digit|Numpad)\d$/.test(c) ? (Number(c.slice(-1)) + 9) % 10 : -1, step = { ArrowRight: 1, ArrowLeft: -1 }[c];
+        if (this.phase === 'shop' && no >= 0) { const u = this.wares()[no]; if (u) this.button('buy-' + u.id); return; } if (this.phase === 'map' && PLACES[no]) return this.button('go-' + no);
+        if (this.phase === 'shop' && step) return this.button('tab-' + (this.tab + step + TABS.length) % TABS.length); if (c === 'KeyM' && this.phase !== 'result') return this.button(this.phase === 'map' ? 'shop' : 'map');
         if (c === 'Enter' || c === 'Space' || c === 'NumpadEnter') { const b = this.btns.find((q) => q.main); if (b) this.button(b.id); } return;
       }
       if (this.pt < 0.3) return;
-      const m = { 1: 'bun', 2: 'raw', 3: 'crispy', 4: 'pot', 5: 'ket', 6: 'mus', 7: 'rem' }[/^(Digit|Numpad)[1-7]$/.test(c) ? c.slice(-1) : 0];
+      const m = { 1: 'bun', 2: 'raw', 3: 'crispy', 4: 'pot', 5: 'ket', 6: 'mus', 7: 'rem', 8: 'jal', 9: 'bbq' }[/^(Digit|Numpad)[1-9]$/.test(c) ? c.slice(-1) : 0];
       if (m) { this.take(m); return; }
       if (c === 'KeyQ') this.serve(0); else if (c === 'KeyW') this.serve(1); else if (c === 'KeyE') this.serve(2);
       else if (c === 'Backspace' || c === 'KeyX' || c === 'Delete') this.bin();
       else if (c === 'Space') this.shoo(); else if ((c === 'KeyR' || c === 'Tab') && this.plates.length > 1) { this.on = 1 - this.on; snd.tick(); }
     },
     button(id) {
-      if (this.pt < (this.phase === 'shop' ? 0.7 : 0.35)) return; // A double click on the last card must not buy or skip anything.
+      if (this.pt < (this.phase === 'shop' && !this.quick ? 0.7 : 0.35)) return; // A double click on the last card must not buy or skip anything.
       if (id === 'open') { snd.bell(); this.startDay(); }
-      else if (id === 'shop') { snd.tick(); this.openShop(); }
+      else if (id === 'shop') { snd.tick(); const quick = this.phase === 'map'; this.openShop(); this.quick = quick; }
+      else if (id === 'map') { snd.tick(); this.clear(); this.phase = 'map'; this.pt = 0; }
+      else if (id.startsWith('tab-')) { snd.tick(); this.tab = Number(id.slice(4)); }
+      else if (id.startsWith('go-')) this.go(Number(id.slice(3)));
       else if (id === 'again') { snd.tick(); if (this.t - this.sure < 3) { this.sure = -9; this.wipe(true); } else this.sure = this.t; } // Asks once more first.
       else if (id.startsWith('buy-')) {
         const u = UPGRADES.find((q) => q.id === id.slice(4)), n = this.up[u.id];
-        if (n >= u.cost.length || (this.boughtId === u.id && this.t - this.bought < 0.4)) return; if (this.money < u.cost[n]) { this.poor = this.t; this.poorId = u.id; snd.nope(); return; }
-        this.money -= u.cost[n]; this.up[u.id]++; if (u.top) this.fresh[u.id] = this.day; this.bought = this.t; this.boughtId = u.id; this.save(); snd.buy();
+        if (this.far(u)) { this.poor = this.t; this.poorId = u.id; snd.nope(); return; } if (n >= u.cost.length || (this.boughtId === u.id && this.t - this.bought < 0.4)) return; if (this.money < u.cost[n]) { this.poor = this.t; this.poorId = u.id; snd.nope(); return; }
+        this.money -= u.cost[n]; this.up[u.id]++; if (u.top) this.fresh[u.id] = this.stamp(); this.bought = this.t; this.boughtId = u.id; this.save(); snd.buy();
       }
     },
-    wares() { return UPGRADES.filter((u) => !u.from || this.day >= u.from); },
-    openShop() { this.clear(); this.phase = 'shop'; this.pt = 0; },
+    wares(tab = this.tab) { return UPGRADES.filter((u) => u.tab === tab && (!u.from || this.where || this.own[1] || this.day >= u.from)); },
+    far(u) { return u.at && !this.own[u.at] ? PLACES[u.at] : null; }, // The place that has to be bought before this is for sale.
+    affords(u) { return this.up[u.id] < u.cost.length && !this.far(u) && this.money >= u.cost[this.up[u.id]]; },
+    openShop() { this.clear(); this.phase = 'shop'; this.pt = 0; this.quick = false; },
+    // Move the stand. The first time it costs money, after that you can go back and forth.
+    go(i) {
+      const p = PLACES[i]; if (!p || i === this.where) return; if (!this.own[i]) { if (this.money < p.cost) { this.poor = this.t; this.poorId = p.id; snd.nope(); return; } this.money -= p.cost; this.own[i] = 1; snd.streak(); }
+      const old = this.stamp(); this.days[this.where] = this.day; this.where = i; this.day = this.days[i]; this.tries = 0; for (const q in this.fresh) if (this.fresh[q] === old) this.fresh[q] = this.stamp(); // Bought just now: it is still new there.
+      this.bought = this.t; this.boughtId = p.id; wash(); this.save(); snd.buy();
+    },
 
     /* ---- Every step ---- */
     update(dt) {
@@ -379,6 +435,7 @@
       for (const s of this.pot) if (s.heat < 1) { s.heat = Math.min(1, s.heat + dt / HOT * (1 + 0.5 * this.up.heat)); if (s.heat >= 1) { s.ready = this.t; snd.blub(); } }
       for (const q of this.pours) { if (q.t < RUN && (this.plates[q.i] !== q.p || (this.drag && this.drag.k === 'dog' && this.drag.i === q.i))) q.t = RUN; q.t += dt; if (q.t < RUN) snd.squirt(q.t / RUN); } this.pours = this.pours.filter((q) => q.t < RUN + 0.18); // The bottle runs along the hot dog and flies home.
       if (this.up.buns && this.phase === 'day') this.plates.forEach((p, i) => { if (!p.bun && (p.wait += dt) > 0.35 && !(this.gull && this.gull.got && this.gull.t < 0.6)) { p.bun = this.t; snd.bun(); } });
+      if (this.up.hand && this.phase === 'day') this.plates.forEach((p, i) => { const h = p.bun && !p.saus && !(this.drag && (this.drag.k === 'pot' || (this.drag.k === 'dog' && this.drag.i === i))) && this.hot(); if (!h) p.robot = 0; else if ((p.robot = (p.robot || 0) + dt) > 0.5) { h.heat = 0; h.t = this.t; p.saus = this.t; this.knows.pot = 1; snd.sausage(); } }); // The sausage robot.
       const d = this.drag; if (d) { const k = 1 - Math.exp(-dt * 30), to = d.k === 'dog' ? -1 : this.boardAt(d); d.px += (d.ix - d.px) * k; d.py += (d.iy - d.py) * k; d.turn = (d.turn || 0) + ((SAUCE[d.k] && to >= 0 && this.takes(d.k, to) ? 1 : 0) - (d.turn || 0)) * (1 - Math.exp(-dt * 18));
         const want = !['bun', 'pot', 'dog'].includes(d.k) ? 1 : to >= 0 ? 0.94 : 0.58; d.z = d.z === undefined ? (d.k === 'dog' ? 1 : want) : d.z + (want - d.z) * (1 - Math.exp(-dt * 14)); } // Big things are smaller on the way, so they don't hide the customer, the bin or the tubs.
       if (this.back && (this.back.t += dt) > 0.16) this.back = null;
@@ -393,23 +450,23 @@
       if (this.phase === 'closing') { if (this.gull) this.birds(dt); if (this.pt > 1.5 && !this.people.length) this.toResult(); return; }
       if (this.came < this.plan.n && this.hearts > 0) { this.next -= dt; const quiet = !this.people.some((c) => c.state === 'in' || c.state === 'wait'); if (quiet && this.next > 0.8 && this.came > 0) this.next = 0.8; if (this.next <= 0) this.next = this.arrive() ? this.plan.gap * (L.tall ? 1 : FAR) * rand(0.8, 1.25) : 0.25; }
       this.birds(dt);
-      if (this.left <= 0 || this.hearts <= 0) { this.phase = 'closing'; this.pt = 0; this.save({ best: Math.max(this.best, this.earned), ...(this.hearts > 0 ? { day: this.day + 1, tries: 0 } : { tries: Math.min(5, this.tries + 1) }) }); /* The day counts from here, also if the page is closed at the sign. */ this.back = null; if (this.drag && this.drag.s) this.drag.s.held = false; this.drag = null; const w = this.gull; if (w && !w.off && !w.got) { w.off = true; w.t = 0; w.x0 = w.x; w.y0 = w.y; } }
+      if (this.left <= 0 || this.hearts <= 0) { this.phase = 'closing'; this.pt = 0; if (this.hearts > 0 && this.day === DAYS) { this.prize = this.place().prize; this.money += this.prize; } this.save({ best: Math.max(this.best, this.earned), ...(this.hearts > 0 ? { day: this.day + 1, tries: 0 } : { tries: Math.min(5, this.tries + 1) }) }); /* The day counts from here, also if the page is closed at the sign. */ this.back = null; if (this.drag && this.drag.s) this.drag.s.held = false; this.drag = null; const w = this.gull; if (w && !w.off && !w.got) { w.off = true; w.t = 0; w.x0 = w.x; w.y0 = w.y; } }
     },
     birds(dt) {
-      if (this.day < GULL_DAY) { this.gull = null; return; }
+      if (this.day < this.foeDay()) { this.gull = null; return; } const walks = FOES[this.place().foe].walks;
       let q = this.gull; const free = (p, i) => p && p.saus && !(this.drag && this.drag.k === 'dog' && this.drag.i === i), target = () => (free(this.plates[this.on], this.on) ? this.on : this.plates.findIndex(free)); // A hot dog in the hand is safe.
       if (!q) {
-        this.gullIn -= dt * (this.up.scare ? 0.45 : 1);
-        if (this.gullIn <= 0 && target() >= 0) { const side = pick([-1, 1]); q = this.gull = { i: target(), t: 0, side, x: side < 0 ? -80 : L.W + 80, y: L.aw + 70 }; q.x0 = q.x; q.y0 = q.y; this.gullIn = rand(18, 28); snd.gull(); }
+        this.gullIn -= dt * [1, 0.45, 0.25][this.up.scare];
+        if (this.gullIn <= 0 && target() >= 0) { const side = pick([-1, 1]); q = this.gull = { i: target(), t: 0, side, x: side < 0 ? -80 : L.W + 80, y: walks ? L.boards[0].y : L.aw + 70 }; q.x0 = q.x; q.y0 = q.y; this.gullIn = rand(18, 28); snd.foe(this.place().foe); }
         return;
       }
       q.t += dt;
-      if (q.off) { q.x = q.x0 + q.side * q.t * 520 * Math.max(1, L.u); q.y = q.y0 - q.t * 380 + Math.sin(q.t * 20) * 6; if (q.t > 1.3) this.gull = null; return; }
-      if (q.got) { q.x += q.side * dt * 460; q.y -= dt * 330; if (q.t > 1.6) this.gull = null; return; }
+      if (q.off) { q.x = q.x0 + q.side * q.t * 520 * Math.max(1, L.u); q.y = walks ? q.y0 : q.y0 - q.t * 380 + Math.sin(q.t * 20) * 6; if (q.t > 1.3) this.gull = null; return; }
+      if (q.got) { q.x += q.side * dt * 460; if (!walks) q.y -= dt * 330; if (q.t > 1.6) this.gull = null; return; }
       const i = free(this.plates[q.i], q.i) ? q.i : -1; if (i < 0) { q.off = true; q.t = 0; q.x0 = q.x; q.y0 = q.y; return; }
       const b = L.boards[i], k = clamp(q.t / DIVE, 0, 1), e = k * k * (3 - 2 * k); // It circles in and lands on the hot dog.
-      q.x = lerp(q.x0, b.x + q.side * b.hw * 0.2 * (1 - k), e) + Math.sin(q.t * 3) * 26 * (1 - k); q.y = lerp(q.y0, b.y - 34 * L.u, e) + Math.sin(q.t * 5) * 14 * (1 - k); q.k = k;
-      if (k >= 1) { q.got = { ...this.plates[i] }; this.plates[i] = emptyPlate(); q.t = 0; snd.gull(); this.say(b.x, b.y - 20, 'Stolen!', '#ff6a5c', 1.1); }
+      q.x = lerp(q.x0, b.x + q.side * b.hw * 0.2 * (1 - k), e) + (walks ? 0 : Math.sin(q.t * 3) * 26 * (1 - k)); q.y = walks ? lerp(q.y0, b.y - 20 * L.u, e) : lerp(q.y0, b.y - 34 * L.u, e) + Math.sin(q.t * 5) * 14 * (1 - k); q.k = k;
+      if (k >= 1) { q.got = { ...this.plates[i] }; this.plates[i] = emptyPlate(); q.t = 0; snd.foe(this.place().foe); this.say(b.x, b.y - 20, 'Stolen!', '#ff6a5c', 1.1); }
     },
     toResult() {
       const s = this.st, won = this.hearts > 0; this.phase = 'result'; this.pt = 0; this.won = won;
@@ -471,6 +528,31 @@
     { coat: '#e86aa0', skin: '#6e4530', hat: '#7f4f9b', hat2: '#ffd0e4' },
     { coat: '#ffd23f', skin: '#f3c7a6', hair: '#8c4a22', glasses: '#26303f', beard: '#8c4a22' },
     { coat: '#8fc7e8', skin: '#a86d47', hair: '#3a2219', knot: 1, scarf: '#ff8a1f' },
+    // at: the place they live at, when it isn't the harbour.
+    { at: 1, coat: '#ff6b81', skin: '#f1bf9a', hair: '#6a3d20', long: 1, shades: '#2a2233' },
+    { at: 1, coat: '#fff3d6', skin: '#c98d62', straw: '#e02b5b' },
+    { at: 1, coat: '#1fb8a6', skin: '#e9b48c', hair: '#e8c15a', shades: '#c22f5a' },
+    { at: 1, coat: '#8a5bd6', skin: '#f3c0a0', hair: '#d9dbe4', straw: '#2f8fd0', glasses: '#5a3b7a', brow: '#8f93a3' },
+    { at: 1, coat: '#ff8a1f', skin: '#8d5a3b', hair: '#1f1714', knot: 1 },
+    { at: 1, coat: '#4d8df0', skin: '#f3c7a6', hair: '#8c4a22', beard: '#8c4a22', shades: '#26303f' },
+    { at: 2, coat: '#2d3350', skin: '#f1bf9a', hair: '#3a2219', tie: '#e02b2b' },
+    { at: 2, coat: '#6b7086', skin: '#8d5a3b', hair: '#1f1714', beard: '#1f1714', tie: '#ffc21a', glasses: '#d9dbe4' },
+    { at: 2, coat: '#d8a24a', skin: '#ffd9bd', hair: '#b5432c', long: 1, scarf: '#2f7f8c' },
+    { at: 2, coat: '#ffc21a', skin: '#c98d62', cap: '#2b2140', bill: '#ffc21a' },
+    { at: 2, coat: '#c23b5e', skin: '#e9b48c', hair: '#2a1a14', knot: 1, glasses: '#2a2233' },
+    { at: 2, coat: '#3f8f7a', skin: '#6e4530', hair: '#1f1714', phones: '#ff5c8a' },
+    { at: 3, coat: '#d8323c', bars: '#ffffff', skin: '#f1bf9a', cap: '#d8323c', bill: '#ffffff', paint: ['#d8323c', '#ffffff'] },
+    { at: 3, coat: '#2f5fd0', bars: '#ffd23f', skin: '#8d5a3b', hair: '#1f1714', paint: ['#2f5fd0', '#ffd23f'] },
+    { at: 3, coat: '#d8323c', bars: '#ffffff', skin: '#ffd9bd', hair: '#e8c15a', long: 1, scarf: '#d8323c' },
+    { at: 3, coat: '#2f5fd0', bars: '#ffd23f', skin: '#e9b48c', hat: '#2f5fd0', hat2: '#ffd23f', hair: '#5a3420', beard: '#5a3420' },
+    { at: 3, coat: '#f4f4f4', bars: '#1d1d27', skin: '#c98d62', hair: '#2a1a14', whistle: 1 },
+    { at: 3, coat: '#2f5fd0', bars: '#ffd23f', skin: '#f3c0a0', hair: '#c9752a', knot: 1, scarf: '#ffd23f' },
+    { at: 4, coat: '#7f4fd0', skin: '#86e08f', horns: '#86e08f', brow: '#2f7f45' },
+    { at: 4, coat: '#eef2fb', skin: '#f1bf9a', hair: '#5a3420', helmet: 1, badge: '#e02b2b' },
+    { at: 4, coat: '#ff8a1f', skin: '#8fc7f0', horns: '#8fc7f0', brow: '#2d5f94' },
+    { at: 4, coat: '#eef2fb', skin: '#8d5a3b', hair: '#1f1714', knot: 1, helmet: 1, badge: '#2f8fd0' },
+    { at: 4, coat: '#2f8f5b', skin: '#f2a6d8', horns: '#f2a6d8', brow: '#94406f', glasses: '#5a2a6a' },
+    { at: 4, coat: '#3a3f55', skin: '#ffd86b', horns: '#ffd86b', brow: '#8a5a08', scarf: '#2fd0c0' },
   ];
   // Everything of a person that stays the same. Head at (0, 0).
   function bodyArt(o) {
@@ -481,11 +563,17 @@
       el(0, 46, 62, 48); fill(o.wool[0]);
       for (let r = 0; r < 3; r++) { const R = [30, 42, 54][r]; for (let a = 0; a < 18; a++) { const t = 0.15 + a / 17 * (Math.PI - 0.3); g.save(); g.translate(Math.cos(t) * R * 1.18, 46 + Math.sin(t) * R * 0.82); g.rotate(t - Math.PI / 2); g.fillStyle = o.wool[1 + r % 2]; g.beginPath(); g.moveTo(0, -5); g.lineTo(4, 0); g.lineTo(0, 5); g.lineTo(-4, 0); g.fill(); g.restore(); } }
     } else { line([0, 48], [0, 200]); stroke('rgba(0,0,0,.28)', 4); g.fillStyle = 'rgba(255,255,255,.2)'; g.fillRect(-64, 108, 128, 9); }
+    if (o.bars) { g.fillStyle = o.bars; for (const x of [-54, -28, 14, 40]) g.fillRect(x, 40, 14, 170); }
+    if (o.tie) { g.beginPath(); g.moveTo(-24, 44); g.lineTo(0, 96); g.lineTo(24, 44); g.closePath(); fill('#fff'); stroke(INK, 3); g.beginPath(); g.moveTo(-7, 56); g.lineTo(7, 56); g.lineTo(11, 116); g.lineTo(0, 130); g.lineTo(-11, 116); g.closePath(); fill(o.tie); stroke(INK, 3); }
+    if (o.badge) { rr(-26, 86, 52, 34, 7); fill('#cdd6e8'); stroke(INK, 3); el(-12, 103, 6, 6); fill(o.badge); rr(0, 96, 18, 5, 2); fill('#2fbf66'); rr(0, 106, 18, 5, 2); fill('#ffb52e'); }
     g.fillStyle = lin(-66, 0, 66, 0, 'rgba(255,255,255,.12)', 'rgba(0,0,0,0)', 'rgba(10,8,40,.24)'); g.fillRect(-70, 40, 140, 170); g.restore();
     if (o.camera) { g.beginPath(); g.moveTo(-26, 54); g.lineTo(-4, 112); g.moveTo(26, 54); g.lineTo(4, 112); stroke('#333', 4); rr(-26, 106, 52, 34, 7); fill('#30323c'); stroke(INK, 3.5); el(0, 123, 12, 12); fill('#8fd3ff'); stroke('#111', 4); el(-4, 119, 3, 3); fill('#fff'); }
     if (o.scarf) { rr(-34, 38, 68, 20, 10); fill(o.scarf); stroke(INK, 4); rr(8, 50, 20, 48, 7); fill(o.scarf); stroke(INK, 4); }
     for (const k of [-1, 1]) { el(k * 43, 4, 8, 10); fill(o.skin); stroke(INK, 4); }
+    if (o.whistle) { g.beginPath(); g.moveTo(-22, 52); g.lineTo(0, 88); g.lineTo(22, 52); stroke('#ffd23f', 4); rr(-9, 86, 20, 13, 6); fill('#ffd23f'); stroke(INK, 3); }
+    if (o.horns) for (const k of [-1, 1]) { g.beginPath(); g.moveTo(k * 16, -38); g.quadraticCurveTo(k * 18, -60, k * 28, -68); g.lineCap = 'round'; stroke(INK, 10); stroke(o.horns, 4.5); el(k * 29, -70, 8, 8); fill('#ffd23f'); stroke(INK, 3.5); }
     el(0, 0, 43, 46); fill(o.skin); stroke(INK, 4);
+    if (o.paint) for (const k of [-1, 1]) { rr(k * 27 - 9, 8, 18, 5.5, 2); fill(o.paint[0]); rr(k * 27 - 9, 14, 18, 5.5, 2); fill(o.paint[1]); }
   }
   function hatArt(o) {
     if (o.beard) { g.beginPath(); g.moveTo(-41, 6); g.quadraticCurveTo(-40, 50, 0, 53); g.quadraticCurveTo(40, 50, 41, 6); g.quadraticCurveTo(30, 16, 19, 13); g.quadraticCurveTo(0, 8, -19, 13); g.quadraticCurveTo(-30, 16, -41, 6); g.closePath(); fill(o.beard); stroke(INK, 4); }
@@ -493,6 +581,10 @@
       if (o.knot) { el(0, -62, 16, 13); fill(o.hair); stroke(INK, 4); }
       g.beginPath(); g.moveTo(-46, -4); g.quadraticCurveTo(-50, -56, 0, -56); g.quadraticCurveTo(50, -56, 46, -4); g.quadraticCurveTo(36, -30, 8, -30); g.quadraticCurveTo(-26, -30, -46, -4); g.closePath(); fill(o.hair); stroke(INK, 4);
     }
+    if (o.straw) { el(0, -26, 70, 15); fill('#e9c474'); stroke(INK, 4); g.beginPath(); g.moveTo(-38, -30); g.quadraticCurveTo(-34, -66, 0, -66); g.quadraticCurveTo(34, -66, 38, -30); g.quadraticCurveTo(0, -20, -38, -30); g.closePath(); fill('#f6d88c'); stroke(INK, 4); g.beginPath(); g.moveTo(-37, -38); g.quadraticCurveTo(0, -28, 37, -38); stroke(o.straw, 8); }
+    if (o.cap) { g.beginPath(); g.moveTo(-46, -14); g.quadraticCurveTo(-46, -58, 0, -58); g.quadraticCurveTo(46, -58, 46, -14); g.quadraticCurveTo(0, -30, -46, -14); g.closePath(); fill(o.cap); stroke(INK, 4); g.beginPath(); g.moveTo(-34, -18); g.quadraticCurveTo(0, -34, 34, -18); g.quadraticCurveTo(30, -6, 0, -10); g.quadraticCurveTo(-30, -6, -34, -18); g.closePath(); fill(o.bill); stroke(INK, 4); el(0, -58, 5, 4); fill(o.bill); stroke(INK, 3); }
+    if (o.phones) { g.beginPath(); g.arc(0, -4, 50, Math.PI * 1.03, -Math.PI * 0.03); stroke(INK, 12); stroke(o.phones, 6); for (const k of [-1, 1]) { rr(k * 48 - 9, -10, 18, 30, 8); fill(o.phones); stroke(INK, 4); } }
+    if (o.helmet) { el(0, -6, 62, 62); fill('rgba(170,215,255,.2)'); stroke(INK, 9); stroke('#e6ecf8', 5); g.beginPath(); g.arc(0, -6, 50, Math.PI * 1.1, Math.PI * 1.42); g.lineCap = 'round'; stroke('rgba(255,255,255,.85)', 6); }
   }
   // A person with the face of the moment. m: 0 happy to 1 furious. eat: 0 to 1 while eating.
   function person(x, y, s, o, m = 0, f = {}) {
@@ -509,6 +601,7 @@
       }
       g.beginPath(); g.moveTo(k * 24, lerp(-17, -21, m)); g.quadraticCurveTo(k * 15, lerp(-23, -17, m), k * lerp(8, 6, m), lerp(-18, -11, m)); stroke(o.brow || INK, 5);
     }
+    if (o.shades) { for (const k of [-1, 1]) { rr(k * 16 - 14, -14, 28, 21, 9); fill(o.shades); stroke(INK, 3); rr(k * 16 - 9, -10, 9, 4, 2); fill('rgba(255,255,255,.55)'); } line([-3, -7], [3, -7]); stroke(INK, 4); }
     if (o.glasses) { for (const k of [-1, 1]) { el(k * 15, -2, 13, 13); stroke(o.glasses, 3.5); } line([-3, -2], [3, -2]); stroke(o.glasses, 3.5); }
     el(0, 8, 5, 4); fill('rgba(170,70,50,.42)');
     if (happy) { const c = Math.sin(f.t * 26) * 2.5; el(0, 24, 9, 4 + c); fill('#7c1f2c'); stroke(INK, 3.5); } else if (m < 0.12 && !o.beard) { g.beginPath(); g.moveTo(-13, 17); g.quadraticCurveTo(0, 20, 13, 17); g.quadraticCurveTo(10, 34, 0, 34); g.quadraticCurveTo(-10, 34, -13, 17); g.closePath(); fill('#7c1f2c'); stroke(INK, 4); } else { g.beginPath(); g.moveTo(-13, lerp(20, 31, m)); g.quadraticCurveTo(0, lerp(31, 15, m), 13, lerp(20, 31, m)); stroke(o.beard ? '#fff' : INK, 4); }
@@ -518,11 +611,14 @@
   }
 
   /* One hot dog from above, w wide. p: bun, saus, raw, crispy and the sauces. A sauce is { len, q } or just true. */
-  const SAUCES = [['ket', '#e02b2b', '#8f1414', 0, -3], ['mus', '#dc9a1e', '#7c5208', 2.1, 2], ['rem', '#fff2b8', '#b99a4c', 4.2, 0]];
+  const SAUCES = [['ket', '#e02b2b', '#8f1414', 0, -3], ['mus', '#dc9a1e', '#7c5208', 2.1, 2], ['rem', '#fff2b8', '#b99a4c', 4.2, 0], ['bbq', '#6e2f14', '#2c0f05', 1.1, 4]];
+  // A slice of jalapeño.
+  function ring(x, y, q, i = 0) { el(x, y, q, q * 0.92, i); fill('#4fb52c'); stroke('#1f5c12', q * 0.26); el(x, y, q * 0.55, q * 0.5, i); fill('#c9ec9c'); for (let n = 0; n < 3; n++) { const a = i + n * TAU / 3; el(x + Math.cos(a) * q * 0.28, y + Math.sin(a) * q * 0.26, q * 0.12, q * 0.12); fill('#fffbe0'); } }
   const PART = {
     bun() { g.globalAlpha = 0.26; el(0, 34, 108, 16); fill('#000'); g.globalAlpha = 1; rr(-104, -34, 208, 68, 34); fill(lin(0, -34, 0, 34, '#ffd691', '#e39a48')); stroke(INK, 5); rr(-84, -29, 120, 6, 3); fill('rgba(255,255,255,.42)'); rr(-96, -17, 192, 36, 18); fill('#fff0cf'); },
     raw() { sd = 11; for (let i = 0; i < 38; i++) { g.save(); g.translate(rnd(-88, 88), rnd(11, 21) * (i % 2 ? 1 : -1)); g.rotate(rnd(0, 3)); rr(-5, -4, 10, 8, 2); fill(i % 3 ? '#ffffff' : '#e8f3dc'); stroke('#a5b98e', 1.3); g.restore(); } },
     crispy() { sd = 23; for (let i = 0; i < 46; i++) { g.save(); g.translate(rnd(-92, 92), rnd(13, 25) * (i % 2 ? 1 : -1)); g.rotate(rnd(0, 3)); rr(-6.5, -3.2, 13, 6.4, 3); fill(i % 3 ? '#cd8630' : '#a85f1b'); stroke('#6f3b0e', 1.2); g.restore(); } },
+    jal() { for (let i = 0; i < 12; i++) { const a = -82 + 164 * Math.floor(i / 2) / 5 + (i % 2) * 9; ring(a * 0.98, (i % 2 ? 1 : -1) * 21, 8.5, i); } },
     saus() { rr(-108, -15, 216, 30, 15); fill(lin(0, -15, 0, 15, '#e67a54', '#b9472f')); stroke(INK, 4); rr(-92, -9, 150, 6, 3); fill('rgba(255,255,255,.42)'); },
   };
   const part = (k, w) => layer(k + '@' + Math.round(w), 0, w * 1.2, w * 0.56, () => { const s = w / 200; g.translate(w * 0.6, w * 0.27); g.scale(s, s); PART[k](); });
@@ -535,6 +631,7 @@
     pop(p.bun === undefined ? 1 : p.bun, 'bun');
     if (p.raw) pop(p.raw === true ? true : p.raw + 0.1, 'raw');
     if (p.crispy) pop(p.crispy === true ? true : p.crispy + 0.1, 'crispy');
+    if (p.jal) pop(p.jal === true ? true : p.jal + 0.1, 'jal');
     if (p.saus) pop(p.saus, 'saus');
     g.save(); g.translate(x, y); g.scale(s, s);
     for (const [k, c, d, ph, off] of SAUCES) {
@@ -542,7 +639,7 @@
     }
     g.restore();
   }
-  const mini = (o, w) => layer('mini' + TOPS.map((t) => (o[t] ? 1 : 0)).join('') + '@' + Math.round(w), 0, w * 1.2, w * 0.56, () => hotdog(w * 0.6, w * 0.27, w, { saus: 1, raw: o.raw, crispy: o.crispy, ket: o.ket, mus: o.mus, rem: o.rem }, true));
+  const mini = (o, w) => layer('mini' + TOPS.map((t) => (o[t] ? 1 : 0)).join('') + '@' + Math.round(w), 0, w * 1.2, w * 0.56, () => hotdog(w * 0.6, w * 0.27, w, { ...o, saus: 1, bun: undefined }, true));
 
   function icon(k, x, y, r) { // The little pictures in the orders, on the bottles and in the shop.
     g.save(); g.translate(x, y); g.scale(r / 20, r / 20);
@@ -550,11 +647,11 @@
     if (k === 'crispy') { g.beginPath(); g.moveTo(-19, 13); g.quadraticCurveTo(-17, 1, -9, -4); g.quadraticCurveTo(-5, -15, 2, -13); g.quadraticCurveTo(11, -12, 12, -2); g.quadraticCurveTo(19, 3, 19, 13); g.quadraticCurveTo(0, 18, -19, 13); g.closePath(); g.lineJoin = 'round'; fill('#b86f24'); stroke('#5f3009', 3); for (const [a, b, z] of [[-10, 8, -0.2], [2, 10, 0.12], [11, 6, -0.25], [-4, 0, 0.25], [7, -2, 0.15], [0, -8, -0.15]]) { g.save(); g.translate(a, b); g.rotate(z); rr(-5.5, -2.6, 11, 5.2, 2.6); fill('#f0b65c'); stroke('#7d430f', 1.3); g.restore(); } }
     if (k === 'saus') { g.rotate(-0.5); rr(-19, -7, 38, 14, 7); fill('#d9603f'); stroke(INK, 3); rr(-13, -4, 22, 3, 1.5); fill('rgba(255,255,255,.5)'); }
     const drop = (a, b) => { g.beginPath(); g.moveTo(0, -18); g.bezierCurveTo(4, -8, 14, 0, 14, 7); g.arc(0, 7, 14, 0, Math.PI); g.bezierCurveTo(-14, 0, -4, -8, 0, -18); g.closePath(); fill(a); stroke(b, 2.8); el(-5, 8, 3, 5, 0.4); fill('rgba(255,255,255,.6)'); };
-    if (k === 'ket') drop('#e02b2b', '#7d1010'); if (k === 'mus') drop('#dc9a1e', '#6e4906'); if (k === 'rem') drop('#fff2b8', '#8d7129');
+    if (k === 'ket') drop('#e02b2b', '#7d1010'); if (k === 'mus') drop('#dc9a1e', '#6e4906'); if (k === 'rem') drop('#fff2b8', '#8d7129'); if (k === 'bbq') drop('#6e2f14', '#210a03'); if (k === 'jal') { ring(-7, -5, 11, 0.4); ring(7, 6, 11.5, 1.3); }
     g.restore();
   }
   function bottle(x, y, s, k, tilt = 0) {
-    const [, col] = SAUCES.find((q) => q[0] === k), dk = { ket: '#a81818', mus: '#a06c0c', rem: '#d9c377' }[k];
+    const [, col] = SAUCES.find((q) => q[0] === k), dk = { ket: '#a81818', mus: '#a06c0c', rem: '#d9c377', bbq: '#3d1707' }[k];
     g.save(); g.translate(x, y); g.rotate(tilt); g.scale(s, s);
     g.beginPath(); g.moveTo(-6, -56); g.lineTo(6, -56); g.lineTo(11, -34); g.lineTo(-11, -34); g.closePath(); fill(col); stroke(INK, 4);
     rr(-23, -36, 46, 78, 12); fill(lin(-23, 0, 23, 0, col, col, dk)); stroke(INK, 4); rr(-17, -28, 7, 58, 3.5); fill('rgba(255,255,255,.45)');
@@ -564,7 +661,7 @@
     rr(x - w / 2, y - h / 2, w, h, 12); fill(lin(0, y - h / 2, 0, y + h / 2, '#dbe3ef', '#8d9ab3')); stroke(INK, 4); rr(x - w / 2 + 8, y - h / 2 + 8, w - 16, h - 16, 8); fill(k === 'pot' ? '#7b4a35' : '#5d6884'); stroke('rgba(30,20,50,.55)', 2);
     g.save(); rr(x - w / 2 + 9, y - h / 2 + 9, w - 18, h - 18, 7); g.clip(); sd = k === 'raw' ? 5 : 9;
     if (k === 'bun') for (const [a, b] of [[-0.24, 0.24], [0.26, 0.22], [0, 0], [-0.26, -0.24], [0.25, -0.25]]) { rr(x + a * w - w * 0.27, y + b * h - h * 0.15, w * 0.54, h * 0.3, h * 0.15); fill(lin(0, y + b * h - h * 0.15, 0, y + b * h + h * 0.15, '#ffd691', '#dd9240')); stroke(INK, 3); rr(x + a * w - w * 0.19, y + b * h - h * 0.09, w * 0.26, h * 0.05, 3); fill('rgba(255,255,255,.5)'); }
-    else if (k !== 'pot') for (let i = 0; i < (w * h) / 38; i++) { g.save(); g.translate(x + rnd(-w / 2, w / 2), y + rnd(-h / 2, h / 2)); g.rotate(rnd(0, 3)); if (k === 'raw') { rr(-6, -5, 12, 10, 2.5); fill(i % 4 ? '#fff' : '#eef6e4'); stroke('#9db385', 1.3); } else { rr(-9, -4, 18, 8, 4); fill(i % 2 ? '#d08a33' : '#ad651e'); stroke('#5f3009', 1.5); } g.restore(); }
+    else if (k === 'jal') { sd = 13; for (let i = 0; i < (w * h) / 120; i++) ring(x + rnd(-w / 2, w / 2), y + rnd(-h / 2, h / 2), rnd(9, 11.5), rnd(0, 6)); } else if (k !== 'pot') for (let i = 0; i < (w * h) / 38; i++) { g.save(); g.translate(x + rnd(-w / 2, w / 2), y + rnd(-h / 2, h / 2)); g.rotate(rnd(0, 3)); if (k === 'raw') { rr(-6, -5, 12, 10, 2.5); fill(i % 4 ? '#fff' : '#eef6e4'); stroke('#9db385', 1.3); } else { rr(-9, -4, 18, 8, 4); fill(i % 2 ? '#d08a33' : '#ad651e'); stroke('#5f3009', 1.5); } g.restore(); }
     g.restore();
   }
   function lock(x, y, s) { rr(x - 8 * s, y - 17 * s, 16 * s, 20 * s, 8 * s); stroke(INK, 9 * s); rr(x - 8 * s, y - 17 * s, 16 * s, 20 * s, 8 * s); stroke('#e9eef8', 4.5 * s); rr(x - 14 * s, y - 5 * s, 28 * s, 21 * s, 5 * s); fill('#ffc83a'); stroke(INK, 3 * s); el(x, y + 3.5 * s, 3 * s, 3 * s); fill(INK); g.fillStyle = INK; g.fillRect(x - 1.5 * s, y + 4 * s, 3 * s, 7 * s); }
@@ -580,11 +677,85 @@
     g.beginPath(); g.moveTo(-8, -14); g.lineTo(8, -14); g.lineTo(0, 6); g.closePath(); fill('#ffb52e'); stroke(INK, 3); el(1.5, -4, 2, 2.4); fill('#d8301f'); g.lineCap = 'round';
     for (const k of [-1, 1]) { g.beginPath(); g.moveTo(k * 9, 38); g.lineTo(k * 11, 52); g.moveTo(k * 4, 56); g.lineTo(k * 11, 52); g.lineTo(k * 18, 56); stroke('#ffb52e', 5); } g.restore();
   }
+  function crabArt(x, y, s, step) {
+    g.save(); g.translate(x, y + step * 3 * s); g.scale(s, s); g.lineCap = 'round';
+    for (const k of [-1, 1]) for (let i = 0; i < 3; i++) { const u = step * (i % 2 ? 7 : -7); line([k * 26, 12 + i * 5], [k * (52 + i * 2), 6 + i * 12 + u], [k * (58 - i * 6), 32 + i * 5 + u]); stroke(INK, 11); stroke('#f0603a', 5.5); }
+    for (const k of [-1, 1]) { g.save(); g.translate(k * 50, -18); g.rotate(k * (0.25 + step * 0.16)); line([-k * 18, 24], [0, 6]); stroke(INK, 14); stroke('#f0603a', 8); g.beginPath(); g.moveTo(-15, 4); g.quadraticCurveTo(-24, -28, -5, -36); g.lineTo(-2, -14); g.lineTo(9, -36); g.quadraticCurveTo(25, -24, 15, 4); g.closePath(); fill('#ff7a4a'); stroke(INK, 4); g.restore(); }
+    for (const k of [-1, 1]) { line([k * 11, -8], [k * 13, -30]); stroke(INK, 8); stroke('#f0603a', 3.5); }
+    el(0, 14, 42, 27); fill(lin(0, -12, 0, 40, '#ff8a57', '#d9421f')); stroke(INK, 4.5); el(-14, 4, 12, 5, -0.3); fill('rgba(255,255,255,.4)');
+    for (const k of [-1, 1]) { el(k * 13, -34, 9, 10); fill('#fff'); stroke(INK, 3); el(k * 13, -32, 4, 5); fill(INK); } g.beginPath(); g.moveTo(-10, 20); g.quadraticCurveTo(0, 29, 10, 20); stroke(INK, 4); g.restore();
+  }
+  function coonArt(x, y, s, step, side) { // A raccoon that sneaks along the counter.
+    g.save(); g.translate(x, y - Math.abs(step) * 4 * s); g.scale(side * s, s); g.lineCap = 'round';
+    g.save(); g.translate(44, 8); g.rotate(-0.5 + step * 0.14); for (let i = 0; i < 5; i++) { el(12 + i * 13, 0, 13 - i, 13 - i * 1.2); fill(i % 2 ? '#3b3f4f' : '#9aa1b5'); stroke(INK, 3.5); } g.restore();
+    for (const [a, u] of [[-20, step], [-4, -step], [20, -step], [36, step]]) { line([a, 24], [a + u * 9, 44]); stroke(INK, 14); stroke('#3b3f4f', 8); }
+    el(8, 14, 46, 25); fill(lin(0, -10, 0, 40, '#a9b0c4', '#747b92')); stroke(INK, 4);
+    for (const k of [-1, 1]) { g.beginPath(); g.moveTo(-42 + k * 22 - 9, -26); g.lineTo(-42 + k * 25, -50); g.lineTo(-42 + k * 22 + 10, -24); g.closePath(); fill('#747b92'); stroke(INK, 4); }
+    el(-42, -10, 32, 27); fill('#b9c0d2'); stroke(INK, 4); el(-42, 3, 15, 10); fill('#fff');
+    for (const k of [-1, 1]) { el(-42 + k * 13, -12, 13, 9, k * 0.35); fill('#2b2f3d'); el(-42 + k * 12, -12, 5.5, 6); fill('#fff'); el(-43 + k * 12, -11, 2.8, 3.6); fill(INK); } el(-42, -1, 5, 4); fill(INK); g.restore();
+  }
+  function ballArt(x, y, s, turn) {
+    g.save(); g.translate(x, y); g.scale(s, s); g.rotate(turn); el(0, 0, 36, 36); fill('#fff'); g.save(); g.clip(); for (let i = 0; i < 6; i++) { const a = i * TAU / 5, m = i < 5 ? 34 : 0, q = i < 5 ? 14 : 13; g.beginPath(); for (let n = 0; n < 5; n++) { const b = n * TAU / 5 + (i < 5 ? a + Math.PI : -Math.PI / 2) + (i < 5 ? 0 : 0); g.lineTo(Math.cos(a - Math.PI / 2) * m + Math.cos(i < 5 ? b - Math.PI / 2 : b) * q, Math.sin(a - Math.PI / 2) * m + Math.sin(i < 5 ? b - Math.PI / 2 : b) * q); } g.closePath(); fill('#26263a'); if (i < 5) { line([Math.cos(a - Math.PI / 2) * 12, Math.sin(a - Math.PI / 2) * 12], [Math.cos(a - Math.PI / 2) * 22, Math.sin(a - Math.PI / 2) * 22]); stroke('#26263a', 3); } } g.restore(); el(0, 0, 36, 36); stroke(INK, 4.5); g.restore();
+  }
+  function ufoArt(x, y, s, wob, beam) {
+    g.save(); g.translate(x, y); g.scale(s, s); g.rotate(wob * 0.08);
+    if (beam) { g.beginPath(); g.moveTo(-22, 14); g.lineTo(22, 14); g.lineTo(56, 92); g.lineTo(-56, 92); g.closePath(); fill(lin(0, 10, 0, 92, 'rgba(130,255,190,.75)', 'rgba(130,255,190,.08)')); }
+    el(0, -14, 30, 28); fill('#bfe8ff'); stroke(INK, 4); el(0, -14, 13, 15); fill('#86e08f'); stroke(INK, 3); for (const k of [-1, 1]) { el(k * 5, -17, 3.6, 5); fill(INK); }
+    el(0, 6, 66, 19); fill(lin(0, -12, 0, 24, '#e6ecf8', '#8d97b8')); stroke(INK, 4.5); for (let i = 0; i < 5; i++) { el(-44 + i * 22, 8 + 3 * Math.sin(i / 4 * Math.PI), 5, 5); fill(Math.floor(game.t * 6 + i) % 2 ? '#ffd23f' : '#ff5c8a'); stroke(INK, 2.5); } g.restore();
+  }
+  function foeArt(q, s, flap) { // The thief of this place, with the hot dog when it got one.
+    const k = game.place().foe, dog = (x, y) => { if (q.got) hotdog(x, y, 120 * s, q.got, true); };
+    if (k === 'crab') { dog(q.x, q.y - 62 * s); crabArt(q.x, q.y, s * 1.1, flap); } else if (k === 'coon') { coonArt(q.x, q.y, s * 1.1, flap, q.off || q.got ? -q.side : q.side); dog(q.x + q.side * 48 * s, q.y - 4 * s); }
+    else if (k === 'ball') { dog(q.x + q.side * 60 * s, q.y); ballArt(q.x, q.y, s * 1.15, game.t * 5 * -q.side); } else if (k === 'ufo') { ufoArt(q.x, q.y, s * 1.15, flap, q.got || q.k > 0.55); dog(q.x, q.y + 72 * s); } else { dog(q.x, q.y + 62 * s); gullArt(q.x, q.y, s, flap, q.side); }
+  }
   function binArt(x, y, s, open) { g.save(); g.translate(x, y); g.scale(s, s); g.beginPath(); g.moveTo(-27, -22); g.lineTo(27, -22); g.lineTo(21, 36); g.lineTo(-21, 36); g.closePath(); fill('#4b556e'); stroke(INK, 4); for (const k of [-9, 0, 9]) { line([k, -12], [k * 0.85, 28]); stroke('rgba(255,255,255,.35)', 3); } g.translate(28, -26); g.rotate(open * 0.7); g.translate(-28, 26); rr(-32, -33, 64, 12, 5); fill('#6b7794'); stroke(INK, 4); rr(-9, -41, 18, 9, 4); fill('#6b7794'); stroke(INK, 3.5); g.restore(); }
   function coin(x, y, r) { el(x, y, r, r); fill('#ffd23f'); stroke('#8a5a08', r * 0.24); el(x, y, r * 0.55, r * 0.55); stroke('rgba(138,90,8,.55)', r * 0.16); }
 
   /* ---------- 6. Drawing the screens ---------- */
-  function sceneArt() { // The harbour at night: sky, mountains and houses.
+  /* What is behind the customers, one painting for each place (SCENE). q: W wide, the people stand on the ground between base
+     and cy, hs is the size of things. The map paints the same ones small. */
+  const SCENE = { harbour: harbourArt, beach: beachArt, city: cityArt, stadium: stadiumArt, moon: moonArt };
+  function beachArt(q) {
+    const { W, base: h, hs: s, cy } = q, sea = h * 0.56; g.fillStyle = lin(0, 0, 0, sea, '#2b9fe6', '#7fd0f5', '#ffe9c2'); g.fillRect(0, 0, W, sea + 2); sd = 5;
+    const sx = W * 0.79, sy = h * 0.27; for (const [v, a] of [[78, 0.16], [56, 0.28], [38, 1]]) { g.globalAlpha = a; el(sx, sy, v * s, v * s); fill('#fff1a8'); } g.globalAlpha = 1;
+    for (const [x, w, t] of [[0.02, 150, 34], [0.3, 210, 48], [0.62, 130, 26]]) { g.beginPath(); g.moveTo(W * x, sea + 1); g.quadraticCurveTo(W * x + w * 0.35 * s, sea - t * 1.5 * s, W * x + w * 0.6 * s, sea - t * 0.6 * s); g.quadraticCurveTo(W * x + w * 0.8 * s, sea - t * s, W * x + w * s, sea + 1); g.closePath(); fill('#5fa58f'); g.save(); g.clip(); g.fillStyle = 'rgba(255,255,255,.16)'; g.fillRect(0, sea - 60 * s, W, 34 * s); g.restore(); }
+    g.fillStyle = lin(0, sea, 0, h, '#0f8ac0', '#2fbfcf', '#8fe6da'); g.fillRect(0, sea, W, h - sea + 4);
+    for (const [x, z, c] of [[0.17, 0.8, '#ff5c5c'], [0.56, 0.62, '#ffd23f'], [0.9, 0.95, '#ffffff']]) { const bx = W * x, by = sea + 20 * s * z, v = s * z; g.beginPath(); g.moveTo(bx - 26 * v, by); g.lineTo(bx + 26 * v, by); g.lineTo(bx + 17 * v, by + 11 * v); g.lineTo(bx - 17 * v, by + 11 * v); g.closePath(); fill('#fff'); stroke(INK, 2.5 * v); g.beginPath(); g.moveTo(bx, by - 4 * v); g.lineTo(bx, by - 56 * v); g.lineTo(bx + 27 * v, by - 4 * v); g.closePath(); fill(c); stroke(INK, 2.5 * v); g.beginPath(); g.moveTo(bx - 4 * v, by - 4 * v); g.lineTo(bx - 4 * v, by - 44 * v); g.lineTo(bx - 21 * v, by - 4 * v); g.closePath(); fill('#fff'); stroke(INK, 2.5 * v); }
+    g.fillStyle = lin(0, h, 0, cy, '#ffe7a6', '#f0c374'); g.beginPath(); g.moveTo(0, cy + 6); g.lineTo(0, h); for (let x = 0; x <= W + 20; x += 20) g.lineTo(x, h + Math.sin(x / (46 * s)) * 4 * s); g.lineTo(W + 20, cy + 6); g.closePath(); g.fill(); g.beginPath(); for (let x = 0; x <= W + 20; x += 20) g.lineTo(x, h + Math.sin(x / (46 * s)) * 4 * s); stroke('rgba(255,255,255,.9)', 5 * s);
+    for (let i = 0; i < 60; i++) { el(rnd(0, W), rnd(h + 10 * s, cy), rnd(0.8, 2) * s, rnd(0.8, 1.6) * s); fill(i % 2 ? 'rgba(160,105,40,.35)' : 'rgba(255,255,255,.6)'); }
+    const shade = (x, y, v, c) => { line([x, y], [x - 12 * v, y - 104 * v]); stroke(INK, 8 * v); stroke('#fff', 4 * v); g.save(); g.translate(x - 12 * v, y - 100 * v); g.rotate(-0.12); for (let i = 0; i < 6; i++) { g.beginPath(); g.moveTo(0, -30 * v); g.quadraticCurveTo((-62 + i * 21) * v, -28 * v, (-63 + i * 21) * v, 10 * v); g.lineTo((-42 + i * 21) * v, 10 * v); g.quadraticCurveTo((-41 + i * 21) * v, -28 * v, 0, -30 * v); g.closePath(); fill(i % 2 ? '#fff' : c); } g.beginPath(); g.moveTo(-63 * v, 10 * v); g.quadraticCurveTo(-60 * v, -32 * v, 0, -32 * v); g.quadraticCurveTo(60 * v, -32 * v, 63 * v, 10 * v); g.closePath(); stroke(INK, 4 * v); g.restore(); };
+    const palm = (x, y, v, k) => { g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + k * 8 * v, y - 90 * v, x + k * 40 * v, y - 165 * v); g.lineCap = 'round'; stroke(INK, 19 * v); stroke('#a9713a', 13 * v); const px = x + k * 40 * v, py = y - 165 * v; for (const a of [-2.9, -2.3, -1.55, -0.75, -0.2, 0.35, 2.8]) { const ex = px + Math.cos(a) * 82 * v, ey = py + Math.sin(a) * 52 * v + 26 * v; g.beginPath(); g.moveTo(px, py); g.quadraticCurveTo(px + Math.cos(a) * 44 * v, py + Math.sin(a) * 62 * v - 16 * v, ex, ey); g.quadraticCurveTo(px + Math.cos(a) * 38 * v, py + Math.sin(a) * 34 * v + 6 * v, px, py); g.closePath(); fill('#2f9b54'); stroke('#14532c', 3 * v); } for (const c of [-1, 1]) { el(px + c * 7 * v, py + 7 * v, 7 * v, 7 * v); fill('#7a4a22'); stroke(INK, 2.5 * v); } };
+    if (!q.tall) { shade(W * 0.355, cy - 14 * s, s * 0.95, '#ff5c5c'); shade(W * 0.66, cy - 22 * s, s * 0.85, '#ffb52e'); } else shade(W * 0.76, cy - 16 * s, s * 0.85, '#ff5c5c'); palm(W * 0.055, cy, s * 1.15, 1); palm(W * 0.965, cy, s * 1.05, -1);
+  }
+  function cityArt(q) {
+    const { W, base: h, hs: s, cy } = q; g.fillStyle = lin(0, 0, 0, h, '#1c1240', '#50266f', '#d0567c'); g.fillRect(0, 0, W, cy + 4); sd = 17; el(W * 0.17, h * 0.3, 26 * s, 26 * s); fill('#fff4d0'); el(W * 0.17 + 10 * s, h * 0.3 - 6 * s, 22 * s, 22 * s); fill('#2a1850');
+    for (const [col, lit, a, b, wa, wb] of [['#3b2360', '#8a5aa0', 0.62, 0.36, 40, 74], ['#251a45', '#ffd36b', 0.7, 0.3, 58, 108]]) for (let x = -20 * s; x < W + 20; ) {
+      const w = rnd(wa, wb) * s, top = h * rnd(1 - a, 1 - b), kind = rnd(); g.fillStyle = col; g.fillRect(x, top, w + 1, h - top + 4); if (kind < 0.3) g.fillRect(x + w * 0.2, top - 16 * s, w * 0.6, 18 * s); else if (kind < 0.55) { g.beginPath(); g.moveTo(x, top + 1); g.lineTo(x + w / 2, top - 34 * s); g.lineTo(x + w, top + 1); g.fill(); line([x + w / 2, top - 30 * s], [x + w / 2, top - 58 * s]); stroke(col, 4 * s); el(x + w / 2, top - 58 * s, 3 * s, 3 * s); fill('#ff4a5c'); }
+      const nx = Math.max(2, Math.floor(w / (15 * s))), cw = w / nx; for (let y = top + 10 * s; y < h - 26 * s; y += 17 * s) for (let i = 0; i < nx; i++) if (rnd() > 0.42) { g.globalAlpha = rnd(0.5, 1); g.fillStyle = rnd() > 0.85 ? '#8fe0ff' : lit; g.fillRect(x + i * cw + cw * 0.27, y, cw * 0.46, 9 * s); } g.globalAlpha = 1; x += w + rnd(0, 7) * s;
+    }
+    const neon = (x, y, c, kind) => { g.save(); g.translate(x, y); g.scale(s, s); rr(-25, -31, 50, 62, 8); fill('#160f2c'); g.shadowColor = c; g.shadowBlur = 12 * s * D; stroke(c, 4); g.lineCap = 'round'; if (kind === 0) { g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, v = i % 2 ? 7 : 16; g.lineTo(Math.cos(a) * v, Math.sin(a) * v); } g.closePath(); stroke(c, 3.5); } else if (kind === 1) { g.beginPath(); g.moveTo(8, -19); g.lineTo(-9, 3); g.lineTo(8, 3); g.lineTo(-7, 20); stroke(c, 4.5); } else { el(-6, 11, 6, 5); stroke(c, 4); line([0, 11], [0, -17], [12, -9]); stroke(c, 4); } g.restore(); }; neon(W * 0.345, h * 0.72, '#ff5cc0', 0); neon(W * 0.665, h * 0.68, '#5ce1ff', 2); if (!q.tall) neon(W * 0.9, h * 0.75, '#ffd23f', 1);
+    g.fillStyle = '#6d6486'; g.fillRect(0, h, W, 11 * s); g.fillStyle = lin(0, h, 0, cy, '#3a3552', '#4c4668'); g.fillRect(0, h + 9 * s, W, cy - h); g.fillStyle = 'rgba(255,220,120,.85)'; for (let x = 0; x < W; x += 74 * s) g.fillRect(x, h + (cy - h) * 0.42, 40 * s, 5 * s); g.fillStyle = '#9c94b4'; g.fillRect(0, h + (cy - h) * 0.76, W, cy - h); g.fillStyle = '#c9c2da'; g.fillRect(0, h + (cy - h) * 0.76, W, 5 * s); for (let x = 20 * s; x < W; x += 78 * s) { line([x, h + (cy - h) * 0.79], [x - 12 * s, cy]); stroke('rgba(42,26,46,.22)', 2 * s); }
+  }
+  function stadiumArt(q) {
+    const { W, base: h, hs: s, cy } = q, top = h * 0.36, wall = h * 0.84; g.fillStyle = lin(0, 0, 0, h * 0.6, '#0c1638', '#27407c'); g.fillRect(0, 0, W, cy + 4); sd = 29;
+    g.beginPath(); g.moveTo(0, h); g.lineTo(0, top - 14 * s); g.quadraticCurveTo(W / 2, top + 26 * s, W, top - 14 * s); g.lineTo(W, h); g.closePath(); fill(lin(0, top, 0, h, '#39466f', '#1f2849')); g.save(); g.clip();
+    const cols = ['#d8323c', '#fff6ea', '#2f5fd0', '#ffd23f', '#d8323c', '#2f5fd0', '#f0a07a']; for (let y = top - 6 * s, row = 0; y < wall; y += 12.5 * s, row++) for (let x = (row % 2) * 6 * s; x < W + 8; x += 12 * s) { if (rnd() < 0.08) continue; const c = cols[Math.floor(rnd(0, cols.length))], u = y + ((x / W - 0.5) ** 2) * -64 * s + 14 * s, v = rnd(-1, 1) * s; el(x, u + 5 * s + v, 5.4 * s, 5 * s); fill(c); el(x, u - 2 * s + v, 3.1 * s, 3.3 * s); fill(rnd() > 0.5 ? '#f1c39c' : '#9a6644'); } g.fillStyle = lin(0, top, 0, wall, 'rgba(10,14,44,.5)', 'rgba(10,14,44,.12)'); g.fillRect(0, 0, W, wall); g.restore();
+    g.fillStyle = '#16204a'; g.fillRect(0, wall, W, h - wall + 2); let i = 0; for (let x = 0; x < W; x += 118 * s) { g.fillStyle = ['#ffd23f', '#d8323c', '#2fbf66', '#fff6ea'][i++ % 4]; g.fillRect(x + 4 * s, wall + 5 * s, 110 * s, h - wall - 9 * s); }
+    for (const x of [0.09, 0.91]) { const px = W * x, py = h * 0.19; line([px, py], [px, h * 0.62]); stroke('#0b1230', 11 * s); stroke('#8a96bd', 6 * s); const glow = g.createRadialGradient(px, py, 0, px, py, 130 * s); glow.addColorStop(0, 'rgba(235,245,255,.6)'); glow.addColorStop(1, 'rgba(235,245,255,0)'); g.fillStyle = glow; g.fillRect(px - 130 * s, py - 130 * s, 260 * s, 260 * s); rr(px - 42 * s, py - 23 * s, 84 * s, 46 * s, 6 * s); fill('#28325c'); stroke(INK, 3 * s); for (let a = 0; a < 4; a++) for (let b = 0; b < 2; b++) { el(px + (-30 + a * 20) * s, py + (-10 + b * 20) * s, 7.5 * s, 7.5 * s); fill('#ffffe8'); } }
+    const n = Math.ceil(W / (92 * s)); for (let k = 0; k < n; k++) { g.fillStyle = k % 2 ? '#3fae52' : '#36994a'; g.fillRect(k * 92 * s, h, 93 * s, cy - h + 4); } g.fillStyle = 'rgba(255,255,255,.85)'; g.fillRect(0, h + 9 * s, W, 4 * s); g.beginPath(); g.ellipse(W / 2, h + (cy - h) * 0.95, 150 * s, 46 * s, 0, Math.PI, 0); stroke('rgba(255,255,255,.8)', 4 * s);
+    const gx = W * (q.tall ? 0.5 : 0.5), gw = 92 * s, gt = h - 74 * s; g.globalAlpha = 0.55; for (let a = -gw; a <= gw; a += 15 * s) { line([gx + a, gt], [gx + a, h + 9 * s]); stroke('#fff', 1.4 * s); } for (let y = gt; y < h + 9 * s; y += 14 * s) { line([gx - gw, y], [gx + gw, y]); stroke('#fff', 1.4 * s); } g.globalAlpha = 1; line([gx - gw, h + 11 * s], [gx - gw, gt], [gx + gw, gt], [gx + gw, h + 11 * s]); g.lineJoin = 'round'; stroke(INK, 10 * s); stroke('#fff', 6 * s);
+  }
+  function moonArt(q) {
+    const { W, base: h, hs: s, cy } = q; g.fillStyle = lin(0, 0, 0, h, '#04030f', '#0d0b2a', '#2a2358'); g.fillRect(0, 0, W, cy + 4); sd = 41;
+    for (let i = 0; i < 170; i++) { g.globalAlpha = rnd(0.3, 1); const v = rnd(0.5, 1.7) * Math.max(0.8, s); el(rnd(0, W), rnd(0, h * 0.86), v, v); fill(i % 9 ? '#fff' : '#ffd9a0'); } g.globalAlpha = 1;
+    const ex = W * 0.72, ey = h * 0.36, R = 62 * s, glow = g.createRadialGradient(ex, ey, R * 0.8, ex, ey, R * 1.7); glow.addColorStop(0, 'rgba(110,190,255,.55)'); glow.addColorStop(1, 'rgba(110,190,255,0)'); g.fillStyle = glow; g.fillRect(ex - R * 2, ey - R * 2, R * 4, R * 4); el(ex, ey, R, R); fill('#2b86d8'); g.save(); g.clip(); for (const [a, b, c, d, z] of [[-0.45, -0.35, 0.5, 0.36, 0.4], [-0.25, 0.42, 0.3, 0.42, -0.3], [0.55, 0.05, 0.34, 0.5, 0.2], [0.2, -0.78, 0.4, 0.16, 0]]) { el(ex + a * R, ey + b * R, c * R, d * R, z); fill('#46b35f'); } for (const [a, b, c] of [[-0.1, -0.12, 0.7], [0.3, 0.55, 0.6], [-0.6, 0.15, 0.4]]) { el(ex + a * R, ey + b * R, c * R, 0.075 * R, -0.15); fill('rgba(255,255,255,.8)'); } el(ex + R * 0.75, ey + R * 0.6, R * 1.25, R * 1.25); g.globalAlpha = 0.28; fill('#04030f'); g.globalAlpha = 1; g.restore(); el(ex, ey, R, R); stroke(INK, 3 * s);
+    g.beginPath(); g.moveTo(0, cy + 6); let x = 0; for (; x < W + 80 * s; x += rnd(50, 110) * s) g.lineTo(x, h - rnd(8, 66) * s); g.lineTo(x, cy + 6); g.closePath(); fill(lin(0, h * 0.8, 0, h, '#7d7aa0', '#5b5880'));
+    g.fillStyle = lin(0, h, 0, cy, '#cfcde0', '#9b98b8'); g.beginPath(); g.moveTo(0, cy + 6); for (x = 0; x <= W + 20; x += 20) g.lineTo(x, h + Math.sin(x / (70 * s)) * 5 * s); g.lineTo(W + 20, cy + 6); g.closePath(); g.fill();
+    for (let i = 0; i < 11; i++) { const a = rnd(0, W), b = rnd(h + 14 * s, cy - 4 * s), v = rnd(9, 30) * s; el(a, b, v, v * 0.32); fill('#827fa3'); el(a, b + v * 0.07, v * 0.86, v * 0.22); fill('#a8a5c4'); }
+    const lx = W * (q.tall ? 0.16 : 0.2), ly = h + 8 * s, v = s * 1.05; for (const k of [-1, 1]) { line([lx + k * 24 * v, ly - 36 * v], [lx + k * 46 * v, ly]); stroke(INK, 9 * v); stroke('#d9b24c', 4.5 * v); rr(lx + k * 46 * v - 11 * v, ly - 3 * v, 22 * v, 7 * v, 3 * v); fill('#d9b24c'); stroke(INK, 2.5 * v); } rr(lx - 33 * v, ly - 58 * v, 66 * v, 30 * v, 6 * v); fill('#e8bf55'); stroke(INK, 4 * v); rr(lx - 24 * v, ly - 100 * v, 48 * v, 44 * v, 14 * v); fill('#dfe4f2'); stroke(INK, 4 * v); el(lx, ly - 80 * v, 11 * v, 11 * v); fill('#5fc3ff'); stroke(INK, 3.5 * v);
+    const dx = W * (q.tall ? 0.87 : 0.88), dr = 54 * s; g.beginPath(); g.arc(dx, h + 6 * s, dr, Math.PI, 0); g.closePath(); fill('rgba(170,225,255,.5)'); stroke(INK, 4 * s); for (const k of [-0.45, 0, 0.45]) { line([dx + k * dr, h + 6 * s], [dx + k * dr * 0.5, h + 6 * s - dr * (k ? 0.93 : 1)]); stroke('rgba(255,255,255,.75)', 2.5 * s); } for (const [a, c] of [[-26, '#2fa85a'], [2, '#3fc06c'], [25, '#2fa85a']]) { el(dx + a * s, h + 2 * s, 12 * s, 17 * s); fill(c); } g.fillStyle = '#7f7ca0'; g.fillRect(dx - dr - 4 * s, h + 4 * s, dr * 2 + 8 * s, 9 * s);
+  }
+  function harbourArt(L) { // The harbour at night: sky, mountains and houses.
     const { W, base: h, hs, tall } = L; g.fillStyle = lin(0, 0, 0, h, '#0b1033', '#1b2a63', '#40589c'); g.fillRect(0, 0, W, L.cy + 4); sd = 7;
     for (let i = 0; i < 130; i++) { g.globalAlpha = rnd(0.3, 0.95); const r = rnd(0.5, 1.5) * (tall ? 1 : hs); el(rnd(0, W), rnd(0, h * 0.62), r, r); fill('#fff'); } g.globalAlpha = 1;
     const pts = []; let up = 1; for (let x = -40; x < W + 160; x += rnd(70, 130) * hs) { pts.push([x, h * (up ? rnd(0.4, 0.52) : rnd(0.55, 0.62))]); up = 1 - up; }
@@ -617,11 +788,11 @@
     const P = L.pot; under(P); tub(P.x, P.y, P.w, P.h, 'pot');
     for (const k in L.bottles) { const q = L.bottles[k]; el(q.x, q.y + 42 * q.s, 27 * q.s, 9 * q.s); fill('rgba(40,18,8,.34)'); g.setLineDash([6, 5]); rr(q.x - 25 * q.s, q.y - 38 * q.s, 50 * q.s, 82 * q.s, 13 * q.s); stroke('rgba(255,255,255,.4)', 2.5); g.setLineDash([]); if (!game.can(k)) lock(q.x, q.y + 4 * q.s, 1.05 * q.s); }
     el(L.bin.x, L.bin.y + 36 * L.bin.s, 28 * L.bin.s, 8 * L.bin.s); fill('rgba(40,18,8,.34)');
-    if (!tall && !TOUCH) { const T = L.tubs, B = L.bottles; key('1', T.bun.x, T.bun.y + 77 * u, u); key('2', T.raw.x, T.raw.y + 77 * u, u); key('3', T.crispy.x, T.crispy.y + 77 * u, u); key('4', P.x, P.y + 88 * u, u); key('5', B.ket.x, B.ket.y + 72 * u, u); key('6', B.mus.x, B.mus.y + 72 * u, u); key('7', B.rem.x, B.rem.y + 72 * u, u); key('Backspace', L.bin.x + 80 * u, L.bin.y + 2 * u, u); }
+    if (!tall && !TOUCH) { const T = L.tubs, B = L.bottles; key('1', T.bun.x, T.bun.y + 77 * u, u); key('2', T.raw.x, T.raw.y + 77 * u, u); key('3', T.crispy.x, T.crispy.y + 77 * u, u); key('4', P.x, P.y + 88 * u, u); key('5', B.ket.x, B.ket.y + 72 * u, u); key('6', B.mus.x, B.mus.y + 72 * u, u); key('7', B.rem.x, B.rem.y + 72 * u, u); if (T.jal) { key('8', T.jal.x, T.jal.y + 77 * u, u); key('9', B.bbq.x, B.bbq.y + 72 * u, u); } key('Backspace', L.bin.x + 80 * u, L.bin.y + 2 * u, u); }
   }
   function awningArt() {
     const { W, aw: h, n } = L, w = W / n, r = w / 2, edge = (i, dy) => { g.beginPath(); g.moveTo(i * w, 0); g.lineTo(i * w + w, 0); g.lineTo(i * w + w, h + dy); g.arc(i * w + r, h + dy, r, 0, Math.PI); g.closePath(); };
-    for (let i = 0; i < n; i++) { edge(i, 7); fill('rgba(10,8,30,.4)'); } for (let i = 0; i < n; i++) { edge(i, 0); fill(i % 2 ? '#fff6ea' : '#d8323c'); g.beginPath(); g.moveTo(i * w + w, h); g.arc(i * w + r, h, r, 0, Math.PI); stroke(INK, 3); }
+    for (let i = 0; i < n; i++) { edge(i, 7); fill('rgba(10,8,30,.4)'); } for (let i = 0; i < n; i++) { edge(i, 0); fill((game.up.gold ? ['#ffb700', '#fff0b3'] : game.place().cloth)[i % 2]); g.beginPath(); g.moveTo(i * w + w, h); g.arc(i * w + r, h, r, 0, Math.PI); stroke(INK, 3); }
     g.fillStyle = lin(0, 0, 0, h, 'rgba(0,0,0,.3)', 'rgba(0,0,0,0)'); g.fillRect(0, 0, W, h);
     for (let i = 0; i <= n; i++) { const b = L.tall ? 4 : 5.5 * L.u; el(i * w, h + 7, b * 3, b * 3); const q = g.createRadialGradient(i * w, h + 7, 0, i * w, h + 7, b * 3); q.addColorStop(0, 'rgba(255,215,106,.75)'); q.addColorStop(1, 'rgba(255,215,106,0)'); fill(q); el(i * w, h + 7, b, b); fill('#fff3c4'); }
   }
@@ -629,8 +800,24 @@
     const { W, cy } = L, big = L.tall ? 1 : Math.max(1, L.hs); if (!flakes) { const n = Math.round(clamp(W * cy / 5200, 30, 90)); flakes = []; for (let i = 0; i < n; i++) flakes.push([Math.random() * W, Math.random() * cy, rand(0.9, 2.4) * big, rand(18, 46) * big, rand(0, 6)]); }
     const t = calm() ? 0 : game.t, dot = layer('flake', 0, 6 * big, 6 * big, () => { el(3 * big, 3 * big, 2.6 * big, 2.6 * big); fill('rgba(255,255,255,.85)'); }); for (const [x, y, r, v, p] of flakes) g.drawImage(dot, (x + Math.sin(t * 0.7 + p) * 14 + W) % W - r, (y + t * v) % (cy + 10) - 5 - r, r * 2.3, r * 2.3);
   }
+  // What moves behind the customers. All of it is small pieces that are painted once and copied.
+  function air() {
+    const { W, base: h, cy, hs: s } = L, t = calm() ? 0 : game.t, id = game.place().id;
+    if (id === 'harbour') { for (const n of [0, 1]) { g.globalAlpha = calm() ? 0.85 : 0.72 + 0.28 * Math.sin(t * (n ? 0.5 : 0.37) + n * 2); put(layer('lights' + n, 0, W, h * 0.72, () => lightsArt(n), 0.6), 0, 0); } g.globalAlpha = 1; snowfall(); }
+    if (id === 'beach') {
+      const c = layer('cloud', 0, 150 * s, 60 * s, () => { g.scale(s, s); g.globalAlpha = 0.92; for (const [x, y, q] of [[40, 36, 20], [70, 26, 25], [102, 36, 21], [70, 40, 22]]) { el(x, y, q * 1.25, q * 0.75); fill('#fff'); } }); for (const [x, y, v] of [[0.1, 0.17, 5], [0.45, 0.3, 8], [0.8, 0.42, 6]]) { const w = W + 170 * s; put(c, (x * w + t * v * s) % w - 160 * s, h * y); }
+      g.lineCap = 'round'; for (let i = 0; i < 16; i++) { const y = h * (0.6 + 0.34 * ((i * 0.618) % 1)), z = (y / h - 0.5) * 2, x = (i * 0.377 % 1) * W + Math.sin(t * 0.8 + i) * 12 * s; g.globalAlpha = 0.35 + 0.35 * Math.sin(t * 1.4 + i * 2); line([x, y], [x + 34 * s * z, y]); stroke('#fff', 3 * s * z); } g.globalAlpha = 1;
+    }
+    if (id === 'city') {
+      const car = layer('car', 0, 170 * s, 70 * s, () => { g.scale(s, s); g.beginPath(); g.moveTo(46, 30); g.quadraticCurveTo(54, 8, 74, 8); g.lineTo(104, 8); g.quadraticCurveTo(118, 8, 128, 30); g.closePath(); fill('#bfe6ff'); stroke(INK, 4); line([88, 9], [88, 30]); stroke(INK, 4); rr(10, 28, 148, 26, 10); fill('#ffc21a'); stroke(INK, 4); g.fillStyle = INK; for (let i = 0; i < 9; i++) g.fillRect(22 + i * 14, 38, 7, 6); rr(76, 1, 24, 9, 3); fill('#fff'); stroke(INK, 3); for (const x of [42, 126]) { el(x, 54, 13, 13); fill('#26263a'); stroke(INK, 3); el(x, 54, 5, 5); fill('#c9c2da'); } el(154, 38, 5, 6); fill('#fff6c4'); });
+      const k = (t * 0.085 + 0.35) % 1; if (k < 0.55 && !calm()) put(car, lerp(-180 * s, W + 20 * s, k / 0.55), h - 24 * s);
+      g.globalAlpha = 0.34; g.beginPath(); const n = Math.round(clamp(W * cy / 9000, 24, 60)); for (let i = 0; i < n; i++) { const x = (i * 0.754 % 1) * (W + 60), y = ((i * 0.569 % 1) * cy + t * (420 + 20 * (i % 7)) * s) % (cy + 20) - 10; g.moveTo(x, y); g.lineTo(x - 5 * s, y + 20 * s); } if (!calm()) stroke('#cfe4ff', 1.8 * s); g.globalAlpha = 1;
+    }
+    if (id === 'stadium' && !calm()) { const f = layer('flash', 0, 44 * s, 44 * s, () => { const q = g.createRadialGradient(22 * s, 22 * s, 0, 22 * s, 22 * s, 22 * s); q.addColorStop(0, '#fff'); q.addColorStop(0.25, 'rgba(255,255,255,.8)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 44 * s, 44 * s); }); for (let i = 0; i < 7; i++) { const v = t * 0.9 + i * 0.37, n = Math.floor(v), k = v - n; if (k > 0.16) continue; const a = Math.abs(Math.sin(n * 12.9 + i * 78.2) * 43758.5) % 1, b = Math.abs(Math.sin(n * 39.3 + i * 11.1) * 24634.6) % 1; g.globalAlpha = 1 - k / 0.16; put(f, a * W - 22 * s, h * (0.44 + 0.34 * b) - 22 * s); } g.globalAlpha = 1; }
+    if (id === 'moon') { for (let i = 0; i < 12; i++) { g.globalAlpha = 0.5 + 0.5 * Math.sin(t * (1 + i % 3 * 0.6) + i * 2); el((i * 0.618 % 1) * W, h * (0.1 + 0.6 * (i * 0.381 % 1)), 2.6 * Math.max(0.8, s), 2.6 * Math.max(0.8, s)); fill('#fff'); } g.globalAlpha = 1; }
+  }
   function potNow() { // The sausages in the pot: pale ones fill up with colour while they get hot.
-    const { x, y, w, h } = L.pot, n = game.pot.length, rows = n > 4 ? 2 : 1, cols = Math.ceil(n / rows), iw = w - 22, ih = h - 20, cw = iw / cols, ch = ih / rows, sw = Math.min(cw * 0.78, 24 * Math.max(1, L.u)), sh = ch * 0.9;
+    const { x, y, w, h } = L.pot, n = game.pot.length, rows = n > 4 ? 2 : 1, cols = Math.ceil(n / rows), iw = w - Math.min(22, w * 0.2), ih = h - 20, cw = iw / cols, ch = ih / rows, sw = Math.min(cw * 0.78, 24 * Math.max(1, L.u)), sh = ch * 0.9;
     game.pot.forEach((s, i) => {
       const cx = x - iw / 2 + cw * (i % cols + 0.5), bob = calm() ? 0 : Math.sin(game.t * 3 + i * 1.9) * 1.2, cy = y - ih / 2 + ch * (Math.floor(i / cols) + 0.5) + bob, age = game.t - s.t; if (age < 0.12 || s.held) return;
       const z = s.heat >= 1 && s.ready ? 1 + 0.22 * (1 - out((game.t - s.ready) / 0.3)) : Math.min(1, age / 0.25); g.save(); g.translate(cx, cy); g.scale(z, z); rr(-sw / 2, -sh / 2, sw, sh, sw / 2);
@@ -660,6 +847,7 @@
   // What is in the hand, or on its way back.
   function handArt(k, x, y, p, turn) {
     const b = L.boards[0]; if (SAUCE[k]) { bottle(x, y, L.bottles[k].s * 1.08, k, turn * (Math.PI + 0.5)); return; }
+    if (k === 'jal') { const q = Math.max(0.9, L.u * 1.15); for (const [a, b, i] of [[-17, -6, 1], [2, -13, 2], [19, -3, 3], [-9, 9, 4], [10, 11, 5]]) ring(x + a * q, y + b * q, 11 * q, i); return; }
     if (k === 'raw' || k === 'crispy') { const w = 74 * Math.max(0.9, L.u * 1.15), l = layer('pinch-' + k, 0, w, w * 0.8, () => { sd = 31; const q = w / 74; g.scale(q, q); for (let i = 0; i < 24; i++) { const a = rnd(0, TAU), v = Math.sqrt(rnd()) * 24; g.save(); g.translate(37 + Math.cos(a) * v * 1.15, 30 + Math.sin(a) * v * 0.8); g.rotate(rnd(0, 3)); if (k === 'raw') { rr(-6, -5, 12, 10, 2.5); fill(i % 3 ? '#fff' : '#eef6e4'); stroke('#7f9663', 1.6); } else { rr(-8, -3.8, 16, 7.6, 3.6); fill(i % 3 ? '#cd8630' : '#ad651e'); stroke('#5f3009', 1.6); } g.restore(); } }); put(l, x - w / 2, y - w * 0.4); return; }
     if (k === 'pot') { put(part('saus', b.hw), x - b.hw * 0.6, y - b.hw * 0.27); return; } hotdog(x, y, b.hw, k === 'dog' ? p : {}, true);
   }
@@ -690,8 +878,8 @@
     g.restore(); if (!L.tall && !TOUCH) key('QWE'[c.slot], x + 86 * L.ps, L.cy - 24 * L.u, L.u);
   }
   function hud() {
-    const { y, s } = L.hud, W = L.W, left = 8 + game.inset, m = game.mult(), hw = 104 * s, bw = 158 * s, tw = 92 * s, right = W - 8 - tw, mx = clamp(W / 2, left + hw + 6 + bw / 2, right - 6 - bw / 2);
-    rr(left, y - 20 * s, hw, 40 * s, 20 * s); fill('rgba(26,16,40,.86)'); for (let i = 0; i < HEARTS; i++) { const hit = i === game.hearts && game.broke && game.t - game.broke < 0.5; heart(left + hw / 2 + (i - 1) * 31 * s, y + 1, s * (hit ? 1.7 - (game.t - game.broke) * 1.4 : 0.98), i < game.hearts || (hit && Math.sin(game.t * 40) > 0)); }
+    const { y, s } = L.hud, W = L.W, left = 8 + game.inset, m = game.mult(), hw = [104, 114, 122][game.up.heart] * s, bw = 158 * s, tw = 92 * s, right = W - 8 - tw, mx = clamp(W / 2, left + hw + 6 + bw / 2, right - 6 - bw / 2);
+    rr(left, y - 20 * s, hw, 40 * s, 20 * s); fill('rgba(26,16,40,.86)'); const most = game.most(), hg = (most > 4 ? 22 : most > 3 ? 26 : 31) * s; for (let i = 0; i < most; i++) { const hit = i === game.hearts && game.broke && game.t - game.broke < 0.5; heart(left + hw / 2 + (i - (most - 1) / 2) * hg, y + 1, s * (most > 4 ? 0.8 : 1) * (hit ? 1.7 - (game.t - game.broke) * 1.4 : 0.98), i < game.hearts || (hit && Math.sin(game.t * 40) > 0)); }
     rr(mx - bw / 2, y - 24 * s, bw, 48 * s, 24 * s); fill('rgba(26,16,40,.88)'); text(usd(game.shown), mx, y - 6 * s, 25 * s, '#ffd23f', { max: bw - 20 * s }); text('Day ' + game.day + ' · ' + (game.left > 0 ? game.left + ' to go' : 'closing'), mx, y + 14 * s, 13.5 * s, '#e9dcf2', { max: bw - 24 * s });
     const at = m === 1 ? game.streak / TIMES2 : m === 2 ? (game.streak - TIMES2) / (TIMES3 - TIMES2) : 1; rr(right, y - 20 * s, tw, 40 * s, 20 * s); fill(m > 1 ? (m > 2 ? '#e0202c' : '#ff7a1c') : 'rgba(26,16,40,.86)'); if (m > 1) stroke('#fff', 2);
     text(m > 1 ? 'TIMES ' + m : 'In a row', right + tw / 2, y - 5 * s, (m > 1 ? 18 : 14) * s, '#fff'); const n = 5, on = Math.round(at * n); for (let i = 0; i < n; i++) { el(right + tw / 2 + (i - (n - 1) / 2) * 13 * s, y + 11 * s, 4 * s, 4 * s); fill(i < on ? '#ffd23f' : 'rgba(255,255,255,.28)'); }
@@ -710,7 +898,7 @@
   // Help, only the first time (teach()): the thing lights up with its name, and a hand shows where to drag it.
   function guide() {
     const k = L.tall ? 1 : L.u * 1.15, fs = 17 * k, d = game.drag, hop = calm() ? 0 : Math.abs(Math.sin(game.t * 5)) * -6 * k;
-    if (game.gull && !game.gull.off && !game.gull.got && !game.knows.gull && game.gull.x > -40 && game.gull.x < L.W + 40) { tell(TAP + ' the seagull!', game.gull.x, Math.max(L.tall ? L.bub.y + L.bub.h / 2 + 32 : L.aw + 40, game.gull.y - 62 * k), fs); return; } // Below the orders.
+    if (game.gull && !game.gull.off && !game.gull.got && !game.knows[game.place().foe] && game.gull.x > -40 && game.gull.x < L.W + 40) { tell(TAP + ' the ' + FOES[game.place().foe].name + '!', game.gull.x, Math.max(L.tall ? L.bub.y + L.bub.h / 2 + 32 : L.aw + 40, game.gull.y - 62 * k), fs); return; } // Below the orders.
     if (game.phase !== 'day' || game.pt < 1) return; const n = game.teach(); if (!n) return; const b = L.boards[n.i], mid = { x: b.x, y: b.y + 4 };
     const face = n.c && { x: L.px[n.c.slot], y: L.py + 60 * L.ps }, path = (from, to) => { // Dots from the thing to where it goes, and a hand.
       g.globalAlpha = 0.85; g.setLineDash([3, 11]); g.lineCap = 'round'; line([from.x, from.y], [to.x, to.y]); stroke(INK, 8); stroke('#ffd23f', 5); g.setLineDash([]); g.globalAlpha = 1;
@@ -723,7 +911,7 @@
     const q = game.home(n.k), w = q.w || 58 * q.s, h = q.h || 108 * q.s, at = { x: q.x, y: q.y - (q.h ? 0 : 6 * q.s) }; if (d) return; path(at, mid); glow(at, w, h); tag(NAME[game.slot(n.k)], q.x, at.y - h / 2 - 6, fs, hop);
   }
   function effects() {
-    const { W } = L; for (const b of game.bits) { if (b.k === 'star') { star(b.x, b.y, 6 * b.s * clamp(b.life * 4, 0, 1), true); continue; } g.save(); g.translate(b.x, b.y); g.rotate(b.a); g.scale(b.s, b.s); if (b.k === 'raw') { rr(-5, -4, 10, 8, 2); fill('#fff'); stroke('#a5b98e', 1.3); } else { rr(-6.5, -3.2, 13, 6.4, 3); fill('#cd8630'); stroke('#6f3b0e', 1.2); } g.restore(); }
+    const { W } = L; for (const b of game.bits) { if (b.k === 'star') { star(b.x, b.y, 6 * b.s * clamp(b.life * 4, 0, 1), true); continue; } g.save(); g.translate(b.x, b.y); g.rotate(b.a); g.scale(b.s, b.s); if (b.k === 'jal') ring(0, 0, 8); else if (b.k === 'raw') { rr(-5, -4, 10, 8, 2); fill('#fff'); stroke('#a5b98e', 1.3); } else { rr(-6.5, -3.2, 13, 6.4, 3); fill('#cd8630'); stroke('#6f3b0e', 1.2); } g.restore(); }
     for (const f of game.fx) {
       if (f.t < 0) continue; const k = f.t / f.d;
       if (f.kind === 'dog') { const e = out(k), z = lerp(1, 0.32, e); g.save(); g.translate(lerp(f.x, f.tx, e), lerp(f.y, f.ty, e) - Math.sin(k * Math.PI) * 30); g.scale(z, z); hotdog(0, 0, f.w, f.p, true); g.restore(); } else if (f.kind === 'coin') { const e = k * k, cx = lerp(f.x, W / 2, e), cy = lerp(f.y, L.hud.y, e) - Math.sin(k * Math.PI) * 34; coin(cx, cy, 9 * Math.max(0.9, L.tall ? 1 : L.u * 1.2)); }
@@ -742,56 +930,82 @@
     const z = zoom(), { W, H } = L, x = W / 2, w = Math.min(W - 24, 470 * z); g.fillStyle = 'rgba(14,8,32,.34)'; g.fillRect(0, 0, W, H);
     const ty = L.tall ? H * 0.2 : H * 0.25, j = calm() ? 0 : Math.sin(game.t * 2) * 0.012; g.save(); g.translate(x, ty); g.rotate(-0.03 + j); text('HOT DOG', 0, -34 * z, 74 * z, '#fff', { out: INK, ow: 15 * z, max: W - 40 }); text('RUSH', 0, 34 * z, 82 * z, '#ffd23f', { out: INK, ow: 15 * z }); g.restore();
     const dw = Math.min(W * 0.72, 360 * z); hotdog(x, ty + 132 * z, dw, { saus: 1, raw: true, crispy: true, ket: true, mus: true, rem: true }, true); const y = L.tall ? H * 0.56 : ty + 285 * z, first = game.day === 1 && game.served === 0;
-    rr(x - w / 2, y - 48 * z, w, 96 * z, 20); fill('rgba(26,16,40,.86)'); text(first ? 'Make it the way they asked,' : 'Day ' + game.day, x, y - 18 * z, (first ? 24 : 32) * z, '#fff', { max: w - 28 }); text(first ? 'before they get angry.' : 'You have ' + usd(game.money), x, y + 18 * z, 24 * z, first ? '#fff' : '#ffd23f', { max: w - 28 });
-    button('open', x, y + 102 * z, Math.min(w, 330 * z), 70 * z, first ? 'Open the stand' : 'Open day ' + game.day, { main: true, fs: 32 * z }); if (!first) button('shop', x, y + 176 * z, Math.min(w, 210 * z), 50 * z, 'Shop', { fs: 23 * z });
-    if (game.day > 1) { const sure = game.t - game.sure < 3; button('again', x, y + 232 * z, Math.min(w, 210 * z), 36 * z, sure ? 'Sure? ' + TAP + ' again' : 'Start from day 1', { fs: 17 * z }); }
+    rr(x - w / 2, y - 48 * z, w, 96 * z, 20); fill('rgba(26,16,40,.86)'); text(first ? 'Make it the way they asked,' : 'Day ' + game.day + ' ' + game.place().to, x, y - 18 * z, (first ? 24 : 30) * z, '#fff', { max: w - 28 }); text(first ? 'before they get angry.' : 'You have ' + usd(game.money), x, y + 18 * z, 24 * z, first ? '#fff' : '#ffd23f', { max: w - 28 });
+    button('open', x, y + 102 * z, Math.min(w, 330 * z), 70 * z, first ? 'Open the stand' : 'Open day ' + game.day, { main: true, fs: 32 * z }); if (!first) for (const [id, k, name] of [['shop', -1, 'Shop'], ['map', 1, 'Map']]) { const bw = Math.min(w / 2 - 6 * z, 159 * z); button(id, x + k * (bw / 2 + 6 * z), y + 176 * z, bw, 50 * z, name, { fs: 23 * z }); }
+    if (!first) { const sure = game.t - game.sure < 3; button('again', x, y + 232 * z, Math.min(w, 210 * z), 36 * z, sure ? 'Sure? ' + TAP + ' again' : 'Start from day 1', { fs: 17 * z }); }
   }
   function resultCard() {
     const z = zoom(), s = game.st, w = Math.min(L.W - 20, 460 * z), h = 500 * z, c = card(w, h), won = game.won, d = won ? game.day - 1 : game.day; text(won ? 'Day ' + d + ' done!' : 'Closed early', c.x, c.t + 48 * z, 42 * z, won ? '#d8323c' : '#6a4a9c', { max: w - 40 });
-    if (won) for (let i = 0; i < 3; i++) { const k = back((game.pt - 0.3 - i * 0.18) / 0.3), on = i < game.stars; star(c.x + (i - 1) * 84 * z, c.t + 122 * z - (i === 1 ? 8 * z : 0), 36 * z * (on ? k : 1), on); } else { text('3 customers gave up.', c.x, c.t + 104 * z, 22 * z, INK); text('You keep the money. Same day again!', c.x, c.t + 134 * z, 22 * z, INK, { max: w - 30 }); }
+    if (won) for (let i = 0; i < 3; i++) { const k = back((game.pt - 0.3 - i * 0.18) / 0.3), on = i < game.stars; star(c.x + (i - 1) * 84 * z, c.t + 122 * z - (i === 1 ? 8 * z : 0), 36 * z * (on ? k : 1), on); } else { text(game.most() + ' customers gave up.', c.x, c.t + 104 * z, 22 * z, INK); text('You keep the money. Same day again!', c.x, c.t + 134 * z, 22 * z, INK, { max: w - 30 }); }
     const rows = [['Hot dogs sold', s.sold], ['PERFECT ones', s.perfect], ['Tips', usd(s.tips)], ['Gave up waiting', s.lost]]; rows.forEach(([a, b], i) => { const y = c.t + (196 + i * 34) * z; if (i) { g.fillStyle = 'rgba(42,26,46,.12)'; g.fillRect(c.x - w / 2 + 34 * z, y - 17 * z, w - 68 * z, 2); } text(a, c.x - w / 2 + 34 * z, y, 21 * z, '#6b4a34', { al: 'left' }); text(String(b), c.x + w / 2 - 34 * z, y, 22 * z, INK, { al: 'right' }); });
-    const n = lerp(0, game.earned, out((game.pt - 0.4) / 0.8)); text('+' + usd(n), c.x, c.t + 356 * z, 46 * z, '#ffb01f', { out: INK, ow: 8 * z, max: w - 40 }); if (game.rec) text('Your best day yet!', c.x, c.t + 394 * z, 19 * z, '#1a8f4a'); button('shop', c.x, c.b - 52 * z, Math.min(w - 60 * z, 300 * z), 64 * z, 'To the shop', { main: true, fs: 29 * z });
+    const n = lerp(0, game.earned, out((game.pt - 0.4) / 0.8)); text('+' + usd(n), c.x, c.t + 356 * z, 46 * z, '#ffb01f', { out: INK, ow: 8 * z, max: w - 40 }); if (game.prize) text((game.days.every((d) => d > DAYS) ? 'You did every place!' : DAYS + ' days ' + game.place().to + '!') + ' Prize: ' + usd(game.prize), c.x, c.t + 394 * z, 20 * z, '#d8323c', { max: w - 40 }); else if (game.rec) text('Your best day yet!', c.x, c.t + 394 * z, 19 * z, '#1a8f4a'); button('shop', c.x, c.b - 52 * z, Math.min(w - 60 * z, 300 * z), 64 * z, 'To the shop', { main: true, fs: 29 * z });
   }
   const PIC = {
-    mus() { bottle(0, 2, 0.46, 'mus'); }, rem() { bottle(0, 2, 0.46, 'rem'); }, raw() { icon('raw', 0, 0, 21); },
+    mus() { bottle(0, 2, 0.46, 'mus'); }, rem() { bottle(0, 2, 0.46, 'rem'); }, bbq() { bottle(0, 2, 0.46, 'bbq'); }, jal() { icon('jal', 0, 0, 24); },
+    best() { g.save(); g.rotate(-0.35); rr(-25, -10, 50, 20, 10); fill('#d9603f'); stroke(INK, 3); rr(-17, -6, 26, 4, 2); fill('rgba(255,255,255,.55)'); g.restore(); star(13, -12, 10, true); }, hand() { rr(-15, -21, 30, 24, 7); fill('#cdd6e8'); stroke(INK, 3); for (const k of [-6, 6]) { el(k, -10, 4, 4); fill('#2fbfe0'); stroke(INK, 2); } line([0, -21], [0, -27]); stroke(INK, 3); el(0, -28, 3, 3); fill('#ff4a5c'); rr(-11, 5, 22, 17, 4); fill('#aab6cb'); stroke(INK, 3); line([11, 11], [22, 5]); stroke(INK, 5); line([-11, 11], [-22, 5]); stroke(INK, 5); rr(16, -6, 9, 13, 4); fill('#d9603f'); stroke(INK, 2.5); },
+    sign() { line([-12, 4], [-12, 24]); stroke(INK, 5); line([12, 4], [12, 24]); stroke(INK, 5); rr(-24, -20, 48, 27, 6); fill('#ffd23f'); stroke(INK, 3); g.save(); g.translate(0, -6); g.scale(0.17, 0.17); hotdog(0, 0, 200, { saus: 1, ket: true }, true); g.restore(); }, heart() { heart(0, 2, 1.35, true); },
+    charm() { for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.78; el(Math.cos(a) * 10, Math.sin(a) * 10 - 4, 9, 9); fill('#3fbf5a'); stroke(INK, 3); } el(0, -4, 6, 6); fill('#3fbf5a'); g.beginPath(); g.moveTo(1, 4); g.quadraticCurveTo(4, 14, 12, 22); g.lineCap = 'round'; stroke(INK, 7); stroke('#2f8f45', 3); }, raw() { icon('raw', 0, 0, 21); },
     pot() { icon('saus', -7, -8, 15); icon('saus', 7, 4, 15); icon('saus', -5, 14, 15); }, heat() { g.beginPath(); g.moveTo(0, -24); g.bezierCurveTo(20, -6, 20, 22, 0, 23); g.bezierCurveTo(-20, 22, -18, 2, -8, -5); g.quadraticCurveTo(-4, 2, -2, 3); g.quadraticCurveTo(-5, -12, 0, -24); g.closePath(); fill('#ff7a1f'); stroke(INK, 3); g.beginPath(); g.moveTo(1, 2); g.bezierCurveTo(10, 10, 8, 20, 0, 20); g.bezierCurveTo(-9, 20, -8, 11, 1, 2); fill('#ffd23f'); },
+    gold() { for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(-24 + i * 12, -20); g.lineTo(-12 + i * 12, -20); g.lineTo(-12 + i * 12, -4); g.arc(-18 + i * 12, -4, 6, 0, Math.PI); g.closePath(); fill(i % 2 ? '#fff0b3' : '#ffb700'); stroke(INK, 2.5); } line([-19, 2], [-19, 22]); stroke(INK, 4); line([19, 2], [19, 22]); stroke(INK, 4); rr(-24, 9, 48, 14, 4); fill('#ffb700'); stroke(INK, 3); },
     plate() { for (const k of [-1, 1]) { rr(k * 13 - 11, -19, 22, 38, 6); fill('#f3d9a8'); stroke(INK, 3); rr(k * 13 - 5, -12, 10, 24, 5); fill('#d9603f'); stroke(INK, 2); } }, buns() { for (const [a, b] of [[-5, -12], [5, 0], [-3, 12]]) { rr(a - 17, b - 7, 34, 14, 7); fill('#ffc56b'); stroke(INK, 3); rr(a - 12, b - 4, 16, 3, 1.5); fill('rgba(255,255,255,.6)'); } }, coffee() { rr(-15, -10, 26, 30, 5); fill('#fff'); stroke(INK, 3); el(12, 4, 7, 8); stroke(INK, 3); g.fillStyle = '#7b4a35'; g.fillRect(-12, -7, 20, 6); for (const k of [-6, 3]) { g.beginPath(); g.moveTo(k, -14); g.quadraticCurveTo(k + 5, -18, k, -24); stroke('#9fb0cc', 3); } },
     tips() { rr(-15, -12, 30, 33, 7); fill('#cfeaf5'); stroke(INK, 3); coin(-5, 12, 6); coin(6, 13, 6); coin(1, 4, 6); coin(0, -20, 6); }, scare() { line([0, -8], [0, 24]); stroke('#7b4a35', 5); line([-20, 2], [20, 2]); stroke('#7b4a35', 5); rr(-11, -2, 22, 18, 3); fill('#d8323c'); stroke(INK, 2.5); el(0, -12, 9, 9); fill('#ffd691'); stroke(INK, 2.5); line([-14, -18], [14, -18]); stroke(INK, 4); rr(-8, -28, 16, 10, 3); fill('#5b3a46'); stroke(INK, 2.5); },
   };
   function ware(u, x, y, w, h, z, row, no) {
-    const n = game.up[u.id], full = n >= u.cost.length, cost = u.cost[n], can = !full && game.money >= cost, jig = game.poorId === u.id && game.t - game.poor < 0.35 ? Math.sin(game.t * 60) * 6 : 0, new_ = game.boughtId === u.id && game.t - game.bought < 0.4 ? 1 + 0.06 * Math.sin((game.t - game.bought) / 0.4 * Math.PI) : 1;
+    const n = game.up[u.id], full = n >= u.cost.length, cost = u.cost[n], far = game.far(u), can = game.affords(u), jig = game.poorId === u.id && game.t - game.poor < 0.35 ? Math.sin(game.t * 60) * 6 : 0, new_ = game.boughtId === u.id && game.t - game.bought < 0.4 ? 1 + 0.06 * Math.sin((game.t - game.bought) / 0.4 * Math.PI) : 1;
     const b = { id: 'buy-' + u.id, x, y, w, h }; if (!full) game.btns.push(b); const over = !TOUCH && !full && game.mouse && inBox(game.mouse, b); g.save(); g.translate(x + w / 2 + jig, y + h / 2); g.scale(new_, new_); g.translate(-w / 2, -h / 2); rr(0, 4, w, h, 15); fill('rgba(42,26,46,.85)'); rr(0, 0, w, h, 15); fill(full ? '#d9f0d4' : over ? '#fff' : can ? '#fffaf0' : '#eee0c8'); stroke(INK, 3);
-    const pr = (px, py, pw, ph) => { if (full) { text('Got it', px, py, 19 * z, '#1a8f4a'); return; } rr(px - pw / 2, py - ph / 2, pw, ph, ph / 2); fill(can ? '#2fae5e' : '#a99a94'); stroke(INK, 2.5); text(usd(cost), px, py + 1, ph * 0.56, '#fff', { max: pw - 12 }); };
-    const dots = (dx, dy, al) => { if (u.cost.length < 2) return; for (let i = 0; i < u.cost.length; i++) { el(dx + (al ? (i - (u.cost.length - 1) / 2) * 14 * z : i * 14 * z), dy, 5 * z, 5 * z); fill(i < n ? '#2fae5e' : '#fff'); stroke(INK, 2); } }, words = full ? (u.top ? 'Unlocked' : 'All done') : u.text[n]; if (u.top && !full) lock(w - 17 * z, 19 * z, 0.62 * z);
-    if (row === 'tile') { g.save(); g.translate(w / 2, h * 0.25); g.scale(h / 104, h / 104); PIC[u.id](); g.restore(); text(u.name, w / 2, h * 0.565, 16.5 * z, INK, { max: w - 12 }); pr(w / 2, h * 0.82, Math.min(w - 20, 78 * z), 23 * z); }
-    else if (row) { g.save(); g.translate(36 * z, h / 2); const q = Math.min(1, h / 62) * 0.98; g.scale(q, q); PIC[u.id](); g.restore(); const tx = 70 * z, pw = 92 * z; text(u.name, tx, h * 0.33, 20 * z, INK, { al: 'left', max: w - tx - pw - 44 * z }); text(words, tx, h * 0.7, 15.5 * z, '#7a5a48', { al: 'left', max: w - tx - pw - 22 * z }); g.font = '400 ' + 20 * z + 'px ' + FONT; dots(tx + Math.min(g.measureText(u.name).width, w - tx - pw - 44 * z) + 14 * z, h * 0.33); pr(w - pw / 2 - 12 * z, h / 2, pw, 34 * z); } else { g.save(); g.translate(w / 2, h * 0.25); g.scale(h / 165, h / 165); PIC[u.id](); g.restore(); text(u.name, w / 2, h * 0.51, 21 * z, INK, { max: w - 18 }); text(words, w / 2, h * 0.65, 15.5 * z, '#7a5a48', { max: w - 14 }); pr(w / 2, h * 0.84, Math.min(w - 40, 126 * z), 33 * z); dots(w - (14 * u.cost.length) * z, 16 * z); if (!TOUCH && !full) { rr(9 * z, 9 * z, 23 * z, 23 * z, 6); fill(INK); text(String(no % 10), 20.5 * z, 21 * z, 15 * z, '#fff'); } }
+    const pr = (px, py, pw, ph) => { if (full) { text('Got it', px, py, 19 * z, '#1a8f4a'); return; } rr(px - pw / 2, py - ph / 2, pw, ph, ph / 2); fill(can ? '#2fae5e' : '#a99a94'); stroke(INK, 2.5); text(far ? 'Later' : usd(cost), px, py + 1, ph * 0.56, '#fff', { max: pw - 12 }); }, dg = u.cost.length > 3 ? 11 * z : 14 * z, dr = u.cost.length > 3 ? 4 * z : 5 * z;
+    const dots = (dx, dy) => { if (u.cost.length < 2) return; for (let i = 0; i < u.cost.length; i++) { el(dx + i * dg, dy, dr, dr); fill(i < n ? '#2fae5e' : '#fff'); stroke(INK, 2); } }, words = full ? (u.top ? 'Unlocked' : 'All done') : far ? 'Sold ' + far.to : u.text[n], dotW = u.cost.length > 1 ? (u.cost.length - 1) * dg + 14 * z : 0; if (u.top && !full) lock(row ? 57 * z : w - 17 * z, row ? h - 14 * z : 19 * z, 0.62 * z);
+    if (row) { g.save(); g.translate(36 * z, h / 2); const q = Math.min(1, h / 62) * 0.98; g.scale(q, q); PIC[u.id](); g.restore(); const tx = 70 * z, pw = 92 * z; const nw = w - tx - pw - 24 * z - dotW; text(u.name, tx, h * 0.33, 20 * z, INK, { al: 'left', max: nw }); text(words, tx, h * 0.7, 15.5 * z, '#7a5a48', { al: 'left', max: w - tx - pw - 22 * z }); g.font = '400 ' + 20 * z + 'px ' + FONT; dots(tx + Math.min(g.measureText(u.name).width, nw) + 13 * z, h * 0.33); pr(w - pw / 2 - 12 * z, h / 2, pw, 34 * z); } else { g.save(); g.translate(w / 2, h * 0.25); g.scale(h / 165, h / 165); PIC[u.id](); g.restore(); text(u.name, w / 2, h * 0.51, 21 * z, INK, { max: w - 18 }); text(words, w / 2, h * 0.65, 15.5 * z, '#7a5a48', { max: w - 14 }); pr(w / 2, h * 0.84, Math.min(w - 40, 126 * z), 33 * z); dots(w - 14 * z - (u.cost.length - 1) * dg, 16 * z); if (!TOUCH && !full) { rr(9 * z, 9 * z, 23 * z, 23 * z, 6); fill(INK); text(String(no % 10), 20.5 * z, 21 * z, 15 * z, '#fff'); } }
     g.restore();
   }
+  // The top of the shop and of the map: a name and the money. Gives back the card.
+  function headCard(title, w, h, z) {
+    const { W, H } = L, row = L.tall, top = clamp(L.hud.y + 22 * L.hud.s + 8, (H - h) / 2, Math.max((H - h) / 2, H - h - 12)), c = card(w, h, top + h / 2), money = usd(game.money); g.font = '400 ' + 26 * z + 'px ' + FONT;
+    const mw = g.measureText(money).width + 58 * z, tx = c.x - w / 2 + 26 * z + (row && top < L.hud.y + 20 * L.hud.s ? Math.max(0, game.inset - (W - w) / 2 - 8) : 0); text(title, tx, c.t + 46 * z, 38 * z, '#d8323c', { al: 'left', max: c.x + w / 2 - 28 * z - mw - tx }); rr(c.x + w / 2 - 20 * z - mw, c.t + 22 * z, mw, 46 * z, 23 * z); fill('rgba(26,16,40,.92)'); coin(c.x + w / 2 - mw + 5 * z, c.t + 45 * z, 12 * z); text(money, c.x + w / 2 - 34 * z, c.t + 46 * z, 26 * z, '#ffd23f', { al: 'right' }); return c;
+  }
+  // The two buttons under both: to the other one, and to work. The dot says that there is something you have the money for.
+  const dot = (x, y, z) => { el(x, y, 8 * z, 8 * z); fill('#2fae5e'); stroke(INK, 2.5); };
+  function footCard(c, w, z, id, name, tell) {
+    const bh = 62 * z, y = c.b - bh / 2 - 16 * z, in_ = Math.min(w - 30 * z, 520 * z), a = in_ * 0.3, b = in_ - a - 10 * z, x = c.x - in_ / 2; button(id, x + a / 2, y, a, bh, name, { fs: 25 * z }); if (tell) dot(x + a - 6 * z, y - bh / 2 + 5 * z, z); button('open', x + in_ - b / 2, y, b, bh, 'Open day ' + game.day, { main: true, fs: 28 * z });
+  }
+  const cardZoom = () => (!L.tall && L.ih < 520 ? clamp((L.W - 2 * game.inset - 16) / 1010, 0.8, 1.1) : zoom());
   function shopCard() {
-    const { W, H } = L, z = !L.tall && L.ih < 520 ? clamp((W - 2 * game.inset - 16) / 1010, 0.8, 1.1) : zoom(), all = game.wares(), row = L.tall, tops = row ? all.filter((u) => u.top) : [], list = all.filter((u) => !tops.includes(u)), cols = row ? (W >= 560 ? 2 : 1) : 5, rows = Math.ceil(list.length / cols), bh = 62 * z, w = Math.min(W - 16, row ? (cols > 1 ? 760 : 440) : 1010 * z), gap = 9 * z, th = row ? 96 * z : 0, head = 86 * z + th, foot = bh + 34 * z, rh = row ? Math.min(74 * z, (H - 16 - head - foot) / rows - gap) : Math.min(172 * z, (H - 30 - head - foot) / rows - gap), h = head + rows * (rh + gap) + foot, top = clamp(L.hud.y + 22 * L.hud.s + 8, (H - h) / 2, Math.max((H - h) / 2, H - h - 12)), c = card(w, h, top + h / 2);
-    const money = usd(game.money); g.font = '400 ' + 26 * z + 'px ' + FONT; const mw = g.measureText(money).width + 58 * z, tx = c.x - w / 2 + 26 * z + (row && top < L.hud.y + 20 * L.hud.s ? Math.max(0, game.inset - (W - w) / 2 - 8) : 0); text('The shop', tx, c.t + 46 * z, 38 * z, '#d8323c', { al: 'left', max: c.x + w / 2 - 28 * z - mw - tx }); rr(c.x + w / 2 - 20 * z - mw, c.t + 22 * z, mw, 46 * z, 23 * z); fill('rgba(26,16,40,.92)'); coin(c.x + w / 2 - mw + 5 * z, c.t + 45 * z, 12 * z); text(money, c.x + w / 2 - 34 * z, c.t + 46 * z, 26 * z, '#ffd23f', { al: 'right' });
-    const tw = (w - 28 * z - 2 * gap) / 3; tops.forEach((u, i) => ware(u, c.x - w / 2 + 14 * z + i * (tw + gap), c.t + 82 * z, tw, th - 8 * z, z, 'tile', 0));
+    const { W, H } = L, z = cardZoom(), list = game.wares(), row = L.tall, cols = row ? (W >= 560 ? 2 : 1) : 3, rows = Math.ceil(6 / cols), w = Math.min(W - 16, row ? (cols > 1 ? 760 : 440) : 860 * z), gap = 9 * z, head = 134 * z, foot = 96 * z, rh = row ? Math.min(82 * z, (H - 16 - head - foot) / rows - gap) : Math.min(172 * z, (H - 30 - head - foot) / rows - gap), h = head + rows * (rh + gap) + foot, c = headCard('The shop', w, h, z);
+    const tw = (w - 28 * z - 2 * gap) / 3; TABS.forEach((name, i) => { const x = c.x - w / 2 + 14 * z + i * (tw + gap), y = c.t + 80 * z, th = 44 * z, on = i === game.tab, b = { id: 'tab-' + i, x, y, w: tw, h: th }; game.btns.push(b); const over = !TOUCH && !on && game.mouse && inBox(game.mouse, b); rr(x, y, tw, th, 13 * z); fill(on ? '#d8323c' : over ? '#fff' : '#ecd9b6'); stroke(INK, 3); text(name, x + tw / 2, y + th / 2 + 1, 21 * z, on ? '#fff' : INK, { max: tw - 26 * z }); if (game.wares(i).some((u) => game.affords(u))) dot(x + tw - 8 * z, y + 5 * z, z * 0.85); });
     const cw = (w - 28 * z - (cols - 1) * gap) / cols; list.forEach((u, i) => { const r = Math.floor(i / cols), inRow = Math.min(cols, list.length - r * cols), x0 = c.x - (inRow * cw + (inRow - 1) * gap) / 2; ware(u, x0 + (i % cols) * (cw + gap), c.t + head + r * (rh + gap), cw, rh, z, row, i + 1); });
-    button('open', c.x, c.b - bh / 2 - 16 * z, Math.min(w - 40, 320 * z), bh, 'Open day ' + game.day, { main: true, fs: 28 * z });
+    footCard(c, w, z, 'map', 'Map', PLACES.some((p, i) => !game.own[i] && game.money >= p.cost));
+  }
+  // The map: all the places, what they pay, and how far you got there.
+  function mapCard() {
+    const { W, H } = L, z = cardZoom(), row = L.tall, n = PLACES.length, w = Math.min(W - 16, row ? 460 : 1050 * z), gap = 10 * z, head = 82 * z, foot = 96 * z, rh = row ? Math.min(116 * z, (H - 16 - head - foot) / n - gap) : Math.min(330 * z, H - 30 - head - foot - gap), h = head + (row ? n : 1) * (rh + gap) + foot, c = headCard('Where to?', w, h, z), cw = row ? w - 28 * z : (w - 28 * z - (n - 1) * gap) / n;
+    PLACES.forEach((p, i) => {
+      const x = c.x - w / 2 + 14 * z + (row ? 0 : i * (cw + gap)), y = c.t + head + (row ? i * (rh + gap) : 0), here = i === game.where, own = game.own[i], can = own || game.money >= p.cost, day = here ? game.day : game.days[i], won = day > DAYS, jig = game.poorId === p.id && game.t - game.poor < 0.35 ? Math.sin(game.t * 60) * 6 : 0;
+      const b = { id: 'go-' + i, x, y, w: cw, h: rh }; if (!here) game.btns.push(b); const over = !TOUCH && !here && game.mouse && inBox(game.mouse, b); g.save(); g.translate(x + jig, y); rr(0, 4, cw, rh, 15); fill('rgba(42,26,46,.85)'); rr(0, 0, cw, rh, 15); fill(here ? '#d9f0d4' : over ? '#fff' : can ? '#fffaf0' : '#eee0c8'); stroke(here ? '#1a8f4a' : INK, here ? 5 : 3);
+      const m = 8 * z, pw = row ? Math.min(cw * 0.36, 140 * z) : cw - 2 * m, ph = row ? rh - 2 * m : rh * 0.42; g.save(); rr(m, m, pw, ph, 9); g.clip(); put(layer('view' + i, 0, pw, ph, () => SCENE[p.id]({ W: pw, base: ph * 0.78, cy: ph, hs: ph / 330, tall: pw < ph * 1.9 })), m, m); if (!own) { g.fillStyle = 'rgba(20,12,40,.42)'; g.fillRect(m, m, pw, ph); lock(m + pw / 2, m + ph / 2, 1.05 * z); } g.restore(); rr(m, m, pw, ph, 9); stroke(INK, 3);
+      const pay = p.pay === 1 ? 'Normal pay' : 'Pays ' + p.pay + ' times as much', at = won ? 'All ' + DAYS + ' days done' : own ? 'Day ' + day + ' of ' + DAYS : DAYS + ' new days', tag = (px, py, w1, h1) => { if (here) { text('You are here', px, py, h1 * 0.6, '#1a8f4a', { max: w1 }); return; } rr(px - w1 / 2, py - h1 / 2, w1, h1, h1 / 2); fill(own ? '#ff7a1f' : can ? '#2fae5e' : '#a99a94'); stroke(INK, 2.5); text(own ? 'Go there' : usd(p.cost), px, py + 1, h1 * 0.56, '#fff', { max: w1 - 12 }); };
+      if (row) { const tx = pw + 2 * m + 6 * z, tw = cw - tx - 12 * z; text(p.name, tx, rh * 0.18, 22 * z, INK, { al: 'left', max: tw - (won ? 30 * z : 0) }); if (won) star(cw - 22 * z, rh * 0.18, 13 * z, true); text(pay, tx, rh * 0.39, 15 * z, '#7a5a48', { al: 'left', max: tw }); text(at, tx, rh * 0.55, 15 * z, '#7a5a48', { al: 'left', max: tw }); tag(tx + tw / 2, rh * 0.82, tw, Math.min(30 * z, rh * 0.26)); }
+      else { text(p.name, cw / 2, rh * 0.53, 24 * z, INK, { max: cw - 14 }); if (won) star(cw - 22 * z, 22 * z, 15 * z, true); text(pay, cw / 2, rh * 0.64, 16 * z, '#7a5a48', { max: cw - 14 }); text(at, cw / 2, rh * 0.73, 16 * z, '#7a5a48', { max: cw - 14 }); tag(cw / 2, rh * 0.88, Math.min(cw - 26 * z, 150 * z), 36 * z); if (!TOUCH) { rr(m + 6 * z, m + 6 * z, 23 * z, 23 * z, 6); fill(INK); text(String(i + 1), m + 17.5 * z, m + 18 * z, 15 * z, '#fff'); } } g.restore();
+    });
+    footCard(c, w, z, 'shop', 'Shop', TABS.some((t, i) => game.wares(i).some((u) => game.affords(u))));
   }
   function sign(a, b, k) { const z = zoom(), w = Math.min(L.W - 40, 430 * z), h = 118 * z, y = (L.tall ? L.cy * 0.62 : L.cy * 0.56), e = k < 0.2 ? out(k / 0.2) : k > 0.86 ? 1 - (k - 0.86) / 0.14 : 1; g.save(); g.globalAlpha = clamp(e * 1.5, 0, 1); g.translate(L.W / 2, lerp(y - 60, y, e)); g.rotate(-0.02); rr(-w / 2, -h / 2 + 7, w, h, 20); fill(INK); rr(-w / 2, -h / 2, w, h, 20); fill('#d8323c'); stroke('#fff', 5); text(a, 0, b ? -20 * z : 0, 48 * z, '#fff', { out: INK, ow: 9 * z, max: w - 30 }); if (b) text(b, 0, 31 * z, 22 * z, '#ffe9b0', { max: w - 26 }); g.restore(); }
 
   function drawAll() {
     g = ctx; D = Math.max(0.25, ctx.getTransform().a || 1); game.btns = []; const { W, H, cy } = L, t = game.t, jolt = game.broke && t - game.broke < 0.3 && !calm() ? (1 - (t - game.broke) / 0.3) * 7 : 0;
     g.save(); if (jolt) g.translate(Math.sin(t * 90) * jolt, Math.cos(t * 77) * jolt * 0.6);
-    put(layer('scene', 0, W, cy + 4, sceneArt), 0, 0); for (const n of [0, 1]) { g.globalAlpha = calm() ? 0.85 : 0.72 + 0.28 * Math.sin(t * (n ? 0.5 : 0.37) + n * 2); put(layer('lights' + n, 0, W, L.base * 0.72, () => lightsArt(n), 0.6), 0, 0); } g.globalAlpha = 1;
-    snowfall(); for (const c of game.people) if (c.state === 'bye') guest(c); for (const c of game.people) if (c.state !== 'bye') guest(c);
-    put(layer('counter', TOPS.filter((q) => game.can(q)).join(), W, H - cy + 6, counterArt), 0, cy - 6); put(layer('awning', 0, W, L.aw + W / L.n / 2 + 12, awningArt), 0, 0);
+    put(layer('scene', game.where, W, cy + 4, () => SCENE[game.place().id](L)), 0, 0); air();
+    for (const c of game.people) if (c.state === 'bye') guest(c); for (const c of game.people) if (c.state !== 'bye') guest(c);
+    put(layer('counter', TOPS.filter((q) => game.can(q)).join(), W, H - cy + 6, counterArt), 0, cy - 6); put(layer('awning', game.up.gold ? 'gold' : game.where, W, L.aw + W / L.n / 2 + 12, awningArt), 0, 0);
     const wob = (k) => (game.shakeK === k && t - game.shakeT < 0.3 ? Math.sin(t * 65) * 5 * (1 - (t - game.shakeT) / 0.3) : 0);
     potNow(); for (const k in L.bottles) if (game.can(k) && !game.pours.some((v) => v.k === k) && !(game.drag && game.drag.k === k) && !(game.back && game.back.k === k)) { const q = L.bottles[k]; bottle(q.x + wob(k), q.y, q.s, k); } binArt(L.bin.x, L.bin.y, L.bin.s, game.drag && game.drag.k === 'dog' && game.overBin(game.drag) ? 1 : game.binT && t - game.binT < 0.4 ? Math.sin((t - game.binT) / 0.4 * Math.PI) : 0);
-    if (game.phase === 'day') for (const k of TOPS) if (game.fresh[k] === game.day) { const q = L.tubs[k] || L.bottles[k], z = L.tall ? 1 : L.u * 1.1; rr(q.x + 6 * z, q.y - (q.h ? q.h / 2 + 10 * z : 60 * q.s), 44 * z, 22 * z, 11 * z); fill('#2fae5e'); stroke(INK, 2.5); text('NEW', q.x + 28 * z, q.y - (q.h ? q.h / 2 - z : 60 * q.s - 12 * z), 14 * z, '#fff'); }
+    if (game.phase === 'day') for (const k of TOPS) if (game.fresh[k] === game.stamp()) { const q = L.tubs[k] || L.bottles[k], z = L.tall ? 1 : L.u * 1.1; rr(q.x + 6 * z, q.y - (q.h ? q.h / 2 + 10 * z : 60 * q.s), 44 * z, 22 * z, 11 * z); fill('#2fae5e'); stroke(INK, 2.5); text('NEW', q.x + 28 * z, q.y - (q.h ? q.h / 2 - z : 60 * q.s - 12 * z), 14 * z, '#fff'); }
     if (game.phase !== 'menu') for (let i = 0; i < L.boards.length; i++) boardNow(i);
     if (game.phase === 'day' || game.phase === 'closing') {
       for (const c of game.people) bubble(c); const q = game.gull;
-      if (q) { const s = 0.62 * Math.max(1, L.u * 1.35); if (q.got) hotdog(q.x, q.y + 62 * s, 120 * s, q.got, true); gullArt(q.x, q.y, s, Math.sin(t * (q.off || q.got ? 22 : 13)), q.side); }
+      if (q) { const s = 0.62 * Math.max(1, L.u * 1.35); foeArt(q, s, Math.sin(t * (q.off || q.got ? 22 : 13))); }
       const late = game.drag && game.drag.k !== 'dog'; if (!late) guide(); pours(); inHand(); if (late) guide(); hud(); effects(); if (game.phase === 'day' && game.pt < 2.3) sign('Day ' + game.day, game.news(),  game.pt / 2.3); if (game.phase === 'closing') sign(game.hearts > 0 ? 'Closing time!' : 'Closed early', '', clamp(game.pt / 2, 0, 0.8));
     }
-    g.restore(); g.save(); if (game.phase === 'menu') menuCard(); else if (game.phase === 'result') resultCard(); else if (game.phase === 'shop') { shopCard(); effects(); } g.restore();
+    g.restore(); g.save(); if (game.phase === 'menu') menuCard(); else if (game.phase === 'result') resultCard(); else if (game.phase === 'shop') { shopCard(); effects(); } else if (game.phase === 'map') { mapCard(); effects(); } g.restore();
   }
 
   if (Arcade.on) Arcade.on('own', () => { game.unsaved = false; }); // Another player on this device: reset() reads their save.
