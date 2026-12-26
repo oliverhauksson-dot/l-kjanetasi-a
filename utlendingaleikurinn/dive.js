@@ -292,7 +292,7 @@
             if (!calm() && !(opts.seen && opts.seen.has(name))) t.animate([{ opacity: 0, translate: '0 -16px' }, { opacity: 1, translate: '0 0' }], { duration: 300, easing: 'ease-out' });
             if (opts.seen) opts.seen.add(name);
           }
-          t.style.left = ((i + 0.5) / n * 100) + '%';
+          t.style.left = (n > 3 ? 13 + i * 74 / (n - 1) : (i + 0.5) / n * 100) + '%'; // A name is at most 26 % wide: the first and the last stay inside.
           t.style.animationDelay = (-i * 0.37) + 's';
           // Two rows, so 8 names fit on a phone: hanging in the sky, then floating in the water.
           const top = 8 + (i % 2) * 26, drop = 84 + (i % 2) * 14 - top;

@@ -13,6 +13,28 @@ CREATE TABLE IF NOT EXISTS best (
 );
 CREATE INDEX IF NOT EXISTS best_by_game ON best (game, score);
 
+-- Real games only (see worker.js, which makes these three by itself too).
+-- The tickets of games whose score is on a board, and the name they were used by. Deleted after 30 days.
+CREATE TABLE IF NOT EXISTS runs (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  at INTEGER NOT NULL
+) WITHOUT ROWID;
+-- Scores that wait until the owner has looked at them on the admin page (why: 'run' or 'fast'). Deleted after 30 days.
+CREATE TABLE IF NOT EXISTS held (
+  game TEXT NOT NULL,
+  name TEXT NOT NULL,
+  score INTEGER NOT NULL,
+  at INTEGER NOT NULL,
+  why TEXT NOT NULL,
+  PRIMARY KEY (game, name)
+);
+-- The key the tickets are signed with. Never show it to anybody.
+CREATE TABLE IF NOT EXISTS secrets (
+  k TEXT PRIMARY KEY,
+  v TEXT NOT NULL
+);
+
 -- How many scores a visitor sent (n) in the 10 minutes from since, to stop one visitor flooding the database. The IP
 -- address is hashed, never stored. worker.js makes this table by itself too. (Before 24 December 2026 this was table hits,
 -- with one row per score. Nothing uses that one anymore.)
@@ -48,18 +70,6 @@ CREATE TABLE IF NOT EXISTS tries (
 );
 CREATE INDEX IF NOT EXISTS tries_by_who ON tries (who, at);
 CREATE INDEX IF NOT EXISTS tries_by_name ON tries (name, at);
-
--- Wrong PINs from the last hour, so nobody can try all 10,000: one visitor gets 3 guesses for a name. One row for each
--- different wrong PIN. pin is a scrambled copy of it, only there to know the same mistake again (it doesn't count twice).
--- worker.js makes this table by itself too.
-CREATE TABLE IF NOT EXISTS guesses (
-  who TEXT NOT NULL,
-  name TEXT NOT NULL,
-  pin TEXT NOT NULL,
-  at INTEGER NOT NULL,
-  PRIMARY KEY (who, name, pin)
-);
-CREATE INDEX IF NOT EXISTS guesses_by_name ON guesses (name, at);
 
 -- How often each game is played, per day, so the front page can show the most played games first (GET /api/plays).
 -- worker.js also makes these two tables by itself the first time it needs them, so running this part is optional.
@@ -168,7 +178,7 @@ CREATE TABLE IF NOT EXISTS crowns (
   PRIMARY KEY (game, at)
 );
 
--- Jurtu TV: the run that won a game's crown, one row per game, kept while the one who won it is number 1.
+-- Jurtu TV: the run that won a game's crown, one row per game, shown while the one who won it is number 1.
 -- worker.js makes this table by itself too (see "The crown's run" there).
 CREATE TABLE IF NOT EXISTS crowntapes (
   game TEXT PRIMARY KEY,

@@ -202,16 +202,23 @@
        served: every customer ever, only 0 again after a new start (the site tells by it which of two devices has played on). */
     load() {
       if (this.unsaved) return; // Nothing can be kept on this device: carry on with what is in memory.
-      let s = null; try { s = JSON.parse(localStorage.getItem(SAVE)); } catch (e) {} s = s && typeof s === 'object' && s.day > 0 ? s : { day: 1 };
+      let s = null; try { this.seen = localStorage.getItem(SAVE); s = JSON.parse(this.seen); } catch (e) {} s = s && typeof s === 'object' && s.day > 0 ? s : { day: 1 };
       const n = (v) => Math.max(0, Math.round(Number(v) || 0)); this.where = 0; this.days = PLACES.map((p, i) => Math.max(1, n(s.days ? s.days[i] : i ? 1 : s.day))); this.own = PLACES.map((p, i) => (i && !(s.own && s.own[i]) ? 0 : 1)); // A save from before the places has no days: that was the harbour.
       if (this.own[n(s.where)]) this.where = n(s.where); this.day = Math.max(1, n(s.day)); this.days[this.where] = this.day; this.money = n(s.money); this.served = n(s.served); this.best = Math.max(n(s.best), this.record()); this.tries = clamp(n(s.tries), 0, 5);
       const ups = Array.isArray(s.ups) ? s.ups : [s.up]; SHOPS.forEach((l, i) => { this.ups[i] = NONE(); for (const u of l) this.ups[i][u.id] = clamp(n(ups[i] && ups[i][u.id]), 0, u.cost.length); }); this.up = this.ups[this.where]; this.fresh = { ...s.fresh }; this.knows = { ...s.knows };
     },
     record() { return (Arcade.store && Arcade.store.get('hotdog')) || 0; }, // The best day the site knows of, also from another device.
-    save(o) { this.days[this.where] = (o && o.day) || this.day; try { localStorage.setItem(SAVE, JSON.stringify({ day: this.day, where: this.where, days: this.days, own: this.own, money: this.money, served: this.served, best: this.best, tries: this.tries, ups: this.ups.map((q) => Object.fromEntries(Object.entries(q).filter(([, v]) => v > 0))), fresh: this.fresh, knows: this.knows, ...o })); this.unsaved = false; } catch (e) { this.unsaved = true; } },
-    wipe(known) { this.day = 1; this.where = 0; this.days = PLACES.map(() => 1); this.own = PLACES.map((p, i) => (i ? 0 : 1)); this.tab = 0; wash(); this.money = 0; this.served = 0; this.best = this.record(); this.tries = 0; this.ups = PLACES.map(NONE); this.up = this.ups[0]; this.fresh = {}; if (!known) this.knows = {}; this.save(); this.toMenu(); }, // known: the same player starts over, and doesn't need the help again.
+    // The game can be open in two tabs. seen: the save as this tab last read or wrote it. When the other tab has played on since and
+    // is further (more customers served, or the same but more days), its save stays and this tab goes on from there: see update().
+    behind() {
+      let now = null, s = null; try { now = localStorage.getItem(SAVE); s = JSON.parse(now); } catch (e) {} if (now === null || now === this.seen || !s) return false;
+      const sum = (l) => l.reduce((a, b) => a + (Number(b) || 0), 0), days = this.days.slice(), d = PLACES.map((p, i) => (s.days ? s.days[i] : i ? 1 : s.day)); days[this.where] = this.day; return s.served > this.served || (s.served === this.served && sum(d) > sum(days));
+    },
+    save(o) { if (this.behind()) { this.late = true; return; } this.write(o); },
+    write(o) { this.days[this.where] = (o && o.day) || this.day; try { const text = JSON.stringify({ day: this.day, where: this.where, days: this.days, own: this.own, money: this.money, served: this.served, best: this.best, tries: this.tries, ups: this.ups.map((q) => Object.fromEntries(Object.entries(q).filter(([, v]) => v > 0))), fresh: this.fresh, knows: this.knows, ...o }); localStorage.setItem(SAVE, text); this.seen = text; this.unsaved = false; } catch (e) { this.unsaved = true; } },
+    wipe(known) { this.day = 1; this.where = 0; this.days = PLACES.map(() => 1); this.own = PLACES.map((p, i) => (i ? 0 : 1)); this.tab = 0; wash(); this.money = 0; this.served = 0; this.best = this.record(); this.tries = 0; this.ups = PLACES.map(NONE); this.up = this.ups[0]; this.fresh = {}; if (!known) this.knows = {}; this.write(); this.toMenu(); }, // known: the same player starts over, and doesn't need the help again.
 
-    reset() { this.here = true; this.load(); this.toMenu(); },
+    reset() { this.here = true; this.late = false; this.load(); this.toMenu(); },
     // Another player on this device, or the save of this player came from their other device: read it again, also in the middle of a day.
     again() { this.unsaved = false; if (this.here) this.reset(); else this.load(); wash(); },
     clear() { this.people = []; this.fx = []; this.bits = []; this.pours = []; this.drag = this.back = null; this.gull = null; this.plates = this.up.plate ? [emptyPlate(), emptyPlate()] : [emptyPlate()]; this.on = 0; this.pot = []; for (let i = 0; i < 4 + 2 * this.up.pot; i++) this.pot.push({ heat: 1, t: -9 }); this.hearts = this.most(); this.luck = this.up.charm; this.ices = this.up.ice; this.cheer = this.ride = -9; this.goalIn = rand(12, 20); this.streak = 0; this.earned = 0; this.shown = 0; layout(); },
@@ -452,6 +459,7 @@
 
     /* ---- Every step ---- */
     update(dt) {
+      if (this.late) { this.reset(); snd.nope(); return; } // The other tab is further.
       this.t += dt; this.pt += dt; this.shown += (this.earned - this.shown) * Math.min(1, dt * 9);
       for (const f of this.fx) f.t += dt; this.fx = this.fx.filter((f) => f.t < f.d);
       for (const b of this.bits) { b.x += b.vx * dt; b.y += b.vy * dt; b.vy += 620 * dt; b.a += dt * 5; if (b.life !== undefined) b.life -= dt; }

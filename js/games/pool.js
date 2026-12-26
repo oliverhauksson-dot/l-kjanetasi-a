@@ -531,7 +531,7 @@
   const game = {
     W, H, color: 'var(--lime)', title: 'Pool', label: 'Points', quietScore: true,
     ownQuality: 1, lowest: false, // The shell leaves the picture quality to this game (see quality()); lowest: it can't go lighter.
-    hint: 'Drag on the table to aim, then pull the power bar down and let go. The cue ball button adds spin. Or <kbd>←</kbd><kbd>→</kbd> aim (<kbd>Shift</kbd> for fine), hold <kbd>Space</kbd> for power, <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> spin, <kbd>V</kbd> view. Camera: drag up or down to tilt, <kbd>+</kbd><kbd>−</kbd> or the mouse wheel to zoom, <kbd>Q</kbd><kbd>E</kbd> to tilt. <kbd>P</kbd> to pause',
+    hint: 'Drag on the table to aim, then pull the power bar down and let go. The cue ball button adds spin. Or <kbd>←</kbd><kbd>→</kbd> aim (<kbd>Shift</kbd> for fine), hold <kbd>Space</kbd> for power, <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> spin, <kbd>V</kbd> view, <kbd>M</kbd> menu (there <kbd>1</kbd> to <kbd>5</kbd> pick a mode). Camera: drag up or down to tilt, <kbd>+</kbd><kbd>−</kbd> or the mouse wheel to zoom, <kbd>Q</kbd><kbd>E</kbd> to tilt. <kbd>P</kbd> to pause',
     // Shown at game over where the top 10 would be, when there is no score to save (a 2 player game).
     noScore: ['2 players', 'Points only count in games against the computer.'],
     // Closing the game gives the 3D picture's memory back (see Arcade.free3d). draw() builds it again next time.
@@ -546,6 +546,7 @@
       if (last) this.begin(last.mode, last.level); else this.toMenu();
     },
     toMenu() {
+      if (this.ending) { this.ask = false; this.finishNow(); return; } // The game is over already: show the result, so the points are saved.
       this.phase = 'menu'; this.mode = null; this.ask = false; this.spinOpen = false; this.points = 0; setScore(0);
       this.B = this.rack();
       this.cam = null;
@@ -690,14 +691,15 @@
     pop(text, col) { (this.pops || (this.pops = [])).push({ text, col, t: 0 }); },
 
     /* ---------- Input ---------- */
+    ready() { return !!G || !!window.POOL_NO_3D; }, // No buttons to press while the 3D table is still loading.
     canAim() { return (this.phase === 'aim') && !this.ask; },
     key(e, down) {
       this.keys[e.code] = down;
       if (!down) {
-        if (e.code === 'Space' && this.charge && this.canAim()) { const p = this.aim.p; this.charge = null; this.fire(this.aim.a, p, this.aim.sx, this.aim.sy); }
+        if (e.code === 'Space' && this.charge) { const p = this.aim.p; this.charge = null; if (this.canAim()) this.fire(this.aim.a, p, this.aim.sx, this.aim.sy); else this.aim.p = 0; }
         return;
       }
-      if (e.repeat) return;
+      if (e.repeat || !this.ready()) return;
       if (this.phase === 'menu') {
         const i = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].indexOf(e.code);
         if (i >= 0) { const b = MENU_BTNS[i]; this.begin(b.mode, b.level); }
@@ -737,7 +739,7 @@
     },
     point(p) {
       const d = this.drag;
-      if (!d) return;
+      if (!d || !this.ready()) return;
       if (!d.from) { d.from = p; d.kind = this.grab(p); d.a0 = this.aim.a; d.t0 = this.camTilt; d.l0 = this.lookYaw; return; }
       if (this.pinch) return;
       // In 3D, a drag goes one way: sideways turns (aims), up or down tilts the camera.
@@ -1001,6 +1003,7 @@
         G.dirty = false; G.lastPhase = this.phase; G.rendered = true;
       }
       cam.updateMatrixWorld();
+      if (G.r.getContext().isContextLost()) { ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H); }
       ctx.drawImage(G.r.domElement, 0, 0, W, H);
       this.hud();
     },
@@ -1324,6 +1327,8 @@
     if (lastQ === null) lastQ = Arcade.gfx ? Arcade.gfx.start('pool', 2, -1) : 2; // Starts where this computer ended last time (Arcade.gfx); -1 is the extra-low step for the slowest computers.
     try { G = { r: new T.WebGLRenderer({ antialias: lastQ >= 0, powerPreference: 'high-performance', preserveDrawingBuffer: true }) }; } catch (e) { failed = true; G = null; return; }
     const r = G.r;
+    // The graphics chip was reset (a phone or tablet that was away for a while): paint the table again once it is back.
+    r.domElement.addEventListener('webglcontextrestored', () => { if (G && G.r === r) G.dirty = true; });
     r.setPixelRatio(1); r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.0;
     G.q = 2; G.lag = 1 / 60; G.watch = 0; G.dirty = true;
     G.v = new T.Vector3(); G.v2 = new T.Vector3(); G.q4 = new T.Quaternion(); G.yAxis = new T.Vector3(0, 1, 0);

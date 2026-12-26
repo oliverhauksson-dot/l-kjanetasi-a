@@ -1094,7 +1094,7 @@
     },
     restart() {
       const r = this.run; if (!r) return;
-      if (r.kind === 'endless' && r.state === 'dead') { this.afterDeath(); return; } // The score first: it is saved with the Game over box.
+      if (this.endlessCounts()) { this.afterDeath(); return; } // The score first (the run is over, or it is a new best): it is saved with the Game over box.
       fx.click();
       if (r.kind === 'endless') { this.start('endless'); return; }
       this.spawn(null);

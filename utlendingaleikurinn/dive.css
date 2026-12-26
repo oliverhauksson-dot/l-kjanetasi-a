@@ -153,3 +153,8 @@ body { overflow-x: hidden; } /* The sea is as wide as the window (100vw counts t
 .utl-q:has(.hurry) .utl-secs { color: var(--red); animation: utlbeat 1s ease-in-out infinite; }
 @keyframes utlbeat { 10% { transform: scale(1.25); } 30% { transform: none; } }
 @media (prefers-reduced-motion: reduce) { .utl-word, .utl-q .utl-time i::after, .utl-q .utl-time i.hurry, .utl-q:has(.hurry) .utl-secs { animation: none; } }
+/* A phone held sideways: the card that sinks and the answer box must fit on the screen. */
+@media (max-height: 480px) {
+  .dv-view { height: max(170px, calc(100vh - 172px)); }
+  .dv-surf.top { height: 56px; }
+}
