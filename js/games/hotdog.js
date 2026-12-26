@@ -10,9 +10,9 @@
    - A customer who gives up costs a heart. Three hearts a day, more from the shop: with none left the stand closes early and the same day
      comes again. The money is always kept.
    Days and a shop: every day has a number of customers and some early days bring something new (NEWS, dayPlan()). New toppings are unlocked in the shop.
-   Between two days the money buys upgrades (UPGRADES). Day, money and upgrades are saved on this device (SAVE).
+   Between two days the money buys upgrades (WARES), and every place has its own shop (SHOPS). Day, money and upgrades are saved on this device (SAVE).
    Places (PLACES): the stand can move to five of them. Each has its own days, people, thief and view, and people there pay
-   more. All upgrades come along. Ten days at a place (DAYS) bring a prize, and the days go on after that.
+   more. What you buy stays at the place, the money comes along. Ten days at a place (DAYS) bring a prize, and the days go on after that.
    On jurtu.com every day that ends counts for the streak and the badges (Arcade.ended), and the best score is the most
    money made in one day. There is no leaderboard (noBoard).
 
@@ -35,18 +35,25 @@
   const PRICE = 5, TOPPING = 2, NICE = 1, TIP = 3; // Dollars. NICE: a PERFECT, the right hot dog while the customer's bar is still green (GREEN).
   const GREEN = 0.55, TIMES2 = 5, TIMES3 = 12;          // TIMES: right in a row for double and triple money.
   const HEARTS = 3, DIVE = 3.6; // DIVE: seconds from the first scream of the seagull until it has the hot dog.
-  const TOPS = ['raw', 'crispy', 'jal', 'ket', 'mus', 'rem', 'bbq'];
-  const SAUCE = { ket: 1, mus: 1, rem: 1, bbq: 1 };
-  const GULL_DAY = 4, TWO_DAY = 5, THREE_DAY = 7, FAR = 1.15; // The seagull, orders of two, three customers at once: counted in level(), so at the later places they come sooner. FAR: on a wide screen everything is further apart, so all have that much more time.
+  const DRY = ['raw', 'crispy', 'jal', 'pine', 'kraut', 'pickle', 'bacon', 'nacho', 'stars', 'rock', 'worm'], WET = ['ket', 'mus', 'rem', 'bbq', 'chz', 'slime', 'gal'], TOPS = [...DRY, ...WET]; // Out of a tub, out of a bottle.
+  const SAUCE = Object.fromEntries(WET.map((k) => [k, 1]));
+  const GULL_DAY = 4, TWO_DAY = 5, THREE_DAY = 7, FAR = 1.25; // The seagull, orders of two, three customers at once: counted in level(), so at the later places they come sooner. FAR: on a wide screen everything is further apart, so all have that much more time.
   const DAYS = 10;          // Days at one place until its prize.
   // Where the stand can be. cost: moving there the first time (after that it is free). pay: everything is worth that much more.
   // hard: how many days ahead of the harbour its first day is (dayPlan()). foe: who steals the hot dogs there (FOES). to: 'at the ...'.
+  // dry, wet: what is on the counter there, start: what is open from the beginning. The rest is in the shop.
+  // shop: what it sells (WARES), only: the own name and picture that a thing has there. price: how dear its shop is.
   const PLACES = [
-    { id: 'harbour', name: 'Harbour', to: 'at the harbour', cost: 0, pay: 1, hard: 0, foe: 'gull', prize: 400, cloth: ['#d8323c', '#fff6ea'] },
-    { id: 'beach', name: 'Beach', to: 'at the beach', cost: 1000, pay: 1.5, hard: 2, foe: 'crab', prize: 1000, cloth: ['#149fb4', '#fff6ea'] },
-    { id: 'city', name: 'Big city', to: 'in the big city', cost: 3500, pay: 2, hard: 4, foe: 'coon', prize: 2500, cloth: ['#ffc21a', '#3a2c57'] },
-    { id: 'stadium', name: 'Stadium', to: 'at the stadium', cost: 9000, pay: 3, hard: 9, foe: 'ball', prize: 6000, cloth: ['#2c9b4b', '#fff6ea'] },
-    { id: 'moon', name: 'The Moon', to: 'on the Moon', cost: 25000, pay: 5, hard: 13, foe: 'ufo', prize: 20000, cloth: ['#6a4ad0', '#dfe6ff'] },
+    { id: 'harbour', name: 'Harbour', to: 'at the harbour', cost: 0, pay: 1, price: 1, hard: 0, foe: 'gull', prize: 400, cloth: ['#d8323c', '#fff6ea'], dry: ['raw', 'crispy'], wet: ['ket', 'mus', 'rem'], start: ['crispy', 'ket'],
+      shop: ['mus', 'raw', 'rem', 'best', 'pot', 'heat', 'buns', 'plate', 'coffee', 'tips', 'scare', 'heart'], only: {} },
+    { id: 'beach', name: 'Beach', to: 'at the beach', cost: 1000, pay: 1.5, price: 1.6, hard: 0, foe: 'crab', prize: 1000, cloth: ['#149fb4', '#fff6ea'], dry: ['raw', 'pine', 'jal'], wet: ['ket', 'mus', 'bbq'], start: ['raw', 'ket'],
+      shop: ['mus', 'pine', 'jal', 'bbq', 'best', 'pot', 'heat', 'plate', 'ice', 'coffee', 'tips', 'sign', 'scare', 'heart'], only: { best: ['Grilled sausage', 'grill'], coffee: ['Parasols', 'shade'], tips: ['Shell jar', 'tips'], sign: ['Beach flags', 'flag'], scare: ['Crab bucket', 'bucket'] } },
+    { id: 'city', name: 'Big city', to: 'in the big city', cost: 2000, pay: 2, price: 2.3, hard: 1, foe: 'coon', prize: 2000, cloth: ['#ffc21a', '#3a2c57'], dry: ['crispy', 'kraut', 'pickle'], wet: ['ket', 'mus', 'chz'], start: ['crispy', 'ket'],
+      shop: ['mus', 'kraut', 'pickle', 'chz', 'best', 'pot', 'heat', 'buns', 'plate', 'scoot', 'coffee', 'tips', 'sign', 'scare', 'heart'], only: { best: ['Giant sausage', 'best'], coffee: ['Street music', 'music'], sign: ['Neon sign', 'neon'], scare: ['Night guard', 'guard'] } },
+    { id: 'stadium', name: 'Stadium', to: 'at the stadium', cost: 4000, pay: 3, price: 3.6, hard: 1, foe: 'ball', prize: 4000, cloth: ['#2c9b4b', '#fff6ea'], dry: ['bacon', 'nacho', 'jal'], wet: ['ket', 'mus', 'chz', 'bbq'], start: ['bacon', 'ket'],
+      shop: ['mus', 'nacho', 'chz', 'jal', 'bbq', 'best', 'pot', 'heat', 'plate', 'hand', 'coffee', 'tips', 'goal', 'scare', 'charm', 'heart'], only: { best: ['Champion sausage', 'best'], coffee: ['Big screen', 'screen'], tips: ['Fan club', 'tips'], scare: ['Goalkeeper', 'keeper'], charm: ['Lucky scarf', 'scarf'] } },
+    { id: 'moon', name: 'The Moon', to: 'on the Moon', cost: 8000, pay: 5, price: 6.5, hard: 2, foe: 'ufo', prize: 10000, cloth: ['#6a4ad0', '#dfe6ff'], dry: ['stars', 'rock', 'worm'], wet: ['ket', 'mus', 'slime', 'gal'], start: ['stars', 'ket'],
+      shop: ['mus', 'rock', 'slime', 'worm', 'gal', 'best', 'pot', 'heat', 'plate', 'hand', 'tele', 'gold', 'coffee', 'tips', 'sign', 'scare', 'charm', 'heart'], only: { best: ['Space sausage', 'best'], coffee: ['Oxygen bar', 'air'], tips: ['Moon rock jar', 'tips'], sign: ['Satellite dish', 'dish'], scare: ['Laser fence', 'laser'], charm: ['Lucky star', 'luck'] } },
   ];
   // name: what it is called. walks: it comes along the counter, the others fly in.
   const FOES = { gull: { name: 'seagull' }, crab: { name: 'crab', walks: 1 }, coon: { name: 'raccoon', walks: 1 }, ball: { name: 'football' }, ufo: { name: 'UFO' } };
@@ -55,31 +62,34 @@
   function dayPlan(d) {
     return { n: [0, 5, 7, 9, 10, 11][d] || Math.min(20, 6 + d), slots: d < THREE_DAY ? 2 : 3, wait: d < 13 ? 42 - 1.5 * (d - 1) : Math.max(14, 25.5 - 0.7 * (d - 12)), gap: Math.max(2, 9 - 0.6 * d) };
   }
-  // What the shop sells. cost: the price of each step. The words say what the next step does. tab: 0 food, 1 kitchen, 2 guests.
-  // top: a topping. Until it is bought nobody orders it, and it is locked on the counter. at: only once you have been to that place.
-  const UPGRADES = [
-    { id: 'mus', tab: 0, name: 'Mustard', cost: [30], text: ['People pay $2 for it'], top: 1 },
-    { id: 'raw', tab: 0, name: 'Raw onion', cost: [60], text: ['People pay $2 for it'], top: 1 },
-    { id: 'rem', tab: 0, name: 'Remoulade', cost: [110], text: ['People pay $2 for it'], top: 1 },
-    { id: 'jal', tab: 0, name: 'Jalapeño', cost: [600], text: ['People pay $2 for it'], top: 1, at: 1 },
-    { id: 'bbq', tab: 0, name: 'BBQ sauce', cost: [1800], text: ['People pay $2 for it'], top: 1, at: 2 },
-    { id: 'best', tab: 0, name: 'Better sausage', cost: [150, 450, 1300, 3500, 9000], text: ['A hot dog is $6', 'A hot dog is $7', 'A hot dog is $8', 'A hot dog is $9', 'A hot dog is $10'] },
-    { id: 'pot', tab: 1, name: 'Bigger pot', cost: [70, 350], text: ['6 sausages, not 4', '8 sausages, not 6'] },
-    { id: 'heat', tab: 1, name: 'Hotter stove', cost: [60, 280, 1100, 3200], text: ['Sausages heat faster', 'Even faster', 'Much faster', 'Hot in no time'] },
-    { id: 'buns', tab: 1, name: 'Bun machine', cost: [180], text: ['Buns come by themselves'] },
-    { id: 'plate', tab: 1, name: 'Second board', cost: [500], text: ['Make two at once'] },
-    { id: 'hand', tab: 1, name: 'Sausage robot', cost: [4000], text: ['Puts the sausage in'] },
-    { id: 'gold', tab: 1, name: 'Golden stand', cost: [60000], text: ['Pays 1.5 times as much'], at: 4 },
-    { id: 'coffee', tab: 2, name: 'Hot coffee', cost: [90, 380, 1100, 3000, 8000], text: ['They wait longer', 'Even longer', 'Much longer', 'So much longer', 'The longest wait'] },
-    { id: 'tips', tab: 2, name: 'Tip jar', cost: [110, 420, 1200, 3200, 8500], text: ['Tips are 1.5 times', 'Tips are double', 'Tips are triple', 'Tips are 4 times', 'Tips are 5 times'] },
-    { id: 'sign', tab: 2, name: 'Big sign', cost: [250, 1000, 3500], text: ['2 more customers', '4 more customers', '6 more customers'] },
-    { id: 'heart', tab: 2, name: 'Extra heart', cost: [700, 4500], text: ['4 hearts, not 3', '5 hearts, not 4'] },
-    { id: 'charm', tab: 2, name: 'Lucky charm', cost: [450, 2500], text: ['Saves your row once', 'Saves it twice a day'] },
-    { id: 'scare', tab: 2, name: 'Scarecrow', cost: [160, 900], text: ['Fewer thieves', 'Even fewer thieves'], from: GULL_DAY },
-  ];
-  const TABS = ['Food', 'Kitchen', 'Guests'], NONE = () => Object.fromEntries(UPGRADES.map((u) => [u.id, 0]));
-  const NAME = { bun: 'Bun', raw: 'Raw onion', crispy: 'Crispy onion', jal: 'Jalapeño', saus: 'Sausage', ket: 'Ketchup', mus: 'Mustard', rem: 'Remoulade', bbq: 'BBQ sauce' };
-  const STEPS = ['raw', 'crispy', 'jal', 'saus', 'ket', 'mus', 'rem', 'bbq']; // The order things are put on in: onions under the sausage, sauces on top.
+  // What the shops sell. cost: the price of each step at the harbour, the other places are dearer (price). The words say what
+  // the next step does. tab: 0 food, 1 kitchen, 2 guests. What you buy stays at that place: every place starts with nothing.
+  const TOP_COST = [30, 60, 110, 190, 300]; // The first topping in a shop, the second, and so on.
+  const WARES = {
+    best: { tab: 0, name: 'Better sausage', cost: [120, 300, 650], text: ['Every hot dog pays more', 'Pays even more', 'Pays the most'] },
+    pot: { tab: 1, name: 'Bigger pot', cost: [70, 260], text: ['6 sausages, not 4', '8 sausages, not 6'] },
+    heat: { tab: 1, name: 'Hotter stove', cost: [60, 200, 480], text: ['Sausages heat faster', 'Even faster', 'Much faster'] },
+    buns: { tab: 1, name: 'Bun machine', cost: [180], text: ['Buns come by themselves'] },
+    plate: { tab: 1, name: 'Second board', cost: [400], text: ['Make two at once'] },
+    ice: { tab: 1, name: 'Ice cream', cost: [120, 300, 600], text: ['Calms 1 angry guest a day', 'Calms 2 of them a day', 'Calms 3 of them a day'] },
+    scoot: { tab: 1, name: 'Delivery scooter', cost: [350, 800], text: ['Every 5th hot dog pays twice', 'Every 3rd one pays twice'] },
+    hand: { tab: 1, name: 'Sausage robot', cost: [600], text: ['Puts the sausage in'] },
+    tele: { tab: 1, name: 'Teleporter', cost: [900], text: ['Beams hot dogs to guests'] },
+    gold: { tab: 1, name: 'Golden stand', cost: [2500], text: ['Pays 1.5 times as much'] },
+    coffee: { tab: 2, name: 'Hot coffee', cost: [90, 260, 600], text: ['They wait longer', 'Even longer', 'So much longer'] },
+    tips: { tab: 2, name: 'Tip jar', cost: [110, 300, 700], text: ['Tips are 1.5 times', 'Tips are double', 'Tips are triple'] },
+    sign: { tab: 2, name: 'Big sign', cost: [200, 550], text: ['2 more customers', '4 more customers'] },
+    goal: { tab: 2, name: 'Goal horn', cost: [250, 650], text: ['Goal! Double pay for 8 s', 'Double pay for 14 s'] },
+    charm: { tab: 2, name: 'Lucky charm', cost: [200, 500], text: ['Saves your row once a day', 'Saves it twice a day'] },
+    scare: { tab: 2, name: 'Scarecrow', cost: [160, 420], text: ['Fewer thieves', 'Even fewer thieves'] },
+    heart: { tab: 2, name: 'Extra heart', cost: [500], text: ['4 hearts, not 3'] },
+  };
+  const NAME = { bun: 'Bun', saus: 'Sausage', raw: 'Raw onion', crispy: 'Crispy onion', jal: 'Jalapeño', pine: 'Pineapple', kraut: 'Sauerkraut', pickle: 'Pickles', bacon: 'Bacon', nacho: 'Nachos', stars: 'Star sprinkles', rock: 'Moon cheese', worm: 'Space worms',
+    ket: 'Ketchup', mus: 'Mustard', rem: 'Remoulade', bbq: 'BBQ sauce', chz: 'Cheese sauce', slime: 'Alien slime', gal: 'Galaxy sauce' };
+  const nice = (v) => { const p = 10 ** Math.max(0, Math.floor(Math.log10(v)) - 1); const k = v / p < 20 ? 1 : 5; return Math.round(v / p / k) * k * p; }; // A price that is easy to read: 176 is 180, 368 is 350.
+  const SHOPS = PLACES.map((p) => p.shop.map((id, i) => { const top = TOPS.includes(id), w = top ? { tab: 0, name: NAME[id], cost: [TOP_COST[i]], text: ['People pay $' + TOPPING * p.pay + ' for it'], top: 1 } : WARES[id], [name, pic] = p.only[id] || [w.name, id]; return { ...w, id, name, pic, cost: w.cost.map((c) => nice(c * p.price)) }; }));
+  const TABS = ['Food', 'Kitchen', 'Guests'], NONE = () => Object.fromEntries([...TOPS, ...Object.keys(WARES)].map((id) => [id, 0]));
+  const STEPS = [...DRY, 'saus', ...WET]; // The order things are put on in: the dry things under the sausage, sauces on top.
   const SAVE = 'arcade:hotdog:save';
 
   const lerp = (a, b, k) => a + (b - a) * k;
@@ -130,6 +140,10 @@
     bin() { this.note(110, 0.14, 'square', 0.05, 0, 70); this.hiss(0.18, 0.08, 'bandpass', 900, 400, 0.03); },
     buy() { [523, 659, 784, 1047].forEach((f, i) => this.note(f, 0.16, 'triangle', 0.08, i * 0.06)); },
     done(good) { (good ? [523, 659, 784, 1047, 1319] : [392, 370, 349, 262]).forEach((f, i) => this.note(f, good ? 0.24 : 0.32, 'triangle', 0.08, i * (good ? 0.1 : 0.2))); },
+    ice() { [988, 1319, 1568].forEach((f, i) => this.note(f, 0.22, 'triangle', 0.06, i * 0.09)); },
+    scoot() { for (let i = 0; i < 2; i++) this.note(740, 0.09, 'square', 0.03, i * 0.13); this.note(110, 0.8, 'sawtooth', 0.04, 0.25, 210); },
+    goal() { [392, 392, 523, 659].forEach((f, i) => this.note(f, i > 2 ? 0.6 : 0.14, 'sawtooth', 0.05, i * 0.16)); this.hiss(1.8, 0.11, 'bandpass', 700, 1300, 0.1, 0.3); },
+    beam() { this.note(500, 0.28, 'sine', 0.07, 0, 2200); },
     tick() { this.note(900, 0.04, 'square', 0.02); },
     blub() { this.note(rand(140, 220), 0.09, 'sine', 0.03, 0, rand(260, 420)); },
   };
@@ -139,10 +153,10 @@
      board, and wide (computers, and phones on their side) with everything on one counter. L holds the places. */
   let L = {};
   function layout() {
-    const box = Arcade.room && Arcade.room(), two = game.up.plate > 0, more = game.up.jal + game.up.bbq > 0; // room: what the site has left for the game under its own bar. more: a fourth tub and a fourth bottle.
+    const box = Arcade.room && Arcade.room(), two = game.up.plate > 0, { dry, wet } = game.place(), more = dry.length > 2; // room: what the site has left for the game under its own bar. more: a fourth tub.
     const iw = Math.max(1, Math.round(box ? box.w : window.innerWidth)), ih = Math.max(1, Math.round(box ? box.h : window.innerHeight));
-    if (L.iw === iw && L.ih === ih && L.two === two && L.more === more) return;
-    const r = iw / ih, l = { iw, ih, two, more, tall: r < 1.2 };
+    if (L.iw === iw && L.ih === ih && L.two === two && L.where === game.where) return;
+    const r = iw / ih, l = { iw, ih, two, where: game.where, tall: r < 1.2 };
     if (l.tall) {
       l.H = r < 390 / 700 ? clamp(390 / r, 700, 844) : 700; l.W = Math.round(Math.max(390, l.H * r)); if (r > 0.62 && ih < 640) { l.H = 580; l.W = Math.max(390, Math.round(580 * r)); }
       l.H = Math.round(l.H);
@@ -153,9 +167,9 @@
       const by = l.cy + lerp(66, 102, k), bh = lerp(108, 168, k), hw = lerp(200, 250, k);
       l.boards = two ? [-1, 1].map((i) => ({ x: cx + i * 92, y: by, w: 176, h: bh, hw: 146 })) : [{ x: cx, y: by, w: Math.min(350, W - 32), h: bh, hw }];
       const r1 = by + bh / 2 + lerp(50, 60, k), r2 = H - lerp(46, 70, k), th = lerp(74, 86, k), X = (more ? [-2, -1, 0, 1, 2] : [-1.5, -0.5, 0.5, 1.5]).map((i) => cx + i * cw), tw = Math.min(cw - (more ? 6 : 8), 104), bs = lerp(0.76, 0.96, k);
-      l.tubs = { bun: { x: X[0], y: r1, w: tw, h: th }, raw: { x: X[1], y: r1, w: tw, h: th }, crispy: { x: X[2], y: r1, w: tw, h: th }, ...(more && { jal: { x: X[3], y: r1, w: tw, h: th } }) };
+      l.tubs = {}; ['bun', ...dry].forEach((k, i) => { l.tubs[k] = { x: X[i], y: r1, w: tw, h: th }; });
       l.pot = { x: X[X.length - 1], y: r1, w: tw, h: th };
-      l.bottles = { ket: { x: X[0], y: r2, s: bs }, mus: { x: X[1], y: r2, s: bs }, rem: { x: X[2], y: r2, s: bs }, ...(more && { bbq: { x: X[3], y: r2, s: bs } }) };
+      l.bottles = {}; wet.forEach((k, i) => { l.bottles[k] = { x: lerp(X[0], X[X.length - 2], i / (wet.length - 1)), y: r2, s: bs }; });
       l.bin = { x: X[X.length - 1], y: r2 + 4, s: bs };
     } else {
       if (ih < 520) { l.H = 620; l.W = clamp(620 * r, 1000, 1500); } else { l.W = Math.max(1120, Math.min(760 * r, 1760)); l.H = l.W / Math.min(r, 2.32); }
@@ -166,58 +180,62 @@
       l.bub = { w: 184 * H / 800, h: 116 * H / 800, s: 1.3 * H / 800 }; l.bub.y = l.py - 80 * l.ps - 14 - l.bub.h / 2;
       const by = l.cy + (H - l.cy) * 0.5, small = ih < 520, sx = small ? clamp(W / (1290 * u), 1, 1.36) : 1, big = small ? 1.18 : 1, at = (x, y) => ({ x: cx + x * u * sx, y: by + y * u }); // A phone on its side: everything wider apart and bigger, for fingers.
       l.boards = two ? [-1, 1].map((i) => ({ x: cx + i * 117 * u, y: by, w: 222 * u, h: 212 * u, hw: 186 * u })) : [{ x: cx, y: by, w: 430 * u, h: 220 * u, hw: 326 * u }];
-      l.tubs = {}; (more ? ['bun', 'raw', 'crispy', 'jal'] : ['bun', 'raw', 'crispy']).forEach((k, i) => { l.tubs[k] = { ...(more ? at(-586 + 98 * i, small ? 0 : -22) : at(-560 + 130 * i, small ? 0 : -22)), w: (more ? 90 * Math.min(big, sx) : 116 * big) * u, h: 106 * u * big }; });
-      l.pot = { ...at(more ? 306 : 326, 0), w: (more ? 124 : 140) * u, h: 130 * u };
-      l.bottles = {}; (more ? ['ket', 'mus', 'rem', 'bbq'] : ['ket', 'mus', 'rem']).forEach((k, i) => { l.bottles[k] = { ...at((more ? 404 : 442) + (more ? 61 : 70) * i, small ? -46 : -34), s: (more ? 1.04 * Math.min(big, sx) : 1.1 * big) * u }; });
+      l.tubs = {}; ['bun', ...dry].forEach((k, i) => { l.tubs[k] = { ...(more ? at(-586 + 98 * i, small ? 0 : -22) : at(-560 + 130 * i, small ? 0 : -22)), w: (more ? 90 * Math.min(big, sx) : 116 * big) * u, h: 106 * u * big }; });
+      const four = wet.length > 3; l.pot = { ...at(four ? 306 : 326, 0), w: (four ? 124 : 140) * u, h: 130 * u };
+      l.bottles = {}; wet.forEach((k, i) => { l.bottles[k] = { ...at((four ? 404 : 442) + (four ? 61 : 70) * i, small ? -46 : -34), s: (four ? 1.04 * Math.min(big, sx) : 1.1 * big) * u }; });
       l.bin = { ...at(small ? 512 : 452, small ? 92 : 104), s: (small ? 1 : 0.74) * u };
     }
     L = l; flakes = null; wash();
   }
 
   /* ---------- 4. The game ---------- */
-  const emptyPlate = () => ({ bun: 0, saus: 0, raw: 0, crispy: 0, jal: 0, ket: 0, mus: 0, rem: 0, bbq: 0, wob: 0, goal: null, wait: 0 }); // Each thing: when it was put on. goal: the customer it is for.
+  const emptyPlate = () => ({ bun: 0, saus: 0, ...Object.fromEntries(TOPS.map((t) => [t, 0])), wob: 0, goal: null, wait: 0 }); // Each thing: when it was put on. goal: the customer it is for.
   const game = {
     color: 'var(--pink)', title: 'Hot Dog Rush', label: 'Dollars', bestLabel: 'Best day', quietScore: true, noBoard: true, letGoAt: true,
     intro: 'Make every hot dog the way they asked, before they get angry.',
     hint: 'Drag with the mouse, or <kbd>1</kbd> to <kbd>9</kbd> and <kbd>Q</kbd> <kbd>W</kbd> <kbd>E</kbd> to serve. <kbd>Backspace</kbd> bin, <kbd>P</kbd> pause.',
     get W() { layout(); return L.W; }, get H() { layout(); return L.H; },
-    up: NONE(), where: 0, days: PLACES.map(() => 1), own: PLACES.map((p, i) => (i ? 0 : 1)), tab: 0, fresh: {}, knows: {}, day: 1, money: 0, served: 0, best: 0, tries: 0, sure: -9, inset: 0, t: 0, phase: 'menu', fx: [], pours: [], bits: [], people: [], plates: [emptyPlate()], pot: [], btns: [],
+    ups: PLACES.map(NONE), up: null, where: 0, days: PLACES.map(() => 1), own: PLACES.map((p, i) => (i ? 0 : 1)), tab: 0, fresh: {}, knows: {}, day: 1, money: 0, served: 0, best: 0, tries: 0, sure: -9, inset: 0, t: 0, phase: 'menu', fx: [], pours: [], bits: [], people: [], plates: [emptyPlate()], pot: [], btns: [],
 
-    /* ---- Saving ---- Each player on a shared device has their own (OWN_SAVES in js/arcade.js), so everything is read again at reset(). */
+    /* ---- Saving ---- Each player on a shared device has their own (OWN_SAVES in js/arcade.js), so everything is read again at reset().
+       ups: what is bought at each place, up: the one of the place where the stand is now.
+       served: every customer ever, only 0 again after a new start (the site tells by it which of two devices has played on). */
     load() {
       if (this.unsaved) return; // Nothing can be kept on this device: carry on with what is in memory.
       let s = null; try { s = JSON.parse(localStorage.getItem(SAVE)); } catch (e) {} s = s && typeof s === 'object' && s.day > 0 ? s : { day: 1 };
       const n = (v) => Math.max(0, Math.round(Number(v) || 0)); this.where = 0; this.days = PLACES.map((p, i) => Math.max(1, n(s.days ? s.days[i] : i ? 1 : s.day))); this.own = PLACES.map((p, i) => (i && !(s.own && s.own[i]) ? 0 : 1)); // A save from before the places has no days: that was the harbour.
       if (this.own[n(s.where)]) this.where = n(s.where); this.day = Math.max(1, n(s.day)); this.days[this.where] = this.day; this.money = n(s.money); this.served = n(s.served); this.best = Math.max(n(s.best), this.record()); this.tries = clamp(n(s.tries), 0, 5);
-      for (const u of UPGRADES) this.up[u.id] = clamp(n(s.up && s.up[u.id]), 0, u.cost.length); this.fresh = { ...s.fresh }; this.knows = { ...s.knows };
+      const ups = Array.isArray(s.ups) ? s.ups : [s.up]; SHOPS.forEach((l, i) => { this.ups[i] = NONE(); for (const u of l) this.ups[i][u.id] = clamp(n(ups[i] && ups[i][u.id]), 0, u.cost.length); }); this.up = this.ups[this.where]; this.fresh = { ...s.fresh }; this.knows = { ...s.knows };
     },
     record() { return (Arcade.store && Arcade.store.get('hotdog')) || 0; }, // The best day the site knows of, also from another device.
-    save(o) { this.days[this.where] = (o && o.day) || this.day; try { localStorage.setItem(SAVE, JSON.stringify({ day: this.day, where: this.where, days: this.days, own: this.own, money: this.money, served: this.served, best: this.best, tries: this.tries, up: this.up, fresh: this.fresh, knows: this.knows, ...o })); this.unsaved = false; } catch (e) { this.unsaved = true; } },
-    wipe(known) { this.day = 1; this.where = 0; this.days = PLACES.map(() => 1); this.own = PLACES.map((p, i) => (i ? 0 : 1)); this.tab = 0; wash(); this.money = 0; this.served = 0; this.best = this.record(); this.tries = 0; for (const u of UPGRADES) this.up[u.id] = 0; this.fresh = {}; if (!known) this.knows = {}; this.save(); this.toMenu(); }, // known: the same player starts over, and doesn't need the help again.
+    save(o) { this.days[this.where] = (o && o.day) || this.day; try { localStorage.setItem(SAVE, JSON.stringify({ day: this.day, where: this.where, days: this.days, own: this.own, money: this.money, served: this.served, best: this.best, tries: this.tries, ups: this.ups.map((q) => Object.fromEntries(Object.entries(q).filter(([, v]) => v > 0))), fresh: this.fresh, knows: this.knows, ...o })); this.unsaved = false; } catch (e) { this.unsaved = true; } },
+    wipe(known) { this.day = 1; this.where = 0; this.days = PLACES.map(() => 1); this.own = PLACES.map((p, i) => (i ? 0 : 1)); this.tab = 0; wash(); this.money = 0; this.served = 0; this.best = this.record(); this.tries = 0; this.ups = PLACES.map(NONE); this.up = this.ups[0]; this.fresh = {}; if (!known) this.knows = {}; this.save(); this.toMenu(); }, // known: the same player starts over, and doesn't need the help again.
 
-    reset() { this.load(); this.toMenu(); },
-    clear() { this.people = []; this.fx = []; this.bits = []; this.pours = []; this.drag = this.back = null; this.gull = null; this.plates = this.up.plate ? [emptyPlate(), emptyPlate()] : [emptyPlate()]; this.on = 0; this.pot = []; for (let i = 0; i < 4 + 2 * this.up.pot; i++) this.pot.push({ heat: 1, t: -9 }); this.hearts = this.most(); this.luck = this.up.charm; this.streak = 0; this.earned = 0; this.shown = 0; layout(); },
+    reset() { this.here = true; this.load(); this.toMenu(); },
+    // Another player on this device, or the save of this player came from their other device: read it again, also in the middle of a day.
+    again() { this.unsaved = false; if (this.here) this.reset(); else this.load(); wash(); },
+    clear() { this.people = []; this.fx = []; this.bits = []; this.pours = []; this.drag = this.back = null; this.gull = null; this.plates = this.up.plate ? [emptyPlate(), emptyPlate()] : [emptyPlate()]; this.on = 0; this.pot = []; for (let i = 0; i < 4 + 2 * this.up.pot; i++) this.pot.push({ heat: 1, t: -9 }); this.hearts = this.most(); this.luck = this.up.charm; this.ices = this.up.ice; this.cheer = this.ride = -9; this.goalIn = rand(12, 20); this.streak = 0; this.earned = 0; this.shown = 0; layout(); },
     toMenu() { this.clear(); this.phase = 'menu'; this.pt = 0; this.host = { look: LOOKS[0], x: 0 }; setScore(0); },
     place() { return PLACES[this.where]; },
-    pay() { return this.place().pay * (this.up.gold ? 1.5 : 1); },
+    pay() { return this.place().pay * (this.up.gold ? 1.5 : 1) * (this.cheer > this.t ? 2 : 1); }, // cheer: until when a goal doubles the money.
     level() { return this.place().hard + this.day; }, // How hard the day is.
     stamp() { return this.where * 1000 + this.day; }, // One number for this day at this place.
     most() { return HEARTS + this.up.heart; },
     startDay() {
-      this.clear(); this.plan = dayPlan(this.level()); this.plan.n = Math.max(this.plan.n, this.where ? 10 : 0) + 2 * this.up.sign; this.prize = 0; this.phase = 'day'; this.pt = 0; this.left = this.plan.n; this.came = 0; this.next = 1.6; this.gullIn = rand(12, 18);
+      this.clear(); this.plan = dayPlan(this.level()); this.plan.n = Math.max(this.plan.n, this.where ? 8 : 0) + 2 * this.up.sign; this.prize = 0; this.phase = 'day'; this.pt = 0; this.left = this.plan.n; this.came = 0; this.next = 1.6; this.gullIn = rand(12, 18);
       this.st = { sold: 0, tips: 0, perfect: 0, lost: 0, wrong: 0, joy: 0 }; setScore(0);
     },
     foeDay() { return this.where ? 2 : GULL_DAY; }, // The first day with a thief.
     news() {
       const l = TOPS.filter((q) => this.fresh[q] === this.stamp()).map((q) => NAME[q].toLowerCase()), v = this.level(), first = this.day === 1;
-      if (this.day === this.foeDay()) return 'Watch out for the ' + FOES[this.place().foe].name + '!'; if (first && this.where) return 'New place, better pay!';
+      if (this.day === this.foeDay()) return 'Watch out for the ' + FOES[this.place().foe].name + '!'; if (first && this.where) return 'New place, new toppings!';
       if (v === TWO_DAY) return 'New: some want two hot dogs'; if (v === THREE_DAY) return 'Now three at a time'; if (this.day === DAYS) return 'Last day before the prize!';
       return l.length ? 'New: ' + l.join(', ') : this.plan.n + ' customers today';
     },
     busy() { return this.phase === 'day'; },
     // A pause, or the phone takes the finger away: what is in the hand goes back to where it was.
     cancel() { this.drop(true); },
-    stop() { this.drop(true); wash(); if (!TOUCH) ctx.canvas.style.cursor = ''; },
+    stop() { this.here = false; this.drop(true); wash(); if (!TOUCH) ctx.canvas.style.cursor = ''; },
     finishNow() { if (this.phase === 'closing') this.toResult(); }, // Left at the "Closing time!" sign: the day counts.
     // Another finger lands while one plays. True: the first one holds something and keeps it, and this one can only shoo the
     // seagull. A thumb that just rests on the screen, on a tub or not, gives way.
@@ -247,7 +265,7 @@
       if (!free.length || this.people.filter((p) => p.state === 'in' || p.state === 'wait').length >= open) return false;
       const slot = pick(free), o = this.order(), used = this.people.map((p) => p.look);
       const look = pick(LOOKS.filter((l) => (l.at || 0) === this.where && !used.includes(l)));
-      const wait = (this.plan.wait + o.k * 0.8) * (o.n > 1 ? 1.45 : 1) * (1 + 0.12 * this.up.coffee) * (1 + 0.08 * this.tries) * (L.tall ? 1 : FAR) * (first && this.came < 2 ? 1.5 : 1);
+      const wait = (this.plan.wait + o.k * (this.where ? 1.8 : 0.8)) * (o.n > 1 ? 1.45 : 1) * (1 + 0.12 * this.up.coffee) * (1 + 0.12 * this.tries) * (L.tall ? 1 : FAR) * (first && this.came < 2 ? 1.5 : 1);
       this.people.push({ slot, look, o, wait, left: wait, state: 'in', t: 0, from: slot === 0 ? -1 : slot === 2 ? 1 : pick([-1, 1]), miss: null, blink: rand(1, 4), pop: 0 });
       this.came++; return true;
     },
@@ -267,9 +285,10 @@
       if (d.length) { no('And ' + NAME[d[0]].toLowerCase() + ', please!'); snd.nope(); return false; } // Only something missing: that costs nothing.
       const perfect = c.left / c.wait > GREEN ? 1 : 0; if (perfect) { this.st.perfect++; this.nice = (this.nice || 0) + 1; } else this.nice = 0;
       this.learn('give'); const joy = clamp(c.left / c.wait, 0, 1), before = this.mult();
-      this.streak++; const m = this.mult(), pay = this.pay(), tip = Math.round(TIP * joy * [1, 1.5, 2, 3, 4, 5][this.up.tips]);
+      this.streak++; const m = this.mult(), pay = this.pay(), tip = Math.round(TIP * joy * [1, 1.5, 2, 3][this.up.tips]);
       const sum = Math.round((PRICE + this.up.best + TOPPING * c.o.k + NICE * perfect + tip) * pay) * m, b = L.boards[i];
-      this.money += sum; this.earned += sum; this.st.sold++; this.st.tips += Math.round(tip * pay) * m; this.st.joy += joy; this.served++; setScore(this.earned);
+      this.money += sum; this.earned += sum; this.st.sold++; this.st.tips += Math.round(tip * pay) * m; this.st.joy += joy; this.served++;
+      if (this.up.scoot && this.st.sold % [0, 5, 3][this.up.scoot] === 0) { this.money += sum; this.earned += sum; this.ride = this.t; this.say(L.W / 2, L.cy - 60 * L.ps, 'Scooter! +' + usd(sum), '#8ff0ff', 1.5); snd.scoot(); } setScore(this.earned); // It takes one more of the same along.
       this.fx.push({ kind: 'dog', p: { ...p }, x: from ? from.x : b.x, y: from ? from.y : b.y + 4, w: b.hw, tx: L.px[slot], ty: L.py + 38 * L.ps, t: 0, d: from ? 0.18 : 0.28 });
       this.say(L.px[slot], L.py - 66 * L.ps, '+' + usd(sum), '#ffd84a', 1.25); this.coins(L.px[slot], L.py + 40, Math.min(9, 3 + Math.floor(sum / 6 / pay)));
       snd.money(m); if (m > before) { snd.streak(); this.say(L.W / 2, L.cy - 24, m + ' times the money!', '#ff9a3c', 1.6); }
@@ -286,8 +305,15 @@
       if (this.hearts <= 0) for (const p of this.people) if (p !== c && (p.state === 'wait' || p.state === 'in')) { p.state = 'mad'; p.t = -rand(0.1, 0.4); }
     },
 
+    // What only some places have. Ice cream: who is about to give up gets one and waits on.
+    iceCream(c) { this.ices--; c.left = c.wait * 0.55; c.ice = this.t; this.say(L.px[c.slot], L.py - 74 * L.ps, 'Ice cream!', '#ffb8e0', 1.3); snd.ice(); },
+    // Goal: everybody is happy, and for a while everything pays double.
+    goal(dt) { this.goalIn -= dt; if (this.goalIn > 0 || this.cheer > this.t) return; this.goalIn = rand(26, 36); this.cheer = this.t + [0, 8, 14][this.up.goal]; for (const c of this.people) if (c.state === 'wait') { c.left = Math.min(c.wait, c.left + c.wait * 0.2); c.pop = this.t; } this.say(L.W / 2, L.cy - 60 * L.ps, 'GOAL! Double pay!', '#ffd84a', 2); snd.goal(); if (!calm()) for (let n = 0; n < 26; n++) this.bits.push({ k: 'star', x: rand(0, L.W), y: rand(L.aw, L.cy * 0.6), vx: rand(-120, 120), vy: rand(-160, 60), a: 0, life: rand(0.5, 1.1), s: L.ps * 1.3 }); },
+    // The teleporter: a hot dog that is right for somebody goes there by itself.
+    beam(dt) { this.plates.forEach((p, i) => { const c = p.bun && p.saus && !(this.drag && this.drag.k === 'dog' && this.drag.i === i) && !this.pours.some((q) => q.p === p) && this.people.filter((q) => q.state === 'wait' && !this.diff(p, q.o).length).sort((a, b) => a.left - b.left)[0]; if (!c) p.zap = 0; else if ((p.zap = (p.zap || 0) + dt) > 0.45) { const b = L.boards[i]; snd.beam(); this.serve(c.slot, i, { x: b.x, y: b.y }); } }); },
+
     /* ---- The counter ---- */
-    can(t) { return !TOPS.includes(t) || this.up[t] !== 0; }, // A topping that has to be unlocked is 0 until then.
+    can(t) { if (!TOPS.includes(t)) return true; const p = this.place(); return p.start.includes(t) || (this.up[t] > 0 && p.shop.includes(t)); }, // A topping: is it open here?
     learn(k) { if (!this.knows[k]) { this.knows[k] = 1; this.save(); } }, // Done once: no help with it any more.
     plate() { return this.plates[this.on]; },
     home(k, i) { return k === 'dog' ? { x: L.boards[i].x, y: L.boards[i].y + 4 } : k === 'pot' ? L.pot : L.tubs[k] || L.bottles[k]; },
@@ -317,8 +343,8 @@
       if (k === 'pot') { if (p.saus) return no('It has a sausage'); if (!s) return no('Not hot yet'); s.heat = 0; s.t = this.t; s.held = false; p.saus = this.t; snd.sausage(); this.learn(k); return true; }
       if (p[k]) return no('It has that'); p[k] = this.t; this.learn(k);
       if (SAUCE[k]) { const h = this.home(k), q = from || h; this.pours = this.pours.filter((v) => v.k !== k); this.pours.push({ k, i, p, t: 0, x: q.x, y: q.y }); return true; }
-      if (k === 'raw' || k === 'jal') snd.chop(); else snd.crunch();
-      for (let n = 0; n < (k === 'jal' ? 8 : 16); n++) this.bits.push({ k, x: b.x + rand(-0.42, 0.42) * b.hw, y: b.y - b.hw * 0.3 - rand(0, 30), vx: rand(-20, 20), vy: rand(40, 140), a: rand(0, 6), end: b.y + rand(-0.1, 0.16) * b.hw, s: b.hw / 200 });
+      if (BIT[k].soft) snd.chop(); else snd.crunch();
+      for (let n = 0; n < BIT[k].fall; n++) this.bits.push({ k, x: b.x + rand(-0.42, 0.42) * b.hw, y: b.y - b.hw * 0.3 - rand(0, 30), vx: rand(-20, 20), vy: rand(40, 140), a: rand(0, 6), end: b.y + rand(-0.1, 0.16) * b.hw, s: b.hw / 200 });
       return true;
     },
     take(k) { // A key: the thing goes straight to the board. With two it is the marked one, or the other if there is no room for it.
@@ -394,12 +420,13 @@
         if (c === 'Enter' || c === 'Space' || c === 'NumpadEnter') { const b = this.btns.find((q) => q.main); if (b) this.button(b.id); } return;
       }
       if (this.pt < 0.3) return;
-      const m = { 1: 'bun', 2: 'raw', 3: 'crispy', 4: 'pot', 5: 'ket', 6: 'mus', 7: 'rem', 8: 'jal', 9: 'bbq' }[/^(Digit|Numpad)[1-9]$/.test(c) ? c.slice(-1) : 0];
+      const m = this.keys()[/^(Digit|Numpad)[1-9]$/.test(c) ? c.slice(-1) : 0];
       if (m) { this.take(m); return; }
       if (c === 'KeyQ') this.serve(0); else if (c === 'KeyW') this.serve(1); else if (c === 'KeyE') this.serve(2);
       else if (c === 'Backspace' || c === 'KeyX' || c === 'Delete') this.bin();
       else if (c === 'Space') this.shoo(); else if ((c === 'KeyR' || c === 'Tab') && this.plates.length > 1) { this.on = 1 - this.on; snd.tick(); }
     },
+    keys() { const { dry: d, wet: w } = this.place(); return { 1: 'bun', 2: d[0], 3: d[1], 4: 'pot', 5: w[0], 6: w[1], 7: w[2], 8: d[2], 9: w[3] }; }, // The number keys. What they put on is not the same everywhere.
     button(id) {
       if (this.pt < (this.phase === 'shop' && !this.quick ? 0.7 : 0.35)) return; // A double click on the last card must not buy or skip anything.
       if (id === 'open') { snd.bell(); this.startDay(); }
@@ -409,19 +436,17 @@
       else if (id.startsWith('go-')) this.go(Number(id.slice(3)));
       else if (id === 'again') { snd.tick(); if (this.t - this.sure < 3) { this.sure = -9; this.wipe(true); } else this.sure = this.t; } // Asks once more first.
       else if (id.startsWith('buy-')) {
-        const u = UPGRADES.find((q) => q.id === id.slice(4)), n = this.up[u.id];
-        if (this.far(u)) { this.poor = this.t; this.poorId = u.id; snd.nope(); return; } if (n >= u.cost.length || (this.boughtId === u.id && this.t - this.bought < 0.4)) return; if (this.money < u.cost[n]) { this.poor = this.t; this.poorId = u.id; snd.nope(); return; }
+        const u = SHOPS[this.where].find((q) => q.id === id.slice(4)); if (!u) return; const n = this.up[u.id]; if (n >= u.cost.length || (this.boughtId === u.id && this.t - this.bought < 0.4)) return; if (this.money < u.cost[n]) { this.poor = this.t; this.poorId = u.id; snd.nope(); return; }
         this.money -= u.cost[n]; this.up[u.id]++; if (u.top) this.fresh[u.id] = this.stamp(); this.bought = this.t; this.boughtId = u.id; this.save(); snd.buy();
       }
     },
-    wares(tab = this.tab) { return UPGRADES.filter((u) => u.tab === tab && (!u.from || this.where || this.own[1] || this.day >= u.from)); },
-    far(u) { return u.at && !this.own[u.at] ? PLACES[u.at] : null; }, // The place that has to be bought before this is for sale.
-    affords(u) { return this.up[u.id] < u.cost.length && !this.far(u) && this.money >= u.cost[this.up[u.id]]; },
+    wares(tab = this.tab) { return SHOPS[this.where].filter((u) => u.tab === tab && (u.id !== 'scare' || this.where || this.day >= GULL_DAY)); }, // No scarecrow before the seagull.
+    affords(u) { return this.up[u.id] < u.cost.length && this.money >= u.cost[this.up[u.id]]; },
     openShop() { this.clear(); this.phase = 'shop'; this.pt = 0; this.quick = false; },
-    // Move the stand. The first time it costs money, after that you can go back and forth.
+    // Move the stand. The first time it costs money, after that you can go back and forth. The money comes along, what you bought stays there.
     go(i) {
       const p = PLACES[i]; if (!p || i === this.where) return; if (!this.own[i]) { if (this.money < p.cost) { this.poor = this.t; this.poorId = p.id; snd.nope(); return; } this.money -= p.cost; this.own[i] = 1; snd.streak(); }
-      const old = this.stamp(); this.days[this.where] = this.day; this.where = i; this.day = this.days[i]; this.tries = 0; for (const q in this.fresh) if (this.fresh[q] === old) this.fresh[q] = this.stamp(); // Bought just now: it is still new there.
+      this.days[this.where] = this.day; this.where = i; this.up = this.ups[i]; this.day = this.days[i]; this.tries = 0; this.tab = 0;
       this.bought = this.t; this.boughtId = p.id; wash(); this.save(); snd.buy();
     },
 
@@ -436,13 +461,14 @@
       for (const q of this.pours) { if (q.t < RUN && (this.plates[q.i] !== q.p || (this.drag && this.drag.k === 'dog' && this.drag.i === q.i))) q.t = RUN; q.t += dt; if (q.t < RUN) snd.squirt(q.t / RUN); } this.pours = this.pours.filter((q) => q.t < RUN + 0.18); // The bottle runs along the hot dog and flies home.
       if (this.up.buns && this.phase === 'day') this.plates.forEach((p, i) => { if (!p.bun && (p.wait += dt) > 0.35 && !(this.gull && this.gull.got && this.gull.t < 0.6)) { p.bun = this.t; snd.bun(); } });
       if (this.up.hand && this.phase === 'day') this.plates.forEach((p, i) => { const h = p.bun && !p.saus && !(this.drag && (this.drag.k === 'pot' || (this.drag.k === 'dog' && this.drag.i === i))) && this.hot(); if (!h) p.robot = 0; else if ((p.robot = (p.robot || 0) + dt) > 0.5) { h.heat = 0; h.t = this.t; p.saus = this.t; this.knows.pot = 1; snd.sausage(); } }); // The sausage robot.
+      if (this.phase === 'day') { if (this.up.goal) this.goal(dt); if (this.up.tele) this.beam(dt); }
       const d = this.drag; if (d) { const k = 1 - Math.exp(-dt * 30), to = d.k === 'dog' ? -1 : this.boardAt(d); d.px += (d.ix - d.px) * k; d.py += (d.iy - d.py) * k; d.turn = (d.turn || 0) + ((SAUCE[d.k] && to >= 0 && this.takes(d.k, to) ? 1 : 0) - (d.turn || 0)) * (1 - Math.exp(-dt * 18));
         const want = !['bun', 'pot', 'dog'].includes(d.k) ? 1 : to >= 0 ? 0.94 : 0.58; d.z = d.z === undefined ? (d.k === 'dog' ? 1 : want) : d.z + (want - d.z) * (1 - Math.exp(-dt * 14)); } // Big things are smaller on the way, so they don't hide the customer, the bin or the tubs.
       if (this.back && (this.back.t += dt) > 0.16) this.back = null;
       for (const c of this.people) {
         c.t += dt; c.blink -= dt; if (c.blink < -0.12) c.blink = rand(1.5, 5);
         if (c.state === 'in' && c.t > 0.9) { c.state = 'wait'; c.t = 0; c.pop = this.t; snd.bell(); }
-        else if (c.state === 'wait') { const was = c.left / c.wait; c.left -= dt; if (was > 0.3 && c.left / c.wait <= 0.3) { snd.note(180, 0.2, 'sawtooth', 0.04, 0, 130); } if (c.left <= 0) this.lose(c); }
+        else if (c.state === 'wait') { const was = c.left / c.wait; c.left -= dt; if (was > 0.3 && c.left / c.wait <= 0.3) { snd.note(180, 0.2, 'sawtooth', 0.04, 0, 130); } if (this.ices > 0 && c.left < c.wait * 0.1) this.iceCream(c); if (c.left <= 0) this.lose(c); }
         else if (c.state === 'yum' && c.t > 0.95) { c.state = 'bye'; c.t = 0; } else if (c.state === 'mad' && c.t > 0.55) { c.state = 'bye'; c.t = 0; c.angry = true; }
         else if (c.state === 'bye' && c.t > 1.1) c.state = 'gone';
       }
@@ -488,6 +514,7 @@
       return Object.entries(L.tubs).some(([k, q]) => this.can(k) && near(q, q.w, q.h)) || near(L.pot, L.pot.w, L.pot.h) || Object.entries(L.bottles).some(([k, q]) => this.can(k) && near(q, 60 * q.s, 100 * q.s)) || this.plates.some((q, i) => q.bun && near(L.boards[i], L.boards[i].w, L.boards[i].h)) ? 'grab' : 'default';
     },
   };
+  game.up = game.ups[0];
   const off = (x, y, q) => Math.hypot(Math.max(0, Math.abs(x - q.x) - q.w / 2), Math.max(0, Math.abs(y - q.y) - q.h / 2)); // How far a point is from a box, 0 inside it.
   const inBox = (p, b) => p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h;
 
@@ -611,17 +638,34 @@
   }
 
   /* One hot dog from above, w wide. p: bun, saus, raw, crispy and the sauces. A sauce is { len, q } or just true. */
-  const SAUCES = [['ket', '#e02b2b', '#8f1414', 0, -3], ['mus', '#dc9a1e', '#7c5208', 2.1, 2], ['rem', '#fff2b8', '#b99a4c', 4.2, 0], ['bbq', '#6e2f14', '#2c0f05', 1.1, 4]];
+  // name, colour, edge, where the waves start, how far down, the shade side of its bottle.
+  const SAUCES = [['ket', '#e02b2b', '#8f1414', 0, -3, '#a81818'], ['mus', '#dc9a1e', '#7c5208', 2.1, 2, '#a06c0c'], ['rem', '#fff2b8', '#b99a4c', 4.2, 0, '#d9c377'], ['bbq', '#6e2f14', '#2c0f05', 1.1, 4, '#3d1707'], ['chz', '#ffe14d', '#b07c00', 4.2, -1, '#e0ab14'], ['slime', '#7be82a', '#2c7407', 4.2, 0, '#4aa812'], ['gal', '#8d5bff', '#33148a', 1.1, 4, '#5a2fc4']];
   // A slice of jalapeño.
   function ring(x, y, q, i = 0) { el(x, y, q, q * 0.92, i); fill('#4fb52c'); stroke('#1f5c12', q * 0.26); el(x, y, q * 0.55, q * 0.5, i); fill('#c9ec9c'); for (let n = 0; n < 3; n++) { const a = i + n * TAU / 3; el(x + Math.cos(a) * q * 0.28, y + Math.sin(a) * q * 0.26, q * 0.12, q * 0.12); fill('#fffbe0'); } }
+  /* The dry toppings. draw(i) is one piece in the middle, about 16 wide (i: which one, so they aren't all the same). n pieces lie on
+     the hot dog, y from its middle and z big. tub: how close they lie in the tub. fall: how many drop when it is put on. */
+  const poly = (...p) => { line(...p); g.closePath(); g.lineJoin = 'round'; }, curl = (h, n) => { g.beginPath(); g.moveTo(-n, 0); g.bezierCurveTo(-n / 3, -h, n / 3, h, n, 0); g.lineCap = 'round'; };
+  const BIT = {
+    raw: { n: 38, y: [11, 21], z: 1, tub: 38, fall: 16, soft: 1, draw(i) { rr(-5, -4, 10, 8, 2); fill(i % 3 ? '#ffffff' : '#e8f3dc'); stroke('#a5b98e', 1.3); } },
+    crispy: { n: 46, y: [13, 25], z: 1, tub: 38, fall: 16, draw(i) { rr(-6.5, -3.2, 13, 6.4, 3); fill(i % 3 ? '#cd8630' : '#a85f1b'); stroke('#6f3b0e', 1.2); } },
+    jal: { n: 12, y: [21, 21], z: 1, tub: 120, fall: 8, soft: 1, draw(i) { ring(0, 0, 8.5, i); } },
+    pine: { n: 16, y: [17, 24], z: 1, tub: 75, fall: 10, soft: 1, draw(i) { poly([-7, 6], [7, 6], [4, -6], [-4, -6]); fill(i % 3 ? '#ffd42e' : '#ffe36b'); stroke('#b07a00', 1.6); line([-3, 4], [-2, -4]); stroke('#e0a414', 1.4); line([3, 4], [2, -4]); stroke('#e0a414', 1.4); } },
+    kraut: { n: 40, y: [12, 24], z: 1, tub: 44, fall: 14, soft: 1, draw(i) { curl(7 + (i % 3) * 2, 9); stroke('#94a04e', 4.6); curl(7 + (i % 3) * 2, 9); stroke(i % 2 ? '#f0f2bd' : '#dfe89a', 2.8); } },
+    pickle: { n: 12, y: [21, 21], z: 1, tub: 110, fall: 8, soft: 1, draw() { g.beginPath(); for (let a = 0; a < 20; a++) { const q = a % 2 ? 8 : 9.4; g.lineTo(Math.cos(a * TAU / 20) * q * 1.15, Math.sin(a * TAU / 20) * q * 0.86); } g.closePath(); g.lineJoin = 'round'; fill('#4c7a1c'); stroke('#27460a', 1.6); el(0, 0, 6.6, 4.8); fill('#b4cf56'); for (const k of [-3, 0, 3]) { el(k, 0, 0.9, 1.7); fill('#eef5c0'); } } },
+    bacon: { n: 14, y: [16, 23], z: 1.15, tub: 100, fall: 9, draw(i) { curl(9, 10); stroke('#6e1c12', 9.6); curl(9, 10); stroke(i % 2 ? '#c8402c' : '#b3341f', 7); curl(9, 10); stroke('#f7c4a4', 2.2); } },
+    nacho: { n: 14, y: [17, 24], z: 1.1, tub: 85, fall: 9, draw(i) { poly([0, -8], [9, 6], [-9, 6]); fill(i % 3 ? '#ffb52e' : '#f39a1c'); stroke('#8f4f05', 1.8); for (const [a, b] of [[-3, 3], [3, 2], [0, -2]]) { el(a, b, 1, 1); fill('#b5640a'); } } },
+    stars: { n: 30, y: [12, 24], z: 1, tub: 52, fall: 16, draw(i) { g.beginPath(); for (let a = 0; a < 10; a++) { const q = a % 2 ? 3 : 6.6; g.lineTo(Math.sin(a * TAU / 10) * q, -Math.cos(a * TAU / 10) * q); } g.closePath(); g.lineJoin = 'round'; fill(['#ffe14d', '#ff7ac8', '#6fe3ff', '#ffffff'][i % 4]); stroke('#4a2f7a', 1.5); } },
+    rock: { n: 16, y: [15, 23], z: 1, tub: 85, fall: 10, soft: 1, draw(i) { rr(-7, -6, 14, 12, 3); fill(i % 2 ? '#fff0a0' : '#f3dc78'); stroke('#a08420', 1.7); el(-2.5, -1.5, 2.2, 2); fill('#cdae3e'); el(3, 2.4, 1.6, 1.5); fill('#cdae3e'); } },
+    worm: { n: 14, y: [16, 23], z: 1.1, tub: 90, fall: 9, soft: 1, draw(i) { const [a, b] = [['#ff5cae', '#8a1452'], ['#3fd0ff', '#0d5a86'], ['#ff9a3c', '#8a4200']][i % 3]; curl(11, 9); stroke(b, 7.6); curl(11, 9); stroke(a, 5); el(8, -0.6, 0.9, 0.9); fill('#fff'); } },
+  };
+  const bit = (k, i, x, y, turn, z = 1) => { g.save(); g.translate(x, y); g.rotate(turn); g.scale(z, z); BIT[k].draw(i); g.restore(); };
+  // On the hot dog: small ones lie anywhere along it, big ones in a row on both sides.
+  function strew(k) { const { n, y: [a, b], z } = BIT[k], big = n < 20; sd = 11 + k.length * 6; for (let i = 0; i < n; i++) { const side = i % 2 ? 1 : -1, m = Math.floor(n / 2) - 1; bit(k, i, big ? (-82 + 164 * Math.floor(i / 2) / m + (i % 2) * 9) * 0.98 : rnd(-90, 90), (big ? (a + b) / 2 : rnd(a, b)) * side, k === 'jal' || k === 'pickle' ? 0 : big ? rnd(-0.5, 0.5) : rnd(0, 3), z); } }
   const PART = {
     bun() { g.globalAlpha = 0.26; el(0, 34, 108, 16); fill('#000'); g.globalAlpha = 1; rr(-104, -34, 208, 68, 34); fill(lin(0, -34, 0, 34, '#ffd691', '#e39a48')); stroke(INK, 5); rr(-84, -29, 120, 6, 3); fill('rgba(255,255,255,.42)'); rr(-96, -17, 192, 36, 18); fill('#fff0cf'); },
-    raw() { sd = 11; for (let i = 0; i < 38; i++) { g.save(); g.translate(rnd(-88, 88), rnd(11, 21) * (i % 2 ? 1 : -1)); g.rotate(rnd(0, 3)); rr(-5, -4, 10, 8, 2); fill(i % 3 ? '#ffffff' : '#e8f3dc'); stroke('#a5b98e', 1.3); g.restore(); } },
-    crispy() { sd = 23; for (let i = 0; i < 46; i++) { g.save(); g.translate(rnd(-92, 92), rnd(13, 25) * (i % 2 ? 1 : -1)); g.rotate(rnd(0, 3)); rr(-6.5, -3.2, 13, 6.4, 3); fill(i % 3 ? '#cd8630' : '#a85f1b'); stroke('#6f3b0e', 1.2); g.restore(); } },
-    jal() { for (let i = 0; i < 12; i++) { const a = -82 + 164 * Math.floor(i / 2) / 5 + (i % 2) * 9; ring(a * 0.98, (i % 2 ? 1 : -1) * 21, 8.5, i); } },
     saus() { rr(-108, -15, 216, 30, 15); fill(lin(0, -15, 0, 15, '#e67a54', '#b9472f')); stroke(INK, 4); rr(-92, -9, 150, 6, 3); fill('rgba(255,255,255,.42)'); },
   };
-  const part = (k, w) => layer(k + '@' + Math.round(w), 0, w * 1.2, w * 0.56, () => { const s = w / 200; g.translate(w * 0.6, w * 0.27); g.scale(s, s); PART[k](); });
+  const part = (k, w) => layer(k + '@' + Math.round(w), 0, w * 1.2, w * 0.56, () => { const s = w / 200; g.translate(w * 0.6, w * 0.27); g.scale(s, s); if (BIT[k]) strew(k); else PART[k](); });
   function sauce(col, dark, from, to, ph, off) {
     const x0 = -88 + 176 * from, x1 = Math.max(x0 + 0.5, -88 + 176 * to); g.beginPath(); for (let k = x0; ; k += 4) { const x = Math.min(k, x1), y = off + Math.sin(x / 9 + ph) * 7; if (k === x0) g.moveTo(x, y); else g.lineTo(x, y); if (k >= x1) break; }
     g.lineCap = g.lineJoin = 'round'; stroke(dark, 10.5); stroke(col, 6.8);
@@ -629,9 +673,7 @@
   function hotdog(x, y, w, p, still) {
     const s = w / 200, pop = (at, k) => { const a = still || typeof at !== 'number' ? 1 : (game.t - at) / 0.16; if (a <= 0) return; const z = a >= 1 ? 1 : lerp(1.35, 1, back(a)); g.save(); g.translate(x, y); g.scale(z, z); g.globalAlpha = clamp(a * 3, 0, 1); put(part(k, w), -w * 0.6, -w * 0.27); g.restore(); };
     pop(p.bun === undefined ? 1 : p.bun, 'bun');
-    if (p.raw) pop(p.raw === true ? true : p.raw + 0.1, 'raw');
-    if (p.crispy) pop(p.crispy === true ? true : p.crispy + 0.1, 'crispy');
-    if (p.jal) pop(p.jal === true ? true : p.jal + 0.1, 'jal');
+    for (const k of DRY) if (p[k]) pop(p[k] === true ? true : p[k] + 0.1, k);
     if (p.saus) pop(p.saus, 'saus');
     g.save(); g.translate(x, y); g.scale(s, s);
     for (const [k, c, d, ph, off] of SAUCES) {
@@ -647,11 +689,13 @@
     if (k === 'crispy') { g.beginPath(); g.moveTo(-19, 13); g.quadraticCurveTo(-17, 1, -9, -4); g.quadraticCurveTo(-5, -15, 2, -13); g.quadraticCurveTo(11, -12, 12, -2); g.quadraticCurveTo(19, 3, 19, 13); g.quadraticCurveTo(0, 18, -19, 13); g.closePath(); g.lineJoin = 'round'; fill('#b86f24'); stroke('#5f3009', 3); for (const [a, b, z] of [[-10, 8, -0.2], [2, 10, 0.12], [11, 6, -0.25], [-4, 0, 0.25], [7, -2, 0.15], [0, -8, -0.15]]) { g.save(); g.translate(a, b); g.rotate(z); rr(-5.5, -2.6, 11, 5.2, 2.6); fill('#f0b65c'); stroke('#7d430f', 1.3); g.restore(); } }
     if (k === 'saus') { g.rotate(-0.5); rr(-19, -7, 38, 14, 7); fill('#d9603f'); stroke(INK, 3); rr(-13, -4, 22, 3, 1.5); fill('rgba(255,255,255,.5)'); }
     const drop = (a, b) => { g.beginPath(); g.moveTo(0, -18); g.bezierCurveTo(4, -8, 14, 0, 14, 7); g.arc(0, 7, 14, 0, Math.PI); g.bezierCurveTo(-14, 0, -4, -8, 0, -18); g.closePath(); fill(a); stroke(b, 2.8); el(-5, 8, 3, 5, 0.4); fill('rgba(255,255,255,.6)'); };
-    if (k === 'ket') drop('#e02b2b', '#7d1010'); if (k === 'mus') drop('#dc9a1e', '#6e4906'); if (k === 'rem') drop('#fff2b8', '#8d7129'); if (k === 'bbq') drop('#6e2f14', '#210a03'); if (k === 'jal') { ring(-7, -5, 11, 0.4); ring(7, 6, 11.5, 1.3); }
+    const wet = SAUCES.find((q) => q[0] === k); if (wet) drop(wet[1], wet[2]); if (k === 'jal') { ring(-7, -5, 11, 0.4); ring(7, 6, 11.5, 1.3); }
+    const lay = { pine: [[-8, -4, -0.3, 1.5], [8, 5, 0.25, 1.5]], kraut: [[0, -10, 0.1, 1.7], [-3, -3, -0.2, 1.8], [3, 4, 0.2, 1.8], [-1, 11, -0.1, 1.7]], pickle: [[-6, -5, 0, 1.3], [7, 6, 0, 1.3]], bacon: [[0, -7, -0.15, 1.75], [0, 8, -0.15, 1.75]], nacho: [[-7, -4, -0.2, 1.45], [7, 5, 0.25, 1.45]], stars: [[-9, -6, -0.2, 1.7], [9, -7, 0.2, 1.4], [1, 8, 0, 1.8]], rock: [[-7, -5, -0.2, 1.5], [8, 6, 0.2, 1.4]], worm: [[0, -8, 0.1, 1.8], [0, 7, -0.1, 1.8]] }[k]; // Bigger and fewer, so it can still be read when it is small.
+    if (lay) lay.forEach(([a, b, t, z], i) => bit(k, i, a, b, t, z));
     g.restore();
   }
   function bottle(x, y, s, k, tilt = 0) {
-    const [, col] = SAUCES.find((q) => q[0] === k), dk = { ket: '#a81818', mus: '#a06c0c', rem: '#d9c377', bbq: '#3d1707' }[k];
+    const [, col, , , , dk] = SAUCES.find((q) => q[0] === k);
     g.save(); g.translate(x, y); g.rotate(tilt); g.scale(s, s);
     g.beginPath(); g.moveTo(-6, -56); g.lineTo(6, -56); g.lineTo(11, -34); g.lineTo(-11, -34); g.closePath(); fill(col); stroke(INK, 4);
     rr(-23, -36, 46, 78, 12); fill(lin(-23, 0, 23, 0, col, col, dk)); stroke(INK, 4); rr(-17, -28, 7, 58, 3.5); fill('rgba(255,255,255,.45)');
@@ -661,7 +705,7 @@
     rr(x - w / 2, y - h / 2, w, h, 12); fill(lin(0, y - h / 2, 0, y + h / 2, '#dbe3ef', '#8d9ab3')); stroke(INK, 4); rr(x - w / 2 + 8, y - h / 2 + 8, w - 16, h - 16, 8); fill(k === 'pot' ? '#7b4a35' : '#5d6884'); stroke('rgba(30,20,50,.55)', 2);
     g.save(); rr(x - w / 2 + 9, y - h / 2 + 9, w - 18, h - 18, 7); g.clip(); sd = k === 'raw' ? 5 : 9;
     if (k === 'bun') for (const [a, b] of [[-0.24, 0.24], [0.26, 0.22], [0, 0], [-0.26, -0.24], [0.25, -0.25]]) { rr(x + a * w - w * 0.27, y + b * h - h * 0.15, w * 0.54, h * 0.3, h * 0.15); fill(lin(0, y + b * h - h * 0.15, 0, y + b * h + h * 0.15, '#ffd691', '#dd9240')); stroke(INK, 3); rr(x + a * w - w * 0.19, y + b * h - h * 0.09, w * 0.26, h * 0.05, 3); fill('rgba(255,255,255,.5)'); }
-    else if (k === 'jal') { sd = 13; for (let i = 0; i < (w * h) / 120; i++) ring(x + rnd(-w / 2, w / 2), y + rnd(-h / 2, h / 2), rnd(9, 11.5), rnd(0, 6)); } else if (k !== 'pot') for (let i = 0; i < (w * h) / 38; i++) { g.save(); g.translate(x + rnd(-w / 2, w / 2), y + rnd(-h / 2, h / 2)); g.rotate(rnd(0, 3)); if (k === 'raw') { rr(-6, -5, 12, 10, 2.5); fill(i % 4 ? '#fff' : '#eef6e4'); stroke('#9db385', 1.3); } else { rr(-9, -4, 18, 8, 4); fill(i % 2 ? '#d08a33' : '#ad651e'); stroke('#5f3009', 1.5); } g.restore(); }
+    else if (k !== 'pot') for (let i = 0; i < (w * h) / BIT[k].tub; i++) bit(k, i, x + rnd(-w / 2, w / 2), y + rnd(-h / 2, h / 2), rnd(0, 3), BIT[k].n < 20 ? 1.25 : 1.2);
     g.restore();
   }
   function lock(x, y, s) { rr(x - 8 * s, y - 17 * s, 16 * s, 20 * s, 8 * s); stroke(INK, 9 * s); rr(x - 8 * s, y - 17 * s, 16 * s, 20 * s, 8 * s); stroke('#e9eef8', 4.5 * s); rr(x - 14 * s, y - 5 * s, 28 * s, 21 * s, 5 * s); fill('#ffc83a'); stroke(INK, 3 * s); el(x, y + 3.5 * s, 3 * s, 3 * s); fill(INK); g.fillStyle = INK; g.fillRect(x - 1.5 * s, y + 4 * s, 3 * s, 7 * s); }
@@ -788,7 +832,7 @@
     const P = L.pot; under(P); tub(P.x, P.y, P.w, P.h, 'pot');
     for (const k in L.bottles) { const q = L.bottles[k]; el(q.x, q.y + 42 * q.s, 27 * q.s, 9 * q.s); fill('rgba(40,18,8,.34)'); g.setLineDash([6, 5]); rr(q.x - 25 * q.s, q.y - 38 * q.s, 50 * q.s, 82 * q.s, 13 * q.s); stroke('rgba(255,255,255,.4)', 2.5); g.setLineDash([]); if (!game.can(k)) lock(q.x, q.y + 4 * q.s, 1.05 * q.s); }
     el(L.bin.x, L.bin.y + 36 * L.bin.s, 28 * L.bin.s, 8 * L.bin.s); fill('rgba(40,18,8,.34)');
-    if (!tall && !TOUCH) { const T = L.tubs, B = L.bottles; key('1', T.bun.x, T.bun.y + 77 * u, u); key('2', T.raw.x, T.raw.y + 77 * u, u); key('3', T.crispy.x, T.crispy.y + 77 * u, u); key('4', P.x, P.y + 88 * u, u); key('5', B.ket.x, B.ket.y + 72 * u, u); key('6', B.mus.x, B.mus.y + 72 * u, u); key('7', B.rem.x, B.rem.y + 72 * u, u); if (T.jal) { key('8', T.jal.x, T.jal.y + 77 * u, u); key('9', B.bbq.x, B.bbq.y + 72 * u, u); } key('Backspace', L.bin.x + 80 * u, L.bin.y + 2 * u, u); }
+    if (!tall && !TOUCH) { const T = L.tubs, B = L.bottles; key('1', T.bun.x, T.bun.y + 77 * u, u); key('4', P.x, P.y + 88 * u, u); for (const [no, k] of Object.entries(game.keys())) { if (T[k] && k !== 'bun') key(no, T[k].x, T[k].y + 77 * u, u); if (B[k]) key(no, B[k].x, B[k].y + 72 * u, u); } key('Backspace', L.bin.x + 80 * u, L.bin.y + 2 * u, u); }
   }
   function awningArt() {
     const { W, aw: h, n } = L, w = W / n, r = w / 2, edge = (i, dy) => { g.beginPath(); g.moveTo(i * w, 0); g.lineTo(i * w + w, 0); g.lineTo(i * w + w, h + dy); g.arc(i * w + r, h + dy, r, 0, Math.PI); g.closePath(); };
@@ -811,9 +855,10 @@
     if (id === 'city') {
       const car = layer('car', 0, 170 * s, 70 * s, () => { g.scale(s, s); g.beginPath(); g.moveTo(46, 30); g.quadraticCurveTo(54, 8, 74, 8); g.lineTo(104, 8); g.quadraticCurveTo(118, 8, 128, 30); g.closePath(); fill('#bfe6ff'); stroke(INK, 4); line([88, 9], [88, 30]); stroke(INK, 4); rr(10, 28, 148, 26, 10); fill('#ffc21a'); stroke(INK, 4); g.fillStyle = INK; for (let i = 0; i < 9; i++) g.fillRect(22 + i * 14, 38, 7, 6); rr(76, 1, 24, 9, 3); fill('#fff'); stroke(INK, 3); for (const x of [42, 126]) { el(x, 54, 13, 13); fill('#26263a'); stroke(INK, 3); el(x, 54, 5, 5); fill('#c9c2da'); } el(154, 38, 5, 6); fill('#fff6c4'); });
       const k = (t * 0.085 + 0.35) % 1; if (k < 0.55 && !calm()) put(car, lerp(-180 * s, W + 20 * s, k / 0.55), h - 24 * s);
+      const e = (game.t - game.ride) / 1.7; if (e >= 0 && e < 1) put(layer('scoot', 0, 120 * s, 110 * s, () => { g.scale(2.1 * s, 2.1 * s); g.translate(28, 27); PIC.scoot(); }), lerp(-120 * s, W + 10 * s, e), h + 4 * s); // The delivery.
       g.globalAlpha = 0.34; g.beginPath(); const n = Math.round(clamp(W * cy / 9000, 24, 60)); for (let i = 0; i < n; i++) { const x = (i * 0.754 % 1) * (W + 60), y = ((i * 0.569 % 1) * cy + t * (420 + 20 * (i % 7)) * s) % (cy + 20) - 10; g.moveTo(x, y); g.lineTo(x - 5 * s, y + 20 * s); } if (!calm()) stroke('#cfe4ff', 1.8 * s); g.globalAlpha = 1;
     }
-    if (id === 'stadium' && !calm()) { const f = layer('flash', 0, 44 * s, 44 * s, () => { const q = g.createRadialGradient(22 * s, 22 * s, 0, 22 * s, 22 * s, 22 * s); q.addColorStop(0, '#fff'); q.addColorStop(0.25, 'rgba(255,255,255,.8)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 44 * s, 44 * s); }); for (let i = 0; i < 7; i++) { const v = t * 0.9 + i * 0.37, n = Math.floor(v), k = v - n; if (k > 0.16) continue; const a = Math.abs(Math.sin(n * 12.9 + i * 78.2) * 43758.5) % 1, b = Math.abs(Math.sin(n * 39.3 + i * 11.1) * 24634.6) % 1; g.globalAlpha = 1 - k / 0.16; put(f, a * W - 22 * s, h * (0.44 + 0.34 * b) - 22 * s); } g.globalAlpha = 1; }
+    if (id === 'stadium' && !calm()) { const f = layer('flash', 0, 44 * s, 44 * s, () => { const q = g.createRadialGradient(22 * s, 22 * s, 0, 22 * s, 22 * s, 22 * s); q.addColorStop(0, '#fff'); q.addColorStop(0.25, 'rgba(255,255,255,.8)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 44 * s, 44 * s); }); for (let i = 0; i < (game.cheer > game.t ? 24 : 7); i++) { const v = t * 0.9 + i * 0.37, n = Math.floor(v), k = v - n; if (k > 0.16) continue; const a = Math.abs(Math.sin(n * 12.9 + i * 78.2) * 43758.5) % 1, b = Math.abs(Math.sin(n * 39.3 + i * 11.1) * 24634.6) % 1; g.globalAlpha = 1 - k / 0.16; put(f, a * W - 22 * s, h * (0.44 + 0.34 * b) - 22 * s); } g.globalAlpha = 1; }
     if (id === 'moon') { for (let i = 0; i < 12; i++) { g.globalAlpha = 0.5 + 0.5 * Math.sin(t * (1 + i % 3 * 0.6) + i * 2); el((i * 0.618 % 1) * W, h * (0.1 + 0.6 * (i * 0.381 % 1)), 2.6 * Math.max(0.8, s), 2.6 * Math.max(0.8, s)); fill('#fff'); } g.globalAlpha = 1; }
   }
   function potNow() { // The sausages in the pot: pale ones fill up with colour while they get hot.
@@ -847,8 +892,9 @@
   // What is in the hand, or on its way back.
   function handArt(k, x, y, p, turn) {
     const b = L.boards[0]; if (SAUCE[k]) { bottle(x, y, L.bottles[k].s * 1.08, k, turn * (Math.PI + 0.5)); return; }
-    if (k === 'jal') { const q = Math.max(0.9, L.u * 1.15); for (const [a, b, i] of [[-17, -6, 1], [2, -13, 2], [19, -3, 3], [-9, 9, 4], [10, 11, 5]]) ring(x + a * q, y + b * q, 11 * q, i); return; }
-    if (k === 'raw' || k === 'crispy') { const w = 74 * Math.max(0.9, L.u * 1.15), l = layer('pinch-' + k, 0, w, w * 0.8, () => { sd = 31; const q = w / 74; g.scale(q, q); for (let i = 0; i < 24; i++) { const a = rnd(0, TAU), v = Math.sqrt(rnd()) * 24; g.save(); g.translate(37 + Math.cos(a) * v * 1.15, 30 + Math.sin(a) * v * 0.8); g.rotate(rnd(0, 3)); if (k === 'raw') { rr(-6, -5, 12, 10, 2.5); fill(i % 3 ? '#fff' : '#eef6e4'); stroke('#7f9663', 1.6); } else { rr(-8, -3.8, 16, 7.6, 3.6); fill(i % 3 ? '#cd8630' : '#ad651e'); stroke('#5f3009', 1.6); } g.restore(); } }); put(l, x - w / 2, y - w * 0.4); return; }
+    if (BIT[k]) { // A handful.
+      const w = 74 * Math.max(0.9, L.u * 1.15), big = BIT[k].n < 20, l = layer('pinch-' + k, 0, w, w * 0.8, () => { sd = 31; const q = w / 74; g.scale(q, q); if (big) [[-17, -6], [2, -13], [19, -3], [-9, 9], [10, 11]].forEach(([a, b], i) => bit(k, i, 37 + a, 30 + b, rnd(-0.5, 0.5), 1.25)); else for (let i = 0; i < 24; i++) { const a = rnd(0, TAU), v = Math.sqrt(rnd()) * 24; bit(k, i, 37 + Math.cos(a) * v * 1.15, 30 + Math.sin(a) * v * 0.8, rnd(0, 3), 1.2); } }); put(l, x - w / 2, y - w * 0.4); return;
+    }
     if (k === 'pot') { put(part('saus', b.hw), x - b.hw * 0.6, y - b.hw * 0.27); return; } hotdog(x, y, b.hw, k === 'dog' ? p : {}, true);
   }
   function inHand() {
@@ -878,11 +924,11 @@
     g.restore(); if (!L.tall && !TOUCH) key('QWE'[c.slot], x + 86 * L.ps, L.cy - 24 * L.u, L.u);
   }
   function hud() {
-    const { y, s } = L.hud, W = L.W, left = 8 + game.inset, m = game.mult(), hw = [104, 114, 122][game.up.heart] * s, bw = 158 * s, tw = 92 * s, right = W - 8 - tw, mx = clamp(W / 2, left + hw + 6 + bw / 2, right - 6 - bw / 2);
+    const { y, s } = L.hud, W = L.W, left = 8 + game.inset, m = game.mult(), hw = [104, 114][game.up.heart] * s, bw = 158 * s, tw = 92 * s, right = W - 8 - tw, mx = clamp(W / 2, left + hw + 6 + bw / 2, right - 6 - bw / 2);
     rr(left, y - 20 * s, hw, 40 * s, 20 * s); fill('rgba(26,16,40,.86)'); const most = game.most(), hg = (most > 4 ? 22 : most > 3 ? 26 : 31) * s; for (let i = 0; i < most; i++) { const hit = i === game.hearts && game.broke && game.t - game.broke < 0.5; heart(left + hw / 2 + (i - (most - 1) / 2) * hg, y + 1, s * (most > 4 ? 0.8 : 1) * (hit ? 1.7 - (game.t - game.broke) * 1.4 : 0.98), i < game.hearts || (hit && Math.sin(game.t * 40) > 0)); }
     rr(mx - bw / 2, y - 24 * s, bw, 48 * s, 24 * s); fill('rgba(26,16,40,.88)'); text(usd(game.shown), mx, y - 6 * s, 25 * s, '#ffd23f', { max: bw - 20 * s }); text('Day ' + game.day + ' · ' + (game.left > 0 ? game.left + ' to go' : 'closing'), mx, y + 14 * s, 13.5 * s, '#e9dcf2', { max: bw - 24 * s });
     const at = m === 1 ? game.streak / TIMES2 : m === 2 ? (game.streak - TIMES2) / (TIMES3 - TIMES2) : 1; rr(right, y - 20 * s, tw, 40 * s, 20 * s); fill(m > 1 ? (m > 2 ? '#e0202c' : '#ff7a1c') : 'rgba(26,16,40,.86)'); if (m > 1) stroke('#fff', 2);
-    text(m > 1 ? 'TIMES ' + m : 'In a row', right + tw / 2, y - 5 * s, (m > 1 ? 18 : 14) * s, '#fff'); const n = 5, on = Math.round(at * n); for (let i = 0; i < n; i++) { el(right + tw / 2 + (i - (n - 1) / 2) * 13 * s, y + 11 * s, 4 * s, 4 * s); fill(i < on ? '#ffd23f' : 'rgba(255,255,255,.28)'); }
+    text(m > 1 ? 'TIMES ' + m : 'In a row', right + tw / 2, y - 5 * s, (m > 1 ? 18 : 14) * s, '#fff'); if (game.cheer > game.t) { const k = 1 + 0.05 * Math.sin(game.t * 9), cx = L.tall ? mx : mx + 158 * s, cy = L.tall ? y + 39 * s : y; rr(cx - 62 * s * k, cy - 13 * s, 124 * s * k, 26 * s, 13 * s); fill('#ffd23f'); stroke(INK, 3 * s); text('Double pay ' + Math.ceil(game.cheer - game.t), cx, cy, 15 * s, INK); } const n = 5, on = Math.round(at * n); for (let i = 0; i < n; i++) { el(right + tw / 2 + (i - (n - 1) / 2) * 13 * s, y + 11 * s, 4 * s, 4 * s); fill(i < on ? '#ffd23f' : 'rgba(255,255,255,.28)'); }
   }
   function tell(t, x, y, s) { g.font = '400 ' + s + 'px ' + FONT; const w = g.measureText(t).width + s * 1.3; x = clamp(x, w / 2 + 6, L.W - w / 2 - 6); rr(x - w / 2, y - s * 0.85, w, s * 1.7, s * 0.7); fill('#ffd23f'); stroke(INK, 3); text(t, x, y + 1, s, INK); }
   function glove(x, y, s, shut) { // A hand that shows what to drag.
@@ -911,7 +957,7 @@
     const q = game.home(n.k), w = q.w || 58 * q.s, h = q.h || 108 * q.s, at = { x: q.x, y: q.y - (q.h ? 0 : 6 * q.s) }; if (d) return; path(at, mid); glow(at, w, h); tag(NAME[game.slot(n.k)], q.x, at.y - h / 2 - 6, fs, hop);
   }
   function effects() {
-    const { W } = L; for (const b of game.bits) { if (b.k === 'star') { star(b.x, b.y, 6 * b.s * clamp(b.life * 4, 0, 1), true); continue; } g.save(); g.translate(b.x, b.y); g.rotate(b.a); g.scale(b.s, b.s); if (b.k === 'jal') ring(0, 0, 8); else if (b.k === 'raw') { rr(-5, -4, 10, 8, 2); fill('#fff'); stroke('#a5b98e', 1.3); } else { rr(-6.5, -3.2, 13, 6.4, 3); fill('#cd8630'); stroke('#6f3b0e', 1.2); } g.restore(); }
+    const { W } = L; for (const b of game.bits) { if (b.k === 'star') { star(b.x, b.y, 6 * b.s * clamp(b.life * 4, 0, 1), true); continue; } g.save(); g.translate(b.x, b.y); g.rotate(b.a); g.scale(b.s, b.s); BIT[b.k].draw(Math.floor(Math.abs(b.x))); g.restore(); }
     for (const f of game.fx) {
       if (f.t < 0) continue; const k = f.t / f.d;
       if (f.kind === 'dog') { const e = out(k), z = lerp(1, 0.32, e); g.save(); g.translate(lerp(f.x, f.tx, e), lerp(f.y, f.ty, e) - Math.sin(k * Math.PI) * 30); g.scale(z, z); hotdog(0, 0, f.w, f.p, true); g.restore(); } else if (f.kind === 'coin') { const e = k * k, cx = lerp(f.x, W / 2, e), cy = lerp(f.y, L.hud.y, e) - Math.sin(k * Math.PI) * 34; coin(cx, cy, 9 * Math.max(0.9, L.tall ? 1 : L.u * 1.2)); }
@@ -929,7 +975,7 @@
   function menuCard() {
     const z = zoom(), { W, H } = L, x = W / 2, w = Math.min(W - 24, 470 * z); g.fillStyle = 'rgba(14,8,32,.34)'; g.fillRect(0, 0, W, H);
     const ty = L.tall ? H * 0.2 : H * 0.25, j = calm() ? 0 : Math.sin(game.t * 2) * 0.012; g.save(); g.translate(x, ty); g.rotate(-0.03 + j); text('HOT DOG', 0, -34 * z, 74 * z, '#fff', { out: INK, ow: 15 * z, max: W - 40 }); text('RUSH', 0, 34 * z, 82 * z, '#ffd23f', { out: INK, ow: 15 * z }); g.restore();
-    const dw = Math.min(W * 0.72, 360 * z); hotdog(x, ty + 132 * z, dw, { saus: 1, raw: true, crispy: true, ket: true, mus: true, rem: true }, true); const y = L.tall ? H * 0.56 : ty + 285 * z, first = game.day === 1 && game.served === 0 && !game.money;
+    const dw = Math.min(W * 0.72, 360 * z); hotdog(x, ty + 132 * z, dw, { saus: 1, ...Object.fromEntries([...game.place().dry, ...game.place().wet.slice(0, 3)].map((k) => [k, true])) }, true); const y = L.tall ? H * 0.56 : ty + 285 * z, first = game.day === 1 && game.served === 0 && !game.money;
     rr(x - w / 2, y - 48 * z, w, 96 * z, 20); fill('rgba(26,16,40,.86)'); text(first ? 'Make it the way they asked,' : 'Day ' + game.day + ' ' + game.place().to, x, y - 18 * z, (first ? 24 : 30) * z, '#fff', { max: w - 28 }); text(first ? 'before they get angry.' : 'You have ' + usd(game.money), x, y + 18 * z, 24 * z, first ? '#fff' : '#ffd23f', { max: w - 28 });
     button('open', x, y + 102 * z, Math.min(w, 330 * z), 70 * z, first ? 'Open the stand' : 'Open day ' + game.day, { main: true, fs: 32 * z }); if (!first) for (const [id, k, name] of [['shop', -1, 'Shop'], ['map', 1, 'Map']]) { const bw = Math.min(w / 2 - 6 * z, 159 * z); button(id, x + k * (bw / 2 + 6 * z), y + 176 * z, bw, 50 * z, name, { fs: 23 * z }); }
     if (!first) { const sure = game.t - game.sure < 3; button('again', x, y + 232 * z, Math.min(w, 210 * z), 36 * z, sure ? 'Sure? ' + TAP + ' again' : 'Start from day 1', { fs: 17 * z }); }
@@ -941,21 +987,39 @@
     const n = lerp(0, game.earned, out((game.pt - 0.4) / 0.8)); text('+' + usd(n), c.x, c.t + 356 * z, 46 * z, '#ffb01f', { out: INK, ow: 8 * z, max: w - 40 }); if (game.prize) text((game.days.every((d) => d > DAYS) ? 'You did every place!' : DAYS + ' days ' + game.place().to + '!') + ' Prize: ' + usd(game.prize), c.x, c.t + 394 * z, 20 * z, '#d8323c', { max: w - 40 }); else if (game.rec) text('Your best day yet!', c.x, c.t + 394 * z, 19 * z, '#1a8f4a'); button('shop', c.x, c.b - 52 * z, Math.min(w - 60 * z, 300 * z), 64 * z, 'To the shop', { main: true, fs: 29 * z });
   }
   const PIC = {
-    mus() { bottle(0, 2, 0.46, 'mus'); }, rem() { bottle(0, 2, 0.46, 'rem'); }, bbq() { bottle(0, 2, 0.46, 'bbq'); }, jal() { icon('jal', 0, 0, 24); },
+    ...Object.fromEntries(WET.map((k) => [k, () => bottle(0, 2, 0.46, k)])),
     best() { g.save(); g.rotate(-0.35); rr(-25, -10, 50, 20, 10); fill('#d9603f'); stroke(INK, 3); rr(-17, -6, 26, 4, 2); fill('rgba(255,255,255,.55)'); g.restore(); star(13, -12, 10, true); }, hand() { rr(-15, -21, 30, 24, 7); fill('#cdd6e8'); stroke(INK, 3); for (const k of [-6, 6]) { el(k, -10, 4, 4); fill('#2fbfe0'); stroke(INK, 2); } line([0, -21], [0, -27]); stroke(INK, 3); el(0, -28, 3, 3); fill('#ff4a5c'); rr(-11, 5, 22, 17, 4); fill('#aab6cb'); stroke(INK, 3); line([11, 11], [22, 5]); stroke(INK, 5); line([-11, 11], [-22, 5]); stroke(INK, 5); rr(16, -6, 9, 13, 4); fill('#d9603f'); stroke(INK, 2.5); },
     sign() { line([-12, 4], [-12, 24]); stroke(INK, 5); line([12, 4], [12, 24]); stroke(INK, 5); rr(-24, -20, 48, 27, 6); fill('#ffd23f'); stroke(INK, 3); g.save(); g.translate(0, -6); g.scale(0.17, 0.17); hotdog(0, 0, 200, { saus: 1, ket: true }, true); g.restore(); }, heart() { heart(0, 2, 1.35, true); },
-    charm() { for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.78; el(Math.cos(a) * 10, Math.sin(a) * 10 - 4, 9, 9); fill('#3fbf5a'); stroke(INK, 3); } el(0, -4, 6, 6); fill('#3fbf5a'); g.beginPath(); g.moveTo(1, 4); g.quadraticCurveTo(4, 14, 12, 22); g.lineCap = 'round'; stroke(INK, 7); stroke('#2f8f45', 3); }, raw() { icon('raw', 0, 0, 21); },
+    charm() { for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.78; el(Math.cos(a) * 10, Math.sin(a) * 10 - 4, 9, 9); fill('#3fbf5a'); stroke(INK, 3); } el(0, -4, 6, 6); fill('#3fbf5a'); g.beginPath(); g.moveTo(1, 4); g.quadraticCurveTo(4, 14, 12, 22); g.lineCap = 'round'; stroke(INK, 7); stroke('#2f8f45', 3); },
     pot() { icon('saus', -7, -8, 15); icon('saus', 7, 4, 15); icon('saus', -5, 14, 15); }, heat() { g.beginPath(); g.moveTo(0, -24); g.bezierCurveTo(20, -6, 20, 22, 0, 23); g.bezierCurveTo(-20, 22, -18, 2, -8, -5); g.quadraticCurveTo(-4, 2, -2, 3); g.quadraticCurveTo(-5, -12, 0, -24); g.closePath(); fill('#ff7a1f'); stroke(INK, 3); g.beginPath(); g.moveTo(1, 2); g.bezierCurveTo(10, 10, 8, 20, 0, 20); g.bezierCurveTo(-9, 20, -8, 11, 1, 2); fill('#ffd23f'); },
+    ice() { poly([-11, 0], [11, 0], [0, 25]); fill('#e8a552'); stroke(INK, 3); line([-6, 2], [3, 17]); stroke('#a8671c', 2); line([6, 2], [-3, 17]); stroke('#a8671c', 2); el(-6, -6, 9, 9); fill('#ff9ccf'); stroke(INK, 3); el(7, -6, 9, 9); fill('#fff3d6'); stroke(INK, 3); el(0, -15, 9, 9); fill('#8fe0c0'); stroke(INK, 3); },
+    grill() { for (const k of [-9, 3]) { g.save(); g.translate(0, k); g.rotate(-0.12); rr(-22, -6, 44, 12, 6); fill('#c9502f'); stroke(INK, 3); for (const a of [-12, -3, 6, 14]) { line([a - 2, -5], [a + 2, 5]); stroke('#5b2110', 3); } g.restore(); } for (const k of [-14, 0, 14]) { line([k, 14], [k, 23]); stroke(INK, 4); } line([-24, 15], [24, 15]); stroke(INK, 4); },
+    shade() { line([0, -18], [0, 24]); stroke(INK, 5); g.beginPath(); g.arc(0, 0, 24, Math.PI, 0); g.closePath(); fill('#ff5c5c'); g.beginPath(); g.moveTo(0, -24); g.quadraticCurveTo(-13, -18, -12, 0); g.lineTo(12, 0); g.quadraticCurveTo(13, -18, 0, -24); g.closePath(); fill('#fff'); g.beginPath(); g.arc(0, 0, 24, Math.PI, 0); g.closePath(); stroke(INK, 3); },
+    flag() { for (const [a, c] of [[-16, '#ff5c5c'], [4, '#ffd23f']]) { line([a, -22], [a, 24]); stroke(INK, 4); poly([a, -21], [a + 20, -12], [a, -3]); fill(c); stroke(INK, 3); } },
+    bucket() { g.beginPath(); g.arc(0, -8, 15, Math.PI, 0); stroke(INK, 3); poly([-18, -8], [18, -8], [13, 22], [-13, 22]); fill('#2f9be0'); stroke(INK, 3); rr(-21, -12, 42, 8, 4); fill('#7cc8f5'); stroke(INK, 3); for (const k of [-1, 1]) { el(k * 6, -16, 4, 4); fill('#fff'); stroke(INK, 2); el(k * 6, -16, 1.4, 1.4); fill(INK); } },
+    scoot() { for (const k of [-15, 15]) { el(k, 15, 8, 8); fill('#26263a'); stroke(INK, 2); el(k, 15, 3, 3); fill('#c9c2da'); } g.beginPath(); g.moveTo(-20, 8); g.quadraticCurveTo(-18, -4, -4, -3); g.lineTo(-2, 5); g.lineTo(8, 5); g.lineTo(12, -16); g.lineTo(17, -16); g.lineTo(18, 10); g.lineTo(-14, 11); g.closePath(); g.lineJoin = 'round'; fill('#ff5c5c'); stroke(INK, 3); line([8, -19], [18, -18]); stroke(INK, 4); rr(-24, -21, 19, 17, 3); fill('#ffd23f'); stroke(INK, 3); },
+    music() { el(-10, 14, 7, 6); fill('#8d5bff'); stroke(INK, 3); el(13, 9, 7, 6); fill('#8d5bff'); stroke(INK, 3); line([-4, 13], [-4, -17], [19, -21], [19, 8]); stroke(INK, 4); line([-4, -13], [19, -17]); stroke(INK, 6); },
+    neon() { rr(-23, -19, 46, 36, 7); fill('#1c1240'); stroke(INK, 3); rr(-18, -14, 36, 26, 5); stroke('#ff5cc0', 3); g.lineCap = 'round'; line([-10, -1], [8, -1]); stroke('#ffd23f', 5); line([2, -8], [10, -1], [2, 6]); g.lineJoin = 'round'; stroke('#ffd23f', 4); line([0, 17], [0, 25]); stroke(INK, 5); },
+    guard() { g.save(); g.rotate(-0.6); poly([8, -9], [32, -19], [32, 19], [8, 9]); fill('rgba(255,226,110,.75)'); rr(-24, -5, 25, 10, 3); fill('#4d5a78'); stroke(INK, 3); poly([0, -6], [9, -10], [9, 10], [0, 6]); fill('#aab6cb'); stroke(INK, 3); g.restore(); },
+    screen() { rr(-25, -20, 50, 32, 5); fill('#16204a'); stroke(INK, 3); rr(-20, -15, 40, 22, 2); fill('#3fae52'); line([0, -15], [0, 7]); stroke('#fff', 2); el(0, -4, 6, 6); stroke('#fff', 2); for (const k of [-14, 14]) { line([k, 12], [k, 24]); stroke(INK, 5); } },
+    goal() { g.save(); g.rotate(-0.35); poly([-20, -4], [4, -6], [20, -18], [20, 18], [4, 6], [-20, 4]); fill('#ff3f4e'); stroke(INK, 3); el(20, 0, 4, 18); fill('#ffd23f'); stroke(INK, 3); rr(-27, -6, 9, 12, 3); fill('#fff'); stroke(INK, 3); g.restore(); },
+    keeper() { rr(-14, 6, 26, 18, 5); fill('#fff'); stroke(INK, 3); for (const [a, h] of [[-13, 17], [-5, 23], [3, 22], [11, 16]]) { rr(a - 4, 8 - h - 4, 9, h, 4.5); fill('#2fbf66'); stroke(INK, 2.6); } rr(13, -2, 12, 10, 5); fill('#2fbf66'); stroke(INK, 2.6); rr(-17, -1, 34, 17, 6); fill('#2fbf66'); stroke(INK, 3); el(0, 7, 5, 5); fill('#fff'); },
+    scarf() { rr(-20, -18, 40, 13, 6); fill('#d8323c'); stroke(INK, 3); for (const [a, h] of [[-12, 30], [3, 24]]) { rr(a, -8, 13, h, 2); fill('#d8323c'); stroke(INK, 3); for (let b = 0; b < 3; b++) { g.fillStyle = '#fff'; g.fillRect(a + 1.5, -3 + b * 8, 10, 3.6); } } },
+    tele() { for (const [y, a] of [[18, 1], [-20, 1]]) { el(0, y, 21, 6); fill('#6a4ad0'); stroke(INK, 3); } g.globalAlpha = 0.6; poly([-15, -16], [15, -16], [15, 15], [-15, 15]); fill('#8ff0ff'); g.globalAlpha = 1; icon('saus', 0, -1, 14); },
+    air() { rr(-9, -14, 18, 37, 8); fill('#5fc3ff'); stroke(INK, 3); rr(-5, -23, 10, 9, 2); fill('#cdd6e8'); stroke(INK, 3); line([5, -19], [18, -19], [18, -4]); g.lineJoin = 'round'; stroke(INK, 4); rr(-6, -6, 4, 20, 2); fill('rgba(255,255,255,.65)'); el(18, 1, 6, 5); fill('#ffd23f'); stroke(INK, 2.5); },
+    dish() { g.save(); g.rotate(-0.7); g.beginPath(); g.arc(0, -8, 20, 0, Math.PI); g.closePath(); fill('#dfe6ff'); stroke(INK, 3); line([0, -8], [0, -22]); stroke(INK, 4); el(0, -24, 4, 4); fill('#ff4a5c'); stroke(INK, 2); g.restore(); line([4, 8], [-6, 24], [14, 24], [4, 8]); g.lineJoin = 'round'; stroke(INK, 4); },
+    laser() { for (const k of [-19, 19]) { rr(k - 5, -20, 10, 44, 4); fill('#4d5a78'); stroke(INK, 3); } for (const y of [-10, 2, 14]) { line([-13, y], [13, y]); stroke('#ff2f4e', 5); stroke('#ffc2cc', 1.8); } },
+    luck() { star(0, 0, 24, true); for (const k of [-6, 6]) { el(k, -1, 2.4, 3.2); fill(INK); } g.beginPath(); g.arc(0, 3, 6, 0.3, Math.PI - 0.3); g.lineCap = 'round'; stroke(INK, 2.6); },
     gold() { for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(-24 + i * 12, -20); g.lineTo(-12 + i * 12, -20); g.lineTo(-12 + i * 12, -4); g.arc(-18 + i * 12, -4, 6, 0, Math.PI); g.closePath(); fill(i % 2 ? '#fff0b3' : '#ffb700'); stroke(INK, 2.5); } line([-19, 2], [-19, 22]); stroke(INK, 4); line([19, 2], [19, 22]); stroke(INK, 4); rr(-24, 9, 48, 14, 4); fill('#ffb700'); stroke(INK, 3); },
     plate() { for (const k of [-1, 1]) { rr(k * 13 - 11, -19, 22, 38, 6); fill('#f3d9a8'); stroke(INK, 3); rr(k * 13 - 5, -12, 10, 24, 5); fill('#d9603f'); stroke(INK, 2); } }, buns() { for (const [a, b] of [[-5, -12], [5, 0], [-3, 12]]) { rr(a - 17, b - 7, 34, 14, 7); fill('#ffc56b'); stroke(INK, 3); rr(a - 12, b - 4, 16, 3, 1.5); fill('rgba(255,255,255,.6)'); } }, coffee() { rr(-15, -10, 26, 30, 5); fill('#fff'); stroke(INK, 3); el(12, 4, 7, 8); stroke(INK, 3); g.fillStyle = '#7b4a35'; g.fillRect(-12, -7, 20, 6); for (const k of [-6, 3]) { g.beginPath(); g.moveTo(k, -14); g.quadraticCurveTo(k + 5, -18, k, -24); stroke('#9fb0cc', 3); } },
     tips() { rr(-15, -12, 30, 33, 7); fill('#cfeaf5'); stroke(INK, 3); coin(-5, 12, 6); coin(6, 13, 6); coin(1, 4, 6); coin(0, -20, 6); }, scare() { line([0, -8], [0, 24]); stroke('#7b4a35', 5); line([-20, 2], [20, 2]); stroke('#7b4a35', 5); rr(-11, -2, 22, 18, 3); fill('#d8323c'); stroke(INK, 2.5); el(0, -12, 9, 9); fill('#ffd691'); stroke(INK, 2.5); line([-14, -18], [14, -18]); stroke(INK, 4); rr(-8, -28, 16, 10, 3); fill('#5b3a46'); stroke(INK, 2.5); },
   };
   function ware(u, x, y, w, h, z, row, no) {
-    const n = game.up[u.id], full = n >= u.cost.length, cost = u.cost[n], far = game.far(u), can = game.affords(u), jig = game.poorId === u.id && game.t - game.poor < 0.35 ? Math.sin(game.t * 60) * 6 : 0, new_ = game.boughtId === u.id && game.t - game.bought < 0.4 ? 1 + 0.06 * Math.sin((game.t - game.bought) / 0.4 * Math.PI) : 1;
+    const n = game.up[u.id], full = n >= u.cost.length, cost = u.cost[n], can = game.affords(u), jig = game.poorId === u.id && game.t - game.poor < 0.35 ? Math.sin(game.t * 60) * 6 : 0, new_ = game.boughtId === u.id && game.t - game.bought < 0.4 ? 1 + 0.06 * Math.sin((game.t - game.bought) / 0.4 * Math.PI) : 1;
     const b = { id: 'buy-' + u.id, x, y, w, h }; if (!full) game.btns.push(b); const over = !TOUCH && !full && game.mouse && inBox(game.mouse, b); g.save(); g.translate(x + w / 2 + jig, y + h / 2); g.scale(new_, new_); g.translate(-w / 2, -h / 2); rr(0, 4, w, h, 15); fill('rgba(42,26,46,.85)'); rr(0, 0, w, h, 15); fill(full ? '#d9f0d4' : over ? '#fff' : can ? '#fffaf0' : '#eee0c8'); stroke(INK, 3);
-    const pr = (px, py, pw, ph) => { if (full) { text('Got it', px, py, 19 * z, '#1a8f4a'); return; } rr(px - pw / 2, py - ph / 2, pw, ph, ph / 2); fill(can ? '#2fae5e' : '#a99a94'); stroke(INK, 2.5); text(far ? 'Later' : usd(cost), px, py + 1, ph * 0.56, '#fff', { max: pw - 12 }); }, dg = u.cost.length > 3 ? 11 * z : 14 * z, dr = u.cost.length > 3 ? 4 * z : 5 * z;
-    const dots = (dx, dy) => { if (u.cost.length < 2) return; for (let i = 0; i < u.cost.length; i++) { el(dx + i * dg, dy, dr, dr); fill(i < n ? '#2fae5e' : '#fff'); stroke(INK, 2); } }, words = full ? (u.top ? 'Unlocked' : 'All done') : far ? 'Sold ' + far.to : u.text[n], dotW = u.cost.length > 1 ? (u.cost.length - 1) * dg + 14 * z : 0; if (u.top && !full) lock(row ? 57 * z : w - 17 * z, row ? h - 14 * z : 19 * z, 0.62 * z);
-    if (row) { g.save(); g.translate(36 * z, h / 2); const q = Math.min(1, h / 62) * 0.98; g.scale(q, q); PIC[u.id](); g.restore(); const tx = 70 * z, pw = 92 * z; const nw = w - tx - pw - 24 * z - dotW; text(u.name, tx, h * 0.33, 20 * z, INK, { al: 'left', max: nw }); text(words, tx, h * 0.7, 15.5 * z, '#7a5a48', { al: 'left', max: w - tx - pw - 22 * z }); g.font = '400 ' + 20 * z + 'px ' + FONT; dots(tx + Math.min(g.measureText(u.name).width, nw) + 13 * z, h * 0.33); pr(w - pw / 2 - 12 * z, h / 2, pw, 34 * z); } else { g.save(); g.translate(w / 2, h * 0.25); g.scale(h / 165, h / 165); PIC[u.id](); g.restore(); text(u.name, w / 2, h * 0.51, 21 * z, INK, { max: w - 18 }); text(words, w / 2, h * 0.65, 15.5 * z, '#7a5a48', { max: w - 14 }); pr(w / 2, h * 0.84, Math.min(w - 40, 126 * z), 33 * z); dots(w - 14 * z - (u.cost.length - 1) * dg, 16 * z); if (!TOUCH && !full) { rr(9 * z, 9 * z, 23 * z, 23 * z, 6); fill(INK); text(String(no % 10), 20.5 * z, 21 * z, 15 * z, '#fff'); } }
+    const pr = (px, py, pw, ph) => { if (full) { text('Got it', px, py, 19 * z, '#1a8f4a'); return; } rr(px - pw / 2, py - ph / 2, pw, ph, ph / 2); fill(can ? '#2fae5e' : '#a99a94'); stroke(INK, 2.5); text(usd(cost), px, py + 1, ph * 0.56, '#fff', { max: pw - 12 }); }, dg = u.cost.length > 3 ? 11 * z : 14 * z, dr = u.cost.length > 3 ? 4 * z : 5 * z;
+    const dots = (dx, dy) => { if (u.cost.length < 2) return; for (let i = 0; i < u.cost.length; i++) { el(dx + i * dg, dy, dr, dr); fill(i < n ? '#2fae5e' : '#fff'); stroke(INK, 2); } }, words = full ? (u.top ? 'Unlocked' : 'All done') : u.text[n], dotW = u.cost.length > 1 ? (u.cost.length - 1) * dg + 14 * z : 0; if (u.top && !full) lock(row ? 57 * z : w - 17 * z, row ? h - 14 * z : 19 * z, 0.62 * z);
+    if (row) { g.save(); g.translate(36 * z, h / 2); const q = Math.min(1, h / 62) * 0.98; g.scale(q, q); (PIC[u.pic] || (() => icon(u.id, 0, 0, 22)))(); g.restore(); const tx = 70 * z, pw = 92 * z; const nw = w - tx - pw - 24 * z - dotW; text(u.name, tx, h * 0.33, 20 * z, INK, { al: 'left', max: nw }); text(words, tx, h * 0.7, 15.5 * z, '#7a5a48', { al: 'left', max: w - tx - pw - 22 * z }); g.font = '400 ' + 20 * z + 'px ' + FONT; dots(tx + Math.min(g.measureText(u.name).width, nw) + 13 * z, h * 0.33); pr(w - pw / 2 - 12 * z, h / 2, pw, 34 * z); } else { g.save(); g.translate(w / 2, h * 0.25); g.scale(h / 165, h / 165); (PIC[u.pic] || (() => icon(u.id, 0, 0, 22)))(); g.restore(); text(u.name, w / 2, h * 0.51, 21 * z, INK, { max: w - 18 }); text(words, w / 2, h * 0.65, 15.5 * z, '#7a5a48', { max: w - 14 }); pr(w / 2, h * 0.84, Math.min(w - 40, 126 * z), 33 * z); dots(w - 14 * z - (u.cost.length - 1) * dg, 16 * z); if (!TOUCH && !full) { rr(9 * z, 9 * z, 23 * z, 23 * z, 6); fill(INK); text(String(no % 10), 20.5 * z, 21 * z, 15 * z, '#fff'); } }
     g.restore();
   }
   // The top of the shop and of the map: a name and the money. Gives back the card.
@@ -970,7 +1034,7 @@
   }
   const cardZoom = () => (!L.tall && L.ih < 520 ? clamp((L.W - 2 * game.inset - 16) / 1010, 0.8, 1.1) : zoom());
   function shopCard() {
-    const { W, H } = L, z = cardZoom(), list = game.wares(), row = L.tall, cols = row ? (W >= 560 ? 2 : 1) : 3, rows = Math.ceil(6 / cols), w = Math.min(W - 16, row ? (cols > 1 ? 760 : 440) : 860 * z), gap = 9 * z, head = 134 * z, foot = 96 * z, rh = row ? Math.min(82 * z, (H - 16 - head - foot) / rows - gap) : Math.min(172 * z, (H - 30 - head - foot) / rows - gap), h = head + rows * (rh + gap) + foot, c = headCard('The shop', w, h, z);
+    const { W, H } = L, z = cardZoom(), list = game.wares(), row = L.tall, cols = row ? (W >= 560 ? 2 : 1) : 3, rows = Math.ceil(6 / cols), w = Math.min(W - 16, row ? (cols > 1 ? 760 : 440) : 860 * z), gap = 9 * z, head = 134 * z, foot = 96 * z, rh = row ? Math.min(82 * z, (H - 16 - head - foot) / rows - gap) : Math.min(172 * z, (H - 30 - head - foot) / rows - gap), h = head + rows * (rh + gap) + foot, c = headCard(game.place().name + ' shop', w, h, z);
     const tw = (w - 28 * z - 2 * gap) / 3; TABS.forEach((name, i) => { const x = c.x - w / 2 + 14 * z + i * (tw + gap), y = c.t + 80 * z, th = 44 * z, on = i === game.tab, b = { id: 'tab-' + i, x, y, w: tw, h: th }; game.btns.push(b); const over = !TOUCH && !on && game.mouse && inBox(game.mouse, b); rr(x, y, tw, th, 13 * z); fill(on ? '#d8323c' : over ? '#fff' : '#ecd9b6'); stroke(INK, 3); text(name, x + tw / 2, y + th / 2 + 1, 21 * z, on ? '#fff' : INK, { max: tw - 26 * z }); if (game.wares(i).some((u) => game.affords(u))) dot(x + tw - 8 * z, y + 5 * z, z * 0.85); });
     const cw = (w - 28 * z - (cols - 1) * gap) / cols; list.forEach((u, i) => { const r = Math.floor(i / cols), inRow = Math.min(cols, list.length - r * cols), x0 = c.x - (inRow * cw + (inRow - 1) * gap) / 2; ware(u, x0 + (i % cols) * (cw + gap), c.t + head + r * (rh + gap), cw, rh, z, row, i + 1); });
     footCard(c, w, z, 'map', 'Map', PLACES.some((p, i) => !game.own[i] && game.money >= p.cost));
@@ -982,7 +1046,7 @@
       const x = c.x - w / 2 + 14 * z + (row ? 0 : i * (cw + gap)), y = c.t + head + (row ? i * (rh + gap) : 0), here = i === game.where, own = game.own[i], can = own || game.money >= p.cost, day = here ? game.day : game.days[i], won = day > DAYS, jig = game.poorId === p.id && game.t - game.poor < 0.35 ? Math.sin(game.t * 60) * 6 : 0;
       const b = { id: 'go-' + i, x, y, w: cw, h: rh }; if (!here) game.btns.push(b); const over = !TOUCH && !here && game.mouse && inBox(game.mouse, b); g.save(); g.translate(x + jig, y); rr(0, 4, cw, rh, 15); fill('rgba(42,26,46,.85)'); rr(0, 0, cw, rh, 15); fill(here ? '#d9f0d4' : over ? '#fff' : can ? '#fffaf0' : '#eee0c8'); stroke(here ? '#1a8f4a' : INK, here ? 5 : 3);
       const m = 8 * z, pw = row ? Math.min(cw * 0.36, 140 * z) : cw - 2 * m, ph = row ? rh - 2 * m : rh * 0.42; g.save(); rr(m, m, pw, ph, 9); g.clip(); put(layer('view' + i, 0, pw, ph, () => SCENE[p.id]({ W: pw, base: ph * 0.78, cy: ph, hs: ph / 330, tall: pw < ph * 1.9 })), m, m); if (!own) { g.fillStyle = 'rgba(20,12,40,.42)'; g.fillRect(m, m, pw, ph); lock(m + pw / 2, m + ph / 2, 1.05 * z); } g.restore(); rr(m, m, pw, ph, 9); stroke(INK, 3);
-      const pay = p.pay === 1 ? 'Normal pay' : 'Pays ' + p.pay + ' times as much', at = won ? 'All ' + DAYS + ' days done' : own ? 'Day ' + day + ' of ' + DAYS : DAYS + ' new days', tag = (px, py, w1, h1) => { if (here) { text('You are here', px, py, h1 * 0.6, '#1a8f4a', { max: w1 }); return; } rr(px - w1 / 2, py - h1 / 2, w1, h1, h1 / 2); fill(own ? '#ff7a1f' : can ? '#2fae5e' : '#a99a94'); stroke(INK, 2.5); text(own ? 'Go there' : usd(p.cost), px, py + 1, h1 * 0.56, '#fff', { max: w1 - 12 }); };
+      const pay = p.pay === 1 ? 'Normal pay' : 'Pays ' + p.pay + ' times as much', at = won ? 'All ' + DAYS + ' days done' : own ? 'Day ' + day + ' of ' + DAYS : 'Its own shop, ' + DAYS + ' days', tag = (px, py, w1, h1) => { if (here) { text('You are here', px, py, h1 * 0.6, '#1a8f4a', { max: w1 }); return; } rr(px - w1 / 2, py - h1 / 2, w1, h1, h1 / 2); fill(own ? '#ff7a1f' : can ? '#2fae5e' : '#a99a94'); stroke(INK, 2.5); text(own ? 'Go there' : usd(p.cost), px, py + 1, h1 * 0.56, '#fff', { max: w1 - 12 }); };
       if (row) { const tx = pw + 2 * m + 6 * z, tw = cw - tx - 12 * z; text(p.name, tx, rh * 0.18, 22 * z, INK, { al: 'left', max: tw - (won ? 30 * z : 0) }); if (won) star(cw - 22 * z, rh * 0.18, 13 * z, true); text(pay, tx, rh * 0.39, 15 * z, '#7a5a48', { al: 'left', max: tw }); text(at, tx, rh * 0.55, 15 * z, '#7a5a48', { al: 'left', max: tw }); tag(tx + tw / 2, rh * 0.82, tw, Math.min(30 * z, rh * 0.26)); }
       else { text(p.name, cw / 2, rh * 0.53, 24 * z, INK, { max: cw - 14 }); if (won) star(cw - 22 * z, 22 * z, 15 * z, true); text(pay, cw / 2, rh * 0.64, 16 * z, '#7a5a48', { max: cw - 14 }); text(at, cw / 2, rh * 0.73, 16 * z, '#7a5a48', { max: cw - 14 }); tag(cw / 2, rh * 0.88, Math.min(cw - 26 * z, 150 * z), 36 * z); if (!TOUCH) { rr(m + 6 * z, m + 6 * z, 23 * z, 23 * z, 6); fill(INK); text(String(i + 1), m + 17.5 * z, m + 18 * z, 15 * z, '#fff'); } } g.restore();
     });
@@ -1008,6 +1072,6 @@
     g.restore(); g.save(); if (game.phase === 'menu') menuCard(); else if (game.phase === 'result') resultCard(); else if (game.phase === 'shop') { shopCard(); effects(); } else if (game.phase === 'map') { mapCard(); effects(); } g.restore();
   }
 
-  if (Arcade.on) Arcade.on('own', () => { game.unsaved = false; }); // Another player on this device: reset() reads their save.
+  if (Arcade.on) for (const e of ['own', 'saves']) Arcade.on(e, () => game.again());
   Arcade.register('hotdog', game);
 })();
