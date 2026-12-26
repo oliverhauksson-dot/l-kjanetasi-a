@@ -8,7 +8,7 @@
    What each act does is listed above "Admin" in leaderboard/worker.js. */
 (() => {
   const API = /(^|\.)jurtu\.com$/.test(location.hostname) ? 'https://pocketarcade.net' : '';
-  const V = 3; // The server tells its own number (v). A smaller one means the server is running older code than this page.
+  const V = 4; // The server tells its own number (v). A smaller one means the server is running older code than this page.
   const $ = (id) => document.getElementById(id);
   const el = (tag, cls, text) => {
     const e = document.createElement(tag);
@@ -638,6 +638,23 @@
     loadBoard();
   }
   $('boardgame').addEventListener('change', loadBoard);
+  // Scores the server could not see coming from a real game, and that would be in a top 10.
+  function held() {
+    const ul = $('held'), list = S.held || [];
+    ul.textContent = '';
+    $('heldbox').hidden = !list.length;
+    $('heldcount').hidden = !list.length; $('heldcount').textContent = num(list.length);
+    for (const r of list) {
+      const li = el('li'), main = el('span', 'what');
+      main.append(nameBtn(r.name), el('span', 'sc', points(r.game, r.score)), el('span', 'muted', gname(r.game) + ' · ' + (r.why === 'fast' ? 'too many points for the time' : 'no proof of a real game')));
+      const yes = el('button', 'btn small', 'Put on the board'), no = el('button', 'btn small danger', 'Delete');
+      yes.type = no.type = 'button';
+      yes.addEventListener('click', () => act('heldok', { game: r.game, name: r.name }, (a) => toast(a.kept ? r.name + ' has a better score there already, so that one stays.' : r.name + "'s score is on the board.")));
+      no.addEventListener('click', () => act('heldno', { game: r.game, name: r.name }, () => toast('Deleted.')));
+      li.append(main, el('span', 'when muted', ago(r.at, S.now)), yes, no);
+      ul.append(li);
+    }
+  }
   function bin() {
     const ul = $('bin');
     ul.textContent = '';
@@ -931,7 +948,7 @@
     for (const [id, name] of window.ADMIN_GAMES || []) { const o = el('option', '', name); o.value = id; pick.append(o); }
     pick.value = was;
     tiles(); drawChart(); gamesTable();
-    newest(); boardList(); bin();
+    held(); newest(); boardList(); bin();
     banned(); crashes();
     waiting(S.wait || 0);
     if (!$('messages').hidden) loadTalks();

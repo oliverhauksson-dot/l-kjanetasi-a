@@ -13,6 +13,28 @@ CREATE TABLE IF NOT EXISTS best (
 );
 CREATE INDEX IF NOT EXISTS best_by_game ON best (game, score);
 
+-- Real games only (see worker.js, which makes these three by itself too).
+-- The tickets of games whose score is on a board, and the name they were used by. Deleted after 30 days.
+CREATE TABLE IF NOT EXISTS runs (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  at INTEGER NOT NULL
+) WITHOUT ROWID;
+-- Scores that wait until the owner has looked at them on the admin page (why: 'run' or 'fast'). Deleted after 30 days.
+CREATE TABLE IF NOT EXISTS held (
+  game TEXT NOT NULL,
+  name TEXT NOT NULL,
+  score INTEGER NOT NULL,
+  at INTEGER NOT NULL,
+  why TEXT NOT NULL,
+  PRIMARY KEY (game, name)
+);
+-- The key the tickets are signed with. Never show it to anybody.
+CREATE TABLE IF NOT EXISTS secrets (
+  k TEXT PRIMARY KEY,
+  v TEXT NOT NULL
+);
+
 -- How many scores a visitor sent (n) in the 10 minutes from since, to stop one visitor flooding the database. The IP
 -- address is hashed, never stored. worker.js makes this table by itself too. (Before 24 December 2026 this was table hits,
 -- with one row per score. Nothing uses that one anymore.)

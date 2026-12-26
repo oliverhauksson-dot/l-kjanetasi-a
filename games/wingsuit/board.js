@@ -36,6 +36,35 @@ function createBoard(){
    return {data}
   }catch{return {error:OFFLINE}}
  }
+ // A flight's ticket, as in js/arcade.js ("Real games only"): it is asked for when the flight starts and goes along with its score.
+ // arcade:runs keeps the tickets of scores that may still have to be sent.
+ let flight=null;
+ function runSum(text){
+  let a=0x811c9dc5,b=0x41c6ce57;
+  for(let i=0;i<text.length;i++){const c=text.charCodeAt(i);a=Math.imul(a^c,0x9e3779b1);b=Math.imul(b^c,0x5f356495);a^=a>>>15;b^=b>>>13}
+  return (a>>>0).toString(36)+(b>>>0).toString(36)
+ }
+ const runs=()=>{const l=readJSON('arcade:runs',[]);return Array.isArray(l)?l:[]};
+ function takeRun(){
+  const mine=flight={id:'',ready:null};
+  mine.ready=(async()=>{
+   for(const again of [4000,15000,40000,0]){
+    const r=await api('/api/run',{game:GAME});
+    if(r.data&&r.data.run){mine.id=r.data.run;return}
+    if(r.error!==OFFLINE||!again||flight!==mine)return;
+    await new Promise(done=>setTimeout(done,again));
+    if(flight!==mine)return
+   }
+  })()
+ }
+ function keepRun(score){
+  const id=flight&&flight.id;if(!id)return;
+  const list=runs().filter(o=>!(o.g===GAME&&o.s===score)).concat([{g:GAME,s:score,r:id,k:runSum([id,GAME,score].join('|'))}]);
+  const here=list.filter(o=>o.g===GAME),left=here.slice(-2).concat(here.slice(0,-2).filter(o=>o.s===siteBest()));
+  write('arcade:runs',JSON.stringify(list.filter(o=>o.g!==GAME||left.includes(o)).slice(-90)))
+ }
+ const runOf=score=>{const o=runs().find(x=>x.g===GAME&&x.s===score);return o?{run:o.r,sum:o.k}:{}};
+ const HELD='Top 10! Jurtu checks this score first. After that it goes on the board.';
  // This device's best, shared with the site (arcade:wingsuit), so the card, the profile and the game agree.
  function siteBest(){const v=Number(read('arcade:'+GAME));return Number.isFinite(v)&&v>0?v:0}
  function keepBest(score){if(score>siteBest())write('arcade:'+GAME,String(score))}
@@ -107,19 +136,21 @@ function createBoard(){
    f.querySelector('button').disabled=true;msg.textContent='Saving...';
    // The first name on this device: every flight on it was this player's, so the best one goes on the board, not just the last.
    const best=read('arcade:name')?score:Math.max(score,siteBest());
-   const r=await api('/api/scores',{game:GAME,name,pin,score:best,...oldName(f.n.value)});
+   const r=await api('/api/scores',{game:GAME,name,pin,score:best,...runOf(best),...oldName(f.n.value)});
    if(r.error){msg.textContent=r.error;f.querySelector('button').disabled=false;return}
    name=r.data.name||name;
    write('arcade:name',name);write('arcade:pin',pin);try{localStorage.removeItem('arcade:pin-wrong')}catch{}outbox.drop(best,name);
-   took(r.data);saved();if(id===ask)panel([['ok','Saved as '+name],['',where()]])
+   took(r.data);if(r.data.held){if(id===ask)panel([['ok',HELD]]);return}
+   saved();if(id===ask)panel([['ok','Saved as '+name],['',where()]])
   };
   return f
  }
  // auto: it goes by itself, nobody typed the name just now. A name that was set free is then not taken again with an old PIN.
  async function send(score,me,id){
   outbox.add(score,me.name); // It waits there until the board has answered, in case the page is closed before that.
-  const r=await api('/api/scores',{game:GAME,name:me.name,pin:me.pin,score,auto:1});
+  const r=await api('/api/scores',{game:GAME,name:me.name,pin:me.pin,score,...runOf(score),auto:1});
   if(!r.error||!(r.taken||AGAIN.test(r.error)))outbox.drop(score,me.name);
+  if(!r.error&&r.data.held){took(r.data);if(id===ask)panel([['ok',HELD]]);return}
   if(!r.error){took(r.data);saved();if(id===ask)panel([['ok',mine&&mine.score===score?'Saved as '+me.name:'Sent as '+me.name],['',where()]]);return}
   if(r.taken){wrongPin(me);if(id===ask)panel([['',WRONG_PIN]],nameForm(score,id));return}
   if(AGAIN.test(r.error)){if(id===ask)panel([['',r.error===OFFLINE?LATER:BUSY]]);return}
@@ -130,8 +161,8 @@ function createBoard(){
  async function boot(){
   const me=player(),w=me&&outbox.find(me.name);
   if(w){
-   const r=await api('/api/scores',{game:GAME,name:me.name,pin:me.pin,score:w.score,auto:1});
-   if(!r.error){outbox.drop(w.score,me.name);took(r.data);saved();return}
+   const r=await api('/api/scores',{game:GAME,name:me.name,pin:me.pin,score:w.score,...runOf(w.score),auto:1});
+   if(!r.error){outbox.drop(w.score,me.name);took(r.data);if(!r.data.held)saved();return}
    if(r.taken)wrongPin(me);else if(!AGAIN.test(r.error))outbox.drop(w.score,me.name)
   }
   const r=await api(url(me&&me.name));if(r.error)return;
@@ -144,14 +175,14 @@ function createBoard(){
   fetch(API+'/api/plays',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({game:GAME})}).catch(()=>{})
  }
  // A new flight. Its score can be sent once.
- function started(){run++;ask++;const el=$('board');if(el){el.hidden=true;el.textContent=''}}
+ function started(){run++;ask++;takeRun();const el=$('board');if(el){el.hidden=true;el.textContent=''}}
  // The flight is over (a crash, a restart or quitting mid-flight). leaving: the page is closing, so the score waits in the outbox.
  function ended(points,leaving){
   const score=Math.floor(points);
   if(sent===run||!run)return;
   if(!leaving)sent=run; // The browser's Back button can bring a page that was left back, in the middle of the same flight.
   if(!(score>=1))return;
-  keepBest(score);
+  keepBest(score);keepRun(score);
   const me=player(),id=++ask;
   if(leaving){if(me&&!(mine&&score<=mine.score))outbox.add(score,me.name);return}
   if(!me){

@@ -487,6 +487,54 @@
       return { data };
     } catch (e) { return { error: OFFLINE }; }
   }
+  /* ---------- Real games only ----------
+     A game asks the leaderboard server for a ticket when it starts, and its score goes there together with that ticket
+     (leaderboard/worker.js, "Real games only"). So a score that was typed in by hand doesn't get on a board. "arcade:runs"
+     keeps the tickets of scores that may still have to be sent: [{ g: board, s: score, r: ticket, k: sum }, ...], the newest
+     last. Without internet there is no ticket, and the server decides what happens with the score. */
+  let run = null, runKept = Promise.resolve(); // The game being played: { game, id }, and when the last one's ticket is written down.
+  // leaderboard/worker.js and games/wingsuit/board.js do exactly the same.
+  function runSum(text) {
+    let a = 0x811c9dc5, b = 0x41c6ce57;
+    for (let i = 0; i < text.length; i++) { const c = text.charCodeAt(i); a = Math.imul(a ^ c, 0x9e3779b1); b = Math.imul(b ^ c, 0x5f356495); a ^= a >>> 15; b ^= b >>> 13; }
+    return (a >>> 0).toString(36) + (b >>> 0).toString(36);
+  }
+  const runList = () => { try { const l = JSON.parse(localStorage.getItem('arcade:runs')); return Array.isArray(l) ? l : []; } catch (e) { return []; } };
+  function runStart() {
+    run = null;
+    if (daily || cardOf(id)?.hasAttribute('data-noboard')) return;
+    const mine = run = { game: id, id: '', ready: null };
+    // The internet can be slow or gone for a moment: it is asked for again while the game goes on.
+    mine.ready = (async () => {
+      for (const again of [4000, 15000, 40000, 0]) {
+        const { data, error } = await api('/api/run', { game: mine.game });
+        if (data && data.run) { mine.id = data.run; return; }
+        if (error !== OFFLINE || !again || run !== mine) return;
+        await new Promise((r) => setTimeout(r, again));
+        if (run !== mine || phase === 'over') return;
+      }
+    })();
+  }
+  // The game is over: its ticket now belongs to this score.
+  function runEnd(gid, score) {
+    const mine = run;
+    if (!mine) return;
+    const note = () => {
+      if (!mine.id) return;
+      const list = runList().filter((o) => !(o.g === gid && o.s === score)).concat([{ g: gid, s: score, r: mine.id, k: runSum([mine.id, gid, score].join('|')) }]);
+      // Of each board the newest two, and the one of this device's best.
+      const best = store.get(gid), here = list.filter((o) => o.g === gid), left = here.slice(-2).concat(here.slice(0, -2).filter((o) => o.s === best));
+      try { localStorage.setItem('arcade:runs', JSON.stringify(list.filter((o) => o.g !== gid || left.includes(o)).slice(-90))); } catch (e) {}
+    };
+    if (mine.id) note(); else runKept = Promise.race([mine.ready, new Promise((r) => setTimeout(r, 4000))]).then(note);
+  }
+  // What goes along with a score. A game that was over within a moment may still be waiting for its ticket.
+  async function runOf(gid, score) {
+    await runKept;
+    const o = runList().find((x) => x.g === gid && x.s === score);
+    return o ? { run: o.r, sum: o.k } : {};
+  }
+  const HELD = 'Top 10! Jurtu checks this score first. After that it goes on the board.';
   // The name + PIN boxes. submit(name, pin, was) resolves to an error message, or nothing when it worked.
   function nameForm(button, submit) {
     const wrap = document.createElement('div'); wrap.className = 'lbform';
@@ -581,7 +629,7 @@
     },
     // auto: it saves by itself, nobody typed the name just now. A name that was set free is then not taken again with an old PIN.
     async save(gid, score, name, pin, auto, was) {
-      const r = await api('/api/scores', { game: gid, name, pin, score, ...was, ...(auto && { auto: 1 }) });
+      const r = await api('/api/scores', { game: gid, name, pin, score, ...await runOf(gid, score), ...was, ...(auto && { auto: 1 }) });
       if (r.error || r.data.all) return r; // all: the answer is already the all-time board.
       // An older copy of the server answers with a weekly board, which the site no longer shows, so ask for the all-time one.
       const all = await api(boardUrl(gid, name));
@@ -599,6 +647,7 @@
       this.el.insertBefore(msg, this.el.querySelector('ol'));
       const g = this.g, { data, error, taken } = await this.save(gid, score, me.name, me.pin, true);
       if (!error || !(taken || AGAIN.test(error))) outbox.drop(gid, score, me.name); else this.later(gid, g, score, me.name);
+      if (!error && data.held) { if (ask === this.ask) { paintBoard(this.el, this.title, data, gid); this.held(); } return; }
       if (ask !== this.ask) { if (!error) scoreSaved(gid, me.name, data); return; } // The player is already in the next game.
       if (!error) { paintBoard(this.el, this.title, data, gid); scoreSaved(gid, me.name, data); return; }
       msg.remove();
@@ -606,6 +655,8 @@
       const p = document.createElement('p'); p.className = 'lbmsg'; p.textContent = error === OFFLINE ? LATER : /wrong PINs/.test(error) ? error + ' Your score is kept.' : AGAIN.test(error) ? BUSY : error;
       this.el.insertBefore(p, this.el.querySelector('ol'));
     },
+    // The server could not see that this score comes from a real game, so it waits for the owner.
+    held() { const p = document.createElement('p'); p.className = 'lbmsg'; p.textContent = HELD; this.el.insertBefore(p, this.el.querySelector('ol')); },
     askName(gid, score, ask, note) {
       const help = document.createElement('p');
       help.textContent = note || 'Save your score: pick a name and a 4-digit PIN. Already have a name? Type it with your PIN.';
@@ -616,6 +667,7 @@
         const here = ask === this.ask; // false: the player is already in the next game.
         if (here || !player.get()) { signedIn(name, pin); whoNote = ''; paintWho(); sync(); }
         if (here) paintBoard(this.el, this.title, data, gid);
+        if (data.held) { if (here) this.held(); return null; }
         told(gid, data, true);
         emit('saved', { id: gid, me: data.me });
         return null;
@@ -893,10 +945,10 @@
     for (const s of list) {
       if (bad || (s.by && s.by !== me.name)) { left.push(s); continue; } // Another player's, on a shared device: it waits until they are back.
       // A score from an old Daily Challenge (from before the daily became Word Ladder) goes on the game's own board.
-      const { data, error, taken } = await api('/api/scores', { game: s.game, name: me.name, pin: me.pin, score: s.score, auto: 1 });
+      const { data, error, taken } = await api('/api/scores', { game: s.game, name: me.name, pin: me.pin, score: s.score, ...await runOf(s.game, s.score), auto: 1 });
       if (taken) bad = true;
       if (error && (taken || AGAIN.test(error))) left.push(s); // Try again next time. Anything else (a refused score) is dropped.
-      else if (!error && Array.isArray(data.scores)) { scoreSaved(s.game, me.name, data); }
+      else if (!error && !data.held && Array.isArray(data.scores)) { scoreSaved(s.game, me.name, data); }
     }
     const added = outbox.load().filter((o) => !list.some((s) => s.game === o.game && s.score === o.score && s.by === o.by));
     writeJSON('arcade:outbox', left.concat(added).slice(-150));
@@ -1444,6 +1496,7 @@
   function fresh() { // A daily game starts the same way every time.
     clearPlayFx(); if (daily) seedRandom(daily); setScore(0);
     waitFor();
+    runStart();
     tapeStart();
     inGame++; try { game.reset(); } finally { inGame--; }
   }
@@ -1467,6 +1520,7 @@
     if (better && (score > 0 || game.lowerWins)) store.set(bid, score);
     if (window.track) window.track('game_over', { game_name: id, score });
     showNum(bestEl, fmtBest(bid));
+    if (!none && !game.noBoard) runEnd(bid, score);
     const line = msg || (game.label + ': ' + fmt(bid, score) + '.');
     if (title) sfx.win(); else sfx.lose();
     // The Daily Word Ladder is one try a day: its game over goes back to the front page instead of playing again.
@@ -1959,12 +2013,15 @@
   function withRandom(r, make) { const was = Math.random; Math.random = r; try { return make(); } finally { Math.random = was; } }
 
   /* ---------- What game files can use ---------- */
+  const inFile = () => { const s = document.currentScript; return !!s && s.src.startsWith(new URL(ROOT + 'js/games/', location.href).href); };
   window.Arcade = {
-    ctx, C, $, rand, clamp, font, shuffle, cached, dropLayers, store, sfx, setScore, over, ended,
+    ctx, C, $, rand, clamp, font, shuffle, cached, dropLayers, store, sfx, setScore,
+    // Only for the game files, while they load (each one takes them at its first line). Not for somebody who types in the browser's console.
+    get over() { return inFile() ? over : undefined; }, ended,
     tween, pop, shake, calm, banner: showBanner, // Smooth animation: see "Smooth animation" above.
     seeded, withRandom, lag, touch, gfx, room: roomFor,
     playing: () => phase === 'play',
-    register(gid, g) { GAMES[gid] = g; },
+    register(gid, g) { if (inFile()) GAMES[gid] = g; },
     // For 3D games: gives the graphics memory back when the game is closed. A game calls it from stop() with its three.js
     // renderer and forgets its scene, so the next time it is opened it builds a new one. Without this every 3D game
     // that was played stays in the phone's graphics memory until the page is closed.

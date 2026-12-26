@@ -7,10 +7,13 @@
    me is { rank, score } for that name's best score (also when it is outside the top 10), or null.
    Names belong to one player. The first player to use a name claims it with a 4-digit PIN they pick; after that the name
    only works with that PIN (on any device). Two players can have the same PIN, since it always goes with the name.
-   A wrong PIN is always answered with "Wrong PIN", and never makes a new player (see login()).
+   A wrong PIN is always answered with "This name is taken", and never makes a new player (see login()).
    POST /api/name { name, pin[, was] }    -> { ok: true, name, created }   (claims a free name, or checks the PIN)
    Scores also need the name's PIN, and a free name is claimed by its first score. Not with auto: 1, which a device adds to
    a score it sends by itself: then a free name is refused like a wrong PIN, and the device asks for the name and PIN again.
+   A score that would be in the top 10 also has to come with the game it was made in: run and sum (see "Real games only"
+   further down). Without that the answer has held: true, and the score waits for the owner on the admin page.
+   POST /api/run { game }                 -> { ok: true, run }   (a game starts)
    Which games are played most (the front page puts those first):
    GET  /api/plays                        -> { days: 30, plays: { ski: 120, snake: 80, ... } }   (the last 30 days)
                                              also week: { ski: 40, ... } (the last 7 days, today too) and lastweek: {...}
@@ -154,7 +157,7 @@ async function nameOf(db, body, who) {
   if (me.status === 400 || await taken(name)) return { name };
   // The wrong PIN for LI, typed as ÓLI: a mistake if there was a LI before the new spelling came. A newer LI is somebody else.
   if (old.at >= NEW_SPELLING && !(await scored(was, NEW_SPELLING))) return { name };
-  return me.status === 403 ? { ...me, error: `Wrong PIN for ${was} (your name used to be saved like that). Not you? Then type ${name}.` } : me;
+  return me.status === 403 ? { ...me, error: `The name ${was} is taken (your name used to be saved like that). If it is yours, the PIN is wrong: try again. If not, type ${name}.` } : me;
 }
 
 /* ---------- Kept in memory ----------
@@ -279,7 +282,7 @@ async function login(db, name, pin, who) {
   if (!row.results[0]) return { error: 'Too many new names from here. Try again in an hour.', status: 429 };
   if (row.results[0].pin === hash) return { created: false };
   wrongPins(who, 1);
-  return { error: 'Wrong PIN for that name. Try again. Not your name? Pick another one.', status: 403, taken: true };
+  return { error: 'This name is taken. If it is yours, the PIN is wrong: try again. If not, pick another name.', status: 403, taken: true };
 }
 // For what a device sends by itself (its profile, a run for the TV, a score with auto): the same check, but it never claims
 // a free name. Otherwise a device that is still signed in would take a name back with the old PIN right after the owner
@@ -287,6 +290,91 @@ async function login(db, name, pin, who) {
 async function loginOnly(db, name, pin, who) {
   const has = await db.prepare('SELECT 1 AS yes FROM players WHERE name = ?').bind(name).first();
   return has ? login(db, name, pin, who) : { error: 'Nobody has this name right now.', status: 403, taken: true };
+}
+
+/* ---------- Real games only ----------
+   A score typed in by hand (with the browser's tools, or by changing what is saved on a device) must not get on a board.
+   So every game asks for a ticket when it starts (POST /api/run) and sends it along with its score: run is the ticket, and
+   sum ties it to that score. The ticket says when the game started and is signed with a key only this server has, so nobody
+   can make one up. A score is real when
+   - its ticket is for that game, at most RUN_KEPT old, and not used by another name,
+   - sum fits the score,
+   - the game lasted long enough for that many points (PACE).
+   A score that is not proven that way is not thrown away: a game that was started without internet has no ticket, and neither
+   has a best from before December 2026. Outside the top 10 it is saved as always. One that would be in the top 10 is put in
+   table held, and the owner puts it on the board or not (the admin page, "Scores to check"). After HELD_DAYS it is deleted.
+   This stops scores made up by hand. It can't stop everything: the games run in the player's own browser. So the owner can
+   still take any score off.
+   The tables are made here the first time they are needed:
+   - runs: the tickets that were used, and by which name. Kept as long as a ticket works.
+   - held: the scores that wait. why: 'run' (no good ticket) or 'fast' (too many points for the time).
+   - secrets: the key, made here the first time. It never leaves the server. */
+const RUN_KEPT = 30 * 864e5;
+const HELD_DAYS = 30;
+const RUN_OF = { __proto__: null, gpharbour: 'gp', gpvalley: 'gp', gpdunes: 'gp', slicerush: 'slice' }; // Boards of a game that has more than one.
+// The most points somebody can have after t seconds (for the games where fewer is better: whether s is possible after t seconds).
+// Far above what the best players do, so nobody real is ever stopped. A new game with a board needs a line here: without one
+// only its ticket is looked at.
+const upTo = (start, each) => (s, t) => s <= start + each * t;
+const lasts = (secs) => (s, t) => t >= secs;
+const lap = (s, t) => t >= s / 100 * 0.95; // The lap itself has to fit in the game.
+const PACE = {
+  __proto__: null,
+  snake: upTo(10, 2.5), runner: upTo(300, 120), pong: upTo(3, 1), invaders: upTo(200, 130), flappy: upTo(5, 3),
+  breakout: (s, t) => s <= 200 * (t / 6 + 1) ** 2, // The points for a brick grow with every wall.
+  snapgrid: (s, t) => s <= 1000 + 100 * t + 5 * t * t, // And here with the combo.
+  muncher: upTo(3500, 250), rhythm: upTo(1000, 500), chase: upTo(500, 100), ski: upTo(30000, 3000), tower: upTo(500, 400),
+  fishing: upTo(3000, 400), stack: upTo(5, 4), words: upTo(200, 40), higherlower: upTo(3, 1.5), pool: upTo(1500, 30),
+  pingpong: upTo(200, 5), slice: upTo(100, 30), slicerush: upTo(100, 30), wingsuit: upTo(30000, 3500),
+  memory: lasts(5), minigolf: lasts(15), lights: lasts(8), gpharbour: lap, gpvalley: lap, gpdunes: lap,
+};
+const LEVEL_MOST = 2000; // Flip Rider's score is the total of its levels, so one game can only add one level to it.
+let runTables = false, runKey = null;
+async function makeRunTables(db) {
+  if (runTables) return;
+  await db.batch([
+    db.prepare('CREATE TABLE IF NOT EXISTS runs (id TEXT PRIMARY KEY, name TEXT NOT NULL, at INTEGER NOT NULL) WITHOUT ROWID'),
+    db.prepare('CREATE TABLE IF NOT EXISTS held (game TEXT NOT NULL, name TEXT NOT NULL, score INTEGER NOT NULL, at INTEGER NOT NULL, why TEXT NOT NULL, PRIMARY KEY (game, name))'),
+    db.prepare('CREATE TABLE IF NOT EXISTS secrets (k TEXT PRIMARY KEY, v TEXT NOT NULL)'),
+  ]);
+  runTables = true;
+}
+async function getRunKey(db) {
+  if (runKey) return runKey;
+  await makeRunTables(db);
+  const ask = () => db.prepare("SELECT v FROM secrets WHERE k = 'run'").first();
+  let row = await ask();
+  if (!row) {
+    await db.prepare("INSERT INTO secrets (k, v) VALUES ('run', ?) ON CONFLICT DO NOTHING").bind(b64url(crypto.getRandomValues(new Uint8Array(32)))).run();
+    row = await ask(); // Another copy of this Worker may have been first: then everybody uses that one.
+  }
+  return (runKey = await crypto.subtle.importKey('raw', unb64url(row.v), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']));
+}
+const runText = (game, at, id) => new TextEncoder().encode(['run', game, at, id].join('|'));
+async function startRun(db, game) {
+  if (!GAMES[game] || GAMES[game].noBoard) return json({ error: 'Unknown game' }, 400);
+  const at = Date.now().toString(36), id = b64url(crypto.getRandomValues(new Uint8Array(12)));
+  const sign = await crypto.subtle.sign('HMAC', await getRunKey(db), runText(game, at, id));
+  return json({ ok: true, run: [at, id, b64url(new Uint8Array(sign))].join('.') });
+}
+// js/arcade.js and games/wingsuit/board.js do exactly the same.
+function runSum(text) {
+  let a = 0x811c9dc5, b = 0x41c6ce57;
+  for (let i = 0; i < text.length; i++) { const c = text.charCodeAt(i); a = Math.imul(a ^ c, 0x9e3779b1); b = Math.imul(b ^ c, 0x5f356495); a ^= a >>> 15; b ^= b >>> 13; }
+  return (a >>> 0).toString(36) + (b >>> 0).toString(36);
+}
+// Answers { id } when the score comes from a real game, or { why }. best: the name's best on that board so far, or null.
+async function realRun(db, body, name, score, best, now) {
+  const m = /^([0-9a-z]{6,12})\.([A-Za-z0-9_-]{16})\.([A-Za-z0-9_-]{43})$/.exec(typeof body.run === 'string' ? body.run : '');
+  if (!m || body.sum !== runSum([body.run, body.game, score].join('|'))) return { why: 'run' };
+  const at = parseInt(m[1], 36), id = m[2];
+  if (!(at <= now + 60000 && now - at < RUN_KEPT)) return { why: 'run' };
+  if (!await crypto.subtle.verify('HMAC', await getRunKey(db), unb64url(m[3]), runText(RUN_OF[body.game] || body.game, m[1], id))) return { why: 'run' };
+  const used = await db.prepare('SELECT name FROM runs WHERE id = ?').bind(id).first();
+  if (used && used.name !== name) return { why: 'run' }; // The same name again: the first answer got lost on the way.
+  const secs = Math.max(0, now - at) / 1000, pace = PACE[body.game];
+  if ((pace && !pace(score, secs)) || (body.game === 'fliprider' && score > (best || 0) + LEVEL_MOST)) return { why: 'fast' };
+  return { id };
 }
 
 /* ---------- Plays ----------
@@ -349,7 +437,7 @@ async function addPlay(db, game, who) {
     const row = await db.prepare('INSERT INTO plays (game, day, n) VALUES (?, ?, 1) ON CONFLICT (game, day) DO UPDATE SET n = n + 1 RETURNING n').bind(game, day).first();
     // Tidying reads both tables from end to end, so it is only done at a game's first play of the day, not at every play
     // (the free plan counts every row read).
-    if (row && row.n === 1) await makeAdminTables(db), await makeSaveTable(db), await makeTalkTables(db), await db.batch([
+    if (row && row.n === 1) await makeAdminTables(db), await makeSaveTable(db), await makeTalkTables(db), await makeRunTables(db), await db.batch([
       db.prepare('DELETE FROM played WHERE day < ?').bind(dayOf(now - 864e5)),
       db.prepare('DELETE FROM plays WHERE day < ?').bind(dayOf(now - KEEP_PLAYS * 864e5)),
       db.prepare('DELETE FROM saves WHERE since < ?').bind(now - WINDOW),
@@ -357,6 +445,8 @@ async function addPlay(db, game, who) {
       db.prepare('DELETE FROM oops WHERE day < ?').bind(dayOf(now - OOPS_DAYS * 864e5)),
       db.prepare('DELETE FROM oopsed WHERE day < ?').bind(day),
       oldTries(db, now),
+      db.prepare('DELETE FROM runs WHERE at < ?').bind(now - RUN_KEPT),
+      db.prepare('DELETE FROM held WHERE at < ?').bind(now - HELD_DAYS * 864e5),
       db.prepare('DROP TABLE IF EXISTS guesses'), // Wrong PINs were kept here until December 2026.
       ...oldTalks(db, now),
     ]);
@@ -481,6 +571,32 @@ async function readNews(db) {
    POST /api/profile { name, pin, data }  -> the same, after saving data as the new copy
    best is { game: score } from the all-time board, and lower lists the games where fewer is better.
    The table is made here the first time it's needed, so no SQL has to be run in the D1 Console for this. */
+// A new copy never takes anything away: every badge, fish and day stays, a count or a best only gets better, and the streak that
+// was played last counts. So somebody who gets into a name can't wipe what its player has. js/arcade.js merges the same way
+// (mergeProgress() and mergeBest()): change both together.
+const isObj = (o) => !!o && typeof o === 'object' && !Array.isArray(o), listOf = (l) => (Array.isArray(l) ? l : []);
+const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+function mergeCopies(a, b, now) { // a: the new copy, b: the one that is saved.
+  if (!isObj(b)) return a;
+  const low = (k) => k === 'gp' || !!(GAMES[k] && GAMES[k].lowerWins), best = Object.assign({}, isObj(b.best) ? b.best : {});
+  for (const [k, v] of Object.entries(isObj(a.best) ? a.best : {})) if (typeof v === 'number' && (typeof best[k] !== 'number' || (low(k) ? v < best[k] : v > best[k]))) best[k] = v;
+  const p = isObj(a.progress) ? a.progress : {}, q = isObj(b.progress) ? b.progress : {}, out = Object.assign({}, q, p);
+  const sp = isObj(p.streak) ? p.streak : {}, sq = isObj(q.streak) ? q.streak : {}, max = dayOf(now + 2 * 864e5);
+  const real = (d) => (String(d || '') <= max ? String(d || '') : ''), lp = real(sp.last), lq = real(sq.last);
+  const s = lp > lq ? sp : lq > lp ? sq : num(sp.n) >= num(sq.n) ? sp : sq, o = s === sp ? sq : sp;
+  const dayNo = (d) => Math.round(Date.parse(d + 'T12:00:00Z') / 864e5), gap = dayNo(real(s.last)) - dayNo(real(o.last));
+  const n = gap >= 0 && gap <= num(s.n) ? Math.max(num(s.n), num(o.n) + gap) : num(s.n);
+  out.streak = { n, best: Math.max(num(sp.best), num(sq.best), n), last: real(s.last) };
+  for (const k of ['total', 'bests', 'words', 'saved', 'sent', 'beat']) out[k] = Math.max(num(p[k]), num(q[k]));
+  out.played = {};
+  for (const m of [p.played, q.played]) if (isObj(m)) for (const [k, v] of Object.entries(m)) out.played[k] = Math.max(out.played[k] || 0, num(v));
+  out.flags = Object.assign({}, isObj(q.flags) ? q.flags : {}, isObj(p.flags) ? p.flags : {});
+  for (const k in q.flags) if (q.flags[k] && !out.flags[k]) out.flags[k] = q.flags[k];
+  out.badges = {}; // Each badge keeps the day it was first earned.
+  for (const m of [p.badges, q.badges]) if (isObj(m)) for (const [k, v] of Object.entries(m)) { const t = num(v); if (t && (!out.badges[k] || t < out.badges[k])) out.badges[k] = t; }
+  for (const k of ['dailyDays', 'ladderDays']) out[k] = [...new Set([...listOf(p[k]), ...listOf(q[k])].map(String))].sort().slice(-400);
+  return Object.assign({}, b, a, { best, progress: out, fish: [...new Set([...listOf(a.fish), ...listOf(b.fish)].filter((f) => typeof f === 'string'))] });
+}
 const PROFILE_MAX = 20000; // Letters in one saved copy. A busy player's is about 3000. With every badge and more than a year of Daily Challenges it is about 15000.
 let profileTable = false;
 async function profile(db, body, who) {
@@ -495,12 +611,15 @@ async function profile(db, body, who) {
   let data = null;
   if (body.data !== undefined && body.data !== null) {
     if (typeof body.data !== 'object' || Array.isArray(body.data)) return json({ error: 'Bad request' }, 400);
-    const text = JSON.stringify(body.data);
-    if (text.length > PROFILE_MAX) return json({ error: 'Too much to save.' }, 413);
+    if (JSON.stringify(body.data).length > PROFILE_MAX) return json({ error: 'Too much to save.' }, 413);
     if (!await maySave(db, 'copy ' + who, Date.now(), COPY_LIMIT)) return json({ error: 'Slow down! Try again in a few minutes.' }, 429);
-    await db.prepare('INSERT INTO profiles (name, data, at) VALUES (?, ?, ?) ON CONFLICT (name) DO UPDATE SET data = excluded.data, at = excluded.at')
+    const old = await db.prepare('SELECT data FROM profiles WHERE name = ?').bind(name).first();
+    let was = null; try { was = old && JSON.parse(old.data); } catch (e) {}
+    data = mergeCopies(body.data, was, Date.now());
+    const text = JSON.stringify(data);
+    if (text.length > PROFILE_MAX) return json({ error: 'Too much to save.' }, 413); // What is saved stays.
+    if (!old || text !== old.data) await db.prepare('INSERT INTO profiles (name, data, at) VALUES (?, ?, ?) ON CONFLICT (name) DO UPDATE SET data = excluded.data, at = excluded.at')
       .bind(name, text, Date.now()).run();
-    data = body.data;
   } else {
     const row = await db.prepare('SELECT data FROM profiles WHERE name = ?').bind(name).first();
     try { data = row ? JSON.parse(row.data) : null; } catch (e) { data = null; }
@@ -799,12 +918,13 @@ async function handle(request, env) {
   const isLikes = url.pathname === '/api/likes';
   const isTv = url.pathname === '/api/tv';
   const isNews = url.pathname === '/api/news';
-  if (url.pathname !== '/api/scores' && !isName && !isPlays && !isProfile && !isLikes && !isTv && !isNews) return json({ error: 'Not found' }, 404);
+  const isRun = url.pathname === '/api/run';
+  if (url.pathname !== '/api/scores' && !isName && !isPlays && !isProfile && !isLikes && !isTv && !isNews && !isRun) return json({ error: 'Not found' }, 404);
   if (isPlays && request.method === 'GET') return getPlays(env.DB);
   if (isTv && request.method === 'GET') return getTape(env.DB, url);
   if (isNews) return request.method === 'GET' ? getNews(env.DB) : json({ error: 'Method not allowed' }, 405);
 
-  if (request.method === 'GET' && !isName && !isProfile && !isLikes) {
+  if (request.method === 'GET' && !isName && !isProfile && !isLikes && !isRun) {
     const game = url.searchParams.get('game');
     if (!GAMES[game]) return json({ error: 'Unknown game' }, 400);
     const asker = cleanName(url.searchParams.get('name'));
@@ -819,6 +939,7 @@ async function handle(request, env) {
   try { body = await request.json(); } catch (e) { return json({ error: 'Bad request' }, 400); }
   if (!body || typeof body !== 'object') return json({ error: 'Bad request' }, 400);
   if (['game', 'name', 'was', 'mid', 'pin', 'score', 'dev'].some((k) => body[k] !== null && typeof body[k] === 'object')) return json({ error: 'Bad request' }, 400);
+  if (isRun) return startRun(env.DB, body.game);
   const now = Date.now();
   const who = await visitor(request, env);
   if (isPlays) return addPlay(env.DB, body.game, who);
@@ -844,6 +965,20 @@ async function handle(request, env) {
 
   if (!await maySave(env.DB, who, now)) return json({ error: 'Slow down! Try again in a few minutes.' }, 429);
 
+  // Was it made in a real game? If not, and it would be in the top 10, it waits for the owner ("Real games only" above).
+  await makeRunTables(env.DB);
+  const own = await env.DB.prepare('SELECT score FROM best WHERE game = ? AND name = ?').bind(body.game, name).first();
+  const better = !own || (rules.lowerWins ? score < own.score : score > own.score);
+  const real = better ? await realRun(env.DB, body, name, score, own && own.score, now) : {};
+  if (real.why) {
+    const { n } = await env.DB.prepare(`SELECT COUNT(*) AS n FROM (SELECT 1 FROM best WHERE game = ?1 AND name != ?2 AND score ${rules.lowerWins ? '<=' : '>='} ?3 LIMIT ${TOP})`).bind(body.game, name, score).first();
+    if (n < TOP) {
+      await env.DB.prepare(`INSERT INTO held (game, name, score, at, why) VALUES (?, ?, ?, ?, ?) ON CONFLICT (game, name)
+        DO UPDATE SET score = excluded.score, at = excluded.at, why = excluded.why WHERE excluded.score ${rules.lowerWins ? '<' : '>'} held.score`).bind(body.game, name, score, now, real.why).run();
+      return json(await crowned(env.DB, body.game, name, Object.assign({ ok: true, all: true, held: true, name }, await board(env.DB, body.game, name))));
+    }
+  }
+
   const before = await champion(env.DB, body.game); // Who wears the crown now, to see if this score takes it ("Crowns" above).
   // The score is kept only when it beats that name's best.
   const beats = rules.lowerWins ? 'excluded.score < best.score' : 'excluded.score > best.score';
@@ -851,6 +986,10 @@ async function handle(request, env) {
     env.DB.prepare('SELECT 1 AS yes FROM best WHERE game = ? AND name = ?').bind(body.game, name),
     env.DB.prepare(`INSERT INTO best (game, name, score, at) VALUES (?, ?, ?, ?)
       ON CONFLICT (game, name) DO UPDATE SET score = excluded.score, at = excluded.at WHERE ${beats}`).bind(body.game, name, score, now),
+    ...(real.id ? [
+      env.DB.prepare('INSERT INTO runs (id, name, at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING').bind(real.id, name, now),
+      env.DB.prepare(`DELETE FROM held WHERE game = ? AND name = ? AND score ${rules.lowerWins ? '>=' : '<='} ?`).bind(body.game, name, score), // This one is as good, and it needs no check.
+    ] : []),
   ]);
   if (!had.results[0] && kept.sizes[body.game]) kept.sizes[body.game].n++; // One more name on this board.
   const out = await crowned(env.DB, body.game, name, Object.assign({ ok: true, all: true, name }, await board(env.DB, body.game, name)), before);
@@ -1005,6 +1144,8 @@ async function hereNow(db) {
      remove  { game, name }  takes one score off a board. It goes to table bin, so it can be put back for BIN_DAYS days
      wipe    { name }        takes a name off every board (also to the bin)
      restore { game, name }  puts a removed score back, unless the name has set a better one since
+     heldok  { game, name }  puts a score that waits ("Real games only" above) on the board, unless the name has a better one there
+     heldno  { game, name }  deletes a score that waits
      ban     { name }        takes the name off every board and locks it: its PIN is replaced by the word in BANNED,
                              which no PIN can ever match, so nobody can use the name again
      unban   { name }        frees a banned name: the next player to use it picks a new PIN (and gets nothing of the old player's)
@@ -1020,7 +1161,7 @@ async function hereNow(db) {
      talks, talk, talkreply, talkset, talkblock, talkdelete, talkpause     the players' private messages (see "Talk to
                              Jurtu: the owner's side" at the end of this file)
    Tables bin, oops and oopsed are made here the first time they are needed. */
-const ADMIN_V = 3; // The admin page shows a note when this number is lower than the one it was written for.
+const ADMIN_V = 4; // The admin page shows a note when this number is lower than the one it was written for.
 const ADMIN_MIN = 12; // The shortest password that is accepted as ADMIN_KEY.
 const ADMIN_TRIES = 3; // Wrong passwords one visitor can send in ADMIN_WINDOW...
 const ADMIN_ALL_TRIES = 15; // ...and everyone together.
@@ -1048,6 +1189,7 @@ async function makeAdminTables(db) {
   await makeLikeTables(db);
   await makeOopsTables(db);
   await makeTalkTables(db);
+  await makeRunTables(db);
   await db.batch([
     db.prepare('CREATE TABLE IF NOT EXISTS bin (game TEXT NOT NULL, name TEXT NOT NULL, score INTEGER NOT NULL, at INTEGER NOT NULL, gone INTEGER NOT NULL, PRIMARY KEY (game, name))'),
     db.prepare('CREATE TABLE IF NOT EXISTS profiles (name TEXT PRIMARY KEY, data TEXT NOT NULL, at INTEGER NOT NULL)'),
@@ -1077,7 +1219,7 @@ function toBin(db, name, game, now) {
 async function adminSee(db) {
   const now = Date.now(), today = dayOf(now), start = Date.parse(today), month = dayOf(now - 29 * 864e5);
   // One trip to the database for the whole page.
-  const [plays, seen, thumbs, tops, newest, scores, people, banned, crashes, bin, wait] = await db.batch([
+  const [plays, seen, thumbs, tops, newest, scores, people, banned, crashes, bin, wait, held] = await db.batch([
     db.prepare('SELECT game, day, n FROM plays WHERE day >= ? ORDER BY day').bind(month),
     db.prepare('SELECT day, COUNT(DISTINCT who) AS n FROM played WHERE day >= ? GROUP BY day').bind(dayOf(now - 864e5)),
     db.prepare('SELECT game, n FROM liked WHERE n > 0'),
@@ -1094,6 +1236,7 @@ async function adminSee(db) {
       FROM oops WHERE day >= ? GROUP BY game, text ORDER BY last DESC LIMIT 100`).bind(dayOf(now - 6 * 864e5), month),
     db.prepare('SELECT game, name, score, at, gone FROM bin WHERE gone >= ? ORDER BY gone DESC LIMIT 200').bind(now - BIN_DAYS * 864e5),
     db.prepare(TALK_WAIT),
+    db.prepare('SELECT game, name, score, at, why FROM held WHERE at >= ? ORDER BY at DESC LIMIT 200').bind(now - HELD_DAYS * 864e5),
   ]);
   const boards = {};
   for (const g in GAMES) boards[g] = { n: 0, top: null, low: !!GAMES[g].lowerWins, off: !hasBoard(g) };
@@ -1119,6 +1262,7 @@ async function adminSee(db) {
     boards, likes,
     newest: newest.results.filter((r) => GAMES[r.game]).map((r) => ({ game: r.game, name: r.name, score: r.score, at: r.at, near: near(r.game, r.score) })),
     crashes: crashes.results, bin: bin.results.filter((r) => GAMES[r.game]), banned: banned.results, wait: wait.results[0].n,
+    held: held.results.filter((r) => GAMES[r.game]),
   });
 }
 async function adminName(db, name) {
@@ -1225,10 +1369,26 @@ async function admin(request, env, ctx) {
     forgetKept();
     return json({ ok: true, kept: !done[0].meta.changes });
   }
+  if (act === 'heldok' || act === 'heldno') {
+    const rules = GAMES[body.game], drop = db.prepare('DELETE FROM held WHERE game = ? AND name = ?').bind(body.game, name);
+    if (!rules) return json({ error: 'Unknown game' }, 400);
+    if (act === 'heldno') { await drop.run(); return json({ ok: true }); }
+    const beats = rules.lowerWins ? 'excluded.score < best.score' : 'excluded.score > best.score';
+    const [there, done] = await db.batch([
+      db.prepare('SELECT 1 AS yes FROM held WHERE game = ? AND name = ?').bind(body.game, name),
+      db.prepare(`INSERT INTO best (game, name, score, at) SELECT game, name, score, at FROM held WHERE game = ? AND name = ?
+        ON CONFLICT (game, name) DO UPDATE SET score = excluded.score, at = excluded.at WHERE ${beats}`).bind(body.game, name),
+      drop,
+    ]);
+    if (!there.results[0]) return json({ error: 'That score is not waiting anymore.' }, 400);
+    forgetKept();
+    return json({ ok: true, kept: !done.meta.changes });
+  }
   if (act === 'ban') {
     const done = await db.batch([
       db.prepare('INSERT INTO players (name, pin, at) VALUES (?, ?, ?) ON CONFLICT (name) DO UPDATE SET pin = excluded.pin, at = excluded.at').bind(name, BANNED, now),
       ...toBin(db, name, null, now),
+      db.prepare('DELETE FROM held WHERE name = ?').bind(name),
     ]);
     forgetKept();
     return json({ ok: true, name, n: done[2].meta.changes });
@@ -1252,7 +1412,7 @@ async function admin(request, env, ctx) {
     await makeCrownTable(db);
     // Every table that has a player's name in it. A new one must be added here too (and to privacy.html).
     const done = await db.batch([
-      ...['best', 'bin', 'profiles', 'tapes', 'crowntapes', 'crowns'].map((t) => db.prepare(`DELETE FROM ${t} WHERE name = ?`).bind(name)),
+      ...['best', 'bin', 'profiles', 'tapes', 'crowntapes', 'crowns', 'held', 'runs'].map((t) => db.prepare(`DELETE FROM ${t} WHERE name = ?`).bind(name)),
       // "TEDDA took the crown from OLIVER": TEDDA's crown stays, without the name it was taken from.
       db.prepare("UPDATE crowns SET was = '', was_score = 0 WHERE was = ?").bind(name),
       db.prepare("UPDATE crowntapes SET was = '' WHERE was = ?").bind(name),
