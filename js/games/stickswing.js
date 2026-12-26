@@ -549,7 +549,7 @@
     get W() { layout(); return view.W; }, get H() { return view.H; },
     level: 0, falls: 0, page: false, over: null, cur: 0,
 
-    reset() { this.save = loadSave(); this.page = false; this.start(this.save.at); },
+    reset() { this.save = loadSave(); this.page = false; this.start(this.save.at); this.untouched = true; },
     // The game can be open in two tabs: what the other one saved is put together with this one, so no cleared level gets lost.
     store() { const s = this.save, o = loadSave(); s.open = Math.max(s.open, o.open); for (const k in o.best) if (o.best[k] > 0 && !(s.best[k] <= o.best[k])) s.best[k] = o.best[k]; kept = s; try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} },
     // Opens a level, or starts the same one again.
@@ -590,6 +590,7 @@
     },
     // The button. A press that turns out to be on a small button of the picture (point() comes right after) is taken back.
     press(down) {
+      this.untouched = false;
       if (!down && this.wait) { this.go(); return; } // A tap beside the picture (no point() came), on the card after a win.
       this.tapped = down; const r = this.run; if (this.page) return;
       if (r.mode === 'won') { if (down && r.downT > 0.6) this.wait = true; return; } r.held = down; if (down) r.tap = true; // Even the shortest tap starts the level.
@@ -604,7 +605,7 @@
     go() { this.wait = false; if (this.run.mode !== 'won') return; snd.click(); if (this.level === LEVELS.length - 1) this.open(); else this.start(this.level + 1); },
     open() { this.page = true; this.cur = this.level; this.over = null; },
     click(id) {
-      snd.click(); this.over = null;
+      this.untouched = false; snd.click(); this.over = null;
       if (id === 'levels') this.open(); if (id === 'close') { this.page = false; if (this.run.mode !== 'ready') this.start(this.level); }
       if (id === 'again') this.start(this.level); if (id === 'skip') { this.save.open = Math.max(this.save.open, this.level + 2); this.start(this.level + 1); this.store(); }
       if (id[0] === 'l' && id !== 'levels') { const i = Number(id.slice(1)); if (i < this.save.open) { this.page = false; this.start(i); this.store(); } }
@@ -631,10 +632,10 @@
   };
   // Another player on this device (OWN_SAVES in js/arcade.js): their own levels.
   if (Arcade.on) Arcade.on('own', () => { kept = null; if (game.save) game.save = loadSave(); });
-  // This player's own levels from another device (SAVES in js/arcade.js). If nothing is going on yet, the level they had come to there.
+  // This player's own levels from another device (SAVES in js/arcade.js). If they have only just opened the game: the level they had come to there.
   if (Arcade.on) Arcade.on('saves', () => {
     if (!game.save) return; kept = null; game.save = loadSave();
-    if ((Arcade.current() || {}).id === 'stickswing' && game.run.mode === 'ready' && !game.page && game.save.at !== game.level) game.start(game.save.at);
+    if ((Arcade.current() || {}).id === 'stickswing' && game.untouched && game.save.at !== game.level) game.start(game.save.at);
   });
   Arcade.register('stickswing', game);
 })();

@@ -698,7 +698,7 @@
     if (me) {
       const p = document.createElement('p');
       p.append('Playing as ');
-      const b = document.createElement('b'); b.textContent = me.name; p.append(b, '. Your scores, badges and game progress save by themselves, on every device where you use this name.');
+      const b = document.createElement('b'); b.textContent = me.name; p.append(b, '. Your scores, badges and levels save by themselves, on every device where you use this name.');
       const change = document.createElement('button'); change.className = 'link'; change.textContent = 'Switch player';
       change.addEventListener('click', () => {
         const now = player.get(); // Another tab can have switched player since this was painted.
@@ -711,7 +711,7 @@
     }
     const tag = document.createElement('p'); tag.className = 'dtag'; tag.textContent = 'YOUR LEADERBOARD NAME';
     const help = document.createElement('p'); help.className = 'whohelp';
-    help.textContent = 'New name? Make up any 4-digit PIN and remember it. On another phone or computer, type the same name and PIN to get your scores, badges and game progress there too.';
+    help.textContent = 'New name? Make up any 4-digit PIN and remember it. On another phone or computer, type the same name and PIN to get your scores, badges and levels there too.';
     const form = nameForm('Save name', async (name, pin, was) => {
       const { error } = await signIn(name, pin, was);
       return error || null;
@@ -719,7 +719,7 @@
     who.append(tag);
     if (whoLeft) {
       const n = document.createElement('p'); n.className = 'lbmsg';
-      n.textContent = whoLeft + '\'s scores, badges and game progress are kept with that name and its PIN. A new name starts from zero.';
+      n.textContent = whoLeft + '\'s scores, badges and levels are kept with that name and its PIN. A new name starts from zero.';
       who.append(n);
     }
     if (whoNote) { const n = document.createElement('p'); n.className = 'lbmsg'; n.textContent = whoNote; who.append(n); }
@@ -732,7 +732,7 @@
     if (error) return { error };
     signedIn(data.name, pin); whoLeft = '';
     if (!player.get()) return { error: 'Your name could not be kept in this browser: its storage is full or blocked.' };
-    whoNote = data.created ? 'Name saved! Remember your PIN for your other devices.' : 'Welcome back, ' + data.name + '! Your scores, badges and game progress from your other devices are on their way.';
+    whoNote = data.created ? 'Name saved! Remember your PIN for your other devices.' : 'Welcome back, ' + data.name + '! Your scores, badges and levels from your other devices are on their way.';
     paintWho(); sync();
     return { data };
   }
@@ -753,7 +753,7 @@
       '<form class="sbox" novalidate>' +
       '<div class="sicon" aria-hidden="true">👋</div>' +
       '<h2 id="signin-title">Don’t forget to sign in</h2>' +
-      '<p class="slead">Save your scores, badges and game progress on every device, and get your name on the leaderboard.</p>' +
+      '<p class="slead">Save your scores, badges and levels on every device, and get your name on the leaderboard.</p>' +
       '<div class="snew"><p><b>New here?</b> Pick any name and make up a 4-digit PIN. That creates your account, no email needed.</p>' +
       '<p><b>Played before?</b> Type the same name and PIN.</p></div>' +
       '<label class="sfield"><span>Name</span><input name="name" maxlength="12" autocomplete="nickname" autocapitalize="characters" spellcheck="false" placeholder="e.g. OLIVER"></label>' +
@@ -787,7 +787,7 @@
       form.classList.add('done');
       form.innerHTML = '<div class="sicon" aria-hidden="true">🎉</div><h2></h2><p class="slead"></p>';
       form.querySelector('h2').textContent = (data.created ? 'Welcome, ' : 'Welcome back, ') + data.name + '!';
-      form.querySelector('.slead').textContent = data.created ? 'You’re signed in. Remember your PIN for your other devices.' : 'You’re signed in. Your scores, badges and game progress are on their way.';
+      form.querySelector('.slead').textContent = data.created ? 'You’re signed in. Remember your PIN for your other devices.' : 'You’re signed in. Your scores, badges and levels are on their way.';
       setTimeout(close, 1800);
     });
     document.body.appendChild(pop);
@@ -914,23 +914,28 @@
   /* ----- How far you got inside a game -----
      In these games the player gets further and further (levels, coins, a shop), so the game's own save goes along with the name
      as well: `saves` in the copy on the server, one save per game.
-     Which save is newer is not asked from a clock (a clock can be wrong). "arcade:saves-seen" keeps, for each game, the save that
-     this device and the server had in common last. One that is still the same as that was not played on since, so the other
-     one is newer. When both were played on (without internet, or before a device signed in) none is, and this device's goes first.
-     both(first, second) makes one save out of the two; first is the newer one, and it wins when they are equally far. Money is
-     never added up or mixed: it comes from one of the two, together with what was bought with it. So coins that were spent on
-     the phone are spent on the computer too.
-     again: the game can be started over. Then the newer save counts as it is, also when it is less far.
-     ok(): is it a save at all?
-     A new game: add it here, list its key in OWN_SAVES, and let the game read its save again when 'saves' comes. Keep a save
-     small (these three are about 4,000 letters together): the server takes at most 20,000 for everything of a name. */
+     both(first, second) makes one save out of two. It must not matter which one arrived last: answers can come late, two tabs
+     can sync at once and a phone can fall asleep half way. So the save that is further always wins, by numbers that only go up
+     while somebody plays: far() lists them, the first one that differs decides. It is never the time on a clock, which can be
+     wrong. Money is never added up or mixed: it comes from one of the two, together with what was bought with it. And buying
+     something counts as further, so coins that were spent on the phone are spent on the computer too.
+     "arcade:saves-seen" keeps the save that this device and the server had in common last. It is only used when two saves are
+     equally far (say, another bike was picked: the side that changed goes first), and to know if something has to go up.
+     A new game: add it here, list its key in OWN_SAVES, and let the game read its save again when 'saves' comes. Its save must
+     say how far it is, also after "start over" (see starts), and stay small (these three are about 4,000 letters together):
+     the server takes at most 20,000 for everything of a name. ok(): is it a save at all? */
   const COPY_MOST = 19000;
   const least = (x, y) => (num(x) > 0 && !(num(y) > 0 && num(y) < num(x)) ? num(x) : num(y)); // The shorter time. 0 is no time.
+  const total = (v) => (typeof v === 'number' ? num(v) : v && typeof v === 'object' ? Object.values(v).reduce((a, x) => a + total(x), 0) : 0); // Every number in it.
+  const further = (a, b, far) => { const x = far(a), y = far(b), i = x.findIndex((v, n) => v !== y[n]); return i >= 0 && y[i] > x[i] ? b : a; };
   // All the coins somebody ever got in Flip Rider: what is left, the bikes and the steps of the upgrades (the prices in js/games/fliprider.js).
-  const riderWorth = (s) => num(s.coins) + (Array.isArray(s.own) ? s.own : []).reduce((a, b) => a + num([0, 250, 600, 1100, 1800][b]), 0)
-    + Object.values(isObj(s.up) ? s.up : {}).flat().reduce((a, n) => a + num([0, 40, 130, 290, 540][n]), 0);
+  // A save from before the garage has no list of bikes: then the game gives the ones that were open for that many stars.
+  const riderWorth = (s) => {
+    const stars = Object.values(s.lv).reduce((a, v) => a + num(v && v.st), 0), own = Array.isArray(s.own) ? s.own : [stars >= 15 ? 1 : 0, stars >= 35 ? 3 : 0];
+    return num(s.coins) + own.reduce((a, b) => a + num([0, 250, 600, 1100, 1800][b]), 0) + Object.values(isObj(s.up) ? s.up : {}).flat().reduce((a, n) => a + num([0, 40, 130, 290, 540][n]), 0);
+  };
   const SAVES = {
-    // The best of every level from both, and the garage (coins, bikes, upgrades) of the one that has earned the most.
+    // The best of every level from both, and the garage (coins, bikes, upgrades) of the one that has earned the most, then spent the most.
     fliprider: { key: 'arcade:fliprider-levels', ok: (s) => isObj(s.lv), both(first, second) {
       const lv = {};
       for (const [i, v] of [first, second].flatMap((s) => Object.entries(s.lv))) {
@@ -938,16 +943,21 @@
         const o = lv[i] || {};
         lv[i] = { t: least(o.t, v.t), pts: Math.max(num(o.pts), num(v.pts)), st: Math.max(num(o.st), num(v.st)), ch: num(o.ch) | num(v.ch) };
       }
-      return { ...(riderWorth(second) > riderWorth(first) ? second : first), lv };
+      return { ...further(first, second, (s) => [riderWorth(s), -num(s.coins)]), lv };
     } },
     // There is nothing to spend: every open level and the best time of each.
     stickswing: { key: 'arcade:stickswing-levels', ok: (s) => isObj(s.best) || num(s.open) > 0, both(first, second) {
       const best = {};
       for (const [i, t] of [first, second].flatMap((s) => Object.entries(isObj(s.best) ? s.best : {}))) if (num(t) > 0) best[i] = least(best[i], t);
-      return { ...(num(second.open) > num(first.open) ? second : first), best };
+      return { ...further(first, second, (s) => [num(s.open)]), best };
     } },
-    // One stand: the one that served the most customers.
-    hotdog: { key: 'arcade:hotdog:save', again: true, ok: (s) => num(s.day) > 0, both: (first, second) => (num(second.served) > num(first.served) ? second : first) },
+    // One stand, whole. starts: how many times the player started over from day 1. A new start wins from the old stand, except on
+    // a device that this name is new on (met: false): there it can be the count of somebody else who played as a guest.
+    hotdog: { key: 'arcade:hotdog:save', ok: (s) => num(s.day) > 0, both(first, second, met) {
+      const s = further(first, second, (s) => [met ? num(s.starts) : 0, num(s.served), total([s.own, s.up, s.ups]), total(s.days) || num(s.day), num(s.money)]);
+      const starts = Math.max(num(first.starts), num(second.starts));
+      return num(s.starts) < starts ? { ...s, starts } : s;
+    } },
   };
   const SEEN = 'arcade:saves-seen'; // { by: name, at: { game: save as text } }
   // who: '' for the saves in use now, '@<name>' for the ones that wait for that player (see putAway()).
@@ -955,28 +965,24 @@
   const saveOf = (g, who = '') => { const s = readJSON(SAVES[g].key + who, null); return isObj(s) && SAVES[g].ok(s) ? s : null; };
   // Puts this device's saves and the server's together, here, and answers what the server should have.
   function mergeSaves(server, who, name) {
-    const out = isObj(server) ? { ...server } : {}, seen = { ...seenSaves(who, name) }, fresh = [], full = [];
-    for (const g of Object.keys(SAVES)) {
-      const here = saveOf(g, who), there = isObj(out[g]) && SAVES[g].ok(out[g]) ? out[g] : null;
+    const out = isObj(server) ? { ...server } : {}, seen = { ...seenSaves(who, name) }, fresh = [];
+    for (const [g, k] of Object.entries(SAVES)) {
+      const here = saveOf(g, who), there = isObj(out[g]) && k.ok(out[g]) ? out[g] : null;
       delete out[g];
       if (!here && !there) continue;
-      const h = here && sorted(here), t = there && sorted(there);
-      const newer = !here || seen[g] === h ? there : here, other = newer === here ? there || here : here || there;
-      const s = out[g] = h === t || !there ? here : SAVES[g].again && (seen[g] === h || seen[g] === t) ? newer : SAVES[g].both(newer, other);
-      if (sorted(s) !== h) {
-        try { localStorage.setItem(SAVES[g].key + who, JSON.stringify(s)); } catch (e) { full.push(g); continue; } // Full: this device keeps its own.
-        fresh.push(g);
-      }
-      if (there) seen[g] = t; else delete seen[g];
+      const h = here && sorted(here), t = there && sorted(there), met = !!seen[g];
+      const s = out[g] = !there || h === t ? here : !here || seen[g] === h ? k.both(there, here || there, met) : k.both(here, there, met);
+      if (sorted(s) !== h) try { localStorage.setItem(k.key + who, JSON.stringify(s)); fresh.push(g); } catch (e) {} // Full: this device keeps its own.
+      if (there) seen[g] = t;
     }
     writeJSON(SEEN + who, { by: name, at: seen });
     if (fresh.length && !who) emit('saves', fresh); // A game that is open reads it again.
-    return { saves: out, full };
+    return out;
   }
-  // The server has these saves now. full: the ones that didn't fit on this device, so it doesn't have them.
-  function savesUp(saves, full, name) {
+  // The server has these saves now.
+  function savesUp(saves, name) {
     const who = (player.get() || {}).name === name ? '' : '@' + name, at = { ...seenSaves(who, name) };
-    for (const g of Object.keys(SAVES)) if (!full.includes(g)) { if (isObj(saves) && saves[g]) at[g] = sorted(saves[g]); else delete at[g]; }
+    for (const g of Object.keys(SAVES)) if (saves && saves[g]) at[g] = sorted(saves[g]);
     writeJSON(SEEN + who, { by: name, at });
   }
   // Is there something in a save that the server doesn't have yet?
@@ -1167,13 +1173,13 @@
       if (owner !== me.name) paintDaily();
     }
     // The saves of the games last: a game that reads its save again looks at the best score too.
-    const { saves, full } = mergeSaves(saved.saves, here ? '' : '@' + me.name, me.name);
-    if (Object.keys(saves).length) both.saves = saves;
+    const saves = mergeSaves(saved.saves, here ? '' : '@' + me.name, me.name);
+    if (Object.keys(saves).length || saved.saves) both.saves = saves;
     if (JSON.stringify(both).length > COPY_MOST) both.saves = {}; // Too much for the server: the scores and badges go first, the games stay on the device.
     const put = plain(both) === plain(saved) ? {} : await api('/api/profile', { name: me.name, pin: me.pin, data: both });
     // Saved, so it doesn't have to be kept anymore. Unless it is another copy by now: the player can have left again in the meantime.
     const drop = (k, was) => { try { if (was !== null && localStorage.getItem(k) === was) localStorage.removeItem(k); } catch (e) {} };
-    if (!put.error) { drop(keptKey, keptText); if (back) drop('arcade:left', left); savesUp(both.saves, full, me.name); }
+    if (!put.error) { drop(keptKey, keptText); if (back) drop('arcade:left', left); savesUp(both.saves, me.name); }
     await sendOutbox(me);
     return !put.error;
   }
