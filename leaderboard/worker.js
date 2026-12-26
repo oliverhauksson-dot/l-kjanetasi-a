@@ -236,7 +236,7 @@ async function pinHash(name, pin) {
 
 // Too many requests from one visitor in a few seconds: a script, not a player. It is counted in the Worker's memory, so it
 // costs nothing. Cloudflare runs more than one copy of this Worker, each with its own count, so this only takes the top
-// off a flood. The limits that matter (PINs, scores, likes, runs) are counted in the database.
+// off a flood. The limits that matter (new names, scores, likes, runs) are counted in the database.
 const lately = { from: 0, n: new Map() };
 function tooFast(request) {
   const now = Date.now(), ip = homeOf(request.headers.get('cf-connecting-ip') || '');
