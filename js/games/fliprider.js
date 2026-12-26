@@ -1028,7 +1028,6 @@
       const st = T <= def.par[0] ? 3 : T <= def.par[1] ? 2 : 1;
       const pts = Math.round(1000 * def.par[0] / T);
       const prev = this.save.lv[i];
-      const firstAll = !LEVELS.every((_, j) => this.save.lv[j]);
       const better = !prev || pts > prev.pts;
       // Coins: the ones picked up, plus a reward for finishing, for flips, for each new medal and each new challenge.
       const L = this.L, oldSt = prev ? prev.st : 0, oldCh = prev ? prev.ch || 0 : 0;
@@ -1046,7 +1045,7 @@
       if (better && this.rec.length >= 12) saveGhost(i, { t: Math.round(this.time * 100) / 100, b: this.bikeIdx(), d: this.rec });
       const total = totalOf(this.save);
       setScore(total);
-      if (LEVELS.every((_, j) => this.save.lv[j]) && firstAll) Arcade.stat('riderdone');
+      if (LEVELS.every((_, j) => this.save.lv[j])) Arcade.stat('riderdone'); // Every time: the other levels can come from the player's other device.
       if (LEVELS.every((_, j) => this.save.lv[j] && this.save.lv[j].st === 3)) Arcade.stat('ridergold');
       this.next = Math.min(i + 1, LEVELS.length - 1);
       const medal = ['', 'Bronze', 'Silver', 'Gold'][st] + ' medal' + (st > oldSt && prev ? ' (new)' : '') + '.';
@@ -3944,4 +3943,9 @@
   if (typeof location !== 'undefined' && /[?&]frtest/.test(location.search)) window.FR = game;
   Arcade.register('fliprider', game);
   Arcade.on('own', () => { if (game.save) game.save = loadSave(); }); // Another player on this device (OWN_SAVES in js/arcade.js), maybe in the middle of a level.
+  Arcade.on('saves', () => { // This player's save from another device (SAVES in js/arcade.js). A level that is being ridden goes on.
+    if (!game.save) return;
+    game.save = loadSave(); game.bikeSel = game.bikeIdx();
+    if ((Arcade.current() || {}).id === 'fliprider') setScore(totalOf(game.save));
+  });
 })();

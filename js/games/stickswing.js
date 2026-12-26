@@ -631,5 +631,10 @@
   };
   // Another player on this device (OWN_SAVES in js/arcade.js): their own levels.
   if (Arcade.on) Arcade.on('own', () => { kept = null; if (game.save) game.save = loadSave(); });
+  // This player's own levels from another device (SAVES in js/arcade.js). If nothing is going on yet, the level they had come to there.
+  if (Arcade.on) Arcade.on('saves', () => {
+    if (!game.save) return; kept = null; game.save = loadSave();
+    if ((Arcade.current() || {}).id === 'stickswing' && game.run.mode === 'ready' && !game.page && game.save.at !== game.level) game.start(game.save.at);
+  });
   Arcade.register('stickswing', game);
 })();

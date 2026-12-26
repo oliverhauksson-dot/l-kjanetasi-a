@@ -2,7 +2,7 @@
 ---
 # jurtu.com
 
-> jurtu.com (https://jurtu.com) is a free website with {{ site.data.games | size }} retro-style games that run in the browser on phones, tablets and computers. No download, no account and no in-game purchases. Best scores are saved in the player's own browser. With a leaderboard name and PIN they are also saved with the name, so they follow the player to other devices.
+> jurtu.com (https://jurtu.com) is a free website with {{ site.data.games | size }} retro-style games that run in the browser on phones, tablets and computers. No download, no account and no in-game purchases. Best scores are saved in the player's own browser. With a leaderboard name and PIN they are also saved with the name, so they follow the player to other devices, together with the player's progress in Flip Rider, Stick Swing and Hot Dog Rush.
 
 ## Games
 
