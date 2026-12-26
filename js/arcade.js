@@ -507,7 +507,7 @@
       if (send.disabled) return; // Enter twice: the first one is still on its way.
       const n = cleanName(name.value), p = pin.value.trim();
       if (!n) { msg.textContent = 'Type a name first (A-Z, 0-9).'; name.focus(); return; }
-      if (!/^[0-9]{4}$/.test(p)) { msg.textContent = 'The PIN is 4 digits. Not an easy one like 1234.'; pin.focus(); return; }
+      if (!/^[0-9]{4}$/.test(p)) { msg.textContent = 'The PIN is 4 digits.'; pin.focus(); return; }
       send.disabled = true; msg.textContent = 'Saving...';
       const err = await submit(n, p, oldName(name.value));
       if (err && wrap.isConnected) { msg.textContent = err; send.disabled = false; }
@@ -628,8 +628,8 @@
   /* ---------- Your name, under the Daily Challenge ---------- */
   const who = $('#who');
   let whoLeft = ''; // The name that was just let go of with "Switch player".
-  // The PIN on this device is not the name's PIN any more (it was reset and picked again on another device). Every try with
-  // it counts as a wrong guess, so it is forgotten and the player is asked for the new one. Scores that wait stay waiting.
+  // The PIN on this device is not the name's PIN any more (it was reset and picked again on another device). It is no
+  // good any more, so it is forgotten and the player is asked for the new one. Scores that wait stay waiting.
   // arcade:pin-wrong: another page (Wingsuit is one) found that out, and this one says so.
   const WRONG_PIN = 'The PIN saved on this device is wrong. Type it again.';
   let whoNote = ''; try { if (localStorage.getItem('arcade:pin-wrong') && !player.get()) whoNote = WRONG_PIN; } catch (e) {}
@@ -727,7 +727,7 @@
       e.preventDefault();
       const n = cleanName(name.value), p = pin.value.trim();
       if (!n) { msg.textContent = 'Type a name first (A-Z, 0-9).'; name.focus(); return; }
-      if (!/^[0-9]{4}$/.test(p)) { msg.textContent = 'The PIN is 4 digits. Not an easy one like 1234.'; pin.focus(); return; }
+      if (!/^[0-9]{4}$/.test(p)) { msg.textContent = 'The PIN is 4 digits.'; pin.focus(); return; }
       go.disabled = true; go.textContent = 'Signing in…'; msg.textContent = '';
       const { data, error } = await signIn(n, p, oldName(name.value));
       if (error) { msg.textContent = error; go.disabled = false; go.textContent = 'Sign in or create account'; return; }
@@ -884,7 +884,7 @@
     if (place && place.rank === 1) flags.number1 = true;
     writeJSON('arcade:kept@' + name, { ...kept, progress: { ...p, flags, saved: num(p.saved) + 1 } });
   }
-  // Answers false when the PIN is wrong. It stops right there, because every try counts as a wrong guess.
+  // Answers false when the PIN is wrong. It stops right there: with that PIN the rest would be refused too.
   async function sendOutbox(me) {
     const list = outbox.load();
     if (!list.length) return true;

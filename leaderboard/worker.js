@@ -7,7 +7,7 @@
    me is { rank, score } for that name's best score (also when it is outside the top 10), or null.
    Names belong to one player. The first player to use a name claims it with a 4-digit PIN they pick; after that the name
    only works with that PIN (on any device). Two players can have the same PIN, since it always goes with the name.
-   A wrong PIN is answered with how many of the 3 guesses are left, and never makes a new player (see login()).
+   A wrong PIN is always answered with "Wrong PIN", and never makes a new player (see login()).
    POST /api/name { name, pin[, was] }    -> { ok: true, name, created }   (claims a free name, or checks the PIN)
    Scores also need the name's PIN, and a free name is claimed by its first score. Not with auto: 1, which a device adds to
    a score it sends by itself: then a free name is refused like a wrong PIN, and the device asks for the name and PIN again.
@@ -100,14 +100,9 @@ function rude(name) {
 
 const TOP = 10;
 const PIN = /^[0-9]{4}$/;
-// The PINs everybody tries first. With them, someone could try one PIN on every name on the leaderboards, and a right guess is
-// never counted. Only refused for a new name: a player who already has one of these can still sign in.
-const EASY = ['0000', '1111', '2222', '3333', '4444', '5555', '6666', '7777', '8888', '9999', '1234', '4321', '0123', '1212', '1122', '6969', '2580',
-  '2000', '2010', '2011', '2012', '2013', '2014', '2015', '2016', '2017', '2026'];
-const TRIES = 3; // Different wrong PINs one visitor can try for one name in an hour (oliver, December 2026: "pin only has 3 guesses")...
-const NAME_TRIES = 50; // ...and one name can get in an hour from everyone, so nobody can guess a PIN by trying all 10,000.
-// For all names together there is no limit that players can meet: a whole school shares one address, and with the old limit of
-// 40 nobody there could sign in for an hour (oliver took it away in December 2026). Only a script gets to this many.
+// Every PIN of 4 digits may be used, also 1234, and there is no limit on wrong PINs that a player can meet (oliver decided both in
+// December 2026). Only a script gets to this many in an hour from one address. Without that, a script could try all 10,000 PINs of
+// a name in about ten minutes.
 const SCRIPT_TRIES = 1000;
 const TRY_WINDOW = 60 * 60 * 1000;
 const NEW_NAMES = 100; // New names one visitor can take in an hour, so nobody can take them all or fill the database with made-up players.
@@ -251,22 +246,9 @@ function tooFast(request) {
   return n > BURST;
 }
 
-/* ---------- Wrong PINs ----------
-   Table guesses has one row for every different wrong PIN a visitor typed for a name in the last hour. The same wrong PIN
-   again doesn't count: a phone with an old PIN saved on it sends that PIN by itself, sometimes four times at once, and a
-   player who taps twice made one mistake. pin is a scrambled copy of the wrong PIN, only there to know it again.
-   Old rows go when somebody types their first wrong PIN of the hour, and once a day (addPlay()).
-   The table is made here the first time it is needed. */
-let guessTable = false;
-async function makeGuessTable(db) {
-  if (guessTable) return;
-  await db.batch([
-    db.prepare('CREATE TABLE IF NOT EXISTS guesses (who TEXT NOT NULL, name TEXT NOT NULL, pin TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (who, name, pin))'),
-    db.prepare('CREATE INDEX IF NOT EXISTS guesses_by_name ON guesses (name, at)'),
-  ]);
-  guessTable = true;
-}
-// How many each visitor typed in this hour, for SCRIPT_TRIES. Counted in the Worker's memory, like tooFast(), so it costs nothing.
+/* ---------- Names and PINs ---------- */
+// How many wrong PINs came from each visitor in this hour, for SCRIPT_TRIES. Counted in the Worker's memory, like tooFast(), so
+// nothing about it is saved and it costs nothing.
 const wrong = { from: 0, n: new Map() };
 function wrongPins(who, more) {
   if (Date.now() - wrong.from >= TRY_WINDOW) { wrong.from = Date.now(); wrong.n.clear(); }
@@ -274,47 +256,30 @@ function wrongPins(who, more) {
   if (more) wrong.n.set(who, n);
   return n;
 }
-const oldTries = (db, now) => ['tries', 'guesses'].map((t) => db.prepare(`DELETE FROM ${t} WHERE at < ?`).bind(now - TRY_WINDOW));
+const oldTries = (db, now) => db.prepare('DELETE FROM tries WHERE at < ?').bind(now - TRY_WINDOW);
 
 // Claims the name if nobody has it yet, or checks the PIN if someone does. Returns { created } or { error, status }.
 async function login(db, name, pin, who) {
   if (!PIN.test(String(pin ?? ''))) return { error: 'The PIN must be 4 digits.', status: 400 };
   if (rude(name)) return { error: 'Please pick a different name.', status: 400 };
-  const locked = { error: 'Too many wrong PINs. Try again in an hour.', status: 429 };
-  if (wrongPins(who, 0) >= SCRIPT_TRIES) return locked;
-  if (EASY.includes(String(pin)) && !(await db.prepare('SELECT 1 AS yes FROM players WHERE name = ?').bind(name).first())) return { error: 'That PIN is too easy to guess. Pick 4 other digits.', status: 400 };
-  const hash = await pinHash(name, pin), now = Date.now(), since = now - TRY_WINDOW;
-  const guess = (await pinHash(who + '|' + name, pin)).slice(0, 16);
-  const maker = 'new ' + who; // New names are written down in table tries, under this.
-  await makeGuessTable(db);
-  // All in one batch, which the database does in one go: the wrong PINs so far are counted and a new one is written down
-  // before the next request gets its turn. Otherwise hundreds of guesses sent at the same moment would all see the old
-  // count and all be checked. A right PIN writes nothing. New names are counted the same way.
-  const [made, , past, row] = await db.batch([
-    db.prepare(`INSERT INTO players (name, pin, at) SELECT ?1, ?2, ?3 WHERE NOT EXISTS (SELECT 1 FROM players WHERE name = ?1)
-      AND (SELECT COUNT(*) FROM tries WHERE who = ?4 AND at > ?5) < ${NEW_NAMES}`).bind(name, hash, now, maker, since),
-    db.prepare("INSERT INTO tries (who, name, at) SELECT ?1, '*new', ?2 FROM players WHERE name = ?3 AND at = ?2").bind(maker, now, name), // Only if it was made just now.
-    db.prepare(`SELECT (SELECT COUNT(*) FROM guesses WHERE who = ?1 AND name = ?2 AND at > ?3) AS mine,
-      (SELECT COUNT(*) FROM guesses WHERE name = ?2 AND at > ?3) AS theirs,
-      (SELECT COUNT(*) FROM guesses WHERE who = ?1 AND name = ?2 AND pin = ?4 AND at > ?3) AS again`).bind(who, name, since, guess),
-    db.prepare('SELECT pin FROM players WHERE name = ?').bind(name),
-    db.prepare(`INSERT INTO guesses (who, name, pin, at) SELECT ?1, ?2, ?6, ?3 WHERE (SELECT pin FROM players WHERE name = ?2) != ?4
-      AND (SELECT COUNT(*) FROM guesses WHERE who = ?1 AND name = ?2 AND at > ?5) < ${TRIES}
-      AND (SELECT COUNT(*) FROM guesses WHERE name = ?2 AND at > ?5) < ${NAME_TRIES}
-      ON CONFLICT (who, name, pin) DO UPDATE SET at = excluded.at WHERE guesses.at <= ?5`).bind(who, name, now, hash, since, guess),
-  ]);
-  const tidy = () => db.batch(oldTries(db, now)); // Notes older than an hour go when a new one was written.
-  if (made.meta.changes) { await tidy(); return { created: true }; }
-  if (!row.results[0]) return { error: 'Too many new names from here. Try again in an hour.', status: 429 };
-  const n = past.results[0];
-  // Also for the right PIN: a guesser would otherwise see which guess gets in. (The website knows this answer by its words:
+  // Also for the right PIN: a script would otherwise see which one gets in. (The website knows this answer by its words:
   // AGAIN in js/arcade.js and games/wingsuit/board.js. It then keeps the score and sends it later.)
-  if (n.mine >= TRIES || n.theirs >= NAME_TRIES) return locked;
+  if (wrongPins(who, 0) >= SCRIPT_TRIES) return { error: 'Too many wrong PINs. Try again in an hour.', status: 429 };
+  const hash = await pinHash(name, pin), now = Date.now();
+  const maker = 'new ' + who; // New names are written down in table tries, under this.
+  // All in one batch, which the database does in one go: the new names so far are counted and this one is written down before
+  // the next request gets its turn. Otherwise hundreds sent at the same moment would all see the old count.
+  const [made, , row] = await db.batch([
+    db.prepare(`INSERT INTO players (name, pin, at) SELECT ?1, ?2, ?3 WHERE NOT EXISTS (SELECT 1 FROM players WHERE name = ?1)
+      AND (SELECT COUNT(*) FROM tries WHERE who = ?4 AND at > ?5) < ${NEW_NAMES}`).bind(name, hash, now, maker, now - TRY_WINDOW),
+    db.prepare("INSERT INTO tries (who, name, at) SELECT ?1, '*new', ?2 FROM players WHERE name = ?3 AND at = ?2").bind(maker, now, name), // Only if it was made just now.
+    db.prepare('SELECT pin FROM players WHERE name = ?').bind(name),
+  ]);
+  if (made.meta.changes) { await oldTries(db, now).run(); return { created: true }; } // Notes older than an hour go when a new one was written.
+  if (!row.results[0]) return { error: 'Too many new names from here. Try again in an hour.', status: 429 };
   if (row.results[0].pin === hash) return { created: false };
-  if (!n.again && wrongPins(who, 1) === 1) await tidy(); // Not at every one: it reads the whole table.
-  const left = TRIES - n.mine - (n.again ? 0 : 1);
-  return { error: left > 0 ? `Wrong PIN for that name. You have ${left} ${left === 1 ? 'guess' : 'guesses'} left. Not your name? Pick another one.`
-    : 'Wrong PIN for that name. That was the last guess: try again in an hour, or pick another name.', status: 403, taken: true };
+  wrongPins(who, 1);
+  return { error: 'Wrong PIN for that name. Try again. Not your name? Pick another one.', status: 403, taken: true };
 }
 // For what a device sends by itself (its profile, a run for the TV, a score with auto): the same check, but it never claims
 // a free name. Otherwise a device that is still signed in would take a name back with the old PIN right after the owner
@@ -384,14 +349,15 @@ async function addPlay(db, game, who) {
     const row = await db.prepare('INSERT INTO plays (game, day, n) VALUES (?, ?, 1) ON CONFLICT (game, day) DO UPDATE SET n = n + 1 RETURNING n').bind(game, day).first();
     // Tidying reads both tables from end to end, so it is only done at a game's first play of the day, not at every play
     // (the free plan counts every row read).
-    if (row && row.n === 1) await makeAdminTables(db), await makeSaveTable(db), await makeGuessTable(db), await makeTalkTables(db), await db.batch([
+    if (row && row.n === 1) await makeAdminTables(db), await makeSaveTable(db), await makeTalkTables(db), await db.batch([
       db.prepare('DELETE FROM played WHERE day < ?').bind(dayOf(now - 864e5)),
       db.prepare('DELETE FROM plays WHERE day < ?').bind(dayOf(now - KEEP_PLAYS * 864e5)),
       db.prepare('DELETE FROM saves WHERE since < ?').bind(now - WINDOW),
       db.prepare('DELETE FROM bin WHERE gone < ?').bind(now - BIN_DAYS * 864e5),
       db.prepare('DELETE FROM oops WHERE day < ?').bind(dayOf(now - OOPS_DAYS * 864e5)),
       db.prepare('DELETE FROM oopsed WHERE day < ?').bind(day),
-      ...oldTries(db, now),
+      oldTries(db, now),
+      db.prepare('DROP TABLE IF EXISTS guesses'), // Wrong PINs were kept here until December 2026.
       ...oldTalks(db, now),
     ]);
   }
@@ -1026,7 +992,7 @@ async function hereNow(db) {
    THE PASSWORD IS NOT IN THIS FILE, and must never be: this file is public on GitHub. It is a secret kept in Cloudflare
    (Worker > Settings > Variables and Secrets > Add > type Secret, name ADMIN_KEY), which this code reads as env.ADMIN_KEY.
    Until that secret exists (12 letters or more), every request here is refused, so nothing is open by accident.
-   Wrong passwords are counted like wrong PINs (table tries, under the name *admin, which no player can have):
+   Wrong passwords are counted in the database (table tries, under the name *admin, which no player can have):
    ADMIN_TRIES in 15 minutes from one visitor and ADMIN_ALL_TRIES in 15 minutes from everyone, then the door stays shut
    (also for the right password) until those 15 minutes have passed.
    key is checked on every request; there is no "logged in" state on the server, and the page keeps it only in memory.
@@ -1180,7 +1146,7 @@ async function admin(request, env, ctx) {
   try { body = await request.json(); } catch (e) { return json({ error: 'Bad request' }, 400); }
   if (!body || typeof body !== 'object') return json({ error: 'Bad request' }, 400);
   const db = env.DB, now = Date.now(), who = await visitor(request, env);
-  // Counted and written down in one go, as for the PINs in login(). In two steps, tries sent at the same moment would all see
+  // Counted and written down in one go, as for the new names in login(). In two steps, tries sent at the same moment would all see
   // the old count, and one visitor alone could use up the tries that are for everyone together and shut the owner out.
   const right = typeof body.key === 'string' && await sameSecret(body.key.trim(), secret), since = now - ADMIN_WINDOW;
   const [past] = await db.batch([
@@ -1192,7 +1158,7 @@ async function admin(request, env, ctx) {
   const tried = past.results[0];
   if (tried.mine >= ADMIN_TRIES || tried.n >= ADMIN_ALL_TRIES) return json({ error: 'Too many wrong passwords. Try again in 15 minutes.' }, 429);
   if (!right) {
-    await db.prepare('DELETE FROM tries WHERE at < ?').bind(now - TRY_WINDOW).run();
+    await oldTries(db, now).run();
     return json({ error: 'Wrong password.' }, 403);
   }
   await makeAdminTables(db);
@@ -1270,14 +1236,12 @@ async function admin(request, env, ctx) {
   if (act === 'unban') {
     // The old player's badges, streak, runs and crown go too, or the next one to pick the name would get them. The scores the ban
     // took off the boards stay in the bin for BIN_DAYS: a ban by mistake is put right by lifting it and putting them back.
-    await makeGuessTable(db);
     await makeTvTable(db);
     await makeCrownTable(db);
     const done = await db.batch([
       ...['profiles', 'tapes', 'crowntapes', 'crowns'].map((t) => `DELETE FROM ${t} WHERE name = ?1`)
         .concat("UPDATE crowns SET was = '', was_score = 0 WHERE was = ?1", "UPDATE crowntapes SET was = '' WHERE was = ?1")
         .map((q) => db.prepare(q + ' AND EXISTS (SELECT 1 FROM players WHERE name = ?1 AND pin = ?2)').bind(name, BANNED)),
-      db.prepare('DELETE FROM guesses WHERE name = ?').bind(name),
       db.prepare('DELETE FROM players WHERE name = ? AND pin = ?').bind(name, BANNED),
     ]);
     forgetKept();
@@ -1286,10 +1250,9 @@ async function admin(request, env, ctx) {
   if (act === 'delete') {
     await makeTvTable(db);
     await makeCrownTable(db);
-    await makeGuessTable(db);
     // Every table that has a player's name in it. A new one must be added here too (and to privacy.html).
     const done = await db.batch([
-      ...['best', 'bin', 'profiles', 'tapes', 'crowntapes', 'crowns', 'guesses'].map((t) => db.prepare(`DELETE FROM ${t} WHERE name = ?`).bind(name)),
+      ...['best', 'bin', 'profiles', 'tapes', 'crowntapes', 'crowns'].map((t) => db.prepare(`DELETE FROM ${t} WHERE name = ?`).bind(name)),
       // "TEDDA took the crown from OLIVER": TEDDA's crown stays, without the name it was taken from.
       db.prepare("UPDATE crowns SET was = '', was_score = 0 WHERE was = ?").bind(name),
       db.prepare("UPDATE crowntapes SET was = '' WHERE was = ?").bind(name),
@@ -1300,12 +1263,7 @@ async function admin(request, env, ctx) {
     return json({ ok: true, name, n: done[0].meta.changes, banned: done[done.length - 1].results[0].n > 0 });
   }
   if (act === 'pin') {
-    // The wrong guesses go too: a player who forgot the PIN has mostly used them up, and could not sign in with the new one.
-    await makeGuessTable(db);
-    const [done] = await db.batch([
-      db.prepare('DELETE FROM players WHERE name = ? AND pin != ?').bind(name, BANNED),
-      db.prepare('DELETE FROM guesses WHERE name = ?').bind(name),
-    ]);
+    const done = await db.prepare('DELETE FROM players WHERE name = ? AND pin != ?').bind(name, BANNED).run();
     return json({ ok: true, name, n: done.meta.changes });
   }
   return json({ error: 'Bad request' }, 400);
@@ -1428,7 +1386,7 @@ async function adminVisits(env, body) {
      so two players can be told apart.
    - How many messages an internet address sent is counted (table talkhits), but apart from the chats: nothing in the
      database says which chat an address wrote in. The scrambled address there is made in its own way (talkWho()), with a
-     secret in it. DON'T use visitor() for it: tries, saves, played and guesses keep that one, and through them it leads to a
+     secret in it. DON'T use visitor() for it: tries, saves and played keep that one, and through them it leads to a
      leaderboard name. DON'T add who, a name or a game to these tables either.
    Because nothing ties a chat to a name, "Delete this player" on the admin page can't find it. The player deletes a chat with
    the button in it.

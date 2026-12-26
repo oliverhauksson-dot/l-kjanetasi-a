@@ -68,8 +68,7 @@ function createBoard(){
   if(mine.rank===1)p.flags.number1=true;
   write('arcade:progress',JSON.stringify(p))
  }
- // The PIN on this device is not the name's PIN any more (it was changed): forget it and ask for the new one, because every
- // try with it counts as a wrong guess.
+ // The PIN on this device is not the name's PIN any more (it was changed): forget it and ask for the new one.
  function wrongPin(me){
   const now=player();askText=WRONG_PIN;
   if(now&&now.name===me.name&&now.pin===me.pin)try{localStorage.removeItem('arcade:pin');localStorage.setItem('arcade:pin-wrong','1')}catch{} // The front page says it too.
@@ -104,7 +103,7 @@ function createBoard(){
    e.preventDefault();
    let name=cleanName(f.n.value);const pin=f.p.value.trim(),msg=f.querySelector('small');
    if(!name){msg.textContent='Type a name first (A-Z, 0-9).';return f.n.focus()}
-   if(!/^[0-9]{4}$/.test(pin)){msg.textContent='The PIN is 4 digits. Not an easy one like 1234.';return f.p.focus()}
+   if(!/^[0-9]{4}$/.test(pin)){msg.textContent='The PIN is 4 digits.';return f.p.focus()}
    f.querySelector('button').disabled=true;msg.textContent='Saving...';
    // The first name on this device: every flight on it was this player's, so the best one goes on the board, not just the last.
    const best=read('arcade:name')?score:Math.max(score,siteBest());
