@@ -358,7 +358,7 @@ function flight(dt){
  stream(-p.z);
  const missGap=tally.advance(dt,speed*dt,gap,cleared);
  if(gap>=.75){
-  flown+=vel.length()*dt;
+  if(gap<100)flown+=vel.length()*dt; // Metres near the ground, like the points: gliding high above the valley is no record.
   records.merge({distance:flown,speed,gap:missGap})
  }
  if(missGap!==undefined){

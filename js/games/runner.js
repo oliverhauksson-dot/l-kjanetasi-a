@@ -92,7 +92,7 @@
   const ski = {
     W: 400, H: 520, color: 'var(--cyan)', title: 'Ski Runner', label: 'Distance',
     quietScore: true, // The distance goes up every metre, so it gets its own chime every 100 m instead of a beep.
-    tape: 1, // Runs can be recorded for Jurtu TV (see js/arcade.js). Raise the number when the rules or speeds change.
+    tape: 2, // Runs can be recorded for Jurtu TV (see js/arcade.js). Raise the number when the rules or speeds change.
     intro: 'Ski down the endless mountain. Jump the icebergs and trees. At the end of each slope you fly off the ramp and land on the next one. After 400 m, watch out for snowballs falling from the sky. It keeps getting faster, steeper and tighter.',
     hint: '<kbd>Space</kbd> <kbd>↑</kbd> or tap to jump (hold for a higher jump), <kbd>P</kbd> to pause',
 
@@ -278,9 +278,9 @@
         const drop = Math.max(0, this.at(spot.s, spot.u).y - top);
         t = (-90 + Math.sqrt(90 * 90 + 2 * 520 * drop)) / 520;
       }
-      // Skip it if it would land on a ramp or right where you land after a jump.
-      // Try again a moment later instead.
-      if (!spot.s || spot.u > spot.s.L - KICK - 12 || spot.u < LAND + 30) { this.nextFall = 0.15; return; }
+      // Skip it if it would land on a ramp or right where you land after a jump: the faster you go, the more room you
+      // need there to see it and jump. Try again a moment later instead.
+      if (!spot.s || spot.u > spot.s.L - KICK - 12 || spot.u < LAND + 30 + this.speed * 0.15) { this.nextFall = 0.15; return; }
       this.falls.push({ s: spot.s, u: spot.u, y: top, y0: top, vy: 90 });
       snd.whistle(t);
     },

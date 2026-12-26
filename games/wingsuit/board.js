@@ -18,11 +18,11 @@ function createBoard(){
  const readJSON=(k,d)=>{try{const v=JSON.parse(read(k));return v??d}catch{return d}};
  const AGAIN=/offline right now|Slow down|Server error|Too many wrong PINs/; // Answers that mean "try this score again later", as in js/arcade.js.
  // Icelandic and accented letters become plain ones, as in js/arcade.js: ÞÓRA is THORA (she used to become RA).
- const plainName=v=>String(v||'').toUpperCase().replace(/Þ/g,'TH').replace(/Æ/g,'AE').replace(/Ð/g,'D').replace(/Ø/g,'O').normalize('NFD').replace(/[\u0300-\u036f]/g,'');
- const tidyName=s=>s.replace(/[^A-Z0-9 _-]/g,'').replace(/\s+/g,' ').trim().slice(0,12);
+ const plainName=v=>String(v||'').toUpperCase().replace(/Þ/g,'TH').replace(/Æ/g,'AE').replace(/Ð/g,'D').replace(/Ø/g,'O').replace(/Ł/g,'L').replace(/Đ/g,'D').replace(/Œ/g,'OE').normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+ const tidyName=s=>s.replace(/[^A-Z0-9 _-]/g,'').replace(/\s+/g,' ').trim().slice(0,12).trim();
  const cleanName=v=>tidyName(plainName(v));
  // SIGRÚN used to be saved as SIGRN: the leaderboard gets the old spelling too, and answers with the name that has this PIN.
- const oldName=v=>{const was=tidyName(String(v||'').toUpperCase());return was&&was!==cleanName(v)?was:undefined};
+ const oldName=v=>{const up=String(v||'').toUpperCase(),name=cleanName(v),was=tidyName(up),mid=cleanName(up.replace(/[ŁĐŒ]/g,''));return{...(was&&was!==name&&{was}),...(mid&&mid!==name&&mid!==was&&{mid})}};
  const fmt=n=>Math.floor(n).toLocaleString('en-US');
  const $=id=>document.getElementById(id);
  const player=()=>{const name=read('arcade:name')||'',pin=read('arcade:pin')||'';return name&&/^[0-9]{4}$/.test(pin)?{name,pin}:null};
@@ -46,7 +46,7 @@ function createBoard(){
   add(score,by){
    const list=this.load(),same=list.find(o=>o.game===GAME&&(o.by||by)===by);
    if(same&&same.score>=score)return;
-   write('arcade:outbox',JSON.stringify(list.filter(o=>o!==same).concat([{game:GAME,score,lower:false,by}]).slice(-30)))
+   write('arcade:outbox',JSON.stringify(list.filter(o=>o!==same).concat([{game:GAME,score,lower:false,by}]).slice(-150)))
   },
   find(by){return this.load().find(o=>o.game===GAME&&(o.by||by)===by)},
   // The leaderboard has this score (or doesn't want it): it, and any lower one, no longer has to wait.
@@ -68,8 +68,7 @@ function createBoard(){
   if(mine.rank===1)p.flags.number1=true;
   write('arcade:progress',JSON.stringify(p))
  }
- // The PIN on this device is not the name's PIN any more (it was changed): forget it and ask for the new one, because every
- // try with it counts as a wrong guess.
+ // The PIN on this device is not the name's PIN any more (it was changed): forget it and ask for the new one.
  function wrongPin(me){
   const now=player();askText=WRONG_PIN;
   if(now&&now.name===me.name&&now.pin===me.pin)try{localStorage.removeItem('arcade:pin');localStorage.setItem('arcade:pin-wrong','1')}catch{} // The front page says it too.
@@ -104,12 +103,14 @@ function createBoard(){
    e.preventDefault();
    let name=cleanName(f.n.value);const pin=f.p.value.trim(),msg=f.querySelector('small');
    if(!name){msg.textContent='Type a name first (A-Z, 0-9).';return f.n.focus()}
-   if(!/^[0-9]{4}$/.test(pin)){msg.textContent='The PIN is 4 digits, like 2580.';return f.p.focus()}
+   if(!/^[0-9]{4}$/.test(pin)){msg.textContent='The PIN is 4 digits.';return f.p.focus()}
    f.querySelector('button').disabled=true;msg.textContent='Saving...';
-   const r=await api('/api/scores',{game:GAME,name,pin,score,was:oldName(f.n.value)});
+   // The first name on this device: every flight on it was this player's, so the best one goes on the board, not just the last.
+   const best=read('arcade:name')?score:Math.max(score,siteBest());
+   const r=await api('/api/scores',{game:GAME,name,pin,score:best,...oldName(f.n.value)});
    if(r.error){msg.textContent=r.error;f.querySelector('button').disabled=false;return}
    name=r.data.name||name;
-   write('arcade:name',name);write('arcade:pin',pin);try{localStorage.removeItem('arcade:pin-wrong')}catch{}outbox.drop(score,name);
+   write('arcade:name',name);write('arcade:pin',pin);try{localStorage.removeItem('arcade:pin-wrong')}catch{}outbox.drop(best,name);
    took(r.data);saved();if(id===ask)panel([['ok','Saved as '+name],['',where()]])
   };
   return f
@@ -187,6 +188,9 @@ function createBoard(){
  let left=null,reloading=false;
  window.addEventListener?.('pagehide',()=>{left=who()});
  window.addEventListener?.('pageshow',e=>{if(e.persisted&&left!==null&&who()!==left){reloading=true;location.reload()}});
+ // The same when somebody else signed in in another tab while this one was hidden.
+ let here=null;
+ if(typeof document==='object')document.addEventListener?.('visibilitychange',()=>{if(document.hidden)here=who();else if(here!==null&&who()!==here){reloading=true;location.reload()}});
  countPlay();boot();
  // reloading: a flight that is still on the screen is the first player's. It was saved when the page was left.
  return {started,ended,finished,siteBest,get reloading(){return reloading}}

@@ -49,18 +49,6 @@ CREATE TABLE IF NOT EXISTS tries (
 CREATE INDEX IF NOT EXISTS tries_by_who ON tries (who, at);
 CREATE INDEX IF NOT EXISTS tries_by_name ON tries (name, at);
 
--- Wrong PINs from the last hour, so nobody can try all 10,000: one visitor gets 3 guesses for a name. One row for each
--- different wrong PIN. pin is a scrambled copy of it, only there to know the same mistake again (it doesn't count twice).
--- worker.js makes this table by itself too.
-CREATE TABLE IF NOT EXISTS guesses (
-  who TEXT NOT NULL,
-  name TEXT NOT NULL,
-  pin TEXT NOT NULL,
-  at INTEGER NOT NULL,
-  PRIMARY KEY (who, name, pin)
-);
-CREATE INDEX IF NOT EXISTS guesses_by_name ON guesses (name, at);
-
 -- How often each game is played, per day, so the front page can show the most played games first (GET /api/plays).
 -- worker.js also makes these two tables by itself the first time it needs them, so running this part is optional.
 CREATE TABLE IF NOT EXISTS plays (
@@ -168,7 +156,7 @@ CREATE TABLE IF NOT EXISTS crowns (
   PRIMARY KEY (game, at)
 );
 
--- Jurtu TV: the run that won a game's crown, one row per game, kept while the one who won it is number 1.
+-- Jurtu TV: the run that won a game's crown, one row per game, shown while the one who won it is number 1.
 -- worker.js makes this table by itself too (see "The crown's run" there).
 CREATE TABLE IF NOT EXISTS crowntapes (
   game TEXT PRIMARY KEY,

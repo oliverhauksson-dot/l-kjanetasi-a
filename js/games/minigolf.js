@@ -631,10 +631,11 @@
         if (this.phase !== 'podium' && Math.hypot(p.x - (W - 32), p.y - (H - 32)) < 26) { d.button = true; this.overview = !this.overview; return; }
         if (this.skip()) { d.button = true; return; }
         if (this.me().done) { this.fast = true; d.button = true; return; }
-        d.a0 = this.aim.a;
         return;
       }
-      if (d.button || !this.canPutt()) return;
+      if (d.button) return;
+      if (!this.canPutt()) { d.a0 = undefined; return; }
+      if (d.a0 === undefined) d.a0 = this.aim.a; // Taken when the ball can be putted, not when the finger landed: the game turns the aim when the ball stops.
       const dx = p.x - d.from.x, dy = p.y - d.from.y;
       if (!d.aiming && Math.hypot(dx, dy) < 6) return;
       d.aiming = true;

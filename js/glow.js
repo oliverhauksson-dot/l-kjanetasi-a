@@ -41,6 +41,8 @@
       });
     } catch (e) { logo = null; }
     if (!logo) box.remove();
+    // The graphics chip was reset: the plain title is back until the glowing one can be drawn again.
+    if (title) box.addEventListener('webglcontextlost', () => title.classList.remove('lit'), true);
   }
 
   function startSpiral() {

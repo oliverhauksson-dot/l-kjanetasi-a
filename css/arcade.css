@@ -123,7 +123,7 @@ header.marquee { position: relative; display: grid; gap: 12px; text-align: left;
 }
 #gsearch::placeholder { color: var(--muted); }
 #gsearch:focus { outline: none; border-color: var(--cyan); box-shadow: 0 0 0 3px rgba(127, 178, 255, .25); }
-.gnone { margin: 0; color: var(--muted); text-align: center; }
+.gnone { margin: 0; color: var(--muted); text-align: center; overflow-wrap: anywhere; }
 .gnone b { color: var(--ink); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
@@ -227,7 +227,7 @@ html.lock, html.lock body { overflow: hidden; }
 }
 .lb h4 { font: 11px/1.4 var(--display); margin: 0; color: var(--muted); letter-spacing: 1px; }
 .lb p { color: var(--muted); font-size: 13px; margin: 0; }
-.lb ol { list-style: none; margin: 0; padding: 0; text-align: left; max-height: 260px; overflow-y: auto; position: relative; }
+.lb ol { list-style: none; margin: 0; padding: 0; text-align: left; max-height: 320px; overflow-y: auto; position: relative; } /* Ten rows of 30 px, and a bit. */
 .lb p.lbme { color: var(--c); }
 .lb li { display: grid; grid-template-columns: 3.5ch 1fr auto; gap: 8px; padding: 3px 8px; border-radius: 6px; }
 .lb li:nth-child(-n+3) span:first-child { color: var(--gold); }
@@ -350,6 +350,15 @@ input.pin::placeholder { -webkit-text-security: none; }
   .hlask { font-size: 13px; }
   .hlb { padding: 12px 8px; }
 }
+/* Set by squeeze() in js/games/higherlower.js when the two buttons would not fit on the screen. */
+.hl.tight { min-height: 0; padding: 10px 12px; gap: 8px; }
+.hl.tight .hltitle, .hl.tight .hlask { display: none; }
+.hl.tight .hlc { min-height: 0; gap: 3px; padding-bottom: 6px; }
+.hl.tight .hln { min-height: 0; font-size: 13px; line-height: 1.2; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.hl.tighter { padding: 6px 10px; gap: 6px; }
+.hl.tighter .hln { -webkit-line-clamp: 2; }
+.hl.tighter .hlc.large .hlimg, .hl.tighter .hlc.large .hle, .hl.tighter .hlimg { width: 44px; height: 44px; font-size: 24px; }
+.hl.tighter .hlb { padding: 10px 8px; }
 .hlb:active, .hlb.picked { transform: translateY(2px); box-shadow: 0 2px 0 rgba(0, 0, 0, .45); }
 .hlb.picked { outline: 3px solid var(--ink); outline-offset: 2px; }
 .hlb:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
@@ -887,6 +896,7 @@ html:root .marquee h1.lit { background: none; filter: none; }
    It is fixed to the window and lies on top of the page, so nothing on the page moves or changes size. The page only
    gets more room under the footer (html.ticking), so the strip never covers the last links.
    It is inside #home, so it is gone while a game, the Leaderboard page or My badges is open. */
+html.ticking { scroll-padding-bottom: 60px; } /* With the Tab key, nothing stops under the strip. */
 .ticker {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 6;
   display: flex; align-items: stretch;
@@ -1031,10 +1041,15 @@ html.touchui .game.full .hud .stat b { font-size: 14px; }
   html.touchui .game.full .hud .stat { order: 5; text-align: center; justify-items: center; }
   html.touchui .game.full .hud .stat:first-of-type { margin-top: auto; }
   html.touchui .game.full .hud .stat span { font-size: 8px; max-width: 60px; overflow: hidden; text-overflow: ellipsis; }
-  html.touchui .game.full .hud .stat b { font-size: 12px; }
+  html.touchui .game.full .hud .stat b { font-size: 12px; white-space: nowrap; }
+  html.touchui .game.full .hud .stat b.long { font-size: 8px; }
 }
 /* The first-game messages (badges, streaks) come up from the bottom while a game is open, not over ◀ and the score. */
 html.touchui.lock .toasts { top: auto; bottom: max(14px, env(safe-area-inset-bottom)); }
+/* A phone held sideways: at the right edge, so Play again can be seen. */
+@media (orientation: landscape) and (max-height: 520px) {
+  html.touchui.lock .toasts { top: 8px; bottom: auto; left: auto; right: max(8px, env(safe-area-inset-right)); transform: none; width: min(200px, 26vw); }
+}
 /* The tip over the game, and the "tap to start" of Sleigh Ride and Ski Runner. They never catch a finger. */
 .tip, .ready { position: absolute; left: 50%; transform: translateX(-50%); pointer-events: none; text-align: center; }
 .tip {
@@ -1042,6 +1057,7 @@ html.touchui.lock .toasts { top: auto; bottom: max(14px, env(safe-area-inset-bot
   background: rgba(6, 11, 31, .74); border: 1px solid rgba(213, 230, 255, .22); color: #eef5ff; font: 600 13px/1.35 var(--body);
   transition: opacity .4s;
 }
+.tip.aside { position: fixed; z-index: 3; left: auto; right: max(8px, env(safe-area-inset-right)); top: max(10px, env(safe-area-inset-top)); transform: none; max-width: calc(50vw - 140px); }
 .tip b { display: block; color: var(--amber); font-weight: 600; }
 .tip.out { opacity: 0; }
 .ready {
@@ -1208,6 +1224,7 @@ html:not(.row-recent) .w-recent, .no-trending .w-trending, .no-new .w-new { disp
     font: 9px/1 var(--display); color: var(--on); background: var(--gold);
   }
   .bpmore svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+  @media (max-width: 359px) { .boards .bpmore { font-size: 0; gap: 0; } } /* Only the icon, so the game's name fits. */
   /* The panel: the game buttons, one under the other. */
   .boards #btabs {
     position: fixed; z-index: 12; top: 0; bottom: 0; left: 0; width: min(312px, 86vw); margin: 0;

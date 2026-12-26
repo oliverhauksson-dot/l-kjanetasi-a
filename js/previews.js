@@ -39,8 +39,8 @@
     v.muted = true; v.loop = true; v.playsInline = true; v.preload = 'auto';
     v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.disablePictureInPicture = true;
     v.addEventListener('playing', () => { if (now === card) card.classList.add('previewing'); });
-    // A clip that can't load: this card just stays a normal card.
-    v.addEventListener('error', () => { have.delete(gid); if (now === card) now = null; drop(card); });
+    // A clip that can't load: this card just stays a normal card, and the clip is asked for again the next time.
+    v.addEventListener('error', () => { if (now === card) now = null; drop(card); });
     v.src = 'previews/' + gid + '.mp4';
     box.append(v);
     if (card.querySelector('h2')) { // A card gets the name and PLAY on the clip. A tile has its name under the picture.

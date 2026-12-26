@@ -11,6 +11,7 @@
    Change CACHE (v1 -> v2) only if you want every phone to throw away its saved copy.
    The two --- lines at the very top tell GitHub Pages to fill in the list of games from _data/games.json. */
 const CACHE = 'arcade-v1';
+const BIG = /\/games\/manhattan(\/|\.html$|$)/; // Manhattan Landscape is 12 MB of map: too big for the offline copy.
 // The time the site was published. It makes this file new at every update, so the offline copy of all the games is refreshed too.
 const BUILT = "{{ site.time | date: '%s' }}";
 const GAMES = [{% for g in site.data.games %}{% unless g.standalone %}'{{ g.id }}', {% endunless %}{% endfor %}'ladder']; // From _data/games.json. Word Ladder is only the Daily Challenge, so it is not in that list.
@@ -24,7 +25,7 @@ const CORE = ['./', 'css/arcade.css', 'js/arcade.js', 'js/vendor/tween.umd.min.j
 // The glowing jurtu.com (js/glow.js). The spiral behind the page (js/line-spiral.js) is switched off.
 CORE.push('js/neon-logo.js', 'js/glow.js', 'fonts/archivo-logo.woff2');
 // The site's letters (fonts/fonts.css).
-CORE.push('fonts/archivo-wide-700.woff2');
+CORE.push('fonts/archivo-wide-700.woff2', 'fonts/lilita-one.woff2'); // The last one is for the big words in some games.
 // The random game button, the thumbs up and the moving previews on the front page (the preview clips themselves are not saved).
 CORE.push('js/random.js', 'js/likes.js', 'js/previews.js');
 // Jurtu TV on the front page, and its demo runs. (Players' own runs come from the leaderboard server, so they need internet.)
@@ -42,6 +43,18 @@ CORE.push('js/shelves.js', 'js/rows.js', 'js/boardpick.js');
 // Talk to Jurtu, the private chat with the owner (the chats themselves always come from the internet).
 CORE.push('css/talk.css', 'js/talk.js', 'js/talk-box.js');
 const HOME = new URL('./', self.location).href;
+const LEFT = new URL('files-left', self.location).href; // Not a real file: the names of the files that could not be saved yet. Usually it isn't there.
+
+// Puts an answer in the saved copy, but only if it is the file that was asked for: a school filter or a wifi login can answer
+// 200 (all is well) with a web page of its own. The front page is known by its code, js/arcade.js, and the other
+// pages by the manifest they all name. false: not saved.
+async function keep(c, key, res) {
+  if (res.status !== 200 || res.type !== 'basic') return false;
+  if (/\.(?!html$)\w+$/.test(key)) { if (/text\/html/.test(res.headers.get('content-type') || '')) return false; }
+  else if (!(await res.clone().text()).includes(key === HOME ? 'js/arcade.js' : 'manifest.webmanifest')) return false;
+  await c.put(key, res);
+  return true;
+}
 
 self.addEventListener('install', (e) => {
   self.skipWaiting();
@@ -64,31 +77,45 @@ async function version() {
 const WEEK = 7 * 24 * 60 * 60 * 1000;
 const sizeOf = (res) => ((res.headers.get('etag') || '').match(/-([0-9a-f]+)"$/) || [])[1];
 
-// Saves one file, under its plain name (without ?v=...), so there is one copy per file.
+// Saves one file, under its plain name (without ?v=...), so there is one copy per file. false: it must be tried again.
 // Everything in css/ and js/ is asked for with ?v=, as the pages do; only js/vendor/ and the fonts are not.
-async function save(c, u, v) {
+// again: it went wrong before, so the browser's own copy can be the wrong one too: no-cache asks the server.
+async function save(c, u, v, again) {
   try {
     const key = new URL(u, self.location).href, old = await c.match(key), tag = old && old.headers.get('etag');
     const from = key + (/^(css|js)\//.test(u) && !u.startsWith('js/vendor/') ? v : '');
     // Saved before: only ask if it has changed.
     if (old && sizeOf(old) && Date.now() - Date.parse(old.headers.get('date')) < WEEK) {
       // A name without ?v= can be in the browser's own cache from before the update: no-cache asks the server.
-      const now = await fetch(from, { method: 'HEAD', cache: from === key ? 'no-cache' : 'default' }).catch(() => null);
-      if (now && now.ok && sizeOf(now) === sizeOf(old)) return;
+      const now = await fetch(from, { method: 'HEAD', cache: again || from === key ? 'no-cache' : 'default' }).catch(() => null);
+      if (now && now.ok && sizeOf(now) === sizeOf(old)) return true;
     }
     // (When it hasn't changed at all, the answer is a short "no", 304, and the saved copy stays.)
-    const res = await fetch(from, tag ? { headers: { 'If-None-Match': tag } } : {});
-    if (res.status === 200 && res.type === 'basic') await c.put(key, res);
-  } catch (e) { /* One missing file must not stop the rest from being saved. */ }
+    const res = await fetch(from, { cache: again ? 'no-cache' : 'default', headers: tag ? { 'If-None-Match': tag } : {} });
+    return res.status === 304 || await keep(c, key, res);
+  } catch (e) { return e.name === 'QuotaExceededError'; /* One missing file must not stop the rest. With a full disk, trying again is no use. */ }
 }
 
-const code3d = () => GAMES3D.map((g) => 'js/games/' + g + '.js');
+const code3d = () => GAMES3D.map((g) => 'js/games/' + g + '.js').concat('fonts/geist-500.woff2'); // The font is Ping Pong's.
 
 async function saveCore() {
-  const c = await caches.open(CACHE), v = await version();
+  const c = await caches.open(CACHE);
   // Someone who has played a 3D game (three.js is saved) gets the 3D games' code kept up to date as well.
-  const list = (await c.match(THREE)) ? CORE.concat(code3d()) : CORE;
-  await Promise.all(list.map((u) => save(c, u, v)));
+  await saveAll(c, (await c.match(THREE)) ? CORE.concat(code3d()) : CORE);
+}
+
+async function saveAll(c, list, again) {
+  const v = await version(), ok = await Promise.all(list.map((u) => save(c, u, v, again))), left = list.filter((u, i) => !ok[i]);
+  if (left.length) await c.put(LEFT, new Response(JSON.stringify(left))).catch(() => {}); else await c.delete(LEFT);
+}
+
+// The internet went away while the files were being saved: a later visit saves the rest. Looked at once each time this script starts.
+let looked = false;
+async function finishCore() {
+  if (looked) return;
+  looked = true;
+  const c = await caches.open(CACHE), left = await c.match(LEFT);
+  if (left) await saveAll(c, await left.json(), true);
 }
 
 // three.js has just been saved: a 3D game is being played. The other 3D games' code is saved too (the ones not saved yet),
@@ -120,17 +147,19 @@ self.addEventListener('fetch', (e) => {
   // The moving previews of the game cards (previews/*.mp4) are left to the browser too: video is asked for in pieces,
   // and megabytes of clips have no place in the offline copy. Offline, a card simply has no preview.
   if (url.pathname.includes('/previews/')) return;
+  if (url.pathname.endsWith('/version.json')) return; // A saved one would say that an old version is the newest.
   const key = url.origin + url.pathname; // Saved without ?v=..., so one copy per file.
-  const keep = !/\/games\/manhattan(\/|\.html$|$)/.test(url.pathname); // Manhattan Landscape is 12 MB of map: too big for the offline copy.
   // A page (navigate) is asked again by its address, because a page request can't be copied with new settings.
   // redirect: 'manual' lets the browser follow redirects (like /games to /games/) the normal way.
   const fresh = req.mode === 'navigate'
     ? new Request(req.url, { cache: 'no-cache', credentials: 'include', redirect: 'manual' })
     : new Request(req, { cache: 'no-cache' });
   e.respondWith(fetch(fresh).then((res) => {
-    if (keep && res.status === 200 && res.type === 'basic') {
-      const copy = res.clone(), saved = caches.open(CACHE).then((c) => c.put(key, copy));
-      if (key === THREE) finish(e, saved.then(saveGames3d));
+    if (res.status >= 500) return caches.match(key).then((hit) => hit || res); // The web host has a problem: the saved copy still works.
+    if (req.mode === 'navigate' && res.ok) finish(e, finishCore());
+    if (res.status === 200 && !BIG.test(url.pathname)) {
+      const copy = res.clone(), saved = caches.open(CACHE).then((c) => keep(c, key, copy));
+      finish(e, key === THREE ? saved.then(saveGames3d) : saved);
     }
     return res;
   }).catch(() => caches.match(key).then((hit) => hit || (req.mode === 'navigate' ? offlinePage(url) : Response.error()))));
@@ -144,10 +173,10 @@ self.addEventListener('message', (e) => {
   finish(e, caches.open(CACHE).then((c) => Promise.all(list.map(async (name) => {
     try {
       const url = new URL(name), key = url.origin + url.pathname;
-      if (url.origin !== self.location.origin || url.pathname.startsWith('/api/') || url.pathname.includes('/previews/')) return;
+      if (url.origin !== self.location.origin || url.pathname.startsWith('/api/') || url.pathname.includes('/previews/') || BIG.test(url.pathname)) return;
       if (await c.match(key)) return;
       const res = await fetch(url.href, { cache: 'force-cache' });
-      if (res.status === 200 && res.type === 'basic') await c.put(key, res);
+      await keep(c, key, res);
       if (key === THREE) await saveGames3d();
     } catch (err) { /* A file that can't be saved now is saved the next time it is used. */ }
   }))));

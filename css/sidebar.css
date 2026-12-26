@@ -72,7 +72,8 @@
 
 /* A slim bar with only the icons. Under the mouse (or with the keyboard in it) it opens to full width over the page. */
 @media (min-width: 760px) and (max-width: 1179px) {
-  .side { width: 68px; transition: width .18s ease, box-shadow .18s; }
+  :root { --side-w: calc(58px + max(10px, env(safe-area-inset-left, 0px))); } /* 68 px, and more on a phone held sideways with its camera on this side. */
+  .side { width: var(--side-w); transition: width .18s ease, box-shadow .18s; }
   .side > a > span { opacity: 0; transition: opacity .12s; }
   .side-h { color: transparent; transition: color .12s; } /* Only its line shows, between the groups of icons. */
   .side:focus-within { width: 236px; box-shadow: 24px 0 48px -12px rgba(0, 0, 0, .75); }

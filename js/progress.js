@@ -37,7 +37,7 @@
   const tried = () => cards().filter((c) => P.played[c.dataset.game]).length;
   // The most days in a row with a solved Daily Word Ladder (the first try of the day counts).
   function ladderRun() {
-    const days = [...new Set((Array.isArray(P.ladderDays) ? P.ladderDays : []).map(String))].sort();
+    const days = [...new Set((Array.isArray(P.ladderDays) ? P.ladderDays : []).map(String))].filter((d) => !Number.isNaN(Date.parse(d + 'T12:00:00Z'))).sort();
     let best = 0, run = 0, prev = '';
     days.forEach((d) => {
       const next = prev && new Date(Date.parse(prev + 'T12:00:00Z') + 864e5).toISOString().slice(0, 10);
@@ -100,11 +100,11 @@
     ['rjall', '🎧', 'Rhythm master', 'Finish all 15 levels of Rhythm Jumper.', () => !!P.flags.rjall],
     ['night', '🦉', 'Night owl', 'Finish a game between midnight and 5 am.', () => !!P.flags.night],
   ];
-  // Checks every badge and returns the ones that were just earned.
-  function check() {
+  // Checks every badge and returns the ones that were just earned. changed: false when nothing was added to what is saved.
+  function check(changed = true) {
     const got = [];
     BADGES.forEach(([bid, , , , test]) => { if (!P.badges[bid] && test()) { P.badges[bid] = Date.now(); got.push(bid); } });
-    save();
+    if (changed || got.length) save();
     return got;
   }
   const badge = (bid) => BADGES.find((b) => b[0] === bid);
@@ -135,12 +135,13 @@
   // A link like ?play=stack&beat=40&from=OLIVER (or ?daily&on=2026-11-21&beat=...) from the "Challenge a friend" button.
   const q = new URLSearchParams(location.search);
   let chal = null;
-  if (q.has('beat') && Number.isFinite(Number(q.get('beat')))) {
+  if (/^\d{1,8}(\.\d+)?$/.test(q.get('beat') || '')) {
     const day = q.has('daily') ? q.get('on') || A.today() : null;
     const gid = day ? A.dailyGame(day) : q.get('play');
-    const from = String(q.get('from') || '').toUpperCase().replace(/[^A-Z0-9 _-]/g, '').slice(0, 12) || 'Your friend';
+    const from = String(q.get('from') || '').toUpperCase().replace(/[^A-Z0-9 _-]/g, '').slice(0, 12).trim() || 'your friend';
     // board: a game with a board per track (Apex GP) also says which track (&board=gpvalley).
-    const board = !day && q.get('board') && /^[a-z]+$/.test(q.get('board')) ? q.get('board') : gid;
+    const its = ((gid && card(gid) && card(gid).dataset.boards) || '').split(',').map((b) => b.split(':')[0]);
+    const board = !day && its.includes(q.get('board')) ? q.get('board') : gid;
     if (gid && (card(gid) || day) && (!day || day === A.today())) chal = { gid, board, day, score: Math.round(Number(q.get('beat'))), from, won: false };
   }
   const chalBox = el('div', 'chal'); chalBox.hidden = true;
@@ -154,7 +155,7 @@
     chalBox.hidden = !forThis(d);
     if (chalBox.hidden) return;
     chalBox.textContent = '';
-    const what = d.id === 'higherlower' ? 'run' : (d.label || 'score').toLowerCase(); // That game's label is "In a row".
+    const what = d.id === 'higherlower' ? 'run' : /^(points|moves|strokes)$/i.test(d.label || '') ? 'score' : (d.label || 'score').toLowerCase(); // That game's label is "In a row". Nobody says "ANNA's points of 900".
     chalBox.append(el('span', 'ticon', chal.won ? '🏆' : '⚔️'), el('span', '', chal.won
       ? 'You beat ' + chal.from + '! Send them a challenge back.'
       : 'Challenge: beat ' + chal.from + '\'s ' + what + ' of ' + show(chal.score) + (chal.board !== chal.gid ? ' (' + (timed() ? chal.board.replace(/^gp/, '') + ' track' : boardName()) + ')' : '') + (timed() ? '' : d.lowerWins ? ' (fewer is better)' : '') + '.'));
@@ -192,7 +193,7 @@
       const gap = Math.abs(chal.score - d.score);
       const note = el('span', 'chalres', won
         ? '🏆 You beat ' + chal.from + '\'s ' + show(chal.score) + '!'
-        : chal.from + '\'s ' + show(chal.score) + ' still stands. ' + (gap === 0 ? 'You tied it, one more!' : timed() ? (gap / 100).toFixed(2) + ' s faster to go.' : gap + (d.lowerWins ? ' fewer' : ' more') + ' to go.'));
+        : chal.from[0].toUpperCase() + chal.from.slice(1) + '\'s ' + show(chal.score) + ' still stands. ' + (gap === 0 ? 'You tied it, one more!' : timed() ? (gap / 100).toFixed(2) + ' s faster to go.' : gap + (d.daily ? ' too few this time.' : (d.lowerWins ? ' fewer' : ' more') + ' to go.')));
       line.append(' ', note);
       if (won && !chal.won) { chal.won = true; P.beat++; }
       paintChal(d);
@@ -291,7 +292,7 @@
   // Scores and badges from the player's other devices just arrived (js/arcade.js, "Your scores on every device"): load them.
   A.on('synced', () => {
     try { P = Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { P = fresh(); }
-    check();
+    check(false); // Not saved again: another tab can be emptying the device right now ("Switch player").
     paintHome();
     if (prof && !prof.hidden) openProfile();
   });

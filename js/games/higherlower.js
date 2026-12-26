@@ -260,7 +260,7 @@
         this.leftEl = this.card(this.left, true); this.rightEl = this.card(this.right, false);
         this.row.append(this.leftEl, this.rightEl);
         this.tagEl.textContent = this.topic.emoji + ' ' + this.topic.name.toUpperCase();
-        this.paintAsk();
+        this.paintAsk(); this.squeeze(); this.later(() => this.squeeze(), 50); // Again when a friend's challenge box has come above the game.
         if (animated && !calm()) { this.view.classList.remove('swap'); void this.view.offsetWidth; this.view.classList.add('swap'); }
         this.lock = false;
       };
@@ -270,6 +270,12 @@
     paintAsk() {
       this.askEl.textContent = '';
       this.askEl.append('Is ', el('b', '', this.right.short), ' higher or lower than ', el('b', '', this.left.short), '?');
+    },
+    // HIGHER and LOWER must always be on the screen (it can't scroll during a game). With a long song name or a friend's
+    // challenge above the game they would not fit, so then the cards get smaller, in two steps,
+    // and stay small for the rest of the run (or until the phone is turned).
+    squeeze() {
+      for (const c of ['tight', 'tighter']) if (this.hiBtn.getBoundingClientRect().bottom > innerHeight - 8) this.box.classList.add(c);
     },
     later(fn, ms) { const run = this.run; this.timers.push(setTimeout(() => { if (this.run === run) fn(); }, ms)); },
     timers: [],
@@ -319,13 +325,13 @@
       if (!c) { this.newPair(true); return; }
       this.left = this.right; this.right = c;
       const incoming = this.card(c, false);
-      this.row.append(incoming);
+      this.row.append(incoming); this.squeeze();
       const settle = () => {
         this.leftEl.remove();
         this.row.style.transition = 'none'; this.row.style.transform = '';
         this.leftEl = this.rightEl; this.rightEl = incoming;
         this.leftEl.classList.remove('ok');
-        this.paintAsk();
+        this.paintAsk(); this.squeeze();
         this.lock = false;
       };
       if (calm()) { settle(); return; }
@@ -348,5 +354,6 @@
       cancelAnimationFrame(this.raf);
     },
   };
+  window.addEventListener('resize', () => { if (game.run && game.hiBtn) { game.box.classList.remove('tight', 'tighter'); game.squeeze(); } });
   Arcade.register('higherlower', game);
 })();

@@ -164,7 +164,7 @@ input::placeholder, textarea::placeholder { color: #7783a8; }
 
 /* Names. */
 .find { display: flex; gap: 8px; }
-.find input { flex: 1; text-transform: uppercase; }
+.find input { flex: 1; width: 0; text-transform: uppercase; }
 .find input::placeholder { text-transform: none; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chips:empty { display: none; }

@@ -28,6 +28,7 @@ html.ticking .talk-btn { bottom: calc(54px + env(safe-area-inset-bottom, 0px)); 
 @media (hover: hover) { .talk-btn:hover { border-color: var(--t-blue); box-shadow: 0 0 0 4px rgba(5, 6, 14, .55), 0 10px 26px rgba(0, 0, 0, .55), 0 0 34px rgba(47, 107, 255, .7); } .talk-btn:hover .talk-word { max-width: 150px; opacity: 1; margin-right: 18px; } }
 .talk-btn:focus-visible { outline: 3px solid var(--t-gold); outline-offset: 3px; }
 .talk-btn:focus-visible .talk-word, .talk-btn.hi .talk-word { max-width: 150px; opacity: 1; margin-right: 18px; }
+.talk-tip:not([hidden]) + .talk-btn .talk-word { max-width: 0 !important; margin-right: 0 !important; opacity: 0 !important; } /* "Jurtu answered you" is beside it: the words would lie over that. */
 .talk-btn:active { transform: translateY(1px); }
 .talk-dot {
   position: absolute; top: -7px; left: -7px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; display: grid; place-items: center;
@@ -55,6 +56,9 @@ html.has-talk.ticking body { padding-bottom: calc(132px + env(safe-area-inset-bo
 /* Jurtu TV stays in view beside the front page, and css/arcade.css makes it as long as the window. A little shorter here, so its
    last channel isn't under the button. */
 @media (min-width: 1180px) {
+  html.has-talk:not(.ticking) #home > .tv { min-height: min(var(--tvlen, 0px), calc(100vh - 100px)); }
+  html.has-talk:not(.ticking) .tv .tvscreen { min-height: clamp(130px, calc(100vh - 468px), calc((var(--tvw) - 38px) * .75)); }
+  html.has-talk .tvstrip { padding-right: 34px; } /* At the top of the page the button lies on the TV's corner: the text moves out from under it. */
   html.has-talk.ticking #home > .tv { min-height: min(var(--tvlen, 0px), calc(100vh - 136px)); }
   html.has-talk.ticking .tv .tvscreen { min-height: clamp(130px, calc(100vh - 504px), calc((var(--tvw) - 38px) * .75)); }
 }

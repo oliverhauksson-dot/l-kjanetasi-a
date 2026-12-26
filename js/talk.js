@@ -137,7 +137,7 @@
   let after = false;
   function away() {
     html.classList.toggle('in-game', playing());
-    if (playing()) { hideTip(); if (T.box) T.box.close(); } else if (after) { after = false; start(); } else if (untold) tell();
+    if (playing()) { hideTip(); if (T.box) T.box.close(); } else if (after) { after = false; setTimeout(start, 400); } else if (untold) tell(); // First the game's own step back in the browser's history: on a phone the chat takes a step of its own.
   }
   if (game && window.MutationObserver) new MutationObserver(away).observe(game, { attributes: true, attributeFilter: ['hidden'] });
 
@@ -155,7 +155,7 @@
     hideTip(); untold = false;
     if (playing()) { after = true; return; } // From a notification, in the middle of a game: after the game.
     try { await show(); await fetchBox(); } catch (e) { return; }
-    if (!open && !playing()) T.box.open();
+    if (!open && !playing() && !document.getElementById('signin-pop')) T.box.open(); // The sign-in box can come while the chat is still loading.
   }
   const T = window.JurtuTalk = {
     ROOT, FACE, load, save, note, makeKey, ask, paint, playing, start, box: null,

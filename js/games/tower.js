@@ -362,7 +362,6 @@
       }
       const i = TOWERS.findIndex((k) => k.key === e.code || 'Numpad' + k.key.slice(5) === e.code);
       if (this.choosing && (e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Numpad1' || e.code === 'Numpad2')) return this.enhance(e.code.endsWith('1') ? 0 : 1);
-      if (this.choosing && e.code === 'Escape') { this.choosing = false; return; }
       if (i >= 0) { this.pick = i; this.sel = null; this.choosing = false; return; }
       if (e.code === 'Space' && !e.repeat) this.goButton();
       if (e.code === 'KeyA' && !e.repeat) this.toggleAuto();
@@ -373,9 +372,22 @@
       if ((e.code === 'KeyX' || e.code === 'Delete' || e.code === 'Backspace') && this.sel) this.sell();
     },
     point(p) { this.hover = p; if (this.aim !== null) this.aimAt = p; },
+    // On a phone the circle of a power shows only once the finger is down, so sliding it to the right spot and letting go drops
+    // the power there too, not only a tap. (cancel: the game was paused, or the phone took the finger away.)
+    press(down) {
+      if (down) { this.aiming = this.aim !== null; return; }
+      if (this.aiming && this.aim !== null && this.aimAt && this.aimAt.y >= 0 && this.aimAt.y < MAP_H) this.usePower(this.aim, this.aimAt);
+      this.aiming = false;
+    },
+    cancel() { this.aiming = false; },
+    esc() { if (!this.choosing) return false; this.choosing = false; return true; }, // Esc in the ENHANCE choice only goes back.
+    // Some buttons put other buttons in the same place (ENHANCE: the choice, BACK: SELL, a mode card: the map). The second tap of
+    // a quick double tap was meant for the first button, so for a moment after such a change a tap in that same place doesn't count.
+    swap() { this.swapAt = performance.now(); this.swapP = this.hover && { x: this.hover.x, y: this.hover.y }; },
     tap() {
-      const p = this.hover; if (!p) return;
-      if (this.state === 'menu') { const b = MODE_BTN.find((m) => inside(p, m)); if (b) this.begin(b.m); return; }
+      const p = this.hover, s = this.swapP;
+      if (!p || (s && performance.now() - this.swapAt < 400 && Math.hypot(p.x - s.x, p.y - s.y) < 40)) return;
+      if (this.state === 'menu') { const b = MODE_BTN.find((m) => inside(p, m)); if (b) { this.begin(b.m); this.swap(); } return; }
       if (p.y < MAP_H) return this.aim !== null ? this.usePower(this.aim, p) : this.tapMap(p);
       for (let i = 0; i < POWERS.length; i++) if (inside(p, powBtn(i))) return this.powerButton(i);
       this.aim = null; // Any other button puts the power away.
@@ -383,12 +395,12 @@
       if (inside(p, GO_BTN)) return this.goButton();
       if (this.sel && this.choosing) {
         for (let i = 0; i < 2; i++) if (inside(p, BR_BTN[i])) return this.enhance(i);
-        if (inside(p, BACK_BTN)) { this.choosing = false; return; }
+        if (inside(p, BACK_BTN)) { this.choosing = false; this.swap(); return; }
         return;
       }
       if (this.sel && inside(p, UP_BTN)) return this.upgrade();
       if (this.sel && inside(p, ENH_BTN)) return this.enhanceButton();
-      if (this.sel && inside(p, SELL_BTN)) return this.sell();
+      if (this.sel && inside(p, SELL_BTN)) { this.swap(); return this.sell(); }
       if (!this.sel && inside(p, QUIT_BTN)) return this.quit();
       if (!this.sel && inside(p, AUTO_BTN)) return this.toggleAuto();
     },
@@ -415,6 +427,8 @@
       Arcade.best('towergrind');
       over(null, why + ' Score ' + this.score + '. ' + (w > bestW && bestW ? 'A new Grind best!' : 'Your best in Grind: wave ' + Math.max(w, bestW) + '.'));
     },
+    // Leaving in the middle of a game (BACK or Esc): it counts, like QUIT NOW.
+    finishNow() { if (!this.ended && this.state !== 'menu' && this.score > 0) this.finish('You left on wave ' + Math.max(1, this.wave) + '.'); },
     /* ---------- Powers ---------- */
     // The button only gets the power ready. The next tap on the map drops it there.
     powerButton(i) {
@@ -498,7 +512,7 @@
       const t = this.sel; if (!t) return;
       if (tierOf(t) >= TIERS) { this.say('THAT IS THE TOP TIER'); return; }
       if (this.coins < enhCost()) { this.say('ENHANCING COSTS ' + num(enhCost()) + ' COINS'); sfx.tone(140, 0.08, 'square', 0.03); return; }
-      if (tierOf(t) === 1) { this.choosing = true; sfx.tone(660, 0.05, 'square', 0.03); return; }
+      if (tierOf(t) === 1) { this.choosing = true; this.swap(); sfx.tone(660, 0.05, 'square', 0.03); return; }
       this.grow(t, branchOf(t).top);
     },
     enhance(i) { // Tier 1 into one of its two tier 2 towers.
@@ -508,7 +522,7 @@
       this.grow(t, BRANCHES[t.type][i].name);
     },
     grow(t, name) { // Pays for the enhancement and goes up a tier: level 1 of the new tower. The next one costs more.
-      const cost = enhCost();
+      const cost = enhCost(); this.swap();
       this.coins -= cost; t.spent += cost; bought++;
       t.past = (t.past || []).concat(t.lv); t.tier = tierOf(t) + 1; t.lv = 1;
       t.pop = { s: 1.6 }; tween(t.pop, { s: 1 }, 600, { ease: 'elastic' });

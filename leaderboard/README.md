@@ -72,7 +72,7 @@ above with Variable name `PLAUSIBLE_KEY` and the key as Value. The Worker asks P
 reaches a browser. The site's name in Plausible is `jurtu.com` in worker.js; a variable `PLAUSIBLE_SITE` changes it.
 
 **A secret for the scrambled addresses (one time, optional):** the Worker never keeps a visitor's internet address, only a
-scrambled copy that changes every day, to count things like wrong PINs and one play per visitor. There are only about 4
+scrambled copy that changes every day, to count things like new names and one play per visitor. There are only about 4
 billion addresses, so someone who stole the database could try them all and find the real ones. A secret mixed in stops that.
 Do the same steps as above with Variable name `VISITOR_KEY` and any long random text as Value (30 letters or more; you never
 have to type it again, so nobody needs to remember it). Everything works without it too. On the day you set or
@@ -103,7 +103,8 @@ Good to know:
   class where everyone has the same kind of computer on the same connection. It counts pages that are showing: someone who
   switched to another tab, or has not touched the page for 10 minutes, is not in it. A page that could not say goodbye (the
   battery died) is counted for up to 2 minutes more (longer when many are open: about 4 minutes with 100, 11 with 300). It
-  counts up to about 300 pages; after that it says "or more". Your own visit to the site counts too, the admin page doesn't.
+  counts up to about 600 pages (300 of them from one internet address); after that it says "or more". Your own visit to the
+  site counts too, the admin page doesn't.
 - "Players today" counts internet addresses that opened a game, so a whole school behind one address counts as one. The
   Plausible numbers have the same problem: the same address with the same kind of browser is one visitor there.
 - Crashes: when a game stops with an error the player sees "Oops!", and the site tells the Worker which game and what
@@ -211,9 +212,9 @@ A name that was taken before a word was blocked stays on the boards until you ba
 
 ## Cheating
 
-Nobody can use someone else's name without its PIN. A name that exists with a wrong PIN always says "Wrong PIN" and how many guesses are left; it never makes a new player.
-One visitor gets 3 different wrong PINs an hour for one name, and 40 for all names together (one name gets 50 from everyone), so guessing a PIN takes days. The same wrong PIN twice counts once.
-After the third one that name can't sign in from that address for an hour, not even with the right PIN. (If the right one did work, a guesser would see which guess is right.) A school or a family shares one address, so there one joker can lock a name for an hour. It still works from every other address, like a phone's own internet.
+A name only works with its PIN. A name that exists with a wrong PIN always says "Wrong PIN"; it never makes a new player.
+Every PIN of 4 digits is allowed, and a player can try as often as they want. So somebody who is patient, or who knows that a friend picked 1234, can get into a name. There they can save a higher score or a run for Jurtu TV with it, and change the saved copy of its badges and streak. They can also see that copy. They can't change the PIN, and there is no email or real name to find. On the admin page you can take a score off, or reset the PIN.
+Only a script is stopped: after 1,000 wrong PINs from one internet address in an hour (`SCRIPT_TRIES`) nobody can sign in from that address until the hour is over.
 One visitor can take at most 100 new names in an hour (`NEW_NAMES`), so nobody can take all the nice names or fill the database with made-up players.
 There are no real accounts, so a determined cheater can still send a fake score. The Worker refuses scores higher than a very good player can reach (each game has a maximum at the top of `worker.js`; raise one if real players hit it), names with rude words, scores sent from other websites, and more than 200 scores from one visitor in 10 minutes. More than 200 requests of any kind in 10 seconds are refused too. That stops almost everyone.
 A visitor is one internet address. A whole school or family shares one, so these numbers are not as low as they would be for one player.
@@ -259,8 +260,9 @@ the game's own code (`js/tv.js`), so what you see is the real run.
 table `crowntapes` (one row per game), so it is not deleted with them. The TV shows it with a crown and "The run that
 took the crown from OLIVER": on the day it was won, and now and then on days nobody plays, for as long as the one who
 won it is number 1. The score and the run reach the Worker
-apart, so the copy is made when the second of the two arrives. When the crown changes hands the old row goes at once;
-if the new champion's run never arrives, the TV has no crown run until the next change. A champion who beats their
+apart, so the copy is made when the second of the two arrives. When the crown changes hands the old row is not shown any
+more, and the new champion's run takes its place; if that run never arrives, the TV has no crown run until the next change
+(or until the old champion takes the crown back). A champion who beats their
 own record keeps the crown, and the TV keeps the run that won it. The Worker makes the table by itself.
 
 To see what is on: `SELECT game, day, name, score FROM tapes ORDER BY day DESC, game, score DESC;` in the D1 console,
@@ -320,4 +322,5 @@ A game with no leaderboard still needs a line, so its plays are counted for "mos
 ## What was taken out (December 2026)
 
 The old chat between players, the weekly boards, the old Daily Challenge boards and Blackjack are gone from `worker.js`: the site had
-stopped using all four. Their old tables are still in the database and nothing reads them. Nothing was deleted from the database.
+stopped using all four. Their old tables may still be in the database (`scores`, `daily`, `rooms`, `members`, `messages`, `blocks`,
+`reports`, `kicked`, `hits`). Nothing reads them, and `DROP TABLE IF EXISTS` in the D1 console takes one away for good.

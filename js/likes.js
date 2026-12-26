@@ -94,6 +94,8 @@
   window.addEventListener('resize', () => { clearTimeout(fitTimer); fitTimer = setTimeout(() => document.querySelectorAll('.card .like').forEach(fit), 200); });
   function toggle(gid, el) {
     if (!A.card(gid)) return;
+    const saved = load('arcade:likes'), wait = load('arcade:like-todo'); // jurtu.com in another tab may have changed them.
+    if (saved) mine = obj(saved); if (wait) todo = obj(wait);
     const on = !mine[gid];
     if (on) mine[gid] = 1; else delete mine[gid];
     keep('arcade:likes', mine);
