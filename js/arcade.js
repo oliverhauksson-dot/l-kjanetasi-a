@@ -331,6 +331,7 @@
   /* ---------- Hooks ---------- */
   // js/progress.js (streaks, badges, challenges) listens here: 'open', 'over', 'saved', 'shared', 'stat', 'home'.
   // js/crown.js (the world champion's crown) listens to 'board': a fresh answer from a game's leaderboard.
+  // Game files listen to 'own' (another player is on this device now) and 'saves' (this player's save came from another device): read the save again.
   const hooks = {};
   const on = (type, fn) => { (hooks[type] = hooks[type] || []).push(fn); };
   const emit = (type, detail) => { (hooks[type] || []).forEach((fn) => { try { fn(detail); } catch (e) { console.error(e); } }); };
@@ -697,7 +698,7 @@
     if (me) {
       const p = document.createElement('p');
       p.append('Playing as ');
-      const b = document.createElement('b'); b.textContent = me.name; p.append(b, '. Your scores and badges save by themselves, on every device where you use this name.');
+      const b = document.createElement('b'); b.textContent = me.name; p.append(b, '. Your scores, badges and levels save by themselves, on every device where you use this name.');
       const change = document.createElement('button'); change.className = 'link'; change.textContent = 'Switch player';
       change.addEventListener('click', () => {
         const now = player.get(); // Another tab can have switched player since this was painted.
@@ -710,7 +711,7 @@
     }
     const tag = document.createElement('p'); tag.className = 'dtag'; tag.textContent = 'YOUR LEADERBOARD NAME';
     const help = document.createElement('p'); help.className = 'whohelp';
-    help.textContent = 'New name? Make up any 4-digit PIN and remember it. On another phone or computer, type the same name and PIN to get your scores and badges there too.';
+    help.textContent = 'New name? Make up any 4-digit PIN and remember it. On another phone or computer, type the same name and PIN to get your scores, badges and levels there too.';
     const form = nameForm('Save name', async (name, pin, was) => {
       const { error } = await signIn(name, pin, was);
       return error || null;
@@ -718,7 +719,7 @@
     who.append(tag);
     if (whoLeft) {
       const n = document.createElement('p'); n.className = 'lbmsg';
-      n.textContent = whoLeft + '\'s scores, streak and badges are kept with that name and its PIN. A new name starts from zero.';
+      n.textContent = whoLeft + '\'s scores, badges and levels are kept with that name and its PIN. A new name starts from zero.';
       who.append(n);
     }
     if (whoNote) { const n = document.createElement('p'); n.className = 'lbmsg'; n.textContent = whoNote; who.append(n); }
@@ -731,7 +732,7 @@
     if (error) return { error };
     signedIn(data.name, pin); whoLeft = '';
     if (!player.get()) return { error: 'Your name could not be kept in this browser: its storage is full or blocked.' };
-    whoNote = data.created ? 'Name saved! Remember your PIN for your other devices.' : 'Welcome back, ' + data.name + '! Your scores and badges from your other devices are on their way.';
+    whoNote = data.created ? 'Name saved! Remember your PIN for your other devices.' : 'Welcome back, ' + data.name + '! Your scores, badges and levels from your other devices are on their way.';
     paintWho(); sync();
     return { data };
   }
@@ -752,7 +753,7 @@
       '<form class="sbox" novalidate>' +
       '<div class="sicon" aria-hidden="true">👋</div>' +
       '<h2 id="signin-title">Don’t forget to sign in</h2>' +
-      '<p class="slead">Save your scores, streak and badges on every device, and get your name on the leaderboard.</p>' +
+      '<p class="slead">Save your scores, badges and levels on every device, and get your name on the leaderboard.</p>' +
       '<div class="snew"><p><b>New here?</b> Pick any name and make up a 4-digit PIN. That creates your account, no email needed.</p>' +
       '<p><b>Played before?</b> Type the same name and PIN.</p></div>' +
       '<label class="sfield"><span>Name</span><input name="name" maxlength="12" autocomplete="nickname" autocapitalize="characters" spellcheck="false" placeholder="e.g. OLIVER"></label>' +
@@ -786,7 +787,7 @@
       form.classList.add('done');
       form.innerHTML = '<div class="sicon" aria-hidden="true">🎉</div><h2></h2><p class="slead"></p>';
       form.querySelector('h2').textContent = (data.created ? 'Welcome, ' : 'Welcome back, ') + data.name + '!';
-      form.querySelector('.slead').textContent = data.created ? 'You’re signed in. Remember your PIN for your other devices.' : 'You’re signed in. Your scores and badges are on their way.';
+      form.querySelector('.slead').textContent = data.created ? 'You’re signed in. Remember your PIN for your other devices.' : 'You’re signed in. Your scores, badges and levels are on their way.';
       setTimeout(close, 1800);
     });
     document.body.appendChild(pop);
@@ -824,6 +825,7 @@
   // Best scores (localStorage "arcade:<board>"), the streak and badges ("arcade:progress", js/progress.js) and the Fishing
   // book ("arcade:fishbook") are kept on each device. With a leaderboard name they are also kept with the name on the server
   // (POST /api/profile in leaderboard/worker.js), so they follow the player to every phone and computer.
+  // How far the player got inside Flip Rider, Stick Swing and Hot Dog Rush goes along too (see SAVES).
   // sync() gets the server's copy, merges it with this device's (the better best score, the longer streak, every badge),
   // and saves the result on both sides. It runs on page load, after typing a name and PIN, and a few seconds after a game.
   // "arcade:synced-as" remembers whose scores this device holds. "Switch player" puts them away under that name and empties
@@ -892,8 +894,8 @@
     return out;
   }
   // A copy as text, the same text for the same copy: the order in which things were saved doesn't count.
-  const plain = (d) => JSON.stringify({ ...d, fish: [...(Array.isArray(d.fish) ? d.fish : [])].sort() },
-    (k, v) => (isObj(v) ? Object.fromEntries(Object.entries(v).sort((a, b) => (a[0] < b[0] ? -1 : 1))) : v));
+  const sorted = (d) => JSON.stringify(d, (k, v) => (isObj(v) ? Object.fromEntries(Object.entries(v).sort((a, b) => (a[0] < b[0] ? -1 : 1))) : v));
+  const plain = (d) => sorted({ ...d, fish: [...(Array.isArray(d.fish) ? d.fish : [])].sort() });
   const merge = (a, b, low, now) => ({
     best: mergeBest(a.best, b.best, low),
     progress: mergeProgress(a.progress, b.progress, now),
@@ -908,6 +910,85 @@
     writeJSON('arcade:progress', d.progress);
     writeJSON('arcade:fishbook', d.fish);
     if (swap) { try { localStorage.removeItem('wingsuit.highScore.v1'); } catch (e) {} } // Wingsuit's own copy of its best score.
+  }
+  /* ----- How far you got inside a game -----
+     In these games the player gets further and further (levels, coins, a shop), so the game's own save goes along with the name
+     as well: `saves` in the copy on the server, one save per game.
+     both(first, second) makes one save out of two. It must not matter which one arrived last: answers can come late, two tabs
+     can sync at once and a phone can fall asleep half way. So the save that is further always wins, by numbers that only go up
+     while somebody plays: far() lists them, the first one that differs decides. It is never the time on a clock, which can be
+     wrong. Money is never added up or mixed: it comes from one of the two, together with what was bought with it. And buying
+     something counts as further, so coins that were spent on the phone are spent on the computer too.
+     "arcade:saves-seen" keeps the save that this device and the server had in common last. It is only used when two saves are
+     equally far (say, another bike was picked: the side that changed goes first), and to know if something has to go up.
+     A new game: add it here, list its key in OWN_SAVES, and let the game read its save again when 'saves' comes. Its save must
+     say how far it is, also after "start over" (see starts), and stay small (these three are about 4,000 letters together):
+     the server takes at most 20,000 for everything of a name. ok(): is it a save at all? */
+  const COPY_MOST = 19000;
+  const least = (x, y) => (num(x) > 0 && !(num(y) > 0 && num(y) < num(x)) ? num(x) : num(y)); // The shorter time. 0 is no time.
+  const total = (v) => (typeof v === 'number' ? num(v) : v && typeof v === 'object' ? Object.values(v).reduce((a, x) => a + total(x), 0) : 0); // Every number in it.
+  const further = (a, b, far) => { const x = far(a), y = far(b), i = x.findIndex((v, n) => v !== y[n]); return i >= 0 && y[i] > x[i] ? b : a; };
+  // All the coins somebody ever got in Flip Rider: what is left, the bikes and the steps of the upgrades (the prices in js/games/fliprider.js).
+  // A save from before the garage has no list of bikes: then the game gives the ones that were open for that many stars.
+  const riderWorth = (s) => {
+    const stars = Object.values(s.lv).reduce((a, v) => a + num(v && v.st), 0), own = Array.isArray(s.own) ? s.own : [stars >= 15 ? 1 : 0, stars >= 35 ? 3 : 0];
+    return num(s.coins) + own.reduce((a, b) => a + num([0, 250, 600, 1100, 1800][b]), 0) + Object.values(isObj(s.up) ? s.up : {}).flat().reduce((a, n) => a + num([0, 40, 130, 290, 540][n]), 0);
+  };
+  const SAVES = {
+    // The best of every level from both, and the garage (coins, bikes, upgrades) of the one that has earned the most, then spent the most.
+    fliprider: { key: 'arcade:fliprider-levels', ok: (s) => isObj(s.lv), both(first, second) {
+      const lv = {};
+      for (const [i, v] of [first, second].flatMap((s) => Object.entries(s.lv))) {
+        if (!isObj(v)) continue;
+        const o = lv[i] || {};
+        lv[i] = { t: least(o.t, v.t), pts: Math.max(num(o.pts), num(v.pts)), st: Math.max(num(o.st), num(v.st)), ch: num(o.ch) | num(v.ch) };
+      }
+      return { ...further(first, second, (s) => [riderWorth(s), -num(s.coins)]), lv };
+    } },
+    // There is nothing to spend: every open level and the best time of each.
+    stickswing: { key: 'arcade:stickswing-levels', ok: (s) => isObj(s.best) || num(s.open) > 0, both(first, second) {
+      const best = {};
+      for (const [i, t] of [first, second].flatMap((s) => Object.entries(isObj(s.best) ? s.best : {}))) if (num(t) > 0) best[i] = least(best[i], t);
+      return { ...further(first, second, (s) => [num(s.open)]), best };
+    } },
+    // One stand, whole. starts: how many times the player started over from day 1. A new start wins from the old stand, except on
+    // a device that this name is new on (met: false): there it can be the count of somebody else who played as a guest.
+    hotdog: { key: 'arcade:hotdog:save', ok: (s) => num(s.day) > 0, both(first, second, met) {
+      const s = further(first, second, (s) => [met ? num(s.starts) : 0, num(s.served), total([s.own, s.up, s.ups]), total(s.days) || num(s.day), num(s.money)]);
+      const starts = Math.max(num(first.starts), num(second.starts));
+      return num(s.starts) < starts ? { ...s, starts } : s;
+    } },
+  };
+  const SEEN = 'arcade:saves-seen'; // { by: name, at: { game: save as text } }
+  // who: '' for the saves in use now, '@<name>' for the ones that wait for that player (see putAway()).
+  const seenSaves = (who, name) => { const s = readJSON(SEEN + who, null); return isObj(s) && s.by === name && isObj(s.at) ? s.at : {}; };
+  const saveOf = (g, who = '') => { const s = readJSON(SAVES[g].key + who, null); return isObj(s) && SAVES[g].ok(s) ? s : null; };
+  // Puts this device's saves and the server's together, here, and answers what the server should have.
+  function mergeSaves(server, who, name) {
+    const out = isObj(server) ? { ...server } : {}, seen = { ...seenSaves(who, name) }, fresh = [];
+    for (const [g, k] of Object.entries(SAVES)) {
+      const here = saveOf(g, who), there = isObj(out[g]) && k.ok(out[g]) ? out[g] : null;
+      delete out[g];
+      if (!here && !there) continue;
+      const h = here && sorted(here), t = there && sorted(there), met = !!seen[g];
+      const s = out[g] = !there || h === t ? here : !here || seen[g] === h ? k.both(there, here || there, met) : k.both(here, there, met);
+      if (sorted(s) !== h) try { localStorage.setItem(k.key + who, JSON.stringify(s)); fresh.push(g); } catch (e) {} // Full: this device keeps its own.
+      if (there) seen[g] = t;
+    }
+    writeJSON(SEEN + who, { by: name, at: seen });
+    if (fresh.length && !who) emit('saves', fresh); // A game that is open reads it again.
+    return out;
+  }
+  // The server has these saves now.
+  function savesUp(saves, name) {
+    const who = (player.get() || {}).name === name ? '' : '@' + name, at = { ...seenSaves(who, name) };
+    for (const g of Object.keys(SAVES)) if (saves && saves[g]) at[g] = sorted(saves[g]);
+    writeJSON(SEEN + who, { by: name, at });
+  }
+  // Is there something in a save that the server doesn't have yet?
+  function savesWait() {
+    const me = player.get(), seen = me && seenSaves('', me.name);
+    return !!me && Object.keys(SAVES).some((g) => { const s = saveOf(g); return s && sorted(s) !== seen[g]; });
   }
   const outbox = {
     load() { const l = readJSON('arcade:outbox', []); return Array.isArray(l) ? l : []; },
@@ -954,11 +1035,11 @@
     writeJSON('arcade:outbox', left.concat(added).slice(-150));
     return !bad;
   }
-  // Things that stay on this device (Flip Rider's levels, bikes and coins, today's ladder, Wingsuit's records, the bests that
-  // have no leaderboard): each name on a shared device has its own. While a player is away theirs wait under <key>@<name>
-  // (empty: that player had none).
+  // Each name on a shared device has its own of these: how far they are in a game (SAVES sends three of them to the player's
+  // other devices, the rest stays here), today's ladder, Wingsuit's records and the bests that have no leaderboard. While a
+  // player is away theirs wait under <key>@<name> (empty: that player had none).
   const OWN_SAVES = ['arcade:fliprider-levels', 'arcade:ladder-days', 'arcade:ladder', 'wingsuit.flightRecords.v1', 'arcade:rhythm-save', 'territory:save',
-    'arcade:towergrind', 'arcade:towergrindwave', 'arcade:slicerelax', 'arcade:lights-fast', 'arcade:ski-outfit', 'dunkduel-save', 'arcade:stickswing-levels', 'arcade:hotdog:save',
+    'arcade:towergrind', 'arcade:towergrindwave', 'arcade:slicerelax', 'arcade:lights-fast', 'arcade:ski-outfit', 'dunkduel-save', 'arcade:stickswing-levels', 'arcade:hotdog:save', SEEN,
     'arcade:talk']; // The last one is the key to this player's private chats with the owner (js/talk.js): the next player on a shared computer must not see them.
   // Flip Rider's ghosts (your best run of a level, one key per level) go along with its levels. who: '' for the ones in use now,
   // '@<name>' for the ones that wait for that player.
@@ -1091,10 +1172,14 @@
       if (JSON.stringify(collect()) !== before) { paintBests(); emit('synced'); }
       if (owner !== me.name) paintDaily();
     }
+    // The saves of the games last: a game that reads its save again looks at the best score too.
+    const saves = mergeSaves(saved.saves, here ? '' : '@' + me.name, me.name);
+    if (Object.keys(saves).length || saved.saves) both.saves = saves;
+    if (JSON.stringify(both).length > COPY_MOST) both.saves = {}; // Too much for the server: the scores and badges go first, the games stay on the device.
     const put = plain(both) === plain(saved) ? {} : await api('/api/profile', { name: me.name, pin: me.pin, data: both });
     // Saved, so it doesn't have to be kept anymore. Unless it is another copy by now: the player can have left again in the meantime.
     const drop = (k, was) => { try { if (was !== null && localStorage.getItem(k) === was) localStorage.removeItem(k); } catch (e) {} };
-    if (!put.error) { drop(keptKey, keptText); if (back) drop('arcade:left', left); }
+    if (!put.error) { drop(keptKey, keptText); if (back) drop('arcade:left', left); savesUp(both.saves, me.name); }
     await sendOutbox(me);
     return !put.error;
   }
@@ -1109,6 +1194,11 @@
   // After a game (and after its score is saved), wait a moment so everything that game changed goes in one sync.
   const syncSoon = () => { clearTimeout(syncTimer); syncTimer = setTimeout(() => { if (player.get()) sync(); }, 3000); };
   ['over', 'saved', 'shared'].forEach((t) => on(t, syncSoon));
+  // Something was bought or picked and then the game was closed, or the tab: that goes up as well, without a finished game.
+  on('home', () => { if (savesWait()) syncSoon(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && savesWait()) sync(); });
+  // A page that was open all day: what was played elsewhere in the meantime comes in when the game is opened.
+  on('open', (d) => { if (SAVES[d.id] && player.get() && Date.now() - lastSync > 30000) sync(); });
   // Coming back to the tab or the home screen app: get what was played on another device in the meantime.
   document.addEventListener('visibilitychange', () => { if (!document.hidden && player.get() && Date.now() - lastSync > 30000) sync(); });
   window.addEventListener('online', () => { if (player.get()) sync(); }); // The internet is back: send what was waiting.

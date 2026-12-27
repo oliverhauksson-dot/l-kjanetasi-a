@@ -8,7 +8,7 @@ It is two pieces, both free:
   and in Cloudflare it is called `spring-morning-a0d9`.
 
 What it keeps: every game's all-time top 10, the names and their PINs (only a scrambled copy of each PIN), how often
-each game is played (the front page puts the most played first), each player's scores and badges for their other devices,
+each game is played (the front page puts the most played first), each player's scores, badges and game progress for their other devices,
 the thumbs up each game got (the "Most liked" row on the front page), and the last 20 times Snake's crown changed hands.
 It also hands out the newest records for the strip of moving text along the bottom of the front page (see "The record
 strip" below).
@@ -91,7 +91,7 @@ Good to know:
   asks again. Let your browser's or phone's password manager remember it for you.
 - **Remove** takes a score off a board. It waits under "Removed scores" for 30 days and can be put back with one tap.
 - **Ban** takes a name off every board and locks it for good: nobody can use it again with any PIN, until the ban is lifted.
-  Then it is free for the first one who types it, so the old player's badges and streak are deleted at that moment.
+  Then it is free for the first one who types it, so the old player's badges, streak and game progress are deleted at that moment.
 - A name that is off a game's board is off Jurtu TV for that game too. A browser that has the front page open, or had it open
   in the last 10 minutes, can still show it for a while.
 - **Delete this player** deletes everything saved about a player, for good. See "Deleting everything saved about a player".
@@ -152,7 +152,7 @@ To also free up the name for someone else: `DELETE FROM players WHERE name = 'BA
 ## Deleting everything saved about a player
 
 contact.html says a player can ask for this. On the admin page, find the name and press **Delete this player** (twice). That
-deletes the name and its PIN, every score (also under "Removed scores"), the copy of their badges, streak and best scores,
+deletes the name and its PIN, every score (also under "Removed scores"), the copy of their badges, streak, best scores and game progress,
 and their runs on Jurtu TV. There is no way back. The name is free again after that; a banned name stays banned.
 A device that is still signed in can't save anything with the name after that: it asks for the name and PIN again. If someone
 then types the name, it is a new player, and the scores on that device go up with it. So a player who wants everything gone
@@ -213,11 +213,11 @@ A name that was taken before a word was blocked stays on the boards until you ba
 ## Cheating
 
 A name only works with its PIN. A name that exists with a wrong PIN always says "This name is taken"; it never makes a new player.
-Every PIN of 4 digits is allowed, and a player can try as often as they want. So somebody who is patient, or who knows that a friend picked 1234, can get into a name. There they can save a higher score or a run for Jurtu TV with it, and add to the saved copy of its badges and streak, but not take anything away from it. They can also see that copy. They can't change the PIN, and there is no email or real name to find. On the admin page you can take a score off, or reset the PIN.
+Every PIN of 4 digits is allowed, and a player can try as often as they want. So somebody who is patient, or who knows that a friend picked 1234, can get into a name. There they can save a higher score or a run for Jurtu TV with it, and add to the saved copy of its badges and streak, but not take anything away from those. They can also see that copy, and play on in its saved games (Flip Rider, Stick Swing, Hot Dog Rush), so spend the coins or start the hot dog stand over. They can't change the PIN, and there is no email or real name to find. On the admin page you can take a score off, or reset the PIN.
 Only a script is stopped: after 1,000 wrong PINs from one internet address in an hour (`SCRIPT_TRIES`) nobody can sign in from that address until the hour is over.
 One visitor can take at most 100 new names in an hour (`NEW_NAMES`), so nobody can take all the nice names or fill the database with made-up players.
 A score typed in by hand doesn't get on a board: every game gets a ticket from the server when it starts, and a score only counts with the ticket of a game that lasted long enough for it ("Real games only" in `worker.js`). A score without that is saved when it is outside the top 10. If it would be in the top 10, nobody sees it until you decide on the admin page: **Scores**, then **Scores to check**. A player whose internet was gone when the game started ends up there too, so it isn't always a cheater.
-Saving the badges and the streak never takes anything away, so somebody who gets into a name can't wipe them.
+Saving the badges and the streak never takes anything away, so somebody who gets into a name can't wipe them. The saved games are kept as the player's device sends them (`SAVES` in `js/arcade.js`): the one that is further stays.
 The games run in the player's own browser, so a cheater who really knows how to program can still get past this. Take such a score off on the admin page. The Worker also refuses scores higher than a very good player can reach (each game has a maximum at the top of `worker.js`; raise one if real players hit it), names with rude words, scores sent from other websites, and more than 200 scores from one visitor in 10 minutes. More than 200 requests of any kind in 10 seconds are refused too. That stops almost everyone.
 A visitor is one internet address. A whole school or family shares one, so these numbers are not as low as they would be for one player.
 With the newer, longer addresses (IPv6) one home has billions of them, so there everyone with the same first half counts as one visitor.
