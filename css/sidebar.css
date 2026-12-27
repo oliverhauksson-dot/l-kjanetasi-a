@@ -64,7 +64,7 @@ html .topnav a.tn-lang {
 }
 html .topnav a.tn-lang:hover { border-color: var(--cyan); }
 html .topnav a.tn-lang:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
-.tn-lang svg { flex: none; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.tn-lang svg { flex: none; width: 14px; height: 14px; margin-block: -2px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
 .tn-lang .tn-code { display: none; } /* ES or EN, for a phone (below). */
 /* The line that asks a visitor whose browser is set to the other language. js/lang.js shows it before the page is painted. */
 .lang-ask { display: none; }
