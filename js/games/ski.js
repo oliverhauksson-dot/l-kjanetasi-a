@@ -700,7 +700,7 @@
     { k: 'c12', name: 'BACKWARDS PUFFIN', how: 'TAKE OFF BACKWARDS AND LAND A FLIP', pts: 700, test: (j) => j.sw && j.f >= 1 },
     { k: 'c13', name: 'PUFFIN SPIN', how: 'A 360 OR A 540 WITH A GRAB', pts: 300, test: (j) => j.n >= 2 && j.grabs },
     { k: 'c14', name: 'MIDNIGHT SUN', how: 'A SPIN, A FLIP AND A RAIL IN ONE LINE', pts: 1000 },
-    { k: 'c15', name: 'JURTU JAM', how: '5 DIFFERENT TRICKS IN A ROW', pts: 1500 },
+    { k: 'c15', name: 'JURTU JAM', how: '8 DIFFERENT TRICKS IN A ROW', pts: 1500 },
     { k: 'c16', name: 'RING ROAD', how: 'A LINE OF 10', pts: 2000 },
   ];
   // Every trick there is, on the pages of the book. Each one: its key in the save, its name and how to do it.
@@ -733,21 +733,21 @@
     { id: 'hop', name: 'HOP', kind: 'hop', need: 3, on: 'open', goal: 'DO 3 HOPS', demo: { jump: 1 },
       keys: ['HOLD SPACE TO CROUCH DOWN.', 'LET GO TO JUMP.', 'HOLD IT LONGER TO JUMP HIGHER.'], touch: ['SWIPE UP AND KEEP YOUR FINGER DOWN.', 'LIFT IT TO JUMP.', 'WAIT LONGER TO JUMP HIGHER.'] },
     { id: 'grab', name: 'GRAB', kind: 'grab', need: 3, on: 'kick', goal: 'LAND 3 GRABS', demo: { jump: 1.6, grab: 1 },
-      keys: ['SKI OVER A KICKER TO FLY.', 'IN THE AIR, HOLD A KEY FROM 1 TO 9.', 'EACH KEY IS ANOTHER GRAB.'], touch: ['SKI OVER A KICKER TO FLY.', 'IN THE AIR, HOLD THE GRAB BUTTON.', 'EVERY PRESS IS ANOTHER GRAB.'] },
+      keys: ['SKI OVER A KICKER TO FLY.', 'IN THE AIR, HOLD A KEY, 1 TO 9.', 'EACH KEY IS ANOTHER GRAB.'], touch: ['SKI OVER A KICKER TO FLY.', 'IN THE AIR, HOLD THE GRAB BUTTON.', 'EVERY PRESS IS ANOTHER GRAB.'] },
     { id: '180', name: '180', kind: 'spin1', need: 3, on: 'kick', goal: 'LAND 3 SPINS', demo: { jump: 1.5, spin: 1 },
-      keys: ['IN THE AIR, HOLD LEFT OR RIGHT.', 'TURN HALF WAY ROUND AND LET GO.', 'YOU LAND BACKWARDS. THAT IS GOOD!'], touch: ['IN THE AIR, HOLD ONE SIDE.', 'TURN HALF WAY ROUND AND LET GO.', 'YOU LAND BACKWARDS. THAT IS GOOD!'] },
+      keys: ['IN THE AIR, HOLD LEFT OR RIGHT.', 'TURN HALF WAY ROUND AND LET GO.', 'YOU LAND BACKWARDS. GOOD!'], touch: ['IN THE AIR, HOLD ONE SIDE.', 'TURN HALF WAY ROUND AND LET GO.', 'YOU LAND BACKWARDS. GOOD!'] },
     { id: '360', name: '360', kind: 'spin2', need: 3, on: 'kick', goal: 'LAND 3 FULL SPINS', demo: { jump: 1.7, spin: 2 },
-      keys: ['IN THE AIR, KEEP LEFT OR RIGHT DOWN.', 'TURN ALL THE WAY ROUND.', 'LET GO WHEN YOU FACE DOWN THE HILL.'], touch: ['IN THE AIR, KEEP HOLDING ONE SIDE.', 'TURN ALL THE WAY ROUND.', 'LET GO WHEN YOU FACE DOWN THE HILL.'] },
+      keys: ['IN THE AIR, HOLD LEFT OR RIGHT.', 'TURN ALL THE WAY ROUND.', 'LET GO WHEN YOU FACE DOWNHILL.'], touch: ['IN THE AIR, KEEP HOLDING ONE SIDE.', 'TURN ALL THE WAY ROUND.', 'LET GO WHEN YOU FACE DOWNHILL.'] },
     { id: 'back', name: 'BACKFLIP', kind: 'backflip', need: 3, on: 'kick', goal: 'LAND 3 BACKFLIPS', demo: { jump: 1.8, flip: -1 },
-      keys: ['IN THE AIR, HOLD S OR DOWN.', 'LET GO WHEN YOU ARE UPRIGHT AGAIN.', 'JUMP AT THE EDGE FOR MORE TIME.'], touch: ['IN THE AIR, SWIPE DOWN AND HOLD.', 'LIFT WHEN YOU ARE UPRIGHT AGAIN.', 'JUMP AT THE EDGE FOR MORE TIME.'] },
+      keys: ['IN THE AIR, HOLD S OR DOWN.', 'LET GO WHEN YOU ARE UPRIGHT.', 'JUMP AT THE EDGE FOR MORE TIME.'], touch: ['IN THE AIR, SWIPE DOWN AND HOLD.', 'LIFT WHEN YOU ARE UPRIGHT.', 'JUMP AT THE EDGE FOR MORE TIME.'] },
     { id: 'front', name: 'FRONTFLIP', kind: 'frontflip', need: 3, on: 'kick', goal: 'LAND 3 FRONTFLIPS', demo: { jump: 1.8, flip: 1 },
-      keys: ['IN THE AIR, HOLD W OR UP.', 'LET GO WHEN YOU ARE UPRIGHT AGAIN.', 'JUMP AT THE EDGE FOR MORE TIME.'], touch: ['IN THE AIR, SWIPE UP AND HOLD.', 'LIFT WHEN YOU ARE UPRIGHT AGAIN.', 'JUMP AT THE EDGE FOR MORE TIME.'] },
+      keys: ['IN THE AIR, HOLD W OR UP.', 'LET GO WHEN YOU ARE UPRIGHT.', 'JUMP AT THE EDGE FOR MORE TIME.'], touch: ['IN THE AIR, SWIPE UP AND HOLD.', 'LIFT WHEN YOU ARE UPRIGHT.', 'JUMP AT THE EDGE FOR MORE TIME.'] },
     { id: 'shifty', name: 'SHIFTY', kind: 'shifty', need: 3, on: 'kick', goal: 'LAND 3 SHIFTIES', demo: { jump: 1.5, shifty: 1 },
-      keys: ['IN THE AIR, PRESS Z ONCE.', 'YOUR SKIS TWIST OUT AND BACK.', 'DON\'T LAND WHILE THEY ARE TWISTED.'], touch: ['IN THE AIR, TAP GRAB QUICKLY.', 'YOUR SKIS TWIST OUT AND BACK.', 'DON\'T LAND WHILE THEY ARE TWISTED.'] },
+      keys: ['IN THE AIR, PRESS Z ONCE.', 'YOUR SKIS TWIST OUT AND BACK.', 'LAND WHEN THEY ARE STRAIGHT.'], touch: ['IN THE AIR, TAP GRAB QUICKLY.', 'YOUR SKIS TWIST OUT AND BACK.', 'LAND WHEN THEY ARE STRAIGHT.'] },
     { id: 'pop', name: 'PERFECT POP', kind: 'perfect', need: 3, on: 'kick', goal: 'DO 3 PERFECT POPS', demo: { jump: 2.2 },
-      keys: ['HOLD SPACE BEFORE THE KICKER.', 'WAIT FOR THE BAR TO FILL UP.', 'LET GO RIGHT AT THE KICKER\'S EDGE.'], touch: ['SWIPE UP AND HOLD BEFORE THE KICKER.', 'WAIT FOR THE BAR TO FILL UP.', 'LIFT RIGHT AT THE KICKER\'S EDGE.'] },
+      keys: ['HOLD SPACE BEFORE THE KICKER.', 'WAIT FOR THE BAR TO FILL UP.', 'LET GO AT THE KICKER\'S EDGE.'], touch: ['SWIPE UP AND HOLD BEFORE THE KICKER.', 'WAIT FOR THE BAR TO FILL UP.', 'LIFT RIGHT AT THE KICKER\'S EDGE.'] },
     { id: 'rail', name: 'RAIL SLIDE', kind: 'grind', need: 3, on: 'rail', goal: 'SLIDE 3 RAILS', demo: { side: 1 },
-      keys: ['SKI UP THE LITTLE RAMP.', 'YOU LAND ON THE RAIL AND SLIDE.', 'LEFT, RIGHT OR SPACE TAKES YOU OFF.'], touch: ['SKI UP THE LITTLE RAMP.', 'YOU LAND ON THE RAIL AND SLIDE.', 'HOLD ONE SIDE TO HOP OFF.'] },
+      keys: ['SKI UP THE LITTLE RAMP.', 'YOU LAND ON THE RAIL AND SLIDE.', 'PRESS LEFT OR RIGHT TO GET OFF.'], touch: ['SKI UP THE LITTLE RAMP.', 'YOU LAND ON THE RAIL AND SLIDE.', 'HOLD ONE SIDE TO HOP OFF.'] },
     { id: 'switch', name: 'SWITCH-UP', kind: 'swap', need: 3, on: 'rail', goal: 'DO 3 SWITCH-UPS', demo: { swap: 1 },
       keys: ['GET ON A RAIL FIRST.', 'PRESS S TO TURN ROUND ON IT.', 'DO IT AGAIN TO TURN BACK.'], touch: ['GET ON A RAIL FIRST.', 'SWIPE DOWN TO TURN ROUND ON IT.', 'DO IT AGAIN TO TURN BACK.'] },
     { id: 'pipe', name: 'HALFPIPE', kind: 'pipehit', need: 4, on: 'pipe', goal: '4 CLEAN HITS', demo: { pipe: 1 },
@@ -1219,10 +1219,10 @@
 
   /* ---------- Animals ----------
      Simple shapes, like the skier, looking down the hill (-z). The four legs are drawn apart, so they can walk. */
-  const LEGS = { // Where the legs hang (across, up, along), how long they are, and how big a step they take.
+  const LEGS = { // Where the legs hang (across, up, along), how long they are, and how big a step they take. The fox is drawn bigger than life: it is white on white.
     moose: { at: [[-0.24, 1.32, -0.62], [0.24, 1.32, -0.62], [-0.24, 1.32, 0.72], [0.24, 1.32, 0.72]], step: 0.42, pace: 4.2 },
     deer: { at: [[-0.16, 0.86, -0.4], [0.16, 0.86, -0.4], [-0.16, 0.86, 0.45], [0.16, 0.86, 0.45]], step: 0.6, pace: 8 },
-    fox: { at: [[-0.1, 0.34, -0.26], [0.1, 0.34, -0.26], [-0.1, 0.34, 0.28], [0.1, 0.34, 0.28]], step: 0.85, pace: 17 },
+    fox: { at: [[-0.1, 0.34, -0.26], [0.1, 0.34, -0.26], [-0.1, 0.34, 0.28], [0.1, 0.34, 0.28]], step: 0.85, pace: 15, size: 1.5 },
   };
   function animalGeo(kind) {
     const P = [], ball = new T.SphereGeometry(1, 12, 9), rod = new T.CylinderGeometry(1, 1, 1, 6), cone = new T.ConeGeometry(1, 1, 7);
@@ -1247,7 +1247,7 @@
         put(rod, A, s * 0.2, 1.88, -0.94, -1.0, 0, s * -0.2, 0.017, 0.26, 0.017); put(rod, A, s * 0.34, 2.12, -0.62, 0.8, 0, s * -0.4, 0.016, 0.22, 0.016); put(rod, A, s * 0.3, 2.3, -0.9, -0.9, 0, s * -0.3, 0.015, 0.22, 0.015);
       }
     } else {
-      const B = '#f7f9fd', S2 = '#dfe7f2';
+      const B = '#f3f6fc', S2 = '#aebbd3';
       put(ball, B, 0, 0.42, 0.02, 0, 0, 0, 0.15, 0.16, 0.38); put(ball, B, 0, 0.5, -0.3, 0.4, 0, 0, 0.13, 0.16, 0.18);
       put(ball, B, 0, 0.63, -0.46, 0, 0, 0, 0.125, 0.115, 0.13); put(cone, B, 0, 0.6, -0.62, -Math.PI / 2, 0, 0, 0.065, 0.17, 0.055); put(ball, '#15161c', 0, 0.6, -0.71, 0, 0, 0, 0.022, 0.02, 0.02);
       put(ball, S2, 0, 0.5, 0.58, -0.35, 0, 0, 0.12, 0.12, 0.33); put(ball, B, 0, 0.6, 0.84, 0, 0, 0, 0.07, 0.07, 0.1);
@@ -1258,7 +1258,7 @@
     return g;
   }
   function legGeo(kind) { // One leg, hanging from its hip.
-    const h = LEGS[kind].at[0][1], w = h * (kind === 'fox' ? 0.085 : 0.062), cols = { moose: ['#6b5644', '#2a211b'], deer: ['#6f5b48', '#2f2720'], fox: ['#f1f4fa', '#d5dfec'] }[kind];
+    const h = LEGS[kind].at[0][1], w = h * (kind === 'fox' ? 0.085 : 0.062), cols = { moose: ['#6b5644', '#2a211b'], deer: ['#6f5b48', '#2f2720'], fox: ['#c3cee1', '#6f7c97'] }[kind];
     return merged([{ geo: new T.CylinderGeometry(w * 1.5, w * 0.8, h * 0.94, 6), m: at(0, -h * 0.47, 0), color: cols[0] }, { geo: new T.CylinderGeometry(w * 0.95, w * 1.15, h * 0.08, 6), m: at(0, -h * 0.96, 0), color: cols[1] }]);
   }
 
@@ -2096,7 +2096,7 @@
       // Menus and photo mode take the keys first. A key that is let go is always let go of on the mountain too.
       if (this.photo) { if (down) { this.photoKey(e); return; } delete this.photo.k[e.code]; }
       else if (down && this.lodge) { this.lodgeKey(e); return; }
-      else if (down && this.school && this.school.phase !== 'ski') { this.menuKey(e, this.schoolUI(), this.school); return; }
+      else if (down && this.card()) { this.menuKey(e, this.schoolUI(), this.school); return; }
       if (e.code === 'KeyF' && down && !e.repeat) { this.photoStart(); return; }
       if (e.code === 'KeyV' && down && !e.repeat) { this.nextCam(); return; }
       if (!this.go) { if (down) this.gateKey(e); return; } // At the top of the ski jump, keys work the start gate and the locker.
@@ -2141,7 +2141,7 @@
     // when its own finger lifts, so a quick tap with the other thumb doesn't pop the jump (see also the end of this file).
     press(down, e) {
       if (this.photo) { this.photo.drag = down ? { x: null } : null; if (down) return; }
-      this.touch = down && this.go && !(this.school && this.school.phase !== 'ski');
+      this.touch = down && this.go && !this.card();
       if (down) { this.thumb = e ? e.pointerId : null; this.swipeT = -1; }
       else if (this.swiper === null || this.swiper === this.thumb) this.endSwipe();
     },
@@ -2151,7 +2151,7 @@
     // On a phone: swipe up and keep your finger down to charge a jump, lift it to pop. In the air, swipe up (front flip)
     // or down (back flip) and keep the finger down to keep flipping.
     swipe(dx, dy) {
-      if (this.photo || this.lodge || (this.school && this.school.phase !== 'ski')) return;
+      if (this.photo || this.lodge || this.card()) return;
       if (!this.go) { if (!this.locker && dy < -Math.abs(dx)) { this.drop(); this.swipeT = this.t; } return; }
       if (Math.abs(dy) < Math.abs(dx)) return;
       // A long swipe comes in as several short ones. When the first of them dropped in, or popped a jump at once (off the
@@ -2175,7 +2175,7 @@
       const p = this.tapP, L = this.school; if (!p) return;
       if (this.photo) this.menuTap(this.photoUI(), this.photo);
       else if (this.lodge) this.menuTap(this.lodgeUI(), this.lodge);
-      else if (L && L.phase !== 'ski') this.menuTap(this.schoolUI(), L);
+      else if (this.card()) this.menuTap(this.schoolUI(), L);
       else if (L) { if (within(p, this.leaveBtn(), 6)) this.leaveSchool(); }
       else if (!this.go) this.gateTap(p);
     },
@@ -2982,12 +2982,12 @@
       this.dirty = true;
       return fresh;
     },
-    // A trick with a name and points: is it your best one ever? And five different ones in a row are a JURTU JAM.
+    // A trick with a name and points: is it your best one ever? And eight different ones in a row are a JURTU JAM.
     bestTrick(name, pts) {
       if (!this.school && pts > (book.bt[0] | 0)) { book.bt = [Math.round(pts), name]; this.dirty = true; }
       if (this.jam.includes(name)) this.jam = [];
       this.jam.push(name);
-      if (this.jam.length >= 5) { this.jam = []; this.combo('c15'); }
+      if (this.jam.length >= 8) { this.jam = []; this.combo('c15'); }
     },
     // Part of a line: a spin, a flip and a rail in one line are MIDNIGHT SUN.
     lineDid(kind) {
@@ -3049,13 +3049,13 @@
       const msg = (this.crash.msg || 'You hit ' + this.crash.what) + ' after ' + this.crash.m + ' m';
       // What this run unlocked in the locker: with a new best, or with something you did.
       const fresh = gearOpen(Math.max(bestScore(), this.score)).filter((g) => !(this.had || []).includes(g.it)).map((g) => g.it.name.toLowerCase());
-      const gear = fresh.length ? ' New in the locker: ' + fresh.slice(0, 3).join(', ') + (fresh.length > 3 ? ' and ' + (fresh.length - 3) + ' more' : '') + '!' : '';
+      const gear = fresh.length ? ' New in the locker: ' + fresh.slice(0, 2).join(fresh.length > 2 ? ', ' : ' and ') + (fresh.length > 2 ? ' and ' + (fresh.length - 2) + ' more' : '') + '!' : '';
       const chals = this.chalN ? ' Park challenges: ' + this.chalDone + ' of ' + this.chalN + '.' : '';
-      const tricks = this.fresh ? ' ' + this.fresh + (this.fresh === 1 ? ' new trick' : ' new tricks') + ' in your trick book.' : '';
+      const tricks = this.fresh ? ' ' + this.fresh + (this.fresh === 1 ? ' new trick' : ' new tricks') + ' in your book.' : '';
       // The best run is the one your ghost skis from now on.
       const first = !ghost, race = this.beat ? ' You beat your ghost!' : this.rival ? ' Your ghost won this time.' : '';
       if (this.score > (ghost ? ghost.score : 0) && this.rec.length > GHOST_HZ * GHOST_N * 5) saveGhost({ v: GHOST_V, seed: this.seed, wx: this.wx0, score: this.score, m: this.crash.m, ride: outfit.ride | 0, s: Int16Array.from(this.rec) });
-      over(this.score, msg + (this.coins ? ' and grabbed ' + this.coins + (this.coins === 1 ? ' coin.' : ' coins.') : '.') + race + chals + tricks + gear + (first && ghost ? ' You have a ghost now: race it from the start gate.' : ''));
+      over(this.score, msg + (this.coins ? ' and grabbed ' + this.coins + (this.coins === 1 ? ' coin.' : ' coins.') : '.') + race + chals + tricks + gear + (first && ghost ? ' You can race your ghost now!' : ''));
     },
 
     update(dt) {
@@ -3312,7 +3312,7 @@
       // Never faster than 200 km/h, and the boost can't build up past it either.
       if (this.v > VMAX) this.v = VMAX;
       this.boost = Math.min(this.boost, Math.max(0, VMAX - cruise(this.d)));
-      this.topV = Math.max(this.topV, Math.hypot(this.v, this.vx));
+      this.topV = Math.min(VMAX, Math.max(this.topV, Math.hypot(this.v, this.vx)));
       const sc = Math.floor(this.d) + this.coins * 10 + this.bonus;
       if (sc !== this.score && !this.school) { this.score = sc; setScore(sc); }
       // A banner at every 1,000 m down the mountain.
@@ -3413,7 +3413,7 @@
     grabPts(list) { return list.reduce((a, g) => a + GRAB_PTS + Math.round(GRAB_RATE * Math.min(g.t, GRAB_MAX)), 0); },
     grabName(list) { return list.map((g) => g.name).join(' + '); },
     // The GRAB button: only on a touch screen, once you are skiing.
-    showGrabBtn() { return (coarse || touchSeen) && this.go && !this.crash && !this.photo && !(this.school && this.school.phase !== 'ski'); },
+    showGrabBtn() { return (coarse || touchSeen) && this.go && !this.crash && !this.photo && !this.card(); },
     grabBtn() { return W > H ? { x: W - 56, y: H - 62, r: 34 } : { x: W - 60, y: H - 78, r: 38 }; },
     camBtn() { return { x: W - 26, y: W > H ? 84 : 92, r: 15 }; },
     // Park challenges: a section's challenge starts as you pass its sign and ends where the section ends.
@@ -3481,6 +3481,7 @@
       this.boost += add; this.v += add; this.boostT = 1.2;
       snd.hiss(0.6, 0.08, 'bandpass', 400, 3200);
     },
+    keepUp() { if (this.mult > 1) this.multT = 7; }, // Your multiplier stays alive a while longer.
     endGrind(push) {
       // Points for every second on the rail (half as much again riding backwards), switch-ups, and the trick you landed on it with.
       const sw = this.grindSwaps;
@@ -3637,7 +3638,7 @@
         const g = E.gates[E.got + E.missed];
         if (g && past(g.d)) {
           if (Math.abs(this.x - center(g.d) - g.u) < g.hw + 0.4) {
-            g.state = 'hit'; E.got++; this.bonus += 100; more('st', 'gates', 1); this.dirty = true;
+            g.state = 'hit'; E.got++; this.bonus += 100; this.keepUp(); this.speedUp(0.04); more('st', 'gates', 1); this.dirty = true;
             snd.ding(E.got); this.puff(12, this.x, this.y + 0.8, this.d, 3, 3, this.sparks);
           } else { g.state = 'miss'; E.missed++; snd.miss(); }
         }
@@ -3666,7 +3667,7 @@
     },
     // The end of an event. lvl: 0 no medal, 1 bronze, 2 silver, 3 gold.
     medal(E, lvl, what) {
-      E.state = 2; this.ev = null; this.bonus += MEDAL_PTS[lvl];
+      E.state = 2; this.ev = null; this.bonus += MEDAL_PTS[lvl]; this.keepUp();
       if (lvl) {
         const m = medalsOf(E.type).slice(); m[3 - lvl] = (m[3 - lvl] | 0) + 1; book.md[E.type] = m; this.dirty = true;
         snd.medal(); this.puff(60, this.x, this.y + 0.5, this.d, 6, 6, this.sparks); Arcade.stat('skimedal');
@@ -3693,12 +3694,13 @@
         let left = 0;
         for (const o of w.list) {
           if (fox) {
-            // Fifteen metres ahead of you, left and right, then off to the side.
+            // Ten metres ahead of you, left and right, then off to the side.
             const run = w.t < 3.6;
-            o.v += ((run ? this.v + (15 - (o.d - this.d)) * 0.9 : 13) - o.v) * Math.min(1, dt * 5);
+            o.v += ((run ? this.v + (10 - (o.d - this.d)) * 0.9 : 13) - o.v) * Math.min(1, dt * 5);
             const du = run ? 4.2 * Math.cos(w.t * 1.5) : w.side * 11;
             o.u += du * dt; o.d += o.v * dt; o.h = Math.atan2(-du, Math.max(o.v, 1));
-            o.walk += dt * LEGS.fox.pace;
+            const hop = Math.floor(o.walk / Math.PI); o.walk += dt * LEGS.fox.pace;
+            if (Math.floor(o.walk / Math.PI) !== hop) this.puff(3, o.x, o.y + 0.1, o.d, 1.2, 1.6, this.parts, 0.22);
           } else { o.u += w.side * o.v * dt; o.walk += dt * LEGS[w.kind].pace * (0.5 + o.v / 6); }
           o.x = center(o.d) + o.u; o.y = height(o.x, o.d);
           if (Math.abs(o.u) < FLOOR + 24) left++;
@@ -3717,7 +3719,7 @@
     meet(w) {
       if (w.met) return; w.met = true;
       const A = ANIMALS[w.kind], first = !did('wl', w.kind);
-      more('wl', w.kind, 1); this.dirty = true; this.bonus += A.pts; Arcade.stat('skiwild');
+      more('wl', w.kind, 1); this.dirty = true; this.bonus += A.pts; this.keepUp(); Arcade.stat('skiwild');
       this.pop('YOU MET ' + A.a, '+' + A.pts + (first ? '  NEW HAT!' : ''), '#ffd75e', first); snd.perfect();
     },
 
@@ -3758,7 +3760,7 @@
     photoStart() {
       if (!this.photoReady()) return;
       const pipe = this.pipeAir ? -this.pipeAir.side : this.x > center(this.d) ? -1 : 1;
-      this.photo = { t: 0, yaw: pipe * 0.75, pitch: 0.06, dist: W > H ? 4.4 : 5.2, k: {}, drag: null, sel: 1, shot: null, flash: 0 };
+      this.photo = { t: 0, yaw: pipe * 0.75, pitch: 0.06, dist: W > H ? 4.4 : 5.2, k: {}, drag: this.touch ? { x: null } : null, sel: 1, shot: null, flash: 0 };
       this.charging = false; this.charge = 0; snd.gate();
     },
     photoEnd() { this.photo = null; this.slowT = 0.8; snd.gate(); }, // Back into the jump, in slow motion first.
@@ -3814,6 +3816,7 @@
        A lesson begins with a card (phase how): the skier shows the trick over and over, and the card says how it goes. Then you ski
        the practice hill (phase ski) until you have done it often enough, and get your stars (phase done): three without a slip,
        two for one or two slips, one for more. A slip is a crash or a sketchy landing. */
+    card() { const L = this.school; return L && L.phase !== 'ski' ? L.phase : ''; }, // The card that is open: how, done or none.
     lessonGo() {
       const L = this.school;
       L.phase = 'ski'; L.t = 0; this.go = true; this.t = 0; snd.note(880, 0.3, 'square', 0.035);
@@ -3847,7 +3850,7 @@
     leaveSchool() { const i = this.school.i; this.reset(); this.openLodge('school'); this.lodge.sel = i + 1; },
     schoolUI() {
       const L = this.school, wide = W > H, P = this.schoolPanel(), h = wide ? 32 : 40, y = P.y + P.h - h - 12, w = (P.w - 32) / 2;
-      if (L.phase === 'how') return [{ x: P.x + 12, y, w, h, go: () => this.lessonGo(), label: coarse ? 'START' : 'START', main: true }, { x: P.x + 20 + w, y, w, h, go: () => this.leaveSchool(), label: 'BACK' }];
+      if (L.phase === 'how') return [{ x: P.x + 12, y, w, h, go: () => this.lessonGo(), label: 'START', main: true }, { x: P.x + 20 + w, y, w, h, go: () => this.leaveSchool(), label: 'BACK' }];
       const next = L.i + 1 < LESSONS.length, w3 = (P.w - 40) / 3;
       return [next && { x: P.x + 12, y, w: w3, h, go: () => this.toSchool(L.i + 1), label: 'NEXT', main: true }, { x: P.x + 20 + w3, y, w: w3, h, go: () => this.toSchool(L.i), label: 'AGAIN', main: !next }, { x: P.x + 28 + w3 * 2, y, w: w3, h, go: () => this.leaveSchool(), label: 'LODGE' }].filter(Boolean);
     },
@@ -3933,7 +3936,7 @@
       if (this.flash > 0) { ctx.globalAlpha = this.flash; ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; } // Standing up again in ski school.
       ctx.textBaseline = 'top';
       if (this.photo) this.drawPhoto();
-      else if (this.school && this.school.phase !== 'ski') this.drawLesson();
+      else if (this.card()) this.drawLesson();
       else if (!this.go) this.drawGate();
       else this.drawHud();
       ctx.textBaseline = 'alphabetic';
@@ -4021,7 +4024,7 @@
           q.setFromEuler(e.set(0, this.t * 3 + c.d * 0.2, 0)); p.set(c.x, c.y + Math.sin(this.t * 3 + c.d) * 0.1, -c.d);
           s.coins.setMatrixAt(n++, m.compose(p, q, one));
         }
-        s.coins.count = n; s.coins.instanceMatrix.needsUpdate = true;
+        s.coins.count = this.card() === 'how' ? 0 : n; s.coins.instanceMatrix.needsUpdate = true; // None in front of the lesson's card.
       }
 
       // Chairs going round the chairlift, lamps that light up at night, and the DJ booth's lights.
@@ -4084,7 +4087,7 @@
       // The animals: a body, and four legs that swing from the hips.
       s.redNose.visible = false;
       for (const kind in s.wild) {
-        const M = s.wild[kind], LG = LEGS[kind], m = new T.Matrix4(), l = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(0, 0, 0, 'YXZ'), p = new T.Vector3(), one = new T.Vector3(1, 1, 1);
+        const M = s.wild[kind], LG = LEGS[kind], m = new T.Matrix4(), l = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(0, 0, 0, 'YXZ'), p = new T.Vector3(), one = new T.Vector3().setScalar(LG.size || 1);
         let nb = 0, nl = 0;
         for (const ch of this.chunks) for (const w of ch.wild) if (w.kind === kind && !w.gone) w.list.forEach((o, i) => {
           if (nb >= 10) return;
@@ -4130,7 +4133,7 @@
       poseSkier(sk, this.crouch, big && !!this.flip, this.gk > 0.01 ? { pose: (sk.board ? BOARD_POSES : GRAB_POSES)[this.grabI], side: this.grabSide, k: this.gk } : null, this.look, this.tw);
       const gy = this.ground(this.x, this.d);
       s.blob.position.set(this.x, gy + 0.04, -this.d);
-      s.blob.material.opacity = this.y - gy > 0.4 ? (0.3 / (1 + (this.y - gy) * 0.4)) * (1 - night * 0.4) : 0; // Helps judge a landing.
+      s.blob.material.opacity = this.y - gy > 0.4 && !this.card() === 'how' ? (0.3 / (1 + (this.y - gy) * 0.4)) * (1 - night * 0.4) : 0; // Helps judge a landing.
 
       // Ski tracks. A gap in the trail (a jump) squeezes the ribbon to nothing.
       s.tracks.forEach((m, side) => {
@@ -4198,7 +4201,7 @@
         cam.lookAt(this.x, this.y + (W > H ? 0.85 : 0.75), -this.d); cam.fov = 42;
         const rw = s.renderer.domElement.width, rh = s.renderer.domElement.height;
         cam.setViewOffset(rw, rh, W > H ? rw * 0.25 : 0, W > H ? 0 : rh * 0.22, rw, rh);
-      } else if (this.school && this.school.phase === 'how') {
+      } else if (this.card() === 'how') {
         // On a lesson's card you see the trick from the side, with room for the card.
         const D = this.school.les.demo, a = (D.flip ? 1.25 : D.pipe ? 0.5 : D.side || D.swap ? 1.05 : 0.75) + 0.22 * Math.sin(this.school.t * 0.4), r = (W > H ? 5.4 : 7.4) + (D.pipe ? 5 : 0), base = this.ground(this.x, this.d);
         cam.position.set(this.x + Math.sin(a) * r * (D.pipe ? -1 : 1), base + 1.9 + (D.pipe ? 1.5 : 0), -(this.d + Math.cos(a) * r));
@@ -4219,6 +4222,8 @@
       s.sun.target.position.set(this.x, this.y, -this.d - 15);
       s.lamp.position.set(this.x, this.y + 1.8, -this.d + 0.5);
       s.lamp.target.position.set(this.x + Math.sin(heading) * 20, this.y - 4, -this.d - 20);
+      // Photo mode in the dark: the camera has a light of its own.
+      if (this.photo) { s.lamp.position.copy(cam.position); s.lamp.target.position.set(this.x, this.y + 0.8, -this.d); s.lamp.intensity = lit * 11; s.lamp.target.updateMatrixWorld(); }
       s.sky.position.copy(cam.position); s.stars.position.copy(cam.position); s.aurora.position.copy(cam.position);
       const pd = this.d + 470, pc = center(pd); s.peaks.position.set(pc, height(pc, pd) - 60, -pd);
       s.ranges.forEach((r, i) => {
@@ -4361,7 +4366,8 @@
     },
     // How the event you are in is going: the gates of the slalom, or the marks of the judges.
     drawEvent() {
-      const E = this.ev, x0 = 14, y = 72; if (!E) return;
+      const E = this.ev, x0 = 14, y = 74; if (!E) return;
+      box({ x: 5, y: y - 8, w: 156, h: 38 }, 'rgba(14,18,36,0.6)', null, 7);
       text(EVENTS[E.type].name, x0, y, 7, '#ffd75e', 'left');
       if (E.type === 'slalom') {
         E.gates.forEach((g, i) => { ctx.fillStyle = { hit: '#3ee07a', miss: '#ff4d5e' }[g.state] || (i === E.got + E.missed ? '#ffd75e' : 'rgba(255,255,255,0.35)'); ctx.fillRect(x0 + i * 11, y + 13, 8, 8); });
@@ -4372,12 +4378,12 @@
       if (!last || this.t - last.at > 2.8) return;
       // The three judges hold up their cards.
       ['JURTU', 'PUFFIN', 'YETI'].forEach((name, i) => {
-        const up = smooth(clamp((this.t - last.at - i * 0.16) * 5, 0, 1)) * smooth(clamp((last.at + 2.8 - this.t) * 5, 0, 1)), v = last.m[i], b = { x: x0 + i * 48, y: y + 28 + (1 - up) * 14, w: 44, h: 38 };
+        const up = smooth(clamp((this.t - last.at - i * 0.16) * 5, 0, 1)) * smooth(clamp((last.at + 2.8 - this.t) * 5, 0, 1)), v = last.m[i], b = { x: 7 + i * 51, y: y + 36 + (1 - up) * 14, w: 48, h: 38 };
         ctx.globalAlpha = up; box(b, '#f7f3ea', ['#ffb020', '#ff7a1a', '#7fb2ff'][i], 5, 3);
-        ctx.textAlign = 'center'; ctx.fillStyle = v >= 7 ? '#1f8f4a' : v >= 4 ? '#3a2414' : '#c0392b'; ctx.font = font(12); ctx.fillText(v >= 10 ? '10' : v.toFixed(1), b.x + 23, b.y + 8);
-        ctx.fillStyle = '#6a5a48'; ctx.font = font(6); ctx.fillText(name, b.x + 22, b.y + 27); ctx.globalAlpha = 1;
+        ctx.textAlign = 'center'; ctx.fillStyle = v >= 7 ? '#1f8f4a' : v >= 4 ? '#3a2414' : '#c0392b'; ctx.font = font(12); ctx.fillText(v >= 10 ? '10' : v.toFixed(1), b.x + 25, b.y + 8);
+        ctx.fillStyle = '#6a5a48'; ctx.font = font(6); ctx.fillText(name, b.x + 24, b.y + 27); ctx.globalAlpha = 1;
       });
-      if (last.again) text('SAME TRICK AGAIN: -2.5', x0, y + 72, 6, '#ff8a9e', 'left');
+      if (last.again) text('SAME TRICK AGAIN: -2.5', 9, y + 82, 6, '#ff8a9e', 'left');
     },
     // A Jurtu combo's name, big, in the middle.
     drawCombo() {
@@ -4393,12 +4399,14 @@
     },
     // Ski school while you ski: the lesson, how often you have done it, and how it goes.
     drawPractice() {
-      const L = this.school, l = L.les, b = this.leaveBtn(), slow = L.end >= 0;
+      const L = this.school, l = L.les, b = this.leaveBtn(), slow = L.end >= 0, how = coarse ? l.touch : l.keys;
+      ctx.font = font(7); const wide = Math.max(...how.map((q) => ctx.measureText(q).width), 150);
+      box({ x: 5, y: 5, w: wide + 20, h: slow ? 78 : 102 }, 'rgba(14,18,36,0.6)', null, 8);
       text('SKI SCHOOL', 14, 12, 7, '#7fe3ff', 'left'); text(l.name, 14, 24, 14, '#ffffff', 'left');
       for (let i = 0; i < l.need; i++) { ctx.fillStyle = i < L.got ? '#3ee07a' : 'rgba(255,255,255,0.35)'; ctx.fillRect(14 + i * 18, 46, 14, 10); }
       if (slow) text('YOU DID IT!', 14, 66, 9, '#ffd75e', 'left');
-      else (coarse ? l.touch : l.keys).forEach((q, i) => text(q, 14, 66 + i * 13, 7, '#e8eefc', 'left'));
-      box(b, 'rgba(14,18,36,0.6)', 'rgba(127,227,255,0.6)', 7); text(coarse ? 'LODGE' : 'LODGE', b.x + b.w / 2, b.y + 9, 8, '#7fe3ff', 'center');
+      else how.forEach((q, i) => text(q, 14, 66 + i * 13, 7, '#e8eefc', 'left'));
+      box(b, 'rgba(14,18,36,0.6)', 'rgba(127,227,255,0.6)', 7); text('LODGE', b.x + b.w / 2, b.y + 9, 8, '#7fe3ff', 'center');
     },
     // The card of a lesson: before it, how the trick goes; after it, your stars.
     drawLesson() {
@@ -4416,8 +4424,8 @@
       } else {
         text('SKI SCHOOL ' + (L.i + 1) + ' OF ' + LESSONS.length, x, P.y + 14, 7, '#7fe3ff', 'left'); text(l.name, x, P.y + 28, 15, '#ffffff', 'left');
         for (let i = 0; i < 3; i++) icon(ctx, 'star', P.x + P.w - 66 + i * 18, P.y + 10, 15, i < L.was ? null : 'rgba(255,255,255,0.16)');
-        let y = P.y + (wide ? 62 : 60); const n = Math.floor((P.w - 48) / 8);
-        (coarse ? l.touch : l.keys).forEach((q, i) => { ctx.fillStyle = '#ffd75e'; ctx.beginPath(); ctx.arc(x + 7, y + 4, 8, 0, 7); ctx.fill(); ctx.fillStyle = '#1b2140'; ctx.font = font(8); ctx.textAlign = 'center'; ctx.fillText(String(i + 1), x + 7.5, y); wrap(q, n).forEach((w) => { text(w, x + 24, y, 8, '#ffffff', 'left'); y += 14; }); y += wide ? 12 : 8; });
+        let y = P.y + (wide ? 62 : 64); const z = wide ? 8 : 9, n = Math.floor((P.w - 48) / z);
+        (coarse ? l.touch : l.keys).forEach((q, i) => { ctx.fillStyle = '#ffd75e'; ctx.beginPath(); ctx.arc(x + 7, y + 4, 8, 0, 7); ctx.fill(); ctx.fillStyle = '#1b2140'; ctx.font = font(8); ctx.textAlign = 'center'; ctx.fillText(String(i + 1), x + 7.5, y); wrap(q, n).forEach((w) => { text(w, x + 24, y, z, '#ffffff', 'left'); y += 14; }); y += 12; });
         y += wide ? 6 : 2; box({ x: P.x + 12, y, w: P.w - 24, h: 40 }, 'rgba(255,215,94,0.13)', null, 7); text(l.goal, P.x + P.w / 2, y + 9, 10, '#ffd75e', 'center'); text('NO SLIPS GIVES 3 STARS', P.x + P.w / 2, y + 26, 6, '#c9d2ea', 'center');
       }
       this.schoolUI().forEach((b, i) => button(b, L.keys && L.sel === i, 10));
@@ -4432,10 +4440,10 @@
         ctx.fillStyle = '#f7f3ea'; ctx.fillRect(-w / 2 - 8, -h / 2 - 8, w + 16, h + 34); ctx.drawImage(c, -w / 2, -h / 2, w, h);
         ctx.fillStyle = '#3a2414'; ctx.textAlign = 'center'; ctx.font = font(8); ctx.fillText('NOW ON THE WALL OF YOUR LODGE', 0, h / 2 + 9); ctx.restore();
       } else {
-        ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 3; const m = 26, l = 26, b2 = H - (wide ? 58 : 78);
-        for (const [x, y, dx, dy] of [[m, m, 1, 1], [W - m, m, -1, 1], [m, b2, 1, -1], [W - m, b2, -1, -1]]) { ctx.beginPath(); ctx.moveTo(x + dx * l, y); ctx.lineTo(x, y); ctx.lineTo(x, y + dy * l); ctx.stroke(); }
-        if (Math.sin(P.t * 5) > -0.3) { ctx.fillStyle = '#ff3b4a'; ctx.beginPath(); ctx.arc(m + 16, m + 18, 5, 0, 7); ctx.fill(); }
-        text('PHOTO', m + 28, m + 13, 9, '#ffffff', 'left'); text(coarse ? 'DRAG TO LOOK AROUND' : 'ARROWS OR DRAG: LOOK AROUND', W / 2, b2 - 20, 7, '#ffffff', 'center');
+        ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 3; const m = 26, l = 26, t = wide ? 52 : 60, b2 = H - (wide ? 58 : 78);
+        for (const [x, y, dx, dy] of [[m, t, 1, 1], [W - m, t, -1, 1], [m, b2, 1, -1], [W - m, b2, -1, -1]]) { ctx.beginPath(); ctx.moveTo(x + dx * l, y); ctx.lineTo(x, y); ctx.lineTo(x, y + dy * l); ctx.stroke(); }
+        if (Math.sin(P.t * 5) > -0.3) { ctx.fillStyle = '#ff3b4a'; ctx.beginPath(); ctx.arc(m + 6, t - 19, 5, 0, 7); ctx.fill(); }
+        text('PHOTO', m + 18, t - 24, 9, '#ffffff', 'left'); text(coarse ? 'DRAG TO LOOK AROUND' : 'ARROWS OR DRAG: LOOK AROUND', W / 2, b2 - 20, 7, '#ffffff', 'center');
       }
       this.photoUI().forEach((b, i) => button(b, P.keys && P.sel === i, b.label.length < 2 ? 14 : 9));
       if (P.flash > 0) { ctx.globalAlpha = P.flash; ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
@@ -4499,7 +4507,7 @@
         if (coarse || touchSeen) {
           const b = this.photoBtn(); ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, 7); ctx.fillStyle = 'rgba(14,18,36,0.55)'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#ff9ac8'; ctx.stroke();
           icon(ctx, 'camera', b.x - 11, b.y - 15, 22); text('PHOTO', b.x, b.y + 8, 5, '#ffffff', 'center');
-        } else { icon(ctx, 'camera', W - 86, H - 38, 20); text('PHOTO [F]', W - 14, H - 32, 6, '#ffffff', 'right'); }
+        } else { icon(ctx, 'camera', W - 98, H - 39, 20); text('PHOTO [F]', W - 14, H - 32, 6, '#ffffff', 'right'); }
       }
       if (this.camMsg > 0 && !this.crash) {
         ctx.globalAlpha = clamp(this.camMsg * 2, 0, 1);
