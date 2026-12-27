@@ -33,6 +33,7 @@
 
   /* ---------- Badges ---------- */
   // [id, emoji, name, how to get it, test]. Add a new badge by adding a line here.
+  // With true at the end it is a secret badge: My badges only says "Secret badge. Find it!" until the player has it.
   // Only games that are still on the site count (old saves can have Blackjack, which was taken off).
   const tried = () => cards().filter((c) => P.played[c.dataset.game]).length;
   // The most days in a row with a solved Daily Word Ladder (the first try of the day counts).
@@ -99,6 +100,7 @@
     ['rjcombo', '⚡', 'Combo king', 'Get a 50 jump combo in Rhythm Jumper.', () => !!P.flags.rjcombo],
     ['rjall', '🎧', 'Rhythm master', 'Finish all 15 levels of Rhythm Jumper.', () => !!P.flags.rjall],
     ['night', '🦉', 'Night owl', 'Finish a game between midnight and 5 am.', () => !!P.flags.night],
+    ['sleigh67', '🤷', 'How Did You Find This?', 'Get exactly 67 in Sleigh Ride.', () => !!P.flags.sleigh67, true],
   ];
   // Checks every badge and returns the ones that were just earned. changed: false when nothing was added to what is saved.
   function check(changed = true) {
@@ -185,6 +187,7 @@
     if (new Date().getHours() < 5) P.flags.night = true;
     if (d.id === 'snake' && d.score >= 25) P.flags.snake = true;
     if (d.id === 'stack' && d.score >= 25) P.flags.stack = true;
+    if (d.id === 'flappy' && d.score === 67) P.flags.sleigh67 = true; // Sleigh Ride. 68 is too many.
 
     // A friend's challenge: did this game beat it?
     const line = $('#ovp');
@@ -263,8 +266,9 @@
     const grid = $('#pbadges'); grid.textContent = '';
     // Earned badges first, newest first, then the ones still to get.
     const order = BADGES.slice().sort((a, b) => (P.badges[b[0]] || 0) - (P.badges[a[0]] || 0));
-    order.forEach(([bid, icon, title, how]) => {
+    order.forEach(([bid, icon, title, how, , secret]) => {
       const has = !!P.badges[bid];
+      if (secret && !has) { icon = '❓'; title = 'Secret badge'; how = 'Find it!'; }
       const t = el('div', 'pbadge' + (has ? ' got' : ''));
       t.append(el('span', 'ticon', icon), el('b', '', title), el('span', '', how));
       if (has) t.append(el('em', '', 'Earned ' + new Date(P.badges[bid]).toLocaleDateString('en', { month: 'short', day: 'numeric' })));
