@@ -120,6 +120,7 @@
       this.header('Average', 0);
     },
     stop() { this.mode = null; },
+    forTry() { this.mode = 'solo'; this.out = false; }, // A match in Jurtu Rivals is always played on green, alone.
     // The label and number above the game: the average so far, or the 2 player score.
     header(label, value) { const el = Arcade.$('#slabel'); if (el) el.textContent = label; setScore(value); },
     begin(mode, out = false) {
@@ -142,14 +143,14 @@
       if (!this.fresh) return;
       this.fresh = false;
       if (this.state === 'menu') { if (inside(p, MENU.solo)) this.begin('solo'); else if (inside(p, MENU.out)) this.begin('solo', true); else if (inside(p, MENU.duel)) this.begin('duel'); return; }
-      if (this.state === 'ready' && inside(p, PILL)) { this.mode = null; this.reset(); return; }
+      if (this.state === 'ready' && inside(p, PILL) && !Arcade.trying()) { this.mode = null; this.reset(); return; }
       this.hit(this.mode === 'duel' && p.y < H / 2 ? 1 : 0, this.downAt);
     },
     key(e, down) {
       if (!down || e.repeat) return;
       const c = e.code;
       if (this.state === 'menu') { if (c === 'Digit1' || c === 'Space' || c === 'Enter') this.begin('solo', true); else if (c === 'Digit2') this.begin('solo'); else if (c === 'Digit3') this.begin('duel'); return; }
-      if (c === 'KeyM' && this.state === 'ready') { this.mode = null; this.reset(); return; }
+      if (c === 'KeyM' && this.state === 'ready' && !Arcade.trying()) { this.mode = null; this.reset(); return; }
       if (this.mode === 'duel') { if (c === 'KeyA') this.hit(0, stamp(e)); else if (c === 'KeyL') this.hit(1, stamp(e)); return; }
       if (c === 'Space' || c === 'Enter' || c === 'ArrowUp' || c === 'ArrowDown') this.hit(0, stamp(e));
     },
@@ -295,6 +296,7 @@
       }
     },
     pill() {
+      if (Arcade.trying()) return;
       rr(ctx, PILL.x, PILL.y, PILL.w, PILL.h, 14); ctx.fillStyle = 'rgba(255,255,255,.08)'; ctx.fill();
       ctx.strokeStyle = 'rgba(255,255,255,.25)'; ctx.lineWidth = 1.5; ctx.stroke();
       ctx.font = font(8); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#c9c2d9';

@@ -107,7 +107,7 @@ header.marquee { position: relative; display: grid; gap: 12px; text-align: left;
 
 /* Search box above the game cards (js/search.js). */
 .gsearch { position: relative; }
-.searching .daily { display: none; } /* While you search, the results move up to right under the box. */
+.searching :is(.daily, .rivalbox) { display: none; } /* While you search, the results move up to right under the box. */
 .gsearch::before {
   content: ""; position: absolute; left: 16px; top: 50%; width: 11px; height: 11px; margin-top: -8px;
   border: 2px solid var(--muted); border-radius: 50%; pointer-events: none;
@@ -253,6 +253,15 @@ input.pin::placeholder { -webkit-text-security: none; }
 .lbform { display: grid; gap: 6px; }
 .lb p.lbmsg, .who p.lbmsg { color: var(--gold); }
 .lbmsg:empty { display: none; }
+
+/* A player's profile pic (picOf() in js/arcade.js): a round drawing, or the first letter of the name. Where it stands says how big it is. */
+.pic { display: block; border-radius: 50%; object-fit: cover; background: #101b4a; }
+span.pic { display: grid; place-items: center; line-height: 1; font-family: var(--display); color: var(--ice); background: linear-gradient(180deg, #2b3a6e, #141c3f); }
+.lbpic { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.lbpic .pic { flex: none; width: 22px; height: 22px; font-size: 10px; }
+.lb li .lbpic .pic { color: var(--ice); }
+.pname .pic { display: inline-block; width: 46px; height: 46px; margin-right: 12px; vertical-align: middle; }
+.pname a { margin-left: 10px; font-size: 14px; color: var(--cyan); text-underline-offset: 3px; }
 
 /* The Leaderboard page: a tab for today's Daily Challenge and one for every game. */
 .boards { --c: var(--gold); display: grid; gap: 16px; }
@@ -426,6 +435,26 @@ input.pin::placeholder { -webkit-text-security: none; }
   .party .pico { width: 64px; height: 64px; font-size: 36px; }
   .party h2 { font-size: 18px; }
   .pplay { grid-column: 1 / -1; }
+}
+/* Jurtu Rivals, above the Daily Challenge. Blue is you and pink is your rival, as on its own page (css/rivals.css). */
+.rivalbox {
+  --c: var(--ink); --me: #6f9dff; --them: #ff6b9a;
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 20px; align-items: center; padding: 20px 22px; border: 1px solid transparent; border-radius: 14px;
+  background: linear-gradient(100deg, #1c3f97, #0c1330 40%, #110f27 62%, #75234a) padding-box, linear-gradient(100deg, var(--me), rgba(126, 170, 255, .3) 50%, var(--them)) border-box;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 22px 44px -30px rgba(224, 53, 110, .7);
+}
+.rbpics { display: flex; padding: 3px; }
+.rbpics .pic { width: 66px; height: 66px; font-size: 26px; box-shadow: 0 0 0 3px var(--me), 0 0 0 6px #0c1330; }
+.rbpics .pic + .pic { margin-left: -12px; box-shadow: 0 0 0 3px var(--them), 0 0 0 6px #0c1330; }
+.rivalbox .dtag { font: 10px/1.4 var(--display); color: var(--ice); margin: 0 0 8px; letter-spacing: 1px; word-spacing: .3em; }
+.rivalbox h2 { font: 18px/1.3 var(--display); color: var(--ink); margin: 0 0 6px; overflow-wrap: anywhere; }
+.rivalbox p { margin: 0; font-size: 14px; }
+@media (max-width: 560px) {
+  .rivalbox { grid-template-columns: auto minmax(0, 1fr); gap: 16px; padding: 18px; }
+  .rbpics { flex-direction: column; }
+  .rbpics .pic { width: 52px; height: 52px; font-size: 21px; }
+  .rbpics .pic + .pic { margin: -10px 0 0 18px; }
+  .rivalbox h2 { font-size: 16px; }
 }
 .hbtns { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 4px; }
 .install.lbopen { color: var(--ink); border-color: rgba(242, 245, 255, .7); }
@@ -1282,6 +1311,7 @@ html:not(.row-recent) .w-recent, .no-trending .w-trending, .no-new .w-new { disp
        72 px: 16 above it, and the record strip with a little air below. */
     min-height: min(var(--tvlen, 0px), calc(100vh - 72px));
   }
+  .has-rivals #home > .tv { grid-row-end: span 5; } /* The Rivals box is one more row beside it. */
   .tv .tvtag { margin: 0 0 12px; font-size: 9px; letter-spacing: .5px; white-space: nowrap; } /* "JURTU TV · BEST RUNS OF THE DAY" on one line. */
   .tv .tvset { width: 100%; margin: 0 0 14px; align-self: stretch; grid-template-rows: minmax(0, 1fr) auto; align-content: stretch; }
   /* At least 4:3 (less in a low window, so the channels still fit), taller when the box is longer. contain: the picture in

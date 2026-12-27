@@ -230,3 +230,44 @@ CREATE TABLE IF NOT EXISTS talkhits (
 CREATE TABLE IF NOT EXISTS talkblocks (owner TEXT PRIMARY KEY, at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS talkpush (owner TEXT PRIMARY KEY, url TEXT NOT NULL, at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS talkset (k TEXT PRIMARY KEY, v TEXT NOT NULL);
+
+-- Jurtu Rivals: a match between two friends that lasts a week (GET and POST /api/rivals). worker.js makes these tables by itself too, and
+-- says at "Jurtu Rivals" what is in them. week is always a Monday, like '2026-12-28'.
+-- The profile pics. They are also shown on the leaderboards.
+CREATE TABLE IF NOT EXISTS pics (
+  name TEXT PRIMARY KEY,
+  pic TEXT NOT NULL,               -- the name of a drawing in icons/pics/
+  at INTEGER NOT NULL
+);
+-- The five games of each week, with a space between them.
+CREATE TABLE IF NOT EXISTS rivalweeks (week TEXT PRIMARY KEY, games TEXT NOT NULL);
+-- The code in each player's link.
+CREATE TABLE IF NOT EXISTS rivalcodes (name TEXT PRIMARY KEY, code TEXT NOT NULL UNIQUE, at INTEGER NOT NULL);
+-- Who plays against whom. a and b are in the order of the alphabet.
+CREATE TABLE IF NOT EXISTS rivals (
+  a TEXT NOT NULL,
+  b TEXT NOT NULL,
+  week TEXT NOT NULL,
+  at INTEGER NOT NULL,
+  done INTEGER NOT NULL DEFAULT 0, -- when the result was written down (0: not yet)
+  wa INTEGER,                      -- how many games a won, and b. Empty if one of the two never played
+  wb INTEGER,
+  back INTEGER NOT NULL DEFAULT 0, -- 1: the winner was behind on the last day
+  games TEXT,                      -- the best scores of both
+  PRIMARY KEY (a, b, week)
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS rivals_by_b ON rivals (b);
+-- The tries: n is 1, 2 or 3, at is when it started, got when its score came in. Deleted after four weeks.
+CREATE TABLE IF NOT EXISTS rivaltries (
+  week TEXT NOT NULL,
+  name TEXT NOT NULL,
+  game TEXT NOT NULL,
+  n INTEGER NOT NULL,
+  at INTEGER NOT NULL,
+  run TEXT NOT NULL,
+  score INTEGER,
+  got INTEGER,
+  PRIMARY KEY (week, name, game, n)
+) WITHOUT ROWID;
+-- name wants no more matches with other.
+CREATE TABLE IF NOT EXISTS rivaloff (name TEXT NOT NULL, other TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (name, other)) WITHOUT ROWID;
