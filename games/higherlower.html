@@ -5,18 +5,18 @@
 <head>
 {% include head-top.html %}
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Higher or Lower Songs: Free Spotify Plays Game | jurtu.com</title>
-<meta name="description" content="Which song has more plays on Spotify? Guess higher or lower with about 10,000 of the most played songs. Free on phone or computer, no download.">
+<title>Higher or Lower: Price Edition, Guess the Price | jurtu.com</title>
+<meta name="description" content="Which one costs more? Guess higher or lower with 1,200 real prices, from a banana to a space station. Free on phone or computer, no download.">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <meta property="og:site_name" content="jurtu.com">
-<meta property="og:title" content="Higher or Lower Songs: Free Spotify Plays Game | jurtu.com">
-<meta property="og:description" content="Which song has more plays on Spotify? Guess higher or lower with about 10,000 of the most played songs. Free on phone or computer, no download.">
+<meta property="og:title" content="Higher or Lower: Price Edition, Guess the Price | jurtu.com">
+<meta property="og:description" content="Which one costs more? Guess higher or lower with 1,200 real prices, from a banana to a space station. Free on phone or computer, no download.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://jurtu.com/games/higherlower.html">
 <meta property="og:image" content="https://jurtu.com/images/games/higherlower.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Higher or Lower game screen on jurtu.com">
+<meta property="og:image:alt" content="Higher or Lower: Price Edition on jurtu.com, two things and their price tags">
 <meta name="twitter:card" content="summary_large_image">
 {% include head-end.html root="../" %}
 {% include game-head.html %}
@@ -26,9 +26,10 @@
   {
     "@context": "https://schema.org",
     "@type": "VideoGame",
-    "name": "Higher or Lower",
+    "name": "Higher or Lower: Price Edition",
+    "alternateName": "Higher or Lower",
     "url": "https://jurtu.com/games/higherlower.html",
-    "description": "Which song has more plays on Spotify? Two song cards: guess if the hidden number of plays is higher or lower. Get as many right in a row as you can.",
+    "description": "Which one costs more? Two things with a price tag: guess if the hidden price is higher or lower. Get as many right in a row as you can.",
     "genre": [
       "Quiz",
       "Trivia"
@@ -44,7 +45,7 @@
       "@type": "QuantitativeValue",
       "value": 1
     },
-    "keywords": "Higher or Lower, higher or lower game, higher or lower songs, Spotify quiz, Spotify streams game, which song has more streams, music quiz, music trivia, free, browser game, no download, play online, play on phone, no sign-up",
+    "keywords": "Higher or Lower, Price Edition, higher or lower game, higher or lower prices, guess the price, price guessing game, which costs more, price quiz, trivia, free, browser game, no download, play online, play on phone, no sign-up",
     "offers": {
       "@type": "Offer",
       "price": "0",
@@ -64,7 +65,7 @@
       "url": "https://jurtu.com/images/games/higherlower.jpg",
       "width": 1200,
       "height": 630,
-      "caption": "Higher or Lower on jurtu.com"
+      "caption": "Higher or Lower: Price Edition on jurtu.com"
     },
     "author": {
       "@type": "Organization",
@@ -97,7 +98,7 @@
       {
         "@type": "ListItem",
         "position": 2,
-        "name": "Higher or Lower",
+        "name": "Higher or Lower: Price Edition",
         "item": "https://jurtu.com/games/higherlower.html"
       }
     ]
@@ -116,26 +117,34 @@
       },
       {
         "@type": "Question",
-        "name": "What if both numbers are the same?",
+        "name": "Does it get harder?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "Then both HIGHER and LOWER are right."
+          "text": "Yes. At the start one thing costs a lot more than the other. The longer you last, the closer the two prices get. With 20 right in a row it is as hard as it gets: then the two can be only about 10% apart."
         }
       },
       {
         "@type": "Question",
-        "name": "Which songs are in the game?",
+        "name": "Are the prices real?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "About 10,000 of the most played songs on Spotify, from Blinding Lights with 5.73 billion plays down to songs with about 236 million. Within one run, a song is not shown twice. Songs with swear words in the title are left out."
+          "text": "Yes. Every price is from the shops, the news, Wikipedia or the US statistics office, and we read them all in December 2026. The price list on jurtu.com says where each kind of price comes from."
         }
       },
       {
         "@type": "Question",
-        "name": "Where do the numbers come from?",
+        "name": "Are the prices in dollars?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "From kworb.net, a site that collects the play counts Spotify shows for every song. We read them in December 2026 and rounded them. Songs get new plays every day, so the number in Spotify is a little higher by now."
+          "text": "Yes, US dollars. Only the football transfers are in euros. An old price is what the thing cost back then. It is not changed to what that money is worth today."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How many things are in the game?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "About 1,200, in 11 topics: food, things in the shop, gadgets, cars, movies and games, football transfers, buildings, planes and space, crazy things people bought, apps and companies, and sports teams. Within one run, no card is shown twice."
         }
       }
     ]
@@ -146,62 +155,93 @@
 <body>
 <main>
 {% include nav.html root="../" back="◀ ALL GAMES" %}
-<h1>Higher or Lower</h1>
-<p>Which song has more plays on Spotify? Two songs, one number to guess. Get as many right in a row as you can. Free to play in your browser, with no download and no account.</p>
+<h1>Higher or Lower: Price Edition</h1>
+<p>Which one costs more? You see one price and guess the other. Get as many right in a row as you can. Free to play in your browser, with no download and no account.</p>
 <button class="play" type="button" data-game="higherlower">▶ PLAY HIGHER OR LOWER</button>
-<button class="shot" type="button" data-game="higherlower" aria-label="Play Higher or Lower"><img src="../images/games/higherlower.jpg" alt="Higher or Lower game screen on jurtu.com" width="1200" height="630" decoding="async"></button>
-<h2>About Higher or Lower</h2>
-<p>Higher or Lower is a quick music quiz. The left card shows a song, the artist and how many times the song has been played on Spotify. The right card shows another song, with its number hidden. Guess if it has more plays or fewer. Get it right and the card slides over, and a new song comes in. There are about 10,000 songs in the game, so no two runs are the same.</p>
+<button class="shot" type="button" data-game="higherlower" aria-label="Play Higher or Lower: Price Edition"><img src="../images/games/higherlower.jpg" alt="Higher or Lower: Price Edition on jurtu.com, two things and their price tags" width="1200" height="630" decoding="async"></button>
+<h2>About Higher or Lower: Price Edition</h2>
+<p>Two things, two price tags. The left tag shows the price, the right one only says "$?". Do you think it costs more or less? Get it right and the till rings, the card slides over, and the next thing comes in. There are about 1,200 things in the game and every price is real, from a pound of flour for 53 cents to a space station for 150 billion dollars.</p>
 <ul>
-  <li>Free to play, with no download and no account. You don't need Spotify.</li>
+  <li>Free to play, with no download and no account.</li>
   <li>Works on phones, tablets and computers.</li>
   <li>Your best score is saved in your browser, and there is an all-time top 10.</li>
 </ul>
-<h2>Tips</h2>
+<h2>The 11 topics</h2>
+<p>You get five guesses from one topic, then the game moves on to another. Every topic comes up once before any of them comes back.</p>
 <ul>
-  <li>Old does not mean few plays. Wonderwall by Oasis has 3.26 billion plays and Bohemian Rhapsody by Queen 3.37 billion. Both are among the 65 most played songs in the game.</li>
-  <li>Big on YouTube is not the same as big on Spotify. Gangnam Style by PSY has 728 million plays here.</li>
-  <li>Christmas songs come back every year. All I Want for Christmas Is You by Mariah Carey has 2.76 billion plays.</li>
-  <li>The next song never has more than 3 times as many plays as the one before, or less than a third.</li>
-  <li>There is no timer. Take your time.</li>
+  <li><b>Food:</b> bananas, eggs and burgers in the USA, and food covered in real gold.</li>
+  <li><b>In the shops in 2026:</b> consoles, LEGO, sneakers, tickets, and what one month of Netflix costs.</li>
+  <li><b>Old and new gadgets:</b> what the first iPhone, the Game Boy and 140 more cost on day one.</li>
+  <li><b>Brand new cars:</b> from small family cars to a Rolls-Royce that only one person in the world has.</li>
+  <li><b>Making movies and games:</b> what it cost to make them, not what they earned.</li>
+  <li><b>Football transfers:</b> what the new club paid for the player.</li>
+  <li><b>Building it:</b> towers, bridges, stadiums and theme parks.</li>
+  <li><b>Planes, ships and space:</b> jets, cruise ships, rockets and Mars rovers.</li>
+  <li><b>Crazy things people buy:</b> dinosaurs, movie props, paintings and one chicken nugget.</li>
+  <li><b>Apps, companies and teams:</b> what the new owner paid, from Minecraft to Alaska.</li>
+  <li><b>Sports teams:</b> what the whole team is worth.</li>
 </ul>
 <h2>How to play</h2>
 <ul>
-  <li>Look at the two songs. The left one shows how many plays it has.</li>
-  <li>Tap HIGHER if you think the right song has more plays, or LOWER if you think it has fewer.</li>
+  <li>Look at the two things. The left one shows its price.</li>
+  <li>Tap HIGHER if you think the right one costs more, or LOWER if you think it costs less.</li>
   <li>Each right guess is 1 point. One wrong guess and the run is over.</li>
-  <li>If both numbers are the same, both answers are right.</li>
+  <li>There is no timer. Take your time.</li>
 </ul>
 <h2>Controls</h2>
 <p>Tap or click HIGHER or LOWER. On a keyboard, press the up arrow for higher and the down arrow for lower.</p>
+<h2>Tips</h2>
+<ul>
+  <li>Look at the small line under the name. It says which year the price is from. The ship Titanic cost $7.5 million in 1912. The movie about it cost $200 million in 1997.</li>
+  <li>Famous does not mean expensive. Erling Haaland cost Man City €60 million. Man United paid €95 million for Antony.</li>
+  <li>Food in the shop is mostly under $7. If it has gold or truffles on it, think of hundreds or thousands.</li>
+  <li>Games can cost more than movies. Red Dead Redemption 2 cost about $170 million to make, and Back to the Future $19 million.</li>
+  <li>Old gadgets were not cheap. The first microwave oven, made for restaurants, cost $5,000 in 1947, and the first mobile phone $3,995 in 1983.</li>
+</ul>
 <h2>Questions</h2>
 <h3>How is the score counted?</h3>
 <p>You get 1 point for every right guess in a row. One wrong guess ends the run.</p>
-<h3>What if both numbers are the same?</h3>
-<p>Then both HIGHER and LOWER are right.</p>
-<h3>Which songs are in the game?</h3>
-<p>About 10,000 of the most played songs on Spotify, from Blinding Lights with 5.73 billion plays down to songs with about 236 million. Within one run, a song is not shown twice. Songs with swear words in the title are left out.</p>
-<h3>Where do the numbers come from?</h3>
-<p>From kworb.net, a site that collects the play counts Spotify shows for every song. We read them in December 2026 and rounded them. Songs get new plays every day, so the number in Spotify is a little higher by now.</p>
-<h2>Higher or Lower strategy guide</h2>
-<p>Higher or Lower is a mix of knowing music and good guessing. You don't need to know the exact numbers, only which song is bigger.</p>
-<h3>Think about the middle</h3>
-<p>Half of the songs in the game have fewer than 434 million plays, and about 1,500 have a billion or more. Well-known songs come up more often, so a lot of the numbers you see are over a billion. When the left song has 3 billion plays, the next one is probably lower. When it has under 400 million, the next one is probably higher.</p>
-<h3>Famous artist, small song</h3>
-<p>Taylor Swift has more than 160 songs in the game, and Drake and Bad Bunny more than 100 each. Most of them are album songs, far below their biggest hits. If you know the artist but not the song, guess low.</p>
-<h3>Songs that never stop</h3>
-<p>Some songs get played every day for years, and that beats a big hit that is over in a summer. Sweater Weather by The Neighbourhood has 5.12 billion plays, Riptide by Vance Joy 4.07 billion and Iris by The Goo Goo Dolls 3.95 billion.</p>
+<h3>Does it get harder?</h3>
+<p>Yes. At the start one thing costs a lot more than the other. The longer you last, the closer the two prices get. With 20 right in a row it is as hard as it gets: then the two can be only about 10% apart.</p>
+<h3>Are the prices real?</h3>
+<p>Yes. Every price is from the shops, the news, Wikipedia or the US statistics office, and we read them all in December 2026. The <a href="../quiz/prices.html">price list</a> says where each kind of price comes from.</p>
+<h3>Are the prices in dollars?</h3>
+<p>Yes, US dollars. Only the football transfers are in euros. An old price is what the thing cost back then. It is not changed to what that money is worth today.</p>
+<h3>How many things are in the game?</h3>
+<p>About 1,200, in 11 topics: food, things in the shop, gadgets, cars, movies and games, football transfers, buildings, planes and space, crazy things people bought, apps and companies, and sports teams. Within one run, no card is shown twice.</p>
+<h2>How to get a high score</h2>
+<p>You don't need to know the exact price. You only need to know which one is more.</p>
+<h3>Know the middle of each topic</h3>
+<p>When the price you see is far above the middle, the next one is probably lower. When it is far below, the next one is probably higher. These are the middles, so half of the things cost more and half cost less:</p>
+<ul>
+  <li>Food: about $7</li>
+  <li>In the shops in 2026: about $140</li>
+  <li>Old and new gadgets: $399</li>
+  <li>Brand new cars: about $95,000</li>
+  <li>Making movies and games: $120 million</li>
+  <li>Football transfers: €75 million</li>
+  <li>Building it: about $1 billion</li>
+  <li>Planes, ships and space: about $280 million</li>
+  <li>Crazy things people buy: about $6 million</li>
+  <li>Apps, companies and teams: about $1.3 billion</li>
+  <li>Sports teams: about $6 billion</li>
+</ul>
+<h3>Think about how big the job was</h3>
+<p>Dams, airports and Olympic Games cost billions, because thousands of people work on them for years. The Winter Olympics in Sochi cost about $51 billion. One tower is often less than you think: the Burj Khalifa, the tallest building in the world, cost $1.5 billion. That is less than a stadium like SoFi Stadium in Los Angeles, at $5.5 billion.</p>
+<h3>Old prices are small prices</h3>
+<p>The game never changes old prices to today's money. The White House cost $232,372 in 1800, and the Empire State Building $40.9 million in 1931. Walt Disney made Snow White for $1.5 million in 1937, and the new one from 2025 cost $272 million.</p>
 <h3>Remember what you have seen</h3>
-<p>The best known songs come up more often than the rest. Play a few runs and you will start to remember them. The <a href="../quiz/spotify-songs.html">most played songs fact sheet</a> lists the biggest ones with their numbers.</p>
+<p>The most famous things come up more often than the rest. Play a few runs and you will start to know them. The <a href="../quiz/prices.html">price list</a> shows the cheapest and the most expensive ones in every topic.</p>
 <h2>Old quizzes</h2>
-<p>Before the songs, the quiz was about <a href="../quiz/city-populations.html">city populations</a>, and before that about FIFA 19 player ratings. Every old quiz is saved, with its answers. See the <a href="../quiz/">Higher or Lower archive</a>.</p>
+<p>Before the prices, the quiz was about <a href="../quiz/spotify-songs.html">the most played songs on Spotify</a>, <a href="../quiz/city-populations.html">city populations</a> and <a href="../quiz/fifa-19-ratings.html">FIFA 19 player ratings</a>. Every old quiz is saved, with its answers. See the <a href="../quiz/">Higher or Lower archive</a>.</p>
 <h2>Good to know</h2>
 <ul>
-  <li>The play counts are Spotify's own, collected by <a href="https://kworb.net/spotify/" rel="noopener">kworb.net</a>. jurtu.com is not connected to Spotify.</li>
-  <li>If an artist has released a song more than once, like a remix or a remaster, the game usually has only the most played one. The songs Taylor Swift recorded again (Taylor's Version) are cards of their own.</li>
-  <li>Photos on the cards are free photos of the artists from Wikimedia Commons, and the photographer is named under each one. Tap the name to see the photo's page. An artist without a free photo gets a music note.</li>
+  <li>Shop prices change. The ones in Food and In the shops in 2026 are from the second half of 2026, in the USA, before tax.</li>
+  <li>Prices in other money were changed to dollars, or to euros for football, at the rate of that year.</li>
+  <li>The photos are free photos from Wikimedia Commons, and the photographer is named under each one. Tap the name to see the photo's page. Something without a free photo gets a small picture instead.</li>
+  <li>Nothing is for sale here. jurtu.com is not connected to the shops, companies, clubs and people in the game.</li>
 </ul>
-<p class="muted">Guide checked against the game on 22 December 2026.</p>
+<p class="muted">Guide checked against the game on 27 December 2026.</p>
 <h2>More games</h2>
 <p>{% include game-links.html skip="higherlower" %}</p>
 <p class="muted"><a href="../about.html">About</a> · <a href="../whats-new.html">What's new</a> · <a href="../quiz/">Quiz archive</a> · <a href="../contact.html">Contact</a> · <a href="../terms.html">Terms</a> · <a href="../privacy.html">Privacy policy</a></p>
