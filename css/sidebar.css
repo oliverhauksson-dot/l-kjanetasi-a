@@ -58,13 +58,14 @@
 .topnav .side-btn.solo { margin-right: auto; } /* On the front page there is no back button: the menu button sits on the left. */
 .topnav { position: relative; z-index: 2; } /* Over the glow of the neon jurtu.com just below it, which would catch taps on the buttons. */
 /* The language button at the end of the row (js/lang.js). */
-html .topnav .tn-lang {
+html .topnav a.tn-lang {
   display: inline-flex; align-items: center; gap: 6px; padding: 8px 10px 8px 8px; margin-block: 0;
   color: var(--ink); border: 1px solid var(--edge); border-radius: 8px; background: rgba(11, 16, 38, .75);
 }
-html .topnav .tn-lang:hover { border-color: var(--cyan); }
-html .topnav .tn-lang:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+html .topnav a.tn-lang:hover { border-color: var(--cyan); }
+html .topnav a.tn-lang:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 .tn-lang svg { flex: none; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.tn-lang .tn-code { display: none; } /* ES or EN, for a phone (below). */
 /* The line that asks a visitor whose browser is set to the other language. js/lang.js shows it before the page is painted. */
 .lang-ask { display: none; }
 html.ask-lang .lang-ask {
@@ -72,7 +73,7 @@ html.ask-lang .lang-ask {
   border: 1px solid var(--edge); border-radius: 10px; background: rgba(11, 16, 38, .75);
 }
 .lang-ask p { margin: 0 auto 0 0; font-size: 14px; line-height: 1.35; color: var(--ink); }
-.lang-ask a, .lang-ask button { flex: none; font: 10px/1.2 var(--display); border-radius: 8px; padding: 13px 14px; text-decoration: none; cursor: pointer; }
+.lang-ask a, .lang-ask button { flex: none; font: 10px/1.2 var(--display); border-radius: 8px; padding: 13px 20px; text-decoration: none; cursor: pointer; }
 .lang-ask a { color: var(--on); background: var(--ink); }
 .lang-ask a:hover { color: var(--on); filter: brightness(1.08); }
 .lang-ask button { color: var(--muted); background: none; border: 0; padding-inline: 12px; }
@@ -126,7 +127,15 @@ html.ask-lang .lang-ask {
   .topnav .tn-more, .topnav.has-back a:not(.back):not(.tn-lang) { display: none; }
 }
 @media (max-width: 480px) { .topnav .tn-new { display: none; } }
-@media (max-width: 759px) { html .topnav .side-btn, html .topnav .back, html .topnav .tn-lang { padding-block: 14px; margin-block: 0; } } /* The buttons side by side, the same height. */
+@media (max-width: 759px) { html .topnav .side-btn, html .topnav .back, html .topnav a.tn-lang { padding-block: 14px; margin-block: 0; } } /* The buttons side by side, the same height. */
+/* Three buttons in one row on a narrow phone: the language gets two letters, and on the smallest phones no globe. */
+@media (max-width: 480px) { .has-back .tn-lang .tn-name { display: none; } .has-back .tn-lang .tn-code { display: inline; } }
+@media (max-width: 380px) { html .topnav { column-gap: 8px; } .tn-lang .tn-name { display: none; } .tn-lang .tn-code { display: inline; } }
+@media (max-width: 345px) {
+  html .topnav { column-gap: 6px; }
+  .tn-lang svg { display: none; }
+  html .topnav .side-btn, html .topnav .back, html .topnav a.tn-lang { padding-inline: 10px; }
+}
 @media (prefers-reduced-motion: reduce) { .side, html.side-open .side { transition: none; } }
 
 /* ---------- Front page: category buttons above the cards, and the heading of a picked category ---------- */

@@ -25,6 +25,7 @@
 {% for g in site.data.games %}
   {% assign es = site.data.es.scripts[g.name] | default: g.name %}
   {% capture was %}<h2>{{ es }}</h2>{% endcapture %}{% capture now %}<h2 data-en="{{ g.name }}">{{ es }}</h2>{% endcapture %}{% assign html = html | replace: was, now %}
+  {% capture was %}<span><b>{{ es }}</b>{% endcapture %}{% capture now %}<span><b data-en="{{ g.name }}">{{ es }}</b>{% endcapture %}{% assign html = html | replace: was, now %}
 {% endfor %}
 {% for p in site.pages %}
   {% assign start = p.url | slice: 0, 4 %}{% unless start == "/es/" %}{% continue %}{% endunless %}
