@@ -177,18 +177,83 @@
 .mascot-cheer .mascot-note { font: 11px/1.35 var(--display); color: #b8e65c; margin-bottom: calc(3 * var(--size)); }
 .mascot-cheer.beside { padding: 0; left: auto; right: calc(100% + 22px); bottom: 0; transform: none; }
 
-/* The first time a game is opened: under the game, or beside it (.beside). js/mascot.js measures where there is room. */
-.mascot-teach { position: fixed; z-index: 2; display: flex; justify-content: center; align-items: flex-end; gap: 24px; pointer-events: none; }
-.mascot-teach[hidden] { display: none; }
-.mascot-teach .jurtu { --s: 2.5px; margin-top: calc(13 * var(--s)); } /* Room for a hat. */
-.mascot-teach .mascot-note { max-width: 270px; }
-.mascot-teach.beside { flex-direction: column-reverse; align-items: center; gap: 14px; transform: translateY(-50%); }
-.mascot-teach.beside .jurtu { --s: 3.5px; }
-.mascot-teach.beside .mascot-note { max-width: none; font-size: 13px; }
-.mascot-teach.beside .mascot-tail { left: calc(50% - 9px); top: 100%; bottom: auto; transform: none; }
-.mascot-taught .tip:not(:has(b)) { display: none; } /* The tip on the game says the same thing. (With a <b> it also says to turn the phone.) */
-/* No room: a small Jurtu in the tip on the game, or in the line under it. The line doesn't get higher by it. */
-:is(.tip, .hint) .jurtu { --s: 1.25px; display: inline-block; vertical-align: middle; margin: -5px 11px -3px 0; }
+/* ---------- In a practice round (js/practice.js) ---------- */
+/* A strip between the top bar and the game: Jurtu, and what it asks for in a bubble. It has room of its own, so the game gets a bit
+   smaller and nothing is covered. After the practice the strip is gone and the game has its full size. Always the same height, or
+   the game would change size with every line. */
+.coach { --s: 2px; display: flex; align-items: flex-end; gap: calc(9 * var(--s)); width: 100%; max-width: 560px; margin: 0 auto; height: 62px; box-sizing: border-box; padding: 3px 3px 3px calc(7 * var(--s)); }
+.coach .jurtu { --s: 2px; }
+.coach.away { visibility: hidden; opacity: 0; } /* opacity too: the sparkler blinks, and that would show it again. */
+.coach-say {
+  --b: 3px; --back: #0b1026; position: relative; flex: 1; min-width: 0; align-self: stretch; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-content: center; align-items: center; gap: 1px 12px;
+  padding: 0 6px 0 12px; color: #f2f5ff; background: var(--back);
+  box-shadow: 0 calc(-1 * var(--b)) 0 #b8e65c, 0 var(--b) 0 #b8e65c, calc(-1 * var(--b)) 0 0 #b8e65c, var(--b) 0 0 #b8e65c;
+}
+.coach-say .mascot-tail { left: -15px; bottom: 9px; transform: rotate(90deg); }
+.coach-top { grid-area: 1 / 1 / 2 / 2; display: flex; align-items: center; gap: 8px; font: 9px/1.3 var(--display); color: #b8e65c; }
+.coach-dots { display: flex; gap: 4px; }
+.coach-dots i { width: 7px; height: 7px; box-shadow: inset 0 0 0 2px #5d7a3a; }
+.coach-dots i.on { box-shadow: inset 0 0 0 2px #b8e65c; }
+.coach-dots i.done { background: #b8e65c; box-shadow: none; }
+.coach-words { grid-area: 2 / 1 / 3 / 2; font: 600 15px/1.2 var(--body); min-height: 2.4em; display: flex; align-items: center; }
+.coach-caps { grid-area: 1 / 2 / 3 / 3; display: flex; gap: 5px; }
+.coach-caps:empty { display: none; }
+.coach-caps kbd {
+  min-width: 34px; height: 34px; box-sizing: border-box; padding: 0 8px; display: grid; place-items: center; font: 600 16px/1 var(--body); color: #0b1026; background: #f2f5ff; border-radius: 5px;
+  box-shadow: 0 4px 0 #9fb0d8; animation: coach-cap 1.6s steps(1) infinite;
+}
+.coach-caps kbd.wide { min-width: 84px; font-size: 13px; }
+.coach-caps kbd.on { animation: none; transform: translateY(3px); box-shadow: 0 1px 0 #9fb0d8; background: #b8e65c; }
+@keyframes coach-cap { 0% { transform: translateY(3px); box-shadow: 0 1px 0 #9fb0d8; background: #dcf7a0; } 18% { transform: none; } }
+.coach-skip {
+  grid-area: 1 / 3 / 3 / 4; font: 10px/1 var(--display); color: #a9b8dc; background: none; border: 0; border-left: 2px solid rgba(169, 184, 220, .25); padding: 0 10px 0 14px; height: 44px;
+  cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.coach-skip:hover { color: #fff; }
+.coach-skip:focus-visible { outline: 3px solid var(--gold, #f3cf7c); outline-offset: -2px; }
+/* Done: the bubble turns green for a moment. Lost: pink. */
+.coach.well .coach-say { --back: #b8e65c; color: #0b1026; }
+.coach.well .coach-top { color: #3f5a14; }
+.coach.well .coach-dots i { box-shadow: inset 0 0 0 2px #7fa33f; }
+.coach.well .coach-dots i.done { background: #0b1026; box-shadow: none; }
+.coach.well .coach-skip { visibility: hidden; }
+.coach.well .coach-words { font: 13px/1.2 var(--display); animation: mascot-pop .18s steps(3) both; }
+.coach.oops .coach-say { --back: #3a1730; }
+@media (min-width: 760px) and (min-height: 521px) {
+  .coach { --s: 2.5px; height: 78px; max-width: 640px; }
+  .coach .jurtu { --s: 2.5px; }
+  .coach-words { font-size: 17px; min-height: 0; }
+  .coach-top { font-size: 10px; }
+  .coach.well .coach-words { font-size: 15px; }
+  .coach-say { gap: 5px 16px; padding: 0 8px 0 16px; }
+}
+/* A phone held sideways: low and in one line, because there the height is what the game needs. */
+@media (max-height: 520px) and (orientation: landscape) {
+  .coach { --s: 1.25px; height: 38px; gap: 18px; }
+  .coach .jurtu { --s: 1.25px; }
+  .coach-say .mascot-tail { bottom: 3px; }
+  .coach-top { grid-area: 1 / 1 / 2 / 2; font-size: 0; }
+  .coach-say { grid-template-columns: auto minmax(0, 1fr) auto auto; }
+  .coach-words { grid-area: 1 / 2 / 2 / 3; font-size: 14px; min-height: 0; }
+  .coach-caps { grid-area: 1 / 3 / 2 / 4; }
+  .coach-caps kbd { height: 26px; min-width: 26px; box-shadow: none; }
+  .coach-skip { grid-area: 1 / 4 / 2 / 5; height: 34px; }
+}
+/* On the game: the hand that shows a move, its way, and the arrow at the thing to go for. Taps go through all of it. */
+.coach-show { position: absolute; inset: 0; pointer-events: none; }
+.coach-show[hidden] { display: none; }
+.coach-hand, .coach-arrow, .coach-way { position: absolute; left: 0; top: 0; visibility: hidden; }
+.coach-hand.in, .coach-arrow.in, .coach-way.in { visibility: visible; }
+.coach-hand { --h: 3px; width: 0; height: 0; transition: opacity .2s; }
+.coach-hand-pic { position: absolute; left: calc(-5 * var(--h)); top: calc(-1 * var(--h)); width: calc(14 * var(--h)); height: calc(17 * var(--h)); overflow: visible; filter: drop-shadow(0 4px 0 rgba(0, 0, 0, .35)); }
+.coach-hand:not(.low) .coach-hand-pic { transform: translate(calc(2 * var(--h)), calc(3 * var(--h))); }
+.coach-ring { position: absolute; left: -26px; top: -26px; width: 52px; height: 52px; box-sizing: border-box; border: 5px solid #b8e65c; border-radius: 50%; opacity: 0; transform: scale(.4); }
+.coach-hand.low .coach-ring { opacity: 1; transform: none; transition: transform .22s steps(4), opacity .05s; }
+.coach-way { height: 4px; margin-top: -2px; transform-origin: 0 50%; background: repeating-linear-gradient(90deg, #b8e65c 0 8px, transparent 8px 16px); filter: drop-shadow(0 0 2px rgba(0, 0, 0, .7)); }
+.coach-way::after { content: ""; position: absolute; right: -4px; top: -8px; border: 10px solid transparent; border-left: 14px solid #b8e65c; border-right: 0; }
+.coach-arrow { width: 0; height: 0; }
+.coach-arrow-pic { position: absolute; left: -17px; top: -33px; width: 33px; height: 33px; filter: drop-shadow(0 0 3px rgba(0, 0, 0, .6)); }
+@media (min-width: 760px) and (min-height: 521px) { .coach-hand { --h: 4px; } .coach-arrow-pic { left: -22px; top: -44px; width: 44px; height: 44px; } }
 
 /* ---------- On a game's own page ---------- */
 /* It stands at the end of the line "How to play", on the list under it (js/mascot.js measures where that is). On a page

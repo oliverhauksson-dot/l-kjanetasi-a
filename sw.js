@@ -42,8 +42,8 @@ CORE.push('css/sidebar.css', 'js/sidebar.js');
 CORE.push('js/shelves.js', 'js/rows.js', 'js/boardpick.js');
 // Talk to Jurtu, the private chat with the owner (the chats themselves always come from the internet).
 CORE.push('css/talk.css', 'js/talk.js', 'js/talk-box.js');
-// Jurtu, the mascot: on the front page, at game over and in the tutorials.
-CORE.push('css/mascot.css', 'js/mascot-art.js', 'js/mascot.js');
+// Jurtu, the mascot: on the front page, at game over, and in the practice round that teaches a game.
+CORE.push('css/mascot.css', 'js/mascot-art.js', 'js/mascot.js', 'js/practice.js');
 const HOME = new URL('./', self.location).href;
 const LEFT = new URL('files-left', self.location).href; // Not a real file: the names of the files that could not be saved yet. Usually it isn't there.
 

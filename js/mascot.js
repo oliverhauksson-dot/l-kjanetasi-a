@@ -4,12 +4,11 @@
      games that are new, and says something else at every tap. Left alone for a while, it falls asleep.
    - At game over it comes up and cheers, but only when there is something to cheer about: a new best, a badge, a streak, a
      friend's challenge, a place in the top 10, the crown.
-   - Tutorials: the first time a game is opened on a device it says how to play, beside or under the game and never over it.
-     On a game's own page it stands at "How to play" and goes through the steps one by one.
+   - Tutorials: it teaches every game in a practice round that you play yourself. That is js/practice.js.
    - Clothes: by the date, see SEASONS.
    - Secret days: on a few days every month Jurtu is not in its place but hides on the front page. The days come from the
      date, so they are the same for everyone. Whoever finds it 3 times gets a secret badge (js/progress.js).
-   Everything it says is in SAY, LESSONS and SEASONS, so it can be changed or translated in one place.
+   Everything it says is in SAY and SEASONS, so it can be changed or translated in one place.
    To see something before its day: jurtu.com/?outfit=santa (a name from SEASONS) or jurtu.com/?hiding (a secret day).
    What it has said and shown is kept on this device ("arcade:mascot"), so it doesn't say it twice. */
 (() => {
@@ -53,43 +52,6 @@
     best: 'Your best ever!', more: (n) => n + ' more than before!', less: (n) => n + ' fewer than before!',
     first: 'Your first game! I\'m Jurtu.', badge: (n) => (n > 1 ? n + ' new badges!' : 'A new badge!'), days: (n) => n + ' days in a row!',
     friend: 'You beat your friend!', rank: (n) => 'You are number ' + n + '!', one: 'NUMBER ONE!', crown: 'The crown is yours!',
-    // On a game's own page. howTo is the title of the list it goes through.
-    howTo: 'How to play', show: 'SHOW ME', showName: 'Jurtu: show me how to play', step: (n, of) => n + ' of ' + of, next: 'NEXT', yours: 'Your turn!', ready: 'Now you know enough to start.',
-    lesson: 'First time here?',
-  };
-  // The first time a game is opened: what it is about, how to do that with a finger, and how with a keyboard or mouse.
-  // A new game gets a line here too. Without one, Jurtu says the words on the game's card.
-  const LESSONS = {
-    breakout: ['Smash every brick and keep the ball up.', 'Drag anywhere to move.', 'Move with the mouse or ← →.'],
-    chase: ['Don\'t let the police catch you!', 'Drag anywhere to drive.', 'Drive with the arrow keys or WASD.'],
-    dunkduel: ['Score more than your rival in 60 seconds.', 'Hold the shoot button and let go in the green.', 'Hold Space and let go in the green.'],
-    fishing: ['Catch rare fish before the sun sets.', 'Hold to cast, tap to hook, hold to reel.', 'Hold Space to cast, tap it to hook, hold it to reel.'],
-    flappy: ['Fly through the gaps and don\'t touch anything.', 'Tap to fly up.', 'Press Space to fly up.'],
-    fliprider: ['Get to the finish on both wheels.', 'The left buttons lean. The right ones are brake and gas.', '↑ is gas, ↓ is brake, ← → lean.'],
-    gp: ['Brake before the corners and stay on the track.', 'Steer with ◀ ▶ and slow down with BRAKE.', 'Steer with ← →. ↑ is gas, ↓ is brake.'],
-    higherlower: ['Is the next one higher or lower?', 'Tap HIGHER or LOWER.', 'Press ↑ for higher and ↓ for lower.'],
-    hotdog: ['Make every hot dog the way they want it.', 'Drag the bun first, then the rest.', 'Drag the bun first, then the rest.'],
-    invaders: ['Shoot the aliens before they land.', 'Drag to move, tap to fire.', 'Move with ← → and fire with Space.'],
-    ladder: ['Change one letter at a time to climb from the first word to the last.', 'Tap the letters.', 'Type a word and press Enter.'],
-    lights: ['Be quick when the lights change!', 'Tap the moment they change.', 'Press Space the moment they change.'],
-    memory: ['Find all 8 pairs.', 'Tap two cards.', 'Click two cards.'],
-    minigolf: ['Get the ball in the hole in as few shots as you can.', 'Pull back and let go.', 'Pull back with the mouse and let go.'],
-    muncher: ['Eat every dot and stay away from the ghosts.', 'Swipe to move.', 'Move with the arrow keys or WASD.'],
-    pingpong: ['Get in line with the ball. Your bat swings by itself.', 'Slide left and right, tap to serve.', 'Move the mouse left and right, click to serve.'],
-    pong: ['Get the ball past the computer.', 'Drag up and down.', 'Move with the mouse or ↑ ↓.'],
-    pool: ['The white line shows where the ball will go.', 'Drag to aim, then pull the power bar.', 'Drag to aim, then pull the power bar.'],
-    reactionchain: ['I say a chain of words. Say it back in the same order.', 'Tap the words.', 'Click the words, or press their first letters.'],
-    rhythm: ['Jump over the spikes and the gaps.', 'Tap to jump, hold to keep jumping.', 'Press Space to jump, hold it to keep jumping.'],
-    runner: ['Jump the icebergs and the trees.', 'Tap to jump, hold to jump higher.', 'Press Space to jump, hold it to jump higher.'],
-    ski: ['Ride the rails, do tricks and land clean.', 'Hold a side to steer. Swipe up and let go to jump.', 'Steer with ← →. Hold Space and let go to jump.'],
-    slice: ['Slice the fruit, not the chillies.', 'Swipe across the fruit.', 'Drag the mouse across the fruit.'],
-    snake: ['Eat the fruit. Don\'t hit a wall or your tail.', 'Swipe to turn.', 'Turn with the arrow keys or WASD.'],
-    snapgrid: ['Fill a whole row or column to clear it.', 'Drag a piece onto the grid.', 'Drag a piece onto the grid.'],
-    stack: ['Line the blocks up and build high.', 'Tap to drop a block.', 'Press Space or click to drop a block.'],
-    stickswing: ['Swing from hook to hook, over the finish line.', 'Hold to swing, let go to fly.', 'Hold Space to swing, let go to fly.'],
-    territory: ['Leave your land, make a loop and come home. All of it is yours.', 'Drag to steer.', 'Steer with the arrow keys or WASD.'],
-    tower: ['Stop the monsters before they get through.', 'Tap the grass to build, tap a tower to upgrade.', 'Click the grass to build, click a tower to upgrade.'],
-    words: ['Guess the 5-letter word in 6 tries.', 'Tap the letters.', 'Type a word and press Enter.'],
   };
 
   /* ---------- Clothes for the time of year ---------- */
@@ -144,7 +106,7 @@
   /* ---------- What this device knows ----------
      hi: it has said hello. met: the games it has shown. dressed: the season it has said something about. quiet: the day the
      player closed its bubble (it says nothing by itself for the rest of that day). hunt: the secret day and how many times it
-     was found. taught: the games it has explained. */
+     was found. taught: the games it has taught (js/practice.js). */
   const KEY = 'arcade:mascot';
   function read(key) { try { const v = JSON.parse(localStorage.getItem(key) || 'null'); return v && typeof v === 'object' ? v : {}; } catch (e) { return {}; } }
   function keep(change) { const v = read(KEY); change(v); try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) {} }
@@ -403,6 +365,7 @@
   /* ---------- At game over ---------- */
   // Jurtu jumps for joy above the words "Game over", with one short line. Only when there is something to be happy about.
   // On a computer it is under the buttons: there the badges that were just won come in from the top and would hide it.
+  let cheer = () => {};
   if (A && $('#ovt') && $('#stage')) cheers();
   function cheers() {
     const stage = $('#stage'), title = $('#ovt'), buttons = $('#ov .ovrow');
@@ -430,7 +393,7 @@
       const rank = d.me.rank, words = $('#ovp .crown-won') ? SAY.crown : rank === 1 ? SAY.one : rank <= 10 ? SAY.rank(rank) : '';
       if (words) cheer(words, rank === 1 ? 'crown' : wears());
     });
-    function cheer(words, outfit) {
+    cheer = (words, outfit = wears()) => {
       if (row) row.remove();
       // As big as the room allows. In a very low game it is small, beside the title, and says nothing.
       const low = touch ? 0 : buttons.offsetTop + buttons.offsetHeight, room = low ? stage.clientHeight - low - 10 : title.offsetTop, wide = stage.clientWidth;
@@ -444,102 +407,9 @@
       title.append(row); // The next text in the title takes it away again (showOverlay in js/arcade.js).
       J.act('cheer', 4600, 'open'); confetti(J.el);
       setTimeout(() => { if (row && row.isConnected && !A.playing()) sound([659, 784, 1047, 784, 1047]); }, 750); // After the game's own tune.
-    }
-  }
-
-  /* ---------- The first time a game is opened ---------- */
-  // Jurtu says how to play: beside the game, or under it on a phone. The game is never covered. Where there is no room (a game
-  // as big as the screen), a small Jurtu says what js/arcade.js shows anyway: the short tip on the game, or on a computer the
-  // line under it.
-  if (A && $('#game') && $('#stage')) lessons();
-  function lessons() {
-    const game = $('#game'), stage = $('#stage'), hint = $('#hint');
-    let box = null, mini = null, wait = [];
-    function end() {
-      wait.forEach(clearTimeout); wait = []; stage.classList.remove('mascot-taught');
-      if (box) box.remove();
-      if (mini) mini.replaceChildren(); // Its room stays, so the line it stood in doesn't move during the game.
-      box = mini = null;
-    }
-    A.on('home', end); A.on('over', end);
-    const opened = (d) => {
-      end();
-      if (played()[d.id] || listed(read(KEY).taught).includes(d.id)) return;
-      wait.push(setTimeout(teach, 60, d.id)); // js/arcade.js shows its own tip first.
     };
-    A.on('open', opened);
-    if (A.current() && A.playing()) opened(A.current()); // A link straight into a game: it can be open before this file has arrived.
-    function teach(gid) {
-      const l = LESSONS[gid], card = A.card(gid), goal = l ? l[0] : card ? $('p', card).textContent : '', how = l ? l[touch ? 1 : 2] : '';
-      if (!goal || game.hidden) return;
-      const J = jurtu(wears()), note = el('span', 'mascot-note');
-      note.append(el('b', '', SAY.lesson), goal + ' ' + how); note.insertAdjacentHTML('beforeend', TAIL);
-      box = el('div', 'mascot-teach'); box.setAttribute('aria-hidden', 'true'); box.append(J.el, note);
-      game.append(box);
-      wait.push(setTimeout(() => keep((v) => { v.taught = [...new Set(listed(v.taught).concat(gid))]; }), 2500), setTimeout(end, 13000));
-      if (put()) J.act('talk', 2600, 'open'); else small();
-    }
-    function small() {
-      box.remove(); box = null;
-      const line = touch ? $('.tip', stage) : hint;
-      if (line && line.offsetHeight) { mini = jurtu(wears()).act('talk', 2600, 'open').el; line.prepend(mini); }
-    }
-    // Where there is room. False if there is none.
-    function put() {
-      const s = stage.getBoundingClientRect(), beside = innerWidth - s.right, side = beside >= 190;
-      const from = Math.round(Math.max(s.bottom, hint && hint.offsetHeight ? hint.getBoundingClientRect().bottom : 0)) + 12;
-      box.hidden = false; box.classList.toggle('beside', side);
-      box.style.cssText = side ? 'left:' + Math.round(s.right + 22) + 'px;top:' + Math.round(s.top + s.height / 2) + 'px;width:' + Math.round(Math.min(250, beside - 38)) + 'px' : 'left:18px;right:12px;top:' + from + 'px';
-      const ok = side || from + box.offsetHeight <= innerHeight - 6;
-      box.hidden = !ok; stage.classList.toggle('mascot-taught', ok);
-      return ok;
-    }
-    const move = () => { if (box && !put()) small(); }; // The window went full screen, or the phone was turned.
-    addEventListener('resize', move); new ResizeObserver(move).observe(stage);
   }
 
-  /* ---------- On a game's own page ---------- */
-  // Jurtu stands at the end of the line "How to play". One tap, and it goes through the list under it one step at a time, in
-  // a bubble that lies over the list. After the last step comes the page's own Play button.
-  // On a page without that list it stands on the line under the picture and says its own words about the game (LESSONS), and
-  // the page makes room for the bubble while it is open.
-  if (!home) guide();
-  function guide() {
-    const titles = [...document.querySelectorAll('main > h2')], play = $('main .play') || $('#dplay'), how = titles.find((h) => h.textContent.trim() === SAY.howTo);
-    const list = how && how.nextElementSibling && how.nextElementSibling.tagName === 'UL' ? how.nextElementSibling : null;
-    const first = titles[0] && titles[0].previousElementSibling && titles[0].previousElementSibling.matches('.shot') ? titles[0] : null;
-    const own = first && play && LESSONS[play.dataset.game], spot = list || first;
-    const steps = list ? [...list.children].map((li) => li.textContent.trim()).filter((t) => t && t.length <= 260).slice(0, 8) : own ? [own[0], own[touch ? 1 : 2]] : [];
-    if (steps.length < 2) return;
-    const root = el('div', 'mascot-guide' + (list ? '' : ' line')), me = el('button', 'mascot-me'), J = jurtu(wears()), B = bubble();
-    me.type = 'button'; me.setAttribute('aria-label', SAY.showName); me.append(J.el, el('span', 'mascot-ask', list ? SAY.show : SAY.howTo.toUpperCase()));
-    root.append(me, B.box, B.aloud); spot.before(root);
-    let at = -1, room = 0;
-    function show(n) {
-      at = n; root.classList.add('open');
-      const last = n >= steps.length, line = last ? { title: SAY.yours, words: SAY.ready, button: play ? SAY.play : '' } : { title: SAY.step(n + 1, steps.length), words: steps[n], button: SAY.next };
-      const time = B.open(line);
-      J.act(last ? 'cheer' : 'talk', last ? 2600 : Math.min(time, 2600) + 300, 'open');
-      if (last) confetti(J.el, 20);
-      put();
-    }
-    // The place: on the list, or on the line. The open bubble has as much room as the longest step so far needs: the list is
-    // away and gives its own, or the title moves down.
-    const gap = parseFloat(getComputedStyle(spot).marginTop);
-    function put() {
-      room = at < 0 ? 0 : Math.max(room, B.box.offsetHeight);
-      if (list) list.style.cssText = room ? 'visibility:hidden;overflow:hidden;height:' + (room - 6) + 'px' : '';
-      else spot.style.marginTop = room ? gap + room + 24 + 'px' : '';
-      root.style.top = spot.offsetTop - (list || !room ? 0 : room + 24) + 'px';
-    }
-    new ResizeObserver(put).observe(spot.parentElement); // A picture or a font above it arrived, or the window changed.
-    function close() { at = -1; B.close(); root.classList.remove('open'); put(); J.act('idle'); }
-    me.addEventListener('click', (e) => { sound([523, 784]); if (at < 0) { show(0); follow(e, B.go); } else B.go.click(); });
-    B.go.addEventListener('click', (e) => { if (at < steps.length) { show(at + 1); if (B.go.hidden) follow(e, me); } else { close(); if (play) play.click(); } });
-    B.shut.addEventListener('click', (e) => { close(); follow(e, me); });
-    new IntersectionObserver((l) => {
-      const on = l[l.length - 1].isIntersecting; root.classList.toggle('away', !on);
-      if (on && !root.classList.contains('in')) { root.classList.add('in'); J.act('wave', 2400); }
-    }).observe(me);
-  }
+  // For js/practice.js, where Jurtu teaches a game.
+  window.Jurtu = { jurtu, wears, confetti, sound, calm, touch, el, read, keep, listed, played, cheer, KEY, TAIL };
 })();

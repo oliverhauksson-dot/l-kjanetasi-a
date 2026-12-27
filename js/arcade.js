@@ -331,6 +331,7 @@
   /* ---------- Hooks ---------- */
   // js/progress.js (streaks, badges, challenges) listens here: 'open', 'over', 'saved', 'shared', 'stat', 'home'.
   // js/crown.js (the world champion's crown) listens to 'board': a fresh answer from a game's leaderboard.
+  // js/practice.js (Jurtu teaches a game) listens to 'opening': a game that is about to start.
   // Game files listen to 'own' (another player is on this device now) and 'saves' (this player's save came from another device): read the save again.
   const hooks = {};
   const on = (type, fn) => { (hooks[type] = hooks[type] || []).push(fn); };
@@ -1282,6 +1283,7 @@
       raf = requestAnimationFrame(loop); return;
     }
     let dt = Math.max(0, Math.min((t - last) / 1000, 1 / 30)); last = t; // The first frame's time can be a hair before last.
+    if (coach) dt *= coach.speed;
     // A recorded run notes how long every frame took, as a whole number of TICKs, and plays with exactly that.
     if (tape) { const q = Math.round(dt * TICK); tape.f.push(q); dt = q / TICK; }
     clock += dt * 1000;
@@ -1398,7 +1400,7 @@
       if (wide && game.H > game.W * 1.15) turn = '↻ Turn your phone upright for a bigger game';
       else if (!wide && game.W > game.H * 1.3 && id !== 'rhythm' && id !== 'fliprider') turn = '↻ Turn your phone sideways for a bigger game'; // Those two say so themselves.
     }
-    const text = TIPS[id] || '';
+    const text = coach ? '' : TIPS[id] || ''; // In a practice round Jurtu says it.
     if (!text && !turn) return;
     tipEl.textContent = text;
     if (turn) { const b = document.createElement('b'); b.textContent = turn; tipEl.appendChild(b); }
@@ -1415,7 +1417,7 @@
   const readyEl = document.createElement('div'); readyEl.className = 'ready'; readyEl.hidden = true; readyEl.setAttribute('aria-hidden', 'true');
   stage.insertBefore(readyEl, ov);
   let waitTap = false;
-  function waitFor() { waitTap = !!READY[id] && !!game && !game.dom; readyEl.hidden = !waitTap; if (waitTap) readyEl.textContent = READY[id]; }
+  function waitFor() { waitTap = !coach && !!READY[id] && !!game && !game.dom; readyEl.hidden = !waitTap; if (waitTap) readyEl.textContent = READY[id]; }
   function endWait() { waitTap = false; readyEl.hidden = true; }
   // In games played with one tap (fly, jump, drop, cast), a tap anywhere on the game screen counts, not only on the
   // game itself: beside a small game, or on the side of a phone held sideways, where the thumbs are.
@@ -1518,6 +1520,7 @@
   // Every key, tap and drag goes to the game through here, so a recorded run can note it.
   // kind: 'key' (event, down), 'press' (down, event), 'point' ({ x, y }), 'swipe' (dx, dy) or 'tap'.
   function feed(kind, a, b) {
+    if (coach) coach.did(kind, a, b);
     if (waitTap && (kind === 'key' ? b && !a.repeat && READY_KEYS.includes(a.code) : kind !== 'press' || a)) endWait();
     const h = { lag: -1 };
     if (tape) {
@@ -1563,7 +1566,7 @@
     report(err, true);
     running = false; cancelAnimationFrame(raf);
     tape = null;
-    try { letGo(); } catch (e) {}
+    try { letGo(); practiceEnd(); } catch (e) {}
     phase = 'crashed'; paintBar(); endWait();
     showOverlay('Oops!', 'Something went wrong in this game. Your best scores are safe. Tap Restart, or go back and pick another game.', 'Restart', startGame);
   }
@@ -1574,7 +1577,7 @@
   window.addEventListener('unhandledrejection', (e) => { if (e.reason && ours(e.reason.stack)) report(e.reason, false); });
   function play() {
     sfx.unlock();
-    if (phase !== 'paused' && window.track) window.track('game_start', { game_name: id });
+    if (phase !== 'paused' && !coach && window.track) window.track('game_start', { game_name: id });
     if (phase === 'paused' && isFull()) askFull(); // Another tab ended full screen.
     ov.hidden = true; phase = 'play'; board.hide(); next.hidden = true;
     screen.scrollTop = 0; // Back up to the game, if the game over screen was scrolled down to the top 10.
@@ -1586,8 +1589,7 @@
   function fresh() { // A daily game starts the same way every time.
     clearPlayFx(); if (daily) seedRandom(daily); setScore(0);
     waitFor();
-    runStart();
-    tapeStart();
+    if (coach) practiceStart(); else { runStart(); tapeStart(); }
     inGame++; try { game.reset(); } finally { inGame--; }
   }
   function startGame() {
@@ -1602,6 +1604,7 @@
     paintBar();
   }
   function over(score, msg, title) {
+    if (coach) { practiceLost(score, !!title); return; }
     running = false; cancelAnimationFrame(raf); phase = 'over';
     overAt = performance.now(); paintBar(); endWait();
     const bid = game.boardId || id, none = score === null || score === undefined; // none: nothing to save (Apex GP with no clean lap)
@@ -1626,9 +1629,72 @@
     tapeEnd(none ? null : score);
   }
 
+  /* ---------- Practice ----------
+     The first time a game is opened, and from Jurtu's button on the game's own page, Jurtu teaches it by letting the player
+     play it: js/practice.js asks for one move after the other, in the real game. In a practice round nothing counts. No score
+     is saved or sent, there is no badge, streak, ticket or recording, and a round that is lost starts again by itself.
+     coach is what js/practice.js gave to Arcade.practice(), and null in a normal game:
+       saves            the localStorage keys this game writes to. They get their old values back afterwards
+       seed             the dice of the practice round, so that it goes the same way every time
+       speed            how fast the game runs: 1 is normal, and at 0 it stands still (but is drawn)
+       did(kind, a, b)  told about everything that happens: an input (see feed()), 'stat' (a badge) or 'ended' (a match)
+       lost(score)      the round is over. A second later it starts again
+       gone()           the practice is over: the player finished it, skipped it or left the game */
+  let coach = null, savesWere = [];
+  function practice(c) {
+    if (!game || screen.hidden) return null;
+    practiceEnd();
+    coach = c; c.day = daily; daily = null; // The practice for the Daily Word Ladder has a ladder of its own.
+    savesWere = (c.saves || []).map((k) => [k, readText(k)]);
+    if (phase !== 'idle') startGame(); // A game that was going already starts again, as a practice round.
+    const mine = () => coach === c;
+    return {
+      // A look at the game: see('food.x'). It gives a number, a text or true or false, and never anything of the game itself.
+      see(path) {
+        if (!mine()) return undefined;
+        try { const v = path.split('.').reduce((o, k) => (o === null || o === undefined ? undefined : o[k]), game); return /^(number|string|boolean)$/.test(typeof v) ? v : undefined; } catch (e) { return undefined; }
+      },
+      size: () => ({ w: game.W, h: game.H }),
+      score: () => lastScore,
+      // Presses a key for the player, to get through a game's menu. down: only down (true) or only up (false).
+      key(code, down) {
+        const e = { code, key: code.replace(/^(Key|Digit)/, '').toLowerCase(), repeat: false, timeStamp: performance.now(), preventDefault() {} };
+        if (!mine() || phase !== 'play' || !game.key) return;
+        inGame++; try { if (down !== false) game.key(e, true); if (down !== true) game.key(e, false); } finally { inGame--; }
+      },
+      // Everything was learned: the game stops, and a box has the button that starts the real one.
+      done(title, text, button) {
+        if (!mine()) return;
+        letGo(); running = false; cancelAnimationFrame(raf); phase = 'over'; overAt = performance.now(); paintBar(); endWait();
+        showOverlay(title, text, button, () => { practiceEnd(); startGame(); });
+      },
+      // The real game, right away.
+      stop() { if (mine()) { letGo(); practiceEnd(); startGame(); } },
+    };
+  }
+  function practiceStart() {
+    const dice = seeded(coach.seed || 1);
+    run = null; tape = null; Math.random = () => (inGame ? dice() : realRandom());
+  }
+  function practiceLost(score, won) {
+    const c = coach;
+    running = false; cancelAnimationFrame(raf); phase = 'over'; overAt = performance.now(); endWait();
+    if (won) sfx.win(); else { sfx.lose(); shake(5, 300); }
+    c.lost(score, won);
+    setTimeout(() => { if (coach === c && phase === 'over' && ov.hidden) startGame(); }, 1300);
+  }
+  function practiceEnd() {
+    const c = coach; if (!c) return;
+    coach = null; daily = c.day; Math.random = realRandom;
+    savesWere.forEach(([k, v]) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} });
+    if (savesWere.length) emit('own'); // Games that also keep their save in memory read it again.
+    c.gone();
+  }
+
   // For a game that shows the end of a match itself and goes on from there (Dunk Duel: the next round of the cup, Stick Swing: the next level). The
   // match counts like any finished game (best score, streak, badges), but the game stays on the screen and keeps running.
   function ended(score) {
+    if (coach) { coach.did('ended', score); return; }
     const prev = store.get(id), better = score > 0 && (prev === null || score > prev);
     if (better) { store.set(id, score); showNum(bestEl, fmtBest(id)); }
     if (window.track) window.track('game_over', { game_name: id, score });
@@ -1732,6 +1798,7 @@
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       stage.style.maxWidth = game.W + 'px';
     }
+    emit('opening', { id: gid, daily });
     try { fresh(); fit(); if (!game.dom) game.draw(); } catch (e) { crashed(e); return; }
     window.scrollTo(0, 0);
     emit('open', { id: gid, daily, title: game.title, label: game.label, lowerWins: !!game.lowerWins });
@@ -1744,6 +1811,7 @@
     running = false; cancelAnimationFrame(raf); phase = 'idle';
     paintBar(); endWait(); hideTip();
     if (game && game.stop) game.stop();
+    practiceEnd();
     freeLayers();
     tape = null;
     daily = null; Math.random = realRandom;
@@ -1762,7 +1830,7 @@
   function closeGame() {
     openAsk++;
     // The run is over and only the game's own last screen is still up (a podium, a crash): its score counts all the same.
-    if ((phase === 'play' || phase === 'paused') && game && game.finishNow) { try { game.finishNow(); } catch (e) { console.error(e); } }
+    if ((phase === 'play' || phase === 'paused') && !coach && game && game.finishNow) { try { game.finishNow(); } catch (e) { console.error(e); } }
     // Takes the game's history step away again. The browser does that a moment later, so it is counted until it has happened.
     if (history.state && history.state.arcadeGame && !closingFromBack && !ownBacks) { try { history.back(); ownBacks++; } catch (e) {} }
     stopGame();
@@ -2117,7 +2185,8 @@
     // that was played stays in the phone's graphics memory until the page is closed.
     free3d(r) { try { r.dispose(); r.forceContextLoss(); r.domElement.width = r.domElement.height = 0; } catch (e) {} },
     // For badges: a game reports something that happened, like Arcade.stat('ace') for a hole in one.
-    stat: (kind, n = 1) => emit('stat', { id, kind, n }),
+    stat: (kind, n = 1) => { if (coach) coach.did('stat', kind, n); else emit('stat', { id, kind, n }); },
+    practice, // For js/practice.js: see "Practice" above.
     // For js/progress.js (streaks, badges, challenges).
     on, today, dailyGame, player,
     load, // Fetches a game's code without opening it (js/ladder-days.js reads the old ladders from it).
