@@ -130,6 +130,8 @@
     if (t.gap && hi - lo > at(t.gap, score)) return false;
     return !t.times || (lo > 0 && hi / lo <= at(t.times, score));
   }
+  // The same name (a player who was sold twice) or the same photo (two clubs that share a stadium): these are never next to each other.
+  const twins = (a, b) => a.short === b.short || (!!a.photo && a.photo === b.photo);
   // A Wikimedia Commons photo link (upload.wikimedia.org/.../File.jpg/250px-File.jpg) also points its credit at the photo's page there.
   function sourcePage(url) {
     if (url.startsWith('File:')) return 'https://commons.wikimedia.org/wiki/File:' + commons(url);
@@ -217,19 +219,19 @@
     },
     // Takes a card from the topic to go next to not. Null if there is none left.
     // It prefers a card with a different number, and if the topic has a GAP, the number is at most GAP away from not's
-    // (see near() above). Two cards with the same name (a player who was sold twice) are never next to each other.
+    // (see near() above). Twins are never next to each other.
     // With POPULAR, cards near the top of the topic are much more likely to be picked.
     draw(t, not) {
       const d = this.deck(t);
       if (t.popular) return this.drawPopular(t, d, not);
       if (!not) return d.pop() || null;
-      const fits = (c) => c !== not && c.short !== not.short && near(t, c, not, this.score);
+      const fits = (c) => c !== not && !twins(c, not) && near(t, c, not, this.score);
       let i = d.findIndex((c) => fits(c) && c.value !== not.value);
       if (i < 0) i = d.findIndex(fits);
       return i < 0 ? null : d.splice(i, 1)[0];
     },
     drawPopular(t, d, not) {
-      const fits = (c) => !not || (c !== not && c.short !== not.short && near(t, c, not, this.score));
+      const fits = (c) => !not || (c !== not && !twins(c, not) && near(t, c, not, this.score));
       // A card's weight is (its place in the list + 20) to the power -1.5, so the first 100 cards of a big list come up about 2 times in 3.
       // In a small topic (20 cards) the first card is only about 3 times as likely as the last.
       // POPULAR: 200 puts 200 in the place of 20: the first 100 cards come up about 1 time in 5, the first 1,000 about 3 times in 4.
