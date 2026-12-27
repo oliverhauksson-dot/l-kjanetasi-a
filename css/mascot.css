@@ -177,10 +177,10 @@
 .mascot-cheer .mascot-note { font: 11px/1.35 var(--display); color: #b8e65c; margin-bottom: calc(3 * var(--size)); }
 .mascot-cheer.beside { padding: 0; left: auto; right: calc(100% + 22px); bottom: 0; transform: none; }
 
-/* ---------- In a practice round (js/practice.js) ---------- */
+/* ---------- In a practice round (js/practice.js, and games/wingsuit/teach.js) ---------- */
 /* A strip between the top bar and the game: Jurtu, and what it asks for in a bubble. It has room of its own, so the game gets a bit
    smaller and nothing is covered. After the practice the strip is gone and the game has its full size. Always the same height, or
-   the game would change size with every line. */
+   the game would change size with every line. On Wingsuit's page it lies over the game: see .coach in games/wingsuit.html. */
 .coach { --s: 2px; display: flex; align-items: flex-end; gap: calc(9 * var(--s)); width: 100%; max-width: 560px; margin: 0 auto; height: 62px; box-sizing: border-box; padding: 3px 3px 3px calc(7 * var(--s)); }
 .coach .jurtu { --s: 2px; }
 .coach.away { visibility: hidden; opacity: 0; } /* opacity too: the sparkler blinks, and that would show it again. */

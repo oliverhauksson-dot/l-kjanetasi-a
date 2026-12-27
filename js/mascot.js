@@ -4,7 +4,8 @@
      games that are new, and says something else at every tap. Left alone for a while, it falls asleep.
    - At game over it comes up and cheers, but only when there is something to cheer about: a new best, a badge, a streak, a
      friend's challenge, a place in the top 10, the crown.
-   - Tutorials: it teaches every game in a practice round that you play yourself. That is js/practice.js.
+   - Tutorials: it teaches every game in a practice round that you play yourself. That is js/practice.js, and
+     games/wingsuit/teach.js for Wingsuit, which has a page of its own. The strip and the hand they use are here.
    - Clothes: by the date, see SEASONS.
    - Secret days: on a few days every month Jurtu is not in its place but hides on the front page. The days come from the
      date, so they are the same for everyone. Whoever finds it 3 times gets a secret badge (js/progress.js).
@@ -52,6 +53,10 @@
     best: 'Your best ever!', more: (n) => n + ' more than before!', less: (n) => n + ' fewer than before!',
     first: 'Your first game! I\'m Jurtu.', badge: (n) => (n > 1 ? n + ' new badges!' : 'A new badge!'), days: (n) => n + ' days in a row!',
     friend: 'You beat your friend!', rank: (n) => 'You are number ' + n + '!', one: 'NUMBER ONE!', crown: 'The crown is yours!',
+    // When it teaches a game.
+    practice: 'PRACTICE', skip: 'SKIP', skipName: 'Skip the practice and play',
+    well: ['Nice!', 'Yes, like that!', 'Great!', 'You are good at this!'], enough: 'Good enough!', oops: 'Oops! Once more.',
+    taught: ['You\'ve got it!', 'Now for real. This one counts.', 'Play'],
   };
 
   /* ---------- Clothes for the time of year ---------- */
@@ -410,6 +415,69 @@
     };
   }
 
-  // For js/practice.js, where Jurtu teaches a game.
-  window.Jurtu = { jurtu, wears, confetti, sound, calm, touch, el, read, keep, listed, played, cheer, KEY, TAIL };
+  /* ---------- When it teaches a game ---------- */
+  // The strip in which Jurtu asks for a move, and on the game the hand that shows it and an arrow. js/practice.js uses them in
+  // the game window, games/wingsuit/teach.js on Wingsuit's own page. What is taught, and when, is up to those two.
+  const svg = (w, h, rows, cls) => '<svg class="' + cls + '" viewBox="0 0 ' + w + ' ' + h + '" aria-hidden="true" shape-rendering="crispEdges">' + Art.pix(0, 0, rows) + '</svg>';
+  const HAND = svg(14, 17, [
+    '....kk........', '...kwwk.......', '...kwwk.......', '...kwwk.......', '...kwwkkk.....', '...kwwkwwkkk..', '...kwwkwwkwwkk', '.kkkwwkwwkwwkw', 'kwwkwwwwwwwwkw',
+    'kwwwwwwwwwwwww', '.kwwwwwwwwwwws', '.kwwwwwwwwwwws', '..kwwwwwwwwwsk', '..kwwwwwwwwwsk', '...kwwwwwwwsk.', '...kssssssssk.', '....kkkkkkkk..',
+  ], 'coach-hand-pic');
+  const ARROW = svg(11, 11, ['..kkkkkkk..', '..khhhhhk..', '..kgggggk..', '..kgggggk..', 'kkkgggggkkk', 'kgggggggggk', '.kgggggggk.', '..kgggggk..', '...kgggk...', '....kgk....', '.....k.....'], 'coach-arrow-pic');
+  const CAPS = { '←': ['ArrowLeft', 'KeyA'], '→': ['ArrowRight', 'KeyD'], '↑': ['ArrowUp', 'KeyW'], '↓': ['ArrowDown', 'KeyS'], Shift: ['ShiftLeft', 'ShiftRight'] };
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = (k) => (k < .5 ? 2 * k * k : 1 - (2 - 2 * k) ** 2 / 2);
+  // steps: how many moves there are to learn, for the row of dots.
+  function teacher(steps) {
+    const J = jurtu(wears()), strip = el('div', 'coach'), box = el('div', 'coach-say'), top = el('b', 'coach-top', SAY.practice), dots = el('i', 'coach-dots');
+    const words = el('span', 'coach-words'), caps = el('span', 'coach-caps'), skip = el('button', 'coach-skip', SAY.skip);
+    const show = el('div', 'coach-show'), hand = el('span', 'coach-hand'), arrow = el('span', 'coach-arrow'), way = el('span', 'coach-way');
+    skip.type = 'button'; skip.setAttribute('aria-label', SAY.skipName); words.setAttribute('role', 'status'); show.setAttribute('aria-hidden', 'true');
+    for (let i = 0; i < steps; i++) dots.append(el('i'));
+    top.append(dots); box.append(top, words, caps, skip); box.insertAdjacentHTML('beforeend', TAIL); strip.append(J.el, box);
+    hand.innerHTML = '<i class="coach-ring"></i>' + HAND; arrow.innerHTML = ARROW; show.append(way, hand, arrow);
+    let at = 0, praised = 0;
+    const T = {
+      strip, show, skip, // The strip, what lies over the game, and the SKIP button.
+      get line() { return words.textContent; },
+      step(n) { at = n; [...dots.children].forEach((d, i) => { d.className = i < n ? 'done' : i === n ? 'on' : ''; }); },
+      tell(line, look, ms) { if (words.textContent !== line) words.textContent = line; J.act(look, ms, 'open'); },
+      ask(line, keys) { strip.classList.remove('well', 'oops'); T.keys(keys); T.tell(line, 'talk', 1100); T.hush(); },
+      well(enough) { strip.classList.add('well'); dots.children[at].className = 'done'; T.hush(); T.keys(''); T.tell(enough ? SAY.enough : SAY.well[praised++ % SAY.well.length], 'cheer', 1000); },
+      oops(line) { strip.classList.add('oops'); T.hush(); T.keys(''); T.tell(line || SAY.oops, 'wow', 1300); },
+      // The keys to press, drawn as keys: '← → Space'. Only on a computer. pressed() lights them up.
+      keys(list) {
+        caps.replaceChildren(...(touch || !list ? [] : list.split(' ').map((k, i) => {
+          const kbd = el('kbd', k.length > 1 ? 'wide' : '', k), codes = CAPS[k] || [k.length > 1 ? k : /\d/.test(k) ? 'Digit' + k : 'Key' + k];
+          kbd.dataset.code = codes[0]; kbd.dataset.also = codes.slice(1).join(' '); kbd.style.animationDelay = i * .3 + 's'; return kbd;
+        })));
+      },
+      pressed(code, on) { [...caps.children].forEach((k) => { if (k.dataset.code === code || k.dataset.also.split(' ').includes(code)) k.classList.toggle('on', on); }); },
+      hush() { hand.classList.remove('in'); way.classList.remove('in'); },
+      // The arrow points at m: { x, y, r }, in pixels on show. r is how big the thing is. below: it always points up from below. Nothing: no arrow.
+      arrow(t, m) {
+        arrow.classList.toggle('in', !!m); if (!m) return;
+        const hop = calm() ? 0 : Math.round(Math.abs(Math.sin(t / 260)) * 3) * 3, up = !m.below && m.y - m.r > 52; // Near the top edge it points up from below.
+        arrow.style.transform = 'translate(' + Math.round(clamp(m.x, 12, show.clientWidth - 12)) + 'px,' + Math.round(up ? m.y - m.r - 6 - hop : m.y + m.r + 6 + hop) + 'px)' + (up ? '' : ' rotate(180deg)');
+      },
+      // The hand shows a move at a, or from a to b. k: how far along the way it is. low: it presses.
+      hand(t, move, a, b) {
+        if (!hand.classList.contains('in')) { hand.classList.add('in'); hand.dataset.t = t; }
+        const age = (t - hand.dataset.t) / 1000; let k = 0, low = false, dim = 1;
+        if (move === 'tap') { const u = age % 1; low = u > .35 && u < .62; } else if (move === 'hold') { const u = age % 2.1; low = u > .35 && u < 1.75; } else if (move === 'slide') { low = true; k = .5 - Math.cos(age * 2.4) / 2; } else {
+          const run = move === 'swipe' ? .42 : .95, u = age % (run + 1.15); low = u > .3 && u < run + .5; k = ease(clamp((u - .42) / run, 0, 1)); dim = u > run + .8 ? 0 : 1;
+        }
+        if (calm()) { low = true; dim = 1; k = b ? .5 : 0; }
+        const x = b ? a.x + (b.x - a.x) * k : a.x, y = b ? a.y + (b.y - a.y) * k : a.y;
+        hand.classList.toggle('low', low); hand.style.opacity = dim; hand.style.transform = 'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px)';
+        way.classList.toggle('in', !!b);
+        if (b) way.style.cssText = 'width:' + Math.round(Math.hypot(b.x - a.x, b.y - a.y)) + 'px;transform:translate(' + Math.round(a.x) + 'px,' + Math.round(a.y) + 'px) rotate(' + Math.atan2(b.y - a.y, b.x - a.x) + 'rad)';
+      },
+    };
+    return T;
+  }
+  // The game is learnt: from now on it doesn't start with a practice by itself.
+  const learned = (gid) => keep((v) => { v.taught = [...new Set(listed(v.taught).concat(gid))]; });
+
+  // For the two that teach.
+  window.Jurtu = { SAY, jurtu, wears, sound, touch, el, read, listed, played, cheer, teacher, learned, KEY };
 })();

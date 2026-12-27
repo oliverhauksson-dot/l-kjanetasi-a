@@ -127,6 +127,18 @@ canvas,#retry{-webkit-tap-highlight-color:transparent}
 @media(pointer:coarse),(hover:none){#board{font-size:10px;gap:2px;margin-top:6px}#board ol{display:none}#board input{padding:6px 8px}}
 @media(max-width:560px) and (min-height:640px){#introCopy{margin-top:36vh}}
 @media(max-width:560px){#quality{right:3%;width:48%;padding:8px 2px}#inspect{right:auto;left:3%}#weather{top:max(13%,86px);max-width:92%}#hint aside{flex-wrap:wrap}}
+/* Jurtu's practice flight (wingsuit/teach.js): its button beside Start flight, and in the flight the strip at the top, with the
+   speed and the score under it, or beside it on a wide screen. The looks of the strip and the hand are in css/mascot.css. */
+#teach{font:900 italic clamp(15px,1.4vw,24px) Arial;letter-spacing:.025em;padding:.95em 1.6em .95em 1.3em;margin-left:.6em;background:#0b1d2cce;color:#fff}
+#teach:hover{background:#fff;color:var(--ink)}
+@media(max-width:780px),(max-height:510px){#teach{padding:.75em 1.4em .75em 1em}}
+#ui .coach{--display:"Archivo Wide",Arial,sans-serif;--body:"IBM Plex Mono",monospace;position:relative;z-index:3;margin-top:calc(8px + env(safe-area-inset-top));padding-right:8px;text-shadow:none}
+.coach b,.coach button,.coach kbd{letter-spacing:0;text-transform:none;clip-path:none}
+.coach kbd{border:0;margin:0}.coach button:hover{background:none}
+.teaching #weather,.teaching #best{display:none}
+.teaching #events{top:max(18%,110px)}
+@media(max-width:1099px){.teaching #hud{padding-top:14px}}
+@media(min-width:1100px){#ui .coach{position:absolute;left:0;right:0}}
 </style></head><body>
 <div id="loading"><div><span id="loadText">Loading Wingsuit…</span><a href="../">← Back to Jurtu</a></div></div>
 <canvas></canvas><div id="ui">
@@ -134,7 +146,7 @@ canvas,#retry{-webkit-tap-highlight-color:transparent}
 <div id="brand"><svg viewBox="0 0 72 34" aria-hidden="true"><path d="M0 32 27 3l9 10L47 0l25 32H57L46 15l-7 8-12-11-11 20zm22 0 6-12 12 12zm24 0 3-6 4 6z"/></svg>HIGH ALPINE</div>
 <div id="introCopy"><small>Endless descent</small><h1>WINGSUIT</h1>
 <p>Skim the cliffs. Thread the caves.<br>Fly closer to build your score.</p>
-<button id="start">Start flight <span>Enter</span></button>
+<button id="start">Start flight <span>Enter</span></button><button id="teach" hidden>Teach me</button>
 <b id="homeBest"></b><b id="worldBest"></b><b id="records"></b><span id="touchGuide">Drag to steer and dive. Hold Tuck for speed.</span><a href="../" id="arcadeHome">← Back to Jurtu</a></div>
 <footer><span><kbd>W</kbd> Dive</span><span><kbd>S</kbd> Pull up</span><span><kbd>A</kbd><kbd>D</kbd> Bank</span><span><kbd>Space</kbd> Hold to tuck</span><span><kbd>Esc</kbd> Pause</span><span><kbd>M</kbd> Sound</span></footer></section>
 <b id="skip" hidden>Skip jump ↗</b>
@@ -157,6 +169,8 @@ canvas,#retry{-webkit-tap-highlight-color:transparent}
 <script src="wingsuit/scoring.js?v={{ site.time | date: '%s' }}"></script>
 <script src="wingsuit/conditions.js?v={{ site.time | date: '%s' }}"></script>
 <script src="wingsuit/flight.js?v={{ site.time | date: '%s' }}"></script>
+<!-- The practice flight. defer: the game never waits for it. -->
+<script src="wingsuit/teach.js?v={{ site.time | date: '%s' }}" defer></script>
 <!-- "People on the site now" on the admin page, and visitor numbers (Plausible): the same lines as on every other page. -->
 <script src="../js/here.js?v={{ site.time | date: '%s' }}" defer></script>
 <script src="../js/stats.js?v={{ site.time | date: '%s' }}"></script>

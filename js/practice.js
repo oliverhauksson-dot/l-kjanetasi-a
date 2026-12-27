@@ -48,13 +48,11 @@
   const $ = (s, from) => (from || document).querySelector(s);
   const game = $('#game'), stage = $('#stage');
   if (!A || !A.practice || !Me || !game || !stage) return;
-  const { el, calm, touch } = Me, Art = window.JurtuArt;
+  const { el, touch } = Me;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-  const SAY = {
-    name: 'PRACTICE', skip: 'SKIP', skipName: 'Skip the practice and play',
-    wait: 'Here we go...', well: ['Nice!', 'Yes, like that!', 'Great!', 'You are good at this!'], enough: 'Good enough!', oops: 'Oops! Once more.',
-    done: ['You\'ve got it!', 'Now for real. This one counts.', 'Play'], cheer: 'Off you go!',
+  const SAY = { // Its words of praise are in SAY in js/mascot.js.
+    wait: 'Here we go...', cheer: 'Off you go!',
     teach: 'TEACH ME', teachName: 'Jurtu: teach me this game in a practice round', howTo: 'How to play',
   };
 
@@ -426,30 +424,16 @@
     },
   };
 
-  /* ---------- The drawings ---------- */
-  const svg = (w, h, rows, cls) => '<svg class="' + cls + '" viewBox="0 0 ' + w + ' ' + h + '" aria-hidden="true" shape-rendering="crispEdges">' + Art.pix(0, 0, rows) + '</svg>';
-  const HAND = svg(14, 17, [
-    '....kk........', '...kwwk.......', '...kwwk.......', '...kwwk.......', '...kwwkkk.....', '...kwwkwwkkk..', '...kwwkwwkwwkk', '.kkkwwkwwkwwkw', 'kwwkwwwwwwwwkw',
-    'kwwwwwwwwwwwww', '.kwwwwwwwwwwws', '.kwwwwwwwwwwws', '..kwwwwwwwwwsk', '..kwwwwwwwwwsk', '...kwwwwwwwsk.', '...kssssssssk.', '....kkkkkkkk..',
-  ], 'coach-hand-pic');
-  const ARROW = svg(11, 11, ['..kkkkkkk..', '..khhhhhk..', '..kgggggk..', '..kgggggk..', 'kkkgggggkkk', 'kgggggggggk', '.kgggggggk.', '..kgggggk..', '...kgggk...', '....kgk....', '.....k.....'], 'coach-arrow-pic');
-
   /* ---------- A practice round ---------- */
   let now = null, wanted = ''; // The one that is going on. The game that is opened with TEACH ME.
 
   function start(gid) {
     const plan = PLANS[gid]; if (now || !plan) return;
-    const J = Me.jurtu(Me.wears()), strip = el('div', 'coach'), box = el('div', 'coach-say'), top = el('b', 'coach-top', SAY.name), dots = el('i', 'coach-dots');
-    const words = el('span', 'coach-words'), caps = el('span', 'coach-caps'), skip = el('button', 'coach-skip', SAY.skip);
-    const show = el('div', 'coach-show'), hand = el('span', 'coach-hand'), arrow = el('span', 'coach-arrow'), way = el('span', 'coach-way');
-    skip.type = 'button'; skip.setAttribute('aria-label', SAY.skipName); words.setAttribute('role', 'status'); show.setAttribute('aria-hidden', 'true');
-    plan.steps.forEach(() => dots.append(el('i'))); top.append(dots);
-    box.append(top, words, caps, skip); box.insertAdjacentHTML('beforeend', Me.TAIL); strip.append(J.el, box);
-    hand.innerHTML = '<i class="coach-ring"></i>' + HAND; arrow.innerHTML = ARROW; show.append(way, hand, arrow);
+    const T = Me.teacher(plan.steps.length), { strip, show, hush } = T;
     game.insertBefore(strip, stage); stage.insertBefore(show, $('#ov'));
 
     plotted = tried = null; carried = { of: '', way: null };
-    let at = -1, step = null, fails = 0, praise = 0, praised = 0; // at: which step. praise: until when the words of praise are up.
+    let at = -1, step = null, fails = 0, praise = 0; // at: which step. praise: until when the words of praise are up.
     let fresh = true, ready = false, asked = 0; // fresh: a round has just begun. ready: it is past the game's menu.
     let since = 0, free = false, idle = 0, was = 0, raf = 0, over = false, base = 0;
     let ahead = false; // The numbers in from are already those of the next step (see well()).
@@ -493,32 +477,21 @@
       if (kind === 'ended') c.stats.ended = (c.stats.ended || 0) + 1;
       if (kind === 'swipe') { c.turns++; c.way = Math.abs(a) > Math.abs(b) ? (a > 0 ? 'right' : 'left') : b > 0 ? 'down' : 'up'; idle = 0; }
       if (kind !== 'key') return;
+      T.pressed(a.code, b);
       if (b && !a.repeat) { keys.set(a.code, performance.now()); pressed(); if (WAYS[a.code]) { c.turns++; c.way = WAYS[a.code]; } } else if (!b && keys.has(a.code)) {
         c.held = Math.max(c.held, (performance.now() - keys.get(a.code)) / 1000); keys.delete(a.code); c.down = downs.size + keys.size > 0;
       }
-      [...caps.children].forEach((k) => { if (k.dataset.code === a.code || (k.dataset.also || '').split(' ').includes(a.code)) k.classList.toggle('on', b); });
     }
 
     /* What Jurtu says */
     const text = (s) => { const t = typeof s.say === 'function' ? s.say(c) : s.say; return Array.isArray(t) ? t[touch ? 0 : 1] : t; };
-    function tell(line, look, ms) { if (words.textContent !== line) words.textContent = line; J.act(look, ms, 'open'); }
-    const CAPS = { '←': ['ArrowLeft', 'KeyA'], '→': ['ArrowRight', 'KeyD'], '↑': ['ArrowUp', 'KeyW'], '↓': ['ArrowDown', 'KeyS'], Shift: ['ShiftLeft', 'ShiftRight'] };
-    function keycaps(list) {
-      caps.replaceChildren(...(touch || !list ? [] : list.split(' ').map((k, i) => {
-        const kbd = el('kbd', k.length > 1 ? 'wide' : '', k), codes = CAPS[k] || [k.length > 1 ? k : /\d/.test(k) ? 'Digit' + k : 'Key' + k];
-        kbd.dataset.code = codes[0]; kbd.dataset.also = codes.slice(1).join(' '); kbd.style.animationDelay = i * .3 + 's'; return kbd;
-      })));
-      box.classList.toggle('keys', !!caps.childElementCount);
-    }
     function enter(n) {
-      at = n; step = plan.steps[n]; fails = 0; begin();
-      [...dots.children].forEach((d, i) => { d.className = i < n ? 'done' : i === n ? 'on' : ''; });
+      at = n; step = plan.steps[n]; fails = 0; T.step(n); begin();
     }
-    function begin() { clear(); if (ready) step.when(c); strip.classList.remove('well', 'oops'); keycaps(step.caps); tell((!ready && plan.wait && plan.wait(c)) || text(step) || SAY.wait, 'talk', 1100); hush(); }
+    function begin() { clear(); if (ready) step.when(c); T.ask((!ready && plan.wait && plan.wait(c)) || text(step) || SAY.wait, step.caps); }
     function well(enough) {
       const last = at === plan.steps.length - 1;
-      praise = performance.now() + (last ? 1000 : 1100); strip.classList.add('well'); dots.children[at].className = 'done'; hush(); keycaps('');
-      tell(enough ? SAY.enough : SAY.well[praised++ % SAY.well.length], 'cheer', 1000); Me.sound([659, 988]);
+      praise = performance.now() + (last ? 1000 : 1100); T.well(enough); Me.sound([659, 988]);
       if (last) return;
       // A quick player does the next move while the praise is still up. So c.more() counts from now on, not from when the next step is shown.
       for (const k in from) delete from[k]; ahead = true; plan.steps[at + 1].when(c);
@@ -530,56 +503,37 @@
     }
     function finish() {
       if (over) return;
-      over = true; learned(); strip.classList.add('away'); show.hidden = true;
-      G.done(...SAY.done); Me.cheer(SAY.cheer);
+      over = true; Me.learned(gid); strip.classList.add('away'); show.hidden = true;
+      G.done(...Me.SAY.taught); Me.cheer(SAY.cheer);
     }
-    const learned = () => Me.keep((v) => { v.taught = [...new Set(Me.listed(v.taught).concat(gid))]; });
     // The round was lost. js/arcade.js starts the next one in a moment.
     function lost(score, won) {
       fresh = true; ahead = false; coach.speed = 0; hush();
       if (praise) return;
       if (won && at === plan.steps.length - 1) { well(); return; }
-      strip.classList.add('oops'); keycaps(''); tell(plan.oops || SAY.oops, 'wow', 1300);
+      T.oops(plan.oops);
       if (++fails > 2) praise = performance.now() + 1500; // Three times is enough: on to the next step.
     }
     // The practice is over: finished, skipped, or the player left the game.
     function gone() {
       cancelAnimationFrame(raf); clearInterval(watch); now = null; strip.remove(); show.remove();
       EVENTS.forEach((t) => (t === 'pointerdown' ? game : document).removeEventListener(t, pointer, true));
-      if (at > 0) learned();
+      if (at > 0) Me.learned(gid);
     }
-    skip.addEventListener('click', () => { learned(); over = true; G.stop(); });
+    T.skip.addEventListener('click', () => { Me.learned(gid); over = true; G.stop(); });
 
     /* The hand and the arrow */
-    function hush() { hand.classList.remove('in'); way.classList.remove('in'); }
     const spot = (p) => { // A place in the game, in pixels on the stage.
       const v = typeof p === 'function' ? p(c) : p; if (!v || v.some((n) => typeof n !== 'number' || !Number.isFinite(n))) return null;
       const s = size(), W = stage.clientWidth, H = stage.clientHeight, [x, y, r = 0] = v;
       return { x: (Math.abs(x) <= 1 ? x * W : x / s.w * W), y: (Math.abs(y) <= 1 ? y * H : y / s.h * H), r: r / s.w * W };
     };
-    const ease = (k) => (k < .5 ? 2 * k * k : 1 - (2 - 2 * k) ** 2 / 2);
     function draw(t) {
-      const m = !praise && ready && step.mark ? spot(step.mark) : null;
-      arrow.classList.toggle('in', !!m);
-      if (m) {
-        const hop = calm() ? 0 : Math.round(Math.abs(Math.sin(t / 260)) * 3) * 3, up = m.y - m.r > 52; // Near the top edge it points up from below.
-        arrow.style.transform = 'translate(' + Math.round(clamp(m.x, 12, stage.clientWidth - 12)) + 'px,' + Math.round(up ? m.y - m.r - 6 - hop : m.y + m.r + 6 + hop) + 'px)' + (up ? '' : ' rotate(180deg)');
-      }
+      T.arrow(t, !praise && ready && step.mark ? spot(step.mark) : null);
       const h = !praise && ready && (touch ? step.hand : step.mouse === true ? step.hand : step.mouse), g = typeof h === 'function' ? h(c) : h, a = g && spot(g.at);
-      const on = !!a && !c.down && (c.taps + c.turns === 0 || idle > 2.2) && t - since > 250;
-      if (!on) { hush(); return; }
-      const reach = Math.min(stage.clientWidth, stage.clientHeight) * .32, b = g.by ? { x: a.x + g.by[0] * reach, y: a.y + g.by[1] * reach } : g.to ? spot(g.to) : null;
-      if (!hand.classList.contains('in')) { hand.classList.add('in'); hand.dataset.t = t; }
-      // One round of the move. k: how far along the way the hand is. low: it presses.
-      const age = (t - hand.dataset.t) / 1000; let k = 0, low = false, dim = 1;
-      if (g.move === 'tap') { const u = age % 1; low = u > .35 && u < .62; } else if (g.move === 'hold') { const u = age % 2.1; low = u > .35 && u < 1.75; } else if (g.move === 'slide') { low = true; k = .5 - Math.cos(age * 2.4) / 2; } else {
-        const run = g.move === 'swipe' ? .42 : .95, u = age % (run + 1.15); low = u > .3 && u < run + .5; k = ease(clamp((u - .42) / run, 0, 1)); dim = u > run + .8 ? 0 : 1;
-      }
-      if (calm()) { low = true; dim = 1; k = b ? .5 : 0; }
-      const x = b ? a.x + (b.x - a.x) * k : a.x, y = b ? a.y + (b.y - a.y) * k : a.y;
-      hand.classList.toggle('low', low); hand.style.opacity = dim; hand.style.transform = 'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px)';
-      way.classList.toggle('in', !!b);
-      if (b) way.style.cssText = 'width:' + Math.round(Math.hypot(b.x - a.x, b.y - a.y)) + 'px;transform:translate(' + Math.round(a.x) + 'px,' + Math.round(a.y) + 'px) rotate(' + Math.atan2(b.y - a.y, b.x - a.x) + 'rad)';
+      if (!a || c.down || (c.taps + c.turns > 0 && idle <= 2.2) || t - since <= 250) { hush(); return; }
+      const reach = Math.min(stage.clientWidth, stage.clientHeight) * .32;
+      T.hand(t, g.move, a, g.by ? { x: a.x + g.by[0] * reach, y: a.y + g.by[1] * reach } : g.to ? spot(g.to) : null);
     }
 
     /* Every frame */
@@ -594,10 +548,10 @@
       if (!ready) {
         coach.speed = 1;
         if (t - asked > 180) { asked = t; const key = plan.begin(c); if (key === true) { ready = true; begin(); } else if (key) G.key(key); }
-        if (!ready) { hush(); arrow.classList.remove('in'); return; }
+        if (!ready) { hush(); T.arrow(t); return; }
       }
       idle += dt; if (G.score() > c.score) c.ups++; c.score = G.score(); c.gain = c.score - base;
-      if (typeof step.say === 'function' && !praise) { const line = text(step); if (line && line !== words.textContent) tell(line, 'talk', 900); }
+      if (typeof step.say === 'function' && !praise) { const line = text(step); if (line && line !== T.line) T.tell(line, 'talk', 900); }
       for (const code of keys.keys()) if (WAYS[code]) { c.moved += 260 * dt; c.dragged += 260 * dt; } // A key held down is as good as a drag.
       const moves = step.go ? step.go(c) : c.taps > 0 || c.dragged > 12 || c.turns > 0;
       if (moves) free = true;
