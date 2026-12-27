@@ -288,7 +288,9 @@
   let banner = null;
   function showBanner(text, opt = {}) {
     if (!game) return;
-    const b = { text: say(text), color: opt.color || C.amber, sub: say(opt.sub || ''), size: opt.size || 18,
+    const words = say(text), size = opt.size || 18;
+    const b = { text: words, color: opt.color || C.amber, sub: say(opt.sub || ''),
+      size: words === text ? size : Math.min(size, Math.floor((game.W - 12) / words.length)), // Spanish is often longer, so it may need smaller letters.
       y: opt.y ?? game.H * 0.32, x: game.W / 2, s: 1, a: 1 };
     const hold = opt.hold ?? 900;
     banner = b;
@@ -1728,6 +1730,7 @@
     screen.style.setProperty('--c', game.color);
     $('#gtitle').textContent = game.title + (daily ? ' · Daily' : ''); $('#slabel').textContent = game.label;
     $('#blabel').textContent = game.bestLabel || (game.lowerWins ? 'Fewest' : 'Best');
+    if (L.load) L.load(gid);
     showNum(bestEl, fmtBest(game.boardId || gid)); $('#hint').innerHTML = say(game.hint) + (!PAGE && !daily && cardOf(gid) ? ' <a href="' + ROOT + L.page('games/' + gid + '.html') + '">Tips and full guide</a>' : ''); // On the front page: the way to the game's own page.
     $('#mem').hidden = !game.dom; cv.hidden = !!game.dom;
     watchStart();

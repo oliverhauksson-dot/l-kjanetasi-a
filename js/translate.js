@@ -6,17 +6,18 @@
      or Arcade.say in a game.
    - What a game draws (fillText) is changed as it is drawn. The game itself doesn't notice, so Jurtu TV and the daily
      challenge stay the same in every language.
-   The lists: _data/es/scripts.json for the shared scripts (js/es/words.js hands it over) and js/es/<game>.js for a game, which
+   The lists: _data/es/scripts.json for the shared scripts (js/es/shared.js hands it over) and js/es/<game>.js for a game, which
    is loaded together with the game. How to write them, and how to find what is missing: "Spanish" in README.md. */
 (() => {
   const Lang = window.Lang;
   if (!Lang) return;
   const ME = document.currentScript, ROOT = new URL('../', ME.src).href, VERSION = new URL(ME.src).search;
   const NUMBER = /\d+(?:[.,:]\d+)*/g; // 12, 1,250 and 1:12.34 are one number each.
-  const as = new Map(); // Texts as they are: with their spaces, and with numbers that are always the same ("Top 10").
-  const same = new Map(); // The rest, with {n} for every number: "LEVEL {n}".
+  const as = new Map(); // Texts as they are, with their spaces.
+  const same = new Map(); // Texts with numbers, with {n} for every number: "LEVEL {n}".
   const shapes = []; // Texts with a part that can be anything: "Badge unlocked: {a}".
-  const found = new Map(), missing = new Map();
+  const lists = {}; // The word list of each game that was opened.
+  const found = new Map(), missing = new Map(), made = new Set(); // made: the Spanish that came out. It comes by again when a script moves or copies it.
 
   // "{n} of {n}" -> "{0} of {1}": which number of the text goes where. from: which numbers of the text these are.
   const point = (text, from) => { let i = 0; return text.replace(/\{n(\d?)\}/g, (m, k) => '{' + from[k ? k - 1 : i++] + '}'); };
@@ -25,6 +26,7 @@
     const parts = en.split(/\{(\w+)\}/).map((text, i) => (i % 2 ? { name: text } : { text: text.replace(NUMBER, '{n}') }));
     const plain = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     return {
+      es,
       size: parts.reduce((n, p) => n + (p.text ? p.text.length : 0), 0),
       // The longest fixed piece: a text that doesn't have it can't be this one.
       mark: parts.reduce((m, p) => (p.text && p.text.length > m.length ? p.text : m), ''),
@@ -64,19 +66,31 @@
     const nums = [], key = text.replace(NUMBER, (n) => (nums.push(n), '{n}'));
     let out = found.get(key);
     if (out === undefined) {
-      if (found.size > 4000) found.clear();
+      if (found.size > 4000) { found.clear(); made.clear(); }
       found.set(key, out = look(key));
-      if (out === null && missing.size < 1000) missing.set(key, text);
+      if (out !== null) made.add(out.replace(/\{\d+\}/g, '{n}'));
+      else if (!made.has(key) && missing.size < 1000) missing.set(key, text);
     }
     return out === null ? text : out.replace(/\{(\d+)\}/g, (m, i) => nums[i]);
   }
 
   // list: { 'English': 'Español' }. {n} is a number, {name} a player, {raw} something a person wrote, and any other {word} a text of our own.
   function add(list) {
+    const gid = document.currentScript && document.currentScript.dataset.game; // The list of a game (see load below).
+    if (gid) lists[gid] = list;
     for (const [en, es] of Object.entries(list)) {
       const names = [...en.matchAll(/\{(\w+)\}/g)].map((m) => m[1]);
-      if (!names.length) { as.set(en, es); continue; }
-      if (names.some((n) => n !== 'n')) { shapes.push(shape(en.trim(), es.trim())); continue; }
+      if (!names.length) {
+        as.set(en, es);
+        const nums = en.match(NUMBER), key = en.trim().replace(NUMBER, '{n}');
+        if (nums && !same.has(key)) same.set(key, es.trim().replace(NUMBER, (n) => { const i = nums.indexOf(n); if (i < 0) return n; nums[i] = ''; return '{' + i + '}'; })); // "POT THE 8!" is also found inside a longer text.
+        continue;
+      }
+      if (names.some((n) => n !== 'n')) {
+        const old = shapes.findIndex((s) => s.en === en);
+        shapes.splice(old < 0 ? shapes.length : old, 1, { en, ...shape(en.trim(), es.trim()) });
+        continue;
+      }
       const from = []; let i = 0; // Numbers that are written out in the list ("Level {n} of 15") count too.
       en.replace(/\{n\}|\d+(?:[.,:]\d+)*/g, (m) => { if (m === '{n}') from.push(i); i++; });
       same.set(en.trim().replace(NUMBER, '{n}'), point(es.trim(), from));
@@ -140,26 +154,28 @@
   const asked = {};
   Object.assign(Lang, {
     add, say,
-    pages: [], games: [], // The pages that exist in Spanish and the games that have a word list: filled in by js/es/words.js.
+    pages: [], games: [], // The pages that exist in Spanish and the games that have a word list: filled in by js/es/shared.js.
     home: 'es/',
     page: (path) => (Lang.pages.includes(path) ? 'es/' : '') + path,
     // A game that has no Spanish page yet starts on the Spanish front page.
     play: (gid) => (Lang.pages.includes('games/' + gid + '.html') ? 'es/games/' + gid + '.html#play' : 'es/?play=' + gid),
-    // Asks for a game's words. The game's own script has to be put on the page right after, also with async off: then the two run in that order.
+    // Gets a game's words: when its script is loaded, and again each time it is opened, so its own words win over those of
+    // another game. The game's script has to be put on the page right after this, also with async off: then the two run in that order.
     load(gid) {
+      if (lists[gid]) add(lists[gid]);
       if (asked[gid] || !Lang.games.includes(gid)) return;
       asked[gid] = true;
       const s = document.createElement('script');
-      s.src = ROOT + 'js/es/' + gid + '.js' + VERSION; s.async = false;
+      s.src = ROOT + 'js/es/' + gid + '.js' + VERSION; s.async = false; s.dataset.game = gid;
       s.onerror = () => { asked[gid] = false; s.remove(); }; // The game goes on in English, and the words are asked for again the next time.
       document.head.appendChild(s);
     },
     // For whoever translates: open a page, play, and type await Lang.missing() in the browser's console. It lists every text that
-    // came by without Spanish. (Names stand in it too, and what is already Spanish on the page itself does not.)
+    // came by without Spanish. (Names stand in it too. What is already Spanish on the page or in a word list does not.)
     async missing() {
       const low = (t) => t.trim().toLowerCase(), page = low((await (await fetch(location.href)).text()).replace(/&amp;/g, '&'));
-      const known = new Set([...as.values(), ...found.values()].filter(Boolean).map(low));
-      return [...missing.values()].filter((t) => !known.has(low(t)) && !page.includes(low(t)));
+      const known = [...as.values(), ...same.values(), ...shapes.map((s) => s.es)].map(low), all = known.join('\n');
+      return [...missing.values()].filter((t) => { const l = low(t); return !known.includes(l) && !page.includes(l) && !(l.length > 12 && all.includes(l)); });
     },
   });
 })();

@@ -1201,7 +1201,7 @@
         const pos = this.order.indexOf(me) + 1;
         ctx.font = font(20); ctx.fillStyle = pos === 1 ? '#ffd56b' : C.ink; ctx.fillText('P' + pos, 14, 26);
         ctx.font = font(8); ctx.fillStyle = C.muted; ctx.fillText('/' + this.order.length, 14 + ctx.measureText('P' + pos).width * 2.5 + 4, 30);
-      } else { ctx.font = font(10); ctx.fillStyle = '#c77dff'; ctx.fillText('TIME TRIAL', 14, 24); }
+      } else { ctx.font = font(10); ctx.fillStyle = '#c77dff'; ctx.fillText('TIME TRIAL', 14, 24, 100); }
       ctx.font = font(9); ctx.fillStyle = C.ink;
       const lapNow = Math.min(total, Math.max(1, me.laps + 1));
       ctx.fillText(this.mode === 'tt' && !me.timed ? 'OUT LAP' : 'LAP ' + lapNow + '/' + total, 14, 47);
@@ -1340,8 +1340,8 @@
       const pill = (x, y, w, h, title, sub, on, tap) => {
         ctx.fillStyle = on ? 'rgba(56,217,238,0.9)' : 'rgba(6,11,31,0.72)'; ctx.fillRect(x, y, w, h);
         ctx.strokeStyle = on ? '#ffffff' : 'rgba(126,170,255,0.5)'; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
-        ctx.fillStyle = on ? '#06102e' : C.ink; ctx.font = font(10); ctx.fillText(title, x + w / 2, y + (sub ? h / 2 - 8 : h / 2));
-        if (sub) { ctx.font = font(6); ctx.fillText(sub, x + w / 2, y + h / 2 + 11); }
+        ctx.fillStyle = on ? '#06102e' : C.ink; ctx.font = font(10); ctx.fillText(title, x + w / 2, y + (sub ? h / 2 - 8 : h / 2), w - 10);
+        if (sub) { ctx.font = font(6); ctx.fillText(sub, x + w / 2, y + h / 2 + 11, w - 10); }
         this.ui.push({ x, y, w, h, tap });
       };
       const my = 372;
@@ -1377,7 +1377,7 @@
     uiBtn(x, y, w, h, label, kind, tap, size) {
       ctx.fillStyle = kind === 'go' ? '#ffd56b' : kind === 'off' ? 'rgba(107,100,80,0.85)' : 'rgba(6,11,31,0.78)'; ctx.fillRect(x, y, w, h);
       if (kind === 'alt') { ctx.strokeStyle = 'rgba(126,170,255,0.6)'; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1, w - 2, h - 2); }
-      ctx.fillStyle = kind === 'alt' ? C.ink : '#06102e'; ctx.font = font(size || 11); ctx.textAlign = 'center'; ctx.fillText(label, x + w / 2, y + h / 2 + 1);
+      ctx.fillStyle = kind === 'alt' ? C.ink : '#06102e'; ctx.font = font(size || 11); ctx.textAlign = 'center'; ctx.fillText(label, x + w / 2, y + h / 2 + 1, w - 10);
       this.ui.push({ x, y, w, h, tap });
     },
     note(text, y, col) {
@@ -1546,7 +1546,7 @@
 
   // Wraps text over lines, centred on x.
   function wrapText(text, x, y, maxW, lh) {
-    const words = text.split(' '), lines = [];
+    const words = Arcade.say(text).split(' '), lines = [];
     let line = '';
     for (const w of words) { const t = line ? line + ' ' + w : w; if (ctx.measureText(t).width > maxW && line) { lines.push(line); line = w; } else line = t; }
     if (line) lines.push(line);

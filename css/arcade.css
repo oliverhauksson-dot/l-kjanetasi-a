@@ -1016,6 +1016,7 @@ html.touchui .game.full .hud .sound[aria-pressed="false"] { background-image: ur
 html.touchui .game.full .hud .pausebtn[hidden] { display: none; }
 html.touchui .game.full .hud .back:active, html.touchui .game.full .hud .sound:active, html.touchui .game.full .hud .pausebtn:active { background-color: rgba(255, 255, 255, .2); }
 html.touchui .game.full .hud h2 { order: 1; flex: 1 1 0; min-width: 0; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html.touchui[lang="es"] .game.full .hud h2 { line-height: 1.2; max-height: 2.4em; white-space: normal; } /* Spanish names are longer, and may take two lines. */
 html.touchui .game.full .hud .stat { order: 2; flex: none; gap: 3px; }
 html.touchui .game.full .hud .stat span { font-size: 9px; letter-spacing: 0; white-space: nowrap; }
 html.touchui .game.full .hud .stat b { font-size: 14px; }
