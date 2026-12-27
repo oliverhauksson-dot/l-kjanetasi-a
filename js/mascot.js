@@ -181,6 +181,8 @@
   const TAIL = '<svg class="mascot-tail" viewBox="0 0 6 4" aria-hidden="true" shape-rendering="crispEdges">' + Art.pix(0, 0, ['kkkkkk', 'gkkkkg', '.gkkg.', '..gg..']) + '</svg>';
 
   /* ---------- The speech bubble ---------- */
+  // After a key press the keyboard goes along to where it is needed next. After a tap or a click (detail 1) it stays, or the button would get a frame for no reason.
+  const follow = (e, to) => { if (!e.detail) to.focus({ preventScroll: true }); };
   // open({ title, words, button, card }) fills it and gives back how long the typing takes. card: a game card, for its picture.
   function bubble() {
     const box = el('div', 'mascot-say'), pic = el('span', 'mascot-pic'), text = el('p', 'mascot-text'), title = el('b'), words = el('span');
@@ -236,7 +238,7 @@
     }
     function hush() { clearTimeout(closing); clearTimeout(seen); B.close(); line = null; J.act('idle'); }
     go.addEventListener('click', () => { const l = line; if (!l) return; if (l.seen) l.seen(); hush(); if (l.go) l.go(); });
-    shut.addEventListener('click', () => { if (line && line.seen) line.seen(); hush(); keep((v) => { v.quiet = today(); }); me.focus({ preventScroll: true }); });
+    shut.addEventListener('click', (e) => { if (line && line.seen) line.seen(); hush(); keep((v) => { v.quiet = today(); }); follow(e, me); });
 
     /* What it can say */
     const make = (id, [t, w, button], act, more) => Object.assign({ id, title: t, words: w, button, go: act }, more);
@@ -523,9 +525,9 @@
     }
     new ResizeObserver(put).observe(list.parentElement); // A picture or a font above it arrived, or the window changed.
     function close() { at = -1; B.close(); root.classList.remove('open'); list.style.cssText = ''; J.act('idle'); }
-    me.addEventListener('click', () => { sound([523, 784]); if (at < 0) { show(0); B.go.focus({ preventScroll: true }); } else B.go.click(); });
-    B.go.addEventListener('click', () => { if (at < steps.length) { show(at + 1); if (B.go.hidden) me.focus({ preventScroll: true }); } else { close(); if (play) play.click(); } });
-    B.shut.addEventListener('click', () => { close(); me.focus({ preventScroll: true }); });
+    me.addEventListener('click', (e) => { sound([523, 784]); if (at < 0) { show(0); follow(e, B.go); } else B.go.click(); });
+    B.go.addEventListener('click', (e) => { if (at < steps.length) { show(at + 1); if (B.go.hidden) follow(e, me); } else { close(); if (play) play.click(); } });
+    B.shut.addEventListener('click', (e) => { close(); follow(e, me); });
     new IntersectionObserver((l) => {
       const on = l[l.length - 1].isIntersecting; root.classList.toggle('away', !on);
       if (on && !root.classList.contains('in')) { root.classList.add('in'); J.act('wave', 2400); }
