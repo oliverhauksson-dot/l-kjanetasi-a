@@ -64,7 +64,7 @@
     chase: ['Don\'t let the police catch you!', 'Drag anywhere to drive.', 'Drive with the arrow keys or WASD.'],
     dunkduel: ['Score more than your rival in 60 seconds.', 'Hold the shoot button and let go in the green.', 'Hold Space and let go in the green.'],
     fishing: ['Catch rare fish before the sun sets.', 'Hold to cast, tap to hook, hold to reel.', 'Hold Space to cast, tap it to hook, hold it to reel.'],
-    flappy: ['Fly between the chimneys and the icicles.', 'Tap to fly up.', 'Press Space to fly up.'],
+    flappy: ['Fly through the gaps and don\'t touch anything.', 'Tap to fly up.', 'Press Space to fly up.'],
     fliprider: ['Get to the finish on both wheels.', 'The left buttons lean. The right ones are brake and gas.', '↑ is gas, ↓ is brake, ← → lean.'],
     gp: ['Brake before the corners and stay on the track.', 'Steer with ◀ ▶ and slow down with BRAKE.', 'Steer with ← →. ↑ is gas, ↓ is brake.'],
     higherlower: ['Is the next one higher or lower?', 'Tap HIGHER or LOWER.', 'Press ↑ for higher and ↓ for lower.'],
