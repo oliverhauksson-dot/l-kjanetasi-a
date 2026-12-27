@@ -1215,6 +1215,10 @@
       if (this.mode === 'round') this.startRound(); else this.toMenu();
     },
     stop() { this.mode = 'menu'; this.panel = null; this.news = []; ctx.canvas.style.cursor = ''; },
+    // js/arcade.js calls this right before reset() when Fishing is played in a match between two friends (Jurtu Rivals): that is
+    // always a round, and until it is over there is no way back to the menu.
+    forTry() { this.linked = true; this.mode = 'round'; },
+    get mayLeave() { return !(Arcade.trying && Arcade.trying()); },
     // The words above the score on the site's own bar: points in a round, the fish you know everywhere else.
     labels() { const r = this.mode === 'round', a = $('#slabel'), b = $('#blabel'); if (a) a.textContent = r ? 'Points' : 'Fish found'; if (b) b.textContent = r ? 'Best' : '60 s best'; setScore(r ? this.score : found()); },
     // The round has a shape of its own (400 x 560), so the canvas gets the new shape when the mode changes.
@@ -1323,7 +1327,7 @@
       if (this.panel || this.mode === 'menu') { if (down) this.menuKey(e); return; }
       if (['Space', 'ArrowUp', 'ArrowDown', 'Enter'].includes(e.code)) { if (!(down && e.repeat)) this.input(down); return; }
       if (!down || e.repeat || this.state !== 'aim' || this.nap) return;
-      if (this.mode === 'round') { if (e.code === 'KeyM' && this.firstCast) this.toMenu(); return; }
+      if (this.mode === 'round') { if (e.code === 'KeyM' && this.firstCast && this.mayLeave) this.toMenu(); return; }
       const to = { KeyB: 'bait', KeyF: 'book', KeyA: 'tank', KeyT: 'tank', KeyM: 'map' }[e.code]; if (to) this.show(to); else if (e.code === 'KeyR') this.rest();
     },
     esc() { if (!this.panel) return false; if (this.panel.id !== 'chest' || this.panel.t > 1.5) this.shut(); return true; },
@@ -1894,7 +1898,7 @@
       if (round) {
         const secs = Math.ceil(this.left), low = this.left <= 10 && this.left > 0, red = low && Math.floor(this.t * 4) % 2 === 0;
         sheet(W - 90, 10, 80, 36, 10, red ? '#ff6f87' : PAPER); icon('clock', W - 72, 28, 0.8); text(secs > 59 ? '1:00' : '0:' + String(secs).padStart(2, '0'), W - 35, 28, 20, { max: 46 });
-        if (this.firstCast) button('home', 10, 10, 40, 36, { icon: 'home' }, () => { snd.page(); this.toMenu(); });
+        if (this.firstCast && this.mayLeave) button('home', 10, 10, 40, 36, { icon: 'home' }, () => { snd.page(); this.toMenu(); });
         else { sheet(10, 10, 70, 36, 10); fishIn('perch', 30, 28, 28, 22, 0); text('x' + this.count, 60, 28, 17, { max: 32 }); }
       } else { const free = s === 'aim', p = PARTS[this.part], h = world.hour, late = h >= 23 || h < 1.6; kept('top', 0, 0, W, 60, [world.place, found(), free, p.id, late, world.sky, this.next, Math.round(this.partT / p.secs * 130)].join(), () => { this.drawPlace(free); this.drawChip(late ? 'Midnight' : p.name); }); }
       if (this.toast) this.drawToast();
