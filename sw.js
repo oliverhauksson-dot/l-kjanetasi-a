@@ -7,6 +7,7 @@
    A first visit should be light, so the big files are not saved for everyone, only for those who use them:
    - three.js (for the 3D games) is saved once one of those games has been played, and the 3D games' own code with it.
    - The Higher or Lower cards (higher-or-lower-questions.txt, over 1 MB) are saved once that game has been opened.
+   - The Spanish front page and the Spanish words of the games (js/es/) are saved once a Spanish page has been opened.
    Everything else (the front page and the other games) is saved at the first visit, as before.
    Change CACHE (v1 -> v2) only if you want every phone to throw away its saved copy.
    The two --- lines at the very top tell GitHub Pages to fill in the list of games from _data/games.json. */
@@ -42,7 +43,13 @@ CORE.push('css/sidebar.css', 'js/sidebar.js');
 CORE.push('js/shelves.js', 'js/rows.js', 'js/boardpick.js');
 // Talk to Jurtu, the private chat with the owner (the chats themselves always come from the internet).
 CORE.push('css/talk.css', 'js/talk.js', 'js/talk-box.js');
+// The language of the page (every page asks for it).
+CORE.push('js/lang.js');
 const HOME = new URL('./', self.location).href;
+// Spanish: every Spanish page asks for js/translate.js, so once that one is saved the rest is saved with it (the other Spanish pages
+// are saved when they are opened, like all pages).
+const HOME_ES = new URL('es/', self.location).href, TRANSLATE = new URL('js/translate.js', self.location).href;
+const SPANISH = ['es/', 'js/translate.js', 'js/es/shared.js'{% for f in site.static_files %}{% if f.path contains "/js/es/" %}, 'js/es/{{ f.name }}'{% endif %}{% endfor %}];
 const LEFT = new URL('files-left', self.location).href; // Not a real file: the names of the files that could not be saved yet. Usually it isn't there.
 
 // Puts an answer in the saved copy, but only if it is the file that was asked for: a school filter or a wifi login can answer
@@ -100,8 +107,9 @@ const code3d = () => GAMES3D.map((g) => 'js/games/' + g + '.js').concat('fonts/g
 
 async function saveCore() {
   const c = await caches.open(CACHE);
-  // Someone who has played a 3D game (three.js is saved) gets the 3D games' code kept up to date as well.
-  await saveAll(c, (await c.match(THREE)) ? CORE.concat(code3d()) : CORE);
+  // Someone who has played a 3D game (three.js is saved) gets the 3D games' code kept up to date as well, and someone who has
+  // been on a Spanish page the Spanish files.
+  await saveAll(c, CORE.concat((await c.match(THREE)) ? code3d() : [], (await c.match(TRANSLATE)) ? SPANISH : []));
 }
 
 async function saveAll(c, list, again) {
@@ -119,10 +127,12 @@ async function finishCore() {
 }
 
 // three.js has just been saved: a 3D game is being played. The other 3D games' code is saved too (the ones not saved yet),
-// so from then on every 3D game works offline, not only the one that was opened.
-async function saveGames3d() {
+// so from then on every 3D game works offline, not only the one that was opened. js/translate.js works the same way for Spanish.
+async function saveMore(key) {
+  const more = key === THREE ? code3d() : key === TRANSLATE ? SPANISH : [];
+  if (!more.length) return;
   const c = await caches.open(CACHE), missing = [];
-  for (const u of code3d()) if (!(await c.match(new URL(u, self.location).href))) missing.push(u);
+  for (const u of more) if (!(await c.match(new URL(u, self.location).href))) missing.push(u);
   if (!missing.length) return;
   const v = await version();
   await Promise.all(missing.map((u) => save(c, u, v)));
@@ -159,7 +169,7 @@ self.addEventListener('fetch', (e) => {
     if (req.mode === 'navigate' && res.ok) finish(e, finishCore());
     if (res.status === 200 && !BIG.test(url.pathname)) {
       const copy = res.clone(), saved = caches.open(CACHE).then((c) => keep(c, key, copy));
-      finish(e, key === THREE ? saved.then(saveGames3d) : saved);
+      finish(e, saved.then(() => saveMore(key)));
     }
     return res;
   }).catch(() => caches.match(key).then((hit) => hit || (req.mode === 'navigate' ? offlinePage(url) : Response.error()))));
@@ -177,7 +187,7 @@ self.addEventListener('message', (e) => {
       if (await c.match(key)) return;
       const res = await fetch(url.href, { cache: 'force-cache' });
       await keep(c, key, res);
-      if (key === THREE) await saveGames3d();
+      await saveMore(key);
     } catch (err) { /* A file that can't be saved now is saved the next time it is used. */ }
   }))));
 });
@@ -204,9 +214,12 @@ self.addEventListener('notificationclick', (e) => {
 
 // Offline, and this page was never opened before, so there is no saved copy of it. A game's own page (games/<id>.html)
 // sends the player to that game on the saved front page instead; any other page shows the saved front page.
-function offlinePage(url) {
-  const game = url.pathname.match(/\/games\/([a-z]+)(\.html)?$/);
-  if (game && GAMES.includes(game[1])) return Response.redirect(HOME + (game[1] === 'ladder' ? '?daily' : '?play=' + game[1]), 302); // Word Ladder is the Daily Challenge.
+async function offlinePage(url) {
+  const es = url.href.startsWith(HOME_ES), spanish = es && !!(await caches.match(HOME_ES)), home = spanish ? HOME_ES : HOME;
+  // A Spanish page, and only the English front page is saved: "stay" tells js/lang.js not to send the player back to the Spanish one.
+  const stay = es && !spanish ? 'stay' : '', game = url.pathname.match(/\/games\/([a-z]+)(\.html)?$/);
+  if (game && GAMES.includes(game[1])) return Response.redirect(home + (game[1] === 'ladder' ? '?daily' : '?play=' + game[1]) + (stay && '&' + stay), 302); // Word Ladder is the Daily Challenge.
   // Sent there, not just shown there: the front page's own files are found from its own address, not from /games/ or /quiz/.
-  return caches.match(HOME).then((hit) => (!hit ? Response.error() : url.pathname === new URL(HOME).pathname ? hit : Response.redirect(HOME, 302)));
+  const hit = await caches.match(home);
+  return !hit ? Response.error() : url.pathname === new URL(home).pathname ? hit : Response.redirect(home + (stay && '?' + stay), 302);
 }

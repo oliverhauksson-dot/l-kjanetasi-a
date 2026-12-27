@@ -18,7 +18,8 @@
   const twin = () => new URL(link.href).pathname + location.search + location.hash; // ?play=... and #sports go along.
 
   const picked = load();
-  if (link && picked === other) location.replace(twin());
+  const stay = /[?&]stay\b/.test(location.search); // Offline, and only this one is saved on the device (offlinePage in sw.js).
+  if (link && picked === other && !stay) location.replace(twin());
   else if (link && !picked) {
     const theirs = (navigator.languages || [navigator.language || '']).map((l) => l.slice(0, 2)).find((l) => l === 'en' || l === 'es') || 'en';
     if (theirs === other) html.classList.add('ask-lang'); // Shows the line at the top (css/sidebar.css).
