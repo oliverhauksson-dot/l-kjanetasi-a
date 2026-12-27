@@ -10,7 +10,7 @@
 {% endfor %}{% comment %} The Spanish pages (es/) with the date at the top of each of them. {% endcomment %}{% for p in site.pages %}{% assign start = p.url | slice: 0, 4 %}{% if start == "/es/" %}  <url><loc>https://jurtu.com{{ p.url }}</loc><lastmod>{{ p.updated }}</lastmod></url>
 {% endif %}{% endfor %}  <url><loc>https://jurtu.com/games/ladder.html</loc><lastmod>2026-12-24</lastmod><image:image><image:loc>https://jurtu.com/images/games/ladder.jpg</image:loc></image:image></url>
   <url><loc>https://jurtu.com/about.html</loc><lastmod>2026-12-27</lastmod></url>
-  <url><loc>https://jurtu.com/privacy.html</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://jurtu.com/privacy.html</loc><lastmod>2026-12-27</lastmod></url>
   <url><loc>https://jurtu.com/whats-new.html</loc><lastmod>2026-12-27</lastmod></url>
   <url><loc>https://jurtu.com/contact.html</loc><lastmod>2026-12-24</lastmod></url>
   <url><loc>https://jurtu.com/terms.html</loc><lastmod>2026-12-25</lastmod></url>

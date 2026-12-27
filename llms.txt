@@ -4,6 +4,10 @@
 
 > jurtu.com (https://jurtu.com) is a free website with {{ site.data.games | size }} retro-style games that run in the browser on phones, tablets and computers. No download, no account and no in-game purchases. Best scores are saved in the player's own browser. With a leaderboard name and PIN they are also saved with the name, so they follow the player to other devices, together with the player's progress in Flip Rider, Stick Swing and Hot Dog Rush.
 
+## Languages
+
+The site is in English, and in Spanish at https://jurtu.com/es/: the front page, the menus, the words inside most games, and the how-to-play pages of some of them (https://jurtu.com/es/games/). Names, leaderboards and saved progress are the same in both languages.
+
 ## Games
 
 - [Snake](https://jurtu.com/games/snake.html): Snake is the classic arcade game where you steer a growing snake around the board. Every fruit you eat makes the snake longer, so the board gets more crowded the better you do.
