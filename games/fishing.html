@@ -6,11 +6,11 @@
 {% include head-top.html %}
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fishing Game: Play Free Online, No Download | jurtu.com</title>
-<meta name="description" content="Cast your line, wait for a bite and reel in rare fish before sunset, but don&#x27;t snap the line! A relaxing free fishing game, no download.">
+<meta name="description" content="Find 72 kinds of fish in six lakes. Some only come at night, in the snow or under the northern lights. A free fishing game, no download.">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <meta property="og:site_name" content="jurtu.com">
 <meta property="og:title" content="Fishing Game: Play Free Online, No Download | jurtu.com">
-<meta property="og:description" content="Cast your line, wait for a bite and reel in rare fish before sunset, but don&#x27;t snap the line! A relaxing free fishing game, no download.">
+<meta property="og:description" content="Find 72 kinds of fish in six lakes. Some only come at night, in the snow or under the northern lights. A free fishing game, no download.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://jurtu.com/games/fishing.html">
 <meta property="og:image" content="https://jurtu.com/images/games/fishing.jpg">
@@ -28,9 +28,9 @@
     "@type": "VideoGame",
     "name": "Fishing",
     "url": "https://jurtu.com/games/fishing.html",
-    "description": "Cast your line, wait for a bite and reel in rare fish before the sun sets. Don't snap the line!",
+    "description": "Find 72 kinds of fish in six lakes, by day and by night and in every kind of weather. Fill your fish book and your aquarium, or play one quick round for points.",
     "genre": [
-      "Arcade",
+      "Adventure",
       "Sports"
     ],
     "gamePlatform": "Web browser",
@@ -44,7 +44,7 @@
       "@type": "QuantitativeValue",
       "value": 1
     },
-    "keywords": "Fishing, fishing game, fishing game online, catch fish, lake, free, browser game, no download, play online, play on phone, no sign-up",
+    "keywords": "Fishing, fishing game, fishing game online, fish collection, fish book, aquarium, catch fish, lake, free, browser game, no download, play online, play on phone, no sign-up",
     "offers": {
       "@type": "Offer",
       "price": "0",
@@ -108,10 +108,10 @@
     "mainEntity": [
       {
         "@type": "Question",
-        "name": "How do I catch the rare fish?",
+        "name": "How do I find the secret fish?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "Let the hook sink deep. Golden fish swim in the middle of the lake, and the Lake Shark and catfish live near the bottom. They bite fast and pull hard, so watch the tension bar."
+          "text": "There are six of them, one in every place, and we won't tell you how to find them here. Open treasure chests: the notes in some of them do."
         }
       },
       {
@@ -119,15 +119,31 @@
         "name": "Why did my line snap?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "You held on while the line was too tight. When the bar goes into the red, or the fish pulls hard, let go for a moment and then reel again."
+          "text": "You kept reeling while the fish pulled. When the bar says IT PULLS, let go for a moment, and then reel again. A line that is too loose for two seconds is not good either: then the fish gets away."
         }
       },
       {
         "@type": "Question",
-        "name": "How is the score counted?",
+        "name": "Is my fish book saved?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "Every fish is worth points: bigger and rarer fish are worth more, and a perfect hook gives 25% extra. A round lasts 60 seconds."
+          "text": "Yes, in your browser. With a leaderboard name and PIN it is also saved with your name, together with your bait, your treasures and your aquarium, so it follows you to your other devices."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Can I lose anything?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "No. In the adventure you can fish as long as you like. A fish that gets away comes back another time, and everything you have found stays yours."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How is the score of a 60 second round counted?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Every fish is worth points, from 10 for a minnow to 1,000 for the Lake Shark. A big one is worth up to 20% more, and a perfect hook gives 25% extra."
         }
       }
     ]
@@ -139,73 +155,132 @@
 <main>
 {% include nav.html root="../" back="◀ ALL GAMES" %}
 <h1>Fishing</h1>
-<p>Cast your line, wait for a bite and reel in rare fish before the sun sets. Don&#x27;t snap the line! Free to play in your browser, with no download and no account.</p>
+<p>Six lakes, 72 kinds of fish, and a book to put them all in. Some fish only come at night, some only in the snow, and a few only when the northern lights are out. There is no hurry and nothing to lose. Free to play in your browser, with no download and no account.</p>
 <button class="play" type="button" data-game="fishing">▶ PLAY FISHING</button>
-<button class="shot" type="button" data-game="fishing" aria-label="Play Fishing"><img src="../images/games/fishing.jpg" alt="Fishing game screen on jurtu.com" width="1200" height="630" decoding="async"></button>
-<h2>About Fishing</h2>
-<p>Fishing is a one-button game on a quiet lake. You stand on a wooden dock with your rod. Cast your line, choose how deep the hook sinks, and wait for a fish to bite. Then reel it in without snapping the line. A round lasts 60 seconds, and the sun sets while you fish.</p>
+<button class="shot" type="button" data-game="fishing" aria-label="Play Fishing"><img src="../images/games/fishing.jpg" alt="An Aurora Salmon on the line at Frost Lake, under the northern lights" width="1200" height="630" decoding="async"></button>
+<h2>Two ways to play</h2>
 <ul>
-  <li>Free to play, with no download and no account.</li>
-  <li>Works on phones, tablets and computers.</li>
-  <li>Your best score is saved in your browser, and every fish you have ever caught goes in your fish book.</li>
+  <li><b>Adventure</b> is the big one. Fish for as long as you like, go from lake to lake and fill your fish book. There is no clock and there are no points.</li>
+  <li><b>60 seconds</b> is one quick round for points, until the sun goes down. This one has a top 10. The fish you catch in it go in your book too.</li>
 </ul>
-<h2>Tips</h2>
+<h2>How to catch a fish</h2>
 <ul>
-  <li>Small fish swim near the top. The big and rare ones live deeper, so let the hook sink.</li>
-  <li>The float bobs a little when a fish nibbles. Wait until it goes right under, then press.</li>
-  <li>Press fast when it bites for a perfect hook and 25% extra points.</li>
-  <li>While reeling, tap and hold in short bursts to keep the marker in the green.</li>
-  <li>When the fish pulls hard, let go for a moment, or the line snaps.</li>
-  <li>Nothing biting? Hold to wind your line back in and cast somewhere else.</li>
-  <li>Leave your hook on the bottom next to the old boot and you will catch it. It is worth 0 points!</li>
-  <li>Press P to pause.</li>
+  <li><b>Cast:</b> hold anywhere on the screen, or hold Space. The power goes up and down, and a yellow arrow shows where the hook will land. Let go to cast.</li>
+  <li><b>Pick a depth:</b> the hook sinks by itself. Tap to stop it, or let it go all the way to the bottom.</li>
+  <li><b>Wait:</b> the float bobs when a fish has a careful taste. When it goes right under and you see a red !, press.</li>
+  <li><b>Reel in:</b> hold to reel, and keep the white marker in the green. When the bar says IT PULLS, let go for a moment.</li>
 </ul>
-<h2>How to play</h2>
+<div class="shot"><img src="../images/guides/fishing/bite.jpg" alt="A dark fish shape takes the bait at Coral Bay while a rainbow is out" width="960" height="540" loading="lazy" decoding="async"></div>
+<p>A dark shape is a fish that is not in your book yet. This one at Coral Bay only comes when there is a rainbow, so press fast!</p>
+<h3>Let it pull</h3>
+<p>Big fish try to swim away again and again. We let a test player catch thousands of fish in two ways. One lets go when the fish pulls, the other one keeps reeling. This is how many fish got away:</p>
+<div class="tablewrap"><table class="facts">
+<thead><tr><th>Fish</th><th class="n">Lets go</th><th class="n">Keeps reeling</th></tr></thead>
+<tbody>
+<tr><td>Common</td><td class="n">0%</td><td class="n">6%</td></tr>
+<tr><td>Uncommon</td><td class="n">1%</td><td class="n">25%</td></tr>
+<tr><td>Rare</td><td class="n">3%</td><td class="n">49%</td></tr>
+<tr><td>Epic</td><td class="n">4%</td><td class="n">69%</td></tr>
+<tr><td>Legendary</td><td class="n">14%</td><td class="n">79%</td></tr>
+</tbody></table></div>
+<p>And if you just hold and never let go, you lose nearly all of them, even the small ones.</p>
+<div class="shot"><img src="../images/guides/fishing/pull.jpg" alt="A Phoenix Koi on the line at Ember Lake while the volcano erupts" width="960" height="540" loading="lazy" decoding="async"></div>
+<h2>The six places</h2>
+<p>You start at Pine Lake. The other places open when there are enough kinds of fish in your book.</p>
+<div class="tablewrap"><table class="facts">
+<thead><tr><th>Place</th><th>Opens with</th><th class="n">Fish</th><th>What it is like</th></tr></thead>
+<tbody>
+<tr><td>Pine Lake</td><td>Open from the start</td><td class="n">12</td><td>Calm water and tall trees</td></tr>
+<tr><td>Frost Lake</td><td>5 kinds</td><td class="n">10</td><td>Snow, ice and northern lights</td></tr>
+<tr><td>Misty Marsh</td><td>11 kinds</td><td class="n">10</td><td>Fog, frogs and fireflies</td></tr>
+<tr><td>Coral Bay</td><td>18 kinds</td><td class="n">11</td><td>Warm sea and bright coral</td></tr>
+<tr><td>Ember Lake</td><td>26 kinds</td><td class="n">10</td><td>A lake next to a volcano</td></tr>
+<tr><td>The Deep</td><td>35 kinds</td><td class="n">11</td><td>Dark water where fish glow</td></tr>
+</tbody></table></div>
+<p>The last 8 fish belong to the seasons: two for winter, two for spring, two for summer and two for autumn. They swim in every place, but only in their own months. The winter ones are here from December to February.</p>
+<h2>Weather, day and night</h2>
+<p>A day at the lake takes a little over five minutes, and almost two of them are night. The sign in the corner shows the weather now and what comes next. Don't want to wait? Tap REST and sleep in the tent until the next part of the day.</p>
+<p>Many fish are picky. These are some of the ones worth waiting for:</p>
+<div class="tablewrap"><table class="facts">
+<thead><tr><th>Fish</th><th>Rarity</th><th>Where</th><th>When</th></tr></thead>
+<tbody>
+<tr><td>Rainbow Trout</td><td>Common</td><td>Pine Lake</td><td>Daytime</td></tr>
+<tr><td>Golden Carp</td><td>Rare</td><td>Pine Lake</td><td>Clear weather</td></tr>
+<tr><td>Ice Pike</td><td>Rare</td><td>Frost Lake</td><td>Snow</td></tr>
+<tr><td>Midnight Eel</td><td>Epic</td><td>Pine Lake</td><td>Night</td></tr>
+<tr><td>Aurora Salmon</td><td>Legendary</td><td>Frost Lake</td><td>Northern lights</td></tr>
+<tr><td>Thunder Eel</td><td>Legendary</td><td>Misty Marsh</td><td>Thunder</td></tr>
+<tr><td>Rainbow Marlin</td><td>Legendary</td><td>Coral Bay</td><td>A rainbow</td></tr>
+<tr><td>Phoenix Koi</td><td>Legendary</td><td>Ember Lake</td><td>When the volcano erupts</td></tr>
+<tr><td>Star Whale</td><td>Legendary</td><td>The Deep</td><td>Shooting stars</td></tr>
+<tr><td>???</td><td>Secret</td><td>One in every place</td><td>Nobody knows</td></tr>
+</tbody></table></div>
+<p>The northern lights come about two nights out of five at Frost Lake, and there is a rainbow at Coral Bay about one day in three. If you missed them, the chance is better the next day.</p>
+<div class="shot"><img src="../images/guides/fishing/book.jpg" alt="The Frost Lake page of the fish book, with two fish that are still dark shapes" width="960" height="540" loading="lazy" decoding="async"></div>
+<p>The book shows every fish you still have to find as a dark shape. The little signs in the corner tell you when it comes.</p>
+<h2>How rare is rare?</h2>
+<p>We counted. Out of every 1,000 fish that our test player caught, this many were:</p>
+<div class="tablewrap"><table class="facts">
+<thead><tr><th>Rarity</th><th class="n">With a worm</th><th class="n">With the Golden Lure</th></tr></thead>
+<tbody>
+<tr><td>Common</td><td class="n">383</td><td class="n">260</td></tr>
+<tr><td>Uncommon</td><td class="n">413</td><td class="n">297</td></tr>
+<tr><td>Rare</td><td class="n">161</td><td class="n">364</td></tr>
+<tr><td>Epic</td><td class="n">15</td><td class="n">28</td></tr>
+<tr><td>Legendary</td><td class="n">16</td><td class="n">41</td></tr>
+</tbody></table></div>
+<p>The rest were secret fish it already knew.</p>
+<h2>Bait</h2>
+<p>You start with a worm, and every fish bites on that sometimes. The other nine have to be earned:</p>
+<div class="tablewrap"><table class="facts">
+<thead><tr><th>Bait</th><th>How you get it</th><th>Who loves it</th></tr></thead>
+<tbody>
+<tr><td>Sweetcorn</td><td>Catch 5 fish</td><td>Small fish and carp</td></tr>
+<tr><td>Rain Fly</td><td>Catch 4 fish in rain or fog</td><td>Fish that look up to the top</td></tr>
+<tr><td>Glow Worm</td><td>Catch 5 fish at night</td><td>Fish that love the dark</td></tr>
+<tr><td>Ice Shrimp</td><td>Catch 4 fish while it snows</td><td>Fish in cold water</td></tr>
+<tr><td>Silver Spoon</td><td>Catch a fish longer than 1 metre</td><td>Big hunters</td></tr>
+<tr><td>Deep Lamp</td><td>Catch 6 fish near the bottom</td><td>Fish that live down there</td></tr>
+<tr><td>Magnet</td><td>Open 3 treasure chests</td><td>It finds more treasure</td></tr>
+<tr><td>Golden Lure</td><td>Catch 15 fish with a perfect hook</td><td>Rare fish</td></tr>
+<tr><td>Old Boot</td><td>Fish up the old boot in Pine Lake</td><td>Nobody. Or do they?</td></tr>
+</tbody></table></div>
+<p>The right bait makes a big difference. With sweetcorn our test player caught 31 Golden Carps in an hour, and with a worm only 10. With the Deep Lamp it caught 45 Anglerfish, and with a worm 17. The page of a fish in your book says which bait it loves.</p>
+<p>A perfect hook means that you press quickly. You have between a quarter and half a second after the float goes under, and the rarer the fish, the shorter it is.</p>
+<h2>Treasure, rumours and your aquarium</h2>
 <ul>
-  <li>Hold to swing the rod back. The power bar goes up and down: let go to cast. More power casts further.</li>
-  <li>The hook sinks after it lands. Tap to stop it at the depth you want, or let it sink all the way to the bottom.</li>
-  <li>Wait for a fish. When the float goes under and a red ! appears, press right away to hook it.</li>
-  <li>Hold to reel the fish in. Holding makes the line tighter, letting go makes it looser. Keep the marker in the green part of the bar.</li>
-  <li>Too tight (red) for too long and the line snaps. Too loose for too long and the fish gets away.</li>
-  <li>When the time runs out, you can still land the fish that is on your line.</li>
+  <li><b>Treasure chests</b> glow on the bottom. Let your hook sink all the way down next to one. Inside is something for your aquarium, or a note about a secret fish.</li>
+  <li><b>The rumour of the day:</b> every day somebody has seen a legendary fish at one of your places. Go there and keep your hook in the water. In our tests it took about a minute and a half. The first time you catch it, you win a golden statue.</li>
+  <li><b>Your aquarium</b> starts with room for 5 fish and grows with your book, up to 16. Feed them, tap them, change the scenery and move the castle around.</li>
+  <li><b>Records:</b> the book keeps the longest one of every kind. About one fish in 15 is big enough for a cup.</li>
 </ul>
-<h2>The fish</h2>
-<ul>
-  <li><b>Minnow:</b> 10 points. Small and easy, near the top.</li>
-  <li><b>Perch:</b> 25 points. Striped, near the top.</li>
-  <li><b>Trout:</b> 50 points. Middle of the lake.</li>
-  <li><b>Salmon:</b> 80 points. Deeper down.</li>
-  <li><b>Pike:</b> 120 points. Long, fast and strong.</li>
-  <li><b>Catfish:</b> 150 points. Heavy, right at the bottom.</li>
-  <li><b>Golden Fish:</b> 400 points. Very rare, very fast, and it sparkles.</li>
-  <li><b>Lake Shark:</b> 1000 points. Super rare and huge, deep down. Good luck!</li>
-  <li><b>Old Boot:</b> 0 points. Oops.</li>
-</ul>
-<p>Bigger fish of the same kind are worth a few more points.</p>
+<div class="shot"><img src="../images/guides/fishing/aquarium.jpg" alt="An aquarium with eleven fish, a castle, a little volcano and a sunken ship" width="960" height="540" loading="lazy" decoding="async"></div>
+<h2>The 60 second round</h2>
+<p>Here it is all about points: Minnow 10, Perch 25, Trout 50, Salmon 80, Pike 120, Catfish 150, Golden Fish 400 and Lake Shark 1,000. An old boot is worth 0.</p>
+<p>So where should the hook go? Our test player tried it, 400 rounds for every line:</p>
+<div class="tablewrap"><table class="facts">
+<thead><tr><th>Depth</th><th class="n">Fish in a round</th><th class="n">Points</th></tr></thead>
+<tbody>
+<tr><td>Near the top</td><td class="n">7.4</td><td class="n">339</td></tr>
+<tr><td>In the middle</td><td class="n">5.8</td><td class="n">428</td></tr>
+<tr><td>Low</td><td class="n">4.1</td><td class="n">543</td></tr>
+<tr><td>On the bottom</td><td class="n">3.3</td><td class="n">521</td></tr>
+</tbody></table></div>
+<p>Fewer fish, more points. Stop the hook a little above the bottom, where the salmon, the pike and the catfish are. In the last ten seconds a quick perch near the top is the safer choice. And if a fish is on the line when the sun goes down, you may still land it.</p>
 <h2>Controls</h2>
-<p>On a computer: hold Space to cast, tap Space to stop the hook and to hook a fish, hold Space to reel. On a phone: do the same by touching the screen.</p>
+<p>On a phone or tablet you only need one finger: hold and tap. On a computer use the mouse or Space. In the adventure B opens the bait box, F the fish book, A the aquarium, M the map, and R is rest. P pauses.</p>
 <h2>Questions</h2>
-<h3>How do I catch the rare fish?</h3>
-<p>Let the hook sink deep. Golden fish swim in the middle of the lake, and the Lake Shark and catfish live near the bottom. They bite fast and pull hard, so watch the tension bar.</p>
+<h3>How do I find the secret fish?</h3>
+<p>There are six of them, one in every place, and we won't tell you how to find them here. Open treasure chests: the notes in some of them do.</p>
 <h3>Why did my line snap?</h3>
-<p>You held on while the line was too tight. When the bar goes into the red, or the fish pulls hard, let go for a moment and then reel again.</p>
-<h3>How is the score counted?</h3>
-<p>Every fish is worth points: bigger and rarer fish are worth more, and a perfect hook gives 25% extra. A round lasts 60 seconds.</p>
-<h2>Fishing strategy guide</h2>
-<p>A round is only 60 seconds, so the best scores come from choosing the right depth and never losing a fish you have hooked.</p>
-<h3>Pick a target</h3>
-<p>Each kind of fish lives at its own depth. Minnows and perch are near the top, trout and salmon in the middle, and the catfish near the bottom. Decide what you want before you cast, and stop the hook at that depth.</p>
-<h3>Fewer, bigger fish</h3>
-<p>One salmon is worth eight minnows. When there is plenty of time left, fish deeper. In the last 10 seconds, a quick perch near the top is a safer choice.</p>
-<h3>Don't fight the pull</h3>
-<p>Big fish make strong runs. When the tension bar jumps into the red, let go at once. Reeling during a run is the number one way to snap the line.</p>
-<h2>Good to know</h2>
-<ul>
-  <li>The time running out doesn't cost you the fish on your line. You can still land it.</li>
-  <li>The fish book keeps every kind of fish you have ever caught, so you can try to complete it.</li>
-  <li>The Golden Fish and the Lake Shark are very rare, so don't worry if you haven't seen one yet.</li>
-</ul>
-<p class="muted">Guide checked against the game on 30 November 2026.</p>
+<p>You kept reeling while the fish pulled. When the bar says IT PULLS, let go for a moment, and then reel again. A line that is too loose for two seconds is not good either: then the fish gets away.</p>
+<h3>Is my fish book saved?</h3>
+<p>Yes, in your browser. With a leaderboard name and PIN it is also saved with your name, together with your bait, your treasures and your aquarium, so it follows you to your other devices.</p>
+<h3>Can I lose anything?</h3>
+<p>No. In the adventure you can fish as long as you like. A fish that gets away comes back another time, and everything you have found stays yours.</p>
+<h3>How is the score of a 60 second round counted?</h3>
+<p>Every fish is worth points, from 10 for a minnow to 1,000 for the Lake Shark. A big one is worth up to 20% more, and a perfect hook gives 25% extra.</p>
+<p class="muted">Guide checked against the game on 27 December 2026.</p>
 <h2>More games</h2>
 <p>{% include game-links.html skip="fishing" %}</p>
 <p class="muted"><a href="../about.html">About</a> · <a href="../whats-new.html">What's new</a> · <a href="../quiz/">Quiz archive</a> · <a href="../contact.html">Contact</a> · <a href="../terms.html">Terms</a> · <a href="../privacy.html">Privacy policy</a></p>

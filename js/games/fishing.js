@@ -1649,7 +1649,7 @@
       this.topT = L.hy < V.SURF + 22 ? this.topT + dt : 0;
       const id = { pine: 'bootfish', frost: 'yeti', marsh: 'ghost', coral: 'duck', ember: 'dragon', deep: 'serpent' }[p];
       if (there(id)) return;
-      if (has(id) && this.secretT < 45) return; // An old friend: it does come again, but not all the time.
+      if (has(id) && this.secretT < 200) return; // An old friend: it does come again, but not all the time.
       const ready = { pine: () => me.g === 'boot' && this.secretT > 5, frost: () => this.fits('yeti') && this.secretT > 1.5, marsh: () => this.fits('ghost') && this.secretT > 6, coral: () => this.topT > 3.5, ember: () => this.streak >= 3, deep: () => full('deep') && this.secretT > 16 }[p]();
       if (!ready) return;
       this.secretT = -12; const f = this.add(id, 0.85 + 0.35 * Math.random(), clamp(side(), V.DOCK + 50, V.W + 30)); f.secret = true; f.dir = f.x < L.hx ? 1 : -1; f.y = f.ty = id === 'duck' ? V.SURF + 2 : clamp(L.hy + rand(-40, 40), V.SURF + 26, V.BOTTOM - 20);
@@ -1973,7 +1973,7 @@
         text(boot ? 'A good bait for something strange?' : sizeText(c.cm), mx, y + 163, boot ? 15 : 21, { c: SOFT, max: w - 30 });
         const tags = boot ? [] : [c.record && ['NEW RECORD', PINK], c.big && ['BIG ONE', '#e08a0c'], c.perfect && ['PERFECT', '#2c8a3e']].filter(Boolean), total = tags.reduce((q, [l]) => q + widthOf(l, 14) + 26, -6); let q = mx - total / 2;
         if (a.pts > 0.01) for (const [l, col] of tags) { const lw = widthOf(l, 14) + 20; g.save(); g.translate(q + lw / 2, y + 190); g.scale(a.pts, a.pts); rr(-lw / 2, -11, lw, 22, 11); fill(col); stroke(INK, 2); text(l, 0, 0, 14, { c: '#fff' }); g.restore(); q += lw + 6; }
-        if (!tags.length && !boot) text('Number ' + me.f[c.kind][0] + ' in your book', mx, y + 190, 14, { c: SOFT });
+        if (!tags.length && !boot) text(c.fresh ? 'Fish ' + found() + ' of ' + IDS.length + ' in your book' : 'You have caught ' + me.f[c.kind][0] + ' of these', mx, y + 190, 14, { c: SOFT });
       }
       if (c.fresh) { g.save(); g.translate(x + w - 26, y + 14); g.rotate(0.24); g.scale(a.stamp, a.stamp); g.globalAlpha *= Math.min(1, a.sa); rr(-48, -15, 96, 30, 8); fill(PINK); stroke(INK, 2.8); text('NEW FISH!', 0, 0, 18, { c: '#fff' }); g.restore(); }
       g.restore();
@@ -2169,7 +2169,7 @@
 
     /* ---------- The aquarium ---------- */
     fillTank() { const p = this.panel; p.swim = me.a.f.map((id, i, l) => this.tankOne(id, (i * 5 % l.length + rand(0.2, 0.8)) / l.length)); p.food = []; p.hearts = []; p.tag = null; },
-    tankOne(id, at) { const cm = me.f[id] && me.f[id][1] || (FREE[id].cm[0] + FREE[id].cm[1]) / 2, len = 31 * (cm / 7) ** 0.29 * clamp((V.W / 400) ** 0.45, 1, 1.5) * (V.small ? 0.8 : 1), [a, b] = FREE[id].y; return { id, len, at: 0.08 + at * 0.84, y: rand(a, b), ty: rand(a, b), dir: Math.random() < 0.5 ? -1 : 1, face: 1, v: rand(0.7, 1.1) * (14 + FREE[id].speed * 0.35), wob: rand(0, 6), next: rand(1, 4), spin: 0 }; },
+    tankOne(id, at) { const cm = me.f[id] && me.f[id][1] || (FREE[id].cm[0] + FREE[id].cm[1]) / 2, len = 31 * (cm / 7) ** 0.29 * clamp((V.W / 400) ** 0.45, 1, 1.5) * (V.small ? 0.8 : 1), [a, b] = FREE[id].y, dir = Math.random() < 0.5 ? -1 : 1; return { id, len, at: 0.08 + at * 0.84, y: rand(a, b), ty: rand(a, b), dir, face: dir, v: rand(0.7, 1.1) * (14 + FREE[id].speed * 0.35), wob: rand(0, 6), next: rand(1, 4), spin: 0 }; },
     tankFish(id) { // In or out.
       const i = me.a.f.indexOf(id); if (i >= 0) me.a.f.splice(i, 1); else if (me.a.f.length >= room()) { snd.tooSoon(); return; } else me.a.f.push(id); snd.plop(); save(true);
     },

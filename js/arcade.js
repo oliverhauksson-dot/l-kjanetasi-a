@@ -825,7 +825,7 @@
   // Best scores (localStorage "arcade:<board>"), the streak and badges ("arcade:progress", js/progress.js) and the Fishing
   // book ("arcade:fishbook") are kept on each device. With a leaderboard name they are also kept with the name on the server
   // (POST /api/profile in leaderboard/worker.js), so they follow the player to every phone and computer.
-  // How far the player got inside Flip Rider, Stick Swing and Hot Dog Rush goes along too (see SAVES).
+  // How far the player got inside Flip Rider, Stick Swing, Hot Dog Rush and Fishing goes along too (see SAVES).
   // sync() gets the server's copy, merges it with this device's (the better best score, the longer streak, every badge),
   // and saves the result on both sides. It runs on page load, after typing a name and PIN, and a few seconds after a game.
   // "arcade:synced-as" remembers whose scores this device holds. "Switch player" puts them away under that name and empties
@@ -1043,7 +1043,7 @@
     writeJSON('arcade:outbox', left.concat(added).slice(-150));
     return !bad;
   }
-  // Each name on a shared device has its own of these: how far they are in a game (SAVES sends three of them to the player's
+  // Each name on a shared device has its own of these: how far they are in a game (SAVES sends four of them to the player's
   // other devices, the rest stays here), today's ladder, Wingsuit's records and the bests that have no leaderboard. While a
   // player is away theirs wait under <key>@<name> (empty: that player had none).
   const OWN_SAVES = ['arcade:fliprider-levels', 'arcade:ladder-days', 'arcade:ladder', 'wingsuit.flightRecords.v1', 'arcade:rhythm-save', 'territory:save',
