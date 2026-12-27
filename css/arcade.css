@@ -1050,7 +1050,7 @@ html.touchui.lock .toasts { top: auto; bottom: max(14px, env(safe-area-inset-bot
 @media (orientation: landscape) and (max-height: 520px) {
   html.touchui.lock .toasts { top: 8px; bottom: auto; left: auto; right: max(8px, env(safe-area-inset-right)); transform: none; width: min(200px, 26vw); }
 }
-/* The tip over the game, and the "tap to start" of Low Orbit and Ski Runner. They never catch a finger. */
+/* The tip over the game, and the "tap to start" of Rocket Jurtu and Ski Runner. They never catch a finger. */
 .tip, .ready { position: absolute; left: 50%; transform: translateX(-50%); pointer-events: none; text-align: center; }
 .tip {
   top: 10px; width: max-content; max-width: calc(100% - 20px); padding: 8px 14px; border-radius: 16px;

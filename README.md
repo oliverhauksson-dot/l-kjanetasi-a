@@ -1,6 +1,6 @@
 # jurtu.com
 
-Twenty-five retro games in one web page: Snake, Ski Runner, Breakout, Memory, Pong, Snap Grid, Invaders, Low Orbit, Maze Muncher, Rhythm Jumper, Police Chase, Endless Ski, Tower Defense, Fishing, Stack Tower, Minigolf, Word Guesser, Higher or Lower, Pool, Apex GP, Ping Pong, Territory.io, Flip Rider, Start Lights and Smoothie Slice.
+Twenty-five retro games in one web page: Snake, Ski Runner, Breakout, Memory, Pong, Snap Grid, Invaders, Rocket Jurtu, Maze Muncher, Rhythm Jumper, Police Chase, Endless Ski, Tower Defense, Fishing, Stack Tower, Minigolf, Word Guesser, Higher or Lower, Pool, Apex GP, Ping Pong, Territory.io, Flip Rider, Start Lights and Smoothie Slice.
 
 Play it at https://jurtu.com. Best scores are saved in your browser, and every game has a public all-time top 10 leaderboard (it never resets) that also shows your own place.
 
@@ -51,7 +51,7 @@ Plain HTML, CSS and JavaScript. There is no build step: GitHub Pages serves thes
 - `js/crown.js`: the world champion's crown. The number 1 of Snake's all-time top 10 gets the line "NAME is world champion in Snake" in the game by itself, a player who takes the top spot is told "You took the Snake crown from NAME!", and the old champion gets a "You lost your crown" box the next time they open the front page. Only Snake has a crown: to give another game one, add its id to `GAMES` in that file and to `CROWNS` in `leaderboard/worker.js`, and draw the line in the game (see `drawChamp` in `js/games/snake.js`).
 - `higher-or-lower-questions.txt`: the cards for Higher or Lower (see above).
 - `js/games/*.js`: one file per game. A game file is only downloaded when someone opens that game.
-- `images/flappy/`: the pictures of Low Orbit, made in 3D with Blender and then packed small. `js/games/flappy.js` loads the first ones with the game, and the next world when you are two gaps into the one before it.
+- `images/flappy/`: the pictures of Rocket Jurtu, made in 3D with Blender and then packed small. `js/games/flappy.js` loads the first ones with the game, and the next world when you are two gaps into the one before it.
 - `js/vendor/three.module.min.js`: three.js, the 3D engine Police Chase, Endless Ski, Minigolf and Pool use (MIT license, see `three-LICENSE.txt`). Only downloaded when one of those games is opened.
 - `js/countdowns.js`: the countdown badges under the title on the front page (none right now; there is an example in the file). Each one goes away by itself a few days after its date. If a date moves, change it at the top of that file.
 - `fonts/`: the fonts, served from this site. Archivo Wide (titles, buttons, labels; sized in `fonts/fonts.css` to take the same room as the pixel letters did), Archivo (only the glowing title), IBM Plex Mono (small text) and Press Start 2P (the pixel letters inside the games).
@@ -105,7 +105,7 @@ the same game happens again. The run that just ended is checked this way before 
 and every viewer's browser checks a tape again (with the picture off) before showing it. A tape that does not end with
 the score it claims is never shown, so a made-up score cannot get on TV.
 
-There are three channels: Snake, Low Orbit and Ski Runner (`CHANNELS` in `js/tv.js`). Each shows the best run of
+There are three channels: Snake, Rocket Jurtu and Ski Runner (`CHANNELS` in `js/tv.js`). Each shows the best run of
 today. The TV changes every day: on a day nobody has played a game yet, its channel shows another of the runs the
 server keeps ("Today's pick"), a different one each day and the same one for every visitor, and the TV starts on
 another channel each day. Days are UTC. With only one run saved for a game, its channel has nothing to change to. Only
