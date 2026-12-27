@@ -98,6 +98,8 @@
     ['rjfirst', '🎵', 'On the beat', 'Finish a level in Rhythm Jumper.', () => !!P.flags.rjfirst],
     ['rjcombo', '⚡', 'Combo king', 'Get a 50 jump combo in Rhythm Jumper.', () => !!P.flags.rjcombo],
     ['rjall', '🎧', 'Rhythm master', 'Finish all 15 levels of Rhythm Jumper.', () => !!P.flags.rjall],
+    ['chain10', '⛓️', 'Strong link', 'Say back a chain of 10 words in Reaction Chain.', () => !!P.flags.chain10],
+    ['chain20', '🐘', 'Never forgets', 'Say back a chain of 20 words in Reaction Chain.', () => !!P.flags.chain20],
     ['night', '🦉', 'Night owl', 'Finish a game between midnight and 5 am.', () => !!P.flags.night],
   ];
   // Checks every badge and returns the ones that were just earned. changed: false when nothing was added to what is saved.
