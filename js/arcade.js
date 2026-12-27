@@ -825,7 +825,7 @@
   // Best scores (localStorage "arcade:<board>"), the streak and badges ("arcade:progress", js/progress.js) and the Fishing
   // book ("arcade:fishbook") are kept on each device. With a leaderboard name they are also kept with the name on the server
   // (POST /api/profile in leaderboard/worker.js), so they follow the player to every phone and computer.
-  // How far the player got inside Flip Rider, Stick Swing and Hot Dog Rush goes along too (see SAVES).
+  // How far the player got inside Flip Rider, Stick Swing, Hot Dog Rush and Bottle Flip goes along too (see SAVES).
   // sync() gets the server's copy, merges it with this device's (the better best score, the longer streak, every badge),
   // and saves the result on both sides. It runs on page load, after typing a name and PIN, and a few seconds after a game.
   // "arcade:synced-as" remembers whose scores this device holds. "Switch player" puts them away under that name and empties
@@ -922,7 +922,7 @@
      "arcade:saves-seen" keeps the save that this device and the server had in common last. It is only used when two saves are
      equally far (say, another bike was picked: the side that changed goes first), and to know if something has to go up.
      A new game: add it here, list its key in OWN_SAVES, and let the game read its save again when 'saves' comes. Its save must
-     say how far it is, also after "start over" (see starts), and stay small (these three are about 4,000 letters together):
+     say how far it is, also after "start over" (see starts), and stay small (these four are about 4,500 letters together):
      the server takes at most 20,000 for everything of a name. ok(): is it a save at all? */
   const COPY_MOST = 19000;
   const least = (x, y) => (num(x) > 0 && !(num(y) > 0 && num(y) < num(x)) ? num(x) : num(y)); // The shorter time. 0 is no time.
@@ -950,6 +950,12 @@
       const best = {};
       for (const [i, t] of [first, second].flatMap((s) => Object.entries(isObj(s.best) ? s.best : {}))) if (num(t) > 0) best[i] = least(best[i], t);
       return { ...further(first, second, (s) => [num(s.open)]), best };
+    } },
+    // Nothing to spend here either: every open level, and the bottle caps found on both devices.
+    bottleflip: { key: 'arcade:bottleflip-save', ok: (s) => isObj(s.caps) || num(s.open) > 0, both(first, second) {
+      const caps = {}, most = (k) => Math.max(num(first[k]), num(second[k]));
+      for (const [i, m] of [first, second].flatMap((s) => Object.entries(isObj(s.caps) ? s.caps : {}))) caps[i] = num(caps[i]) | num(m);
+      return { ...further(first, second, (s) => [num(s.open), total(s.caps)]), open: most('open'), seen: most('seen'), caps };
     } },
     // One stand, whole. starts: how many times the player started over from day 1. A new start wins from the old stand, except on
     // a device that this name is new on (met: false): there it can be the count of somebody else who played as a guest.
@@ -1035,11 +1041,11 @@
     writeJSON('arcade:outbox', left.concat(added).slice(-150));
     return !bad;
   }
-  // Each name on a shared device has its own of these: how far they are in a game (SAVES sends three of them to the player's
+  // Each name on a shared device has its own of these: how far they are in a game (SAVES sends four of them to the player's
   // other devices, the rest stays here), today's ladder, Wingsuit's records and the bests that have no leaderboard. While a
   // player is away theirs wait under <key>@<name> (empty: that player had none).
   const OWN_SAVES = ['arcade:fliprider-levels', 'arcade:ladder-days', 'arcade:ladder', 'wingsuit.flightRecords.v1', 'arcade:rhythm-save', 'territory:save',
-    'arcade:towergrind', 'arcade:towergrindwave', 'arcade:slicerelax', 'arcade:lights-fast', 'arcade:ski-outfit', 'dunkduel-save', 'arcade:stickswing-levels', 'arcade:hotdog:save', SEEN,
+    'arcade:towergrind', 'arcade:towergrindwave', 'arcade:slicerelax', 'arcade:lights-fast', 'arcade:ski-outfit', 'dunkduel-save', 'arcade:stickswing-levels', 'arcade:hotdog:save', 'arcade:bottleflip-save', SEEN,
     'arcade:talk']; // The last one is the key to this player's private chats with the owner (js/talk.js): the next player on a shared computer must not see them.
   // Flip Rider's ghosts (your best run of a level, one key per level) go along with its levels. who: '' for the ones in use now,
   // '@<name>' for the ones that wait for that player.
@@ -1425,7 +1431,7 @@
   // (Pong only beside the game: its bat follows how high the finger is, so under the game it would stick at the bottom.)
   // (Start Lights is here and not in ANYWHERE because it also wants to know where the finger is: its menu and the two players.)
   // A mouse that slips off the edge of the first four keeps moving the bat or the ship too.
-  const ANYWHERE = new Set(['flappy', 'runner', 'stack', 'fishing', 'rhythm', 'stickswing']), SWIPE_ANYWHERE = new Set(['snake', 'muncher']);
+  const ANYWHERE = new Set(['flappy', 'runner', 'stack', 'fishing', 'rhythm', 'stickswing', 'bottleflip']), SWIPE_ANYWHERE = new Set(['snake', 'muncher']);
   const DRAG_ANYWHERE = new Set(['breakout', 'invaders', 'pong', 'pingpong', 'chase', 'territory', 'ski', 'lights']), MOUSE_ANYWHERE = new Set(['breakout', 'invaders', 'pong', 'pingpong']);
   const beside = (e) => { const r = cv.getBoundingClientRect(); return e.clientY > r.top && e.clientY < r.bottom; };
   let anyFinger = null;

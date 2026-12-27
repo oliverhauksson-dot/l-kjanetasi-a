@@ -101,6 +101,10 @@
     ['rjall', '🎧', 'Rhythm master', 'Finish all 15 levels of Rhythm Jumper.', () => !!P.flags.rjall],
     ['chain10', '⛓️', 'Strong link', 'Say back a chain of 10 words in Reaction Chain.', () => !!P.flags.chain10],
     ['chain20', '🐘', 'Never forgets', 'Say back a chain of 20 words in Reaction Chain.', () => !!P.flags.chain20],
+    ['flipcaps', '🧢', 'Cap collector', 'Find all 3 bottle caps of a level in Bottle Flip.', () => !!P.flags.flipcaps],
+    ['flipperfect', '👌', 'Perfect five', 'Land 5 perfect flips in a row in Bottle Flip.', () => !!P.flags.flipperfect],
+    ['flipdone', '💧', 'Bottle boss', 'Clear all 40 levels of Bottle Flip.', () => !!P.flags.flipdone],
+    ['flipgold', '🏅', 'Solid gold', 'Find all 120 bottle caps in Bottle Flip.', () => !!P.flags.flipgold],
     ['night', '🦉', 'Night owl', 'Finish a game between midnight and 5 am.', () => !!P.flags.night],
     ['sleigh67', '🤷', 'How Did You Find This?', 'Get exactly 67 in Sleigh Ride.', () => !!P.flags.sleigh67, true],
   ];
