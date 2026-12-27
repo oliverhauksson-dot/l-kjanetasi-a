@@ -101,8 +101,15 @@
     ['rjall', '🎧', 'Rhythm master', 'Finish all 15 levels of Rhythm Jumper.', () => !!P.flags.rjall],
     ['chain10', '⛓️', 'Strong link', 'Say back a chain of 10 words in Reaction Chain.', () => !!P.flags.chain10],
     ['chain20', '🐘', 'Never forgets', 'Say back a chain of 20 words in Reaction Chain.', () => !!P.flags.chain20],
+    ['fish10', '🐟', 'Good catch', 'Find 10 kinds of fish in Fishing.', () => !!P.flags.fish10],
+    ['fish40', '🎣', 'Fish expert', 'Find 40 kinds of fish in Fishing.', () => !!P.flags.fish40],
+    ['fishall', '📖', 'The whole book', 'Find every fish of all six places in Fishing.', () => !!P.flags.fishall],
+    ['treasure', '💰', 'Treasure hunter', 'Open a treasure chest in Fishing.', () => !!P.flags.treasure],
+    ['legendfish', '🌟', 'Living legend', 'Catch a legendary fish in Fishing.', () => !!P.flags.legendfish],
+    ['rumourfish', '🗞️', 'It was true!', 'Catch the fish from the rumour of the day in Fishing.', () => !!P.flags.rumourfish],
     ['night', '🦉', 'Night owl', 'Finish a game between midnight and 5 am.', () => !!P.flags.night],
     ['sleigh67', '🤷', 'How Did You Find This?', 'Get exactly 67 in Sleigh Ride.', () => !!P.flags.sleigh67, true],
+    ['secretfish', '👻', 'Who Was That?', 'Catch a secret fish in Fishing.', () => !!P.flags.secretfish, true],
   ];
   // Checks every badge and returns the ones that were just earned. changed: false when nothing was added to what is saved.
   function check(changed = true) {

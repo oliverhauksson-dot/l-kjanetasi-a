@@ -944,8 +944,18 @@
   const wide = () => V.W / 400;
 
   // A drawing that never changes is painted once, into a picture of its own (Arcade.cached), and copied from then on.
-  const painted = (key, w, h, draw) => { w = Math.max(1, Math.ceil(w)); h = Math.max(1, Math.ceil(h)); return Arcade.cached('fish/' + key + ' ' + w + 'x' + h, w, h, (c) => { const was = g, m = mono; g = c; mono = null; try { draw(w, h); } finally { g = was; mono = m; } }); };
-  const put = (img, x, y, w, h) => g.drawImage(img, x, y, Math.ceil(w), Math.ceil(h));
+  const painted = (key, w, h, draw) => { w = Math.max(1, Math.ceil(w)); h = Math.max(1, Math.ceil(h)); return Arcade.cached('fish/' + key + ' ' + w + 'x' + h, w, h, (c) => { const was = g, m = mono; g = c; mono = null; g.save(); try { draw(w, h); } finally { g.restore(); g = was; mono = m; } }); };
+  // Copies it to its place. When it is just as sharp as the screen it goes over pixel by pixel: ten times quicker without a graphics card.
+  const put = (img, x, y, w, h) => {
+    const m = g.getTransform(); if (m.b || m.c || Math.abs(m.a - img.dpr) > 1e-4 || Math.abs(m.d - img.dpr) > 1e-4) { g.drawImage(img, x, y, Math.ceil(w), Math.ceil(h)); return; }
+    g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(img, Math.round(m.e + x * m.a), Math.round(m.f + y * m.d)); g.setTransform(m);
+  };
+  // One that changes now and then: painted again, in the same picture, as soon as its stamp is another one. That is what keeps
+  // the game quick on a phone: the land, the fish and the buttons are only painted when there is something new to see.
+  function slowly(key, w, h, stamp, draw) {
+    const layer = painted(key, w, h, draw); if (layer.stamp === undefined || layer.stamp === stamp) { layer.stamp = stamp; return layer; }
+    const was = g; g = layer.getContext('2d'); g.clearRect(0, 0, w + 1, h + 1); g.save(); try { draw(w, h); } finally { g.restore(); g = was; } layer.stamp = stamp; return layer;
+  }
 
   /* The colours of a place: [day, evening, night], each from the top to the bottom. land: how the evening and the night colour the land. */
   const LAND = ['rgba(255,112,64,.3)', 'rgba(14,18,66,.68)'];
@@ -1069,7 +1079,7 @@
   const world = {
     place: 'pine', hour: 9, sky: 'clear', mood: { clear: 1 }, t: 0, clouds: [], flash: 0, bolt: null, bang: 3, fall: [], embers: [], streak: null, wind: 0, shape: '',
     // Straight to this weather, without a change that can be seen.
-    set(place, hour, sky) { if (place !== this.place) Arcade.dropLayers((k) => /^fish\/(far|under|sky)/.test(k)); this.place = place; this.hour = hour; this.sky = sky; this.mood = { [sky]: 1 }; this.embers = []; this.streak = null; this.bolt = null; this.flash = 0; },
+    set(place, hour, sky) { if (place !== this.place) Arcade.dropLayers((k) => /^fish\/(far|under|sky|swim)/.test(k)); this.place = place; this.hour = hour; this.sky = sky; this.mood = { [sky]: 1 }; this.embers = []; this.streak = null; this.bolt = null; this.flash = 0; },
     of(...ids) { return ids.reduce((s, k) => s + (this.mood[k] || 0), 0); },
     sum(table) { let s = 0; for (const k in this.mood) s += (table[k] || 0) * this.mood[k]; return s; },
     light() { return lightAt(this.hour); },
@@ -1098,26 +1108,33 @@
       const S = SCENE[this.place], L = this.light(), grey = this.sum(GLOOM) * (1 - L.n * 0.35), wet = grey * 0.5;
       return { S, L, grey, top: three(S.sky, 0, L, grey), low: three(S.sky, 1, L, grey), sea: three(S.sea, 0, L, wet), deep: three(S.sea, 1, L, wet) };
     },
+    // Changes a few times a second, and faster while the light or the weather changes: then the slow pictures are painted again.
+    stamp() { return this.place + Math.floor(this.t * (game.nap || Object.keys(this.mood).length > 1 ? 20 : 4)); },
     drawSky(c) {
-      const { W, SURF } = V, { S, L, grey } = c, t = calm() ? 0 : this.t;
-      g.fillStyle = shade(0, 0, 0, SURF, c.top, c.low); g.fillRect(0, 0, W, SURF);
-      const dark = L.n * (1 - Math.min(1, grey * 1.5));
-      if (dark > 0.03) { g.globalAlpha = dark; put(painted('skystars', W, SURF, () => { dice = 11; for (let i = 0; i < W * SURF / 760; i++) { const r = rnd(0.5, 1.3); el(rnd(0, W), rnd(0, SURF * 0.86), r); fill(fade('#ffffff', rnd(0.35, 0.95))); } }), 0, 0, W, SURF); g.fillStyle = '#fff'; for (let i = 0; i < 7; i++) { g.globalAlpha = dark * (0.35 + 0.65 * Math.abs(Math.sin(t * 1.3 + i * 1.9))); spark((i * 0.137 + 0.06) % 1 * W, (0.08 + (i * 0.31) % 0.5) * SURF, 4.4); g.fill(); } g.globalAlpha = 1; }
-      // The sun goes over the lake from morning to evening, the moon follows it at night.
-      const h = this.hour, up = (from, to) => (h - from + (h < from ? 24 : 0)) / (to - from), sun = up(5, 21), moon = up(20.5, 30);
-      if (sun < 1) { const x = W * (0.2 + sun * 0.7), y = SURF * (0.98 - Math.sin(sun * Math.PI) * 0.72), k = 1 - grey * 0.75; g.globalAlpha = k; glow(x, y, 74, L.d > 0.5 ? '#ffb46a' : '#fff3b0', 0.75); el(x, y, 18); fill(mix('#fff6c4', '#ffa24a', L.d)); g.globalAlpha = 1; }
-      if (moon < 1) { const x = W * (0.24 + moon * 0.6), y = SURF * (0.92 - Math.sin(clamp(moon, 0, 1) * Math.PI) * 0.7); g.globalAlpha = L.n * (1 - grey * 0.8); glow(x, y, 60, '#cfe0ff', 0.5); el(x, y, 15); fill('#f6f3df'); for (const [a, b, r] of [[-5, -4, 3.4], [4, 3, 2.6], [-2, 6, 2]]) { el(x + a, y + b, r); fill('#dcd8bd'); } g.globalAlpha = 1; }
+      const { W, SURF } = V, { S, L, grey } = c, t = calm() ? 0 : this.t, dark = L.n * (1 - Math.min(1, grey * 1.5));
+      put(slowly('skyback', W + 1, SURF + 1, this.stamp(), () => { // One pixel bigger than it has to be, so that no edge ever shows.
+        g.fillStyle = shade(0, 0, 0, SURF, c.top, c.low); g.fillRect(0, 0, W + 1, SURF + 1);
+        if (dark > 0.03) { g.globalAlpha = dark; put(painted('skystars', W, SURF, () => { dice = 11; for (let i = 0; i < W * SURF / 760; i++) { const r = rnd(0.5, 1.3); el(rnd(0, W), rnd(0, SURF * 0.86), r); fill(fade('#ffffff', rnd(0.35, 0.95))); } }), 0, 0, W, SURF); g.globalAlpha = 1; }
+        // The sun goes over the lake from morning to evening, the moon follows it at night.
+        const h = this.hour, up = (from, to) => (h - from + (h < from ? 24 : 0)) / (to - from), sun = up(5, 21), moon = up(20.5, 30);
+        if (sun < 1) { const x = W * (0.2 + sun * 0.7), y = SURF * (0.98 - Math.sin(sun * Math.PI) * 0.72); g.globalAlpha = 1 - grey * 0.75; glow(x, y, 74, L.d > 0.5 ? '#ffb46a' : '#fff3b0', 0.75); el(x, y, 18); fill(mix('#fff6c4', '#ffa24a', L.d)); g.globalAlpha = 1; }
+        if (moon < 1) { const x = W * (0.24 + moon * 0.6), y = SURF * (0.92 - Math.sin(clamp(moon, 0, 1) * Math.PI) * 0.7); g.globalAlpha = L.n * (1 - grey * 0.8); glow(x, y, 60, '#cfe0ff', 0.5); el(x, y, 15); fill('#f6f3df'); for (const [a, b, r] of [[-5, -4, 3.4], [4, 3, 2.6], [-2, 6, 2]]) { el(x + a, y + b, r); fill('#dcd8bd'); } g.globalAlpha = 1; }
+      }), 0, 0, W + 1, SURF + 1);
+      if (dark > 0.03) { g.fillStyle = '#fff'; for (let i = 0; i < 7; i++) { g.globalAlpha = dark * (0.35 + 0.65 * Math.abs(Math.sin(t * 1.3 + i * 1.9))); spark((i * 0.137 + 0.06) % 1 * W, (0.08 + (i * 0.31) % 0.5) * SURF, 4.4); g.fill(); } g.globalAlpha = 1; }
       if (this.streak) { const s = this.streak, k = s.k, x = s.x - k * 190, y = s.y + k * 80; g.globalAlpha = Math.sin(k * Math.PI); g.beginPath(); g.moveTo(x, y); g.lineTo(x + 60, y - 25); g.strokeStyle = shade(x, y, x + 60, y - 25, 'rgba(255,255,255,.95)', 'rgba(160,200,255,0)'); g.lineWidth = 2.6; g.lineCap = 'round'; g.stroke(); spark(x, y, 6); fill('#fff'); g.globalAlpha = 1; }
       this.drawAurora(L); this.drawRainbow();
-      const cover = this.sum(COVER), cloud = painted('skycloud', 170, 74, () => { for (const [x, y, r] of [[40, 48, 22], [70, 34, 28], [106, 38, 25], [134, 50, 18], [84, 52, 22], [58, 54, 18]]) { el(x, y, r * 1.12, r * 0.78); fill('#ffffff'); } });
-      const cloudy = painted('skycloud' + (L.n > 0.5 ? 'n' : L.d > 0.5 ? 'd' : grey > 0.3 ? 'g' : 'w'), 170, 74, () => { g.drawImage(cloud, 0, 0, 170, 74); g.globalCompositeOperation = 'source-atop'; g.fillStyle = shade(0, 14, 0, 74, L.n > 0.5 ? 'rgba(52,66,112,.9)' : L.d > 0.5 ? 'rgba(255,206,176,.75)' : grey > 0.3 ? 'rgba(160,172,188,.85)' : 'rgba(255,255,255,0)', L.n > 0.5 ? 'rgba(28,36,74,.95)' : L.d > 0.5 ? 'rgba(214,120,140,.8)' : grey > 0.3 ? 'rgba(104,116,138,.95)' : 'rgba(176,212,240,.7)'); g.fillRect(0, 0, 170, 74); });
+      const cover = this.sum(COVER), look = L.n > 0.5 ? 3 : L.d > 0.5 ? 2 : grey > 0.3 ? 1 : 0, cloudy = painted('skycloud' + look, 170, 74, () => {
+        for (const [x, y, r] of [[40, 48, 22], [70, 34, 28], [106, 38, 25], [134, 50, 18], [84, 52, 22], [58, 54, 18]]) { el(x, y, r * 1.12, r * 0.78); fill('#ffffff'); }
+        g.globalCompositeOperation = 'source-atop'; g.fillStyle = shade(0, 14, 0, 74, ...[['rgba(255,255,255,0)', 'rgba(176,212,240,.7)'], ['rgba(160,172,188,.85)', 'rgba(104,116,138,.95)'], ['rgba(255,206,176,.75)', 'rgba(214,120,140,.8)'], ['rgba(52,66,112,.9)', 'rgba(28,36,74,.95)']][look]); g.fillRect(0, 0, 170, 74);
+      });
       for (const q of this.clouds) { const a = clamp((cover - q.at) * 5 + 0.5, 0, 1) * 0.92; if (a <= 0) continue; g.globalAlpha = a; g.drawImage(cloudy, q.x - 85 * q.s, q.y - 37 * q.s, 170 * q.s, 74 * q.s); } g.globalAlpha = 1;
       if (this.bolt) { path(this.bolt.p, false); stroke('rgba(200,220,255,.5)', 7); stroke('#ffffff', 2.4); }
-      // The land behind the lake, once in daylight and once each in the colours of the evening and the night.
-      const land = (v) => painted('far' + this.place + v, W, SURF, () => { S.far(W, SURF); if (v) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = LAND[v - 1]; g.fillRect(0, 0, W, SURF); } });
-      put(land(0), 0, 0, W, SURF); for (const [v, a] of [[1, L.d], [2, L.n]]) if (a > 0.02) { g.globalAlpha = a; put(land(v), 0, 0, W, SURF); } g.globalAlpha = 1;
-      if (grey > 0.04) { g.globalAlpha = grey * 0.42; put(painted('fargrey' + this.place, W, SURF, () => { S.far(W, SURF); g.globalCompositeOperation = 'source-in'; g.fillStyle = L.n > 0.5 ? '#0d1322' : '#8b97a6'; g.fillRect(0, 0, W, SURF); }), 0, 0, W, SURF); g.globalAlpha = 1; }
-      const shine = this.place === 'ember' ? Math.max(0.3 + 0.12 * Math.sin(t * 1.7), L.n * 0.7, this.of('lava')) : Math.max(L.n, L.d * 0.8); if (shine > 0.05) { g.globalAlpha = shine; put(painted('farlights' + this.place, W, SURF, () => S.lights(W, SURF)), 0, 0, W, SURF); g.globalAlpha = 1; }
+      // The land behind the lake, in the colours of the hour and the weather, with its lights on when it gets dark.
+      put(slowly('skyland', W + 1, SURF + 1, this.stamp(), () => {
+        put(painted('far' + this.place, W + 1, SURF + 1, () => S.far(W + 1, SURF)), 0, 0, W + 1, SURF + 1); g.globalCompositeOperation = 'source-atop';
+        for (const [q, a] of [[LAND[0], L.d], [LAND[1], L.n], [L.n > 0.5 ? '#0d1322' : '#8b97a6', grey * 0.42]]) if (a > 0.02) { g.globalAlpha = a; g.fillStyle = q; g.fillRect(0, 0, W + 1, SURF + 1); }
+        g.globalCompositeOperation = 'source-over'; const shine = this.place === 'ember' ? Math.max(0.3, L.n * 0.7, this.of('lava')) : Math.max(L.n, L.d * 0.8); if (shine > 0.05) { g.globalAlpha = shine; put(painted('farlights' + this.place, W, SURF, () => S.lights(W, SURF)), 0, 0, W, SURF); } g.globalAlpha = 1;
+      }), 0, 0, W + 1, SURF + 1);
       if (this.place === 'deep' && L.n > 0.2) { const s = SURF / 190, x = W * 0.76, y = SURF - 116 * s, a = Math.sin(t * 0.6); g.globalAlpha = L.n * 0.3 * Math.abs(a); g.beginPath(); g.moveTo(x, y); g.lineTo(x + a * W * 0.7, y - 34 * s); g.lineTo(x + a * W * 0.7, y + 40 * s); g.closePath(); g.fillStyle = shade(x, 0, x + a * W * 0.7, 0, 'rgba(255,240,180,.95)', 'rgba(255,240,180,0)'); g.fill(); g.globalAlpha = 1; }
       if (this.place === 'ember') { for (let i = 0; i < 4; i++) { const k = (t * 0.08 + i / 4) % 1; el(W * 0.66 + Math.sin(k * 5 + i) * 10 + k * 30, SURF * (0.22 - k * 0.3), 8 + k * 22, 6 + k * 14); fill('rgba(70,52,66,' + (0.42 * (1 - k)).toFixed(2) + ')'); } for (const e of this.embers) { g.globalAlpha = clamp(e.life, 0, 1); el(e.x, e.y, 2.1); fill('#ffd257'); } g.globalAlpha = 1; }
       if (this.place === 'marsh' && L.n > 0.2) for (let i = 0; i < 12; i++) { const x = (i * 0.0831 + 0.12) % 1 * W + Math.sin(t * 0.5 + i * 2) * 16, y = SURF * (0.52 + 0.4 * ((i * 0.37) % 1)) + Math.cos(t * 0.7 + i) * 8, a = L.n * (0.3 + 0.7 * Math.max(0, Math.sin(t * 1.6 + i * 1.7))); g.globalAlpha = a; glow(x, y, 9, '#e8ff7a', 0.9); el(x, y, 1.5); fill('#fbffd0'); g.globalAlpha = 1; }
@@ -1132,21 +1149,23 @@
     drawRainbow() { const a = this.of('rainbow'); if (a < 0.02) return; const { W, SURF } = V, r = Math.min(W * 0.4, SURF * 1.06), x = W * 0.56, y = SURF + 14; ['#ff5c6e', '#ffa53c', '#ffe94a', '#5fd66a', '#4fb4ff', '#a56bf0'].forEach((c, i) => { g.beginPath(); g.arc(x, y, r - i * 5, Math.PI, TAU); g.strokeStyle = fade(c, 0.62 * a); g.lineWidth = 5.4; g.stroke(); }); },
     // Everything under the surface that isn't a fish.
     drawSea(c) {
-      const { W, H, SURF, BOTTOM } = V, { S, L } = c, t = calm() ? 0 : this.t, up = 150;
-      g.fillStyle = shade(0, SURF, 0, BOTTOM, c.sea, c.deep); g.fillRect(0, SURF, W, H - SURF);
-      const day = (1 - L.n) * (1 - c.grey * 0.8) * (S.dark ? 0.5 : 1); if (day > 0.05) for (let i = 0; i < Math.round(W / 90); i++) { const x = 90 + i * 92 + Math.sin(t * 0.5 + i) * 14; path([x, SURF, x + 30, SURF, x - 26, BOTTOM - 40, x - 78, BOTTOM - 40]); g.fillStyle = shade(0, SURF, 0, BOTTOM - 40, 'rgba(255,255,255,' + (0.13 * day).toFixed(3) + ')', 'rgba(255,255,255,0)'); g.fill(); }
-      const floor = (v) => painted('under' + this.place + v, W, H - BOTTOM + up, (w, h) => { S.under(w, h, up); if (v) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(8,12,52,.6)'; g.fillRect(0, 0, w, h); } });
-      const far = shade(0, SURF, 0, BOTTOM, fade(c.deep, 0), fade(c.deep, 0.5));
-      put(floor(0), 0, BOTTOM - up, W, H - BOTTOM + up); if (L.n > 0.02) { g.globalAlpha = L.n; put(floor(1), 0, BOTTOM - up, W, H - BOTTOM + up); g.globalAlpha = 1; }
-      if (S.shine) { g.globalAlpha = 0.78 + 0.22 * Math.sin(t * 1.5); put(painted('under' + this.place + 's', W, H - BOTTOM + up, (w, h) => S.shine(w, h, up)), 0, BOTTOM - up, W, H - BOTTOM + up); g.globalAlpha = 1; }
-      if (this.place === 'deep' || this.place === 'ember') { const k = 0.5 + 0.5 * Math.sin(t * 1.5); g.globalAlpha = 0.25 + 0.3 * k; glow(W * 0.5, BOTTOM + 20, W * 0.4, this.place === 'deep' ? '#2fb8d8' : '#ff6a24', 0.35); g.globalAlpha = 1; }
-      this.weeds(S, W, BOTTOM, BOTTOM - SURF, L.n > 0.5);
-      g.fillStyle = far; g.fillRect(0, SURF, W, BOTTOM - SURF);
+      const { W, H, SURF, BOTTOM } = V, { S, L } = c, t = calm() ? 0 : this.t, up = 150, low = H - BOTTOM + up;
+      put(slowly('undersea', W + 1, H - SURF + 1, this.stamp(), () => {
+        g.translate(0, -SURF); put(painted('under' + this.place, W + 1, low + 1, () => S.under(W + 1, low + 1, up)), 0, BOTTOM - up, W + 1, low + 1);
+        if (L.n > 0.02) { g.globalCompositeOperation = 'source-atop'; g.globalAlpha = L.n; g.fillStyle = 'rgba(8,12,52,.6)'; g.fillRect(0, SURF, W + 1, H - SURF + 1); g.globalAlpha = 1; }
+        g.globalCompositeOperation = 'destination-over'; g.fillStyle = shade(0, SURF, 0, BOTTOM, c.sea, c.deep); g.fillRect(0, SURF, W + 1, H - SURF + 1); g.globalCompositeOperation = 'source-over';
+        const day = (1 - L.n) * (1 - c.grey * 0.8) * (S.dark ? 0.5 : 1); if (day > 0.05) for (let i = 0; i < Math.round(W / 90); i++) this.ray(90 + i * 92 + Math.sin(t * 0.5 + i) * 14, SURF, BOTTOM - 40, 0.13 * day);
+        g.fillStyle = shade(0, SURF, 0, BOTTOM, fade(c.deep, 0), fade(c.deep, 0.5)); g.fillRect(0, SURF, W + 1, BOTTOM - SURF);
+      }), 0, SURF, W + 1, H - SURF + 1);
+      if (S.shine) { g.globalAlpha = 0.78 + 0.22 * Math.sin(t * 1.5); put(painted('under' + this.place + 's', W, low, (w, h) => { S.shine(w, h, up); glow(w * 0.5, up + 20, w * 0.4, this.place === 'deep' ? '#2fb8d8' : '#ff6a24', 0.13); }), 0, BOTTOM - up, W, low); g.globalAlpha = 1; }
+      this.weeds(S, W, BOTTOM, BOTTOM - SURF, L.n > 0.5, c.deep);
       if (S.vents) for (const x of S.vents) for (let i = 0; i < 5; i++) { const k = (t * 0.22 + i / 5) % 1; el(x * W + Math.sin(k * 9 + i) * 7, BOTTOM - 26 - k * (BOTTOM - SURF - 40), 1.6 + k * 2.6); fill('rgba(255,190,120,' + (0.5 * (1 - k)).toFixed(2) + ')'); }
     },
+    // A ray of sunlight that falls into the water, from y down to end. a: how bright.
+    ray(x, y, end, a) { path([x, y, x + 30, y, x - 26, end, x - 78, end]); g.fillStyle = shade(0, y, 0, end, 'rgba(255,255,255,' + a.toFixed(3) + ')', 'rgba(255,255,255,0)'); g.fill(); },
     // The water plants of a place sway along the bottom. high: how deep the water is.
-    weeds(S, w, y, high, dark) {
-      const t = calm() ? 0 : this.t; for (const [x, h, k] of S.plants) { const px = x * w, q = h * 1.35 * high / 334, a = Math.sin(t * 1.3 + x * 40) * 0.12 * q, b = Math.sin(t * 1.3 + x * 40 + 1) * 0.16 * q; for (const s of [-1, 0, 1]) { const l = q * (s ? 0.66 : 1); g.beginPath(); g.moveTo(px + s * 4, y + 8); g.quadraticCurveTo(px + s * 9 + a, y - l * 0.5, px + s * 11 + b, y - l); stroke(dark ? mix(S.weed[k], '#0a1440', 0.5) : S.weed[k], s ? 3 : 4.2); } }
+    weeds(S, w, y, high, dark, deep) {
+      const t = calm() ? 0 : this.t; for (const [x, h, k] of S.plants) { const px = x * w, q = h * 1.35 * high / 334, a = Math.sin(t * 1.3 + x * 40) * 0.12 * q, b = Math.sin(t * 1.3 + x * 40 + 1) * 0.16 * q; for (const s of [-1, 0, 1]) { const l = q * (s ? 0.66 : 1); g.beginPath(); g.moveTo(px + s * 4, y + 8); g.quadraticCurveTo(px + s * 9 + a, y - l * 0.5, px + s * 11 + b, y - l); stroke(dark ? mix(S.weed[k], '#0a1440', 0.5) : deep ? mix(S.weed[k], deep, 0.3) : S.weed[k], s ? 3 : 4.2); } }
     },
     // The surface: a bright line with waves, glints of the sun or the moon, and what floats on it.
     wave(x) { const s = 1.2 + this.of('storm') * 2.6 + this.of('rain') * 0.6; return Math.sin(x * 0.06 + this.t * 2) * s + Math.sin(x * 0.023 - this.t * 1.3) * s * 0.6; },
@@ -1199,7 +1218,7 @@
     labels() { const r = this.mode === 'round', a = $('#slabel'), b = $('#blabel'); if (a) a.textContent = r ? 'Points' : 'Fish found'; if (b) b.textContent = r ? 'Best' : '60 s best'; setScore(r ? this.score : found()); },
     // The round has a shape of its own (400 x 560), so the canvas gets the new shape when the mode changes.
     shape() { const w = V.W, h = V.H; V.iw = 0; layout(); if (V.W !== w || V.H !== h) window.dispatchEvent(new Event('resize')); },
-    repaint() { if (this.fish && !Arcade.playing()) try { this.draw(); } catch (e) {} },
+    repaint() { Arcade.dropLayers((k) => /^fish\/(kept|letter|back)/.test(k)); if (this.fish && !Arcade.playing()) try { this.draw(); } catch (e) {} },
     get adv() { return this.mode !== 'round'; },
 
     // Everything of the lake back to the start: no line out, new fish.
@@ -1214,16 +1233,16 @@
       this.secretT = 0; this.rumourT = 0; this.topT = 0;
     },
     toMenu() {
-      this.mode = 'menu'; this.panel = null; this.news = []; this.shape(); this.lake(); this.sel = ''; this.keys = false;
+      this.mode = 'menu'; this.panel = null; this.news = []; this.lake(); this.shape(); this.sel = ''; this.keys = false;
       this.arrive(me.w, true); this.labels();
     },
     startAdventure(place) {
       if (place && openPlace(place) && place !== me.w) { me.w = place; save(true); }
-      this.mode = 'adv'; this.panel = null; this.shape(); this.lake(); this.arrive(me.w); this.labels(); this.firstCast = !me.m.fish;
+      this.mode = 'adv'; this.panel = null; this.lake(); this.shape(); this.arrive(me.w); this.labels(); this.firstCast = !me.m.fish;
       const r = rumour(); if (r.at === me.w && !r.done) this.tell(FISH[r.id].name + ' was seen here today!', 'rumour');
     },
     startRound() {
-      this.mode = 'round'; this.panel = null; this.shape(); this.lake();
+      this.mode = 'round'; this.panel = null; this.lake(); this.shape();
       this.t = 0;              // Seconds since the round started (also drives animations).
       this.left = ROUND;       // Seconds left.
       this.score = 0; this.count = 0;
@@ -1741,8 +1760,15 @@
     else if (o.icon && o.label && !o.row) { icon(o.icon, cx, y + h * 0.4, o.s || 0.95); text(o.label, cx, y + h - 11, o.size || 13, { ...look, max: w - 6 }); }
     else if (o.icon && o.label) { const s = o.size || 18, l = Math.min(w - 50, widthOf(o.label, s)); icon(o.icon, cx - l / 2 - 8, cy, o.s || 0.95); text(o.label, cx + 14, cy, s, { ...look, max: w - 50 }); }
     else if (o.icon) icon(o.icon, cx, cy, o.s || 0.9); else { text(o.label, cx, o.sub ? cy - 8 : cy, o.size || 18, { ...look, max: w - 14 }); if (o.sub) text(o.sub, cx, cy + 13, 13, { ...look, max: w - 14 }); }
-    if (o.mark) { const b = calm() ? 0 : Math.abs(Math.sin(game.t * 3)) * 2; el(x + w - 5, y + 5 - b, 9); fill('#ee3f4a'); stroke(INK, 2.2); text('!', x + w - 5, y + 5 - b, 13, { c: '#fff' }); }
+    if (o.mark) { el(x + w - 5, y + 5, 9); fill('#ee3f4a'); stroke(INK, 2.2); text('!', x + w - 5, y + 5, 13, { c: '#fff' }); }
     g.restore();
+  }
+
+  // A part of the screen with buttons that is only painted again when its stamp changes, or when a button is touched.
+  function kept(key, x, y, w, h, stamp, draw) {
+    let mine = null; stamp += '|' + (game.down ? game.down.id : game.keys ? 'k' + game.sel : game.hot);
+    const img = slowly('kept' + key, w, h, stamp, () => { const from = btns.length; g.translate(-x, -y); draw(); mine = btns.splice(from); }); if (mine) img.btns = mine;
+    btns.push(...img.btns); put(img, x, y, w, h);
   }
 
   // Paints a fish around 0, 0 that is len pixels long. shadow: the one colour of a fish that isn't found yet.
@@ -1750,15 +1776,21 @@
     g.save(); const s = len / 100; g.scale(s, s); mono = shadow || null;
     try { if (id === 'boot') ART.boot({}, t); else if (id === 'chest') { g.scale(2.1, 2.1); chestArt(0); } else { const a = FISH[id].art; ART[a[0]](a[1], t); } } finally { mono = null; g.restore(); }
   }
-  // Where the picture of a fish really is: fins and tails stick out, a seahorse stands up. Looked up once, on a small canvas.
+  // Where the picture of a fish really is: fins and tails stick out, a seahorse stands up. Looked up once, on a small canvas, with a
+  // few moments of its swimming on top of each other. ink: only the fish itself, all: with everything that glows around it.
   const BOXES = {};
-  function boxOf(id) {
-    if (BOXES[id]) return BOXES[id];
-    const c = document.createElement('canvas'), was = g, s = 0.5; c.width = 170; c.height = 140; const q = c.getContext('2d', { willReadFrequently: true });
-    g = q; q.translate(85, 70); try { paintFish(id, 100 * s, 0.6, '#000000'); } finally { g = was; }
-    const d = q.getImageData(0, 0, 170, 140).data; let x0 = 170, x1 = 0, y0 = 140, y1 = 0;
-    for (let y = 0; y < 140; y++) for (let x = 0; x < 170; x++) if (d[(y * 170 + x) * 4 + 3] > 60) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
-    return (BOXES[id] = { x: ((x0 + x1) / 2 - 85) / s, y: ((y0 + y1) / 2 - 70) / s, w: (x1 - x0 + 2) / s, h: (y1 - y0 + 2) / s });
+  function boxOf(id, all) {
+    const key = id + (all ? '+' : ''); if (BOXES[key]) return BOXES[key];
+    const c = document.createElement('canvas'), was = g, s = 0.4, w = 160, h = 130; c.width = w; c.height = h; const q = c.getContext('2d', { willReadFrequently: true });
+    g = q; q.translate(w / 2, h / 2); try { for (let i = 0; i < (all ? 12 : 1); i++) paintFish(id, 100 * s, 0.6 + i * 0.53, all ? null : '#000000'); } finally { g = was; }
+    const d = q.getImageData(0, 0, w, h).data, low = all ? 5 : 60; let x0 = w, x1 = 0, y0 = h, y1 = 0;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > low) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    return (BOXES[key] = { x: ((x0 + x1) / 2 - w / 2) / s, y: ((y0 + y1) / 2 - h / 2) / s, w: (x1 - x0 + 2) / s, h: (y1 - y0 + 2) / s });
+  }
+  // A fish that swims: a picture of its own that is painted 20 times a second, whatever the screen does. slot: which of its kind.
+  function swimmer(id, len, t, shadow, slot) {
+    const b = boxOf(id, true), s = len / 100, w = Math.ceil(b.w * s + 8), h = Math.ceil(b.h * s + 8);
+    g.drawImage(slowly('swim' + id + slot, w, h, Math.floor(t * 20) + (shadow || ''), () => { g.translate(w / 2 - b.x * s, h / 2 - b.y * s); paintFish(id, len, t, shadow); }), b.x * s - w / 2, b.y * s - h / 2, w, h);
   }
   // A fish in the middle of a window of w x h pixels.
   function fishIn(id, x, y, w, h, t, shadow) { const b = boxOf(id), s = Math.min(w / b.w, h / b.h); g.save(); g.translate(x - b.x * s, y - b.y * s); paintFish(id, 100 * s, t, shadow); g.restore(); }
@@ -1777,14 +1809,18 @@
     draw() {
       layout(); world.fit(); g = ctx; mono = null; btns.length = 0; if (!me) load();
       if (this.panel && this.panel.id === 'tank') { this.drawTank(); return; }
+      // Behind a page the lake stands still: it is painted once, dark, when the page opens.
+      if (this.panel) { put(slowly('back', V.W + 1, V.H + 1, this.panel.key, () => { this.drawLake(); g.fillStyle = fade(INK, 0.6); g.fillRect(0, 0, V.W + 1, V.H + 1); }), 0, 0, V.W + 1, V.H + 1); this.drawPanel(); return; }
+      this.drawLake();
+      if (this.mode === 'menu') this.drawMenu(); else this.drawHud();
+    },
+    drawLake() {
       const c = world.colours();
       g.save(); if (this.shake && !calm()) g.translate(rand(-3, 3) * this.shake * 6, rand(-3, 3) * this.shake * 6);
       world.drawSky(c); world.drawSea(c); this.drawFish(c); world.drawSurface(c); this.drawRipples(); world.drawDock(); this.drawPeople(c); this.drawLine();
       for (const p of this.parts) { g.globalAlpha = clamp(p.life * 2, 0, 1); if (p.star) { spark(p.x, p.y, 4.6); fill(p.c); } else { el(p.x, p.y, p.s * 0.85); fill(p.c); } } g.globalAlpha = 1;
       world.drawFall(c); g.restore();
       if (this.flash) { g.fillStyle = 'rgba(255,244,176,' + (this.flash * 1.5).toFixed(2) + ')'; g.fillRect(0, 0, V.W, V.H); }
-      if (this.mode === 'menu') this.drawMenu(); else this.drawHud();
-      if (this.panel) this.drawPanel();
     },
 
     // The things on the bottom, the fish and the bubbles.
@@ -1792,17 +1828,17 @@
       const { SURF, BOTTOM } = V, mid = mix(c.sea, c.deep, 0.55), [r, q, b] = hex(mid), dark = r * 0.3 + q * 0.59 + b * 0.11 < 62;
       this.shadow = dark ? mix(mid, '#9fc4f0', 0.36) : mix(mid, '#050d22', 0.64); // A fish that isn't found yet: darker than the water, or lighter where the water is dark.
       const o = this.thing; if (o) { g.save(); g.translate(o.x, o.y - (o.kind === 'chest' ? 10 : 4)); g.rotate(o.kind === 'chest' ? 0.08 : -0.15); if (o.kind === 'chest') { glow(0, 0, 34, '#ffe14a', 0.35 + 0.2 * Math.sin(this.t * 3)); g.scale(0.62, 0.62); chestArt(0); } else { g.globalAlpha = 0.85; paintFish('boot', 26, 0); } g.restore(); }
-      for (const f of this.fish) this.drawOne(f);
+      const n = {}; for (const f of this.fish) this.drawOne(f, (n[f.kind] = (n[f.kind] || 0) + 1));
       if (this.eng && this.eng.junk && this.state === 'fight') { const e = this.eng; g.save(); g.translate(e.x, e.y); g.rotate(Math.sin(this.t * 5) * 0.2); paintFish(e.kind, e.kind === 'boot' ? 26 : 32, 0); g.restore(); }
       for (const a of this.bubbles) { el(a.x, a.y, a.r * 0.9 + 0.4); g.fillStyle = 'rgba(220,242,255,.3)'; g.fill(); g.strokeStyle = 'rgba(235,248,255,.6)'; g.lineWidth = 0.8; g.stroke(); }
     },
-    drawOne(f) {
+    drawOne(f, slot) {
       const k = stats(f.kind), deep = clamp((f.y - V.SURF) / (V.BOTTOM - V.SURF), 0, 1), hooked = f.state === 'hooked', hidden = this.adv && !has(f.kind), fast = hooked && this.run > 0;
       g.save(); g.translate(f.x, f.y);
       if (f.rumour) glow(0, 0, k.len * 0.95, '#ffd23f', 0.42 + 0.12 * Math.sin(this.t * 4)); else if (this.adv && FISH[f.kind].shiny) glow(0, 0, k.len * 0.75, '#fff2b0', 0.3);
       g.globalAlpha = hidden && f.kind === 'ghost' ? 0.14 : 1 - deep * (this.adv ? 0.16 : 0.3);
       if (hooked) g.rotate(Math.sin(this.t * (fast ? 30 : 12)) * (fast ? 0.3 : 0.12));
-      g.scale(f.dir * f.size, f.size); paintFish(f.kind, k.len, this.t * (hooked ? 2 : 1) + f.wob, hidden ? this.shadow : null); g.restore();
+      g.scale(f.dir * f.size, f.size); if (hooked) paintFish(f.kind, k.len, this.t * 2 + f.wob, hidden ? this.shadow : null); else swimmer(f.kind, k.len, this.t + f.wob, hidden ? this.shadow : null, slot); g.restore();
     },
     drawRipples() { for (const r of this.ripples) { g.globalAlpha = clamp(r.life, 0, 1) * 0.8; el(r.x, V.SURF + 1, r.r, r.r * 0.22); stroke('#ffffff', 1.5); } g.globalAlpha = 1; },
     // The bucket, the fisher and the puffin.
@@ -1810,11 +1846,11 @@
       const { DOCK, DECK } = V, s = this.state, x = DOCK - 44, h = hands(), n = this.mode === 'round' ? this.count : this.caughtToday, fight = s === 'fight', happy = this.glee > 0 || (s === 'show' && !!this.landed && this.landed.kind !== 'boot');
       if (n) for (const [q, a] of [[21, -0.2], [27, 0.25]].slice(0, n)) { g.save(); g.translate(q, DECK - 18); g.rotate(a); path([-1.6, 4, -4.6, -6, 0, -3, 4.6, -6, 1.6, 4]); fill('#8fc4e0'); stroke(INK, 1.6); g.restore(); }
       path([14, DECK - 16, 34, DECK - 16, 32, DECK - 0.6, 16, DECK - 0.6]); fill('#5ce1e6'); stroke(INK, 2.2); g.fillStyle = '#2b9aa4'; g.fillRect(15, DECK - 13.4, 18, 2.6);
-      g.save(); g.translate(x, DECK); fisher(this.t, world.place, { x: h.x - x, y: h.y - DECK }, { lean: fight ? (this.held ? -2.4 : 1) : 0, blink: this.nap > 0 || (this.t % 3.4) < 0.13, happy }); g.restore();
+      const lean = fight ? (this.held ? -2.4 : 1) : 0, blink = this.nap > 0 || (this.t % 3.4) < 0.13; put(slowly('fisher', 80, 106, [world.place, lean, blink, happy, Math.floor(this.t * 12)].join(), () => { g.translate(36, 104); fisher(this.t, world.place, { x: h.x - x, y: h.y - DECK }, { lean, blink, happy }); }), x - 36, DECK - 104, 80, 106);
       if (this.nap) for (let i = 0; i < 3; i++) { const k = (this.t * 0.7 + i / 3) % 1; g.globalAlpha = Math.sin(k * Math.PI); text('z', x + 16 + k * 22, DECK - 82 - k * 26, 14 + i * 4, { c: '#fff', line: INK }); g.globalAlpha = 1; }
       g.save(); g.translate(DOCK - 9, DECK + 0.6); puffin(this.t, clamp(this.glee, 0, 1), c.L.n); g.restore();
       // The catch, held up for everyone to see.
-      if (s === 'show' && this.landed) { g.save(); g.translate(x + 1, DECK - 92 + Math.sin(this.t * 6) * 1.5); g.rotate(-0.12 + Math.sin(this.t * 8) * 0.06); fishIn(this.landed.kind, 0, 0, 46, 30, this.t * 1.6); g.restore(); }
+      if (s === 'show' && this.landed) { g.save(); g.translate(x + 1, Math.max(17, DECK - 106) + Math.sin(this.t * 6) * 1.5); g.rotate(-0.12 + Math.sin(this.t * 8) * 0.06); fishIn(this.landed.kind, 0, 0, 46, 30, this.t * 1.6); g.restore(); }
     },
     drawFloat(x, y) { g.beginPath(); g.moveTo(x, y - 5); g.lineTo(x, y - 11); stroke(INK, 2); el(x, y, 5.4, 6); fill('#ffffff'); stroke(INK, 2); g.beginPath(); g.ellipse(x, y, 4.6, 5.2, 0, Math.PI, 0); g.closePath(); fill('#ff3b5c'); },
     drawLine() {
@@ -1834,11 +1870,11 @@
         const m = this.eng, x = m.x + (m.junk ? 0 : m.dir * stats(m.kind).len * m.size * 0.45), red = this.tension > this.hi(); g.beginPath(); g.moveTo(tip.x, tip.y); g.quadraticCurveTo((tip.x + x) / 2, (tip.y + m.y) / 2 + (1 - this.tension) * 50, x, m.y); thin(red ? '#ff6b9a' : 'rgba(255,255,255,.9)', red ? 2 : 1.4);
       } else if (s === 'lift' && this.landed) {
         // The fish flies out of the water to the fisher.
-        const c = this.landed, p = Math.min(1, this.liftT / 0.5), x = c.x + (V.DOCK - 42 - c.x) * p, y = c.y + (V.DECK - 90 - c.y) * p - Math.sin(p * Math.PI) * 60, len = c.kind === 'boot' ? 26 : c.kind === 'chest' ? 32 : stats(c.kind).len * c.size;
+        const c = this.landed, p = Math.min(1, this.liftT / 0.5), x = c.x + (V.DOCK - 42 - c.x) * p, y = c.y + (V.DECK - 104 - c.y) * p - Math.sin(p * Math.PI) * 60, len = c.kind === 'boot' ? 26 : c.kind === 'chest' ? 32 : stats(c.kind).len * c.size;
         g.beginPath(); g.moveTo(tip.x, tip.y); g.lineTo(x, y); thin('rgba(255,255,255,.8)'); g.save(); g.translate(x, y); g.rotate(-p * 0.6); g.scale(-1, 1); const small = 1 - p * (1 - Math.min(1, 44 / len)); paintFish(c.kind, len * small, this.t * 3, this.adv && c.fresh ? '#2f3f66' : null); g.restore();
       } else if (s === 'aim' || s === 'charge' || s === 'lost') { g.beginPath(); g.moveTo(tip.x, tip.y); g.lineTo(tip.x, tip.y + 12); thin('rgba(255,255,255,.8)'); if (s !== 'lost') this.drawFloat(tip.x, tip.y + 18); }
       if (s === 'charge') { // Where the float will land.
-        const x = this.castTo(this.charge), n = 9; for (let i = 1; i < n; i++) { const k = i / n; el(tip.x + (x - tip.x) * k, tip.y + (SURF - tip.y) * k - Math.sin(k * Math.PI) * Math.min(SURF * 0.6, 40 + (x - tip.x) * 0.22), 2.2); g.fillStyle = 'rgba(255,255,255,.85)'; g.fill(); }
+        const x = this.castTo(this.charge), n = 9; for (let i = 1; i < n; i++) { const k = i / n; el(tip.x + (x - tip.x) * k, tip.y + (SURF - tip.y) * k - Math.sin(k * Math.PI) * Math.min(SURF * 0.6, 40 + (x - tip.x) * 0.22), 2.8); fill('#ffffff'); stroke(INK, 1.5); }
         const y = SURF - 20 + Math.sin(this.t * 9) * 2; path([x - 9, y - 9, x + 9, y - 9, x, y + 5]); fill(YELLOW); stroke(INK, 2.4);
       }
     },
@@ -1849,11 +1885,11 @@
       if (round) {
         const secs = Math.ceil(this.left), low = this.left <= 10 && this.left > 0, red = low && Math.floor(this.t * 4) % 2 === 0;
         sheet(W - 90, 10, 80, 36, 10, red ? '#ff6f87' : PAPER); icon('clock', W - 72, 28, 0.8); text('0:' + String(secs).padStart(2, '0'), W - 35, 28, 20, { max: 46 });
-        if (this.firstCast && !this.panel) button('home', 10, 10, 40, 36, { icon: 'home' }, () => { snd.page(); this.toMenu(); });
+        if (this.firstCast) button('home', 10, 10, 40, 36, { icon: 'home' }, () => { snd.page(); this.toMenu(); });
         else { sheet(10, 10, 70, 36, 10); fishIn('perch', 30, 28, 28, 22, 0); text('x' + this.count, 60, 28, 17, { max: 32 }); }
-      } else { this.drawPlace(); this.drawChip(); }
-      if (this.toast && !this.panel) this.drawToast();
-      if (s === 'aim' && !round && !this.panel && !this.nap) this.drawBar();
+      } else { const free = s === 'aim', p = PARTS[this.part], h = world.hour, late = h >= 23 || h < 1.6; kept('top', 0, 0, W, 60, [world.place, found(), free, p.id, late, world.sky, this.next, Math.round(this.partT / p.secs * 130)].join(), () => { this.drawPlace(free); this.drawChip(late ? 'Midnight' : p.name); }); }
+      if (this.toast) this.drawToast();
+      if (s === 'aim' && !round && !this.nap) this.drawBar();
       if (s === 'charge') this.gauge('LET GO TO CAST', '', this.charge);
       // Depth while sinking and waiting.
       if ((s === 'sink' || s === 'wait') && this.lure) text(((this.lure.hy - V.SURF) / (V.BOTTOM - V.SURF) * (round ? 6.7 : 20)).toFixed(1) + ' m', this.lure.hx + 14, this.lure.hy + 4, 13, { c: '#fff', line: fade(INK, 0.6), align: 'left' });
@@ -1866,13 +1902,13 @@
     },
     pill(s, y, c, size = 16) { const w = Math.min(V.W - 20, widthOf(s, size) + 30); rr((V.W - w) / 2, y - 15, w, 30, 15); g.fillStyle = c || fade(INK, 0.66); g.fill(); if (c) stroke(INK, 2.4); text(s, V.W / 2, y, size, { c: '#fff', max: w - 20 }); },
     // Left at the top: back to the menu, the name of the place and how many of its fish are found.
-    drawPlace() {
-      const all = pageOf(world.place), n = all.filter(has).length, free = this.state === 'aim' && !this.panel; if (free) button('home', 10, 10, 40, 38, { icon: 'home' }, () => { snd.page(); this.dayDone(); this.toMenu(); });
-      const x = free ? 58 : 10, w = 132; sheet(x, 10, w, 38, 10); text(placeOf(world.place).name, x + 9, 22, 16, { align: 'left', max: w - 18 }); rr(x + 9, 32, 66, 9, 4.5); fill('#dcc9a4'); if (n) { rr(x + 9, 32, Math.max(9, 66 * n / all.length), 9, 4.5); fill(GREEN); } text(n + '/' + all.length, x + w - 9, 36.5, 13, { align: 'right', c: SOFT });
+    drawPlace(free) { // On a phone on its side the name stands on the right, because the fisher's head is on the left.
+      const all = pageOf(world.place), n = all.filter(has).length, small = V.small, w = 132, x = small ? V.W - 298 : free ? 58 : 10; if (free) button('home', small ? 8 : 10, small ? 7 : 10, small ? 36 : 40, small ? 30 : 38, { icon: 'home', s: small ? 0.76 : 0.9 }, () => { snd.page(); this.dayDone(); this.toMenu(); });
+      sheet(x, 10, w, 38, 10); text(placeOf(world.place).name, x + 9, 22, 16, { align: 'left', max: w - 18 }); this.bar(x + 9, 32, 66, 9, n / all.length); text(n + '/' + all.length, x + w - 9, 36.5, 13, { align: 'right', c: SOFT });
     },
     // Right at the top: the part of the day, the weather, and what comes next.
-    drawChip() {
-      const p = PARTS[this.part], w = 148, x = V.W - w - 10, h = world.hour, name = h >= 23 || h < 1.6 ? 'Midnight' : p.name, next = PARTS[(this.part + 1) % 4]; sheet(x, 10, w, 38, 10);
+    drawChip(name) {
+      const p = PARTS[this.part], w = 148, x = V.W - w - 10, next = PARTS[(this.part + 1) % 4]; sheet(x, 10, w, 38, 10);
       icon(signOf(world.sky, p.id), x + 20, 28, 1.08); text(name, x + 38, 21, 15, { align: 'left', max: 74 }); text(WEATHER[world.sky].name, x + 38, 36, 12.5, { align: 'left', c: SOFT, max: 74 });
       g.beginPath(); g.moveTo(x + 116, 16); g.lineTo(x + 116, 42); stroke('#dcc9a4', 2); path([x + 114, 24, x + 120, 29, x + 114, 34]); fill('#b9a27a'); icon(signOf(this.next, next.id), x + 133, 29, 0.74);
       rr(x + 6, 45, w - 12, 3, 1.5); fill('#dcc9a4'); rr(x + 6, 45, (w - 12) * clamp(this.partT / p.secs, 0.02, 1), 3, 1.5); fill(ORANGE);
@@ -1890,8 +1926,7 @@
     // The five buttons at the bottom, only while no line is out.
     drawBar() {
       const { W, H, tall, small } = V, w = tall ? 70 : 84, h = small ? 50 : 58, gap = tall ? 6 : 8, y = H - h - (small ? 10 : 14), all = [['bait', 'BAIT', null, this.fresh1('b', BAIT.filter((b) => b.goal && hasBait(b.id)))], ['book', 'BOOK', 'book', this.newInBook], ['tank', 'TANK', 'tank', this.fresh1('d', me.d.map((id) => ({ id })))], ['map', 'MAP', 'map', this.fresh1('p', PLACES.filter((p) => p.need && openPlace(p.id)))], ['rest', 'REST', 'rest']], x = (W - all.length * w - (all.length - 1) * gap) / 2;
-      all.forEach(([id, label, ic, mark], i) => { const q = x + i * (w + gap); button(id, q, y, w, h, { c: [YELLOW, '#ff8fb0', '#7fdcff', '#a6e36a', '#ffb36b'][i], ink: true, mark, draw: () => { if (ic) icon(ic, q + w / 2, y + h * 0.4, 0.98); else lure(me.g, q + w / 2, y + h * 0.4, 0.82, this.t); text(label, q + w / 2, y + h - 11, 14); } }, () => (id === 'rest' ? this.rest() : this.show(id))); });
-      this.pill(this.goal(), y - 24);
+      kept('bar', 0, y - 46, W, H - y + 46, all.map((o) => (o[3] ? 1 : 0)).join('') + me.g + this.goal(), () => { this.pill(this.goal(), y - 24); all.forEach(([id, label, ic, mark], i) => { const q = x + i * (w + gap); button(id, q, y, w, h, { c: [YELLOW, '#ff8fb0', '#7fdcff', '#a6e36a', '#ffb36b'][i], ink: true, mark, draw: () => { if (ic) icon(ic, q + w / 2, y + h * 0.4, 0.98); else lure(me.g, q + w / 2, y + h * 0.4, 0.82); text(label, q + w / 2, y + h - 11, 14); } }, () => (id === 'rest' ? this.rest() : this.show(id))); }); });
     },
     // Is there something in this list that wasn't looked at yet?
     fresh1(k, all) { return all.some((o) => !me.seen.includes(k + o.id)); },
@@ -1911,12 +1946,12 @@
       if ((this.redT > 0.35 || this.slackT > 1.2) && Math.floor(this.t * 8) % 2) { const w = Math.min(V.W - 32, 460); rr((V.W - w) / 2, V.H - (V.small ? 58 : 64), w, 50, 12); stroke(this.redT > 0.35 ? '#ff3b5c' : ORANGE, 4.4); }
     },
     // Light that turns slowly behind something special.
-    rays(x, y, r, c) { g.save(); g.translate(x, y); g.rotate(calm() ? 0.2 : this.t * 0.35); for (let i = 0; i < 12; i++) { g.rotate(TAU / 12); path([0, 0, r, -r * 0.13, r, r * 0.13]); g.fillStyle = fade(c, 0.34); g.fill(); } g.restore(); },
+    rays(x, y, r, c) { g.save(); g.translate(x, y); g.rotate(calm() ? 0.2 : this.t * 0.35); const q = g.createRadialGradient(0, 0, 0, 0, 0, r); q.addColorStop(0, fade(c, 0.6)); q.addColorStop(0.55, fade(c, 0.4)); q.addColorStop(1, fade(c, 0)); g.fillStyle = q; for (let i = 0; i < 12; i++) { g.rotate(TAU / 12); path([0, 0, r, -r * 0.13, r, r * 0.13]); g.fill(); } g.restore(); },
     // The card with the catch.
     drawCard() {
       const c = this.landed, round = this.mode === 'round', boot = c.kind === 'boot', tier = boot ? { name: 'Oh no...', c: '#857b92' } : TIERS[FISH[c.kind].tier], special = !boot && (c.fresh || (this.adv ? TOP3 : ['legendary']).includes(FISH[c.kind].tier)), a = this.card || { s: 1, fish: 1, pts: 1, stamp: 1, sa: 1 };
       const w = 292, h = 212, x = (V.W - w) / 2, y = Math.round(V.tall ? V.SURF + Math.min(80, (V.H - V.SURF - h) * 0.3) : (V.H - h) / 2 + 10), mx = V.W / 2, my = y + h / 2;
-      g.save(); g.globalAlpha = clamp(this.showT * 5, 0, 1); if (special) this.rays(mx, my, 260, tier.c);
+      g.save(); g.globalAlpha = clamp(this.showT * 5, 0, 1); if (special) this.rays(mx, my, 330, tier.c);
       g.translate(mx, my); g.scale(a.s, a.s); g.translate(-mx, -my); sheet(x, y, w, h, 18, PAPER, 5); rr(x + 4, y + 4, w - 8, h - 8, 15); stroke(tier.c, 4);
       const wy = y + 22; g.save(); rr(x + 14, wy, w - 28, 96, 11); g.clip(); g.fillStyle = shade(0, wy, 0, wy + 96, '#8fe0f7', '#2f86c4'); g.fillRect(x, wy, w, 96); for (let i = 0; i < 6; i++) { const k = (this.t * 0.25 + i / 6) % 1; el(x + 34 + i * 45, wy + 96 - k * 110, 2 + i % 3); g.fillStyle = 'rgba(255,255,255,' + (0.5 * (1 - k)).toFixed(2) + ')'; g.fill(); } g.restore();
       g.save(); g.translate(mx, wy + 49); g.scale(a.fish, a.fish); const s = boot ? 90 : Math.min(220, 86 + stats(c.kind).len * 1.1); fishIn(c.kind, 0, 0, s, 82, this.t * 1.4); g.restore(); rr(x + 14, wy, w - 28, 96, 11); stroke(INK, 2.4);
@@ -1927,7 +1962,7 @@
         if (a.pts > 0.01) { g.save(); g.translate(x + w - 18, y + 170); g.scale(a.pts, a.pts); text('+' + c.pts, 0, 0, 27, { align: 'right', c: c.pts ? '#2c8a3e' : SOFT }); g.restore(); }
       } else {
         text(boot ? 'A good bait for something strange?' : sizeText(c.cm), mx, y + 163, boot ? 15 : 21, { c: SOFT, max: w - 30 });
-        const tags = boot ? [] : [c.record && ['NEW RECORD', PINK], c.big && ['BIG CUP', '#e08a0c'], c.perfect && ['PERFECT', '#2c8a3e']].filter(Boolean), total = tags.reduce((q, [l]) => q + widthOf(l, 14) + 26, -6); let q = mx - total / 2;
+        const tags = boot ? [] : [c.record && ['NEW RECORD', PINK], c.big && ['BIG ONE', '#e08a0c'], c.perfect && ['PERFECT', '#2c8a3e']].filter(Boolean), total = tags.reduce((q, [l]) => q + widthOf(l, 14) + 26, -6); let q = mx - total / 2;
         if (a.pts > 0.01) for (const [l, col] of tags) { const lw = widthOf(l, 14) + 20; g.save(); g.translate(q + lw / 2, y + 190); g.scale(a.pts, a.pts); rr(-lw / 2, -11, lw, 22, 11); fill(col); stroke(INK, 2); text(l, 0, 0, 14, { c: '#fff' }); g.restore(); q += lw + 6; }
         if (!tags.length && !boot) text('Number ' + me.f[c.kind][0] + ' in your book', mx, y + 190, 14, { c: SOFT });
       }
@@ -1941,15 +1976,17 @@
      pressed is a button(), so the mouse, a finger and the keys (arrows and Enter) all work the same way everywhere. */
   // A small picture of a place.
   const view = (id, x, y, w, h) => put(painted('map' + id, w, h, () => {
-    const S = SCENE[id], k = w / 400, q = h / k, s = Math.min(182, q * 0.78); g.save(); g.scale(k, k); g.fillStyle = shade(0, 0, 0, s, ...S.sky[id === 'ember' ? 1 : 0]); g.fillRect(0, 0, 400, s);
+    const S = SCENE[id], k = w / 400, q = h / k, s = Math.min(240, q * 0.74); g.save(); g.scale(k, k); g.fillStyle = shade(0, 0, 0, s, ...S.sky[id === 'ember' ? 1 : 0]); g.fillRect(0, 0, 400, s);
     S.far(400, s); if (id === 'ember' || id === 'deep') S.lights(400, s); g.fillStyle = shade(0, s, 0, q, ...S.sea[0]); g.fillRect(0, s, 400, q - s); g.fillStyle = 'rgba(255,255,255,.5)'; g.fillRect(0, s - 1, 400, 4); g.restore();
   }), x, y, w, h);
   const DARK = '#2b2440'; // How a fish looks in the book before it is found.
 
+  let opened = 0; // Counts the pages that were opened, so that each gets a new picture.
+
   Object.assign(game, {
     /* ---------- Opening, closing, keys ---------- */
     show(id, o) {
-      this.panel = { id, t: 0, ...o }; this.held = false; this.down = null; this.drag = null; this.hot = ''; this.sel = ''; btns.length = 0; if (id !== 'news') snd.page();
+      this.panel = { id, t: 0, key: ++opened, ...o }; this.held = false; this.down = null; this.drag = null; this.hot = ''; this.sel = ''; btns.length = 0; if (id !== 'news') snd.page();
       if (id === 'book') { this.newInBook = false; if (!this.panel.tab) this.panel.tab = this.mode === 'menu' ? me.w : world.place; }
       if (id === 'bait') this.looked('b', BAIT.filter((b) => hasBait(b.id))); if (id === 'map') this.looked('p', PLACES.filter((p) => openPlace(p.id)));
       if (id === 'tank') { this.looked('d', me.d.map((d) => ({ id: d }))); this.fillTank(); } if (id === 'news') snd.news();
@@ -1971,8 +2008,10 @@
       else if (this.panel && !e.repeat && ['KeyB', 'KeyF', 'KeyA', 'KeyT', 'KeyM'].includes(e.code) && this.panel.id !== 'chest' && this.panel.id !== 'news') this.shut();
     },
     drawPanel() {
-      const p = this.panel, k = calm() ? 1 : Math.min(1, p.t * 6), s = 0.94 + 0.06 * (1 - (1 - k) ** 3); g.fillStyle = fade(INK, 0.6 * k); g.fillRect(0, 0, V.W, V.H);
-      g.save(); g.globalAlpha = k; g.translate(V.W / 2, V.H / 2); g.scale(s, s); g.translate(-V.W / 2, -V.H / 2); ({ book: this.drawBook, map: this.drawMap, bait: this.drawBait, news: this.drawNews, chest: this.drawChest })[p.id].call(this, p); g.restore();
+      const p = this.panel, k = calm() ? 1 : Math.min(1, p.t * 6), s = 0.94 + 0.06 * (1 - (1 - k) ** 3);
+      g.save(); g.globalAlpha = k; g.translate(V.W / 2, V.H / 2); g.scale(s, s); g.translate(-V.W / 2, -V.H / 2); const draw = { book: this.drawBook, map: this.drawMap, bait: this.drawBait, news: this.drawNews, chest: this.drawChest }[p.id].bind(this, p);
+      // A page of the book only changes when something is pressed. The map and the bait box move a little, the rest all the time.
+      if (p.fish || p.id === 'news' || p.id === 'chest') draw(); else kept('page', 0, 0, V.W, V.H, [p.key, p.tab, me.a.f.length, me.u, p.id === 'book' ? '' : Math.floor(this.t * 8)].join(), draw); g.restore();
     },
     panelTick(dt) {
       const p = this.panel, was = p.t; p.t += dt; const at = (s) => was < s && p.t >= s;
@@ -1991,8 +2030,13 @@
     drawMenu() {
       const { W, H, SURF, DOCK, tall, small } = V, n = found(), best = Arcade.store.get('fishing'), r = rumour(), cx = tall ? W / 2 : (DOCK + W) / 2 + 6;
       // The name of the game rocks on the waves.
-      const size = tall ? 66 : small ? 54 : 84, word = [...'FISHING'], left = cx - (widthOf('FISHING', size) + 18) / 2, y = tall ? 62 + (H - 560) * 0.12 : small ? 46 : 78, t = calm() ? 0 : this.t;
-      for (const layer of [0, 1, 2]) { let x = left; word.forEach((l, i) => { const w = widthOf(l, size); g.save(); g.translate(x + w / 2, y + Math.sin(t * 2 + i * 0.7) * 3.4); g.rotate(Math.sin(t * 1.4 + i) * 0.03); text(l, 0, layer ? 0 : 5, size, layer < 2 ? { c: INK, line: INK, lw: size * 0.22 } : { c: shade(0, -size * 0.4, 0, size * 0.4, '#fff7c2', '#ffc93c') }); g.restore(); x += w + 3; }); }
+      const size = tall ? 66 : small ? 54 : 84, word = [...'FISHING'], left = cx - (widthOf('FISHING', size) + 18) / 2, y = tall ? 62 + (H - 560) * 0.12 : small ? 46 : 78, t = calm() ? 0 : this.t, edges = [], tops = [];
+      let x = left; word.forEach((l, i) => { // First the dark edge of every letter, then the letters: painted once each.
+        const w = widthOf(l, size), pw = w + size * 0.5, ph = size * 1.4, at = [x + w / 2, y + Math.sin(t * 2 + i * 0.7) * 3.4, Math.sin(t * 1.4 + i) * 0.03]; x += w + 3;
+        for (const top of [0, 1]) (top ? tops : edges).push([at, pw, ph, painted('letter' + i + top, pw, ph, () => { g.translate(pw / 2, ph / 2); if (top) text(l, 0, 0, size, { c: shade(0, -size * 0.4, 0, size * 0.4, '#fff7c2', '#ffc93c') }); else for (const d of [5, 0]) text(l, 0, d, size, { c: INK, line: INK, lw: size * 0.22 }); })]);
+      });
+      for (const [[a, b, turn], pw, ph, img] of [...edges, ...tops]) { g.save(); g.translate(a, b); g.rotate(turn); put(img, -pw / 2, -ph / 2, pw, ph); g.restore(); }
+      kept('menu', 0, SURF, W, H - SURF, [n, best, r.done, r.id, Math.floor(this.t * 12)].join(), () => {
       const adventure = (q, z, w, h) => button('adv', q, z, w, h, { c: ORANGE, r: 18, draw: () => { const f = this.showOff(), s = Math.min(92, h * 1.1); fishIn(f, q + 16 + s / 2, z + h / 2, s, h - 26, this.t, has(f) ? null : DARK); const m = q + s + 24, l = w - s - 38; text('ADVENTURE', m + l / 2, z + h / 2 - 12, 32, { c: '#fff', line: INK, max: l }); this.bar(m + 4, z + h / 2 + 11, l - 8, 13, n / IDS.length, '#8fe05a'); rr(m + 4, z + h / 2 + 11, l - 8, 13, 6.5); stroke(INK, 2); text(n + ' of ' + IDS.length + ' fish', m + l / 2, z + h / 2 + 17.6, 13.5, { c: n > 34 ? INK : INK }); } }, () => { this.startAdventure(); snd.cast(); });
       const quick = (q, z, w, h) => button('quick', q, z, w, h, { c: BLUE, r: 16, draw: () => { icon('clock', q + 34, z + h / 2, 1.25); text('60 SECONDS', q + 62, z + h / 2 - 9, 23, { c: '#fff', line: INK, align: 'left', max: w - 74 }); text(best ? 'Best ' + best : 'One round for points', q + 62, z + h / 2 + 14, 15, { c: '#fff', line: fade(INK, 0.55), align: 'left', max: w - 74 }); } }, () => { this.startRound(); snd.cast(); });
       const book = (q, z, w, h) => button('book', q, z, w, h, { c: '#ff9dbb', ink: true, icon: 'book', label: 'BOOK', row: true, size: 18, r: 14 }, () => this.show('book'));
@@ -2003,6 +2047,7 @@
       } }, () => { this.startAdventure(r.at); snd.cast(); });
       if (tall) { const k = clamp((H - 560) / 240, 0, 1), gap = 12 + k * 8, w = 320, q = (W - w) / 2, z = SURF + 20 + k * 26, h1 = 86 + k * 12, h2 = 60 + k * 6, h3 = 50 + k * 6; adventure(q, z, w, h1); quick(q, z + h1 + gap, w, h2); book(q, z + h1 + h2 + gap * 2, 154, h3); tank(q + 166, z + h1 + h2 + gap * 2, 154, h3); news(q - 10, z + h1 + h2 + h3 + gap * 3, w + 20, 88); }
       else { const w = Math.min(304, (W - DOCK - 44) / 2), q = cx - w - 9, m = cx + 9, z = SURF + (small ? 18 : 62), h1 = 112, h2 = 96, a = 80; adventure(q, z, w, h1); news(q, z + h1 + 16, w, h2); quick(m, z, w, a); const h3 = (h1 + h2 + 16 - a - 32) / 2; book(m, z + a + 16, w, h3); tank(m, z + a + h3 + 32, w, h3); }
+      });
     },
     // The fish on the ADVENTURE button: one of yours, or somebody you still have to meet.
     showOff() { const mine = Object.keys(me.f).filter((id) => FISH[id]); const from = mine.length ? mine : ['rainbow', 'carp', 'eel', 'aurora']; return from[Math.floor(this.t / 3.2) % from.length]; },
@@ -2035,7 +2080,7 @@
     },
     drawFishPage(b, p) {
       const id = p.fish, f = FISH[id], k = has(id), m = me.f[id] || [0, 0, 0], tier = TIERS[f.tier], secret = f.tier === 'secret' && !k, note = secret && me.n.includes(f.at), { tall, small } = V, ids = p.tab === 'seasons' ? SEASONAL : pageOf(f.at) , at = ids.indexOf(id), place = PLACES.find((q) => q.id === f.at), s = SEASONS.find((q) => q.id === f.at);
-      const pw = tall ? b.w : Math.round(b.w * 0.46), ph = tall ? Math.min(210, b.h * 0.36) : b.h - (small ? 46 : 58), S = SCENE[f.at] || SCENE[me.w];
+      const pw = tall ? b.w : Math.round(b.w * 0.46), ph = tall ? Math.min(290, b.h * 0.4) : b.h - (small ? 46 : 58), S = SCENE[f.at] || SCENE[me.w];
       // The fish in its own water.
       g.save(); rr(b.x, b.y, pw, ph, 14); g.clip(); g.fillStyle = shade(0, b.y, 0, b.y + ph, ...(k ? S.sea[0] : ['#9a92b2', '#5f5878'])); g.fillRect(b.x, b.y, pw, ph); if (k && TOP3.includes(f.tier)) this.rays(b.x + pw / 2, b.y + ph / 2, pw, tier.c);
       for (let i = 0; i < 9; i++) { const q = (this.t * 0.16 + i / 9) % 1; el(b.x + ((i * 0.37 + 0.08) % 1) * pw, b.y + ph - q * (ph + 20), 2 + i % 3 * 1.4); g.fillStyle = 'rgba(255,255,255,' + (0.4 * (1 - q)).toFixed(2) + ')'; g.fill(); }
@@ -2076,7 +2121,7 @@
 
     /* ---------- The bait box ---------- */
     drawBait() {
-      const b = this.box('Bait box', '#f0a51e'), { small } = V, gap = 10, w = (b.w - gap) / 2, h = Math.min(96, (b.h - 4 * (gap + 3)) / 5), y0 = b.y + (b.h - 5 * h - 4 * (gap + 3)) / 2;
+      const b = this.box('Bait box', '#f0a51e'), { small } = V, gap = 10, w = (b.w - gap) / 2, h = Math.min(114, (b.h - 4 * (gap + 3)) / 5), y0 = b.y + (b.h - 5 * h - 4 * (gap + 3)) / 2;
       BAIT.forEach((q, i) => {
         const x = b.x + (i % 2) * (w + gap), y = y0 + Math.floor(i / 2) * (h + gap + 3), open = hasBait(q.id), on = me.g === q.id, r = Math.min(27, h * 0.4), tx = x + r * 2 + 17, tw = w - r * 2 - 25;
         button('b' + q.id, x, y, w, h, { r: 13, flat: true, c: on ? '#c9f0a8' : open ? PAPER : '#e2dae8', draw: () => {
@@ -2089,7 +2134,7 @@
 
     /* ---------- Cards with news, and the treasure chest ---------- */
     small(h, c, title) { // A card in the middle. Gives back the middle and the top.
-      const w = 312, x = (V.W - w) / 2, y = (V.H - h) / 2; this.rays(V.W / 2, y + h / 2, 300, c); sheet(x, y, w, h, 20, PAPER, 5); rr(x + 4, y + 4, w - 8, h - 8, 17); stroke(c, 4); const tw = Math.min(w + 10, widthOf(title, 22) + 40); rr(V.W / 2 - tw / 2, y - 17, tw, 36, 12); fill(c); stroke(INK, 2.8); text(title, V.W / 2, y + 1, 22, { c: '#fff', line: INK, max: tw - 22 }); return { x: V.W / 2, y, w, left: x };
+      const w = 312, x = (V.W - w) / 2, y = (V.H - h) / 2; this.rays(V.W / 2, y + h / 2, 380, c); sheet(x, y, w, h, 20, PAPER, 5); rr(x + 4, y + 4, w - 8, h - 8, 17); stroke(c, 4); const tw = Math.min(w + 10, widthOf(title, 22) + 40); rr(V.W / 2 - tw / 2, y - 17, tw, 36, 12); fill(c); stroke(INK, 2.8); text(title, V.W / 2, y + 1, 22, { c: '#fff', line: INK, max: tw - 22 }); return { x: V.W / 2, y, w, left: x };
     },
     choice(b, y, yes, go, no) { // One or two buttons at the bottom of a card.
       if (no) button('no', b.left + 20, y, 118, 44, { label: no, size: 17 }, () => this.shut()); const w = no ? 142 : 170; button('ok', no ? b.left + b.w - 20 - w : b.x - w / 2, y, w, 44, { label: yes, size: 19, c: GREEN }, go || (() => this.shut()));
@@ -2103,18 +2148,18 @@
       else { const b = this.small(300, PINK, 'YOU DID IT!'); ['gold', 'aurora', 'phoenix', 'serpent'].forEach((id, i) => fishIn(id, b.x + (i % 2 ? 66 : -66), b.y + 62 + Math.floor(i / 2) * 58, 104, 50, t + i)); say(b, 'The whole fish book!', 'Every fish of every lake. You are the best fisher of Jurtu.', 172); this.choice(b, b.y + 240, 'HOORAY!'); }
     },
     drawChest(p) {
-      const b = this.small(318, '#c9862a', 'TREASURE!'), t = this.t, open = clamp((p.t - 0.9) * 3, 0, 1), got = p.got, wob = p.t < 0.9 ? Math.sin(p.t * 50) * 0.06 * clamp(p.t * 2, 0, 1) : 0, up = clamp((p.t - 1.15) * 2.4, 0, 1), rise = 1 - (1 - up) ** 3;
+      const b = this.small(338, '#c9862a', 'TREASURE!'), t = this.t, open = clamp((p.t - 0.9) * 3, 0, 1), got = p.got, wob = p.t < 0.9 ? Math.sin(p.t * 50) * 0.06 * clamp(p.t * 2, 0, 1) : 0, up = clamp((p.t - 1.15) * 2.4, 0, 1), rise = 1 - (1 - up) ** 3;
       g.save(); g.translate(b.x, b.y + 146); g.rotate(wob); g.scale(2.1, 2.1); chestArt(open); g.restore();
       if (got && up > 0) {
         g.save(); g.globalAlpha *= rise; if (got.decor) thing(got.decor, b.x, b.y + 168 - rise * 44, 0.5 + rise * 0.5, t); else if (got.note) { g.save(); g.translate(b.x, b.y + 116 - rise * 40); g.rotate(-0.06 + Math.sin(t * 2) * 0.03); g.scale(0.5 + rise * 0.5, 0.5 + rise * 0.5); rr(-44, -34, 88, 68, 5); fill('#fdf0c8'); stroke(INK, 2.6); text('?', 0, 0, 52, { c: '#e23a7b' }); g.restore(); } else for (let i = 0; i < 7; i++) { el(b.x - 45 + i * 15, b.y + 96 - Math.abs(Math.sin(t * 3 + i)) * 16 * rise, 9); fill(YELLOW); stroke('#a86a12', 2); } g.restore();
         text(got.decor ? DECOR[got.decor] : got.note ? 'A note about a secret!' : 'Gold coins!', b.x, b.y + 212, 24, { max: b.w - 34 }); lines(got.decor ? 'Something new for your aquarium.' : got.note ? placeOf(got.note).clue : 'You have found everything that hides in chests.', b.x, b.y + 236, 15.5, b.w - 40, { c: got.note ? '#c4640a' : SOFT, gap: 18 });
-        if (p.t > 1.5) this.choice(b, b.y + 262, 'GREAT!');
+        if (p.t > 1.5) this.choice(b, b.y + 280, 'GREAT!');
       }
     },
 
     /* ---------- The aquarium ---------- */
-    fillTank() { const p = this.panel, old = p.fish2 || []; p.swim = me.a.f.map((id) => this.tankOne(id)); p.food = []; p.hearts = []; p.tag = null; return old; },
-    tankOne(id) { const cm = me.f[id] && me.f[id][1] || (FREE[id].cm[0] + FREE[id].cm[1]) / 2, len = 31 * (cm / 7) ** 0.29 * clamp((V.W / 400) ** 0.45, 1, 1.5) * (V.small ? 0.8 : 1), [a, b] = FREE[id].y; return { id, len, at: rand(0.12, 0.88), y: rand(a, b), ty: rand(a, b), dir: Math.random() < 0.5 ? -1 : 1, face: 1, v: rand(0.7, 1.1) * (14 + FREE[id].speed * 0.35), wob: rand(0, 6), next: rand(1, 4), spin: 0 }; },
+    fillTank() { const p = this.panel; p.swim = me.a.f.map((id, i, l) => this.tankOne(id, (i * 5 % l.length + rand(0.2, 0.8)) / l.length)); p.food = []; p.hearts = []; p.tag = null; },
+    tankOne(id, at) { const cm = me.f[id] && me.f[id][1] || (FREE[id].cm[0] + FREE[id].cm[1]) / 2, len = 31 * (cm / 7) ** 0.29 * clamp((V.W / 400) ** 0.45, 1, 1.5) * (V.small ? 0.8 : 1), [a, b] = FREE[id].y; return { id, len, at: 0.08 + at * 0.84, y: rand(a, b), ty: rand(a, b), dir: Math.random() < 0.5 ? -1 : 1, face: 1, v: rand(0.7, 1.1) * (14 + FREE[id].speed * 0.35), wob: rand(0, 6), next: rand(1, 4), spin: 0 }; },
     tankFish(id) { // In or out.
       const i = me.a.f.indexOf(id); if (i >= 0) me.a.f.splice(i, 1); else if (me.a.f.length >= room()) { snd.tooSoon(); return; } else me.a.f.push(id); snd.plop(); save(true);
     },
@@ -2131,25 +2176,32 @@
     },
     drawTank() {
       const p = this.panel, { W, H, tall, small } = V, a = this.tankArea(), S = SCENE[me.a.t], t = this.t, dark = me.a.t === 'deep', top = a.y + 26, deep = a.floor - 14 - top, sc = (small ? 0.72 : tall ? 1 : 1.2); this.tank = a;
-      g.fillStyle = shade(0, 0, 0, H, '#4b3a78', '#2b2150'); g.fillRect(0, 0, W, H); g.fillStyle = 'rgba(255,255,255,.05)'; for (let i = 0; i < W / 60; i++) if (i % 2) g.fillRect(i * 60, 0, 60, H);
-      // The water, the ground and the plants of the place that was picked.
-      g.save(); rr(a.x, a.y, a.w, a.h, 16); g.clip(); g.fillStyle = shade(0, a.y, 0, a.floor + 30, mix(S.sea[0][0], '#ffffff', dark ? 0.05 : 0.22), S.sea[0][1]); g.fillRect(a.x, a.y, a.w, a.h);
-      const under = (k, f) => put(painted('tank' + me.a.t + k, a.w, 150 + a.y + a.h - a.floor, f), a.x, a.floor - 150, a.w, 150 + a.y + a.h - a.floor); under('', (w, h) => S.under(w, h, 150)); if (S.shine) under('s', (w, h) => S.shine(w, h, 150));
-      g.save(); g.translate(a.x, 0); world.weeds(S, a.w, a.floor, (a.floor - a.y) * 0.7, false); g.restore();
-      for (let i = 0; i < 4; i++) { const x = a.x + a.w * (0.16 + i * 0.25) + Math.sin(t * 0.4 + i) * 12; path([x, a.y, x + 34, a.y, x - 20, a.floor, x - 74, a.floor]); g.fillStyle = shade(0, a.y, 0, a.floor, dark ? 'rgba(160,220,255,.12)' : 'rgba(255,255,255,.2)', 'rgba(255,255,255,0)'); g.fill(); }
+      // The wall, the water and the ground of the place that was picked: painted once.
+      const r = (k) => { rr(a.x, a.y, a.w, a.h, 16); if (k) g.clip(); }; put(painted('tank' + me.a.t + a.strip, W + 1, H + 1, () => {
+        g.fillStyle = shade(0, 0, 0, H, '#4b3a78', '#2b2150'); g.fillRect(0, 0, W + 1, H + 1); g.fillStyle = 'rgba(255,255,255,.05)'; for (let i = 0; i < W / 60; i++) if (i % 2) g.fillRect(i * 60, 0, 60, H);
+        g.save(); r(1); g.fillStyle = shade(0, a.y, 0, a.floor + 30, mix(S.sea[0][0], '#ffffff', dark ? 0.05 : 0.22), S.sea[0][1]); g.fillRect(a.x, a.y, a.w, a.h); for (let i = 0; i < 4; i++) world.ray(a.x + a.w * (0.2 + i * 0.25), a.y, a.floor, dark ? 0.12 : 0.2);
+        g.translate(a.x, a.floor - 150); S.under(a.w, 150 + a.y + a.h - a.floor, 150); if (S.shine) S.shine(a.w, 150 + a.y + a.h - a.floor, 150); g.restore();
+      }), 0, 0, W + 1, H + 1);
+      g.save(); r(1); g.save(); g.translate(a.x, 0); world.weeds(S, a.w, a.floor, (a.floor - a.y) * 0.7, false); g.restore();
       for (const [k, x] of Object.entries(me.a.d)) { g.save(); if (this.drag === k) g.translate(0, -4); thing(k, a.x + x * a.w, a.floor + 9, sc, t); g.restore(); }
       for (const f of [...p.swim].sort((m, n) => m.len - n.len)) {
-        const x = a.x + f.at * a.w, y = top + f.y * deep + Math.sin(t * 1.5 + f.wob) * 3; f.px = x; f.py = y; g.save(); g.translate(x, y); g.rotate(f.spin * TAU * f.dir); const k = Math.abs(f.face) < 0.12 ? 0.12 * Math.sign(f.face || 1) : f.face; g.scale(k, 1); if (dark) glow(0, 0, f.len * 0.7, '#9fe8ff', 0.2); paintFish(f.id, f.len, t + f.wob); g.restore();
+        const x = a.x + f.at * a.w, y = top + f.y * deep + Math.sin(t * 1.5 + f.wob) * 3; f.px = x; f.py = y; g.save(); g.translate(x, y); g.rotate(f.spin * TAU * f.dir); const k = Math.abs(f.face) < 0.12 ? 0.12 * Math.sign(f.face || 1) : f.face; g.scale(k, 1); if (dark) glow(0, 0, f.len * 0.7, '#9fe8ff', 0.2); swimmer(f.id, f.len, t + f.wob, null, 'tank'); g.restore();
       }
       for (const q of p.food) { el(q.x, q.y, 2.6, 2); fill('#ffb35a'); } for (const h of p.hearts) { g.globalAlpha = clamp(h.life, 0, 1); g.beginPath(); g.moveTo(h.x, h.y + 6); g.bezierCurveTo(h.x - 12, h.y - 3, h.x - 5, h.y - 11, h.x, h.y - 4); g.bezierCurveTo(h.x + 5, h.y - 11, h.x + 12, h.y - 3, h.x, h.y + 6); fill('#ff5c7a'); stroke(INK, 1.6); g.globalAlpha = 1; }
       for (let i = 0; i < 12; i++) { const k = (t * 0.13 + i * 0.083) % 1; el(a.x + ((i * 0.31 + 0.06) % 1) * a.w + Math.sin(k * 9 + i) * 5, a.floor - k * (a.floor - a.y), 1.4 + i % 3); g.fillStyle = 'rgba(235,250,255,' + (0.45 * (1 - k)).toFixed(2) + ')'; g.fill(); }
       g.fillStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.moveTo(a.x, a.y + 9); for (let x = 0; x <= a.w; x += 8) g.lineTo(a.x + x, a.y + 9 + Math.sin(x * 0.05 + t * 2) * 1.8); g.lineTo(a.x + a.w, a.y); g.lineTo(a.x, a.y); g.closePath(); g.fillStyle = 'rgba(210,236,255,.8)'; g.fill();
       for (const [x, w] of [[0.05, 16], [0.1, 7]]) { path([a.x + a.w * x + 40, a.y, a.x + a.w * x + 40 + w, a.y, a.x + a.w * x - 40 + w, a.y + a.h, a.x + a.w * x - 40, a.y + a.h]); g.fillStyle = 'rgba(255,255,255,.09)'; g.fill(); } g.restore();
-      rr(a.x, a.y, a.w, a.h, 16); stroke(INK, 7); stroke('#cfe3f5', 2.6);
+      r(); stroke(INK, 7); stroke('#cfe3f5', 2.6);
       if (!p.swim.length) lines('Your aquarium is empty. Catch fish in the adventure and they move in.', W / 2, a.y + a.h * 0.4, 20, a.w - 70, { c: '#fff', line: INK, mid: true });
       if (p.tag) { const f = p.tag.f, m = me.f[f.id], s = FISH[f.id].name + (m[1] ? '  ' + sizeText(m[1]) : ''), w = widthOf(s, 16) + 26, x = clamp(f.px, a.x + w / 2 + 6, a.x + a.w - w / 2 - 6), y = Math.max(a.y + 30, f.py - f.len * 0.42 - 22); sheet(x - w / 2, y - 13, w, 26, 9); text(s, x, y, 16); }
       // The buttons around it.
-      const hy = small ? 7 : 10; sheet(W / 2 - 116, hy, 232, small ? 32 : 36, 11); text('My aquarium', W / 2 - 104, hy + (small ? 16 : 18), 19, { align: 'left' }); text(me.a.f.length + '/' + room(), W / 2 + 104, hy + (small ? 16 : 18), 17, { align: 'right', c: SOFT }); button('shut', W - 50, hy, 38, small ? 30 : 34, { icon: 'shut', s: 0.75, c: '#ff8a9a', ink: true, r: 10 }, () => this.shut());
+      kept('round', 0, 0, W, a.y - 5, [me.a.f.length, found()].join(), () => {
+        const hy = small ? 7 : 10; sheet(W / 2 - 116, hy, 232, small ? 32 : 36, 11); text('My aquarium', W / 2 - 104, hy + (small ? 16 : 18), 19, { align: 'left' }); text(me.a.f.length + '/' + room(), W / 2 + 104, hy + (small ? 16 : 18), 17, { align: 'right', c: SOFT }); button('shut', W - 50, hy, 38, small ? 30 : 34, { icon: 'shut', s: 0.75, c: '#ff8a9a', ink: true, r: 10 }, () => this.shut());
+      });
+      const low = a.y + a.h + 5; kept('low', 0, low, W, H - low, [a.strip, me.u, me.d.length].join(), () => { this.drawTankBar(a); });
+    },
+    drawTankBar(a) {
+      const p = this.panel, { W, H, small } = V;
       if (a.strip) {
         const all = me.d, n = all.length, h = a.strip - 14, y = H - (small ? 52 : 76) - a.strip + 6, w = Math.min(h, (a.w - (n - 1) * 5) / Math.max(1, n)); if (!n) this.pillAt('Treasure chests bring things for your aquarium', y + h / 2);
         all.forEach((k, i) => { const x = a.x + (a.w - n * w - (n - 1) * 5) / 2 + i * (w + 5), on = me.a.d[k] !== undefined; button('d' + k, x, y, w, h, { r: 9, flat: true, c: on ? '#bff0a0' : PAPER, draw: () => { g.save(); rr(x, y, w, h, 9); g.clip(); thing(k, x + w / 2, y + h - 8, Math.min(w, h) / 118, 0); g.restore(); if (on) icon('tick', x + w - 10, y + 10, 0.55, '#2c8a3e'); } }, () => { if (on) delete me.a.d[k]; else me.a.d[k] = this.freeSpot(); save(true); snd.plop(); }); });
