@@ -246,7 +246,7 @@
       begin: (c) => (c.see('state') === 'menu' ? 'Digit2' : c.see('state') === 'ready' && c.step ? 'Space' : true), oops: 'Too early, twice! Wait for the green lights.',
       steps: [
         { say: ['Tap to start.', 'Press Space to start.'], caps: 'Space', hand: (c) => tap(turned(c) ? [.75, .52] : [.5, .72]), when: (c) => c.see('state') !== 'ready' },
-        { say: 'Wait for the GREEN lights. Then tap, fast!', flow: true, when: (c) => c.more('times.length') > 0 },
+        { say: ['Wait for the GREEN lights. Then tap, fast!', 'Wait for the GREEN lights. Then click, fast!'], flow: true, when: (c) => c.more('times.length') > 0 },
         { say: 'Once more. Can you be faster?', flow: true, when: (c) => c.more('times.length') > 0 },
       ],
     },
@@ -286,7 +286,7 @@
       ],
     },
     dunkduel: {
-      saves: ['dunkduel-save'], oops: 'He won this one. Once more!',
+      saves: ['dunkduel-save'], oops: 'Lost this one. Once more!',
       begin: (c) => {
         const at = c.see('phase'); if (at === 'pick') return 'Enter'; if (at !== 'menu') return at === 'play' && c.see('play') === 'play';
         for (let i = 0; i < 6; i++) if (c.see('ui.' + i + '.id') === 'one') return c.see('sel') === i ? 'Enter' : 'ArrowDown'; // QUICK MATCH.
@@ -294,9 +294,8 @@
       },
       steps: [
         { say: ['Hold an arrow to run.', 'Run with A and D.'], caps: 'A D', hand: (c) => hold(pad(c, 'r')), when: (c) => c.times('far', Math.abs(c.more('p.0.x')) > 130) > 0 },
-        { say: ['Take the ball. Hold SHOOT, let go in the green!', 'Take the ball. Hold Space, let go in the green!'], caps: 'Space', hand: (c) => (c.see('ball.owner.i') === 0 ? hold(pad(c, 'act')) : null), when: (c) => c.times('shot', /shot|dunk|layup|hang/.test(c.see('p.0.state'))) > 0 && c.see('p.0.state') === 'free', most: 40 },
-        { say: ['Get close to your rival, and press STEAL.', 'Get close to your rival. Space steals the ball.'], caps: 'Space', hand: (c) => (c.see('ball.owner.i') === 1 ? tap(pad(c, 'act')) : null), when: (c) => c.more('p.0.stat.steals') > 0, most: 25 },
-        { say: 'Now score a basket!', when: (c) => c.more('score.0') > 0, most: 45 },
+        { say: ['Take the ball. Hold SHOOT, let go on green!', 'Take the ball. Hold Space, let go on green!'], caps: 'Space', hand: (c) => (c.see('ball.owner.i') === 0 ? hold(pad(c, 'act')) : null), when: (c) => c.times('shot', /shot|dunk|layup|hang/.test(c.see('p.0.state'))) > 0 && c.see('p.0.state') === 'free', most: 40 },
+        { say: (c) => (c.see('ball.owner.i') === 1 ? ['Your rival has the ball. Get close, and STEAL!', 'Your rival has it. Get close: Space steals!'] : 'Now score a basket!'), caps: 'Space', hand: (c) => tap(pad(c, 'act')), when: (c) => c.more('score.0') > 0, most: 30 },
       ],
     },
     minigolf: {
@@ -359,7 +358,7 @@
       wait: (c) => c.ask('sideways') && 'First, turn your phone sideways!', begin: (c) => !c.ask('sideways') && ({ title: 'Enter', menu: 'Enter', ride: true })[c.see('phase')],
       steps: [
         { say: ['Hold this pedal: gas!', 'Hold ↑ for gas!'], caps: '↑', hand: hold([738, 394]), when: (c) => c.more('bike.B.x') > 420 },
-        { say: ['Off the ramp! Lean back or forward to land flat.', 'Off the ramp! Lean with ← → to land flat.'], caps: '← →', go: (c) => c.down || c.taps > 0, when: (c) => c.times('jump', c.see('bike.air') > .4) > 0 && c.see('bike.air') === 0, most: 30 },
+        { say: ['A jump! LEAN to land on both wheels.', 'A jump! Lean with ← → to land flat.'], caps: '← →', go: (c) => c.down || c.taps > 0, when: (c) => c.times('jump', c.see('bike.air') > .4) > 0 && c.see('bike.air') === 0, most: 30 },
         { say: 'Now ride to the first flag!', go: (c) => c.down || c.taps > 0, when: (c) => c.see('cp') > -1, most: 30 },
       ],
     },
@@ -384,7 +383,7 @@
       oops: 'Three times wrong. Listen once more!',
       steps: [
         { say: ['Listen to me, then tap the same word!', 'Listen to me, then click the same word!'], flow: true, when: (c) => c.gain > 0, most: 40 },
-        { say: 'Now two words. Tap both, in the same order!', flow: true, when: (c) => c.gain > 0, most: 40 },
+        { say: ['Now two words. Tap both, in the same order!', 'Now two words. Click both, in the same order!'], flow: true, when: (c) => c.gain > 0, most: 40 },
         { say: 'And three! The chain gets longer and longer.', flow: true, when: (c) => c.gain > 0, most: 40 },
         { say: 'Careful, a trick! Now YES means NO.', flow: true, when: (c) => c.gain > 0, most: 40 },
       ],
@@ -603,7 +602,6 @@
   const known = (gid) => !!Me.played()[gid] || Me.listed(Me.read(Me.KEY).taught).includes(gid);
   const due = (gid) => !!PLANS[gid] && !(A.trying && A.trying()) && (wanted === gid || !known(gid)); // trying: a match in Jurtu Rivals is not the place to learn.
   A.on('opening', (d) => { const yes = due(d.id); wanted = ''; if (yes) start(d.id); });
-  if (A.current() && A.playing() && due(A.current().id)) start(A.current().id); // A link straight into a game: it can be open before this file has arrived.
 
 
   /* ---------- TEACH ME on a game's own page ---------- */

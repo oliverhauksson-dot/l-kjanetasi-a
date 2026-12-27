@@ -1771,6 +1771,8 @@
   }
 
   let openAsk = 0; // Counts the games that were asked for. On a slow line one can arrive after another was picked, or after BACK.
+  // A link straight into a game must not be faster than the page's other files: js/practice.js has to know about it first. On a bad line it doesn't wait for long.
+  const pageReady = new Promise((ok) => { document.addEventListener('DOMContentLoaded', ok, { once: true }); setTimeout(ok, 3000); });
   async function openGame(gid, day) {
     if (cardOf(gid)?.hasAttribute('data-standalone')) {
       if (screen.hidden) setFull(false); // iPhones keep this page for the Back button, and it must scroll then.
@@ -1788,7 +1790,7 @@
       $('#gtitle').textContent = $('#hint').textContent = ''; showOverlay('Loading...', '', '', null); showScreen(true); fit();
       if (!(history.state && history.state.arcadeGame)) { try { history.pushState({ arcadeGame: 1 }, ''); } catch (e) {} } // As below: Back closes it.
     }, 600);
-    try { g = await load(gid); clearTimeout(late); } catch (e) {
+    try { g = await load(gid); await pageReady; clearTimeout(late); } catch (e) {
       clearTimeout(late);
       if (ask !== openAsk) return; // Another game was picked in the meantime.
       if (newer) { // This page is from before the last update: load it again, with the game that was picked.
@@ -1982,7 +1984,7 @@
     if (turned) { cv.width = Math.round(game.W * dpr); cv.height = Math.round(game.H * dpr); }
     let scale = 1;
     if (isFull()) {
-      const w = Math.max(160, Math.floor(room() * game.W / game.H));
+      const w = Math.max(coach ? 130 : 160, Math.floor(room() * game.W / game.H)); // coach: Jurtu's strip takes some of the height.
       stage.style.maxWidth = w + 'px';
       scale = Math.max(1, cv.clientWidth / game.W);
     } else stage.style.maxWidth = game.W + 'px';
