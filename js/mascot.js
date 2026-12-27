@@ -109,7 +109,7 @@
     { wear: 'summer', when: days(615, 831), hi: () => ['Hello summer!', 'Sun, shades and a high score. What more do you need?'] },
     { wear: 'birthday', when: days(1010, 1010), hi: (d) => ['It\'s our birthday!', 'jurtu.com opened ' + (d.getFullYear() - 2026 > 1 ? d.getFullYear() - 2026 + ' years' : 'a year') + ' ago today. Thank you for playing!'] },
     { wear: 'witch', when: days(1024, 1031), hi: () => ['Boo!', 'Did I scare you? It\'s Halloween.'] },
-    { wear: 'santa', when: days(1201, 1226), hi: () => ['Ho ho ho!', 'Sleigh Ride is my game this month.', SAY.play, 'flappy'] },
+    { wear: 'santa', when: days(1201, 1226), hi: () => ['Ho ho ho!', 'I know who has been playing nice this year.'] },
     { wear: 'winter', when: days(103, 209), hi: () => ['Brr, it\'s cold!', 'Good thing the skiing is great. Want to go?', SAY.play, 'ski'] },
   ];
   // Easter Sunday: the usual way to work it out (for the calendar most of the world uses).
@@ -431,7 +431,9 @@
       const size = room >= 155 && wide > 480 ? 4 : room >= 118 ? 3 : room >= 98 && devicePixelRatio > 1 ? 2.5 : room >= 78 ? 2 : 0;
       const J = jurtu(size || outfit === 'crown' ? outfit : '');
       row = el('span', 'mascot-cheer' + (size ? '' : ' beside')); row.style.setProperty('--size', (size || 1.5) + 'px'); row.append(J.el);
+      if (!size) row.style.bottom = Math.max(-16, Math.min(0, title.offsetTop + title.offsetHeight - 42)) + 'px'; // A bit lower when the title is at the very top, so it can jump.
       if (size && low) { row.style.bottom = 'auto'; row.style.top = Math.round(low - title.offsetTop + size * 19 + 6) + 'px'; } // 19 squares: the hat, and the jump.
+      row.style.maxWidth = wide - 6 + 'px'; // Long words go on two lines in a narrow game.
       if (size && wide >= 280) { const note = el('span', 'mascot-note', words); note.insertAdjacentHTML('beforeend', TAIL); row.append(note); }
       title.append(row); // The next text in the title takes it away again (showOverlay in js/arcade.js).
       J.act('cheer', 4600, 'open'); confetti(J.el);
@@ -440,8 +442,9 @@
   }
 
   /* ---------- The first time a game is opened ---------- */
-  // Jurtu says how to play: beside the game, or under it on a phone. The game is never covered. Where there is no room at all
-  // (a game as tall as the phone), Jurtu gives the short tip that js/arcade.js shows on the game anyway.
+  // Jurtu says how to play: beside the game, or under it on a phone. The game is never covered. Where there is no room (a game
+  // as big as the screen), a small Jurtu says what js/arcade.js shows anyway: the short tip on the game, or on a computer the
+  // line under it.
   if (A && $('#game') && $('#stage')) lessons();
   function lessons() {
     const game = $('#game'), stage = $('#stage'), hint = $('#hint');
@@ -462,25 +465,25 @@
       note.append(el('b', '', SAY.lesson), goal + ' ' + how); note.insertAdjacentHTML('beforeend', TAIL);
       box = el('div', 'mascot-teach'); box.setAttribute('aria-hidden', 'true'); box.append(J.el, note);
       game.append(box);
-      const done = () => keep((v) => { v.taught = [...new Set(listed(v.taught).concat(gid))]; });
-      if (put()) {
-        J.act('talk', 2600, 'open'); wait.push(setTimeout(done, 2500), setTimeout(end, 13000));
-        return;
-      }
-      end();
-      const tip = $('.tip', stage); if (!tip || tip.hidden) return;
-      tip.prepend(jurtu(wears()).act('talk', 2600, 'open').el); wait.push(setTimeout(done, 2500));
+      wait.push(setTimeout(() => keep((v) => { v.taught = [...new Set(listed(v.taught).concat(gid))]; }), 2500), setTimeout(end, 13000));
+      if (put()) J.act('talk', 2600, 'open'); else small();
+    }
+    function small() {
+      box.remove(); box = null;
+      const line = touch ? $('.tip', stage) : hint;
+      if (line && line.offsetHeight) line.prepend(jurtu(wears()).act('talk', 2600, 'open').el);
     }
     // Where there is room. False if there is none.
     function put() {
-      const s = stage.getBoundingClientRect(), beside = innerWidth - s.right, under = innerHeight - Math.max(s.bottom, hint && hint.offsetHeight ? hint.getBoundingClientRect().bottom : 0);
-      const side = beside >= 190, ok = side || under >= 112;
-      box.classList.toggle('beside', side); box.hidden = !ok; stage.classList.toggle('mascot-taught', ok);
-      if (side) { box.style.cssText = 'left:' + Math.round(s.right + 22) + 'px;top:' + Math.round(s.top + s.height / 2) + 'px;width:' + Math.round(Math.min(250, beside - 38)) + 'px'; }
-      else box.style.cssText = 'left:16px;right:16px;top:' + Math.round(innerHeight - under + 12) + 'px';
+      const s = stage.getBoundingClientRect(), beside = innerWidth - s.right, side = beside >= 190;
+      const from = Math.round(Math.max(s.bottom, hint && hint.offsetHeight ? hint.getBoundingClientRect().bottom : 0)) + 12;
+      box.hidden = false; box.classList.toggle('beside', side);
+      box.style.cssText = side ? 'left:' + Math.round(s.right + 22) + 'px;top:' + Math.round(s.top + s.height / 2) + 'px;width:' + Math.round(Math.min(250, beside - 38)) + 'px' : 'left:18px;right:12px;top:' + from + 'px';
+      const ok = side || from + box.offsetHeight <= innerHeight - 6;
+      box.hidden = !ok; stage.classList.toggle('mascot-taught', ok);
       return ok;
     }
-    const move = () => { if (box) put(); }; // The window went full screen, or the phone was turned.
+    const move = () => { if (box && !put()) small(); }; // The window went full screen, or the phone was turned.
     addEventListener('resize', move); new ResizeObserver(move).observe(stage);
   }
 

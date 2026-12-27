@@ -170,24 +170,25 @@
    It never catches a tap. */
 .ov h3 { position: relative; }
 .mascot-cheer {
-  position: absolute; left: 50%; bottom: calc(100% + 4px); transform: translateX(-50%); width: max-content; display: flex; align-items: flex-end; gap: calc(9 * var(--size)); pointer-events: none;
+  position: absolute; left: 50%; bottom: calc(100% + 4px); transform: translateX(-50%); width: max-content; display: flex; align-items: flex-end; gap: calc(9 * var(--size));
+  padding-left: calc(7 * var(--size)); /* For the left arm. */ pointer-events: none;
 }
 .mascot-cheer .jurtu { --s: var(--size); }
 .mascot-cheer .mascot-note { font: 11px/1.35 var(--display); color: #b8e65c; margin-bottom: calc(3 * var(--size)); }
-.mascot-cheer.beside { left: auto; right: calc(100% + 16px); bottom: 0; transform: none; }
+.mascot-cheer.beside { padding: 0; left: auto; right: calc(100% + 22px); bottom: 0; transform: none; }
 
 /* The first time a game is opened: under the game, or beside it (.beside). js/mascot.js measures where there is room. */
-.mascot-teach { position: fixed; z-index: 2; display: flex; justify-content: center; align-items: flex-end; gap: 24px; padding-top: 32px; pointer-events: none; }
+.mascot-teach { position: fixed; z-index: 2; display: flex; justify-content: center; align-items: flex-end; gap: 24px; pointer-events: none; }
 .mascot-teach[hidden] { display: none; }
-.mascot-teach .jurtu { --s: 2.5px; }
+.mascot-teach .jurtu { --s: 2.5px; margin-top: calc(13 * var(--s)); } /* Room for a hat. */
 .mascot-teach .mascot-note { max-width: 270px; }
-.mascot-teach.beside { flex-direction: column-reverse; align-items: center; gap: 58px; padding: 0; transform: translateY(-50%); }
+.mascot-teach.beside { flex-direction: column-reverse; align-items: center; gap: 14px; transform: translateY(-50%); }
 .mascot-teach.beside .jurtu { --s: 3.5px; }
 .mascot-teach.beside .mascot-note { max-width: none; font-size: 13px; }
 .mascot-teach.beside .mascot-tail { left: calc(50% - 9px); top: 100%; bottom: auto; transform: none; }
 .mascot-taught .tip:not(:has(b)) { display: none; } /* The tip on the game says the same thing. (With a <b> it also says to turn the phone.) */
-/* No room: a small Jurtu inside the tip. */
-.tip .jurtu { --s: 1.25px; display: inline-block; vertical-align: middle; margin: -3px 11px -1px 0; }
+/* No room: a small Jurtu in the tip on the game, or in the line under it. The line doesn't get higher by it. */
+:is(.tip, .hint) .jurtu { --s: 1.25px; display: inline-block; vertical-align: middle; margin: -5px 11px -3px 0; }
 
 /* ---------- On a game's own page ---------- */
 /* It stands at the end of the line "How to play", on the list under it (js/mascot.js measures where that is). */
