@@ -1338,8 +1338,9 @@
       ctx.font = '12px "IBM Plex Mono", monospace'; ctx.fillStyle = C.ink;
       wrapText(def.blurb, M1, cy + (WIDE ? 228 : 206), WIDE ? cw - 16 : W - 110, 15);
       ctx.font = font(7); ctx.fillStyle = C.muted;
-      const best = store.get(def.board), km = (tr.L / 1000).toFixed(2) + ' KM', lap = 'YOUR BEST LAP ' + (best ? fmtLap(best) : '-:--.--');
-      if (WIDE) { ctx.fillText(km, M1, cy + 276); ctx.fillText(lap, M1, cy + 290); } else ctx.fillText(km + '  ·  ' + lap, W / 2, cy + 238);
+      const best = store.get(def.board), km = (tr.L / 1000).toFixed(2) + ' KM';
+      if (WIDE) { ctx.fillText(km, M1, cy + 276); ctx.fillText('YOUR BEST LAP: ' + (best ? fmtLap(best) : 'NONE'), M1, cy + 290); }
+      else ctx.fillText(km + '  ·  YOUR BEST LAP ' + (best ? fmtLap(best) : '-:--.--'), W / 2, cy + 238);
       // Arrows to change track.
       const arrow = (x, dir) => {
         ctx.fillStyle = 'rgba(6,11,31,0.72)'; ctx.fillRect(x, cy + 80, 34, 90);

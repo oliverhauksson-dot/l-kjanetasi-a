@@ -223,11 +223,9 @@
       const left = this.lives - (this.dying ? 0 : 1);
       if (side) {
         const y = 3 * s, w = Math.min(side - 24, 110), x1 = side / 2, x2 = this.W - side / 2;
-        ctx.fillStyle = C.bg; ctx.fillRect(x1 - w / 2, y, w, 54); ctx.fillRect(x2 - w / 2, y, w, 54);
-        ctx.fillStyle = C.muted; ctx.font = font(10); ctx.textAlign = 'center';
-        ctx.fillText('LIVES', x1, y + 20); ctx.fillText('LEVEL', x2, y + 20);
-        ctx.fillStyle = C.ink; ctx.font = font(14); ctx.fillText(String(this.level), x2, y + 43);
-        ctx.fillStyle = C.cyan; for (let k = 0; k < left; k++) ctx.fillRect(x1 - left * 11 + 4 + k * 22, y + 30, 14, 14);
+        ctx.fillStyle = C.bg; ctx.fillRect(x1 - w / 2, y, w, 40); ctx.fillRect(x2 - w / 2, y, w, 40);
+        ctx.fillStyle = C.ink; ctx.font = font(10); ctx.textAlign = 'center'; ctx.fillText('LEVEL ' + this.level, x2, y + 25);
+        ctx.fillStyle = C.cyan; for (let k = 0; k < left; k++) ctx.fillRect(x1 - left * 11 + 4 + k * 22, y + 13, 14, 14);
       } else {
         ctx.fillStyle = C.cyan;
         for (let k = 0; k < left; k++) ctx.fillRect(8 + k * 22, MH * s + 8, 14, 14);
