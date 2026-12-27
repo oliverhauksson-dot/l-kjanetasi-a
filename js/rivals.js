@@ -432,7 +432,7 @@
   }
 
   /* ---------- Painting ---------- */
-  let shown = '', was = '';
+  let shown = '', was = '', told = ''; // The screen that is there, all its words, and the note on it.
   // fresh: something else comes on the screen, so it may move in.
   function paint(fresh) {
     if (A.trying()) return; // The page is behind a game. It is painted when that closes.
@@ -448,7 +448,8 @@
     root.classList.toggle('in', !!fresh || name !== shown);
     root.replaceChildren(...box.childNodes);
     if (focus) { const f = [...root.querySelectorAll('[data-k]')].find((n) => n.dataset.k === focus); if (f) f.focus({ preventScroll: true }); }
-    shown = name; was = same;
+    if (shown && ((fresh && name !== shown) || (note && note !== told))) scrollTo({ top: 0 }); // Many buttons are far down, and what they do is seen at the top.
+    shown = name; was = same; told = note;
     paintChip();
   }
   function paintChip() {
@@ -497,7 +498,7 @@
       },
       so(score, sum) { if (score !== null) { l.score = score; l.sum = sum; } if (Date.now() - wrote > 1000) save({}); },
       over(how, show) {
-        const before = stand(mine(), match(rival)).rows.find((o) => o.g === g).who;
+        const before = stand(mine(), match(rival)).rows.find((o) => o.g === g);
         end(how.score, how.sum);
         const say = () => { if (see && see.games.includes(g)) show(verdict(g, how, before)); };
         say(); refresh().then(say); // The friend may have played in the meantime.
@@ -507,15 +508,15 @@
     });
   }
   const NEW_WEEK = 'A new week has started, with five new games!';
-  // What the Game over box says. how: how the game ended. before: who had this game until now.
+  // What the Game over box says. how: how the game ended. before: how this game stood until now (a row of stand()).
   function verdict(g, how, before) {
     const tries = mine(), r = match(rival), s = stand(tries, r), o = s.rows.find((x) => x.g === g), t = title(g), n = left(tries, g);
-    const v = how.score === null ? '' : num(g, how.score), top = o.x !== null && how.score === o.x, name = rival;
+    const v = how.score === null ? '' : num(g, how.score), top = o.x !== null && how.score === o.x && o.x !== before.x, name = rival; // top: better than my tries before.
     let head = how.title, text = v ? v + '. ' : '';
     if (!v) text = how.text + ' No score for this try.';
     else if (!r) text += top ? 'That is your best so far.' : 'Your best is still ' + num(g, o.x) + '.';
     else if (o.who > 0 && !top) text += 'Your ' + num(g, o.x) + ' still wins.';
-    else if (o.who > 0) { head = before > 0 ? 'Even better!' : 'You take ' + t + '!'; text = o.y === null ? v + '. Now ' + name + ' has to beat that.' : v + ' beats ' + name + '\'s ' + num(g, o.y) + '.'; }
+    else if (o.who > 0) { head = before.who > 0 ? 'Even better!' : 'You take ' + t + '!'; text = o.y === null ? v + '. Now ' + name + ' has to beat that.' : v + ' beats ' + name + '\'s ' + num(g, o.y) + '.'; }
     else if (o.who < 0) text += name + ' leads with ' + num(g, o.y) + '.';
     else if (top) { head = 'Same score!'; text = v + ', just like ' + name + '. Nobody gets ' + t + ' yet.'; }
     else text += 'You and ' + name + ' both have ' + num(g, o.x) + '.';
