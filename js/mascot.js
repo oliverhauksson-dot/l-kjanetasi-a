@@ -167,10 +167,11 @@
   // Paper squares that fly up out of the middle of a box and fall down.
   function confetti(where, n = 26) {
     if (calm()) return;
-    const box = el('span', 'mascot-bits'), inks = ['g', 'p', 'c', 'y', 'w', 'b'];
+    const box = el('span', 'mascot-bits'), inks = ['g', 'p', 'c', 'y', 'w', 'b'], r = where.getBoundingClientRect(), mid = r.left + r.width / 2;
+    const room = [mid, document.documentElement.clientWidth - mid].map((w) => Math.max(0, Math.min(1, (w - 12) / 180))); // Near the edge of a phone they stay closer. A square past the edge would make the page wider.
     for (let i = 0; i < n; i++) {
-      const b = el('i'), a = -Math.PI / 2 + (rnd() - .5) * 2.6, far = 60 + rnd() * 90;
-      b.style.cssText = 'background:' + Art.INK[inks[i % inks.length]] + ';--x:' + Math.round(Math.cos(a) * far) + 'px;--y:' + Math.round(Math.sin(a) * far) + 'px;--r:' + Math.round(rnd() * 8) * 90 + 'deg;animation-delay:' + Math.round(rnd() * 160) + 'ms';
+      const b = el('i'), a = -Math.PI / 2 + (rnd() - .5) * 2.6, far = 60 + rnd() * 90, x = Math.cos(a) * far;
+      b.style.cssText = 'background:' + Art.INK[inks[i % inks.length]] + ';--x:' + Math.round(x * room[x < 0 ? 0 : 1]) + 'px;--y:' + Math.round(Math.sin(a) * far) + 'px;--r:' + Math.round(rnd() * 8) * 90 + 'deg;animation-delay:' + Math.round(rnd() * 160) + 'ms';
       box.append(b);
     }
     where.append(box); setTimeout(() => box.remove(), 2200);
@@ -243,7 +244,8 @@
       const met = listed(read(KEY).met), done = played(), day = new Date().toISOString().slice(0, 10); // The same day js/popular.js uses for data-new.
       return A.cards().filter((c) => c.dataset.new >= day && !done[c.dataset.game] && !met.includes(c.dataset.game)).sort((a, b) => b.dataset.new.localeCompare(a.dataset.new));
     }
-    const show = (card) => make('game-' + card.dataset.game, [SAY.fresh($('h2', card).textContent), $('p', card).textContent, SAY.play], () => card.click(), {
+    const short = (t) => ((t.length > 60 && /^.*?[.!?](?= )/.exec(t)) || [t])[0]; // Of a long text only the first sentence: the bubble is small.
+    const show = (card) => make('game-' + card.dataset.game, [SAY.fresh($('h2', card).textContent), short($('p', card).textContent.trim()), SAY.play], () => card.click(), {
       card, seen: () => keep((v) => { v.met = [...new Set(listed(v.met).concat(card.dataset.game))]; }),
     });
     // A streak that ends tonight if no game is played today.
@@ -344,6 +346,7 @@
       const n = hunted() + 1; keep((v) => { v.hunt = { day: today(), n }; });
       if (hiding && !box.hidden) hush();
       spot.disabled = true; spot.classList.add('up'); H.act('cheer'); tag.textContent = SAY.found[n - 1] || SAY.found[2]; tag.hidden = false;
+      tag.style.marginLeft = 0; const r = tag.getBoundingClientRect(); tag.style.marginLeft = Math.max(6 - r.left, Math.min(0, document.documentElement.clientWidth - 6 - r.right)) + 'px'; // At the edge of a phone: moved in, so that it can be read.
       if (n < SPOTS.length) { sound([523, 659, 784]); setTimeout(() => spot.classList.add('down'), 1500); setTimeout(hide, 2000); return; }
       sound([523, 659, 784, 1047]); confetti(spot, 40);
       A.stat('jurtufound'); // The badge: js/progress.js.
@@ -448,8 +451,13 @@
   if (A && $('#game') && $('#stage')) lessons();
   function lessons() {
     const game = $('#game'), stage = $('#stage'), hint = $('#hint');
-    let box = null, wait = [];
-    function end() { wait.forEach(clearTimeout); wait = []; if (box) box.remove(); box = null; stage.classList.remove('mascot-taught'); }
+    let box = null, mini = null, wait = [];
+    function end() {
+      wait.forEach(clearTimeout); wait = []; stage.classList.remove('mascot-taught');
+      if (box) box.remove();
+      if (mini) mini.replaceChildren(); // Its room stays, so the line it stood in doesn't move during the game.
+      box = mini = null;
+    }
     A.on('home', end); A.on('over', end);
     const opened = (d) => {
       end();
@@ -471,7 +479,7 @@
     function small() {
       box.remove(); box = null;
       const line = touch ? $('.tip', stage) : hint;
-      if (line && line.offsetHeight) line.prepend(jurtu(wears()).act('talk', 2600, 'open').el);
+      if (line && line.offsetHeight) { mini = jurtu(wears()).act('talk', 2600, 'open').el; line.prepend(mini); }
     }
     // Where there is room. False if there is none.
     function put() {

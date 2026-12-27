@@ -98,21 +98,20 @@
 #home > .mascot { grid-area: 1 / 1 / 2 / 2; left: 0; right: 0; top: var(--py, 100px); height: var(--ph, 72px); } /* The first row of the page is the header. */
 .mascot .jurtu { --s: 2.5px; }
 .mascot .mascot-me { right: 16px; bottom: calc(100% + 8px); }
-.mascot .mascot-say { left: 3px; right: 3px; top: -5px; min-height: calc(100% + 10px); }
+.mascot .mascot-say { left: 3px; right: 3px; top: -5px; min-height: calc(100% + 10px); padding: 5px 12px; font-size: 12px; line-height: 1.25; column-gap: 10px; }
 .mascot .mascot-say .mascot-tail { right: 34px; bottom: 100%; transform: scaleY(-1); }
-@media (max-width: 480px) {
-  .mascot .mascot-say { font-size: 12px; column-gap: 10px; }
-  .mascot .mascot-text > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
-  .mascot .mascot-pic { width: 46px; height: 46px; }
-  .mascot .mascot-go { padding: 0 11px; }
+.mascot .mascot-pic { width: 46px; height: 46px; }
+.mascot .mascot-go { padding: 0 11px; }
+@media (max-width: 480px) { .mascot .mascot-text > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; } }
+@media (max-width: 389px) { .mascot .mascot-say { column-gap: 8px; padding-inline: 10px; } .mascot .mascot-pic { width: 40px; height: 40px; } .mascot .mascot-go { padding: 0 9px; } }
+@media (max-width: 359px) { /* No room for a game's picture. */
+  .mascot .mascot-say .mascot-pic { display: none; }
+  .mascot .mascot-text b, .mascot .mascot-text > span { grid-column-start: 1; }
 }
-@media (min-width: 481px) and (max-width: 759px) { .mascot .mascot-say { padding-block: 5px; } } /* The words under the title are only two lines there. */
 @media (max-width: 345px) {
   .mascot .jurtu { --s: 2px; }
   .mascot .mascot-me { right: 10px; }
   .mascot .mascot-say .mascot-tail { right: 22px; }
-  .mascot .mascot-say .mascot-pic { display: none; }
-  .mascot .mascot-text b, .mascot .mascot-text > span { grid-column-start: 1; }
 }
 
 /* Tablets, and phones held sideways: on the search box, at the right end. The bubble is in the room between the menu and the words. */
@@ -121,16 +120,16 @@
   .mascot .jurtu { --s: 3.5px; }
   .mascot .mascot-sign { --s: 3px; }
   .mascot .mascot-me { right: 11px; bottom: 0; }
-  .mascot .mascot-say { left: 3px; right: 3px; top: -22px; min-height: 84px; }
+  .mascot .mascot-say { top: -17px; min-height: 79px; }
   .mascot .mascot-say .mascot-tail { right: 41px; top: 100%; bottom: auto; transform: none; }
 }
-@media (min-width: 760px) and (max-width: 799px) { .mascot .mascot-pic { width: 44px; height: 44px; } .mascot .mascot-say { column-gap: 10px; } }
 @media (min-width: 860px) { .mascot .jurtu, .mascot .mascot-sign { --s: 4px; } }
 /* Big screens: on top of Jurtu TV, with the bubble over its head. */
 @media (min-width: 1180px) {
   #home > .mascot { grid-area: 1 / 2 / 3 / 3; left: 0; right: 0; width: auto; bottom: -28px; }
   .mascot .mascot-me { right: 34px; }
-  .mascot .mascot-say { top: auto; bottom: calc(33 * 4px + 10px); min-height: 0; padding: 12px 14px 14px; }
+  .mascot .mascot-say { top: auto; bottom: calc(33 * 4px + 10px); min-height: 0; padding: 11px 14px 12px; font-size: 13px; line-height: 1.35; column-gap: 12px; }
+  .mascot .mascot-pic { width: 52px; height: 52px; }
   .mascot .mascot-text > span { grid-column-end: 4; }
   .mascot .mascot-go { grid-area: 3 / 1 / 4 / 4; margin-top: 10px; }
   .mascot .mascot-say .mascot-tail { right: 74px; }
@@ -143,15 +142,16 @@
 }
 /* It stands on the top edge of a box (js/mascot.js picks which one), and what is under that edge is cut off. */
 .mascot-hide { position: absolute; z-index: 2; transform: translate(-50%, -100%); clip-path: inset(-80px -80px 0); }
-.mascot-hide .jurtu { --s: 2.5px; transform: translateY(50%); transition: transform .28s steps(6); }
-.mascot-hide:hover .jurtu { transform: translateY(38%); }
+.mascot-hide .jurtu { --s: 2.5px; transform: translateY(44%); transition: transform .28s steps(6); }
+.mascot-hide:hover .jurtu { transform: translateY(33%); }
 .mascot-hide::before { content: ""; position: absolute; inset: 0 -8px; } /* Easier to hit with a finger. */
 .mascot-hide.up .jurtu { transform: none; }
 .mascot-hide.down .jurtu { transform: translateY(200%); }
 .mascot-tag {
   position: absolute; z-index: 1; bottom: calc(100% + 34px); left: 50%; transform: translateX(-50%); padding: 7px 10px; white-space: nowrap;
-  font: 11px/1 var(--display); color: #0b1026; background: #b8e65c; border-radius: 4px; animation: mascot-pop .18s steps(3) both;
+  font: 11px/1 var(--display); color: #0b1026; background: #b8e65c; border-radius: 4px; animation: mascot-show .18s steps(3) both;
 }
+@keyframes mascot-show { from { opacity: 0; } } /* It doesn't move: js/mascot.js measures it. */
 .mascot-hide.down .mascot-tag { display: none; }
 @media (min-width: 760px) { .mascot-hide .jurtu { --s: 3px; } }
 
