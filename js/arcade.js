@@ -177,6 +177,8 @@
   const ROOT = document.currentScript ? new URL('../', document.currentScript.src).href : new URL('./', location.href).href;
   const loading = {};
   let newer = false, lastCheck = Date.now(); // newer: a new version of the site is out (see checkVersion below).
+  // A link straight into a game must not be faster than the page's other files: js/practice.js has to know about it first. On a bad line it doesn't wait for long.
+  const pageReady = new Promise((ok) => { document.addEventListener('DOMContentLoaded', ok, { once: true }); setTimeout(ok, 3000); });
   function load(gid) {
     // Full-page games manage their own rendering loop and load only on navigation.
     if (cardOf(gid)?.hasAttribute('data-standalone')) return Promise.resolve(null);
@@ -193,7 +195,7 @@
         s.onload = () => { if (GAMES[gid]) { resolve(GAMES[gid]); return; } delete loading[gid]; s.remove(); reject(new Error('Game did not register: ' + gid)); };
         s.onerror = () => { delete loading[gid]; s.remove(); reject(new Error('Could not load ' + gid)); };
         document.head.appendChild(s);
-      }));
+      })).then((g) => pageReady.then(() => g));
     }
     return loading[gid];
   }
@@ -1771,8 +1773,6 @@
   }
 
   let openAsk = 0; // Counts the games that were asked for. On a slow line one can arrive after another was picked, or after BACK.
-  // A link straight into a game must not be faster than the page's other files: js/practice.js has to know about it first. On a bad line it doesn't wait for long.
-  const pageReady = new Promise((ok) => { document.addEventListener('DOMContentLoaded', ok, { once: true }); setTimeout(ok, 3000); });
   async function openGame(gid, day) {
     if (cardOf(gid)?.hasAttribute('data-standalone')) {
       if (screen.hidden) setFull(false); // iPhones keep this page for the Back button, and it must scroll then.
@@ -1790,7 +1790,7 @@
       $('#gtitle').textContent = $('#hint').textContent = ''; showOverlay('Loading...', '', '', null); showScreen(true); fit();
       if (!(history.state && history.state.arcadeGame)) { try { history.pushState({ arcadeGame: 1 }, ''); } catch (e) {} } // As below: Back closes it.
     }, 600);
-    try { g = await load(gid); await pageReady; clearTimeout(late); } catch (e) {
+    try { g = await load(gid); clearTimeout(late); } catch (e) {
       clearTimeout(late);
       if (ask !== openAsk) return; // Another game was picked in the meantime.
       if (newer) { // This page is from before the last update: load it again, with the game that was picked.
@@ -1851,9 +1851,10 @@
     openGame(gid);
   }
   function closeGame() {
+    if (coach) phase = 'idle'; // A practice round has no score to save.
     openAsk++;
     // The run is over and only the game's own last screen is still up (a podium, a crash): its score counts all the same.
-    if ((phase === 'play' || phase === 'paused') && !coach && game && game.finishNow) { try { game.finishNow(); } catch (e) { console.error(e); } }
+    if ((phase === 'play' || phase === 'paused') && game && game.finishNow) { try { game.finishNow(); } catch (e) { console.error(e); } }
     // Takes the game's history step away again. The browser does that a moment later, so it is counted until it has happened.
     if (history.state && history.state.arcadeGame && !closingFromBack && !ownBacks) { try { history.back(); ownBacks++; } catch (e) {} }
     stopGame();
