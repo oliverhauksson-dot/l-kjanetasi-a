@@ -33,7 +33,7 @@
 
   /* ---------- Badges ---------- */
   // [id, emoji, name, how to get it, test]. Add a new badge by adding a line here.
-  // With true at the end it is a secret badge: My badges shows ??? until the player has it.
+  // With true at the end it is a secret badge: My badges only says "Secret badge. Find it!" until the player has it.
   // Only games that are still on the site count (old saves can have Blackjack, which was taken off).
   const tried = () => cards().filter((c) => P.played[c.dataset.game]).length;
   // The most days in a row with a solved Daily Word Ladder (the first try of the day counts).
@@ -268,7 +268,7 @@
     const order = BADGES.slice().sort((a, b) => (P.badges[b[0]] || 0) - (P.badges[a[0]] || 0));
     order.forEach(([bid, icon, title, how, , secret]) => {
       const has = !!P.badges[bid];
-      if (secret && !has) { icon = '❓'; title = '???'; how = 'A secret badge. Can you find it?'; }
+      if (secret && !has) { icon = '❓'; title = 'Secret badge'; how = 'Find it!'; }
       const t = el('div', 'pbadge' + (has ? ' got' : ''));
       t.append(el('span', 'ticon', icon), el('b', '', title), el('span', '', how));
       if (has) t.append(el('em', '', 'Earned ' + new Date(P.badges[bid]).toLocaleDateString('en', { month: 'short', day: 'numeric' })));
