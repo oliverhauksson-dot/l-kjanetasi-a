@@ -21,10 +21,11 @@
     V: 3.75,           // How fast it goes forward in the air.
     JUMP: 9, AGAIN: 8, // How fast it goes up after a tap, and after a tap in the air.
     FOOT: 0.17,        // Half as wide as the foot of the bottle.
-    EASY: 0.05,        // The middle of the bottle may be this far past an edge and still stand.
-    STEP: 0.26,        // A bottle that comes in this much too low is still lifted on to the edge.
-    SAVE: 0.2,         // Tipping over an edge: this long a tap can still save it.
+    EASY: 0.1,         // The middle of the bottle may be this far past an edge and still stand.
+    STEP: 0.38,        // A bottle that comes in this much too low is still lifted on to the edge.
+    SAVE: 0.3,         // Tipping over an edge: this long a tap can still save it.
     SOON: 0.13,        // A tap this long before the landing counts as a tap right after it.
+    END: 0.25,         // A belt stops carrying the bottle this far from its end: it never throws it off.
     PRESS: 0.075,      // How long a springy thing is pressed in before it throws the bottle.
     CAP: 0.44,         // How near a bottle cap has to be.
   };
@@ -41,15 +42,15 @@
     F: { w: 2.6, h: 2.4 }, // The winner's stand.
     box: { w: 1.5, h: 1.4 }, table: { w: 4, h: 3.3, thin: 0.3 }, chair: { w: 1.8, h: 2.1, thin: 0.3 }, stool: { w: 1.4, h: 2.7, thin: 0.25 }, shelf: { w: 3, h: 4.6, thin: 0.22 },
     // Kitchen.
-    counter: { w: 5, h: 4 }, fridge: { w: 2.4, h: 6.2 }, washer: { w: 2.6, h: 3.6 }, stove: { w: 2.6, h: 4, hot: 1.2 }, toaster: { w: 1.5, h: 0.95, spring: 10.6 }, pot: { w: 1.5, h: 0.95 }, micro: { w: 2.2, h: 1.25 }, cereal: { w: 1.05, h: 1.55 },
+    counter: { w: 5, h: 4 }, fridge: { w: 2.4, h: 6.2 }, washer: { w: 2.6, h: 3.6 }, stove: { w: 2.6, h: 4, hot: 1.7 }, toaster: { w: 1.5, h: 0.95, spring: 10.6 }, pot: { w: 1.5, h: 0.95 }, micro: { w: 2.2, h: 1.25 }, cereal: { w: 1.05, h: 1.55 },
     // Living room.
     sofa: { w: 6, h: 1.95, parts: (w, h) => [[0, 0.85, h + 0.95], [0.85, w - 0.85, h], [w - 0.85, w, h + 0.95]] }, coffee: { w: 3.6, h: 1.7, thin: 0.25 }, tv: { w: 5, h: 1.9 }, bookcase: { w: 3, h: 4.6 }, speaker: { w: 1.7, h: 3.2, spring: 10 }, vac: { w: 1.7, h: 0.5 }, tread: { w: 5, h: 1, belt: -1.3 }, side: { w: 1.5, h: 2.5, thin: 0.22 },
     // Kid's room.
     bed: { w: 6, h: 2.2, parts: (w, h) => [[0, 0.4, h + 1.7], [0.4, w, h, { spring: 10.8 }]] }, cubes: { w: 1.3, h: 2.6 }, dresser: { w: 2.6, h: 3.8 }, drawer: { w: 1.9, h: 2.6, thin: 0.7 }, train: { w: 2.3, h: 1.2 }, drum: { w: 1.9, h: 1.9, spring: 9.6 }, jack: { w: 1.6, h: 2.6, thin: 0.95 }, skate: { w: 2.3, h: 0.62 }, desk: { w: 4.6, h: 3.4, thin: 0.3 },
     // School.
-    sdesk: { w: 2.5, h: 3.1, thin: 0.75 }, schair: { w: 1.6, h: 2, thin: 0.25 }, tdesk: { w: 4.6, h: 3.4 }, books: { w: 1.5, h: 2.8, crumble: 1 }, locker: { w: 1.7, h: 5.6 }, cubby: { w: 4, h: 3.5 }, fan: { w: 1.9, h: 0.9, spring: 8.5, wind: 5.6 }, lamp: { w: 1.9, h: 6, lamp: 1 }, cart: { w: 2.4, h: 2.9, thin: 0.25 },
+    sdesk: { w: 2.5, h: 3.1, thin: 0.75 }, schair: { w: 1.6, h: 2, thin: 0.25 }, tdesk: { w: 4.6, h: 3.4 }, books: { w: 1.5, h: 2.8, crumble: 1.6 }, locker: { w: 1.7, h: 5.6 }, cubby: { w: 4, h: 3.5 }, fan: { w: 1.9, h: 0.9, spring: 8.5, wind: 5.6 }, lamp: { w: 1.9, h: 6, lamp: 1 }, cart: { w: 2.4, h: 2.9, thin: 0.25 },
     // Garden.
-    picnic: { w: 5, h: 3.2, thin: 0.3 }, bench: { w: 4, h: 1.9, thin: 0.25 }, grill: { w: 2.3, h: 3.4, hot: 1.2 }, tramp: { w: 4.4, h: 2.2, thin: 0.3, spring: 12.4 }, stump: { w: 1.5, h: 1.8 }, swing: { w: 2, h: 2.4, thin: 0.2 }, float: { w: 2.3, h: 0.5 }, cooler: { w: 2.3, h: 1.7 }, barrel: { w: 1.7, h: 2.6 }, sprinkler: { w: 1.7, h: 0.5, spring: 8.5, wind: 5.6 }, umbrella: { w: 3, h: 5.6, lamp: 1 },
+    picnic: { w: 5, h: 3.2, thin: 0.3 }, bench: { w: 4, h: 1.9, thin: 0.25 }, grill: { w: 2.3, h: 3.4, hot: 1.7 }, tramp: { w: 4.4, h: 2.2, thin: 0.3, spring: 12.4 }, stump: { w: 1.5, h: 1.8 }, swing: { w: 2, h: 2.4, thin: 0.2 }, float: { w: 2.3, h: 0.5 }, cooler: { w: 2.3, h: 1.7 }, barrel: { w: 1.7, h: 2.6 }, sprinkler: { w: 1.7, h: 0.5, spring: 8.5, wind: 5.6 }, umbrella: { w: 3, h: 5.6, lamp: 1 },
   };
 
   /* From a level's text to its things. The text goes from left to right; every piece stands to the right of the one before it.
@@ -73,7 +74,7 @@
       const x0 = (up || hang ? base.x0 : cx) + gap, b = up ? base.y : hang ? h : 0, y = up ? b + h : hang ? 99 : h;
       const go = way ? way.trim().split(/\s+/).map(Number) : up ? base.go : [0, 0, 0, 0], mv = { mx: go[0], my: go[1], T: go[2], ph: go[3] || 0, len: go[4] || 0 };
       const model = { k: name, x0, w, h: y - b, b, y, go, ...mv, more, at: L.things.length }; L.models.push(model);
-      const { parts, thin, w: _w, h: _h, ...does } = K; if (more.cat) more.cat = more.cat === true ? 2 : more.cat;
+      const { parts, thin, w: _w, h: _h, ...does } = K; if (more.cat) more.cat = more.cat === true ? 2.2 : more.cat;
       for (const [from, to, top, own] of parts ? parts(w, h) : [[0, w, y]]) {
         L.things.push({ k: name, x0: x0 + from, x1: x0 + to, y: top, b: hang ? b : thin ? top - thin : b, ...mv, ...does, ...own, ...(more.cat && { cat: more.cat }), ...(more.belt && { belt: more.belt }), ...(more.hot && { hot: more.hot }), ...(more.spring && { spring: more.spring }), model, i: L.things.length });
       }
@@ -125,10 +126,10 @@
     const L = r.L; r.t += dt;
     if (r.mode === 'down' || r.mode === 'won') { r.over += dt; if (r.mode === 'won') { const o = L.things[r.on], [ox, oy] = moved(o, r.t); r.x = r.s + ox; r.y = o.y + oy; } return; }
     if (r.mode === 'stand') {
-      const o = L.things[r.on]; r.stay += dt; if (o.belt) r.s += o.belt * dt;
+      const o = L.things[r.on]; r.stay += dt; if (o.belt && (o.belt < 0 ? r.s > o.x0 + R.END : r.s < o.x1 - R.END)) r.s += o.belt * dt;
       const [ox, oy] = moved(o, r.t); r.x = r.s + ox; r.y = o.y + oy;
-      // A drawer that closes: the cupboard behind it pushes the bottle to the edge.
-      if (o.mx) for (const p of L.things) if (p !== o && !p.lamp && p.y > r.y + R.STEP && p.b < r.y + 0.8) { const px = moved(p, r.t)[0]; if (r.x > p.x0 + px && r.x < p.x1 + px + 0.16) { r.s += p.x1 + px + 0.16 - r.x; r.x = r.s + ox; } }
+      // A drawer that closes: the cupboard it slides into holds the bottle back.
+      if (o.mx) for (const p of L.things) if (p !== o && !p.lamp && p.y > r.y + R.STEP && p.b < r.y + 0.8) { const px = moved(p, r.t)[0], a = p.x0 + px - 0.16, b = p.x1 + px + 0.16; if (r.x > a && r.x < b) { r.s += (r.x < (a + b) / 2 ? a : b) - r.x; r.x = r.s + ox; } }
       if (r.s < o.x0 - R.EASY || r.s > o.x1 + R.EASY) { r.mode = 'tip'; r.tipT = 0; r.way = r.s > o.x1 ? 1 : -1; r.tell('edge', r.way); return; }
       if (o.spring && r.stay >= R.PRESS) { leap(r, o.spring); r.tell('boing', o); return; }
       if (o.hot && r.stay >= o.hot) { down(r, 'hot'); return; }
@@ -176,56 +177,56 @@
   function ahead(r) {
     const q = { ...r, broken: { ...r.broken }, tell: () => {}, want: -9, caps: 7 }; let t = 0;
     while (q.mode === 'air' && t < 5) { step(q, 1 / 120); t += 1 / 120; }
-    return { t, y: q.y, ok: q.mode === 'stand' || q.mode === 'won', won: q.mode === 'won', edge: q.on >= 0 && q.mode !== 'air' ? Math.min(q.s - q.L.things[q.on].x0, q.L.things[q.on].x1 - q.s) : -1 };
+    return { t, end: q, y: q.y, ok: q.mode === 'stand' || q.mode === 'won', won: q.mode === 'won', edge: q.on >= 0 && q.mode !== 'air' ? Math.min(q.s - q.L.things[q.on].x0, q.L.things[q.on].x1 - q.s) : -1 };
   }
 
   /* ---------- The levels ---------- How they are written: see build() above. tip: a line at the start, where something is new. */
   const LEVELS = [
     // 1-8: the kitchen.
-    { name: 'FIRST FLIPS', map: 'table 0 5; *4 2.3; counter 1 5.5; *4.6 2.3; table 1 5; *4.5 2.2; F 1.2 3' },
-    { name: 'TWO FLIPS', map: 'counter 0 4; table 2.4 3.6; *2 2.4; counter 2.6 4; *-1.2 3.2; washer 2.4 3; *1.5 3.4; F 2.6 2.8', tip: 'TAP AGAIN IN THE AIR' },
-    { name: 'BREAKFAST', map: 'table 0 4; chair 1; *0.9 2.2; table 1 3.6; chair 1; *-0.6 3.4; counter 1.2 4; chair 1.2; *2.6 3.2; table 1.4 3.4; F 1.6' },
+    { name: 'FIRST FLIPS', map: 'table 0 5; *4 2.3; counter 0.8 5.5; *4.6 2.3; table 0.6 5; *4.5 2.2; F 0.8 3' },
+    { name: 'TWO FLIPS', map: 'counter 0 4.5; table 2.2 3.6; *2 2.4; counter 1.6 4; *-1.2 3.2; washer 1.6 3; *1.5 3.4; F 2.6 2.8', tip: 'TAP AGAIN IN THE AIR' },
+    { name: 'BREAKFAST', map: 'table 0 4.5; chair 1; *0.9 2.2; table 0.8 3.6; chair 0.6; *-0.6 3.4; counter 1.2 4; chair 1.2; *2.6 3.2; table 1.4 3.4; F 1.6' },
     { name: 'TOAST', map: 'counter 0 6.5; ^toaster 3.6; *5.4 3.6; table 2 4; *2 2.4; counter 1.4 6; ^toaster 3.4; *6.8 5.4; washer 2.6 3; F 2', tip: 'THE TOASTER THROWS YOU' },
-    { name: 'BAR STOOLS', map: 'counter 0 3.6; stool 1.2 1.6; *0.8 2.2; stool 1.7 1.6; stool 1.7 1.6; *-0.8 3.9; counter 1.4 3.4; stool 1.5 1.6 3.2; stool 1.7 1.6; *2.5 2.6; F 1.8' },
-    { name: 'HOT STOVE', map: 'counter 0 4; stove 0; counter 0 3; *1.4 2.3; table 1.8 3.4; *1.7 3.5; counter 1.2 1.6; stove 0; counter 0 1.6; stove 0; *3 2.6; counter 0 2; F 2.4', tip: 'HOT! DO NOT STAY' },
-    { name: 'TO THE TOP', map: 'table 0 3.6; washer 1; *1.3 2.3; shelf 0.9 2.6 5; fridge 0.8; *1.2 2.3; shelf 1.6 2.4 4.4; *2.4 4.4; table 1.4 3.4; counter 2.2 3; F 2' },
-    { name: 'THE BIG BREAKFAST', map: 'counter 0 7; ^pot 3; ^toaster 5; *6.6 4.6; stove 2.2; counter 0 4.4; ^micro 1.6; stool 1.6; *0.7 3.2; table 1.6 4.4; ^cereal 2.6; counter 1.2 5; ^toaster 2.6; *6.4 5; F 3.4' },
+    { name: 'BAR STOOLS', map: 'counter 0 3.6; stool 1.8 2; *1 2.2; stool 1.5 2; stool 1.5 2; *-0.7 3.9; counter 1 3.6; stool 1.8 2 3.2; stool 1.5 2; *2.8 2.6; F 1.6' },
+    { name: 'HOT STOVE', map: 'counter 0 4.5; stove 0; counter 0 3; *1.4 2.3; table 1.4 3.4; *1.7 3.5; counter 1.2 1.6; stove 0; counter 0 1.6; stove 0; *3 2.6; counter 0 2; F 2.4', tip: 'HOT! DO NOT STAY' },
+    { name: 'TO THE TOP', map: 'table 0 3.6; washer 1; *1.3 2.3; shelf 0.9 2.6 5; fridge 0.8; *1.2 2.3; shelf 1.4 2.4 4.4; *2.4 4.4; table 1.2 3.4; counter 1.8 3; F 2' },
+    { name: 'THE BIG BREAKFAST', map: 'counter 0 8.2; ^pot 3; ^toaster 6.2; *7.8 4.6; stove 2.2; counter 0 4.4; ^micro 1.6; stool 1.6 2; *1 3.2; table 1.4 4.4; ^cereal 2.6 1.3; counter 1 4.9; ^toaster 3.4; *6.7 5; F 3' },
     // 9-16: the living room.
-    { name: 'COUCH', map: 'tv 0 4.4; coffee 1.4 3; *1.5 2.4; sofa 1.2 6; *3 3.6; coffee 1.6 3; sofa 1.4 4.6; *2.3 3.9; F 2' },
-    { name: 'BASS', map: 'bookcase 0 4 3.6; speaker 1.4; speaker 1.87; *0.85 3; speaker 1.87; coffee 2.2 3.4; *-0.9 4.6; speaker 1.4 1.7 3.6; bookcase 2 3 4.4; *1.5 4; speaker 1.6; F 2.4', tip: 'SPEAKERS BOUNCE' },
-    { name: 'THE CAT', map: 'coffee 0 4; tv 1.2 5 1.9 cat; *2.5 2.4; side 1.6; sofa 1.2 5; *2.5 3.8; side 1.4 1.5 2.9; tv 1.6 4.4 1.9 cat; *-0.8 4.2; F 2.2', tip: 'QUICK! THE CAT PUSHES BOTTLES' },
-    { name: 'ROBOT VACUUM', map: 'coffee 0 4.4; vac 3 1.9 @2 0 5; *1 2.4; coffee 3.2 3; *1.5 3.6; bookcase 1.4 2.6 3.4; vac 3.4 1.9 @1.8 0 4; tv 3 3; *1.5 3.8; F 1.8', tip: 'WAIT FOR THE ROBOT' },
-    { name: 'BOOKCASES', map: 'tv 0 3.6; bookcase 0.9 2.2 3.6; bookcase 0.9 2 5; *1 2.4; shelf 1.6 2 6.2; *1 2.4; bookcase 1.6 2 4.4; side 1.8; *0.75 4.2; bookcase 1.6 2 4; speaker 1.7; F 2.8' },
-    { name: 'TREADMILL', map: 'tv 0 4 2; tread 1.2 6 1 belt -1.4; *3 2.6; coffee 1.2 2.4; tread 1.4 5 1 belt 1.8; *2.5 2.4; side 1.8; *2.7 2.9; tread 1.6 4 1 belt -2; F 2', tip: 'THE BELT CARRIES YOU' },
-    { name: 'HOUSE PARTY', map: 'bookcase 0 3.4 3.6; speaker 1.8; coffee 2.2 3 1.7 cat; *1.5 2.4; speaker 1.6; speaker 1.87; *2.6 3.6; side 2.2; sofa 1.4 4.8 1.95 cat; *2.4 3.8; speaker 1.6 1.7 3.6; F 3' },
-    { name: 'MOVIE NIGHT', map: 'coffee 0 3.6; sofa 1.2 4.8; *2.4 3.8; vac 2.8 1.8 @1.8 0 4; bookcase 2.8 2 3.4 cat; *3 2.6; speaker 1.8; tread 2.4 4.4 1 belt -1.6; side 1.6 1.4 2.8; *2.5 2.8; tv 2 3 1.9 cat; F 2.6' },
+    { name: 'COUCH', map: 'tv 0 4.4; coffee 1.4 3; *1.5 2.4; sofa 1.2 6; *3 3.6; coffee 1.2 3; sofa 1.2 4.6; *2.3 3.9; F 2' },
+    { name: 'BASS', map: 'bookcase 0 4.5 3.6; speaker 1.4; speaker 1.87; *0.85 3; speaker 1.87; coffee 2.2 3.4; *-0.9 4.6; speaker 1.4 1.7 3.6; bookcase 2 3 4.4; *1.5 3.5; speaker 2; F 2.4', tip: 'SPEAKERS BOUNCE' },
+    { name: 'THE CAT', map: 'coffee 0 4.5; tv 1.2 5 1.9 cat; *2.5 2.4; side 1; sofa 1.2 5; *2.5 3.8; side 1 1.5 2.9; tv 1.6 4.4 1.9 cat; *-0.8 4.2; F 1.2', tip: 'QUICK! THE CAT PUSHES BOTTLES' },
+    { name: 'ROBOT VACUUM', map: 'coffee 0 4.4; vac 3 1.9 @2 0 5; *1 2.4; coffee 2.4 3; *1.5 3.1; bookcase 1.4 2.6 3.4; vac 2.4 1.9 @1.8 0 4; tv 3 3; *1.5 3.2; F 1.8', tip: 'WAIT FOR THE ROBOT' },
+    { name: 'BOOKCASES', map: 'tv 0 3.6; bookcase 0.9 2.2 3.6; bookcase 0.7 2 5; *1 2.4; shelf 0.6 2 6.2; *1 2.4; bookcase 1.6 2 4.4; side 1.8; *0.75 4.2; bookcase 1.2 2 4; speaker 1.5; F 2.8' },
+    { name: 'TREADMILL', map: 'tv 0 4.5 2; tread 1.2 6 1 belt -1.2; *3 2.6; coffee 1.2 2.6; tread 1.2 5 1 belt 1.6; *2.5 2.4; side 1.2 1.7; *2.7 2.9; tread 1.6 3.6 1 belt -1.2; F 1.4', tip: 'THE BELT CARRIES YOU' },
+    { name: 'HOUSE PARTY', map: 'bookcase 0 3.4 3.6; speaker 1.8; coffee 2.2 3 1.7 cat; *1.5 2.4; speaker 2; speaker 1.87; *2.6 3.6; side 2; sofa 1.4 4.8 1.95 cat; *2.4 3.8; speaker 1.6 1.7 3.6; F 3' },
+    { name: 'MOVIE NIGHT', map: 'coffee 0 3.6; sofa 1.2 4.8; *2.4 3.8; vac 2.8 1.8 @1.8 0 4; bookcase 2.4 2.4 3.4 cat; *3 2.6; speaker 1.4; tread 2.4 3.8 1 belt -1.2; side 1.5 1.6 2.5; *2.5 2.8; tv 2 3 1.9 cat; F 2.6' },
     // 17-24: the kid's room.
-    { name: 'BOUNCY BED', map: 'desk 0 4.4; bed 1.2 7; *4 4.6; cubes 1.6 1.6 2.4; bed 1.4 6; *3 5.6; desk 1.6 3.6; *1.8 3.8; F 2', tip: 'BOING!' },
-    { name: 'DRAWERS', map: 'desk 0 3.6; dresser 1.2 2.4 3.6; drawer -0.95 1.9 2.4 @0.95 0 4; *2 2.4; desk 1.6 3; dresser 1.4 2.2 4.4; drawer -0.95 1.9 3 @0.95 0 3.2; *2.6 3.2; cubes 2 1.5 2; drawer 1.4 1.8 3 @0.9 0 3.2 0.5; dresser -0.9 2.2 4; *1.1 2.3; F 2.2', tip: 'DRAWERS OPEN AND CLOSE' },
-    { name: 'TAKE THE TRAIN', map: 'desk 0 3.6; train 4.4 2.4 @3.6 0 7; *1.2 2.6; cubes 4.4 1.6 2.4; desk 1.6 3; *1.5 3.8; train 3.6 2.2 @2.8 0 5; train 0.3 2.2 @2.8 0 5; *1 3.6; dresser 3.6 2.4 3; F 1.8', tip: 'TAKE THE TRAIN' },
-    { name: 'JACK IN THE BOX', map: 'desk 0 3.6; jack 1.4 1.7 2.6 @0 1.3 3; *0.85 3.8; cubes 1.6 1.5 2.6; jack 1.6 1.7 3 @0 1.5 3; jack 1.8 1.7 3 @0 1.5 3 0.5; *0.85 4.2; dresser 1.6 2.4 3.8; jack 1.8 1.6 2.6 @0 1.4 2.4; *0.8 4; F 2' },
-    { name: 'SKATE PARK', map: 'desk 0 3.4; skate 2.6 2.3 @1.8 0 4; *1.1 2.6; cubes 2.6 1.5 2; skate 2.6 2.2 @2 0 3.2; bed 2.6 5.4; *3 5; cubes 1.8 2 2.4; skate 2.8 2.2 @1.8 0 4; *1.1 3.6; dresser 2.6 2.2 2.6; F 2' },
-    { name: 'ABC', map: 'desk 0 3.4; cubes 1.4 1.7 2.4; cubes 1.6 1.7 3.4; *0.85 2.4; cubes 1.5 1.7 4.4; cubes 2 1.7 3.4; *0.85 3.4; cubes 1.8 1.7 2.4; cubes 2.2 1.7 1.4; *0.85 3.2; dresser 1.8 2.4 3; F 2.2' },
-    { name: 'DRUM KIT', map: 'desk 0 3.4; drum 1.4; drum 1.53; *0.95 3; drum 1.53; cubes 1.8 1.4 2.6; *0.7 4; drum 1.7 1.8; drum 2.6 1.8; *-0.4 3.6; drum 1.63 1.8; desk 2.2 2.4; F 1.8' },
-    { name: 'TOY BOX', map: 'desk 0 3; bed 1.4 5; cubes 1.8 2 3; *1 3.4; jack 1.8 1.8 3 @0 1.2 3; drum 2 2; cubes 1.8 1.8 2.4; train 3.2 2.3 @2 0 6; *1.1 3; drawer 3.2 1.8 2.8 @0.9 0 3 0.5; dresser -0.9 2 3.8; *3 2.4; drum 2 1.9; F 2.4' },
+    { name: 'BOUNCY BED', map: 'desk 0 4.4; bed 1 7; *4 4.6; cubes 2 1.6 2.4; bed 0.4 6; *3 5.6; desk 0.8 3.6; *1.8 3.8; F 2', tip: 'BOING!' },
+    { name: 'DRAWERS', map: 'desk 0 3.6; dresser 1.2 2.4 3.6; drawer -0.75 2.3 2.4 @0.55 0 4; *2.4 2.4; desk 1.4 3; dresser 1.4 2.2 4.4; drawer -0.75 2.3 3 @0.55 0 3.2; *2.8 3.2; cubes 1.6 1.6 2; drawer 1.9 2.3 3 @0.55 0 3.2 0.5; dresser -0.75 2.2 4; *1.1 2.3; F 2.2', tip: 'DRAWERS OPEN AND CLOSE' },
+    { name: 'TAKE THE TRAIN', map: 'desk 0 3.6; train 3.2 2.6 @2.4 0 6; *1.2 2.6; cubes 2.8 2.2 2.4; desk 1.4 3; *1.5 3.8; train 2.6 2.4 @2 0 5; train 0.3 2.4 @2 0 5; *1 3.6; dresser 2.6 2.6 3; F 1.8', tip: 'TAKE THE TRAIN' },
+    { name: 'JACK IN THE BOX', map: 'desk 0 3.6; jack 1.6 1.7 2.6 @0 1.3 3; *0.85 3.8; cubes 1.6 1.5 2.6; jack 1.6 1.7 3 @0 1.5 3; jack 2.2 1.7 3 @0 1.5 3 0.5; *0.85 4.2; dresser 1.6 2.4 3.8; jack 1.8 1.6 2.6 @0 1.4 2.4; *0.8 4; F 2' },
+    { name: 'SKATE PARK', map: 'desk 0 3.4; skate 2.6 2.3 @1.8 0 4; *1.1 2.6; cubes 1.8 1.5 2; skate 2.6 2.2 @2 0 3.2; bed 2.5 5.4; *3 5; cubes 1.8 2 2.4; skate 2.8 2.2 @1.8 0 4; *1.1 3.6; dresser 2.6 2.2 2.6; F 2' },
+    { name: 'ABC', map: 'desk 0 3.4; cubes 1.6 1.7 2.4; cubes 1.2 1.7 3.4; *0.85 2.4; cubes 0.9 1.7 4.4; cubes 2 1.7 3.4; *0.85 3.4; cubes 1.8 1.7 2.4; cubes 2 1.7 1.4; *0.85 3.2; dresser 1.8 2.4 3; F 2.2' },
+    { name: 'DRUM KIT', map: 'desk 0 3.4; drum 1.6; drum 1.53; *0.95 3; drum 1.53; cubes 1.4 1.4 2.6; *0.7 4; drum 1.7 1.8; drum 2.6 1.8; *-0.4 3.6; drum 1.63 1.8; desk 2.2 2.4; F 1.8' },
+    { name: 'TOY BOX', map: 'desk 0 3; bed 1.4 5; cubes 1.8 2 3; *1 3.4; jack 1.8 1.8 3 @0 1.2 3; drum 2 2; cubes 2.4 1.8 2.4; train 3.2 2.3 @2 0 6; *1.1 3; drawer 3 2.3 2.8 @0.55 0 3 0.5; dresser -0.75 2 3.8; *3 2.4; drum 2 1.9; F 2.4' },
     // 25-32: school.
-    { name: 'FIRST LESSON', map: 'tdesk 0 4; sdesk 1.4; schair 1; *0.8 3.2; sdesk 1; schair 1; sdesk 1; *1.25 3.4; schair 1.6; sdesk 1.8; *-1 3.8; cubby 1.4 3; F 2' },
-    { name: 'MIND THE LAMPS', map: 'tdesk 0 4.6; !lamp 1.8 1.6 6.6; sdesk 1; schair 1; !lamp -0.2 1.8 6; *-0.4 2.4; tdesk 1.2 5; !lamp 1.6 1.8 6.7; *4.3 2.2; sdesk 1.4; *1.2 4.2; schair 1.2; !lamp 0.4 2 5.4; cubby 1.2 3.4; F 1.6', tip: 'DO NOT BUMP THE LAMPS' },
-    { name: 'THE CART', map: 'tdesk 0 3.8; cart 2.6 2.4 @1.8 0 4; *1.2 3.8; cubby 2.6 2.6; cart 2.4 2.2 @1.6 0 3.2; cart 3.6 2.2 @1.6 0 3.2 0.5; *-0.8 3.8; schair 2.8; *0.8 3.6; sdesk 1.2; F 1.8' },
-    { name: 'WOBBLY BOOKS', map: 'tdesk 0 4; books 1.4 1.6 2.8; *0.8 2.4; sdesk 1.4; books 1.4 1.6 3.4; books 1.7 1.6 2.6; *0.8 3.8; cubby 1.6 3; books 1.5 1.5 4.2; books 1.7 1.5 3.2; *-0.8 3.8; F 1.8', tip: 'THE BOOKS FALL OVER' },
-    { name: 'THE FAN', map: 'tdesk 0 4; fan 2; *0.95 5.4; cubby 2.4 3; *1.5 3.6; fan 2.2; locker 1.8 1.7 5.2; sdesk 2.4; fan 1.8; fan 2.2; *0.95 6; F 2.8', tip: 'THE FAN BLOWS YOU UP' },
-    { name: 'LOCKERS', map: 'cubby 0 3.4; locker 0.8 1.7 4.6; locker 1.5 1.7 5.6; *0.85 2.3; locker 1.5 1.7 6.6; sdesk 2.4; *-1 5.2; cubby 1.2 2.6; locker 1 1.6 5; books 1.7 1.5 3.6; *0.75 4.2; F 2.2' },
-    { name: 'BOOK FAIR', map: 'tdesk 0 3.6; books 1.6 1.5 3; !lamp 1.9 1.6 6.4; books 1.7 1.5 3; *0.75 2.4; fan 2; books 2.4 1.6 3.8; *0.8 3.8; books 1.7 1.4 3; sdesk 1.8; !lamp 1.8 1.8 6; books 1.4 1.5 2.4; fan 2; *0.95 5.8; F 2.8' },
-    { name: 'LAST BELL', map: 'tdesk 0 3; schair 1.4; cart 2.6 2.2 @1.6 0 4; *1.1 3.6; books 2.6 1.5 3.4; fan 2; locker 1.9 1.6 5; *0.8 3.6; sdesk 2.6 2.2 3.1 cat; books 1.6 1.4 3; !lamp 1.6 1.6 6.2; cart 3 2.2 @1.6 0 3.2; *1.1 3.6; F 3.2' },
+    { name: 'FIRST LESSON', map: 'tdesk 0 4.5; sdesk 1.4; schair 1; *0.8 3.2; sdesk 1; schair 1; sdesk 1; *1.25 3.4; schair 1.6; sdesk 1.8; *-1 3.8; cubby 1.4 3; F 2' },
+    { name: 'MIND THE LAMPS', map: 'tdesk 0 4.6; !lamp 1.6 1.6 6.9; sdesk 1.4; schair 1; !lamp 0.1 1.8 6.2; *-0.4 2.4; tdesk 1.2 5; !lamp 2 1.8 7; *4.3 2.2; sdesk 1.2; *1.2 4.2; schair 1; !lamp 0.4 2 5.6; cubby 0.8 3.4; F 1.6', tip: 'DO NOT BUMP THE LAMPS' },
+    { name: 'THE CART', map: 'tdesk 0 4.5; cart 2.2 2.4 @1.8 0 4; *1.2 3.8; cubby 2 2.6; cart 2.4 2.2 @1.6 0 3.2; cart 3.6 2.2 @1.6 0 3.2 0.5; *-0.8 3.8; schair 2.8; *0.8 3.6; sdesk 1.2; F 1.8' },
+    { name: 'WOBBLY BOOKS', map: 'tdesk 0 4.5; books 1.4 1.6 2.8; *0.8 2.4; sdesk 1.4; books 0.8 1.6 3.4; books 1.7 1.6 2.6; *0.8 3.8; cubby 1.4 3; books 1.9 1.5 4.2; books 1.7 1.5 3.2; *-0.8 3.8; F 1.8', tip: 'THE BOOKS FALL OVER' },
+    { name: 'THE FAN', map: 'tdesk 0 4.5; fan 1.4; *0.95 5.4; cubby 2.4 3; *1.5 3.6; fan 1.4; locker 1.8 1.8 5.2; sdesk 2.2; fan 1.2; *0.95 6; cubby 2.6 3; F 1.6', tip: 'THE FAN BLOWS YOU UP' },
+    { name: 'LOCKERS', map: 'cubby 0 3.4; locker 1 1.7 4.6; locker 1.1 1.7 5.6; *0.85 2.3; locker 1.3 1.7 6.6; sdesk 2.4; *-1 5.2; cubby 1.2 2.6; locker 1.4 1.6 5; books 1.7 1.5 3.6; *0.75 4.2; F 2.2' },
+    { name: 'BOOK FAIR', map: 'tdesk 0 3.6; books 1.6 1.5 3; !lamp 1.9 1.6 6.4; books 1.9 1.5 3; *0.75 2.4; fan 3.1; books 2.4 1.6 3.8; *0.8 3.8; books 1.7 1.4 3; sdesk 1.8; !lamp 1.8 1.8 6; books 1.2 1.5 2.4; fan 2; *0.95 5.8; F 2.8' },
+    { name: 'LAST BELL', map: 'tdesk 0 3; schair 1.4; cart 2.6 2.2 @1.6 0 4; *1.1 3.6; books 2.4 1.5 3.4; fan 1.8; locker 1.9 1.6 5; *0.8 3.6; sdesk 2.6 2.2 3.1 cat; books 1 1.4 3; !lamp 1.6 1.6 6.2; cart 3 2.2 @1.6 0 3.2; *1.1 3.6; F 3.2' },
     // 33-40: the garden.
-    { name: 'TRAMPOLINE', map: 'picnic 0 4; tramp 1.6; *2.8 5; barrel 2.6; tramp 2.2 4; tramp 2 4; *-0.9 5.4; stump 2.4 1.6; picnic 1.6 3; *1.5 4; F 2', tip: 'HIGH IN THE SKY' },
-    { name: 'BARBECUE', map: 'picnic 0 3.6; grill 1; cooler 1.4; *1.1 2.6; grill 1.2; grill 1.4; *1.1 3.6; barrel 1.6; grill 1.6 2.2 3.4 hot 0.9; tramp 1.6 4; *2.8 5; F 2.4' },
-    { name: 'POOL PARTY', map: 'bench 0 4; pool 14; float 1.6 2.4 0.5 @0 0.15 3; float 1.6 2.4 0.5 @1 0 4; *1.2 2.6; float 3 2.4 0.5 @1.4 0 4 0.5; cooler 3.2; *3.3 2.6; pool 9; float 2.4 2.2 0.5 @1.5 0 3; barrel 3 1.7 2; *2.8 2.6; F 2', tip: 'DO NOT GET WET' },
-    { name: 'SWINGS', map: 'picnic 0 4; swing 2.6 2 2.4 @1.7 0 4 0 6; *1 3; barrel 2.6 1.7; *0.85 4; swing 2.8 2 2.4 @1.9 0 3.6 0 6; swing 3.8 2 2.4 @1.9 0 3.6 0.5 6; *1 3.8; picnic 2.8 3; F 1.8' },
-    { name: 'SPRINKLERS', map: 'picnic 0 3.6; sprinkler 1.8; barrel 2; !umbrella 2.4 2.6 6; stump 2.4 1.6 2; *0.8 2.6; sprinkler 1.8; sprinkler 2.2; *0.85 6; grill 2.2 2.3 3.4 hot 1; bench 1.8 3; !umbrella 0.6 2 5; *3.6 2.4; F 1.8' },
-    { name: 'CATS IN THE GARDEN', map: 'bench 0 3 1.9; picnic 1.4 3.4 3.2 cat 1.6; *1.7 2.4; barrel 1.8 1.6 2.6 cat 1.5; tramp 1.8 4; *2.8 5; cooler 2.2 2.4 1.9; swing 3 2 2.6 @1.6 0 3.6 0 6; bench 2.6 2.6 1.9 cat 1.5; *1.3 3.6; stump 1.8 1.3 3 cat 1.5; F 2.6' },
-    { name: 'STUMPS', map: 'bench 0 3; stump 1.6 1.6 1.6; stump 1.7 1.6 2.2; *0.8 2.4; stump 1.7 1.5 2.8; stump 2.3 1.6 1.6; *-0.8 3.6; stump 1.8 1.5 2.6; stump 1.8 1.4 3.4; stump 2.4 1.6 2; *0.8 3.4; F 2' },
-    { name: 'THE LAST FLIP', map: 'picnic 0 3; tramp 1.8 4; barrel 2.6 1.8 3; *0.9 3.6; pool 9.5; float 2.4 2.2 0.5 @1.2 0 3.6; swing 3.4 2 2.6 @1.6 0 3.6 0.25 6; grill 2.8 2.2 3.4 hot 0.9; *1.1 3.6; stump 1.6 1.4 2.6 cat 1.4; sprinkler 1.8; stump 2.2 1.3 3.4; tramp 2.2 3.6; *4.4 5; F 3.4' },
+    { name: 'TRAMPOLINE', map: 'picnic 0 4.5; tramp 1.6; *2.8 5; barrel 1.3; tramp 2.2 4; tramp 1.8 4; *-0.9 5.4; stump 2 1.6; picnic 1.4 3; *1.5 3.4; F 2', tip: 'HIGH IN THE SKY' },
+    { name: 'BARBECUE', map: 'picnic 0 3.6; grill 1; cooler 1.4; *1.1 2.6; grill 1; grill 1.4; *1.1 3.6; barrel 1.2; grill 1 2.2 3.4 hot 1.5; tramp 1.4 4; *2.8 5; F 1.8' },
+    { name: 'POOL PARTY', map: 'bench 0 4.5; pool 14; float 1.6 2.4 0.5 @0 0.15 3; float 1.6 2.4 0.5 @1 0 4; *1.2 2.6; float 3 2.4 0.5 @1.4 0 4 0.5; cooler 3; *3.3 2.6; pool 9; float 2.4 2.2 0.5 @1.5 0 3; barrel 2.7 1.9 2; *2.8 2.6; F 2', tip: 'DO NOT GET WET' },
+    { name: 'SWINGS', map: 'picnic 0 4.5; swing 2.2 2 2.4 @1.7 0 4 0 6; *1 3; barrel 2.4 1.7; *0.85 4; swing 2.8 2 2.4 @1.9 0 3.6 0 6; swing 3 2 2.4 @1.9 0 3.6 0.5 6; *1 3.8; picnic 2 3; F 1.8' },
+    { name: 'SPRINKLERS', map: 'picnic 0 3.6; sprinkler 1.8; barrel 2; !umbrella 2.4 2.6 6; stump 2.4 1.6 2; *0.8 2.6; sprinkler 1.4; sprinkler 2.2; *0.85 6; grill 2.2 2.3 3.4 hot 1.5; bench 1.6 3; !umbrella 0.6 2 5; *3.6 2.4; F 1.2' },
+    { name: 'CATS IN THE GARDEN', map: 'bench 0 3 1.9; picnic 1.4 3.4 3.2 cat 2; *1.7 2.4; barrel 2.4 1.6 2.6 cat 1.9; tramp 1.8 4; *2.8 5; cooler 2.2 2.4 1.9; swing 1.7 2 2.6 @1.6 0 3.6 0 6; bench 2.6 2.6 1.9 cat 1.9; *1.3 3.6; stump 2.8 1.3 3 cat 1.9; F 2.6' },
+    { name: 'STUMPS', map: 'bench 0 3; stump 2 1.6 1.6; stump 1.5 1.6 2.2; *0.8 2.4; stump 1.3 1.5 2.8; stump 2.1 1.6 1.6; *-0.8 3.6; stump 1.2 1.5 2.6; stump 1.4 1.4 3.4; stump 2.2 1.6 2; *0.8 3.4; F 2' },
+    { name: 'THE LAST FLIP', map: 'picnic 0 3; tramp 1.8 4; barrel 1.8 1.8 3; *0.9 3.6; pool 9.5; float 2.4 2.2 0.5 @1.2 0 3.6; swing 3.4 2 2.6 @1.6 0 3.6 0.25 6; grill 2.8 2.2 3.4 hot 1.5; *1.1 3.6; stump 1.2 1.4 2.6 cat 1.9; sprinkler 1.8; stump 2.2 1.3 3.4; tramp 2.2 3.6; *4.4 5; F 2.6' },
   ];
 
   /* ==========================================================================================================
@@ -791,7 +792,7 @@
     const r = game.run, a = ahead(r); S.ang = S.ang % TAU; if (S.ang > 0.6) S.ang -= TAU; if (a.t > 1.02 && turns === 1 && a.ok) turns = 2;
     // Turned already for a part (a second tap in the air): finish that flip and do one more, unless there is no time for it.
     let goal = -TAU * turns; if (S.fly && S.ang < -0.4) { goal = -TAU * (turns + 1); if (a.t > 0 && (S.ang - goal) / a.t > 15) goal += TAU; }
-    S.fly = { goal, ok: a.ok, at: r.t + a.t, len: a.t, t0: r.t, y0: r.y }; S.from = S.to; S.to = a.ok ? a.y : Math.min(S.to, r.y); S.lean = S.leanV = 0;
+    S.fly = { goal, ok: a.ok, end: a.end, at: r.t + a.t, len: a.t, t0: r.t, y0: r.y }; S.from = S.to; S.to = a.ok ? a.y : Math.min(S.to, r.y); S.lean = S.leanV = 0;
   }
 
   // Everything that moves for show: turning, leaning, the water, the camera.
@@ -810,7 +811,7 @@
     if (r.mode === 'won') S.hop += dt;
     // The camera looks a bit in front of the bottle, at the height of what it stands on or will land on.
     const k = r.mode === 'air' && S.fly ? ease(clamp((r.t - S.fly.t0) / Math.max(0.2, S.fly.len), 0, 1)) : 1, across = view.across / S.zoom, high = across * view.H / view.W; if (r.mode === 'stand') { S.from = S.to = L.things[r.on].y; }
-    let gx = r.x + view.ahead, gy = lerp(S.from, S.to, k) + (view.tall ? 0.7 : 1.25), zoom = 1; const next = L.things.find((o) => !o.lamp && (o.wind ? o.x1 > r.x - 1 : o.x0 > r.x + 0.3)); if (next) gy = Math.min(Math.max(gy, next.y + 1.3 - high / 2), next.y - 1 + high / 2); if (r.mode === 'down') { gx = Math.min(gx, S.cx + 0.3); gy = Math.max(gy - 0.6, 2.4); } if (r.mode === 'won') { gx = r.x + (view.tall ? 0.1 : 0.4); gy = r.y + (view.tall ? 0.15 : 0.9); zoom = view.tall ? 1.32 : 1.45; }
+    let gx = r.x + view.ahead, gy = lerp(S.from, S.to, k) + (view.tall ? 0.7 : 1.25), zoom = 1; const next = L.things.find((o) => !o.lamp && (o.wind ? o.x1 > r.x - 1 : o.x0 > r.x + 0.3)); if (next) gy = Math.min(Math.max(gy, next.y + 1.3 - high / 2), next.y - 1 + high / 2); if (next && view.tall && !next.wind) { const need = Math.min(next.x1, r.x + 7.6) + 0.35 - r.x, room = view.ahead + view.across * 0.5; if (need > room) { const ex = need - room; zoom = clamp(1 - ex / view.across, 0.8, 1); gx += Math.min(1.1, ex * 0.5); } } if (r.mode === 'down') { gx = Math.min(gx, S.cx + 0.3); gy = Math.max(gy - 0.6, 2.4); } if (r.mode === 'won') { gx = r.x + (view.tall ? 0.1 : 0.4); gy = r.y + (view.tall ? 0.15 : 0.9); zoom = view.tall ? 1.32 : 1.45; }
     gy = Math.max(gy, r.y + 1.7 - high * 0.42, view.tall ? high * 0.5 - 3.2 : high * 0.5 - 1.6); gx = clamp(gx, 0, L.far + 2); S.cx += (gx - S.cx) * nudge(r.mode === 'won' ? 3.2 : 7, dt); S.cy += (gy - S.cy) * nudge(r.mode === 'won' ? 3.2 : 4.5, dt); S.zoom += (zoom - S.zoom) * nudge(3, dt);
     S.shake = Arcade.calm && Arcade.calm() ? 0 : Math.max(0, S.shake - dt * 3.6); S.fade = Math.max(0, S.fade - dt * 4.5); S.slow = Math.max(0, S.slow - dt);
     // The ribbon: where the middle of the bottle was in the last moments.
@@ -967,14 +968,43 @@
   const cross = (g, x, y, s) => { const m = s * 0.3; g.strokeStyle = INK; g.lineWidth = s * 0.125; g.lineCap = 'round'; g.beginPath(); g.moveTo(x + m, y + m * 0.92); g.lineTo(x + s - m, y + s * 0.95 - m * 0.92); g.moveTo(x + s - m, y + m * 0.92); g.lineTo(x + m, y + s * 0.95 - m * 0.92); g.stroke(); };
   const count = (n) => { let c = 0; while (n) { c += n & 1; n >>= 1; } return c; };
 
-  // The way one tap goes, as dots, for the first levels.
-  function path(g) {
-    const r = game.run; if (r.mode !== 'stand' || game.level > 1 || r.L.things[r.on].spring) return; const q = { ...r, broken: { ...r.broken }, tell: () => {}, want: -9, caps: 7 }, dots = []; tap(q); let n = 0; while (q.mode === 'air' && n < 300) { step(q, 1 / 120); if (n++ % 7 === 0 && n > 14) dots.push([q.x, q.y + 0.1]); } const on = q.mode === 'stand' || q.mode === 'won';
-    dots.forEach(([x, y], i) => { const [X, Y, u] = toS(x, y, 0), k = (i / dots.length - S.rest * 0.9) % 1, big = 1 + 0.5 * Math.max(0, Math.cos(k * TAU)); g.fillStyle = 'rgba(42,39,64,.35)'; g.beginPath(); g.arc(X, Y, u * 0.055 * big + 2, 0, 7); g.fill(); g.fillStyle = on ? '#fff' : '#ffb3b3'; g.beginPath(); g.arc(X, Y, u * 0.055 * big, 0, 7); g.fill(); });
-    if (dots.length) { const [X, Y, u] = toS(q.x, q.y + 0.03, 0); g.strokeStyle = on ? '#fff' : '#ff8d8d'; g.lineWidth = 3; g.beginPath(); g.ellipse(X, Y, u * (0.3 + 0.04 * Math.sin(S.rest * 6)), u * 0.11, 0, 0, 7); g.stroke(); }
+  /* ---------- Where it will land ----------
+     White dots show the way one tap goes, with a ring where the bottle comes down. Is one flip not enough, then a yellow 2 shows where to tap again:
+     in the first place always, everywhere else after two misses. In the air a ring runs along and shows where a second tap at this very moment would
+     bring the bottle: green is good. It is all worked out with the real rules, so what you see is what happens. */
+  const helped = () => game.level < 8 || game.falls >= 2, stands = (q) => q.mode === 'stand' || q.mode === 'won', trial = (r) => ({ ...r, broken: { ...r.broken }, tell: () => {}, want: -9, caps: 7 });
+  // Flies on until it is over. two: tap again after this time (-1: don't). dots: gets the way it goes. line: tells where it comes down through this height.
+  function flight(q, two = -1, dots = null, line = 99) {
+    let t = 0, n = 0; while (q.mode === 'air' && t < 5) { if (two >= 0 && t >= two && q.left) { if (dots) { dots.two = dots.length; dots.push([q.x, q.y]); } tap(q); } const y = q.y; step(q, DT); t += DT; if (dots && ++n % 8 === 0) dots.push([q.x, q.y]); if (y > line && q.y <= line) q.cross = q.x; } return q;
   }
-  // Would a second tap at this moment bring it down well?
-  function twice() { const r = game.run; if (r.mode !== 'air' || !r.left || !S.fly || S.fly.ok) return false; const q = { ...r, broken: { ...r.broken }, tell: () => {}, want: -9, caps: 7 }; tap(q); return ahead(q).ok; }
+  // The best moment for a second tap: well inside the time that ends well, and near the top of the flight if there is a choice.
+  function second(air) {
+    let best = null, from = -1, to = 0; for (let t = 0.1; t < 1.4; t += 0.05) {
+      const q = flight(trial(air), t), ok = t < 1.35 && stands(q) && q.on > air.from && !q.left; if (ok) { if (from < 0) from = t; to = t; }
+      else if (from >= 0) { const long = to - from, at = long < 0.3 ? (from + to) / 2 : clamp(0.47, from + 0.15, to - 0.15), score = Math.min(long, 0.5) - Math.abs(at - 0.47) * 0.4; if (!best || score > best.score) best = { at, score }; from = -1; }
+    }
+    if (best) { best.dots = []; best.end = flight(trial(air), best.at, best.dots); } return best;
+  }
+  // A ring on the thing where it lands. On a thing that moves it stays on the same place of it.
+  function ring(g, q, c, wide, a = 1) { const o = q.on >= 0 ? q.L.things[q.on] : null, [ox, oy] = o ? moved(o, game.run.t) : [0, 0], [X, Y, u] = toS(o ? q.s + ox : q.x, (o ? o.y + oy : q.y) + 0.03, 0), k = 0.32 + 0.04 * Math.sin(S.rest * 7); g.globalAlpha = a; g.beginPath(); g.ellipse(X, Y, u * k, u * k * 0.36, 0, 0, 7); g.fillStyle = c; g.globalAlpha = a * (wide > 3 ? 0.45 : 0.2); g.fill(); g.globalAlpha = a; for (const [w, col] of [[wide + 4, 'rgba(42,39,64,.45)'], [wide, c]]) { g.lineWidth = w; g.strokeStyle = col; g.beginPath(); g.ellipse(X, Y, u * k, u * k * 0.36, 0, 0, 7); g.stroke(); } g.globalAlpha = 1; }
+  function dotted(g, list, a, color) { const n = list.length; list.forEach(([x, y], i) => { const [X, Y, u] = toS(x, y + 0.1, 0), big = u * 0.055 * (1 + 0.5 * Math.max(0, Math.cos((i / n - S.rest * 0.9) * TAU))); g.globalAlpha = a; g.fillStyle = 'rgba(42,39,64,.35)'; g.beginPath(); g.arc(X, Y, big + 2, 0, 7); g.fill(); g.fillStyle = color(i); g.beginPath(); g.arc(X, Y, big, 0, 7); g.fill(); }); g.globalAlpha = 1; }
+  // The yellow 2: here is a good place to tap again.
+  function mark(g, two, a) { const [x, y] = two.dots[two.dots.two], [X, Y, u] = toS(x, y + MID, 0), q = Math.max(13, u * 0.19) * (1 + 0.07 * Math.sin(S.rest * 7)); g.globalAlpha = a; g.fillStyle = INK; g.beginPath(); g.arc(X, Y, q + 3, 0, 7); g.fill(); g.fillStyle = '#ffd23f'; g.beginPath(); g.arc(X, Y, q, 0, 7); g.fill(); g.font = F(q * 1.45); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = INK; g.fillText('2', X, Y + q * 0.08); g.globalAlpha = 1; }
+  function aim(g) {
+    const r = game.run, L = r.L; S.now = false;
+    if (r.mode === 'stand') {
+      const o = L.things[r.on]; if (o.spring) return; const a = r.flips ? clamp((r.stay - 0.08) / 0.15, 0, 1) : 1; if (!a) return;
+      // Looked at once after every landing, and again and again where something moves.
+      const next = L.things.find((p) => !p.lamp && p.x0 > r.x), moves = o.T || o.belt || next && next.T, key = r.flips + (moves ? ':' + Math.floor(r.t * 30) : '');
+      if (S.aimKey !== key) { S.aimKey = key; const air = trial(r); tap(air); const dots = [], end = flight(trial(air), -1, dots); S.aim = { dots: dots.slice(2), end, ok: stands(end) }; if (S.aim.ok) S.two = null; else if (helped() && !(S.two && r.t - S.twoAt < 0.2)) { S.two = second(air); S.twoAt = r.t; } }
+      const { dots, end, ok } = S.aim, two = S.two; if (two) { dotted(g, two.dots.slice(2), a, (i) => (i + 2 < two.dots.two ? '#fff' : '#ffd23f')); ring(g, two.end, '#3ddc97', 4, a); mark(g, two, a); }
+      else { dotted(g, ok ? dots : dots.filter((d) => d[1] > r.y - 1.2), a * (ok ? 1 : 0.8), () => (ok ? '#fff' : '#ffb3b3')); if (ok) ring(g, end, '#fff', 3, a); }
+    } else if (r.mode === 'air' && S.fly) {
+      if (S.fly.ok) { ring(g, S.fly.end, '#fff', 3, 0.9); return; } if (!r.left) return;
+      const next = L.things.find((p) => !p.lamp && p.i > r.from && p.x1 + moved(p, r.t)[0] > r.x + 0.2), y = next ? next.y + moved(next, r.t)[1] : 99, q = trial(r); tap(q); flight(q, -1, null, y); S.now = stands(q) && q.on > r.from;
+      if (S.now) ring(g, q, '#3ddc97', 5); else if (q.cross !== undefined) ring(g, { on: -1, x: q.cross, y }, '#ffb3b3', 2.5, 0.75); if (S.two && r.t - S.fly.t0 < S.two.at + 0.12) mark(g, S.two, 1);
+    }
+  }
 
   function hud(g) {
     const r = game.run, W = view.W, y = 20, b = view.b, q = b / 40, ready = r.flips === 0 && r.mode === 'stand', icon = (x, draw) => { g.save(); g.translate(x, 14); g.scale(q, q); g.fillStyle = g.strokeStyle = INK; draw(); g.restore(); };
@@ -993,9 +1023,9 @@
       const top = tall ? Math.min(view.H * 0.2, 215) : 98;
       if (game.level === 0) { const size = tall ? 84 : 64; g.font = F(size); const a = g.measureText('BOTTLE').width, c = g.measureText('FLIP').width, gap = size * 0.34; words(g, 'BOTTLE', tall ? mid : mid - (c + gap) / 2, top, size, '#fff', { tilt: -0.03 }); words(g, 'FLIP', tall ? mid : mid + (a + gap) / 2, top + (tall ? 78 : -7), size, '#ffd23f', { tilt: -0.03 }); }
       else { words(g, 'LEVEL ' + (game.level + 1), mid, top, tall ? 62 : 48); words(g, lv.tip || lv.name, mid, top + (tall ? 50 : 40), 25, lv.tip ? '#ffd23f' : '#fff'); }
-      words(g, 'TAP TO FLIP', mid, low, 36, '#fff', { k: beat });
-      if (game.falls >= 8 && game.level < LEVELS.length - 1) { const bw = 168, bx = tall ? mid - bw / 2 : W - bw - 20, by = tall ? low + 44 : view.H - 72; button(g, 'skip', bx, by, bw, 44); words(g, 'SKIP THIS LEVEL', bx + bw / 2, by + 23, 18, INK, { flat: true }); }
-    } else if (r.mode === 'air' && game.level < 4 && twice()) words(g, 'TAP AGAIN!', mid, low, 48, '#ffd23f', { k: 1.05 });
+      words(g, S.two ? 'TAP TWICE' : 'TAP TO FLIP', mid, low, 36, '#fff', { k: beat });
+      if (game.falls >= 5 && game.level < LEVELS.length - 1) { const bw = 168, bx = tall ? mid - bw / 2 : W - bw - 20, by = tall ? low + 44 : view.H - 72; button(g, 'skip', bx, by, bw, 44); words(g, 'SKIP THIS LEVEL', bx + bw / 2, by + 23, 18, INK, { flat: true }); }
+    } else if (S.now && helped()) words(g, 'TAP AGAIN!', mid, low, 48, '#ffd23f', { k: 1.05 }); else if (r.mode === 'tip') words(g, 'TAP!', mid, low, 60, '#ff8d8d', { k: 1 + 0.08 * Math.sin(S.t * 40) });
     for (const w of S.words) { const [x, sy] = toS(w.x, w.y, 0), k = clamp(w.t / 0.16, 0, 1); words(g, w.text, clamp(x, 90, W - 90), sy - 14 - w.t * 34, w.size, w.c, { k: 0.5 + 0.5 * k + Math.sin(k * Math.PI) * 0.25, a: (0.95 - w.t) * 5, tilt: -0.04 }); }
   }
 
@@ -1080,19 +1110,19 @@
     // Something happened in the rules: show it and let it be heard.
     told(what, a, b, c, d) {
       const r = this.run, act = (o) => (G && G.built === this.level ? G.acts.find((q) => q.m === o.model) : null), on = r.on >= 0 ? r.L.things[r.on] : null;
-      if (what === 'jump') { snd.flip(false); dust(r.x, r.y, 6); takeOff(1); S.gold = false; if (a) { say('SAVED!', '#3ddc97', 38); S.slow = 0; } }
-      if (what === 'again') { snd.flip(true); takeOff(1); const [x, y] = middle(); bit({ kind: 'ring', x, y, r: 0.9, g: 0, life: 0.3, c: '#ffffff' }); burst(x, y, 0, 6, ['#fff', '#ffd23f'], 3, { g: 2 }); }
-      if (what === 'boing') { snd.boing(a.k); takeOff(1); const q = act(a); if (q) { q.v = -22; if (q.toast) for (const t of q.toast) Object.assign(t, { up: true, v: 7.5 + Math.random(), w: 5 + Math.random() * 3 }); } dust(r.x, r.y, 8, a.k === 'speaker' ? 'rgba(255,93,143,.8)' : 'rgba(255,255,255,.85)'); if (a.k === 'speaker' || a.k === 'drum') bit({ kind: 'ring', x: r.x, y: r.y + 0.05, r: 2.2, g: 0, life: 0.4, c: '#ff5d8f' }); }
+      if (what === 'jump') { snd.flip(false); dust(r.x, r.y, 6); takeOff(1); S.two = !S.fly.ok && helped() ? second(r) : null; S.gold = false; if (a) { say('SAVED!', '#3ddc97', 38); S.slow = 0; } }
+      if (what === 'again') { snd.flip(true); takeOff(1); S.two = null; const [x, y] = middle(); bit({ kind: 'ring', x, y, r: 0.9, g: 0, life: 0.3, c: '#ffffff' }); burst(x, y, 0, 6, ['#fff', '#ffd23f'], 3, { g: 2 }); }
+      if (what === 'boing') { snd.boing(a.k); takeOff(1); S.two = !S.fly.ok && helped() ? second(r) : null; const q = act(a); if (q) { q.v = -22; if (q.toast) for (const t of q.toast) Object.assign(t, { up: true, v: 7.5 + Math.random(), w: 5 + Math.random() * 3 }); } dust(r.x, r.y, 8, a.k === 'speaker' ? 'rgba(255,93,143,.8)' : 'rgba(255,255,255,.85)'); if (a.k === 'speaker' || a.k === 'drum') bit({ kind: 'ring', x: r.x, y: r.y + 0.05, r: 2.2, g: 0, life: 0.4, c: '#ff5d8f' }); }
       if (what === 'land' || what === 'won') {
         const o = what === 'won' ? on : d, left = ((S.ang % TAU) + TAU + Math.PI) % TAU - Math.PI, near = a < 0.11 && what === 'land', side = r.s > (o.x0 + o.x1) / 2 ? -1 : 1; snd.land(o.k, c < 0 ? -c : c); dust(r.x, r.y, 8); S.lean = clamp(left, -0.35, 0.35); S.leanV = near ? side * 5.4 : -2.1; S.squashV = -Math.min(2.6, Math.abs(c) * 0.22); S.sloshV += 8; S.ang = 0; const q = act(o); if (q) { q.v += o.spring ? 30 : 0; }
         if (near && !o.spring) { say('PHEW!', '#ffd23f', 36); snd.phew(); S.slow = 0.22; }
         if (b && !o.spring) { S.good++; if (what === 'land') say(S.good > 1 ? 'PERFECT x' + S.good : 'PERFECT!', '#ffd23f', 34 + Math.min(12, S.good * 2)); snd.good(S.good); bit({ kind: 'ring', x: r.x, y: r.y + 0.04, r: 1.5, g: 0, life: 0.42, c: '#ffd23f' }); for (let i = 0; i < 9; i++) { const w = i / 9 * TAU; bit({ kind: 'star', x: r.x, y: r.y + 0.1, z: 0, vx: Math.cos(w) * 2.6, vz: Math.sin(w) * 2.2, vy: fizz(2, 4), g: 9, r: fizz(0.07, 0.12), life: fizz(0.45, 0.7), va: fizz(-8, 8), c: i % 2 ? '#ffd23f' : '#ffffff' }); } if (Arcade.stat && S.good === 5) Arcade.stat('flipperfect'); } else if (!o.spring) S.good = 0;
       }
       if (what === 'won') { snd.won(); S.slow = 0.35; for (let i = 0; i < 100; i++) bit({ kind: 'conf', x: r.x + (i % 2 ? 1 : -1) * 1.6, y: r.y - 0.2, z: fizz(-0.5, 1), vx: (i % 2 ? -1 : 1) * fizz(-0.6, 3.4), vy: fizz(5, 12.5), vz: fizz(-1.5, 2), g: 8.5, drag: 0.5, life: fizz(1.6, 3), r: fizz(0.07, 0.14), va: fizz(-9, 9), c: PARTY[i % 6] }); this.done(); }
-      if (what === 'edge') { snd.edge(); S.lean = clamp(((S.ang % TAU) + TAU + Math.PI) % TAU - Math.PI, -0.3, 0.3); S.leanV = -a * 1.5; S.ang = 0; S.slow = 0.16; }
+      if (what === 'edge') { snd.edge(); S.lean = clamp(((S.ang % TAU) + TAU + Math.PI) % TAU - Math.PI, -0.3, 0.3); S.leanV = -a * 1.5; S.ang = 0; S.slow = R.SAVE; }
       if (what === 'cap') { snd.cap(); S.capAt[a] = S.rest; burst(b.x, b.y, 0, 12, ['#ff3f5c', '#ffd23f', '#fff'], 4.5, { kind: 'star', r: 0.09, va: 6 }); }
       if (what === 'bump') { snd.bump(); const q = act(a); if (q) q.sv = 2.4; burst(r.x, r.y + 0.95, 0, 9, ['#ffd23f', '#fff'], 4); S.squashV = -1.6; if (S.fly) takeOff(1); }
-      if (what === 'side') { snd.side(); burst(r.x + 0.16, r.y + 0.5, 0, 6, '#fff', 2.4); if (S.fly) { const f = S.fly, k = ahead(r); f.ok = k.ok; f.at = r.t + k.t; S.to = k.ok ? k.y : S.to; } }
+      if (what === 'side') { snd.side(); burst(r.x + 0.16, r.y + 0.5, 0, 6, '#fff', 2.4); if (S.fly) { const f = S.fly, k = ahead(r); f.ok = k.ok; f.at = r.t + k.t; f.end = k.end; S.to = k.ok ? k.y : S.to; } }
       if (what === 'down') this.fell(a, b);
     },
     // This try is over.
@@ -1151,7 +1181,7 @@
       const now = performance.now(), dt = Math.min(0.1, (now - (G.last || now)) / 1000); G.last = now;
       // A phone that can't keep up gets a lighter picture (see quality()). Judged on 3 seconds of play, not a number of frames. Arcade.gfx.step takes it back if it doesn't help.
       if (dt > 0) { G.watch += dt; G.lag = G.lag * 0.97 + dt * 0.03; if (G.watch > 3 && Arcade.gfx && Arcade.gfx.step) { const q = Arcade.gfx.step('bottleflip', G, G.lag, 1 / 38); if (q !== G.q) { quality(q); G.lag = 1 / 60; } G.watch = 0; } }
-      scene(Math.min(1 / 30, dt) * (S.slow > 0 ? 0.42 : 1)); g.drawImage(G.r.domElement, 0, 0, W, H); if (!this.page && this.run.flips < 1) path(g); bits(g);
+      scene(Math.min(1 / 30, dt) * (S.slow > 0 ? 0.42 : 1)); g.drawImage(G.r.domElement, 0, 0, W, H); if (!this.page) aim(g); bits(g);
       if (S.fade > 0) { g.globalAlpha = S.fade; g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
       if (this.page === 'levels') levelPage(g); else if (this.page) bottlePage(g); else { hud(g); if (this.run.mode === 'won') wonCard(g); }
     },
