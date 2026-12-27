@@ -1107,7 +1107,7 @@ html.touchui.lock .toasts { top: auto; bottom: max(14px, env(safe-area-inset-bot
 /* Top 5 most played and the rows of games on the front page (js/shelves.js). While they are there, the big list of
    every card (#menu) only shows for a search or a category picked in the sidebar. */
 #home.has-shelves:not(.browsing):not(.searching) > .menu { display: none; }
-#home.browsing > :is(.top5, .shelves), #home.searching > :is(.top5, .shelves, .tv), #home.searching > #about { display: none !important; }
+#home.browsing > :is(.top5, .shelves), #home.searching > :is(.top5, .shelves, .tv) { display: none !important; }
 .shelves { display: grid; gap: 26px; min-width: 0; }
 .shelves:empty { display: none; }
 .top5, .shelf { display: grid; gap: 12px; min-width: 0; }
@@ -1275,7 +1275,7 @@ html:not(.row-recent) .w-recent, .no-trending .w-trending, .no-new .w-new { disp
   #home .menu { grid-template-columns: repeat(auto-fill, minmax(min(340px, 40%), 1fr)); } /* Search results and categories: more cards across on a wide screen. */
   #home > * { grid-column: 1; }
   #home > .tv {
-    grid-column: 2; grid-row: 3 / span 5; align-self: start; position: sticky; top: 16px; /* Row 3: level with the top 5. It ends with the last row of games (#shelvesB). */
+    grid-column: 2; grid-row: 3 / span 4; align-self: start; position: sticky; top: 16px; /* Row 3: level with the top 5. */
     grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: "tag" "set" "info"; padding: 16px 18px 18px;
     /* As long as the top 5 to the Daily Challenge (--tvlen, from js/tv.js), but never longer than the window, so the
        channels at the bottom stay in view while it goes down with the page. The screen gets the extra room.

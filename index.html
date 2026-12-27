@@ -214,13 +214,6 @@
       </section>
     </div>
 
-    <!-- What jurtu.com is, in words, high enough up that a new visitor meets it (it used to be under every row of games). -->
-    <section class="about" id="about">
-      <h2>What is jurtu.com?</h2>
-      <p>A small arcade on the web, made by one person. It opened on 10 October 2026 with 8 games and has {{ site.data.games | size }} today. Some are classics with a new look, like <a href="games/snake.html">Snake</a> and <a href="games/pong.html">Pong</a>. Others were made up here: a <a href="games/hotdog.html">hot dog stand</a> you can move all the way to the Moon, a <a href="games/ski.html">ski valley</a> where the day turns into a night with northern lights, and <a href="games/manhattan-guide.html">all of Manhattan</a> to fly, walk or cycle through.</p>
-      <p>Everything is free and runs in your browser, on a phone or a computer, with nothing to download and no account to make. Your best scores stay on your device, or follow you if you pick a name and a PIN. Something new comes out almost every week: <a href="whats-new.html">see what's new</a>.</p>
-    </section>
-
 {% include daily-box.html %}
 
     <!-- Jurtu TV (js/tv.js): plays the best runs of the day back, from the moves the players made. Take this block out to switch it off. -->
@@ -263,10 +256,11 @@
 {% include cards.html %}
     </section>
 
-    <section class="about" id="guides">
-      <h2>How to play</h2>
-      <p>New to a game? Every game has a guide with the controls, how the points work and what to watch out for. On a phone you can swipe, tap and drag; on a computer use the arrow keys, Space and the mouse.</p>
-      <p class="game-links">{% include game-links.html path="games/" %}</p>
+    <section class="about" id="about">
+      <h2>About jurtu.com</h2>
+      <p>jurtu.com is a collection of {{ site.data.games | size }} classic-style games you can play for free in your browser, on a phone or a computer. There is nothing to download and no account to make. Your best score for each game is saved on your own device, and with a leaderboard name and PIN it follows you to your other devices.</p>
+      <p>New to a game? Every game has a short guide with the controls and tips, linked below. On a phone you can swipe, tap and drag; on a computer use the arrow keys, Space and the mouse.</p>
+      <p class="game-links">How to play: {% include game-links.html path="games/" %}</p>
     </section>
 
     <section class="about" id="faq">
