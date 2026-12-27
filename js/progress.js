@@ -135,13 +135,15 @@
   // A link like ?play=stack&beat=40&from=OLIVER (or ?daily&on=2026-11-21&beat=...) from the "Challenge a friend" button.
   const q = new URLSearchParams(location.search);
   let chal = null;
+  // The name of a mode without a leaderboard ("Weekly map" for towerweek2974), from data-modes on the game's card.
+  function modeOf(c, board) { const m = ((c && c.dataset.modes) || '').split(',').map((x) => x.split(':')).find((x) => x[0] && board.replace(/\d+$/, '') === x[0] && /\d$/.test(board)); return m ? m[1] : ''; }
   if (/^\d{1,8}(\.\d+)?$/.test(q.get('beat') || '')) {
     const day = q.has('daily') ? q.get('on') || A.today() : null;
     const gid = day ? A.dailyGame(day) : q.get('play');
     const from = String(q.get('from') || '').toUpperCase().replace(/[^A-Z0-9 _-]/g, '').slice(0, 12).trim() || 'your friend';
-    // board: a game with a board per track (Apex GP) also says which track (&board=gpvalley).
-    const its = ((gid && card(gid) && card(gid).dataset.boards) || '').split(',').map((b) => b.split(':')[0]);
-    const board = !day && its.includes(q.get('board')) ? q.get('board') : gid;
+    // board: a game with a board per track (Apex GP) also says which track (&board=gpvalley), and Tower Defense which week's map (&board=towerweek2974).
+    const c = gid && card(gid), asked = q.get('board') || '', its = ((c && c.dataset.boards) || '').split(',').map((b) => b.split(':')[0]);
+    const board = !day && (its.includes(asked) || modeOf(c, asked)) ? asked : gid;
     if (gid && (card(gid) || day) && (!day || day === A.today())) chal = { gid, board, day, score: Math.round(Number(q.get('beat'))), from, won: false };
   }
   const chalBox = el('div', 'chal'); chalBox.hidden = true;
@@ -150,7 +152,7 @@
   const show = (v) => (A.fmt ? A.fmt(chal.board, v) : String(v));
   const timed = () => card(chal.gid) && card(chal.gid).dataset.boardfmt === 'time';
   // What a game's extra board is called on its card: "60-Second Rush" for slicerush.
-  const boardName = () => { const c = card(chal.gid), b = ((c && c.dataset.boards) || '').split(',').map((x) => x.split(':')).find((x) => x[0] === chal.board); return b ? b[1] : chal.board; };
+  const boardName = () => { const c = card(chal.gid), b = ((c && c.dataset.boards) || '').split(',').map((x) => x.split(':')).find((x) => x[0] === chal.board); return b ? b[1] : modeOf(c, chal.board) || chal.board; };
   function paintChal(d) {
     chalBox.hidden = !forThis(d);
     if (chalBox.hidden) return;

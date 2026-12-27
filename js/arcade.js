@@ -25,7 +25,9 @@
    A score of null at game over is not saved anywhere (Apex GP: a race with no clean lap).
    noScore ([title, text] shown instead of the top 10 when a game ends with no score to save).
    A card's data-fmt="time" (lap times in hundredths: 1:12.34), "place" (P1) or "ms" (203 ms) changes how its scores are shown;
-   data-boards="gpharbour:Harbour City,..." lists a game's extra boards for the leaderboard page, and data-boardfmt their format. */
+   data-boards="gpharbour:Harbour City,..." lists a game's extra boards for the leaderboard page, and data-boardfmt their format.
+   data-modes="towerweek:Weekly map" names modes that have no leaderboard but can be in a "Challenge a friend" link. Their boardId
+   is that word and a number (towerweek2974: the map of one week). */
 (() => {
   const $ = (s) => document.querySelector(s);
   const $$ = (s) => document.querySelectorAll(s);
@@ -825,7 +827,7 @@
   // Best scores (localStorage "arcade:<board>"), the streak and badges ("arcade:progress", js/progress.js) and the Fishing
   // book ("arcade:fishbook") are kept on each device. With a leaderboard name they are also kept with the name on the server
   // (POST /api/profile in leaderboard/worker.js), so they follow the player to every phone and computer.
-  // How far the player got inside Flip Rider, Stick Swing and Hot Dog Rush goes along too (see SAVES).
+  // How far the player got inside Flip Rider, Stick Swing, Hot Dog Rush and Tower Defense goes along too (see SAVES).
   // sync() gets the server's copy, merges it with this device's (the better best score, the longer streak, every badge),
   // and saves the result on both sides. It runs on page load, after typing a name and PIN, and a few seconds after a game.
   // "arcade:synced-as" remembers whose scores this device holds. "Switch player" puts them away under that name and empties
@@ -958,6 +960,13 @@
       const starts = Math.max(num(first.starts), num(second.starts));
       return num(s.starts) < starts ? { ...s, starts } : s;
     } },
+    // The most stars of every challenge from both, and the best game on the newest weekly map that was played.
+    tower: { key: 'arcade:tower-save', ok: (s) => isObj(s.stars), both(first, second) {
+      const stars = {};
+      for (const [c, n] of [first, second].flatMap((s) => Object.entries(s.stars))) if (num(n) > 0) stars[c] = Math.max(num(stars[c]), num(n));
+      const { week, score, wave } = further(first, second, (s) => [num(s.week), num(s.score), num(s.wave)]);
+      return { stars, week, score, wave };
+    } },
   };
   const SEEN = 'arcade:saves-seen'; // { by: name, at: { game: save as text } }
   // who: '' for the saves in use now, '@<name>' for the ones that wait for that player (see putAway()).
@@ -1039,7 +1048,7 @@
   // other devices, the rest stays here), today's ladder, Wingsuit's records and the bests that have no leaderboard. While a
   // player is away theirs wait under <key>@<name> (empty: that player had none).
   const OWN_SAVES = ['arcade:fliprider-levels', 'arcade:ladder-days', 'arcade:ladder', 'wingsuit.flightRecords.v1', 'arcade:rhythm-save', 'territory:save',
-    'arcade:towergrind', 'arcade:towergrindwave', 'arcade:slicerelax', 'arcade:lights-fast', 'arcade:ski-outfit', 'dunkduel-save', 'arcade:stickswing-levels', 'arcade:hotdog:save', SEEN,
+    'arcade:towergrind', 'arcade:towergrindwave', 'arcade:slicerelax', 'arcade:lights-fast', 'arcade:ski-outfit', 'dunkduel-save', 'arcade:stickswing-levels', 'arcade:hotdog:save', 'arcade:tower-save', SEEN,
     'arcade:talk']; // The last one is the key to this player's private chats with the owner (js/talk.js): the next player on a shared computer must not see them.
   // Flip Rider's ghosts (your best run of a level, one key per level) go along with its levels. who: '' for the ones in use now,
   // '@<name>' for the ones that wait for that player.
