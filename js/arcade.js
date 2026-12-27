@@ -1407,9 +1407,9 @@
     tipTimer = setTimeout(() => { tipEl.classList.add('out'); tipTimer = setTimeout(hideTip, 450); }, 4500);
   }
   window.addEventListener('resize', () => { if (!tipEl.hidden && tipWide !== null && (innerWidth > innerHeight) !== tipWide) hideTip(); }); // Turned: the advice is old.
-  // Paper Plane and Ski Runner wait for the first tap before they move (on a phone the run used to be over before the
+  // Low Orbit and Ski Runner wait for the first tap before they move (on a phone the run used to be over before the
   // player had found the game). Nothing is recorded while waiting, so a run on Jurtu TV plays back the same.
-  // Paper Plane waits on computers too: the plane is on the desk in under a second. (Ski Runner gives three.)
+  // Low Orbit waits on computers too: the shuttle is down in under a second. (Ski Runner gives three.)
   const READY = touch ? { flappy: 'TAP TO FLY', runner: 'TAP TO START' } : { flappy: 'PRESS SPACE TO FLY' };
   const READY_KEYS = ['Space', 'ArrowUp', 'KeyW']; // The keys both games fly and jump with. Any other key keeps waiting.
   const readyEl = document.createElement('div'); readyEl.className = 'ready'; readyEl.hidden = true; readyEl.setAttribute('aria-hidden', 'true');

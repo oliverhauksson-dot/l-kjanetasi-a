@@ -30,7 +30,7 @@
   const API = /(^|\.)jurtu\.com$/.test(location.hostname) ? 'https://pocketarcade.net' : '';
   const VERSION = document.currentScript ? new URL(document.currentScript.src).search : '';
   const TICK = 5000, STEP = 1 / 120; // The same two numbers as in js/arcade.js: frame times in 5000ths of a second, physics steps.
-  const CHANNELS = ['snake', 'flappy', 'runner']; // The games on TV, in channel order: Snake, Paper Plane, Ski Runner.
+  const CHANNELS = ['snake', 'flappy', 'runner']; // The games on TV, in channel order: Snake, Low Orbit, Ski Runner.
   const KEEP = 3; // The server keeps this many runs per game per day (TV_KEEP in leaderboard/worker.js).
   const MAX_FRAMES = 300000; // About 80 minutes at 60 frames a second. A longer run is not sent.
   const MAX_INPUT = 1000000; // Bytes of keys, taps and drags in one run, unzipped. A real run is far below it.
