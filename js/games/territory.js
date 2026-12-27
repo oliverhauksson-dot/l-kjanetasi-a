@@ -29,13 +29,19 @@
   const { ctx, clamp, setScore, over, sfx, shake, calm } = Arcade;
 
   const TOUCH = Arcade.touch; // Only for the texts. A laptop with a touch screen counts as a computer: it has the arrow keys.
-  // A wide screen (a computer, a phone held sideways) gets a wide game; a phone held upright a tall one.
-  const WIDE = typeof innerWidth === 'number' && innerWidth > innerHeight * 1.1;
-  // A phone held sideways is short, so it gets a smaller wide game (everything in it looks bigger).
-  const COMPACT = WIDE && innerHeight < 560;
-  const W = WIDE ? (COMPACT ? 640 : 800) : 400, H = WIDE ? (COMPACT ? 400 : 500) : 640;
-  // The start screen is laid out for 800 x 500 (wide) or 400 x 640 (tall) and scaled to fit.
-  const MK = WIDE ? H / 500 : 1, MW = W / MK, MH = H / MK;
+  let W, H, WIDE; // The size of the picture.
+  let MK, MW, MH; // The start screen is laid out 500 high (wide), 380 high (a phone held sideways) or 640 high (tall) and scaled to fit.
+  let MS; // The small map.
+  // r: how wide the picture is on a phone held sideways (see wide() in js/arcade.js), or 0.
+  function size(r) {
+    // A wide screen (a computer, a phone held sideways) gets a wide game; a phone held upright a tall one.
+    WIDE = r > 0 || (typeof innerWidth === 'number' && innerWidth > innerHeight * 1.1);
+    // A phone held sideways is short, so it gets a smaller wide game (everything in it looks bigger).
+    const small = r > 0 || (WIDE && innerHeight < 560);
+    H = !WIDE ? 640 : small ? 400 : 500; W = !WIDE ? 400 : small ? Math.round(400 * (r || 1.6)) : 800;
+    MK = r > 0 ? H / 380 : WIDE ? H / 500 : 1; MW = W / MK; MH = H / MK; MS = WIDE ? 132 : 104;
+  }
+  size(0);
   const N = 120, NN = N * N, CS = 16;
   const SPEED = 7.2; // Cells a second.
   const MAXP = 16; // Player ids are 1 to MAXP (0 is nobody).
@@ -787,7 +793,7 @@
 
   /* ---------- Buttons ---------- */
   const inside = (p, b) => b && p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h;
-  const BTN = 34, MS = WIDE ? 132 : 104;
+  const BTN = 34;
   const hudButtons = () => {
     const y = 10, x = W - 10 - BTN * 3 - 12;
     return { pause: { x, y, w: BTN, h: BTN }, restart: { x: x + BTN + 6, y, w: BTN, h: BTN }, menu: { x: x + (BTN + 6) * 2, y, w: BTN, h: BTN } };
@@ -824,6 +830,7 @@
       ? 'Drag to steer. Loop back to your land to capture. Keep your trail safe!'
       : '<kbd>←</kbd><kbd>↑</kbd><kbd>→</kbd><kbd>↓</kbd> or <kbd>WASD</kbd> to steer (or drag). Leave your land, loop back to capture it. <kbd>P</kbd> pause, <kbd>R</kbd> restart, <kbd>M</kbd> menu',
     loaded: false, again: false,
+    wide(r) { size(r); this.W = W; this.H = H; this.down = null; this.stick = null; }, // The phone was turned: a new shape, and the finger that steers starts again.
 
     reset() {
       this.t = 0; this.confirm = null; this.down = null; this.stick = null; this.last = { x: -1, y: -1 };
@@ -847,11 +854,22 @@
       this.msg = null;
       setScore(0);
     },
+    // cx: the middle of the title and the skins, px: of the levels and PLAY.
     menuLayout() {
+      if (MH < 400) { // A phone held sideways: the title and the skins on the left, the levels and PLAY on the right.
+        const cx = Math.max(176, MW * 0.28), px = MW - cx;
+        return {
+          cx, px, title: 50, sub: 82, skin: 168,
+          left: { x: cx - 120, y: 144, w: 48, h: 48 }, right: { x: cx + 72, y: 144, w: 48, h: 48 },
+          name: 250, status: 273, buy: { x: cx - 90, y: 293, w: 180, h: 40 },
+          modes: MODE_IDS.map((m, i) => ({ id: m, x: px - 165 + i * 112, y: 112, w: 106, h: 50 })),
+          play: { x: px - 130, y: 190, w: 260, h: 68 }, tip: 284,
+        };
+      }
       const cx = MW / 2;
       const y = (v) => Math.round(v * (WIDE ? MH / 560 : MH / 640));
       return {
-        title: y(WIDE ? 70 : 92), sub: y(WIDE ? 104 : 128), skin: y(WIDE ? 205 : 262),
+        cx, px: cx, title: y(WIDE ? 70 : 92), sub: y(WIDE ? 104 : 128), skin: y(WIDE ? 205 : 262),
         left: { x: cx - 128, y: y(WIDE ? 205 : 262) - 24, w: 48, h: 48 }, right: { x: cx + 80, y: y(WIDE ? 205 : 262) - 24, w: 48, h: 48 },
         name: y(WIDE ? 268 : 338), status: y(WIDE ? 292 : 362),
         buy: { x: cx - 90, y: y(WIDE ? 310 : 384), w: 180, h: 40 },
@@ -1141,7 +1159,7 @@
       label('Loading the map... ' + Math.round(k * 100) + '%', cx, by + 30, 13, '#a3abd6', 'center', 600, null);
     },
     drawMenu(t) {
-      const L = this.menuLayout(), cx = MW / 2;
+      const L = this.menuLayout(), cx = L.cx, px = L.px;
       ctx.fillStyle = 'rgba(6,8,18,0.62)'; ctx.fillRect(0, 0, W, H);
       ctx.save(); ctx.scale(MK, MK);
       // Title.
@@ -1203,10 +1221,10 @@
         label('points x' + M.mult, b.x + b.w / 2, b.y + 34, 11, on ? M.color : '#8d93b8', 'center', 700, null);
       });
       const pulse = 1 + Math.sin(t * 4) * 0.025;
-      ctx.save(); ctx.translate(cx, L.play.y + L.play.h / 2); ctx.scale(pulse, pulse); ctx.translate(-cx, -(L.play.y + L.play.h / 2));
+      ctx.save(); ctx.translate(px, L.play.y + L.play.h / 2); ctx.scale(pulse, pulse); ctx.translate(-px, -(L.play.y + L.play.h / 2));
       bigButton(L.play, 'PLAY', '#3bf0c2', '#1f9e8f', true, 24);
       ctx.restore();
-      label(TOUCH ? 'Drag to steer. Loop back to your land to capture.' : 'Arrows or WASD to steer. Enter to play.', cx, L.tip, 12, '#a3abd6', 'center', 600);
+      label(TOUCH ? 'Drag to steer. Loop back to your land to capture.' : 'Arrows or WASD to steer. Enter to play.', px, L.tip, 12, '#a3abd6', 'center', 600);
       if (save.bestPct > 0) {
         const bt = 'BEST ' + fmtPct(save.bestPct);
         ctx.font = F(12, 800); const bw = ctx.measureText(bt).width + 24;

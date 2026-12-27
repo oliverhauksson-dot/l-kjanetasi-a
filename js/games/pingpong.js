@@ -29,7 +29,7 @@
   };
   if (!window.PP_NO_3D) load3d();
 
-  const W = 400, H = 640;
+  let W, H, WIDE; // The size of the picture. WIDE: a phone held sideways (see place() below).
   const lerp = (a, b, k) => a + (b - a) * k;
   const smooth01 = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
   const gauss = () => (Math.random() + Math.random() + Math.random() + Math.random() - 2) * 1.73; // About a normal spread, size 1.
@@ -52,7 +52,7 @@
   const SUB = 1 / 600; // Physics step.
   const AI_ACC = 90; // How quickly the computer's bat speeds up and slows down (m/s²): smooth, but still quick.
   // The camera: high up behind your end, so the whole table and both bats are in view.
-  const CAM = { p: [0, TY + 2.3, TL + 2.2], l: [0, TY - 0.2, 0.2], fov: 48 };
+  let CAM; // Where you stand. On a phone held sideways a bit lower and further back, zoomed in: the picture is wide but not high.
   // Three tuned levels: 0%, 50% and 100% on the dial play exactly like these (see levelAt). speed and react: how fast the computer gets to the ball (m/s) and reads your shot (s). pace and spin: how hard
   // it hits. wide: how far it aims for the corners (0 = straight at you). miss: how often it makes a mistake. serves: which serves
   // it uses. reach: how forgiving your bat is. shot: how hard you hit. err: how often your own shots go wrong (see playerHit).
@@ -91,9 +91,17 @@
      (reactbits.dev, MIT + Commons Clause) to plain canvas: no React. It looks like the demo there.
      Drag the bead round the ring (or flick it, it carries on a bit), with a comet trail while it moves. Arrows turn it by 1
      (Shift by 10), Play (or Space) starts. Sizes are in game pixels (400 x 640). */
-  const DIAL = { x: W / 2, y: 300, r: 100, sweep: 320, thick: 6.25, dead: 55, out: 165 }; // CometDial at size 250: ring radius 80 of 100.
+  const DIAL = { x: 200, y: 300, r: 100, sweep: 320, thick: 6.25, dead: 55, out: 165 }; // CometDial at size 250: ring radius 80 of 100.
   DIAL.start = 90 + (360 - DIAL.sweep) / 2; DIAL.end = DIAL.start + DIAL.sweep; // Degrees, clockwise from 3 o'clock; the gap is at the bottom.
   const PLAY_BTN = [120, 468, 160, 48];
+  // The layout. r is 0, or how wide the picture is when a phone is held sideways (see wide() in js/arcade.js): then the dial is on the left, Play on the right.
+  function place(r) {
+    WIDE = r > 0; H = WIDE ? 360 : 640; W = WIDE ? Math.round(H * r) : 400;
+    CAM = WIDE ? { p: [0, TY + 1.5, TL + 2.4], l: [0, TY + 0.03, 0.2], fov: 31 } : { p: [0, TY + 2.3, TL + 2.2], l: [0, TY - 0.2, 0.2], fov: 48 };
+    DIAL.x = WIDE ? Math.round(W * 0.29) : 200; DIAL.y = WIDE ? 186 : 300;
+    PLAY_BTN[0] = (WIDE ? Math.round(W * 0.71) : 200) - 80; PLAY_BTN[1] = WIDE ? 200 : 468;
+  }
+  place(0);
   const DIAL_BG = '#120f17', DIAL_EDGE = '#2f293a', DIAL_ACCENT = '#f5f5f5', DIAL_INK = '#fdfdfd'; // As on reactbits.dev.
   const DMIN = 0, DMAX = 100, DRANGE = DMAX - DMIN;
   const DK = 12, V_FULL = 4, TAU_FOLLOW = 0.06, TAU_V = 0.05, DECEL = 0.99, STALE_MS = 80;
@@ -247,6 +255,8 @@
     hint: 'Turn the dial from 0% (easiest) to 100% (hardest) and press Play. Move the mouse or your finger left and right to get in line with the ball: your bat swings by itself. Off the side of the bat, the ball goes that way. To serve, tap or click: the ball goes up and your bat hits it by itself. Or <kbd>←</kbd><kbd>→</kbd> to move and <kbd>Space</kbd> to serve. First to 11, best of 3 games. <kbd>P</kbd> to pause',
     // Closing the game gives the 3D picture's memory back (see Arcade.free3d). draw() builds it again next time.
     stop() { lastQ = null; if (G) { if (Arcade.free3d) Arcade.free3d(G.r); G = null; } },
+    // The phone was turned: a new layout. draw() gives the camera its new shape. A finger on the dial lets go, because the dial moves.
+    wide(r) { place(r); this.W = W; this.H = H; if (this.dial) Object.assign(this.dial, { grip: null, playDown: false, pending: false }); },
     reset() {
       if (failed && !T) load3d();
       this.t = 0; this.keys = {};
@@ -801,8 +811,8 @@
         ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
         return;
       }
-      const cw = Math.min(ctx.canvas.width, QUAL[G.q].px), ch = Math.round(cw * H / W);
-      if (G.cw !== cw) { G.cw = cw; G.r.setSize(cw, ch, false); }
+      const cam = G.cam, cw = Math.min(ctx.canvas.width, Math.round(QUAL[G.q].px * (WIDE ? Math.sqrt(1.6 * W / H) : 1))), ch = Math.round(cw * H / W); // A wide picture has as many points as an upright one.
+      if (G.cw !== cw || G.ch !== ch) { G.cw = cw; G.ch = ch; G.r.setSize(cw, ch, false); cam.aspect = W / H; cam.fov = CAM.fov; cam.updateProjectionMatrix(); }
       // Running slowly (under about 40 frames a second for 3 seconds)? Step the picture quality down, if that helps (see Arcade.gfx.step).
       // A frame that took longer than 0.15 s counts as 0.15 s (it used to be left out, so the slowest computers never
       // stepped down). Only a real break, like a visit to another tab, is left out.
@@ -813,7 +823,6 @@
         if (G.watch > 3 && Arcade.gfx?.step) { const q = Arcade.gfx.step('pingpong', G, G.ft / 1000, 1 / 40); if (q !== G.q) { setQuality(q); G.ft = 16; } G.watch = 0; }
       }
       this.place3d();
-      const cam = G.cam;
       cam.position.set(CAM.p[0] + this.cam.x, CAM.p[1], CAM.p[2]); cam.lookAt(CAM.l[0] + this.cam.x * 0.75, CAM.l[1], CAM.l[2]);
       G.r.render(G.scene, cam);
       ctx.drawImage(G.r.domElement, 0, 0, W, H);
@@ -882,10 +891,10 @@
       this.drawMsg();
       const label = (msg, y, col) => { // A small dark pill with the words in it.
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = font(8);
-        const tw = ctx.measureText(msg).width + 22;
-        ctx.beginPath(); ctx.roundRect ? ctx.roundRect(W / 2 - tw / 2, y - 11, tw, 22, 11) : ctx.rect(W / 2 - tw / 2, y - 11, tw, 22);
+        const tw = ctx.measureText(msg).width + 22, x = WIDE ? W * 0.82 : W / 2; // Sideways: right of the table, where your bat isn't.
+        ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x - tw / 2, y - 11, tw, 22, 11) : ctx.rect(x - tw / 2, y - 11, tw, 22);
         ctx.fillStyle = 'rgba(23, 32, 27, 0.88)'; ctx.fill();
-        ctx.fillStyle = col; ctx.fillText(msg, W / 2, y + 1);
+        ctx.fillStyle = col; ctx.fillText(msg, x, y + 1);
       };
       // Your serve: a note to tap. Once the ball is up, the bat hits it by itself.
       if (this.serving() && this.ball.held) label(touchy ? 'TAP TO SERVE' : 'CLICK OR SPACE TO SERVE', H - 26, '#ffd56b');
@@ -923,8 +932,9 @@
       ctx.fillStyle = DIAL_BG; ctx.globalAlpha = 0.96; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1;
       ctx.strokeStyle = DIAL_EDGE; ctx.lineWidth = 2; ctx.strokeRect(1, 1, W - 2, H - 2);
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      text('Difficulty', 26, W / 2, 112);
-      text('First to 11, best of 3 games', 14, W / 2, 144, 0.5);
+      const mx = PLAY_BTN[0] + PLAY_BTN[2] / 2, my = PLAY_BTN[1]; // The words are above and under the dial. Sideways they are next to it, round Play.
+      text('Difficulty', 26, mx, WIDE ? my - 114 : 112);
+      text('First to 11, best of 3 games', 14, mx, WIDE ? my - 82 : 144, 0.5);
       const f = clamp((D.r - DMIN) / DRANGE, 0, 1), ang = DIAL.start + f * DIAL.sweep;
       ctx.lineCap = 'round'; ctx.lineWidth = DIAL.thick;
       // The track, then the lit part from 0 up to the bead.
@@ -955,7 +965,7 @@
       text('%', 20, x - (fw + gap + uw) / 2 + fw + gap, y + 14, 0.5);
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       const L = this.L, m = Math.round(L.mult * 10) / 10;
-      text('Plays as ' + L.d + '%  \u00b7  Points x' + m, 14, W / 2, 428, 0.5);
+      text('Plays as ' + L.d + '%  \u00b7  Points x' + m, 14, mx, my - (WIDE ? 34 : 40), 0.5);
       // Play
       const [px, py, pw, ph] = PLAY_BTN, down = D.playDown;
       ctx.save(); ctx.translate(px + pw / 2, py + ph / 2); if (down) ctx.scale(0.96, 0.96);
@@ -963,7 +973,7 @@
       ctx.fillStyle = DIAL_ACCENT; ctx.globalAlpha = D.hover || down ? 0.86 : 1; ctx.fill(); ctx.globalAlpha = 1;
       text('Play', 18, 0, 1, 1, DIAL_BG);
       ctx.restore();
-      text('0% is the easiest, 100% the hardest', 13, W / 2, 556, 0.4);
+      text('0% is the easiest, 100% the hardest', 13, mx, my + 88, 0.4);
       if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
       ctx.lineCap = 'butt';
     },
@@ -976,7 +986,7 @@
       ctx.font = font(ts); const tw = ctx.measureText(m.title).width;
       ctx.font = font(7); const sw = m.sub ? ctx.measureText(m.sub).width : 0;
       const bw = Math.min(W - 40, Math.max(tw, sw) + 40), bh = m.sub ? ts + 30 : ts + 18;
-      ctx.save(); ctx.translate(W / 2, 90); ctx.scale(pop, pop);
+      ctx.save(); ctx.translate(W / 2, WIDE ? 34 : 90); ctx.scale(pop, pop);
       ctx.beginPath(); ctx.roundRect ? ctx.roundRect(-bw / 2, -bh / 2, bw, bh, 8) : ctx.rect(-bw / 2, -bh / 2, bw, bh);
       ctx.fillStyle = 'rgba(23, 32, 27, 0.9)'; ctx.fill();
       ctx.fillStyle = m.color; ctx.fillRect(-bw / 2 + 12, -bh / 2, bw - 24, 2); // A thin coloured line on top.
@@ -995,7 +1005,7 @@
     const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t;
   }
   // Picture quality. Phones start one step down, and it steps down by itself if the game runs slowly.
-  // px: the most pixels across the 3D picture, shadow: shadow detail (0 = no shadows).
+  // px: the most pixels across the 3D picture (held upright), shadow: shadow detail (0 = no shadows).
   // -1 is the extra-low step: a small picture with no smooth edges. The slowest computers start there (see Arcade.gfx).
   const QUAL = { '-1': { px: 300, shadow: 0 }, 0: { px: 440, shadow: 0 }, 1: { px: 560, shadow: 1024 }, 2: { px: 760, shadow: 2048 } };
   function setQuality(q) {

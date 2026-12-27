@@ -12,6 +12,7 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html { background: var(--bg); }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; } /* An iPhone held sideways makes text bigger by itself, which breaks buttons and boxes. */
 body {
   margin: 0; min-height: 100vh; min-height: 100dvh; color: var(--ink); font: 15px/1.5 var(--body);
   background: radial-gradient(1100px 520px at 50% -160px, rgba(47, 107, 255, .26), transparent 70%) no-repeat;

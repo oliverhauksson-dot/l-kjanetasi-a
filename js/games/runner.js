@@ -7,6 +7,11 @@
 (() => {
   const { ctx, C, rand, clamp, cached, sfx, setScore, over, tween, shake, banner, seeded, withRandom } = Arcade;
 
+  // The run is always W wide and H high: where a snowball falls depends on it, and a run on Jurtu TV has to play back the same.
+  // On a phone held sideways (see wide()) the picture shows a bit less of the height, bigger, with rocks at both sides of the run.
+  // VW, VH: the size of the picture. VX, VY: where the corner of the run is in it.
+  const W = 400, H = 520;
+  let VW = W, VH = H, VX = 0, VY = 0;
   const LEFT = 46, RIGHT = 354;     // Slopes end between these two x values.
   // Each new slope starts a little way out past the edge above it (so you land on it) and a little
   // way below it. Both distances are random, see fill().
@@ -90,12 +95,16 @@
   };
 
   const ski = {
-    W: 400, H: 520, color: 'var(--cyan)', title: 'Ski Runner', label: 'Distance',
+    W, H, color: 'var(--cyan)', title: 'Ski Runner', label: 'Distance',
     quietScore: true, // The distance goes up every metre, so it gets its own chime every 100 m instead of a beep.
     tape: 2, // Runs can be recorded for Jurtu TV (see js/arcade.js). Raise the number when the rules or speeds change.
     intro: 'Ski down the endless mountain. Jump the icebergs and trees. At the end of each slope you fly off the ramp and land on the next one. After 400 m, watch out for snowballs falling from the sky. It keeps getting faster, steeper and tighter.',
     hint: '<kbd>Space</kbd> <kbd>↑</kbd> or tap to jump (hold for a higher jump), <kbd>P</kbd> to pause',
 
+    wide(r) {
+      VH = r ? 430 : H; VW = r ? Math.round(VH * r) : W; VX = (VW - W) / 2; VY = r ? -58 : 0;
+      this.W = VW; this.H = VH;
+    },
     reset() {
       this.t = 0; this.dist = 0; this.score = 0; this.speed = 160;
       this.held = false; this.h = 0; this.vy = 0; this.ground = true;
@@ -108,7 +117,7 @@
       this.addSlope({ x: LEFT, y: 120, d: 1, L: RIGHT - LEFT, slope: 0.3, obs: [] });
       this.seg = 0; this.u = 30;
       this.fill();
-      this.camY = this.pos().y - this.H * 0.36;
+      this.camY = this.pos().y - H * 0.36;
       snd.restart();
     },
 
@@ -214,7 +223,7 @@
       for (const f of this.spray) { f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 320 * dt; f.life -= dt; }
       this.spray = this.spray.filter((f) => f.life > 0);
 
-      const target = this.pos().y - this.H * 0.36;
+      const target = this.pos().y - H * 0.36;
       this.camY += (target - this.camY) * Math.min(1, dt * 5);
       const sc = Math.floor(this.dist / 10);
       if (sc !== this.score) {
@@ -323,7 +332,8 @@
     draw() {
       this.drawSky();
       ctx.save();
-      ctx.translate(0, -Math.round(this.camY));
+      ctx.translate(VX, VY - Math.round(this.camY));
+      if (VX) this.drawRocks();
       for (const s of this.slopes) this.drawSlope(s);
       for (const s of this.slopes) for (const o of s.obs) this.drawObstacle(s, o);
       this.drawFalls();
@@ -355,8 +365,9 @@
           }
           g.fillStyle = col; g.fillRect(0, base, W, H - base);
         };
-        range(H * 0.62, [[40, 110, 150], [170, 120, 210], [310, 130, 170], [420, 90, 120]], '#2b2346', '#6f6a94');
-        range(H * 0.8, [[-10, 90, 90], [110, 100, 130], [250, 110, 100], [380, 90, 140]], '#211a38', '#57527a');
+        const on = (peaks) => { const all = []; for (let x0 = 0; x0 < W; x0 += 400) for (const [x, w, h] of peaks) all.push([x + x0, w, h]); return all; }; // On and on, as far as the picture is wide.
+        range(H * 0.62, on([[40, 110, 150], [170, 120, 210], [310, 130, 170], [420, 90, 120]]), '#2b2346', '#6f6a94');
+        range(H * 0.8, on([[-10, 90, 90], [110, 100, 130], [250, 110, 100], [380, 90, 140]]), '#211a38', '#57527a');
         // A line of pine trees at the foot of the near mountains.
         g.fillStyle = '#17122a';
         for (let x = -4; x < W + 8; x += 9) {
@@ -369,15 +380,34 @@
     drawSnowfall() {
       const { W, H } = this;
       ctx.fillStyle = 'rgba(244,236,220,.7)';
-      for (let i = 0; i < 40; i++) {
+      for (let i = 0; i < Math.round(W * H / 5200); i++) {
         const sp = 30 + (i % 5) * 12;
         const y = ((i * 71 + this.t * sp - this.camY * 0.5) % H + H) % H;
         const x = ((i * 113 + Math.sin(this.t + i) * 12) % W + W) % W;
         ctx.fillRect(x, y, i % 3 ? 2 : 3, i % 3 ? 2 : 3);
       }
     },
+    // Sideways only: a wall of rock at each side of the run, with snow and a pine on its ledges. The same rocks every time.
+    drawRocks() {
+      const step = 92, top = this.camY - VY, n0 = Math.floor(top / step) - 1, n1 = Math.ceil((top + VH) / step) + 1;
+      const dice = (n) => (((n * 7919 + 31) % 101) + 101) % 101 / 101;
+      for (const d of [-1, 1]) {
+        const far = W / 2 + d * (VW / 2 + 4), ledge = (n) => W / 2 + d * (W / 2 + 14 + 62 * dice(n * 2 + d));
+        ctx.fillStyle = '#251d3d'; ctx.beginPath(); ctx.moveTo(far, n0 * step);
+        for (let n = n0; n <= n1; n++) { ctx.lineTo(ledge(n), n * step); ctx.lineTo(ledge(n) + d * 6, n * step + 14); ctx.lineTo(ledge(n) + d * (26 + 30 * dice(n * 5)), (n + 0.86) * step); }
+        ctx.lineTo(far, (n1 + 1) * step); ctx.closePath(); ctx.fill();
+        for (let n = n0; n <= n1; n++) {
+          const x = ledge(n), y = n * step, w = 46 + 50 * dice(n * 3 + d), px = x + d * (18 + 22 * dice(n * 11 + d)), h = 26 + 20 * dice(n * 13);
+          ctx.fillStyle = '#322850'; // Cracks in the rock.
+          for (let i = 0; i < 3; i++) ctx.fillRect(Math.round(x + d * (44 + 50 * i + 20 * dice(n + i))) - 8, Math.round(y + 28 + 40 * dice(n * 17 + i)), 16, 3);
+          ctx.fillStyle = '#1f4a3a'; ctx.fillRect(px - 2, y - 7, 4, 8);
+          for (let i = 0; i < 3; i++) { const ty = y - 6 - i * h * 0.26, hw = h * (0.3 - i * 0.07); ctx.beginPath(); ctx.moveTo(px - hw, ty); ctx.lineTo(px + hw, ty); ctx.lineTo(px, ty - h * 0.42); ctx.closePath(); ctx.fill(); }
+          ctx.fillStyle = '#8580a8'; ctx.beginPath(); ctx.moveTo(x - d * 3, y); ctx.lineTo(x + d * w, y - 5); ctx.lineTo(x + d * w, y + 4); ctx.lineTo(x + d * w * 0.5, y + 8); ctx.lineTo(x + d * 2, y + 6); ctx.closePath(); ctx.fill();
+        }
+      }
+    },
     drawSlope(s) {
-      const a = { x: s.x, y: s.y }, b = this.endOf(s), top = this.camY - 40, bottom = this.camY + this.H + 40;
+      const a = { x: s.x, y: s.y }, b = this.endOf(s), top = this.camY - 40, bottom = this.camY + H + 40;
       if (b.y < top - 60 || a.y > bottom) return;
       const n = s.jag.length - 1;
       // Rock face under the snow with a ragged bottom edge.

@@ -31,6 +31,9 @@
     W: MW * MT, H: MH * MT + 28, color: 'var(--cyan)', title: 'Maze Muncher', label: 'Score',
     intro: 'Eat every dot in the maze and dodge the ghosts. Grab a big dot to turn the ghosts blue, then chase them for bonus points. You have 3 lives.',
     hint: '<kbd>←</kbd><kbd>↑</kbd><kbd>→</kbd><kbd>↓</kbd> or <kbd>WASD</kbd> to move, swipe on a phone, <kbd>P</kbd> to pause',
+    // A phone held sideways: the maze gets the whole height (only half of its top and bottom wall is shown), with the lives left of it
+    // and the level right of it instead of under it.
+    wide(r) { this.H = r ? (MH - 1) * MT : MH * MT + 28; this.W = r ? Math.round(this.H * r) : MW * MT; },
     reset() { this.score = 0; this.lives = 3; this.level = 1; this.t = 0; this.fill(); this.place(); },
     fill() {
       this.dots = MAZE.map((row) => [...row].map((ch) => (ch === '.' ? 1 : ch === 'o' ? 2 : 0)));
@@ -159,10 +162,22 @@
         } else if (ch === '-') { g.fillStyle = C.pink; g.fillRect(x * s, y * s + s / 2 - 2, s, 4); }
       }
     },
+    // Left and right of the maze on a phone held sideways: more wall, with a lit door where the tunnel goes from one side to the other.
+    paintSides(g, w) {
+      const s = MT, y = 9 * s;
+      for (const x0 of [0, w + MW * s]) {
+        g.fillStyle = '#1a1527'; g.fillRect(x0, 0, w, MH * s);
+        g.fillStyle = '#211b31'; for (let i = 0; i < MH; i++) for (let k = -1; k <= w / s / 2; k++) g.fillRect(Math.max(x0, x0 + (k * 2 + (i % 2)) * s + 2), i * s + 2, Math.max(0, Math.min(x0 + w, x0 + (k * 2 + 2 + (i % 2)) * s - 2) - Math.max(x0, x0 + (k * 2 + (i % 2)) * s + 2)), s - 4);
+      }
+      g.fillStyle = C.cyan; g.fillRect(w - 5, y, 5, s); g.fillRect(w + MW * s, y, 5, s);
+      g.globalAlpha = 0.25; g.fillRect(w - 13, y - 4, 13, s + 8); g.fillRect(w + MW * s, y - 4, 13, s + 8); g.globalAlpha = 1;
+    },
     draw() {
-      const s = MT;
+      const s = MT, side = Math.round((this.W - MW * s) / 2); // side: how much room there is left and right of the maze.
       ctx.fillStyle = C.bg; ctx.fillRect(0, 0, this.W, this.H);
-      ctx.drawImage(cached('muncher-walls', this.W, MH * s, (g) => this.paintWalls(g)), 0, 0, this.W, MH * s);
+      ctx.save();
+      if (side) { ctx.drawImage(cached('muncher-sides', this.W, MH * s, (g) => this.paintSides(g, side)), 0, -s / 2, this.W, MH * s); ctx.translate(side, -s / 2); ctx.beginPath(); ctx.rect(0, 0, MW * s, MH * s); ctx.clip(); }
+      ctx.drawImage(cached('muncher-walls', MW * s, MH * s, (g) => this.paintWalls(g)), 0, 0, MW * s, MH * s);
       const bigOn = Math.floor(this.t * 4) % 2 === 0;
       for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
         const d = this.dots[y][x];
@@ -201,12 +216,24 @@
         else ctx.fillRect(cx - open / 2, fy > 0 ? cy + 2 : cy - sz / 2, open, sz / 2 - 2);
         if (fx) ctx.fillRect(cx - fx * 2 - 1.5, cy - 7, 3, 3); else ctx.fillRect(cx + 5, cy - fy * 2 - 1.5, 3, 3);
       }
-      // Footer: lives and level
-      ctx.fillStyle = C.cyan;
-      for (let k = 0; k < this.lives - (this.dying ? 0 : 1); k++) ctx.fillRect(8 + k * 22, MH * s + 8, 14, 14);
-      ctx.fillStyle = C.muted; ctx.font = font(10); ctx.textAlign = 'right';
-      ctx.fillText('LEVEL ' + this.level, this.W - 8, MH * s + 20);
-      if (this.ready > 0) { ctx.fillStyle = C.amber; ctx.textAlign = 'center'; ctx.fillText('READY!', this.W / 2, 11 * s + 15); }
+      ctx.font = font(10); ctx.textAlign = 'center';
+      if (this.ready > 0) { ctx.fillStyle = C.amber; ctx.fillText('READY!', MW * s / 2, 11 * s + 15); }
+      ctx.restore();
+      // Footer: lives and level. Sideways they are left and right of the maze, each on a dark plate.
+      const left = this.lives - (this.dying ? 0 : 1);
+      if (side) {
+        const y = 3 * s, w = Math.min(side - 24, 110), x1 = side / 2, x2 = this.W - side / 2;
+        ctx.fillStyle = C.bg; ctx.fillRect(x1 - w / 2, y, w, 54); ctx.fillRect(x2 - w / 2, y, w, 54);
+        ctx.fillStyle = C.muted; ctx.font = font(10); ctx.textAlign = 'center';
+        ctx.fillText('LIVES', x1, y + 20); ctx.fillText('LEVEL', x2, y + 20);
+        ctx.fillStyle = C.ink; ctx.font = font(14); ctx.fillText(String(this.level), x2, y + 43);
+        ctx.fillStyle = C.cyan; for (let k = 0; k < left; k++) ctx.fillRect(x1 - left * 11 + 4 + k * 22, y + 30, 14, 14);
+      } else {
+        ctx.fillStyle = C.cyan;
+        for (let k = 0; k < left; k++) ctx.fillRect(8 + k * 22, MH * s + 8, 14, 14);
+        ctx.fillStyle = C.muted; ctx.font = font(10); ctx.textAlign = 'right';
+        ctx.fillText('LEVEL ' + this.level, this.W - 8, MH * s + 20);
+      }
       ctx.textAlign = 'left';
     },
   };
