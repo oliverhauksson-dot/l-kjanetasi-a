@@ -25,7 +25,7 @@
      caps      the keys to show with it on a computer, like '← → Space'
      hand      what the hand on the game shows on a phone: tap(), hold(), swipe(), drag() or slide(). mouse: the same on a computer
      mark      a place in the game for the arrow to point at: [x, y, how big that thing is]
-     when      gives true when the player has done it
+     when      gives true when the player has done it. It is asked for the first time before the player can do anything
      flow      true: the game doesn't stand still before this step
      stop      gives true at the moment the game has to stand still, like right in front of the first spike
      go        what makes it move again. Without it: any tap or key, or a drag
@@ -452,6 +452,7 @@
     let at = -1, step = null, fails = 0, praise = 0, praised = 0; // at: which step. praise: until when the words of praise are up.
     let fresh = true, ready = false, asked = 0; // fresh: a round has just begun. ready: it is past the game's menu.
     let since = 0, free = false, idle = 0, was = 0, raf = 0, over = false, base = 0;
+    let ahead = false; // The numbers in from are already those of the next step (see well()).
     const marks = {}, from = {}, downs = new Map(), keys = new Map(), WAYS = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' };
     const coach = { saves: plan.saves, seed: plan.seed, speed: 0, did, lost, gone };
     const c = {
@@ -462,7 +463,7 @@
     c.see = G.see; c.ask = G.ask; c.size = G.size;
     function clear() {
       Object.assign(c, { t: 0, taps: 0, turns: 0, moved: 0, dragged: 0, held: 0, down: downs.size + keys.size > 0, gain: 0, ups: 0, score: G.score(), stats: {}, way: '', step: at, most: undefined });
-      for (const k in marks) delete marks[k]; for (const k in from) delete from[k];
+      for (const k in marks) delete marks[k]; if (!ahead) for (const k in from) delete from[k]; ahead = false;
       base = c.score; since = performance.now(); free = false; idle = 0;
     }
 
@@ -513,11 +514,14 @@
       at = n; step = plan.steps[n]; fails = 0; begin();
       [...dots.children].forEach((d, i) => { d.className = i < n ? 'done' : i === n ? 'on' : ''; });
     }
-    function begin() { clear(); strip.classList.remove('well', 'oops'); keycaps(step.caps); tell((!ready && plan.wait && plan.wait(c)) || text(step) || SAY.wait, 'talk', 1100); hush(); }
+    function begin() { clear(); if (ready) step.when(c); strip.classList.remove('well', 'oops'); keycaps(step.caps); tell((!ready && plan.wait && plan.wait(c)) || text(step) || SAY.wait, 'talk', 1100); hush(); }
     function well(enough) {
       const last = at === plan.steps.length - 1;
       praise = performance.now() + (last ? 1000 : 1100); strip.classList.add('well'); dots.children[at].className = 'done'; hush(); keycaps('');
       tell(enough ? SAY.enough : SAY.well[praised++ % SAY.well.length], 'cheer', 1000); Me.sound([659, 988]);
+      if (last) return;
+      // A quick player does the next move while the praise is still up. So c.more() counts from now on, not from when the next step is shown.
+      for (const k in from) delete from[k]; ahead = true; plan.steps[at + 1].when(c);
     }
     function next() {
       praise = 0;
@@ -532,7 +536,7 @@
     const learned = () => Me.keep((v) => { v.taught = [...new Set(Me.listed(v.taught).concat(gid))]; });
     // The round was lost. js/arcade.js starts the next one in a moment.
     function lost(score, won) {
-      fresh = true; coach.speed = 0; hush();
+      fresh = true; ahead = false; coach.speed = 0; hush();
       if (praise) return;
       if (won && at === plan.steps.length - 1) { well(); return; }
       strip.classList.add('oops'); keycaps(''); tell(plan.oops || SAY.oops, 'wow', 1300);
