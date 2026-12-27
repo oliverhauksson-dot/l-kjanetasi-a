@@ -525,7 +525,9 @@
   const ASK_BTNS = [{ x: 70, y: 330, w: 120, h: 44, yes: true, label: 'YES' }, { x: 210, y: 330, w: 120, h: 44, yes: false, label: 'NO' }];
 
   let last = null;
-  try { const v = Arcade.store.get('poolmode'); if (v !== null && MODES[Math.floor(v / 10)]) last = { mode: MODES[Math.floor(v / 10)], level: clamp(v % 10, 0, 2) }; } catch (e) {}
+  const readLast = () => { last = null; try { const v = Arcade.store.get('poolmode'); if (v !== null && MODES[Math.floor(v / 10)]) last = { mode: MODES[Math.floor(v / 10)], level: clamp(v % 10, 0, 2) }; } catch (e) {} };
+  readLast();
+  Arcade.on('own', readLast); // After Jurtu's practice round (js/practice.js), which plays in PRACTICE: back to the mode from before.
 
   /* ---------- The game ---------- */
   const game = {

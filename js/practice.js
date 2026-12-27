@@ -29,6 +29,7 @@
      most      after this many seconds of play it goes on anyway, so that nobody gets stuck (25)
    Every function gets c, which knows the game and what the player did in this step:
      c.see('food.x')     looks at something in the game: a number, a text, true or false
+     c.ask('canPutt')    asks one of the game's own functions, that answers with a number, a text, true or false
      c.score, c.gain     the points, and how many of them are from this step
      c.taps, c.turns     how often something was pressed, and how often a direction (a swipe or an arrow key)
      c.moved, c.dragged  how far the finger or the mouse has gone, in the game's own units. dragged: only while it is down
@@ -61,97 +62,7 @@
   const swipe = (x, y, at = LOW) => ({ move: 'swipe', at, by: [x, y] });
   const ARROWS = '← ↑ ↓ →';
 
-  /* ---------- The plans ---------- */
-  const STEER = { go: (c) => c.moved > 10 || c.taps > 0 }; // Games where the mouse moves the bat without being pressed.
-  const PLANS = {
-    snake: {
-      speed: .85, oops: 'Turn before you reach a wall. Once more.',
-      steps: [
-        { say: ['Swipe to turn.', 'Turn with the arrow keys.'], caps: ARROWS, hand: swipe(0, -1, [.84, .62]), when: (c) => c.turns > 1 },
-        { say: 'Now eat the fruit!', mark: (c) => fruit(c), when: (c) => c.gain > 0 },
-        { say: 'Two more! Don\'t hit your own tail.', mark: (c) => fruit(c), when: (c) => c.gain > 1, most: 40 },
-      ],
-    },
-    pong: {
-      speed: .9,
-      steps: [
-        { ...STEER, say: ['Drag up and down to move your bat.', 'Move your bat with the mouse or the arrows.'], caps: '↑ ↓', hand: slide([.3, .3], [.3, .8]), when: (c) => c.moved > 260 },
-        { ...STEER, say: 'Now hit the ball back!', mark: (c) => comes(c), when: (c) => c.times('hit', c.see('squash.you') > .5) > 0, most: 40 },
-        { ...STEER, say: 'Two more! Past the other bat is a point.', mark: (c) => comes(c), when: (c) => c.times('hit', c.see('squash.you') > .5) > 1 || c.gain > 0, most: 40 },
-      ],
-    },
-    breakout: {
-      speed: .85,
-      steps: [
-        { ...STEER, say: ['Drag left and right to move your bat.', 'Move your bat with the mouse or the arrows.'], caps: '← →', hand: slide([.28, .9], [.72, .9]), when: (c) => c.moved > 260 },
-        { ...STEER, say: 'Catch the ball! Don\'t let it fall down.', mark: (c) => lands(c), when: (c) => c.times('hit', c.see('bump.k') > .5) > 0, most: 40 },
-        { ...STEER, say: 'Good. Now smash three bricks!', mark: (c) => lands(c), when: (c) => c.gain >= 30, most: 40 },
-      ],
-    },
-    invaders: {
-      speed: .9,
-      steps: [
-        { ...STEER, say: ['Drag to move your ship.', 'Move your ship with the mouse or the arrows.'], caps: '← →', hand: slide([.28, .88], [.72, .88]), when: (c) => c.moved > 260 },
-        { ...STEER, say: ['Tap to shoot. Hit an alien!', 'Hit an alien! Space or a click shoots.'], caps: 'Space', hand: tap([.5, .88]), when: (c) => c.gain > 0, most: 40 },
-        { ...STEER, say: 'Three more! Stay away from their bombs.', when: (c) => c.ups > 2, most: 40 },
-      ],
-    },
-    flappy: {
-      speed: .85,
-      steps: [
-        { say: ['Tap to fly up. Keep tapping!', 'Press Space to fly up. Again and again!'], caps: 'Space', hand: tap([.6, .64]), when: (c) => c.taps > 3 },
-        { say: 'Now fly through the gap!', when: (c) => c.gain > 0 },
-        { say: 'Two more!', when: (c) => c.gain > 1 },
-      ],
-    },
-    muncher: {
-      speed: .85,
-      steps: [
-        { say: ['Swipe to steer.', 'Steer with the arrow keys.'], caps: ARROWS, hand: swipe(-1, 0, [.66, .64]), when: (c) => c.turns > 1 && c.gain > 0 },
-        { say: 'Eat ten dots. The ghosts want to catch you!', when: (c) => c.gain > 90 },
-        { say: 'Get a big dot. It turns the ghosts blue.', mark: (c) => bigDot(c), when: (c) => c.see('fright') > 0, most: 40 },
-        { say: 'Blue ghosts are food. Eat one!', flow: true, mark: (c) => blueGhost(c), when: (c) => c.times('eaten', [0, 1, 2, 3].some((i) => c.see('ghosts.' + i + '.state') === 'eyes')) > 0, most: 8 },
-      ],
-    },
-    stack: {
-      steps: [
-        { say: ['Tap to drop the block.', 'Press Space to drop the block.'], caps: 'Space', hand: tap(), flow: true, stop: (c) => over2(c) < 5, when: (c) => c.gain > 0 },
-        { say: 'What hangs over the edge is cut off. Three more!', flow: true, when: (c) => c.gain > 2 },
-        { say: 'Now a perfect one, exactly on top!', flow: true, stop: (c) => over2(c) < 3 && c.t > 4, when: (c) => c.more('perfects') > 0 },
-      ],
-    },
-    runner: {
-      steps: [
-        { say: ['Tap to jump!', 'Press Space to jump!'], caps: 'Space', hand: tap(), when: (c) => c.times('up', c.see('ground') === false) > 0 && c.see('ground') },
-        { say: ['Hold it down to jump higher.', 'Hold Space down to jump higher.'], caps: 'Space', hand: hold(), when: (c) => c.times('high', c.see('h') > 64) > 0 && c.see('ground') },
-        { say: 'Jump over three of these!', caps: 'Space', hand: tap(), flow: true, mark: (c) => (ice(c) ? [ice(c).x, ice(c).y, 8] : null), stop: (c) => ice(c) && ice(c).far < 46 && c.see('ground') && past(c) < 1, when: (c) => past(c) > 2, most: 40 },
-      ],
-    },
-    memory: {
-      steps: [
-        { say: ['Tap this card.', 'Click this card.'], hand: () => tap(card(first())), mouse: true, when: () => up().length > 0 },
-        { say: 'Its twin is here. Turn it over!', hand: () => tap(card(twin())), mouse: true, when: (c) => c.more('found') > 0 },
-        { say: 'Find a pair yourself. Remember what you see!', when: (c) => c.more('found') > 0, most: 60 },
-      ],
-    },
-    snapgrid: {
-      seed: 2405, // Two pieces of four, that fill a row together.
-      steps: [
-        { say: 'Drag this piece onto the grid.', hand: (c) => carry(c), mouse: true, when: (c) => c.gain > 0 },
-        { say: 'Fill the whole row, and it is cleared!', hand: (c) => carry(c), mouse: true, when: (c) => c.times('line', c.see('combo') > 0) > 0, most: 60 },
-      ],
-    },
-    lights: {
-      saves: ['arcade:lights-fast'], begin: (c) => (c.see('state') === 'menu' ? 'Digit2' : c.see('state') === 'ready' && c.step ? 'Space' : true), oops: 'Too early, twice! Wait for the green lights.',
-      steps: [
-        { say: ['Tap to start.', 'Press Space to start.'], caps: 'Space', hand: tap([.5, .72]), when: (c) => c.see('state') !== 'ready' },
-        { say: 'Wait for the GREEN lights. Then tap, fast!', flow: true, when: (c) => c.more('times.length') > 0 },
-        { say: 'Once more. Can you be faster?', flow: true, when: (c) => c.more('times.length') > 0 },
-      ],
-    },
-  };
-
-  /* Where things are in the games, for the plans above */
+  /* ---------- Where things are in the games, for the plans below ---------- */
   const fruit = (c) => [(c.see('food.x') + .5) * 22, (c.see('food.y') + .5) * 22, 11];
   // A ball that bounces between two walls: where it is after it has gone from v0 at speed v for t seconds.
   const bounce = (v0, v, t, lo, hi) => { const w = hi - lo, x = (((v0 - lo + v * t) % (2 * w)) + 2 * w) % (2 * w); return lo + (x > w ? 2 * w - x : x); };
@@ -194,10 +105,195 @@
     for (let most = 1; most < 4 && !way; most++) for (const line of [...order.map(row), ...order.map(col)]) { const f = fill(line, [0, 1, 2].filter((i) => tray[i].length), most); if (f && f.length) { const { i, r, q } = f[0], m = tray[i]; way = drag([60 + 120 * i, 430], [20 + 40 * q + 20 * m[0].length, 20 + 40 * (r + m.length) + 28]); break; } }
     carried = { of, way }; return way;
   }
+  // Smoothie Slice: a fruit that is high enough and nearly stands still in the air.
+  const ripe = (c) => { for (let i = 0; i < 8; i++) { const k = 'fruit.' + i + '.', y = c.see(k + 'y'); if (y !== undefined && y < 420 && c.see(k + 'vy') > -90 && c.see(k + 'kind') !== 'chilli') return [clamp(c.see(k + 'x'), 90, 270), y]; } return null; };
+  const bite = (c) => c.see('eng.state') === 'bite';
+  // Tower Defense has a new map every day. A good place for a tower: free, with as much as possible of the road around it.
+  let plotted = null;
+  function plot(c) {
+    if (plotted) return plotted;
+    let best = null; const free = [];
+    for (let r = 0; r < 14; r++) for (let q = 0; q < 12; q++) free[r * 12 + q] = c.ask('canBuild', q, r);
+    for (let r = 1; r < 9; r++) for (let q = 1; q < 11; q++) {
+      if (!free[r * 12 + q]) continue;
+      let n = 0; for (let y = -2; y < 3; y++) for (let x = -2; x < 3; x++) if (free[(r + y) * 12 + q + x] === false && q + x >= 0 && q + x < 12) n += x * x + y * y < 3 ? 1.4 : 1;
+      if (!best || n > best[0]) best = [n, q, r];
+    }
+    plotted = best ? [best[1] * 40 + 20, best[2] * 40 + 20] : [.5, .3]; return plotted;
+  }
+  // Dunk Duel: where its buttons for the thumbs are (the same sums as pads() in js/games/dunkduel.js).
+  function pad(c, act) {
+    const { w: W, h: H } = c.size(), h = H - 585, k = clamp(h / 300, .6, 1.06), m = 585 + h * .5 + 14 * k;
+    if (H > W) return act === 'r' ? [202 * k, m + 24 * k] : [W - 82 * k, m + 40 * k];
+    return act === 'r' ? [192, H - 72] : [W - 82, H - 78];
+  }
+  const still = (c) => c.see('players.0.ball.rest') === true || c.see('players.0.done') === true; // Minigolf: your ball lies still.
   // Memory: its cards are buttons on the page.
   const cards = () => [...document.querySelectorAll('#mem .mc')], up = () => cards().filter((b) => b.classList.contains('up'));
   const first = () => cards()[5], twin = () => { const a = up().find((b) => !b.classList.contains('done')) || first(); return cards().find((b) => b !== a && b.dataset.sym === a.dataset.sym); };
-  const card = (b) => { const r = b.getBoundingClientRect(), s = stage.getBoundingClientRect(); return [r.left - s.left + r.width / 2, r.top - s.top + r.height * .6]; };
+  const card = (b) => { const r = b.getBoundingClientRect(), s = stage.getBoundingClientRect(); return [r.left - s.left + r.width / 2, r.top - s.top + r.height * .4]; };
+
+  /* ---------- The plans ---------- */
+  const STEER = { go: (c) => c.moved > 10 || c.taps > 0 }; // Games where the mouse moves the bat without being pressed.
+  const PLANS = {
+    snake: {
+      speed: .85, oops: 'Turn before you reach a wall. Once more.',
+      steps: [
+        { say: ['Swipe to turn.', 'Turn with the arrow keys.'], caps: ARROWS, hand: swipe(0, -1, [.84, .62]), when: (c) => c.turns > 1 },
+        { say: 'Now eat the fruit!', mark: (c) => fruit(c), when: (c) => c.gain > 0 },
+        { say: 'Two more! Don\'t hit your own tail.', mark: (c) => fruit(c), when: (c) => c.gain > 1, most: 40 },
+      ],
+    },
+    pong: {
+      speed: .9,
+      steps: [
+        { ...STEER, say: ['Drag up and down to move your bat.', 'Move your bat with the mouse or the arrows.'], caps: '↑ ↓', hand: slide([.3, .3], [.3, .8]), when: (c) => c.moved > 260 },
+        { ...STEER, say: 'Now hit the ball back!', mark: (c) => comes(c), when: (c) => c.times('hit', c.see('squash.you') > .5) > 0, most: 40 },
+        { ...STEER, say: 'Two more! Past the other bat is a point.', mark: (c) => comes(c), when: (c) => c.times('hit', c.see('squash.you') > .5) > 1 || c.gain > 0, most: 40 },
+      ],
+    },
+    breakout: {
+      speed: .85,
+      steps: [
+        { ...STEER, say: ['Drag left and right to move your bat.', 'Move your bat with the mouse or the arrows.'], caps: '← →', hand: slide([.28, .74], [.72, .74]), when: (c) => c.moved > 260 },
+        { ...STEER, say: 'Catch the ball! Don\'t let it fall down.', mark: (c) => lands(c), when: (c) => c.times('hit', c.see('bump.k') > .5) > 0, most: 40 },
+        { ...STEER, say: 'Good. Now smash three bricks!', mark: (c) => lands(c), when: (c) => c.gain >= 30, most: 40 },
+      ],
+    },
+    invaders: {
+      speed: .9,
+      steps: [
+        { ...STEER, say: ['Drag to move your ship.', 'Move your ship with the mouse or the arrows.'], caps: '← →', hand: slide([.28, .72], [.72, .72]), when: (c) => c.moved > 260 },
+        { ...STEER, say: ['Tap to shoot. Hit an alien!', 'Hit an alien! Space or a click shoots.'], caps: 'Space', hand: tap([.5, .72]), when: (c) => c.gain > 0, most: 40 },
+        { ...STEER, say: 'Three more! Stay away from their bombs.', when: (c) => c.ups > 2, most: 40 },
+      ],
+    },
+    flappy: {
+      speed: .85,
+      steps: [
+        { say: ['Tap to fly up. Keep tapping!', 'Press Space to fly up. Again and again!'], caps: 'Space', hand: tap([.6, .64]), when: (c) => c.taps > 3 },
+        { say: 'Now fly through the gap!', when: (c) => c.gain > 0 },
+        { say: 'Two more!', when: (c) => c.gain > 1 },
+      ],
+    },
+    muncher: {
+      speed: .85,
+      steps: [
+        { say: ['Swipe to steer.', 'Steer with the arrow keys.'], caps: ARROWS, hand: swipe(-1, 0, [.66, .64]), when: (c) => c.turns > 1 && c.gain > 0 },
+        { say: 'Eat the dots, and get this big one!', mark: (c) => bigDot(c), when: (c) => c.see('fright') > 0, most: 40 },
+        { say: 'Now the ghosts are blue. Eat one!', flow: true, mark: (c) => blueGhost(c), when: (c) => c.times('eaten', [0, 1, 2, 3].some((i) => c.see('ghosts.' + i + '.state') === 'eyes')) > 0, most: 8 },
+      ],
+    },
+    stack: {
+      steps: [
+        { say: ['Tap to drop the block.', 'Press Space to drop the block.'], caps: 'Space', hand: tap([.5, .42]), flow: true, stop: (c) => over2(c) < 5, when: (c) => c.gain > 0 },
+        { say: 'What hangs over the edge is cut off. Three more!', flow: true, when: (c) => c.gain > 2 },
+        { say: 'Now a perfect one, exactly on top!', flow: true, stop: (c) => over2(c) < 3 && c.t > 4, when: (c) => c.more('perfects') > 0 },
+      ],
+    },
+    runner: {
+      steps: [
+        { say: ['Tap to jump!', 'Press Space to jump!'], caps: 'Space', hand: tap(), when: (c) => c.times('up', c.see('ground') === false) > 0 && c.see('ground') },
+        { say: ['Hold it down to jump higher.', 'Hold Space down to jump higher.'], caps: 'Space', hand: hold(), when: (c) => c.times('high', c.see('h') > 64) > 0 && c.see('ground') },
+        { say: 'Jump over three of these!', caps: 'Space', hand: tap(), flow: true, mark: (c) => (ice(c) ? [ice(c).x, ice(c).y, 8] : null), stop: (c) => ice(c) && ice(c).far < 46 && c.see('ground') && past(c) < 1, when: (c) => past(c) > 2, most: 40 },
+      ],
+    },
+    memory: {
+      steps: [
+        { say: ['Tap this card.', 'Click this card.'], hand: () => tap(card(first())), mouse: true, when: () => up().length > 0 },
+        { say: 'Its twin is here. Turn it over!', hand: () => tap(card(twin())), mouse: true, when: (c) => c.more('found') > 0 },
+        { say: 'Find a pair yourself. Remember what you see!', when: (c) => c.more('found') > 0, most: 60 },
+      ],
+    },
+    snapgrid: {
+      seed: 2405, // Two pieces of four, that fill a row together.
+      steps: [
+        { say: 'Drag this piece onto the grid.', hand: (c) => carry(c), mouse: true, when: (c) => c.gain > 0 },
+        { say: 'Fill the whole row, and it is cleared!', hand: (c) => carry(c), mouse: true, when: (c) => c.times('line', c.see('combo') > 0) > 0, most: 60 },
+      ],
+    },
+    lights: {
+      saves: ['arcade:lights-fast'], begin: (c) => (c.see('state') === 'menu' ? 'Digit2' : c.see('state') === 'ready' && c.step ? 'Space' : true), oops: 'Too early, twice! Wait for the green lights.',
+      steps: [
+        { say: ['Tap to start.', 'Press Space to start.'], caps: 'Space', hand: tap([.5, .72]), when: (c) => c.see('state') !== 'ready' },
+        { say: 'Wait for the GREEN lights. Then tap, fast!', flow: true, when: (c) => c.more('times.length') > 0 },
+        { say: 'Once more. Can you be faster?', flow: true, when: (c) => c.more('times.length') > 0 },
+      ],
+    },
+    slice: {
+      saves: ['arcade:slice-mode', 'arcade:slicerelax'], speed: .9, oops: 'Leave the chillies, and don\'t drop fruit!',
+      begin: (c) => (c.see('state') === 'menu' ? 'Digit1' : c.see('state') === 'play'),
+      steps: [
+        { say: ['Swipe through the fruit!', 'Press, and swipe through the fruit!'], flow: true, stop: (c) => !!ripe(c), hand: (c) => { const f = ripe(c); return f && drag([f[0] - 80, f[1] + 20], [f[0] + 80, f[1] - 20]); }, mouse: true, when: (c) => c.gain > 0, most: 40 },
+        { say: 'Three more. Two in one swipe is a combo!', flow: true, when: (c) => c.gain > 2, most: 40 },
+        { say: 'Never cut a red hot chilli! Five more fruit.', flow: true, when: (c) => c.gain > 4, most: 40 },
+      ],
+    },
+    fishing: {
+      saves: ['arcade:fishbook', 'arcade:fishing-save'], begin: (c) => (c.see('mode') === 'menu' ? 'Enter' : true),
+      steps: [
+        { say: ['Hold to swing the rod back. Let go to cast.', 'Hold Space, and let go to cast.'], caps: 'Space', hand: hold([.62, .4]), when: (c) => /fly|sink|wait/.test(c.see('state')) },
+        { say: (c) => (bite(c) ? ['Now! Tap!', 'Now! Press Space!'] : 'Wait until the float goes under...'), caps: 'Space', speed: 1.6, flow: true, stop: bite, hand: (c) => (bite(c) ? tap([.62, .4]) : null), when: (c) => c.see('state') === 'fight', most: 60 },
+        { say: (c) => ({ aim: 'It got away. Cast again!', charge: 'It got away. Cast again!', fly: 'Now wait for a bite, and hook it.', wait: 'Now wait for a bite, and hook it.' })[c.see('state')] || ['Hold to reel it in. Line too red? Let go!', 'Hold Space to reel in. Line too red? Let go!'],
+          caps: 'Space', hand: hold([.62, .4]), stop: bite, when: (c) => /lift|show/.test(c.see('state')), most: 60 },
+      ],
+    },
+    tower: {
+      saves: ['arcade:tower-mode', 'arcade:towergrind', 'arcade:towergrindwave', 'arcade:tower-save'], begin: (c) => (c.see('state') === 'menu' ? 'Digit1' : true),
+      steps: [
+        { say: ['Tap here to build your first tower.', 'Click here to build your first tower.'], hand: (c) => tap(plot(c)), mouse: true, flow: true, speed: .5, when: (c) => c.more('towers.length') > 0 },
+        { say: 'Now press GO: here come the monsters!', hand: tap([420, 624]), mouse: true, when: (c) => c.see('state') === 'wave' },
+        { say: 'Your tower shoots by itself. Watch!', flow: true, speed: 1.4, when: (c) => c.ups > 1, most: 20 },
+        { say: (c) => (c.see('sel.lv') ? 'Now press UPGRADE.' : ['You have coins. Tap your tower.', 'You have coins. Click your tower.']), hand: (c) => tap(c.see('sel.lv') ? [196, 678] : [c.see('towers.0.x'), c.see('towers.0.y')]), mouse: true, when: (c) => c.more('towers.0.lv') > 0 },
+      ],
+    },
+    chase: {
+      begin: (c) => c.see('clock') > 0, // The 3D is there.
+      steps: [
+        { say: ['Drag where you want to drive.', 'Drive with the arrow keys.'], caps: ARROWS, hand: drag([.5, .72], [.5, .52]), when: (c) => c.times('fast', c.see('pl.speed') > 130) > 0 && c.t > 1.2 },
+        { say: ['Now turn: drag to the side.', 'Now turn into another street.'], caps: ARROWS, hand: drag([.5, .66], [.74, .66]), when: (c) => c.times('up', Math.abs(Math.sin(c.see('pl.a'))) > .9) + c.times('side', Math.abs(Math.cos(c.see('pl.a'))) > .9) > 1 },
+        { say: 'Here come the police! Stay free, grab coins.', when: (c) => c.t > 12 },
+      ],
+    },
+    dunkduel: {
+      saves: ['dunkduel-save'], oops: 'He won this one. Once more!',
+      begin: (c) => {
+        const at = c.see('phase'); if (at === 'pick') return 'Enter'; if (at !== 'menu') return at === 'play' && c.see('play') === 'play';
+        for (let i = 0; i < 6; i++) if (c.see('ui.' + i + '.id') === 'one') return c.see('sel') === i ? 'Enter' : 'ArrowDown'; // QUICK MATCH.
+        return null;
+      },
+      steps: [
+        { say: ['Hold an arrow to run.', 'Run with A and D.'], caps: 'A D', hand: (c) => hold(pad(c, 'r')), when: (c) => c.times('far', Math.abs(c.more('p.0.x')) > 130) > 0 },
+        { say: ['Take the ball. Hold SHOOT, let go in the green!', 'Take the ball. Hold Space, let go in the green!'], caps: 'Space', hand: (c) => (c.see('ball.owner.i') === 0 ? hold(pad(c, 'act')) : null), when: (c) => c.times('shot', /shot|dunk|layup|hang/.test(c.see('p.0.state'))) > 0 && c.see('p.0.state') === 'free', most: 40 },
+        { say: ['Get close to your rival, and press STEAL.', 'Get close to your rival. Space steals the ball.'], caps: 'Space', hand: (c) => (c.see('ball.owner.i') === 1 ? tap(pad(c, 'act')) : null), when: (c) => c.more('p.0.stat.steals') > 0, most: 25 },
+        { say: 'Now score a basket!', when: (c) => c.more('score.0') > 0, most: 45 },
+      ],
+    },
+    minigolf: {
+      begin: (c) => (c.see('phase') === 'intro' ? 'Space' : c.ask('canPutt') === true),
+      steps: [
+        { say: ['Pull back, and let go to hit the ball.', 'Press, pull back and let go.'], hand: drag([.5, .6], [.5, .8]), mouse: true, when: (c) => c.more('players.0.shots') > 0 && still(c) },
+        { say: 'Pull to the side to aim. Get it in the hole!', hand: (c) => (still(c) ? slide([.5, .74], [.36, .74]) : null), mouse: true, when: (c) => c.see('players.0.done') === true, most: 60 },
+      ],
+    },
+    pingpong: {
+      seed: 7, saves: ['arcade:pp-dial', 'pp-dial'], // You serve first.
+      begin: (c) => (c.see('phase') === 'pick' ? (c.see('dialN') > 0 ? 'Home' : 'Enter') : true),
+      steps: [
+        { say: ['Tap to serve.', 'Click or press Space to serve.'], caps: 'Space', hand: tap([.5, .74]), when: (c) => c.more('rally.shots') > 0 },
+        { ...STEER, say: 'Get behind the ball. Your bat swings by itself!', caps: '← →', hand: slide([.3, .78], [.7, .78]), when: (c) => c.times('back', c.see('rally.hitter') === 'p' && c.see('rally.shots') > 1) > 1, most: 50 },
+        { ...STEER, say: 'Now win a point!', when: (c) => c.more('score.p') > 0, most: 50 },
+      ],
+    },
+    pool: {
+      saves: ['arcade:poolmode'], begin: (c) => (c.see('phase') === 'menu' ? 'Digit5' : c.see('mode') === 'practice' ? c.see('phase') === 'aim' : c.see('ask') ? 'KeyY' : 'KeyM'),
+      steps: [
+        { say: 'Drag on the table to aim.', caps: '← →', hand: slide([.35, .5], [.62, .5]), mouse: true, when: (c) => (c.dragged > 70 || c.moved > 200) && !c.down },
+        { say: 'Pull this bar down, and let go to shoot!', hand: drag([374, 140], [374, 430]), mouse: true, when: (c) => c.times('shot', c.see('phase') === 'roll') > 0 && (c.t > 5 || c.see('phase') !== 'roll') },
+        { say: 'Now pot a ball. Any colour!', flow: true, when: (c) => { const n = [...Array(15).keys()].filter((i) => c.see('B.' + (i + 1) + '.on')).length; if (c.most === undefined || n > c.most) c.most = n; return n < c.most; }, most: 60 },
+      ],
+    },
+  };
 
   /* ---------- The drawings ---------- */
   const svg = (w, h, rows, cls) => '<svg class="' + cls + '" viewBox="0 0 ' + w + ' ' + h + '" aria-hidden="true" shape-rendering="crispEdges">' + Art.pix(0, 0, rows) + '</svg>';
@@ -221,6 +317,7 @@
     hand.innerHTML = '<i class="coach-ring"></i>' + HAND; arrow.innerHTML = ARROW; show.append(way, hand, arrow);
     game.insertBefore(strip, stage); stage.insertBefore(show, $('#ov'));
 
+    plotted = null; carried = { of: '', way: null };
     let at = -1, step = null, fails = 0, praise = 0, praised = 0; // at: which step. praise: until when the words of praise are up.
     let fresh = true, ready = false, asked = 0; // fresh: a round has just begun. ready: it is past the game's menu.
     let since = 0, free = false, idle = 0, was = 0, raf = 0, over = false, base = 0;
@@ -231,9 +328,9 @@
       more(path) { const v = G.see(path) || 0; if (!(path in from)) from[path] = v; return v - from[path]; },
     };
     const G = A.practice(coach); // What the plan may do with the game.
-    c.see = G.see;
+    c.see = G.see; c.ask = G.ask; c.size = G.size;
     function clear() {
-      Object.assign(c, { t: 0, taps: 0, turns: 0, moved: 0, dragged: 0, held: 0, down: downs.size + keys.size > 0, gain: 0, ups: 0, score: G.score(), stats: {}, way: '', step: at });
+      Object.assign(c, { t: 0, taps: 0, turns: 0, moved: 0, dragged: 0, held: 0, down: downs.size + keys.size > 0, gain: 0, ups: 0, score: G.score(), stats: {}, way: '', step: at, most: undefined });
       for (const k in marks) delete marks[k]; for (const k in from) delete from[k];
       base = c.score; since = performance.now(); free = false; idle = 0;
     }

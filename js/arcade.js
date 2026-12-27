@@ -1283,10 +1283,10 @@
       raf = requestAnimationFrame(loop); return;
     }
     let dt = Math.max(0, Math.min((t - last) / 1000, 1 / 30)); last = t; // The first frame's time can be a hair before last.
-    if (coach) dt *= coach.speed;
+    const wait = coach ? dt : 0; if (coach) dt *= coach.speed; // A practice round that stands still: only its banners and other effects go on.
     // A recorded run notes how long every frame took, as a whole number of TICKs, and plays with exactly that.
     if (tape) { const q = Math.round(dt * TICK); tape.f.push(q); dt = q / TICK; }
-    clock += dt * 1000;
+    clock += (wait || dt) * 1000;
     try {
       inGame++;
       try {
@@ -1393,14 +1393,14 @@
   function hideTip() { clearTimeout(tipTimer); tipEl.hidden = true; tipEl.classList.remove('out'); }
   function showTip() {
     hideTip();
-    if (!touch || !game || phase !== 'play') return;
+    if (!touch || !game || coach || phase !== 'play') return; // In a practice round Jurtu says it.
     const phone = Math.min(innerWidth, innerHeight) < 600, wide = innerWidth > innerHeight;
     let turn = '';
     if (phone && !game.dom && game.W && game.H) {
       if (wide && game.H > game.W * 1.15) turn = '↻ Turn your phone upright for a bigger game';
       else if (!wide && game.W > game.H * 1.3 && id !== 'rhythm' && id !== 'fliprider') turn = '↻ Turn your phone sideways for a bigger game'; // Those two say so themselves.
     }
-    const text = coach ? '' : TIPS[id] || ''; // In a practice round Jurtu says it.
+    const text = TIPS[id] || '';
     if (!text && !turn) return;
     tipEl.textContent = text;
     if (turn) { const b = document.createElement('b'); b.textContent = turn; tipEl.appendChild(b); }
@@ -1654,6 +1654,8 @@
         if (!mine()) return undefined;
         try { const v = path.split('.').reduce((o, k) => (o === null || o === undefined ? undefined : o[k]), game); return /^(number|string|boolean)$/.test(typeof v) ? v : undefined; } catch (e) { return undefined; }
       },
+      // Asks the game something that it answers with yes, no or a number: ask('canBuild', column, row).
+      ask(what, ...a) { if (!mine() || typeof game[what] !== 'function') return undefined; inGame++; try { const v = game[what](...a); return /^(number|string|boolean)$/.test(typeof v) ? v : undefined; } catch (e) { return undefined; } finally { inGame--; } },
       size: () => ({ w: game.W, h: game.H }),
       score: () => lastScore,
       // Presses a key for the player, to get through a game's menu. down: only down (true) or only up (false).
