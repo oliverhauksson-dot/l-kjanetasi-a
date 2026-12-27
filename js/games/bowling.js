@@ -424,12 +424,14 @@
   };
 
   /* ---------- The shape of the picture ----------
-     Upright on a phone, wide on a computer (and on a phone held sideways), where the lanes next door show too. */
-  const view = { W: 400, H: 680, tall: true };
+     tall: upright on a phone. Else it is wide, and the lanes next door show too. low: a phone held sideways, where everything
+     has to be bigger to be easy to tap, and the menu lies beside the ball instead of above it. */
+  const view = { W: 400, H: 680, tall: true, low: false };
   function layout() {
-    const box = Arcade.room && Arcade.room(), r = box ? box.w / Math.max(1, box.h) : innerWidth / Math.max(1, innerHeight); // room: what the site has left for the game under its own bar.
-    if (r < 0.95) Object.assign(view, { tall: true, W: 400, H: Math.round(clamp(400 / r, 560, 880)) });
-    else Object.assign(view, { tall: false, H: 560, W: Math.round(clamp(560 * r, 700, 1240)) });
+    const box = Arcade.room && Arcade.room(), w = box ? box.w : innerWidth, h = Math.max(1, box ? box.h : innerHeight), r = w / h; // room: what the site has left for the game under its own bar.
+    if (r < 0.95) Object.assign(view, { tall: true, low: false, W: 400, H: Math.round(clamp(400 / r, 560, 880)) });
+    else if (h < 460 && r > 1.25) { const H = Math.max(320, Math.round(Math.max(690, w) / r)); Object.assign(view, { tall: false, low: true, H, W: Math.round(Math.min(H * r, 1240)) }); }
+    else Object.assign(view, { tall: false, low: false, H: 560, W: Math.round(clamp(560 * r, 700, 1240)) });
   }
   layout();
 
@@ -464,7 +466,7 @@
 
   /* ---------- Who plays ---------- */
   // The computer is Jurtu, the green face of the site. hand: how far off it throws, in metres at the pins. spin: how much it bends the ball.
-  // On average it gets about 88 points on easy, 131 on medium and 183 on hard (150 games of each).
+  // On average it gets about 85 points on easy, 127 on medium and 185 on hard (150 games of each).
   const LEVELS = [{ name: 'easy', hand: 0.38, spin: 0, speed: 5.4 }, { name: 'medium', hand: 0.2, spin: 6, speed: 6.2 }, { name: 'hard', hand: 0.1, spin: 17, speed: 6.8 }];
   const MODES = [{ label: 'EASY', cpu: 0 }, { label: 'MEDIUM', cpu: 1 }, { label: 'HARD', cpu: 2 }, { label: '2', n: 2 }, { label: '3', n: 3 }, { label: '4', n: 4 }, { label: 'JUST ME', n: 1 }];
   const TINT = ['#5ce1e6', '#ff6b9a', '#ffd56b', '#b8e65c'];
@@ -591,15 +593,17 @@
     },
     nextBall(d) { pick.ball = (pick.ball + d + LOOKS.length) % LOOKS.length; keep('ball', pick.ball); this.players[0].ball = pick.ball; this.pt = 0; snd.tick(); },
     rails() { pick.rails = !pick.rails; keep('rails', pick.rails ? 1 : 0); snd.bar(); },
+    // Where the parts of the menu are: the middle of its panel and of the ball to pick, the first row of buttons, and the bumpers.
+    spots() { const { W, H } = this; return view.low ? { panel: 200, ball: W / 2 + 235, top: H / 2 - 103, rails: H / 2 + 91 } : { panel: W / 2, ball: W / 2, top: Math.min(H * 0.43, H * 0.725 - 182), rails: H - 42 }; },
     // The buttons that show now: where they are, what they say, and what they do.
     buttons() {
-      const { W, H } = this, x0 = W / 2 - 176, out = [];
+      const { W, H } = this, out = [];
       if (this.ask) return [{ x: W / 2 - 116, y: H / 2 + 6, w: 108, h: 44, label: 'YES', tint: '#3fe0ef', go: () => this.toMenu() }, { x: W / 2 + 8, y: H / 2 + 6, w: 108, h: 44, label: 'NO', on: true, tint: '#3fe0ef', go: () => { this.ask = false; } }];
       if (this.phase === 'menu') {
-        const y0 = Math.min(H * 0.43, H * 0.725 - 182), tints = ['#ff4fa0', '#3fe0ef', '#ffd56b'];
+        const at = this.spots(), x0 = at.panel - 176, y0 = at.top, tints = ['#ff4fa0', '#3fe0ef', '#ffd56b'];
         MODES.forEach((m, i) => { const row = i < 3 ? 0 : i < 6 ? 1 : 2, k = i % 3; out.push({ x: row === 2 ? x0 : x0 + k * 120, y: y0 + [10, 78, 128][row], w: row === 2 ? 352 : 112, h: 44, label: m.label, n: row === 1 ? m.n : 0, tint: tints[row], on: i === pick.mode, go: () => { snd.tick(); this.begin(i); } }); });
-        for (const d of [-1, 1]) out.push({ x: W / 2 + d * 78 - 23, y: H * 0.78 - 23, w: 46, h: 46, arrow: d, tint: '#ffd56b', go: () => this.nextBall(d) });
-        out.push({ x: W / 2 - 88, y: H - 42, w: 176, h: 32, label: pick.rails ? 'BUMPERS ON' : 'BUMPERS OFF', small: true, on: pick.rails, tint: '#b8e65c', go: () => this.rails() });
+        for (const d of [-1, 1]) out.push({ x: at.ball + d * 78 - 23, y: H * 0.78 - 23, w: 46, h: 46, arrow: d, tint: '#ffd56b', go: () => this.nextBall(d) });
+        out.push({ x: at.panel - 88, y: at.rails, w: 176, h: 32, label: pick.rails ? 'BUMPERS ON' : 'BUMPERS OFF', small: true, on: pick.rails, tint: '#b8e65c', go: () => this.rails() });
       } else if (this.phase === 'aim' && this.mine && !this.step) out.push({ x: 8, y: H - 46, w: 38, h: 38, bars: true, tint: 'rgba(255,255,255,.35)', go: () => this.leave() });
       return out;
     },
@@ -731,9 +735,9 @@
       const e = { title: undefined, msg: '', score: null };
       if (list.length === 1 || me.cpu === undefined && list[1].cpu !== undefined) e.score = me.points;
       if (list.length === 1) {
-        const rows = sheet(this.players[0].rolls), n = (m) => rows.reduce((s, r) => s + r.marks.filter((x) => x === m).length, 0), many = (k, w) => k + ' ' + w + (k === 1 ? '' : 's');
+        const rows = sheet(this.players[0].rolls), n = (m) => rows.reduce((s, r) => s + r.marks.filter((x) => x === m).length, 0), many = (k, w) => (k ? [k + ' ' + w + (k === 1 ? '' : 's')] : []), good = [...many(n('X'), 'strike'), ...many(n('/'), 'spare')];
         e.title = top === 300 ? 'PERFECT GAME!' : top >= 200 ? 'AMAZING!' : top >= 150 ? 'GREAT GAME!' : top >= 100 ? 'NICE BOWLING!' : 'GOOD TRY!';
-        e.msg = 'You scored ' + top + ' out of 300, with ' + many(n('X'), 'strike') + ' and ' + many(n('/'), 'spare') + '.';
+        e.msg = 'You scored ' + top + ' out of 300' + (good.length ? ', with ' + good.join(' and ') : '') + '.';
       } else if (list[1].cpu !== undefined) {
         const foe = list[1], hard = ' on ' + LEVELS[foe.cpu].name;
         e.title = first.length > 1 ? "IT'S A DRAW!" : first[0] === me ? 'YOU WIN!' : undefined;
@@ -793,9 +797,10 @@
       lens(LENS);
       const near = this.phase === 'look' || this.phase === 'end' || this.phase === 'done' || (this.phase === 'clear' && this.pt < 0.3);
       const to = near ? 1 : this.phase === 'roll' ? clamp(-this.ball.z / (LONG * 0.9), 0, 1) : 0;
-      if (c.k === null) { c.k = to; c.x = 0; }
+      const aside = this.phase === 'menu' ? (this.W / 2 - this.spots().ball) / this.wide() : 0; // The ball lies beside the menu when that is wide.
+      if (c.k === null) { c.k = to; c.x = aside; }
       c.k += (to - c.k) * (1 - Math.exp(-dt * (this.phase === 'roll' ? 6 : 4.5)));
-      const aim = this.phase === 'aim' || this.phase === 'roll' ? this.ball.x * (0.42 - 0.16 * c.k) : 0;
+      const aim = this.phase === 'aim' || this.phase === 'roll' ? this.ball.x * (0.42 - 0.16 * c.k) : aside;
       c.x += (aim - c.x) * (1 - Math.exp(-dt * 9));
       const stop = view.tall ? { y: 1.5, z: 4.9 - LONG, down: 0.2 } : { y: 1.42, z: 3.8 - LONG, down: 0.235 }, mix = (a, b) => a + (b - a) * c.k;
       cam.position.set(c.x, mix(EYE.y, stop.y), mix(EYE.z, stop.z));
@@ -879,7 +884,7 @@
     jurtu(dt) {
       const o = G.jurtu, menu = this.phase === 'menu', turn_ = !this.mine && (this.phase === 'aim' || this.phase === 'roll');
       // Beside the lane he stands as close as the picture is wide enough for.
-      const x = PITCH / 2, far = clamp(x * LENS * this.H / (this.W / 2 - 40) - EYE.z, 1.4, 5.8), to = menu ? [-142 / this.wide(), 0.05, 0.004] : turn_ ? [clamp(this.phase === 'aim' ? this.ball.x : this.x, -0.3, 0.4) - 0.27, 0.12, 0.004] : [x, -far, 0.052];
+      const x = PITCH / 2, far = clamp(x * LENS * this.H / (this.W / 2 - 40) - EYE.z, 1.4, 5.8), to = menu ? [(view.tall ? -150 : -142) / this.wide(), 0.05, 0.004] : turn_ ? [clamp(this.phase === 'aim' ? this.ball.x : this.x, -0.3, 0.4) - 0.27, 0.12, 0.004] : [x, -far, 0.052];
       if (!o.at) o.at = to.slice();
       const dx = to[0] - o.at[0], dz = to[1] - o.at[1], d = Math.sqrt(dx * dx + dz * dz), go = Math.min(1, dt * 6), still = calm();
       o.at[0] += dx * go; o.at[1] += dz * go; o.at[2] += (to[2] - o.at[2]) * go;
@@ -907,7 +912,7 @@
       else if (phase === 'replay') this.film_();
       else if (phase === 'end' || phase === 'done') this.results();
       else {
-        const h = view.tall ? 41 : 54, all = Math.min(W - 10, 760);
+        const h = view.tall || view.low ? 41 : 54, all = Math.min(W - 10, 760);
         board(ctx, this.me.rolls, (W - all) / 2, 7, all, h, this.round, this.me.tint);
         if (this.players.length > 1) this.chips(h + 11);
         this.finger(dt);
@@ -963,7 +968,7 @@
     shout() {
       const n = this.note, { W, H } = this, k = clamp(n.t / 0.2, 0, 1), s = calm() ? 1 : 1 + 0.9 * (1 - k) * (1 - k), out = clamp((n.long - n.t) * 5, 0, 1);
       ctx.save(); ctx.globalAlpha = Math.min(k * 2, 1) * out; ctx.translate(W / 2, H * 0.44); ctx.scale(s, s);
-      neon(ctx, n.text, 0, 0, fits(ctx, n.text, view.tall ? 34 : 44, W * 0.92), n.col === '#ffffff' ? '#ff4fa0' : n.col);
+      neon(ctx, n.text, 0, 0, fits(ctx, n.text, view.tall || view.low ? 34 : 44, W * 0.92), n.col === '#ffffff' ? '#ff4fa0' : n.col);
       ctx.restore();
     },
     // Everybody's points so far: in a row under the score sheet, or on the left when the picture is wide. Whose turn it is has a bright edge.
@@ -988,10 +993,10 @@
       }
     },
     menu() {
-      const { W, H } = this, list = this.buttons(), x = W / 2, y = list[0].y;
+      const { H } = this, list = this.buttons(), at = this.spots(), x = at.panel, y = at.top + 10;
       box(x - 190, y - 30, 380, 204, 'rgba(10,8,26,.78)', 'rgba(255,79,160,.7)', 18);
       words('PLAY AGAINST JURTU', x, y - 13, 9, '#ff8fc4'); words('WITH FRIENDS ON ONE SCREEN', x, y + 56, 9, '#8ff0f7');
-      this.paint(list); words(LOOKS[pick.ball].name, x, H * 0.78 + H * 0.05 + 12, 8, '#ffffff', 3);
+      this.paint(list); words(LOOKS[pick.ball].name, at.ball, H * 0.78 + H * 0.05 + 12, 8, '#ffffff', 3);
     },
     // Black bars above and below the slow replay, as in a film.
     film_() {
@@ -1003,7 +1008,7 @@
     // The end: everybody's whole score sheet, under the sign that says who won.
     results() {
       const { W, H } = this, n = this.players.length, k = clamp(this.pt / 0.3, 0, 1), tall = view.tall, all = Math.min(W - 16, 680), x = (W - all) / 2;
-      const h = tall ? 46 : 56, row = h + (tall ? 28 : 24), top = H * (tall ? 0.375 : 0.33), big = n === 1 ? 74 : 0, y0 = top + (H - top - big - n * row) * 0.25;
+      const top = H * (tall ? 0.375 : 0.33), big = n === 1 ? 74 : 0, h = tall ? 46 : view.low ? clamp((H - top - big) / n - 25, 26, 46) : 56, row = h + (tall ? 28 : 24), y0 = top + (H - top - big - n * row) * 0.25;
       ctx.globalAlpha = k; const g = ctx.createLinearGradient(0, top - 40, 0, top + 20); g.addColorStop(0, 'rgba(7,6,26,0)'); g.addColorStop(1, 'rgba(7,6,26,.72)'); ctx.fillStyle = g; ctx.fillRect(0, top - 40, W, H - top + 40);
       if (big) neon(ctx, String(this.ending.score), W / 2, y0 + 30, 56, '#3fe0ef');
       this.players.forEach((p, i) => {
@@ -1065,7 +1070,7 @@
       const x = x0 + f * (w + gap), bw = f === 9 ? w * last : w, r = rows[f], hot = f === on;
       rr(g, x, y, bw, h, h * 0.11); g.fillStyle = hot ? 'rgba(24,18,54,.94)' : 'rgba(10,8,26,.8)'; g.fill();
       g.strokeStyle = hot ? tint : 'rgba(255,255,255,.2)'; g.lineWidth = hot ? h / 22 : h / 44; g.stroke();
-      g.textAlign = 'left'; g.font = font(small); g.fillStyle = 'rgba(255,255,255,.55)'; g.fillText(f + 1, x + small * 0.8, y + small * 1.4);
+      if (!r.marks.length) { g.textAlign = 'left'; g.font = font(small); g.fillStyle = 'rgba(255,255,255,.55)'; g.fillText(f + 1, x + small * 0.8, y + small * 1.4); } // Which round it is, until the marks need the room.
       g.textAlign = 'center'; g.font = font(big);
       const right = x + bw - big * 0.72, slots = f === 9 ? 3 : 2;
       r.marks.forEach((m, i) => {
@@ -1162,7 +1167,7 @@
     const pit = new T.Mesh(flat(wide, BACK - DECK), black); pit.position.set(0, -0.62, -(BACK + DECK) / 2); S.add(pit);
     // The end of the floor, so what has fallen over the edge can't be seen through the shiny wood (nor the mirror picture from behind, in a replay).
     const lip = new T.Mesh(new T.PlaneGeometry(wide, 0.8), new T.MeshBasicMaterial({ color: '#030209', side: T.DoubleSide })); lip.position.set(0, -0.403, -DECK); S.add(lip);
-    const top = new T.Mesh(new T.PlaneGeometry(wide, 2.6), new T.MeshBasicMaterial({ color: '#0a0820' })); top.position.set(0, SIGN.high + 1.3, SIGN.z); S.add(top);
+    const top = new T.Mesh(new T.PlaneGeometry(SIGN.w * 7, 2.6), new T.MeshBasicMaterial({ color: '#0a0820' })); top.position.set(0, SIGN.high + 1.3, SIGN.z); S.add(top);
 
     /* The sign over the pins. The middle part changes (see paintSign), the parts beside it are full of aliens. */
     const sc = document.createElement('canvas'); sc.width = 1536; sc.height = 389; G.signG = sc.getContext('2d');
@@ -1172,8 +1177,8 @@
     const sideTex = canvasTex(1024, 259, (g, w, h) => { back_(g, w, h, 0); [[60, 60, 7, '#b8e65c'], [250, 120, 9, '#ff6b9a'], [470, 50, 8, '#5ce1e6'], [660, 125, 7, '#ffd56b'], [850, 62, 9, '#a78bfa']].forEach(([x, y, k, c]) => alien(g, x, y, k, c)); });
     const sideMat = new T.MeshBasicMaterial({ map: sideTex, toneMapped: false, fog: false });
     const mid_ = new T.Mesh(signGeo, face); mid_.position.set(0, signY, SIGN.z + 0.002); M.add(mid_);
-    many(signGeo, sideMat, 4, M, (i) => at((i < 2 ? i - 2 : i - 1) * SIGN.w, signY, SIGN.z));
-    G.gold = many(new T.BoxGeometry(wide, 0.035, 0.05), gold, 2, M, (i) => at(0, i ? SIGN.high : SIGN.low, SIGN.z + 0.02));
+    many(signGeo, sideMat, 6, M, (i) => at((i < 3 ? i - 3 : i - 2) * SIGN.w, signY, SIGN.z));
+    G.gold = many(new T.BoxGeometry(SIGN.w * 7, 0.035, 0.05), gold, 2, M, (i) => at(0, i ? SIGN.high : SIGN.low, SIGN.z + 0.02));
     // In the wood it is only a soft glow.
     const blur = canvasTex(8, 64, (g, w, h) => { const q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, 'rgba(120,50,170,0)'); q.addColorStop(0.5, 'rgba(150,60,190,.75)'); q.addColorStop(1, 'rgba(120,50,170,0)'); g.fillStyle = q; g.fillRect(0, 0, w, h); });
     const shine = new T.Mesh(new T.PlaneGeometry(wide, 1.5), new T.MeshBasicMaterial({ map: blur, transparent: true, depthWrite: false, toneMapped: false })); shine.position.set(0, signY, SIGN.z); M2.add(shine);
