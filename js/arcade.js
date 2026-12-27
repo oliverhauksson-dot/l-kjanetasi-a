@@ -1275,6 +1275,7 @@
   function loop(t) {
     watchSpeed(t - last);
     if (!running) return; // The "too slow here" box just stopped the game.
+    if (waitTap && keyStarts()) endWait();
     if (waitTap) {
       // Waiting for the first tap (see "Phones and tablets"): the game is drawn but doesn't move, and no frame is recorded.
       last = t;
@@ -1412,6 +1413,18 @@
   // Sleigh Ride waits on computers too: the sleigh is on the ground in under a second. (Ski Runner gives three.)
   const READY = touch ? { flappy: 'TAP TO FLY', runner: 'TAP TO START' } : { flappy: 'PRESS SPACE TO FLY' };
   const READY_KEYS = ['Space', 'ArrowUp', 'KeyW']; // The keys both games fly and jump with. Any other key keeps waiting.
+  // These games start by themselves too, and on a phone the tip still lay over them: all three balls of Breakout were gone
+  // 10 seconds after opening it. So they wait as well. On a computer only Breakout does: there is no tip, but its ball flies off.
+  // Moving the mouse over the game doesn't start it. A click does, and so does every key it is played with.
+  const READY_MORE = touch ? { breakout: 'TAP TO START', pong: 'TAP TO START', invaders: 'TAP TO START', chase: 'TAP TO START', muncher: 'SWIPE TO START' }
+    : { breakout: 'CLICK OR PRESS SPACE TO START' };
+  Object.assign(READY, READY_MORE);
+  const MORE_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowDown', 'KeyA', 'KeyD', 'KeyS'], keyStarts = () => !!READY_MORE[id] && MORE_KEYS.some((code) => held.has(code));
+  // The first tap has been: the tip fades out, so it doesn't cover the game that starts now.
+  function tipAway() {
+    if (tipEl.hidden || tipEl.classList.contains('out')) return;
+    clearTimeout(tipTimer); tipEl.classList.add('out'); tipTimer = setTimeout(hideTip, 450);
+  }
   const readyEl = document.createElement('div'); readyEl.className = 'ready'; readyEl.hidden = true; readyEl.setAttribute('aria-hidden', 'true');
   stage.insertBefore(readyEl, ov);
   let waitTap = false;
@@ -1454,7 +1467,7 @@
     feed('press', true, e);
   });
   document.addEventListener('pointermove', (e) => {
-    if (e.pointerType === 'mouse' && e.target !== cv && finger === null && phase === 'play' && MOUSE_ANYWHERE.has(id) && game.point) feed('point', toGame(e));
+    if (e.pointerType === 'mouse' && e.target !== cv && finger === null && phase === 'play' && !waitTap && MOUSE_ANYWHERE.has(id) && game.point) feed('point', toGame(e));
     const from = swipes.get(e.pointerId);
     if (!from || phase !== 'play' || !game) return;
     const dx = e.clientX - from.x, dy = e.clientY - from.y;
@@ -1519,6 +1532,7 @@
   // kind: 'key' (event, down), 'press' (down, event), 'point' ({ x, y }), 'swipe' (dx, dy) or 'tap'.
   function feed(kind, a, b) {
     if (waitTap && (kind === 'key' ? b && !a.repeat && READY_KEYS.includes(a.code) : kind !== 'press' || a)) endWait();
+    if (READY[id] && !waitTap) tipAway();
     const h = { lag: -1 };
     if (tape) {
       // Positions are rounded to a 16th of a game pixel and swipes to a quarter, and the game gets the rounded ones.
@@ -2053,6 +2067,7 @@
     }
     // Only the finger that plays. (With none down it is a mouse that moves; a finger beside the game has its own handler above.)
     if (finger !== null ? e.pointerId !== finger : anyFinger !== null) return;
+    if (waitTap && finger === null) return; // A mouse that only moves over the game doesn't start it (see READY_MORE).
     if (game.point) feed('point', toGame(e));
     if (swipeStart) {
       const dx = e.clientX - swipeStart.x, dy = e.clientY - swipeStart.y;

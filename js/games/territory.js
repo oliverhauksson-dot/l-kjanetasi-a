@@ -19,7 +19,8 @@
 
    Points (the score; there is no top 10 for Territory.io, noBoard): 1 for every square of land you capture and 100 for every player you knock out,
    x2 on Normal and x3 on Hard. Coins: 1 for every 20 squares, 5 for a knock-out, coins you drive over on the map,
-   and bonuses for 5, 10, 25 and 50% of the map. Coins unlock skins on the start screen.
+   and bonuses for 5, 10, 15 and 20% of the map. Coins unlock skins on the start screen.
+   Hold 20% of the map (WIN_PCT) and you win.
    Coins, skins and the chosen level are saved in this browser (localStorage "territory:save").
 
    Map units: the map is N x N squares ("cells"); a cell is CS of the game's pixels. A player's x, y is the cell
@@ -40,7 +41,9 @@
   const SPEED = 7.2; // Cells a second.
   const MAXP = 16; // Player ids are 1 to MAXP (0 is nobody).
   const DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0];
-  const WIN_PCT = 80; // Hold this much of the map and the map is yours.
+  // Hold this much of the map and you win. It was 80 until 2026-12-27, and that was out of reach: in 180 runs of a careful test
+  // player the best was 40%, after 29 minutes on Easy. 20 takes it 4 to 15 minutes, and it still goes wrong most of the time.
+  const WIN_PCT = 20;
   const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
   const F = (px, w = 800) => w + ' ' + px + 'px ' + FONT;
   const BG = '#080b17', FIELD = '#0f1428';
@@ -909,8 +912,8 @@
       const big = Math.min(4, Math.floor(got / 25));
       [523, 659, 784, 1047, 1319].slice(0, 2 + big).forEach((f, i) => setTimeout(() => sfx.tone(f, 0.09, 'triangle', 0.05), i * 55));
       if (got >= 120) shake(4, 220);
-      // Milestones: a banner and bonus coins.
-      const p = pct(human.cells), marks = [[5, 5], [10, 10], [25, 25], [50, 50]];
+      // Milestones: a banner and bonus coins. The last one wins the run.
+      const p = pct(human.cells), marks = [[5, 5], [10, 10], [15, 25], [WIN_PCT, 50]];
       while (r.milestones < marks.length && p >= marks[r.milestones][0]) {
         const [m, bonus] = marks[r.milestones++];
         Arcade.banner(m + '% OF THE MAP!', { color: '#ffd54a', sub: '+' + bonus + ' coins', style: 'slam', size: 20 });
@@ -945,12 +948,12 @@
       const r = this.run, all = r.alive;
       this.phase = 'over';
       save.bestPct = Math.max(save.bestPct, r.peak); writeSave();
-      const rank = won ? 1 : r.final;
+      const rank = won ? ranked().indexOf(human) + 1 : r.final; // A bot can hold more land than the player who wins.
       const line = (won ? 'You held ' + fmtPct(r.peak) + ' of the map!' : this.deathWhy + '.') + ' Final rank: #' + rank + ' of ' + all
         + '. Most land: ' + fmtPct(r.peak) + ' of the map. Captured ' + r.captured + ' squares, ' + r.kos + ' KO' + (r.kos === 1 ? '' : 's')
         + ', +' + r.coins + ' coins.';
       this.again = true;
-      over(r.points, line, won ? 'Map conquered!' : undefined);
+      over(r.points, line, won ? 'You win!' : undefined);
     },
 
     /* ----- Input ----- */
@@ -1296,16 +1299,15 @@
       ctx.fillStyle = 'rgba(10,13,28,0.76)'; rr(bx, by, bw, 52, 14); ctx.fill();
       ctx.strokeStyle = human ? rgba(human.look.c, 0.6) : 'rgba(255,255,255,0.2)'; ctx.lineWidth = 1.5; ctx.stroke();
       label(fmtPct(mine), bx + 14, by + 19, 20, '#ffffff', 'left', 900, null);
-      label('OF THE MAP', bx + 14, by + 38, 9, '#8d93b8', 'left', 800, null);
+      label('GOAL ' + WIN_PCT + '% OF THE MAP', bx + 14, by + 38, 9, '#8d93b8', 'left', 800, null);
       const rx = bx + bw - 12;
       label('#' + (r.rank || '-') + ' of ' + (r.alive || list.length), rx, by + 17, 13, '#ffd54a', 'right', 900, null);
       ctx.font = F(12, 800); const ct = String(r.coins), ctw = ctx.measureText(ct).width;
       label(ct, rx, by + 37, 12, '#ffe9a0', 'right', 800, null); coinIcon(rx - ctw - 9, by + 37, 6);
       label('KO ' + r.kos, rx - ctw - 26, by + 37, 12, '#ff9ab8', 'right', 800, null);
-      // The bar: your land next to the leader's.
-      const lead = list[0] ? pct(list[0].cells) : 1;
+      // The bar: how far you are to the goal.
       ctx.fillStyle = 'rgba(255,255,255,0.1)'; rr(bx + 14, by + 46, bw - 28, 3, 1.5); ctx.fill();
-      ctx.fillStyle = human ? human.look.c : '#fff'; rr(bx + 14, by + 46, Math.max(3, (bw - 28) * clamp(mine / Math.max(lead, 0.01), 0, 1)), 3, 1.5); ctx.fill();
+      ctx.fillStyle = human ? human.look.c : '#fff'; rr(bx + 14, by + 46, Math.max(3, (bw - 28) * clamp(mine / WIN_PCT, 0, 1)), 3, 1.5); ctx.fill();
       // The joystick.
       const s = this.stick;
       if (s && this.phase === 'play') {
@@ -1317,6 +1319,7 @@
       if (world.waiting && this.phase === 'play' && Math.sin(t * 4) > -0.5) {
         label(TOUCH ? 'DRAG ANYWHERE TO START' : 'PRESS AN ARROW TO START', W / 2, H * 0.66, 15, '#ffffff', 'center', 900);
         label('Leave your land, then come back to capture it', W / 2, H * 0.66 + 22, 12, '#c5cbef', 'center', 700);
+        label('Hold ' + WIN_PCT + '% of the map and you win', W / 2, H * 0.66 + 40, 12, '#ffd54a', 'center', 800);
       }
       if (this.phase === 'dead') {
         const k = Math.min(1, this.deadT * 2);
