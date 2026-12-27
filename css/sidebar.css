@@ -131,11 +131,14 @@ html.ask-lang .lang-ask {
 /* Three buttons in one row on a narrow phone: the language gets two letters, and on the smallest phones no globe. */
 @media (max-width: 480px) { .has-back .tn-lang .tn-name { display: none; } .has-back .tn-lang .tn-code { display: inline; } }
 @media (max-width: 380px) { html .topnav { column-gap: 8px; } .tn-lang .tn-name { display: none; } .tn-lang .tn-code { display: inline; } }
-@media (max-width: 345px) {
+@media (max-width: 352px) {
   html .topnav { column-gap: 6px; }
   .tn-lang svg { display: none; }
   html .topnav .side-btn, html .topnav .back, html .topnav a.tn-lang { padding-inline: 10px; }
 }
+/* The Spanish words are longer, so there both steps come a little sooner. */
+@media (max-width: 500px) { html[lang="es"] .topnav .tn-new { display: none; } }
+@media (max-width: 410px) { html[lang="es"] .tn-lang .tn-name { display: none; } html[lang="es"] .tn-lang .tn-code { display: inline; } }
 @media (prefers-reduced-motion: reduce) { .side, html.side-open .side { transition: none; } }
 
 /* ---------- Front page: category buttons above the cards, and the heading of a picked category ---------- */
