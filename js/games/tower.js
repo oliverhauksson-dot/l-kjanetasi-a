@@ -48,14 +48,14 @@
   const CHALS = [
     { id: 'arrows', name: 'ARROWS ONLY', tip: 'ONLY ARROW TOWERS', waves: 10, towers: [0], hp: 2, world: 0 },
     { id: 'five', name: 'FIVE TOWERS', tip: 'BUILD 5 TOWERS AT MOST', waves: 15, most: 5, hp: 1.8, world: 6 },
-    { id: 'nopay', name: 'NO PAY DAY', tip: '600 COINS AND NOT ONE MORE', waves: 10, coins: 600, pay: 0, bonus: 0, hp: 1.2, world: 2 },
+    { id: 'nopay', name: 'NO PAY DAY', tip: '600 COINS AND NO MORE', waves: 10, coins: 600, pay: 0, bonus: 0, hp: 1.2, world: 2 },
     { id: 'basic', name: 'BASIC TOWERS', tip: 'NO UPGRADES', waves: 12, noUp: true, hp: 0.8, world: 3 },
     { id: 'bombs', name: 'ICE AND BOMBS', tip: 'ONLY CANNON AND ICE', waves: 12, towers: [1, 2], coins: 140, hp: 2.3, world: 1 },
     { id: 'one', name: 'ONE LIFE', tip: 'NOBODY MAY GET THROUGH', waves: 10, lives: 1, hp: 1.7, world: 9 },
     { id: 'bosses', name: 'BOSS RUSH', tip: 'ALL 5 BOSSES IN A ROW', waves: 5, from: 9, coins: 900, bossEvery: 1, hp: 1.8, world: 5 },
     { id: 'fog', name: 'THICK FOG', tip: 'TOWERS SEE 30% LESS FAR', waves: 12, sight: 0.7, hp: 2, world: 4 },
     { id: 'rush', name: 'RUSH HOUR', tip: 'MONSTERS WALK 50% FASTER', waves: 12, speed: 1.5, coins: 180, hp: 2.2, world: 8 },
-    { id: 'team', name: 'TEAMWORK', tip: 'ONLY TOWERS IN A COMBO SHOOT', waves: 12, team: true, coins: 150, hp: 2, world: 7 },
+    { id: 'team', name: 'TEAMWORK', tip: 'ONLY COMBO TOWERS SHOOT', waves: 12, team: true, coins: 150, hp: 2, world: 7 },
     { id: 'half', name: 'HALF PAY', tip: 'MONSTERS PAY HALF', waves: 15, pay: 0.5, hp: 2, world: 10 },
     { id: 'big', name: 'THE BIG ONE', tip: '25000 COINS, FROM WAVE 25', waves: 10, from: 24, coins: 25000, hp: 4, world: 5 },
   ];
