@@ -188,8 +188,8 @@
     { id: 'foggy', name: 'FOGGY', say: 'TRICKS +20%', more: 0.2, sky: [
       { top: '#d3dae3', hor: '#dde3ea', fog: '#dbe1e8', sun: '#fff1d8', sunI: 0.75, hs: '#ffffff', hg: '#aeb5c2', hI: 2.0, elev: 0.42, az: 0.8, night: 0, exp: 0.98, cl: '#e2e7ed', cov: 0, fogD: 0.0105, snow: 0.12, wind: 0, lit: 0.75, aur: 0 }] },
     { id: 'sunset', name: 'SUNSET', say: 'GOLDEN SNOW', sky: [
-      { top: '#5a6fae', hor: '#ffd2a6', fog: '#efd3bf', sun: '#ffc285', sunI: 2.7, hs: '#ffdcc4', hg: '#7a6a80', hI: 1.0, elev: 0.18, az: 0.6, night: 0, exp: 1.0, cl: '#ffe0c4', cov: 0.5, fogD: 0.0027, snow: 0.2, wind: 0, lit: 0.25, aur: 0 },
-      { top: '#2c3070', hor: '#ff8a58', fog: '#c78b88', sun: '#ff7840', sunI: 2.0, hs: '#c48aa6', hg: '#4a3a5a', hI: 0.85, elev: 0.04, az: 0.4, night: 0, exp: 1.05, cl: '#ff9a78', cov: 0.45, fogD: 0.0027, snow: 0.2, wind: 0, lit: 0.7, aur: 0 }] },
+      { top: '#5a6fae', hor: '#ffd2a6', fog: '#efd3bf', sun: '#ffc285', sunI: 2.7, hs: '#e6d4f0', hg: '#7f749e', hI: 1.15, elev: 0.18, az: 0.6, night: 0, exp: 1.0, cl: '#ffe0c4', cov: 0.5, fogD: 0.0027, snow: 0.2, wind: 0, lit: 0.25, aur: 0 },
+      { top: '#2c3070', hor: '#ff8a58', fog: '#c78b88', sun: '#ff7840', sunI: 2.0, hs: '#b48cc8', hg: '#4a3a6e', hI: 0.95, elev: 0.04, az: 0.4, night: 0, exp: 1.05, cl: '#ff9a78', cov: 0.45, fogD: 0.0027, snow: 0.2, wind: 0, lit: 0.7, aur: 0 }] },
     { id: 'aurora', name: 'AURORA', say: 'NORTHERN LIGHTS', sky: [SKY_NIGHT, { ...SKY_NIGHT, hs: '#3f6a86', hor: '#12324e', aur: 1.5 }] },
     { id: 'blizzard', name: 'BLIZZARD', say: 'TRICKS +30%', more: 0.3, sky: [
       { top: '#9fabbc', hor: '#c3ccd8', fog: '#c1cad6', sun: '#dfe6f0', sunI: 0.4, hs: '#e4ebf6', hg: '#919bad', hI: 1.75, elev: 0.5, az: 0.95, night: 0, exp: 0.96, cl: '#c9d1dc', cov: 0, fogD: 0.009, snow: 1, wind: 1, lit: 0.9, aur: 0 }] },
@@ -3474,11 +3474,12 @@
       if (this.line >= 3) { const pts = 150 * this.line; this.bonus += pts; this.pop('LINE x' + this.line, '+' + pts, '#ffd75e'); }
       this.line = 0; this.lineT = 0; this.lineKinds.clear(); this.lineSun = false;
     },
-    // A speed boost: share is how much faster than cruising, the trick multiplier makes it bigger.
-    speedUp(share) {
+    // A speed boost: share is how much faster than cruising, the trick multiplier makes it bigger. quiet: a little push, without BOOST! on the screen.
+    speedUp(share, quiet) {
       const c = cruise(this.d), add = Math.min(Math.min(share * (1 + 0.15 * (this.mult - 1)), BOOST_MAX - this.boost / c) * c, VMAX - this.v);
       if (add <= 0.2) return; // Already at (or right by) 200 km/h: no boost.
-      this.boost += add; this.v += add; this.boostT = 1.2;
+      this.boost += add; this.v += add; if (quiet) return;
+      this.boostT = 1.2;
       snd.hiss(0.6, 0.08, 'bandpass', 400, 3200);
     },
     keepUp() { if (this.mult > 1) this.multT = 7; }, // Your multiplier stays alive a while longer.
@@ -3638,7 +3639,7 @@
         const g = E.gates[E.got + E.missed];
         if (g && past(g.d)) {
           if (Math.abs(this.x - center(g.d) - g.u) < g.hw + 0.4) {
-            g.state = 'hit'; E.got++; this.bonus += 100; this.keepUp(); this.speedUp(0.04); more('st', 'gates', 1); this.dirty = true;
+            g.state = 'hit'; E.got++; this.bonus += 100; this.keepUp(); this.speedUp(0.04, true); more('st', 'gates', 1); this.dirty = true;
             snd.ding(E.got); this.puff(12, this.x, this.y + 0.8, this.d, 3, 3, this.sparks);
           } else { g.state = 'miss'; E.missed++; snd.miss(); }
         }
