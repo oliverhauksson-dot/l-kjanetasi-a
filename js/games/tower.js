@@ -7,7 +7,7 @@
 (() => {
   const { ctx, C, cached, clamp, sfx, store, setScore, over, font, tween, shake, calm, seeded, today } = Arcade;
 
-  const CELL = 40, COLS = 12, ROWS = 14, MAP_H = ROWS * CELL; // The map is 480 x 560, taller than wide. The buttons sit under it.
+  const CELL = 40, COLS = 12, ROWS = 14; // The map is 480 x 560, taller than wide. On a phone held sideways it lies on its side: see place().
   const LIVES = 10;
   // Grind mode: fewer coins to start and tougher monsters from wave 1, but no sudden jump after wave 25, so a strong
   // defense can keep going past wave 1000. Tier 3 towers have no top level there, and each level costs more than the last.
@@ -80,7 +80,8 @@
     { id: 'grave', name: 'SPOOKY', grass: ['#3a4838', '#354233'], tuft: '#4d5e48', dots: ['#c7cbe0', '#8a7aa8'], edge: '#2c2620', road: '#6b6458', pebble: '#57514a' },
   ];
   const PLACES = ['PASS', 'VALLEY', 'HILLS', 'WOODS', 'RIDGE', 'FIELDS', 'CANYON', 'TRAIL'];
-  let TURNS, PTS, SEG, LEN, ROAD, TREES, CASTLE, THEME, MAPNAME, MAPKEY, PATHK;
+  // PLAN: the map as it was made, upright. TURNS to KEEP: the same map the way it lies now, see layMap().
+  let PLAN, TURNS, PTS, SEG, LEN, ROAD, TREES, CASTLE, KEEP, THEME, MAPNAME, MAPKEY, PATHK;
   // The special waves, the twists and the bosses are the same for everyone on the same map. WTYPE and WTWIST: the ones worked out so far.
   let WSEED = 1, WTYPE = [], WTWIST = [], BOSSROW = [];
   const dayNo = (day) => { const [y, m, d] = day.split('-').map(Number); return Math.floor(Date.UTC(y, m - 1, d) / 86400000); };
@@ -125,47 +126,60 @@
     }
     return CLASSIC;
   }
+  function cellsOf(turns) { // The squares a path goes over.
+    const on = new Set();
+    for (let i = 1; i < turns.length; i++) {
+      const [c0, r0] = turns[i - 1], [c1, r1] = turns[i];
+      for (let c = Math.min(c0, c1); c <= Math.max(c0, c1); c++) for (let r = Math.min(r0, r1); r <= Math.max(r0, r1); r++) on.add(c + ',' + r);
+    }
+    return on;
+  }
   // key: what the map is made from, so the same key is always the same map with the same waves. The date for the map of the
   // day, 'week2973' for a weekly map, 'chal-one' for a challenge. world: a number that picks one of the 11 worlds.
   function useMap(key, world) {
     WTYPE = []; WTWIST = []; // These follow the rule of the game too, so they are worked out again for every game.
     if (key === MAPKEY) return;
     MAPKEY = key;
-    Arcade.dropLayers((k) => k.startsWith('tower-map-')); // The picture of the last map.
     let seed = 2166136261;
     for (const ch of 'tower' + key) seed = Math.imul(seed ^ ch.charCodeAt(0), 16777619) >>> 0;
     WSEED = seed;
-    const rnd = seeded(seed);
-    TURNS = makePath(rnd);
+    const rnd = seeded(seed), turns = makePath(rnd);
     THEME = THEMES[((world % THEMES.length) + THEMES.length) % THEMES.length];
     MAPNAME = THEME.name + ' ' + PLACES[Math.floor(rnd() * PLACES.length)];
+    // Trees (or cacti, rocks...) that nothing can be built on: only a few, a pair side by side and three alone.
+    const trees = [], road = cellsOf(turns), end = turns[turns.length - 1][1]; // end: the row of the castle, which is at the right edge.
+    const free = (c, r) => c >= 0 && c < COLS && r >= 0 && r < ROWS && !road.has(c + ',' + r) && !trees.some((t) => t[0] === c && t[1] === r)
+      && !(c >= COLS - 2 && Math.abs(r - end) <= 1) && !(Math.abs(c - turns[0][0]) <= 1 && r <= 1);
+    for (let k = 0, done = 0; k < 60 && !done; k++) { // A pair.
+      const c = Math.floor(rnd() * (COLS - 1)), r = Math.floor(rnd() * ROWS);
+      if (free(c, r) && free(c + 1, r)) { trees.push([c, r], [c + 1, r]); done = 1; }
+    }
+    for (let k = 0, n = 0; k < 100 && n < 3; k++) { const c = Math.floor(rnd() * COLS), r = Math.floor(rnd() * ROWS); if (free(c, r)) { trees.push([c, r]); n++; } }
+    PLAN = { turns, trees, end };
+    layMap();
+    // A longer path gives the towers more time to shoot, so the monsters get a little more health to make up for it.
+    PATHK = clamp(cellLen(turns) / 36, 1, 1.6);
+    // The order the five bosses come in on this map.
+    BOSSROW = Object.keys(BOSSES);
+    const mix = seeded(seed ^ 0x5bd1e995);
+    for (let i = 4; i > 0; i--) { const j = Math.floor(mix() * (i + 1)); [BOSSROW[i], BOSSROW[j]] = [BOSSROW[j], BOSSROW[i]]; }
+  }
+  // Lays the map down the way the phone is held: as it was made, or a quarter turned, with the cave on the left and the castle
+  // at the top. That changes no distance, so the game is the same both ways.
+  function layMap() {
+    Arcade.dropLayers((k) => k.startsWith('tower-map-')); // The picture of the last map.
+    const at = ([c, r]) => (side ? [r, COLS - 1 - c] : [c, r]);
+    TURNS = PLAN.turns.map(at);
     PTS = TURNS.map(([c, r]) => ({ x: c * CELL + CELL / 2, y: r * CELL + CELL / 2 }));
     SEG = []; LEN = 0; // Each straight piece of path with its length and the distance along the path where it starts.
     for (let i = 1; i < PTS.length; i++) {
       const a = PTS[i - 1], b = PTS[i], len = Math.hypot(b.x - a.x, b.y - a.y);
       SEG.push({ a, b, len, at: LEN }); LEN += len;
     }
-    ROAD = new Set(); // Cells on the path (nothing can be built there).
-    for (let i = 1; i < TURNS.length; i++) {
-      const [c0, r0] = TURNS[i - 1], [c1, r1] = TURNS[i];
-      for (let c = Math.min(c0, c1); c <= Math.max(c0, c1); c++) for (let r = Math.min(r0, r1); r <= Math.max(r0, r1); r++) ROAD.add(c + ',' + r);
-    }
-    CASTLE = { c: 11, r: TURNS[TURNS.length - 1][1] };
-    // Trees (or cacti, rocks...) that nothing can be built on: only a few, a pair side by side and three alone.
-    TREES = new Set();
-    const free = (c, r) => c >= 0 && c < COLS && r >= 0 && r < ROWS && !ROAD.has(c + ',' + r) && !TREES.has(c + ',' + r)
-      && !(c >= CASTLE.c - 1 && Math.abs(r - CASTLE.r) <= 1) && !(Math.abs(c - TURNS[0][0]) <= 1 && r <= 1);
-    for (let k = 0, done = 0; k < 60 && !done; k++) { // A pair.
-      const c = Math.floor(rnd() * (COLS - 1)), r = Math.floor(rnd() * ROWS);
-      if (free(c, r) && free(c + 1, r)) { TREES.add(c + ',' + r); TREES.add(c + 1 + ',' + r); done = 1; }
-    }
-    for (let k = 0, n = 0; k < 100 && n < 3; k++) { const c = Math.floor(rnd() * COLS), r = Math.floor(rnd() * ROWS); if (free(c, r)) { TREES.add(c + ',' + r); n++; } }
-    // A longer path gives the towers more time to shoot, so the monsters get a little more health to make up for it.
-    PATHK = clamp(cellLen(TURNS) / 36, 1, 1.6);
-    // The order the five bosses come in on this map.
-    BOSSROW = Object.keys(BOSSES);
-    const mix = seeded(seed ^ 0x5bd1e995);
-    for (let i = 4; i > 0; i--) { const j = Math.floor(mix() * (i + 1)); [BOSSROW[i], BOSSROW[j]] = [BOSSROW[j], BOSSROW[i]]; }
+    ROAD = cellsOf(TURNS); // Nothing can be built there, nor on the trees and the three squares of the castle (KEEP).
+    TREES = new Set(PLAN.trees.map(at).sort((a, b) => a[1] - b[1]).map(String)); // The lower ones last, so they stand in front.
+    const [c, r] = at([COLS - 1, PLAN.end]); CASTLE = { c, r };
+    KEEP = new Set([-1, 0, 1].map((d) => String(at([COLS - 1, PLAN.end + d]))));
   }
   function along(d) { // The point that is d pixels along the path.
     d = clamp(d, 0, LEN);
@@ -474,45 +488,75 @@
   function writeSave(change) { readSave(); change(save); try { localStorage.setItem(SAVE, JSON.stringify(save)); } catch (e) {} } // Read first: another tab can have won something.
   const starCount = () => Object.values(save.stars).reduce((a, n) => a + n, 0);
 
-  /* ---------- Buttons under the map ---------- */
-  const HUD_Y = MAP_H + 4, BTN_Y = MAP_H + 34, BTN_H = 60, ROW_Y = MAP_H + 102;
-  const towerBtn = (i) => ({ x: 6 + i * 63, y: BTN_Y, w: 59, h: BTN_H });
-  const powBtn = (i) => ({ x: 258 + i * 54, y: BTN_Y, w: 50, h: BTN_H }); // METEOR and FREEZE, between the towers and GO.
-  const GO_BTN = { x: 366, y: BTN_Y, w: 108, h: BTN_H };
-  // With a tower picked: UPGRADE (a level, or its path), ENHANCE (the next tier) and SELL, to the right of its name.
-  const UP_BTN = { x: 142, y: ROW_Y, w: 108, h: 32 }, ENH_BTN = { x: 254, y: ROW_Y, w: 122, h: 32 }, SELL_BTN = { x: 380, y: ROW_Y, w: 94, h: 32 };
-  // Without one: STATS, AUTO and QUIT. (QUIT is where SELL goes, see swap().) In the sandbox TOOLS takes the place of the tips.
-  const STAT_BTN = { x: 190, y: ROW_Y, w: 72, h: 32 }, AUTO_BTN = { x: 266, y: ROW_Y, w: 104, h: 32 }, QUIT_BTN = { x: 374, y: ROW_Y, w: 100, h: 32 };
-  const TOOL_BTN = { x: 6, y: ROW_Y, w: 178, h: 32 };
+  /* ---------- Where everything is ----------
+     Upright, and on tablets and computers: the map with the buttons under it. On a phone held sideways: the map on its side in
+     the middle, the towers to the left of it and the other buttons to the right, under the two thumbs. side: which of the two.
+     MAP: where the map is, and how big (k). MID: the middle of it. MW, MH: how big it is in its own pixels, 40 for a square.
+     B: where each button and list is. Nothing else in this file knows how the phone is held, only the drawings of the cave, the
+     castle and the menus. */
+  const MODES = [{ id: 'normal', n: 1 }, { id: 'week', n: 3 }, { id: 'chal', n: 4 }, { id: 'grind', n: 2 }, { id: 'box', n: 5 }]; // n: how the last mode is saved. (1 and 2 are from before there were five.)
+  // The sandbox's tools, over the bottom of the map: ten monsters to send, the wave, the twist, and three ways to start over.
+  const SENDS = ['slime', 'bat', 'knight', 'ghost', 'shaman', 'ogre', 'queen', 'golem', 'witch', 'count'];
+  const TOOLS = [{ id: '-10', wave: -10 }, { id: '-1', wave: -1 }, { id: '+1', wave: 1 }, { id: '+10', wave: 10 }, { id: '◀', twist: -1 }, { id: '▶', twist: 1 }, { id: 'NEW MAP' }, { id: 'NO MONSTERS' }, { id: 'NO TOWERS' }];
+  let side = false, W, H, MAP, MID, MW, MH, B;
+  const box = (x, y, w, h) => ({ x, y, w, h });
+  // Boxes in rows: n of them, cols next to each other, dx and dy from one to the next.
+  const grid = (n, cols, x, y, dx, dy, w, h) => Array.from({ length: n }, (_, i) => box(x + (i % cols) * dx, y + Math.floor(i / cols) * dy, w, h));
+  function place(r) { // r: how many times as wide as high the room on a phone held sideways is. 0: upright.
+    side = !!r;
+    if (side) {
+      H = Math.max(384, Math.round(650 / r)); W = Math.round(H * r); // The map is 448 x 384 of it.
+      const spare = W - 448, lw = Math.round(clamp(spare * 0.36, 78, 150)), rw = Math.min(spare - lw, 270), y = Math.round((H - 384) / 2); // lw, rw: the columns beside the map.
+      MAP = { ...box(Math.round(lw + (spare - lw - rw) / 2), y, 448, 384), k: 0.8 };
+      const x = W - rw + 6, w = rw - 12, half = Math.floor((w - 6) / 2), right = (at, h) => box(x, y + at, w, h);
+      const nw = Math.round((W - 48) * 0.34), mw = Math.floor((W - nw - 48) / 2), cw = Math.floor((W - 48) / 4), list = clamp(Math.round(W * 0.6), 380, 436);
+      B = {
+        lives: [8, y + 15], coins: [8, y + 34], money: lw > 90 ? 11 : 9, wave: [x, y + 15], left: [x, y + 34, 'left'], name: [x, y + 186], line: Math.floor(w / 8),
+        towers: grid(4, 1, 6, y + 48, 0, 84, lw - 12, 78), go: right(46, 56), powers: grid(2, 2, x, y + 108, half + 6, 0, half, 60),
+        up: right(212, 50), enh: right(268, 50), sell: right(324, 54), back: right(324, 54),
+        tools: right(184, 48), stats: right(244, 42), auto: right(290, 42), quit: right(336, 42),
+        modes: [box(12, y + 40, nw, 320), ...grid(4, 2, nw + 24, y + 40, mw + 12, 166, mw, 154)],
+        chals: grid(12, 4, 12, y + 40, cw + 8, 102, cw, 94), chalsBack: box(W - 132, y + 344, 120, 36), goOn: box(12, y + 314, W - list - 36, 58),
+        sends: grid(10, 10, MAP.x + 4, y + 216, 44, 0, 42, 46),
+        kit: [56, 122, 264, 330].map((q) => box(MAP.x + q, y + 270, 62, 34)).concat([56, 330].map((q) => box(MAP.x + q, y + 307, 62, 34)), [[4, 122], [132, 154], [292, 152]].map(([q, n]) => box(MAP.x + q, y + 344, n, 34))),
+        list: { x: W - list - 12, y: y + 22, w: list, n: 6 },
+      };
+    } else {
+      W = COLS * CELL; H = 700; MAP = { ...box(0, 0, W, ROWS * CELL), k: 1 };
+      const low = (x, w) => box(x, 662, w, 32); // The lowest row.
+      B = {
+        lives: [8, 577], coins: [92, 577], money: 11, wave: [186, 577], left: [W - 8, 577, 'right'], name: [8, 670], line: 99,
+        towers: grid(4, 4, 6, 594, 63, 0, 59, 60), powers: grid(2, 2, 258, 594, 54, 0, 50, 60), go: box(366, 594, 108, 60), // METEOR and FREEZE are between the towers and GO.
+        // With a tower picked: UPGRADE (a level, or its path), ENHANCE (the next tier) and SELL, to the right of its name.
+        // While it picks a path or a tier 2 tower: BACK.
+        up: low(142, 108), enh: low(254, 122), sell: low(380, 94), back: low(338, 136),
+        // Without one: STATS, AUTO and QUIT. (QUIT is where SELL goes, see swap().) In the sandbox TOOLS takes the place of the tips.
+        tools: low(6, 178), stats: low(190, 72), auto: low(266, 104), quit: low(374, 100),
+        // The menu before a game, and the list of challenges with the big button under it. The results of a game have a button in the same place.
+        modes: [box(20, 140, 440, 112), ...grid(4, 2, 20, 262, 225, 148, 215, 138)],
+        chals: grid(12, 2, 14, 52, 230, 84, 222, 78), chalsBack: box(90, 604, 300, 54), goOn: box(90, 604, 300, 54),
+        // The sandbox's tools, see SENDS and TOOLS.
+        sends: grid(10, 10, 6, 392, 47, 0, 45, 46),
+        kit: [62, 134, 278, 350].map((q) => box(q, 446, 68, 34)).concat([62, 350].map((q) => box(q, 483, 68, 34)), [[6, 130], [142, 164], [312, 162]].map(([q, n]) => box(q, 520, n, 34))),
+        list: { x: 22, y: 58, w: 436, n: 8 }, // The damage list, and how many towers it has room for.
+      };
+    }
+    MID = MAP.x + MAP.w / 2; MW = MAP.w / MAP.k; MH = MAP.h / MAP.k;
+  }
+  place(0);
+  const TOOLS_H = 192; // How much of the map the sandbox's tools hide.
   let autoOn = false; // Auto mode: every wave starts by itself. Kept for the next game too (Play again).
   // Picking a path or a tier 2 tower: two big cards on the map, away from the tower they are for. They are nowhere near the
-  // buttons under the map, so somebody who taps UPGRADE quickly can't pick one by mistake.
-  const BACK_BTN = { x: 338, y: ROW_Y, w: 136, h: 32 };
-  const choiceY = (t) => (t.y > MAP_H / 2 ? 64 : MAP_H - 204);
-  const choiceCard = (t, i) => ({ x: 22 + i * 222, y: choiceY(t) + 36, w: 214, h: 140 });
-  // The menu before a game. n: how the last mode is saved. (1 and 2 are from before there were five.)
-  const MODES = [
-    { id: 'normal', n: 1, x: 20, y: 140, w: 440, h: 112 }, { id: 'week', n: 3, x: 20, y: 262, w: 215, h: 138 }, { id: 'chal', n: 4, x: 245, y: 262, w: 215, h: 138 },
-    { id: 'grind', n: 2, x: 20, y: 410, w: 215, h: 138 }, { id: 'box', n: 5, x: 245, y: 410, w: 215, h: 138 },
-  ];
-  // The list of challenges, and the big button under it. The results of a game have a button in the same place.
-  const chalBtn = (i) => ({ x: 14 + (i % 2) * 230, y: 52 + Math.floor(i / 2) * 84, w: 222, h: 78 });
-  const WIDE_BTN = { x: 90, y: MAP_H + 44, w: 300, h: 54 };
-  // The sandbox's tools, over the bottom of the map: ten monsters to send, the wave, the twist, and three ways to start over.
-  const TOOLS_Y = MAP_H - 192, SENDS = ['slime', 'bat', 'knight', 'ghost', 'shaman', 'ogre', 'queen', 'golem', 'witch', 'count'];
-  const sendBtn = (i) => ({ x: 6 + i * 47, y: TOOLS_Y + 24, w: 45, h: 46 });
-  const TOOLS = [
-    { id: '-10', x: 62, y: TOOLS_Y + 78, w: 68, h: 34, wave: -10 }, { id: '-1', x: 134, y: TOOLS_Y + 78, w: 68, h: 34, wave: -1 },
-    { id: '+1', x: 278, y: TOOLS_Y + 78, w: 68, h: 34, wave: 1 }, { id: '+10', x: 350, y: TOOLS_Y + 78, w: 68, h: 34, wave: 10 },
-    { id: '◀', x: 62, y: TOOLS_Y + 115, w: 68, h: 34, twist: -1 }, { id: '▶', x: 350, y: TOOLS_Y + 115, w: 68, h: 34, twist: 1 },
-    { id: 'NEW MAP', x: 6, y: TOOLS_Y + 152, w: 130, h: 34 }, { id: 'NO MONSTERS', x: 142, y: TOOLS_Y + 152, w: 164, h: 34 }, { id: 'NO TOWERS', x: 312, y: TOOLS_Y + 152, w: 162, h: 34 },
-  ];
-  const statRow = (i) => ({ x: 22, y: 106 + i * 50, w: 436, h: 46 }); // A line of the damage list.
-  const STAT_ROWS = 8;
+  // buttons beside the map, so somebody who taps UPGRADE quickly can't pick one by mistake.
+  const lowDown = (t, part) => t.y > MH * part; // Is this tower in the lower part of the map?
+  const choiceY = (t) => (side ? MAP.y + (lowDown(t, 0.5) ? 4 : 192) : lowDown(t, 0.5) ? 64 : 356);
+  const choiceCard = (t, i) => box(MID - 218 + i * 222, choiceY(t) + 36, 214, 140);
+  const listRow = (i, y = B.list.y) => box(B.list.x, y + 48 + i * 50, B.list.w, 46); // A line of the damage list.
+  const onMap = (p) => inside(p, MAP), spot = (p) => ({ x: (p.x - MAP.x) / MAP.k, y: (p.y - MAP.y) / MAP.k }); // A place on the screen, as a place on the map.
   const inside = (p, b) => p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h;
 
   const tower = {
-    W: COLS * CELL, H: MAP_H + 140, color: 'var(--amber)', title: 'Tower Defense', label: 'Score',
+    W, H, color: 'var(--amber)', title: 'Tower Defense', label: 'Score',
     quietScore: true, // Every monster gives points, so they get their own pop instead of a beep each.
     mode: null, // 'normal', 'week', 'chal', 'grind' or 'box' (the sandbox), picked on the menu. Kept for Play again; the menu comes back when the game is closed.
     page: 'modes', // Which page of the menu: 'modes' or 'chals' (the list of challenges).
@@ -523,6 +567,23 @@
     // Challenge a friend on a weekly map: the link has the week in it (board=towerweek2974), so the friend gets the same map, also later.
     shareText: (s) => (s.board === 'tower' ? null : 'I got ' + s.score + ' points on this weekly Tower Defense map on jurtu.com. You get the same map and the same monsters. Can you beat me?'),
     hint: '<kbd>1</kbd>-<kbd>4</kbd> pick a tower, click the grass to build, click a tower to upgrade or sell. <kbd>Space</kbd> next wave, <kbd>A</kbd> auto mode, <kbd>S</kbd> damage stats, <kbd>M</kbd> meteor, <kbd>F</kbd> freeze (then click the road). On a phone: tap. <kbd>P</kbd> to pause',
+    // A phone was turned on its side (r: how wide the room for the game is, see js/arcade.js) or upright again (0).
+    wide(r) {
+      const was = side; place(r); this.W = W; this.H = H;
+      this.hover = this.aimAt = this.swapP = null;
+      if (side !== was && PLAN) { layMap(); this.turn(); }
+    },
+    // In the middle of a game: everything on the map goes along with it, a quarter to the left or back.
+    turn() {
+      const go = (o, x, y, far) => { if (o[x] !== undefined) [o[x], o[y]] = side ? [o[y], far - o[x]] : [far - o[y], o[x]]; };
+      const all = COLS * CELL, a = side ? -Math.PI / 2 : Math.PI / 2;
+      for (const t of this.towers) { go(t, 'c', 'r', COLS - 1); go(t, 'x', 'y', all); t.aim += a; }
+      for (const e of this.foes) { go(e, 'x', 'y', all); go(e, 'dx', 'dy', 0); }
+      for (const q of this.shots) { go(q, 'x', 'y', all); go(q, 'sx', 'sy', all); go(q, 'tx', 'ty', all); if (q.a !== undefined) q.a += a; }
+      for (const b of this.bolts) for (const q of b.pts) go(q, 'x', 'y', all);
+      for (const b of this.bits) { go(b, 'x', 'y', all); go(b, 'vx', 'vy', 0); }
+      for (const q of this.pops) go(q, 'x', 'y', all);
+    },
     reset() {
       readSave();
       // A friend's challenge link goes straight into its mode: Normal, the one with the leaderboard, or that week's map.
@@ -601,7 +662,7 @@
     // the power there too, not only a tap. (cancel: the game was paused, or the phone took the finger away.)
     press(down) {
       if (down) { this.aiming = this.aim !== null; return; }
-      if (this.aiming && this.aim !== null && this.aimAt && this.aimAt.y >= 0 && this.aimAt.y < MAP_H) this.usePower(this.aim, this.aimAt);
+      if (this.aiming && this.aim !== null && this.aimAt && onMap(this.aimAt)) this.usePower(this.aim, spot(this.aimAt));
       this.aiming = false;
     },
     cancel() { this.aiming = false; },
@@ -626,33 +687,33 @@
       if (this.choosing) {
         const i = [0, 1].findIndex((n) => inside(p, choiceCard(this.sel, n)));
         if (i >= 0) return this.choose(i);
-        if (p.y < MAP_H || inside(p, BACK_BTN)) { this.choosing = null; this.swap(); return; }
+        if (onMap(p) || inside(p, B.back)) { this.choosing = null; this.swap(); return; }
       }
-      if (p.y < MAP_H) {
-        if (this.panel === 'tools' && p.y >= TOOLS_Y) return this.tapTools(p);
-        return this.aim !== null ? this.usePower(this.aim, p) : this.tapMap(p);
+      if (onMap(p)) {
+        if (this.onTools(p)) return this.tapTools(p);
+        return this.aim !== null ? this.usePower(this.aim, spot(p)) : this.tapMap(spot(p));
       }
-      for (let i = 0; i < POWERS.length; i++) if (inside(p, powBtn(i))) return this.powerButton(i);
+      for (let i = 0; i < POWERS.length; i++) if (inside(p, B.powers[i])) return this.powerButton(i);
       this.aim = null; // Any other button puts the power away.
-      for (let i = 0; i < TOWERS.length; i++) if (inside(p, towerBtn(i))) return this.pickTower(i);
-      if (inside(p, GO_BTN)) return this.goButton();
+      for (let i = 0; i < TOWERS.length; i++) if (inside(p, B.towers[i])) return this.pickTower(i);
+      if (inside(p, B.go)) return this.goButton();
       if (this.choosing) return;
       if (this.sel) {
-        if (inside(p, UP_BTN)) return this.upgrade();
-        if (inside(p, ENH_BTN)) return this.enhanceButton();
-        if (inside(p, SELL_BTN)) { this.swap(); return this.sell(); }
+        if (inside(p, B.up)) return this.upgrade();
+        if (inside(p, B.enh)) return this.enhanceButton();
+        if (inside(p, B.sell)) { this.swap(); return this.sell(); }
         return;
       }
-      if (inside(p, STAT_BTN)) return this.openStats();
-      if (inside(p, AUTO_BTN)) return this.toggleAuto();
-      if (inside(p, QUIT_BTN)) return this.quit();
-      if (this.free && inside(p, TOOL_BTN)) { this.panel = this.panel ? null : 'tools'; sfx.tone(520, 0.05, 'square', 0.03); }
+      if (inside(p, B.stats)) return this.openStats();
+      if (inside(p, B.auto)) return this.toggleAuto();
+      if (inside(p, B.quit)) return this.quit();
+      if (this.free && inside(p, B.tools)) { this.panel = this.panel ? null : 'tools'; sfx.tone(520, 0.05, 'square', 0.03); }
     },
     tapMenu(p) {
-      if (this.page === 'modes') { const b = MODES.find((m) => inside(p, m)); if (b) { this.pickMode(b.id); this.swap(); } return; }
-      const i = CHALS.findIndex((c, n) => inside(p, chalBtn(n)));
+      if (this.page === 'modes') { const b = MODES.find((m, n) => inside(p, B.modes[n])); if (b) { this.pickMode(b.id); this.swap(); } return; }
+      const i = CHALS.findIndex((c, n) => inside(p, B.chals[n]));
       if (i >= 0) { this.begin('chal', i); this.swap(); return; }
-      if (inside(p, WIDE_BTN)) { this.page = 'modes'; this.swap(); sfx.tone(520, 0.05, 'square', 0.03); }
+      if (inside(p, B.chalsBack)) { this.page = 'modes'; this.swap(); sfx.tone(520, 0.05, 'square', 0.03); }
     },
     pickTower(i) {
       if (!RULE.towers.includes(i)) { this.no('NO ' + TOWERS[i].name + ' TOWERS IN THIS GAME'); return; }
@@ -734,14 +795,15 @@
     },
     openStats() { this.panel = 'stats'; this.aim = null; this.choosing = null; sfx.tone(660, 0.05, 'square', 0.03, 880); }, // The game waits while they are open.
     tapStats(p) {
-      const t = this.ranking().all.slice(0, STAT_ROWS).find((o, i) => inside(p, statRow(i)));
+      const t = this.ranking().all.slice(0, B.list.n).find((o, i) => inside(p, listRow(i)));
       this.panel = null; this.swap();
       if (t && this.towers.includes(t)) this.sel = t; // A tap on a line shows where that tower is.
     },
 
     /* ---------- Sandbox ---------- */
+    onTools(p) { return this.panel === 'tools' && p.y >= MAP.y + MAP.h - TOOLS_H; },
     tapTools(p) {
-      const i = SENDS.findIndex((k, n) => inside(p, sendBtn(n))), b = TOOLS.find((o) => inside(p, o)), ids = [null].concat(Object.keys(TWISTS));
+      const i = SENDS.findIndex((k, n) => inside(p, B.sends[n])), b = TOOLS.find((o, n) => inside(p, B.kit[n])), ids = [null].concat(Object.keys(TWISTS));
       if (i >= 0) {
         if (this.foes.length > 120) { this.no('THAT IS ENOUGH MONSTERS'); return; }
         this.spawn(BOSSES[SENDS[i]] ? { kind: 'boss', boss: SENDS[i] } : { kind: SENDS[i] });
@@ -828,8 +890,8 @@
       if (t.near.length) [659, 880, 1175].forEach((f, n) => setTimeout(() => sfx.tone(f, 0.07, 'square', 0.03), 90 + n * 60));
     },
     canBuild(c, r) {
-      return c >= 0 && c < COLS && r >= 0 && r < ROWS && !ROAD.has(c + ',' + r)
-        && !TREES.has(c + ',' + r) && !(c === CASTLE.c && Math.abs(r - CASTLE.r) <= 1) && !this.towers.some((t) => t.c === c && t.r === r);
+      return c >= 0 && c < MW / CELL && r >= 0 && r < MH / CELL && !ROAD.has(c + ',' + r)
+        && !TREES.has(c + ',' + r) && !KEEP.has(c + ',' + r) && !this.towers.some((t) => t.c === c && t.r === r);
     },
     // Who touches whom, worked out again when a tower is built or sold. near: the kinds of tower next to it, each a combo.
     // links: the pairs that get a cable between them, for every combo of a tower one, to the nearest neighbour of that kind.
@@ -851,7 +913,7 @@
     goButton() {
       if (this.state === 'build') {
         const bonus = this.goBonus();
-        if (bonus > 0) { this.coins += bonus; this.float(GO_BTN.x + GO_BTN.w / 2, GO_BTN.y - 4, '+' + bonus, C.amber); }
+        if (bonus > 0) { this.coins += bonus; const g = spot({ x: B.go.x + B.go.w / 2, y: B.go.y + 20 }); this.float(g.x, Math.min(g.y, MH - 8), '+' + bonus, C.amber); } // On the map, next to the button.
         this.startWave();
       } else { // The speed button: 1x, 2x, 3x, and in Grind and the sandbox 1x, 2x, 4x, 8x.
         const list = grind || this.free ? [1, 2, 4, 8] : [1, 2, 3];
@@ -1014,7 +1076,7 @@
     },
     say(text) {
       this.banner = text; this.bannerT = 2.2;
-      if (!calm()) { this.bannerX = { x: this.W }; tween(this.bannerX, { x: 0 }, 420, { ease: 'back' }); } // Slides in from the right.
+      if (!calm()) { this.bannerX = { x: MAP.w }; tween(this.bannerX, { x: 0 }, 420, { ease: 'back' }); } // Slides in from the right.
     },
     float(x, y, text, color) { this.pops.push({ x, y, text, color, t: 0 }); },
     puff(x, y, color, n) {
@@ -1250,12 +1312,13 @@
     /* ---------- Drawing ---------- */
     drawMap(g) {
       const T = THEME;
-      for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) { g.fillStyle = T.grass[(r + c) % 2]; g.fillRect(c * CELL, r * CELL, CELL, CELL); }
+      for (let r = 0; r < MH / CELL; r++) for (let c = 0; c < MW / CELL; c++) { g.fillStyle = T.grass[(r + c) % 2]; g.fillRect(c * CELL, r * CELL, CELL, CELL); }
       // Grass tufts, stones and flowers, in the same places all day.
-      const rnd = seeded(TURNS.length * 7919 + CASTLE.r * 31 + THEME.id.length);
+      const rnd = seeded(TURNS.length * 7919 + PLAN.end * 31 + THEME.id.length);
+      const any = () => { const x = rnd() * COLS * CELL, y = rnd() * ROWS * CELL; return side ? [y, COLS * CELL - x] : [x, y]; }; // The same spot of the map both ways.
       const free = (x, y) => { const id = Math.floor(x / CELL) + ',' + Math.floor(y / CELL); return !ROAD.has(id) && !TREES.has(id); };
       for (let i = 0; i < 120; i++) {
-        const x = rnd() * this.W, y = rnd() * MAP_H, kind = rnd();
+        const [x, y] = any(), kind = rnd();
         if (!free(x, y)) continue;
         if (kind < 0.7) {
           g.fillStyle = T.tuft;
@@ -1281,7 +1344,7 @@
       }
       if (T.id === 'swamp' || T.id === 'volcano') { // Puddles of swamp water, or pools of lava.
         for (let i = 0; i < 7; i++) {
-          const x = rnd() * this.W, y = rnd() * MAP_H;
+          const [x, y] = any();
           if (!free(x, y) || !free(x + 14, y) || !free(x - 14, y)) continue;
           g.fillStyle = T.id === 'swamp' ? '#1f3a3a' : '#7a1e0e'; g.beginPath(); g.ellipse(x, y, 13, 6, 0, 0, Math.PI * 2); g.fill();
           g.fillStyle = T.id === 'swamp' ? '#2e5552' : '#ff6b3d'; g.beginPath(); g.ellipse(x, y, 10, 4, 0, 0, Math.PI * 2); g.fill();
@@ -1290,13 +1353,17 @@
       }
       for (const id of TREES) { const [c, r] = id.split(',').map(Number); this.drawTree(g, c * CELL + CELL / 2, r * CELL + CELL / 2); }
       // The cave the monsters come out of: a pile of rocks with a dark hole.
-      const cx0 = PTS[0].x;
-      g.fillStyle = '#433b55'; g.beginPath(); g.arc(cx0, 2, 30, 0, Math.PI); g.fill();
-      g.fillStyle = '#5d5470'; g.beginPath(); g.arc(cx0 - 2, 0, 27, 0, Math.PI); g.fill();
-      g.fillStyle = '#766d8c'; g.fillRect(cx0 - 26, 12, 6, 5); g.fillRect(cx0 + 18, 16, 7, 4); g.fillRect(cx0 - 14, 22, 5, 4);
-      if (T.id === 'snow') { g.fillStyle = '#f4f8fc'; g.fillRect(cx0 - 29, 0, 58, 4); }
-      g.fillStyle = '#120d1c'; g.beginPath(); g.arc(cx0, 0, 18, 0, Math.PI); g.fill();
-      g.fillStyle = '#ff3b5c'; g.fillRect(cx0 - 6, 5, 2, 2); g.fillRect(cx0 + 3, 5, 2, 2); // Eyes in the dark.
+      const snow = T.id === 'snow';
+      g.save(); if (side) { g.translate(0, PTS[0].y); g.rotate(-Math.PI / 2); } else g.translate(PTS[0].x, 0);
+      g.fillStyle = '#433b55'; g.beginPath(); g.arc(0, 2, 30, 0, Math.PI); g.fill();
+      g.fillStyle = '#5d5470'; g.beginPath(); g.arc(-2, 0, 27, 0, Math.PI); g.fill();
+      g.fillStyle = '#766d8c'; g.fillRect(-26, 12, 6, 5); g.fillRect(18, 16, 7, 4); g.fillRect(-14, 22, 5, 4);
+      if (snow) { g.fillStyle = '#f4f8fc'; if (side) { g.beginPath(); g.arc(0, 0, 31, 0, 0.9); g.arc(0, 0, 25, 0.8, 0, true); g.fill(); } else g.fillRect(-29, 0, 58, 4); }
+      g.fillStyle = '#120d1c'; g.beginPath(); g.arc(0, 0, 18, 0, Math.PI); g.fill();
+      g.restore();
+      const [ex, ey] = side ? [4, PTS[0].y - 2] : [PTS[0].x - 6, 5];
+      g.fillStyle = '#ff3b5c'; g.fillRect(ex, ey, 2, 2); g.fillRect(ex + (side ? 6 : 9), ey, 2, 2); // Eyes in the dark.
+      if (side) return this.drawGate(g, CASTLE.c * CELL + CELL / 2, snow);
       // The castle: a stone keep with battlements, lit windows, a gate and a flag.
       const cx = CASTLE.c * CELL, cy = CASTLE.r * CELL;
       g.fillStyle = 'rgba(0,0,0,.28)'; g.beginPath(); g.ellipse(cx + 22, cy + 37, 22, 6, 0, 0, Math.PI * 2); g.fill();
@@ -1314,7 +1381,27 @@
       g.fillStyle = '#f4ecdc'; g.fillRect(cx + 19, cy - 52, 2, 20);
       g.fillStyle = '#ff6b9a'; g.beginPath(); g.moveTo(cx + 21, cy - 52); g.lineTo(cx + 35, cy - 48); g.lineTo(cx + 21, cy - 43); g.fill();
       g.fillStyle = '#ffd27a'; g.fillRect(cx + 18, cy - 54, 4, 3);
-      if (T.id === 'snow') { g.fillStyle = '#f4f8fc'; for (let i = 0; i < 4; i++) g.fillRect(cx + 2 + i * 10, cy - 33, 6, 2); g.fillRect(cx + 2, cy - 25, 36, 2); }
+      if (snow) { g.fillStyle = '#f4f8fc'; for (let i = 0; i < 4; i++) g.fillRect(cx + 2 + i * 10, cy - 33, 6, 2); g.fillRect(cx + 2, cy - 25, 36, 2); }
+    },
+    // The castle on a map that lies on its side: a wall over its three squares at the top, with the gate where the road ends. x: the middle.
+    drawGate(g, x, snow) {
+      const block = (bx, by, w, h) => {
+        g.fillStyle = '#2b2738'; g.fillRect(bx, by, w, h);
+        g.fillStyle = '#8f8aa8'; g.fillRect(bx + 1, by + 1, w - 2, h - 2);
+        g.fillStyle = '#7a7594'; for (let r = 0; r * 8 + 9 < h; r++) for (let c = r % 2 ? 5 : 0; c + 11 < w; c += 11) g.fillRect(bx + 3 + c, by + 7 + r * 8, 8, 1);
+        g.fillStyle = '#a7a2c0'; g.fillRect(bx + 1, by + 1, w - 2, 3);
+        for (let c = 0; c + 8 <= w; c += 10) { g.fillStyle = '#2b2738'; g.fillRect(bx + c, by - 7, 8, 8); g.fillStyle = snow ? '#f4f8fc' : '#b4afcc'; g.fillRect(bx + c + 1, by - 6, 6, 3); g.fillStyle = '#b4afcc'; g.fillRect(bx + c + 1, by - (snow ? 4 : 6), 6, snow ? 5 : 7); }
+      };
+      g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(x - 57, 41, 116, 6);
+      block(x - 40, 15, 78, 27); block(x - 59, 8, 28, 36); block(x + 31, 8, 28, 36); block(x - 19, 8, 38, 39);
+      g.fillStyle = '#ffd27a'; g.fillRect(x - 48, 19, 5, 9); g.fillRect(x + 43, 19, 5, 9); g.fillStyle = '#fff1c4'; g.fillRect(x - 47, 20, 2, 3); g.fillRect(x + 44, 20, 2, 3);
+      for (const f of [x - 29, x + 21]) { // Two flags hanging from the wall.
+        g.fillStyle = '#7a1a3c'; g.fillRect(f - 1, 18, 10, 18); g.fillStyle = '#ff6b9a'; g.beginPath(); g.moveTo(f, 18); g.lineTo(f + 8, 18); g.lineTo(f + 8, 35); g.lineTo(f + 4, 31); g.lineTo(f, 35); g.fill();
+        g.fillStyle = '#ffd27a'; g.fillRect(f + 3, 22, 2, 5); g.fillRect(f + 2, 23, 4, 2);
+      }
+      g.fillStyle = '#ffd27a'; g.fillRect(x - 11, 25, 22, 22); g.beginPath(); g.arc(x, 25, 11, Math.PI, 0); g.fill();
+      g.fillStyle = '#3a2a1a'; g.fillRect(x - 9, 25, 18, 22); g.beginPath(); g.arc(x, 25, 9, Math.PI, 0); g.fill();
+      g.fillStyle = '#5a4128'; for (let i = 0; i < 3; i++) g.fillRect(x - 7 + i * 6, 20, 2, 27);
     },
     drawTree(g, x, y) {
       const T = THEME.id;
@@ -1459,12 +1546,12 @@
     },
     // The little sign under a tower: its level, after one gold star for tier 2 or two for tier 3.
     tag(t, x, y) {
-      const n = tierOf(t) - 1, text = String(t.lv);
-      ctx.font = font(8); const w = ctx.measureText(text).width + 6 + n * 10;
-      ctx.fillStyle = 'rgba(29,24,40,.9)'; ctx.fillRect(x - w / 2, y + 4, w, 12);
-      for (let i = 0; i < n; i++) this.star(x - w / 2 + 6 + i * 10, y + 10, 4, n > 1 ? '#bff6ff' : '#ffd27a');
+      const n = tierOf(t) - 1, text = String(t.lv), size = 8 / MAP.k; // Always 8 on the screen, also on a smaller map.
+      ctx.font = font(size); const w = ctx.measureText(text).width + 6 + n * 10;
+      ctx.fillStyle = 'rgba(29,24,40,.9)'; ctx.fillRect(x - w / 2, y + 4, w, size + 4);
+      for (let i = 0; i < n; i++) this.star(x - w / 2 + 6 + i * 10, y + 6 + size / 2, 4, n > 1 ? '#bff6ff' : '#ffd27a');
       ctx.fillStyle = n > 1 ? '#bff6ff' : n ? '#ffd27a' : TOWERS[t.type].color; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-      ctx.fillText(text, x - w / 2 + 3 + n * 10, y + 11);
+      ctx.fillText(text, x - w / 2 + 3 + n * 10, y + 3 + size);
     },
     // A tier 2 tower: a new tower of its own on a gold-trimmed base. Tier 3 is the same tower grown bigger, on a
     // diamond-trimmed base, with a glow under it and sparks circling it.
@@ -1801,7 +1888,7 @@
       }
     },
     /* ---------- Menus and signs ---------- */
-    text(s, x, y, size, color, align = 'center') { ctx.font = font(size); ctx.textAlign = align; ctx.textBaseline = 'middle'; ctx.fillStyle = color; ctx.fillText(s, x, y); },
+    text(s, x, y, size, color, align = 'center', most) { ctx.font = font(size); ctx.textAlign = align; ctx.textBaseline = 'middle'; ctx.fillStyle = color; ctx.fillText(s, x, y, most); }, // most: how wide it may be.
     // Breaks a text into lines of at most max letters.
     lines(s, max) {
       const out = [''];
@@ -1821,13 +1908,22 @@
       this.drawTower({ c: t.type, lv: 1, ...t, x: 0, y: 0, aim: -Math.PI / 4, kick: 0, sleep: 0 }, false, true);
       ctx.restore(); ctx.globalAlpha = 1;
     },
+    // Everything around the map: empty, with a line at its edge.
+    around() {
+      const x = MAP.x + MAP.w, y = MAP.y + MAP.h;
+      ctx.fillStyle = C.bg;
+      if (side) { ctx.fillRect(0, 0, MAP.x, H); ctx.fillRect(x, 0, W - x, H); ctx.fillRect(MAP.x, 0, MAP.w, MAP.y); }
+      ctx.fillRect(MAP.x, y, MAP.w, H - y);
+      ctx.fillStyle = C.line;
+      if (side) { ctx.fillRect(MAP.x - 2, MAP.y, 2, MAP.h); ctx.fillRect(x, MAP.y, 2, MAP.h); } else ctx.fillRect(0, y, W, 2);
+    },
     // Before a game: which of the five modes, over today's map.
     drawMenu() {
-      ctx.fillStyle = 'rgba(13,10,21,.78)'; ctx.fillRect(0, 0, this.W, MAP_H);
-      ctx.fillStyle = C.bg; ctx.fillRect(0, MAP_H, this.W, this.H - MAP_H);
-      ctx.fillStyle = C.line; ctx.fillRect(0, MAP_H, this.W, 2);
+      ctx.fillStyle = 'rgba(13,10,21,.78)'; ctx.fillRect(MAP.x, MAP.y, MAP.w, MAP.h);
+      this.around();
       if (this.page === 'chals') return this.drawChals();
-      this.text('PICK A MODE', this.W / 2, 122, 14, C.amber); // Under the tip that shows at the start.
+      // Under the tip that shows at the start. On a phone held sideways there is no room for both, so it comes after the tip.
+      ctx.globalAlpha = side ? clamp(this.t - 4.8, 0, 1) : 1; this.text('PICK A MODE', W / 2, side ? MAP.y + 22 : 122, 14, C.amber); ctx.globalAlpha = 1;
       const week = weekOf(today()), rule = ruleOf(week), n = daysLeft(today()), best = store.get('tower'), bestW = store.get('towergrindwave'), stars = starCount();
       const info = {
         normal: ['NORMAL', C.lime, ['THE LEADERBOARD GAME', 'TODAY: ' + MAPNAME], best === null ? 'NOT PLAYED YET' : 'YOUR BEST: ' + num(best)],
@@ -1836,37 +1932,38 @@
         grind: ['GRIND', C.pink, ['MUCH HARDER, BUT IT', 'NEVER ENDS. SPEED 8x'], bestW ? 'BEST: WAVE ' + num(bestW) : 'NOT PLAYED YET'],
         box: ['SANDBOX', '#d48bff', ['EVERYTHING IS FREE.', 'TRY ANY TOWER, SEND', 'ANY MONSTER'], 'JUST FOR FUN'],
       };
-      MODES.forEach((b, i) => {
-        const [name, color, lines, last] = info[b.id], big = b.id === 'normal', cx = b.x + b.w / 2;
-        this.card(b, color, this.last === b.id);
+      MODES.forEach(({ id }, i) => {
+        const b = B.modes[i], [name, color, lines, last] = info[id], big = id === 'normal', cx = b.x + b.w / 2;
+        this.card(b, color, this.last === id);
         this.text(name, cx, b.y + (big ? 28 : 24), big ? 18 : 13, color);
-        lines.forEach((l, j) => this.text(l, cx, b.y + (big ? 58 : 48) + j * (big ? 17 : 15), 8, b.id === 'week' && !j ? '#ffd27a' : C.ink));
-        this.text(last, cx, b.y + b.h - 15, 8, C.amber);
+        lines.forEach((l, j) => this.text(l, cx, b.y + (big ? 58 : 48) + j * (big ? 17 : 15), 8, id === 'week' && !j ? '#ffd27a' : C.ink, 'center', b.w - 16));
+        this.text(last, cx, b.y + b.h - 15, 8, C.amber, 'center', big ? undefined : b.w - 88); // Between the two pictures.
         this.text(String(i + 1), b.x + 8, b.y + 13, 8, '#5d5578', 'left');
-        if (big) { this.towerIcon({ type: 0 }, b.x + 44, b.y + 62, 1.5); this.foeIcon('slime', '', b.x + b.w - 50, b.y + 66, 1.5); }
+        if (big && side) { this.towerIcon({ type: 0 }, cx - 44, b.y + 190, 2.6); this.foeIcon('slime', '', cx + 48, b.y + 202, 2.6); } // A tall card.
+        else if (big) { this.towerIcon({ type: 0 }, b.x + 44, b.y + 62, 1.5); this.foeIcon('slime', '', b.x + b.w - 50, b.y + 66, 1.5); }
         else [b.x + 26, b.x + b.w - 26].forEach((x, j) => { // Two small pictures in the corners.
-          const y = b.y + b.h - 18, who = { week: ['ogre', 'queen'], grind: ['knight', 'knight'], box: ['witch', 'golem'] }[b.id];
+          const y = b.y + b.h - 18, who = { week: ['ogre', 'queen'], grind: ['knight', 'knight'], box: ['witch', 'golem'] }[id];
           if (!who) this.star(x, y - 6, 10, '#ffd27a'); else this.foeIcon(BOSSES[who[j]] ? 'boss' : who[j], who[j], x, y, BOSSES[who[j]] ? 0.62 : 1);
         });
       });
-      const m = MODES.find((x) => x.id === this.last);
-      this.text('TAP A MODE TO START', this.W / 2, MAP_H + 50, 9, C.muted);
-      this.text(Arcade.touch ? '' : 'SPACE: ' + info[m.id][0], this.W / 2, MAP_H + 80, 8, '#5d5578');
+      this.text('TAP A MODE TO START', W / 2, side ? MAP.y + 374 : 610, 9, C.muted);
+      if (!Arcade.touch) this.text('SPACE: ' + info[this.last][0], W / 2, 640, 8, '#5d5578');
     },
     // The list of challenges, with the stars won.
     drawChals() {
-      this.text('CHALLENGES', 16, 28, 13, '#ffd27a', 'left');
-      this.text(starCount() + ' OF ' + CHALS.length * 3, this.W - 34, 28, 9, C.ink, 'right'); this.star(this.W - 22, 27, 8, '#ffd27a');
+      const y = MAP.y + (side ? 22 : 28), back = B.chalsBack;
+      this.text('CHALLENGES', 16, y, 13, '#ffd27a', 'left');
+      this.text(starCount() + ' OF ' + CHALS.length * 3, W - 34, y, 9, C.ink, 'right'); this.star(W - 22, y - 1, 8, '#ffd27a');
       CHALS.forEach((c, i) => {
-        const b = chalBtn(i), n = save.stars[c.id] || 0;
+        const b = B.chals[i], n = save.stars[c.id] || 0;
         this.card(b, '#ffd27a', false);
         this.text(c.name, b.x + 10, b.y + 17, 10, n ? '#ffd27a' : C.ink, 'left');
-        this.lines(c.tip, 25).forEach((l, j) => this.text(l, b.x + 10, b.y + 36 + j * 12, 8, C.muted, 'left'));
-        this.text(c.waves + ' WAVES', b.x + 10, b.y + 65, 8, C.cyan, 'left');
-        for (let k = 0; k < 3; k++) this.star(b.x + b.w - 54 + k * 20, b.y + 63, 7, k < n ? '#ffd27a' : '#3a3052');
+        this.lines(c.tip, Math.floor((b.w - 16) / 8)).forEach((l, j) => this.text(l, b.x + 10, b.y + 36 + j * 12, 8, C.muted, 'left'));
+        this.text(c.waves + ' WAVES', b.x + 10, b.y + b.h - 13, 8, C.cyan, 'left');
+        for (let k = 0; k < 3; k++) this.star(b.x + b.w - 54 + k * 20, b.y + b.h - 15, 7, k < n ? '#ffd27a' : '#3a3052');
       });
-      this.text('3 STARS: LOSE NO LIVES   2 STARS: LOSE UP TO 3', this.W / 2, MAP_H + 22, 8, C.muted);
-      this.button(WIDE_BTN, 'BACK', '', C.muted, false);
+      this.text('3 STARS: LOSE NO LIVES   2 STARS: LOSE UP TO 3', side ? back.x / 2 : W / 2, side ? back.y + 18 : 582, 8, C.muted);
+      this.button(back, 'BACK', '', C.muted, false);
     },
     button(b, label, sub, color, on, off) {
       ctx.fillStyle = on ? '#3a3052' : '#211b31'; ctx.fillRect(b.x, b.y, b.w, b.h);
@@ -1889,47 +1986,47 @@
       return list;
     },
     drawSigns() {
-      const red = '#ff5470';
-      let y = 6;
+      const red = '#ff5470', wide = side ? (CASTLE.c + 0.5) * CELL * MAP.k - 64 : 400, mid = side ? MAP.x + 8 + wide / 2 : MID, x0 = mid - wide / 2; // Sideways the castle is at the top too, so they stay left of it.
+      let y = MAP.y + 6;
       if (this.state === 'wave' && isBoss(this.wave) && this.bossAll > 0 && !this.choosing) { // One bar for the health of all bosses together.
         const left = this.bossLeft(), f = clamp(left / this.bossAll, 0, 1), name = this.bossN > 1 ? this.bossN + 'x ' + BOSSES[this.bossIs].name : BOSSES[this.bossIs].name;
         if (left > 0) {
-          ctx.fillStyle = 'rgba(13,10,21,.86)'; ctx.fillRect(40, 6, 400, 24);
-          ctx.strokeStyle = red; ctx.lineWidth = 2; ctx.strokeRect(41, 7, 398, 22);
-          this.text(name, 50, 19, 8, '#ffd27a', 'left');
-          const bx = 60 + name.length * 8, bw = 430 - bx;
-          ctx.fillStyle = '#3a1020'; ctx.fillRect(bx, 13, bw, 12);
-          ctx.fillStyle = red; ctx.fillRect(bx, 13, Math.round(bw * f), 12);
-          ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.fillRect(bx, 13, Math.round(bw * f), 4);
-          y = 34;
+          ctx.fillStyle = 'rgba(13,10,21,.86)'; ctx.fillRect(x0, y, wide, 24);
+          ctx.strokeStyle = red; ctx.lineWidth = 2; ctx.strokeRect(x0 + 1, y + 1, wide - 2, 22);
+          this.text(name, x0 + 10, y + 13, 8, '#ffd27a', 'left');
+          const bx = x0 + 20 + name.length * 8, bw = x0 + wide - 10 - bx;
+          ctx.fillStyle = '#3a1020'; ctx.fillRect(bx, y + 7, bw, 12);
+          ctx.fillStyle = red; ctx.fillRect(bx, y + 7, Math.round(bw * f), 12);
+          ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.fillRect(bx, y + 7, Math.round(bw * f), 4);
+          y += 28;
         }
       }
       if (!this.choosing && this.state !== 'end') for (const [title, tip, color] of this.signs().slice(0, 3)) {
-        const w = Math.max(220, Math.max(tip.length * 8, title.length * 10) + 24), x = this.W / 2 - w / 2;
+        const w = Math.max(220, Math.max(tip.length * 8, title.length * 10) + 24), x = mid - w / 2;
         ctx.fillStyle = color === red ? 'rgba(48,8,18,.9)' : 'rgba(13,10,21,.88)'; ctx.fillRect(x, y, w, 38);
         ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1, w - 2, 36);
-        this.text(title, this.W / 2, y + 12, 10, color); this.text(tip, this.W / 2, y + 27, 8, C.ink);
+        this.text(title, mid, y + 12, 10, color); this.text(tip, mid, y + 27, 8, C.ink);
         y += 41;
       }
       if (this.bossT > 0) { // The big card at the start of a boss level.
-        const k = clamp(Math.min(this.bossT * 2.5, (this.bossT0 - this.bossT) * 6), 0, 1), cy = MAP_H / 2 - 20, b = BOSSES[this.bossIs];
+        const k = clamp(Math.min(this.bossT * 2.5, (this.bossT0 - this.bossT) * 6), 0, 1), cy = MAP.y + MAP.h / 2 - 20, b = BOSSES[this.bossIs], tx = MID + 38;
         ctx.globalAlpha = k;
-        ctx.fillStyle = 'rgba(60,8,20,.92)'; ctx.fillRect(0, cy - 52, this.W, 104);
-        ctx.fillStyle = red; ctx.fillRect(0, cy - 52, this.W, 3); ctx.fillRect(0, cy + 49, this.W, 3);
-        this.foeIcon('boss', this.bossIs, 54, cy + 18, 1.5);
-        this.text('BOSS LEVEL', 278, cy - 32, 10, '#ffd27a');
-        this.text(b.name, 281, cy - 5, 24, '#1a0810'); this.text(b.name, 278, cy - 8, 24, red);
-        this.text(b.tip, 278, cy + 17, 8, C.ink);
-        this.text('WAVE ' + (this.wave - RULE.from) + (this.bossN > 1 ? '   ' + this.bossN + ' OF THEM' : ''), 278, cy + 35, 8, '#ffd27a');
+        ctx.fillStyle = 'rgba(60,8,20,.92)'; ctx.fillRect(MAP.x, cy - 52, MAP.w, 104);
+        ctx.fillStyle = red; ctx.fillRect(MAP.x, cy - 52, MAP.w, 3); ctx.fillRect(MAP.x, cy + 49, MAP.w, 3);
+        this.foeIcon('boss', this.bossIs, MAP.x + 54, cy + 18, 1.5);
+        this.text('BOSS LEVEL', tx, cy - 32, 10, '#ffd27a');
+        this.text(b.name, tx + 3, cy - 5, 24, '#1a0810'); this.text(b.name, tx, cy - 8, 24, red);
+        this.text(b.tip, tx, cy + 17, 8, C.ink);
+        this.text('WAVE ' + (this.wave - RULE.from) + (this.bossN > 1 ? '   ' + this.bossN + ' OF THEM' : ''), tx, cy + 35, 8, '#ffd27a');
         ctx.globalAlpha = 1;
       }
     },
     // Two cards to choose from: a path (level 5) or a tier 2 tower (ENHANCE).
     drawChoice() {
       const t = this.sel, path = this.choosing === 'path', y = choiceY(t), color = path ? C.lime : '#ffd27a', off = !path && !this.canPay(enhCost());
-      ctx.fillStyle = 'rgba(13,10,21,.92)'; ctx.fillRect(0, y, this.W, 188);
-      ctx.fillStyle = color; ctx.fillRect(0, y, this.W, 2); ctx.fillRect(0, y + 186, this.W, 2);
-      this.text(path ? 'WHICH WAY? IT STAYS FOREVER' : 'WHICH TOWER SHOULD IT BECOME?', this.W / 2, y + 19, 10, color);
+      ctx.fillStyle = 'rgba(13,10,21,.92)'; ctx.fillRect(MAP.x, y, MAP.w, 188);
+      ctx.fillStyle = color; ctx.fillRect(MAP.x, y, MAP.w, 2); ctx.fillRect(MAP.x, y + 186, MAP.w, 2);
+      this.text(path ? 'WHICH WAY? IT STAYS FOREVER' : 'WHICH TOWER SHOULD IT BECOME?', MID, y + 19, 10, color);
       (path ? PATHS : BRANCHES)[t.type].forEach((o, i) => {
         const b = choiceCard(t, i), cx = b.x + b.w / 2, c = o.color || '#ffd27a';
         this.card(b, c, false);
@@ -1942,97 +2039,127 @@
     },
     // What the picked tower has: its path, its combos and its part of all damage. At the bottom of the map, or at the top if the tower is down there.
     drawStrip() {
-      const t = this.sel, p = pathOf(t), y = t.y > MAP_H - 130 ? 0 : MAP_H - 40, { sum } = this.ranking();
-      ctx.fillStyle = 'rgba(13,10,21,.88)'; ctx.fillRect(0, y, this.W, 40);
-      ctx.fillStyle = TOWERS[t.type].color; ctx.fillRect(0, y ? y : 38, this.W, 2);
-      this.text(p ? 'PATH: ' + p.name : RULE.noUp ? 'NO UPGRADES' : canPath(t) ? 'READY TO PICK A PATH' : 'PICKS A PATH AT LEVEL ' + PATH_LV, 10, y + 13, 8, p ? p.color : C.muted, 'left');
-      this.text('DAMAGE ' + num(t.dealt) + ' (' + share(t.dealt, sum) + ')', this.W - 10, y + 13, 8, C.ink, 'right');
-      if (!t.near.length) { this.text(RULE.team ? 'NO COMBO, SO IT DOES NOT SHOOT!' : 'NO COMBO YET. PUT ANOTHER KIND OF TOWER NEXT TO IT', 10, y + 29, 8, RULE.team ? C.pink : C.muted, 'left'); return; }
-      let x = 10;
+      const t = this.sel, p = pathOf(t), top = t.y > MH - 130, y = MAP.y + (top ? 0 : MAP.h - 40), x0 = MAP.x + 10, x1 = MAP.x + MAP.w - 10, { sum } = this.ranking();
+      ctx.fillStyle = 'rgba(13,10,21,.88)'; ctx.fillRect(MAP.x, y, MAP.w, 40);
+      ctx.fillStyle = TOWERS[t.type].color; ctx.fillRect(MAP.x, top ? y + 38 : y, MAP.w, 2);
+      this.text(p ? 'PATH: ' + p.name : RULE.noUp ? 'NO UPGRADES' : canPath(t) ? 'READY TO PICK A PATH' : 'PICKS A PATH AT LEVEL ' + PATH_LV, x0, y + 13, 8, p ? p.color : C.muted, 'left');
+      this.text('DAMAGE ' + num(t.dealt) + ' (' + share(t.dealt, sum) + ')', x1, y + 13, 8, C.ink, 'right');
+      if (!t.near.length) { this.text(RULE.team ? 'NO COMBO, SO IT DOES NOT SHOOT!' : 'NO COMBO YET. PUT ANOTHER KIND OF TOWER NEXT TO IT', x0, y + 29, 8, RULE.team ? C.pink : C.muted, 'left'); return; }
+      let x = x0;
       this.text(t.near.length > 1 ? 'COMBOS:' : 'COMBO:', x, y + 29, 8, C.muted, 'left'); x += t.near.length > 1 ? 64 : 56;
       for (const type of t.near) { const c = comboOf(t.type, type); this.text(c.name, x, y + 29, 8, c.color, 'left'); x += c.name.length * 8 + 16; }
-      if (t.near.length === 1) this.text(comboOf(t.type, t.near[0]).text, this.W - 10, y + 29, 8, C.muted, 'right');
+      if (t.near.length === 1) this.text(comboOf(t.type, t.near[0]).text, x1, y + 29, 8, C.muted, 'right');
     },
 
     /* ---------- Who did the most damage ---------- */
     // One bar for the kinds of tower (and the meteors), then the best towers one by one. top: where it starts. n: how many towers.
     drawRanking(top, n) {
-      const { all, kinds, sum } = this.ranking();
-      if (!sum) { this.text('NO DAMAGE YET', this.W / 2, top + 80, 10, C.muted); this.text('BUILD TOWERS AND START A WAVE', this.W / 2, top + 104, 8, C.muted); return; }
+      const { all, kinds, sum } = this.ranking(), { x: x0, w: wide } = B.list, mid = x0 + wide / 2, bar = wide - 120;
+      if (!sum) { this.text('NO DAMAGE YET', mid, top + 80, 10, C.muted); this.text('BUILD TOWERS AND START A WAVE', mid, top + 104, 8, C.muted); return; }
       const parts = kinds.map((v, i) => [TOWERS[i].name, v, TOWERS[i].color]).concat([['METEOR', this.powerDealt, POWERS[0].color]]).filter((o) => o[1] > 0);
-      let x = 22;
+      let x = x0;
       parts.forEach(([name, v, color], i) => {
-        const w = i === parts.length - 1 ? 458 - x : Math.max(3, Math.round(436 * v / sum));
+        const w = i === parts.length - 1 ? x0 + wide - x : Math.max(3, Math.round(wide * v / sum));
         ctx.fillStyle = color; ctx.fillRect(x, top, w - 2, 12); x += w;
       });
-      x = 22;
+      x = x0;
       for (const [name, v, color] of parts) { // The names under it.
-        ctx.fillStyle = color; ctx.fillRect(x, top + 20, 7, 7); this.text(share(v, sum), x + 11, top + 24, 8, C.ink, 'left'); this.text(name, x + 11, top + 35, 7, C.muted, 'left'); x += 88;
+        ctx.fillStyle = color; ctx.fillRect(x, top + 20, 7, 7); this.text(share(v, sum), x + 11, top + 24, 8, C.ink, 'left'); this.text(name, x + 11, top + 35, 7, C.muted, 'left'); x += (wide + 4) / 5;
       }
       all.slice(0, n).forEach((t, i) => {
-        const b = { ...statRow(i), y: top + 48 + i * 50 }, gone = !this.towers.includes(t), color = TOWERS[t.type].color, lit = this.panel === 'stats' && !gone && this.hover && inside(this.hover, b);
+        const b = listRow(i, top), gone = !this.towers.includes(t), color = TOWERS[t.type].color, lit = this.panel === 'stats' && !gone && this.hover && inside(this.hover, b), far = Math.max(2, Math.round(bar * t.dealt / all[0].dealt));
         ctx.fillStyle = lit ? '#2c2440' : '#1d1828'; ctx.fillRect(b.x, b.y, b.w, b.h);
         this.towerIcon(t, b.x + 24, b.y + (t.br ? 32 : 30), t.br ? 0.6 : 0.72, gone ? 0.4 : 1);
         this.text(nameOf(t) + (gone ? ' (SOLD)' : ''), b.x + 50, b.y + 13, 9, gone ? C.muted : tierOf(t) > 2 ? '#bff6ff' : tierOf(t) > 1 ? '#ffd27a' : color, 'left');
         this.text(num(t.dealt) + '  ' + num(t.kills) + (t.kills === 1 ? ' KILL' : ' KILLS'), b.x + b.w - 8, b.y + 13, 8, C.muted, 'right');
-        ctx.fillStyle = '#120d1c'; ctx.fillRect(b.x + 50, b.y + 24, 316, 14);
-        ctx.fillStyle = color; ctx.fillRect(b.x + 50, b.y + 24, Math.max(2, Math.round(316 * t.dealt / all[0].dealt)), 14);
-        ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.fillRect(b.x + 50, b.y + 24, Math.max(2, Math.round(316 * t.dealt / all[0].dealt)), 4);
+        ctx.fillStyle = '#120d1c'; ctx.fillRect(b.x + 50, b.y + 24, bar, 14);
+        ctx.fillStyle = color; ctx.fillRect(b.x + 50, b.y + 24, far, 14);
+        ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.fillRect(b.x + 50, b.y + 24, far, 4);
         this.text(share(t.dealt, sum), b.x + b.w - 8, b.y + 32, 11, C.ink, 'right');
       });
     },
+    // On a phone held sideways the list is on the right, over the whole screen, and the words are to the left of it.
     drawStats() {
-      ctx.fillStyle = 'rgba(13,10,21,.94)'; ctx.fillRect(0, 0, this.W, MAP_H);
-      this.text('WHO DOES THE DAMAGE?', this.W / 2, 28, 12, C.amber);
-      this.drawRanking(58, STAT_ROWS);
-      if (this.ranking().all.length) this.text('TAP A TOWER TO FIND IT ON THE MAP', this.W / 2, 526, 8, C.muted);
-      this.text('THE GAME WAITS. TAP TO GO ON', this.W / 2, 544, 8, '#5d5578');
+      const some = this.ranking().all.length, mid = side ? B.list.x / 2 : MID;
+      ctx.fillStyle = 'rgba(13,10,21,.94)';
+      if (side) {
+        ctx.fillRect(0, 0, W, H);
+        ['WHO DOES', 'THE DAMAGE?'].forEach((l, i) => this.text(l, mid, MAP.y + 112 + i * 24, 14, C.amber));
+        if (some) this.lines('TAP A TOWER TO FIND IT ON THE MAP', 22).forEach((l, i) => this.text(l, mid, MAP.y + 178 + i * 14, 8, C.muted));
+        this.lines('THE GAME WAITS. TAP TO GO ON', 22).forEach((l, i) => this.text(l, mid, MAP.y + 330 + i * 14, 8, '#5d5578'));
+      } else {
+        ctx.fillRect(0, 0, W, MAP.h);
+        this.text('WHO DOES THE DAMAGE?', mid, 28, 12, C.amber);
+        if (some) this.text('TAP A TOWER TO FIND IT ON THE MAP', mid, 526, 8, C.muted);
+        this.text('THE GAME WAITS. TAP TO GO ON', mid, 544, 8, '#5d5578');
+      }
+      this.drawRanking(B.list.y, B.list.n);
     },
     drawResults() {
-      const r = this.result, won = this.won, late = this.endT < 0.8;
-      ctx.fillStyle = 'rgba(13,10,21,.94)'; ctx.fillRect(0, 0, this.W, MAP_H);
-      this.text(r.big, this.W / 2, 34, 18, won ? '#ffd27a' : r.stars === 0 ? C.pink : C.amber); this.text(r.line, this.W / 2, 60, 10, C.ink);
+      const r = this.result, won = this.won, late = this.endT < 0.8, mid = side ? B.list.x / 2 : MID, most = side ? B.list.x - 20 : undefined;
+      const said = this.lines(r.line, side ? 22 : 99), y = MAP.y + (side ? 157 - (won ? 55 : 8 + said.length * 9) : 34);
+      ctx.fillStyle = 'rgba(13,10,21,.94)'; ctx.fillRect(MAP.x, MAP.y, MAP.w, MAP.h);
+      this.around(); if (side) { ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H); }
+      this.text(r.big, mid, y, 18, won ? '#ffd27a' : r.stars === 0 ? C.pink : C.amber, 'center', most);
+      said.forEach((l, i) => this.text(l, mid, y + (side ? 34 : 26) + i * 18, 10, C.ink));
       if (won) for (let i = 0; i < 3; i++) { // The stars pop in one by one.
-        const k = clamp(this.endT * 4 - i * 1.4, 0, 1), on = i < r.stars;
-        this.star(this.W / 2 + (i - 1) * 54, 100, 20, '#3a3052'); if (on && k > 0) this.star(this.W / 2 + (i - 1) * 54, 100, 20 * (calm() ? 1 : k < 1 ? k * 1.25 : 1), '#ffd27a');
+        const k = clamp(this.endT * 4 - i * 1.4, 0, 1), on = i < r.stars, sy = y + (side ? 110 : 66);
+        this.star(mid + (i - 1) * 54, sy, 20, '#3a3052'); if (on && k > 0) this.star(mid + (i - 1) * 54, sy, 20 * (calm() ? 1 : k < 1 ? k * 1.25 : 1), '#ffd27a');
       }
-      const top = won ? 160 : 116;
-      this.text('MOST DAMAGE', this.W / 2, top - 20, 9, C.muted);
-      this.drawRanking(top, won ? 6 : 7);
-      ctx.fillStyle = C.bg; ctx.fillRect(0, MAP_H, this.W, this.H - MAP_H); ctx.fillStyle = C.line; ctx.fillRect(0, MAP_H, this.W, 2);
-      this.button(WIDE_BTN, 'CONTINUE ▶', '', C.lime, true, late);
+      const top = side ? MAP.y + 40 : won ? 160 : 116;
+      this.text('MOST DAMAGE', B.list.x + B.list.w / 2, top - 20, 9, C.muted);
+      this.drawRanking(top, side || won ? 6 : 7);
+      this.button(B.goOn, 'CONTINUE ▶', '', C.lime, true, late);
     },
 
     /* ---------- Sandbox tools ---------- */
     drawTools() {
-      const y = TOOLS_Y, on = this.state === 'build', t = TWISTS[this.boxTwist];
-      ctx.fillStyle = 'rgba(13,10,21,.93)'; ctx.fillRect(0, y, this.W, MAP_H - y); ctx.fillStyle = '#d48bff'; ctx.fillRect(0, y, this.W, 2);
-      this.text('TAP TO SEND A MONSTER', 8, y + 13, 8, C.muted, 'left');
+      const x = MAP.x + 8, y = MAP.y + MAP.h - TOOLS_H, on = this.state === 'build', t = TWISTS[this.boxTwist];
+      ctx.fillStyle = 'rgba(13,10,21,.93)'; ctx.fillRect(MAP.x, y, MAP.w, TOOLS_H); ctx.fillStyle = '#d48bff'; ctx.fillRect(MAP.x, y, MAP.w, 2);
+      this.text('TAP TO SEND A MONSTER', x, y + 13, 8, C.muted, 'left');
       SENDS.forEach((k, i) => {
-        const b = sendBtn(i), boss = BOSSES[k];
+        const b = B.sends[i], boss = BOSSES[k];
         this.card(b, boss ? '#ff5470' : C.lime, false);
         this.foeIcon(boss ? 'boss' : k, k, b.x + b.w / 2, b.y + (boss ? 32 : k === 'bat' || k === 'ghost' ? 29 : 27), boss ? 0.6 : 0.95);
       });
-      this.text('WAVE', 8, y + 95, 9, C.ink, 'left'); this.text(String(this.wave + (on ? 1 : 0)), 240, y + 95, 12, on ? C.ink : '#5d5578');
-      this.text('TWIST', 8, y + 132, 9, C.ink, 'left'); this.text(t ? t.name : 'NONE', 240, y + 132, 9, t ? (t.good ? C.lime : '#d48bff') : C.muted);
-      for (const b of TOOLS) this.button(b, b.id, '', b.wave ? C.cyan : b.twist ? '#d48bff' : C.amber, false, !!b.wave && !on);
+      this.text('WAVE', x, y + 95, 9, C.ink, 'left'); this.text(String(this.wave + (on ? 1 : 0)), MID, y + 95, 12, on ? C.ink : '#5d5578');
+      this.text('TWIST', x, y + 132, 9, C.ink, 'left'); this.text(t ? t.name : 'NONE', MID, y + 132, 9, t ? (t.good ? C.lime : '#d48bff') : C.muted);
+      TOOLS.forEach((o, i) => this.button(B.kit[i], o.id, '', o.wave ? C.cyan : o.twist ? '#d48bff' : C.amber, false, !!o.wave && !on));
     },
 
     draw() {
-      ctx.drawImage(cached('tower-map-' + MAPKEY, this.W, MAP_H, (g) => this.drawMap(g)), 0, 0, this.W, MAP_H);
+      ctx.drawImage(cached('tower-map-' + MAPKEY, MAP.w, MAP.h, (g) => { g.scale(MAP.k, MAP.k); this.drawMap(g); }), MAP.x, MAP.y, MAP.w, MAP.h);
+      if (this.state !== 'menu' && this.state !== 'end') {
+        ctx.save(); ctx.translate(MAP.x, MAP.y); ctx.scale(MAP.k, MAP.k); // The map has its own measure: 40 for a square, whichever way the phone is held.
+        this.drawField(); ctx.restore();
+      }
       if (this.state === 'menu') return this.drawMenu();
       if (this.state === 'end') return this.drawResults();
-
+      if (this.bannerT > 0 && !this.choosing) {
+        ctx.globalAlpha = Math.min(1, this.bannerT * 2);
+        ctx.font = font(12); const w = ctx.measureText(this.banner).width + 28, x = MID + this.bannerX.x, y = MAP.y + MAP.h / 2;
+        ctx.fillStyle = 'rgba(13,10,21,.8)'; ctx.fillRect(x - w / 2, y - 28, w, 34);
+        this.text(this.banner, x, y - 10, 12, C.amber);
+        ctx.globalAlpha = 1;
+      }
+      this.drawSigns();
+      if (this.choosing) this.drawChoice(); else if (this.sel) this.drawStrip();
+      if (this.panel === 'tools') this.drawTools();
+      this.drawBar();
+      if (this.panel === 'stats') this.drawStats();
+    },
+    // Everything that stands, walks and flies on the map, in the map's own pixels.
+    drawField() {
       // Where a tower would go (and how far it reaches) under the mouse or finger.
-      const h = this.hover, sight = this.mod.sight;
-      if (h && h.y < (this.panel === 'tools' ? TOOLS_Y : MAP_H) && !this.sel && this.aim === null && !this.panel) {
+      const h = this.hover && onMap(this.hover) ? spot(this.hover) : null, sight = this.mod.sight, small = 8 / MAP.k; // small: letters that are always 8 on the screen.
+      if (h && !this.sel && this.aim === null && !this.panel) {
         const c = Math.floor(h.x / CELL), r = Math.floor(h.y / CELL);
         if (this.canBuild(c, r)) {
           const k = TOWERS[this.pick], ghost = { type: this.pick, c, r, x: c * CELL + CELL / 2, y: r * CELL + CELL / 2, lv: 1, aim: 0, kick: 0 };
           ctx.fillStyle = 'rgba(244,236,220,.08)'; ctx.strokeStyle = 'rgba(244,236,220,.4)'; ctx.lineWidth = 1;
           ctx.beginPath(); ctx.arc(ghost.x, ghost.y, k.range * sight, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
           for (const t of this.towers) if (t.type !== this.pick && touching(t, ghost)) { // The combos it would make here.
-            const co = comboOf(t.type, this.pick); this.cable(t, ghost, co.color); this.text(co.name, ghost.x, clamp(ghost.y - 34, 10, MAP_H), 8, co.color); break;
+            const co = comboOf(t.type, this.pick); this.cable(t, ghost, co.color); this.text(co.name, ghost.x, clamp(ghost.y - 34, 10, MH), small, co.color); break;
           }
           this.drawTower(ghost, true);
           if (!this.canPay(k.cost) || (RULE.most && this.towers.length >= RULE.most)) { ctx.strokeStyle = C.pink; ctx.lineWidth = 2; ctx.strokeRect(c * CELL + 2, r * CELL + 2, CELL - 4, CELL - 4); }
@@ -2089,32 +2216,20 @@
       if (sight < 1) { // Fog: soft clouds that drift over the map.
         const fog = cached('tower-fog', 320, 200, (g) => { const a = g.createRadialGradient(160, 100, 10, 160, 100, 160); a.addColorStop(0, 'rgba(214,224,240,.5)'); a.addColorStop(1, 'rgba(214,224,240,0)'); g.fillStyle = a; g.setTransform(1, 0, 0, 0.62, 0, 38); g.fillRect(0, -100, 320, 400); });
         ctx.globalAlpha = 0.75;
-        for (let i = 0; i < 5; i++) ctx.drawImage(fog, ((i * 173 + this.t * (calm() ? 0 : 9 + i * 3)) % (this.W + 360)) - 340, i * 112 - 40, 340, 200);
+        for (let i = 0; i < 5; i++) ctx.drawImage(fog, ((i * 173 + this.t * (calm() ? 0 : 9 + i * 3)) % (MW + 360)) - 340, i * 112 - 40, 340, 200);
         ctx.globalAlpha = 1;
       }
-      ctx.font = font(8); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      for (const p of this.pops) { ctx.globalAlpha = 1 - p.t / 0.9; ctx.fillStyle = p.color; ctx.fillText(p.text, clamp(p.x, p.text.length * 4 + 2, this.W - p.text.length * 4 - 2), p.y - p.t * 30); }
+      ctx.font = font(small); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      for (const p of this.pops) { const w = p.text.length * small / 2 + 2; ctx.globalAlpha = 1 - p.t / 0.9; ctx.fillStyle = p.color; ctx.fillText(p.text, clamp(p.x, w, MW - w), p.y - p.t * 30); }
       ctx.globalAlpha = 1;
 
-      if (this.hurt > 0) { ctx.fillStyle = 'rgba(255,59,92,' + (this.hurt * 0.5).toFixed(2) + ')'; ctx.fillRect(0, 0, this.W, MAP_H); }
-      if (this.bannerT > 0 && !this.choosing) {
-        ctx.globalAlpha = Math.min(1, this.bannerT * 2);
-        ctx.font = font(12); const w = ctx.measureText(this.banner).width + 28;
-        const bx = this.W / 2 + this.bannerX.x;
-        ctx.fillStyle = 'rgba(13,10,21,.8)'; ctx.fillRect(bx - w / 2, MAP_H / 2 - 28, w, 34);
-        ctx.fillStyle = C.amber; ctx.textAlign = 'center'; ctx.fillText(this.banner, bx, MAP_H / 2 - 10);
-        ctx.globalAlpha = 1;
-      }
-      if (this.aim !== null && this.aimAt && this.aimAt.y < MAP_H) { // Where the power will land.
-        const k = POWERS[this.aim];
+      if (this.hurt > 0) { ctx.fillStyle = 'rgba(255,59,92,' + (this.hurt * 0.5).toFixed(2) + ')'; ctx.fillRect(0, 0, MW, MH); }
+      if (this.aim !== null && this.aimAt && onMap(this.aimAt)) { // Where the power will land.
+        const k = POWERS[this.aim], p = spot(this.aimAt);
         ctx.fillStyle = this.aim ? 'rgba(92,225,230,.18)' : 'rgba(255,138,61,.18)'; ctx.strokeStyle = k.color; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.arc(this.aimAt.x, this.aimAt.y, k.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = k.color; ctx.fillRect(this.aimAt.x - 6, this.aimAt.y - 1, 12, 2); ctx.fillRect(this.aimAt.x - 1, this.aimAt.y - 6, 2, 12);
+        ctx.beginPath(); ctx.arc(p.x, p.y, k.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = k.color; ctx.fillRect(p.x - 6, p.y - 1, 12, 2); ctx.fillRect(p.x - 1, p.y - 6, 2, 12);
       }
-      this.drawSigns();
-      if (this.choosing) this.drawChoice(); else if (this.sel) this.drawStrip();
-      if (this.panel === 'tools') this.drawTools(); else if (this.panel) this.drawStats();
-      this.drawBar();
     },
     // A glowing cable between two towers that make a combo, with a spark running along it.
     cable(a, b, color) {
@@ -2125,28 +2240,28 @@
       ctx.fillStyle = '#ffffff'; ctx.fillRect(a.x + (b.x - a.x) * k - 2, ay + (by - ay) * k - 2, 4, 4);
       ctx.lineCap = 'butt';
     },
-    // Everything under the map: lives, coins and the wave, the towers and powers, and the row of buttons for what is picked.
+    // Everything around the map: lives, coins and the wave, the towers and powers, and the buttons for what is picked.
     drawBar() {
-      ctx.fillStyle = C.bg; ctx.fillRect(0, MAP_H, this.W, this.H - MAP_H);
-      ctx.fillStyle = C.line; ctx.fillRect(0, MAP_H, this.W, 2);
-      const y = HUD_Y + 13, shown = Math.max(1, this.wave + (this.state === 'build' ? 1 : 0)), bossy = isBoss(shown), build = this.state === 'build';
-      if (this.free) this.text('SANDBOX', 8, y, 11, '#d48bff', 'left');
-      else { this.text('♥ ' + this.lives, 8, y, 11, this.hurt > 0 ? C.pink : '#ff6b9a', 'left'); this.text('● ' + num(this.coins), 92, y, 11, C.amber, 'left'); }
-      this.text((bossy ? 'BOSS ' : 'WAVE ') + (this.goal ? shown - RULE.from + '/' + RULE.waves : shown), 186, y, 11, bossy ? (Math.sin(this.t * 6) > 0 || calm() ? '#ff5470' : '#ffb3c0') : C.ink, 'left');
-      this.text(!build ? this.queue.length + this.foes.length + ' LEFT' : this.free ? 'READY' : 'NEXT IN ' + Math.ceil(this.timer), this.W - 8, y, 11, C.muted, 'right');
+      this.around();
+      const shown = Math.max(1, this.wave + (this.state === 'build' ? 1 : 0)), bossy = isBoss(shown), build = this.state === 'build';
+      if (this.free) this.text('SANDBOX', ...B.lives, B.money, '#d48bff', 'left');
+      else { this.text('♥ ' + this.lives, ...B.lives, B.money, this.hurt > 0 ? C.pink : '#ff6b9a', 'left'); this.text('● ' + num(this.coins), ...B.coins, B.money, C.amber, 'left'); }
+      this.text((bossy ? 'BOSS ' : 'WAVE ') + (this.goal ? shown - RULE.from + '/' + RULE.waves : shown), ...B.wave, 11, bossy ? (Math.sin(this.t * 6) > 0 || calm() ? '#ff5470' : '#ffb3c0') : C.ink, 'left');
+      const [lx, ly, align] = B.left;
+      this.text(!build ? this.queue.length + this.foes.length + ' LEFT' : this.free ? 'READY' : 'NEXT IN ' + Math.ceil(this.timer), lx, ly, 11, C.muted, align);
 
       TOWERS.forEach((k, i) => {
-        const b = towerBtn(i), can = RULE.towers.includes(i), on = this.pick === i && !this.sel, off = !can || !this.canPay(k.cost);
+        const b = B.towers[i], tall = b.h > 60, can = RULE.towers.includes(i), on = this.pick === i && !this.sel, off = !can || !this.canPay(k.cost);
         ctx.fillStyle = on ? '#3a3052' : '#211b31'; ctx.fillRect(b.x, b.y, b.w, b.h);
         ctx.strokeStyle = on ? k.color : off ? '#3a3052' : '#5d5578'; ctx.lineWidth = 2; ctx.strokeRect(b.x + 1, b.y + 1, b.w - 2, b.h - 2);
-        this.towerIcon({ type: i }, b.x + b.w / 2, b.y + 22, 0.8, can ? off ? 0.4 : 1 : 0.15);
-        this.text(k.name, b.x + b.w / 2, b.y + 41, 8, off ? '#5d5578' : k.color);
-        this.text(!can ? 'NOT NOW' : this.free ? 'FREE' : '●' + k.cost, b.x + b.w / 2, b.y + 52, can ? 8 : 7, off ? '#5d5578' : C.amber);
+        this.towerIcon({ type: i }, b.x + b.w / 2, b.y + (tall ? 32 : 22), tall ? 1.1 : 0.8, can ? off ? 0.4 : 1 : 0.15);
+        this.text(k.name, b.x + b.w / 2, b.y + (tall ? 56 : 41), 8, off ? '#5d5578' : k.color);
+        this.text(!can ? 'NOT NOW' : this.free ? 'FREE' : '●' + k.cost, b.x + b.w / 2, b.y + (tall ? 68 : 52), can ? 8 : 7, off ? '#5d5578' : C.amber);
         this.text(String(i + 1), b.x + 5, b.y + 9, 8, '#5d5578', 'left');
         if (!can) { ctx.strokeStyle = '#ff5470'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(b.x + 20, b.y + 10); ctx.lineTo(b.x + b.w - 20, b.y + 30); ctx.moveTo(b.x + b.w - 20, b.y + 10); ctx.lineTo(b.x + 20, b.y + 30); ctx.stroke(); }
       });
       POWERS.forEach((k, i) => {
-        const b = powBtn(i), cd = this.pow[i].cd, ready = cd <= 0, on = this.aim === i, live = ready && this.state === 'wave';
+        const b = B.powers[i], cd = this.pow[i].cd, ready = cd <= 0, on = this.aim === i, live = ready && this.state === 'wave';
         const glow = live && !on && !calm() ? 0.6 + 0.4 * Math.sin(this.t * 5 + i) : 1;
         ctx.fillStyle = on ? '#3a3052' : '#211b31'; ctx.fillRect(b.x, b.y, b.w, b.h);
         const cx = b.x + b.w / 2, cy = b.y + 22;
@@ -2173,39 +2288,43 @@
         this.text(k.key.slice(3), b.x + 4, b.y + 8, 7, '#5d5578', 'left');
       });
       const bonus = this.goBonus();
-      if (build) this.button(GO_BTN, isBoss(this.wave + 1) ? 'BOSS ▶' : 'GO ▶', this.free ? 'START WAVE' : bonus ? 'BONUS +' + bonus : 'NEXT WAVE', isBoss(this.wave + 1) ? '#ff5470' : C.lime, true);
-      else this.button(GO_BTN, 'SPEED ' + this.spd + 'x', 'TAP TO CHANGE', C.cyan, this.spd > 1);
+      if (build) this.button(B.go, isBoss(this.wave + 1) ? 'BOSS ▶' : 'GO ▶', this.free ? 'START WAVE' : bonus ? 'BONUS +' + bonus : 'NEXT WAVE', isBoss(this.wave + 1) ? '#ff5470' : C.lime, true);
+      else this.button(B.go, 'SPEED ' + this.spd + 'x', 'TAP TO CHANGE', C.cyan, this.spd > 1);
 
       const t = this.sel;
       if (t) {
         const tier = tierOf(t), cost = nextCost(t), gold = tier > 2 ? '#bff6ff' : '#ffd27a', path = canPath(t);
-        this.text(nameOf(t), 8, ROW_Y + 8, 9, tier > 1 ? gold : TOWERS[t.type].color, 'left');
-        this.text('TIER ' + tier + ' LV ' + t.lv + (t.lv > LEVELS ? '' : '/' + LEVELS), 8, ROW_Y + 25, 8, C.muted, 'left');
-        if (this.choosing) { this.button(BACK_BTN, 'BACK', '', C.muted, false); return; }
-        if (RULE.noUp) { this.button(UP_BTN, 'UPGRADE', 'NOT NOW', C.muted, false, true); this.button(ENH_BTN, 'ENHANCE', 'NOT NOW', C.muted, false, true); }
+        const [nx, ny] = B.name, most = side ? B.up.w : undefined;
+        this.text(nameOf(t), nx, ny, 9, tier > 1 ? gold : TOWERS[t.type].color, 'left', most);
+        this.text('TIER ' + tier + ' LV ' + t.lv + (t.lv > LEVELS ? '' : '/' + LEVELS), nx, ny + (side ? 15 : 17), 8, C.muted, 'left', most);
+        if (this.choosing) { this.button(B.back, 'BACK', '', C.muted, false); return; }
+        if (RULE.noUp) { this.button(B.up, 'UPGRADE', 'NOT NOW', C.muted, false, true); this.button(B.enh, 'ENHANCE', 'NOT NOW', C.muted, false, true); }
         else {
-          if (path) { const lit = calm() || Math.sin(this.t * 6) > 0; this.button(UP_BTN, 'PICK PATH', 'FREE', lit ? '#ffffff' : C.lime, true); }
-          else if (cost === null) this.button(UP_BTN, 'TOP LEVEL', '', C.muted, false, true);
-          else this.button(UP_BTN, 'UPGRADE', this.free ? 'TO LEVEL ' + (t.path ? LEVELS : PATH_LV) : '●' + num(cost), C.lime, false, !this.canPay(cost));
-          if (tier >= TIERS) this.button(ENH_BTN, 'TOP TIER', '', C.muted, false, true);
-          else this.button(ENH_BTN, tier > 1 ? 'ENHANCE ★★' : 'ENHANCE ★', this.free ? 'FREE' : '●' + num(enhCost()), tier > 1 ? '#bff6ff' : '#ffd27a', false, !this.canPay(enhCost()));
+          if (path) { const lit = calm() || Math.sin(this.t * 6) > 0; this.button(B.up, 'PICK PATH', 'FREE', lit ? '#ffffff' : C.lime, true); }
+          else if (cost === null) this.button(B.up, 'TOP LEVEL', '', C.muted, false, true);
+          else this.button(B.up, 'UPGRADE', this.free ? 'TO LEVEL ' + (t.path ? LEVELS : PATH_LV) : '●' + num(cost), C.lime, false, !this.canPay(cost));
+          if (tier >= TIERS) this.button(B.enh, 'TOP TIER', '', C.muted, false, true);
+          else this.button(B.enh, tier > 1 ? 'ENHANCE ★★' : 'ENHANCE ★', this.free ? 'FREE' : '●' + num(enhCost()), tier > 1 ? '#bff6ff' : '#ffd27a', false, !this.canPay(enhCost()));
         }
-        this.button(SELL_BTN, 'SELL', this.free ? '' : '+●' + num(sellValue(t)), C.pink, false);
+        this.button(B.sell, 'SELL', this.free ? '' : '+●' + num(sellValue(t)), C.pink, false);
         return;
       }
-      if (this.free) this.button(TOOL_BTN, this.panel === 'tools' ? 'CLOSE TOOLS' : 'TOOLS ▲', '', '#d48bff', this.panel === 'tools');
+      if (this.free) this.button(B.tools, this.panel === 'tools' ? 'CLOSE TOOLS' : 'TOOLS ▲', '', '#d48bff', this.panel === 'tools');
       else {
         // What the picked tower is good at, and under it the map and the combos of that tower in turn.
         const tips = ['ARROW: BEATS BATS', 'CANNON: BEATS KNIGHTS', 'ICE: SLOWS, HITS GHOST', 'ZAP: SLIMES AND GHOSTS'], mates = [0, 1, 2, 3].filter((i) => i !== this.pick && RULE.towers.includes(i));
         const list = [(grind ? 'GRIND: ' : 'MAP: ') + MAPNAME].concat(mates.map((i) => 'BY ' + TOWERS[i].name + ': ' + comboOf(i, this.pick).name)), n = Math.floor(this.t / Math.max(1, this.spd) / 4) % list.length;
-        this.text(this.aim !== null ? POWERS[this.aim].name + ': TAP THE ROAD' : tips[this.pick], 8, ROW_Y + 8, 8, C.muted, 'left');
-        if (RULE.most) this.text('TOWERS: ' + this.towers.length + ' OF ' + RULE.most, 8, ROW_Y + 25, 8, this.towers.length >= RULE.most ? C.pink : C.cyan, 'left');
-        else this.text(this.towers.length ? list[n] : 'TAP THE GRASS TO BUILD', 8, ROW_Y + 25, 8, n && this.towers.length ? comboOf(mates[n - 1], this.pick).color : C.muted, 'left');
+        const full = this.towers.length >= RULE.most, two = [
+          [this.aim !== null ? POWERS[this.aim].name + ': TAP THE ROAD' : tips[this.pick], C.muted],
+          RULE.most ? ['TOWERS: ' + this.towers.length + ' OF ' + RULE.most, full ? C.pink : C.cyan] : [this.towers.length ? list[n] : 'TAP THE GRASS TO BUILD', n && this.towers.length ? comboOf(mates[n - 1], this.pick).color : C.muted],
+        ];
+        let [tx, ty] = B.name;
+        for (const [tip, color] of two) { for (const l of this.lines(tip, B.line)) { this.text(l, tx, ty, 8, color, 'left'); ty += 12; } ty += 5; }
       }
-      this.button(STAT_BTN, 'STATS', '', C.cyan, false);
-      this.button(AUTO_BTN, autoOn ? 'AUTO: ON' : 'AUTO: OFF', '', autoOn ? C.lime : C.violet, autoOn); // Purple when off, so it doesn't look like QUIT NOW.
-      if (this.quitT > 0) this.button(QUIT_BTN, 'YES, QUIT', '', C.pink, true);
-      else this.button(QUIT_BTN, 'QUIT NOW', '', C.muted, false);
+      this.button(B.stats, 'STATS', '', C.cyan, false);
+      this.button(B.auto, autoOn ? 'AUTO: ON' : 'AUTO: OFF', '', autoOn ? C.lime : C.violet, autoOn); // Purple when off, so it doesn't look like QUIT NOW.
+      if (this.quitT > 0) this.button(B.quit, 'YES, QUIT', '', C.pink, true);
+      else this.button(B.quit, 'QUIT NOW', '', C.muted, false);
     },
   };
 
