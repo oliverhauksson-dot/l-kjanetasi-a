@@ -39,6 +39,10 @@
   const rand = (a, b) => a + Math.random() * (b - a);
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const font = (px) => px + 'px "Press Start 2P", monospace';
+  // The language of the page (js/lang.js). Texts are written in English here and in the games: on a Spanish page (es/) they turn
+  // Spanish by themselves when they are shown (js/translate.js). say() is for a text that is measured, cut up or sent before that.
+  const L = { home: '', page: (path) => path, play: (gid) => 'games/' + gid + '.html#play', say: (text) => text, ...window.Lang };
+  const say = L.say;
   // The pages themselves no longer use the pixel letters, so nothing else loads them: fetch them here for the games.
   if (document.fonts && document.fonts.load) document.fonts.load(font(10)).catch(() => {});
   const shuffle = (list) => {
@@ -187,6 +191,7 @@
         if (newer) { delete loading[gid]; reject(new Error('A newer version of the site is out')); return; }
         const s = document.createElement('script');
         s.src = ROOT + 'js/games/' + gid + '.js' + VERSION;
+        if (L.load) { L.load(gid); s.async = false; } // The game's Spanish words first.
         // Not the game? Some school filters answer with a page of their own. Then it is asked for again at the next tap.
         s.onload = () => { if (GAMES[gid]) { resolve(GAMES[gid]); return; } delete loading[gid]; s.remove(); reject(new Error('Game did not register: ' + gid)); };
         s.onerror = () => { delete loading[gid]; s.remove(); reject(new Error('Could not load ' + gid)); };
@@ -283,7 +288,7 @@
   let banner = null;
   function showBanner(text, opt = {}) {
     if (!game) return;
-    const b = { text, color: opt.color || C.amber, sub: opt.sub || '', size: opt.size || 18,
+    const b = { text: say(text), color: opt.color || C.amber, sub: say(opt.sub || ''), size: opt.size || 18,
       y: opt.y ?? game.H * 0.32, x: game.W / 2, s: 1, a: 1 };
     const hold = opt.hold ?? 900;
     banner = b;
@@ -401,13 +406,13 @@
     const s = shareInfo; if (!s || justOver()) return;
     const what = s.label.toLowerCase();
     const own = game && game.shareText ? game.shareText(s) : null;
-    const text = own || (s.day
+    const text = say(own || (s.day
       ? 'My ' + what + ' in today\'s jurtu.com Daily Challenge (' + s.title + '): ' + fmt(s.board, s.score) + '. Can you beat it?'
-      : 'My ' + what + ' in ' + s.title + ' on jurtu.com: ' + fmt(s.board, s.score) + '. Can you beat it?');
+      : 'My ' + what + ' in ' + s.title + ' on jurtu.com: ' + fmt(s.board, s.score) + '. Can you beat it?'));
     const me = player.get() || {};
     // The link goes to the game's own page, wherever the game was played, so the preview in a chat app shows that
     // game's picture and name (the front page would show the site's picture). A Daily Challenge goes to the front page.
-    const page = ROOT + (s.day ? '' : 'games/' + s.id + '.html');
+    const page = ROOT + (s.day ? L.home : L.page('games/' + s.id + '.html'));
     const url = page + (s.day ? '?daily&on=' + s.day : '?play=' + s.id) + (s.board !== s.id ? '&board=' + s.board : '') + '&beat=' + s.score + (me.name ? '&from=' + encodeURIComponent(me.name) : '');
     if (window.track) window.track('share', { game_name: s.id });
     emit('shared', { id: s.id });
@@ -436,7 +441,7 @@
         if (justOver()) return; // A last tap in the game, not a choice.
         if (window.track) window.track('play_next', { game_name: gid, from: id });
         // On a game's own page, the next game opens on its own page (#play starts it there right away).
-        if (PAGE) location.href = ROOT + 'games/' + gid + '.html#play'; else switchGame(gid);
+        if (PAGE) location.href = ROOT + L.play(gid); else switchGame(gid);
       });
       b.addEventListener('pointerenter', () => load(gid).catch(() => {}), { once: true });
       row.appendChild(b);
@@ -1252,7 +1257,7 @@
     loadTab();
   }
   function subBoards() {
-    return [...$c('.menu [data-boards]')].flatMap((card) => card.dataset.boards.split(',').map((b) => { const [bid, name] = b.split(':'); return { id: bid, name, card }; }));
+    return [...$c('.menu [data-boards]')].flatMap((card) => card.dataset.boards.split(',').map((b) => { const [bid, name] = b.split(':'); return { id: bid, name: say(name), card }; }));
   }
   // A history step for the Leaderboard and My badges screens, so the phone's back button goes back to the games
   // (js/sidebar.js closes the screen when that happens) instead of leaving the site.
@@ -1705,7 +1710,7 @@
       clearTimeout(late);
       if (ask !== openAsk) return; // Another game was picked in the meantime.
       if (newer) { // This page is from before the last update: load it again, with the game that was picked.
-        if (PAGE === gid) { location.hash = 'play'; location.reload(); } else location.replace(ROOT + (day ? '?daily' : '?play=' + gid));
+        if (PAGE === gid) { location.hash = 'play'; location.reload(); } else location.replace(ROOT + L.home + (day ? '?daily' : '?play=' + gid));
         return;
       }
       game = null;
@@ -1723,7 +1728,7 @@
     screen.style.setProperty('--c', game.color);
     $('#gtitle').textContent = game.title + (daily ? ' · Daily' : ''); $('#slabel').textContent = game.label;
     $('#blabel').textContent = game.bestLabel || (game.lowerWins ? 'Fewest' : 'Best');
-    showNum(bestEl, fmtBest(game.boardId || gid)); $('#hint').innerHTML = game.hint + (!PAGE && !daily && cardOf(gid) ? ' <a href="' + ROOT + 'games/' + gid + '.html">Tips and full guide</a>' : ''); // On the front page: the way to the game's own page.
+    showNum(bestEl, fmtBest(game.boardId || gid)); $('#hint').innerHTML = say(game.hint) + (!PAGE && !daily && cardOf(gid) ? ' <a href="' + ROOT + L.page('games/' + gid + '.html') + '">Tips and full guide</a>' : ''); // On the front page: the way to the game's own page.
     $('#mem').hidden = !game.dom; cv.hidden = !!game.dom;
     watchStart();
     if (!game.dom) {
@@ -1822,7 +1827,7 @@
     if (!dailyBox) return; // The box (_includes/daily-box.html) is only on the front page and on Word Ladder's own page.
     // Word Ladder is only the daily, not a game in the list, so it has no card: its name and picture are in the box itself.
     dailyBox.style.setProperty('--c', 'var(--lime)');
-    $('#dday').textContent = new Date(day + 'T12:00:00Z').toLocaleDateString('en', { month: 'short', day: 'numeric', timeZone: 'UTC' }).toUpperCase();
+    $('#dday').textContent = new Date(day + 'T12:00:00Z').toLocaleDateString(document.documentElement.lang, { month: 'short', day: 'numeric', timeZone: 'UTC' }).toUpperCase();
     dailyBox.hidden = false;
     // Today's two words and par come from the game file, and so does this device's result for today.
     const words = $('#dwords'), lead = $('#dlead');
@@ -1831,7 +1836,7 @@
     load(gid).then((g) => {
       if (dailyShown !== day) return;
       const p = g.daily(day), r = g.result(day);
-      words.textContent = p.start.toUpperCase() + ' TO ' + p.target.toUpperCase() + ' ';
+      words.textContent = p.start.toUpperCase() + say(' TO ') + p.target.toUpperCase() + ' ';
       const par = document.createElement('span'); par.className = 'dpar'; par.textContent = 'PAR ' + p.par; words.appendChild(par);
       lead.textContent = !r ? 'Not climbed yet today.'
         : r.ok ? 'You did it in ' + r.n + ' step' + (r.n === 1 ? '' : 's') + ' for ' + r.s.toLocaleString('en') + ' points. A new ladder comes at midnight.'
@@ -2106,6 +2111,7 @@
   const inFile = () => { const s = document.currentScript; return !!s && s.src.startsWith(new URL(ROOT + 'js/games/', location.href).href); };
   window.Arcade = {
     ctx, C, $, rand, clamp, font, shuffle, cached, dropLayers, store, sfx, setScore,
+    say, // A text in the language of the page. Only for a text that a game measures or cuts into lines or letters itself, before it draws it.
     // Only for the game files, while they load (each one takes them at its first line). Not for somebody who types in the browser's console.
     get over() { return inFile() ? over : undefined; }, ended,
     tween, pop, shake, calm, banner: showBanner, // Smooth animation: see "Smooth animation" above.

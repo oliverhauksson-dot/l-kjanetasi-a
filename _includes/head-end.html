@@ -4,7 +4,15 @@
      A page with nothing to read (404.html) passes ads="off": Google's rules don't allow ads there.
      A page without the menu (_includes/nav.html) passes side="off", so it doesn't load the sidebar's look and code, nor the
      Talk to Jurtu button (js/talk.js), the private chat with the owner of the site. -->
-<link rel="icon" href="{{ include.root }}icons/icon-192.png" type="image/png" sizes="192x192">
+{% include langs.html %}{% if lang_both %}<!-- The same page in English and in Spanish, for Google and for the language button (js/lang.js, which must not wait: it opens the right one). -->
+<link rel="alternate" hreflang="en" href="https://jurtu.com/{{ lang_path }}">
+<link rel="alternate" hreflang="es" href="https://jurtu.com/es/{{ lang_path }}">
+<link rel="alternate" hreflang="x-default" href="https://jurtu.com/{{ lang_path }}">
+{% endif %}<script src="{{ include.root }}js/lang.js?v={{ site.time | date: '%s' }}"></script>
+{% if lang_here == "es" %}<!-- Spanish for the words that the scripts write. Before the other scripts, so it is there when they start. -->
+<script src="{{ include.root }}js/translate.js?v={{ site.time | date: '%s' }}" defer></script>
+<script src="{{ include.root }}js/es/words.js?v={{ site.time | date: '%s' }}" defer></script>
+{% endif %}<link rel="icon" href="{{ include.root }}icons/icon-192.png" type="image/png" sizes="192x192">
 <link rel="icon" href="{{ include.root }}icons/favicon.svg" type="image/svg+xml">
 <link rel="manifest" href="{{ include.root }}manifest.webmanifest">
 <link rel="apple-touch-icon" href="{{ include.root }}icons/apple-touch-icon.png">

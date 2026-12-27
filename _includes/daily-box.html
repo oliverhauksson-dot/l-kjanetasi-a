@@ -8,7 +8,7 @@
         <p class="dwords" id="dwords">&nbsp;</p>
         {% unless include.own %}<p>One word puzzle a day, the same for everyone. Change one letter at a time to climb from the first word to the last.</p>{% endunless %}
         <p class="dlead" id="dlead">&nbsp;</p>
-        {% unless include.own %}<p class="dmore"><a href="games/ladder.html">Daily Word Ladder: rules and yesterday's answer</a></p>{% endunless %}
+        {% unless include.own %}<p class="dmore"><a href="{{ include.root }}games/ladder.html">Daily Word Ladder: rules and yesterday's answer</a></p>{% endunless %}
       </div>
       <button id="dplay">▶ PLAY</button>
       {% unless include.own %}<div class="who" id="who"></div>{% endunless %}

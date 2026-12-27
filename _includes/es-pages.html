@@ -1,0 +1,1 @@
+{% for p in site.pages %}{% assign es_start = p.url | slice: 0, 4 %}{% if es_start == "/es/" %}|{{ p.url | remove_first: "/es/" }}|{% endif %}{% endfor %}
