@@ -936,7 +936,8 @@
     if (v.tall) { v.H = Math.round(clamp(400 / r, 560, 800)); v.W = Math.round(Math.max(400, v.H * r)); }
     else if (v.small) { v.H = 400; v.W = Math.round(clamp(400 * r, 560, 1000)); } // A phone on its side: fewer pixels, so everything is big enough for a finger.
     else { v.H = 560; v.W = Math.round(clamp(560 * r, 560, 1120)); }
-    v.SURF = Math.round(v.H * (v.tall ? 0.318 : 0.33)); v.BOTTOM = v.H - (v.small ? 32 : 44); v.DOCK = Math.round(clamp(v.W * 0.13, 96, 124)); v.DECK = v.SURF - 22;
+    v.SURF = Math.round(v.H * (v.tall ? 0.318 : 0.33)); v.BOTTOM = v.H - (v.tall ? 80 : v.small ? 32 : 44); // On a phone the buttons fill the whole width: they stand on the sand.
+    v.DOCK = Math.round(clamp(v.W * 0.13, 96, 124)); v.DECK = v.SURF - 22;
     V = v; Arcade.dropLayers((k) => k.startsWith('fish/')); // Painted for the old shape.
   }
   const hands = () => ({ x: V.DOCK - 26, y: V.DECK - 32 });  // Where the fisher holds the rod.
@@ -1204,7 +1205,7 @@
     color: 'var(--cyan)', title: 'Fishing', label: 'Points', quietScore: true,
     intro: 'Find every fish in six places, or play one quick round for points.',
     hint: 'Hold <kbd>Space</kbd> (or touch) to cast, tap to hook, hold to reel. <kbd>P</kbd> to pause',
-    mode: 'menu', linked: false, panel: null, news: [], part: 1, partT: 0, next: 'clear', missed: {}, streak: 0, caughtToday: 0, uncounted: 0, t: 0,
+    mode: 'menu', linked: false, panel: null, news: [], part: 1, partT: 0, next: 'clear', missed: {}, streak: 0, caughtToday: 0, t: 0,
 
     reset() {
       load();
@@ -1258,7 +1259,7 @@
     arrive(id) {
       if (world.place !== id || !this.came) { this.came = true; this.missed = {}; if (!me.m.fish) { this.part = 1; this.partT = 0; } world.set(id, this.hour(), me.m.fish ? this.roll(id, this.part) : 'clear'); this.next = this.roll(id, (this.part + 1) % 4); }
       this.fish = []; for (let i = 0; i < this.crowd(); i++) this.spawn(rand(V.DOCK + 50, V.W - 20));
-      if (id === 'pine' && !me.m.boot) this.thing = { kind: 'boot', x: rand(0.5, 0.9) * V.W, y: V.BOTTOM - 6 };
+      if (id === 'pine' && !me.m.boot) this.thing = { kind: 'boot', x: this.bed(), y: V.BOTTOM - 6 };
     },
 
     /* ---------- The hours and the weather ---------- */
@@ -1272,7 +1273,7 @@
       this.part = (this.part + 1) % 4; this.partT = 0; const was = world.sky; world.sky = this.next; this.next = this.roll(world.place, (this.part + 1) % 4);
       if (!this.part) { me.m.days++; save(); this.dayDone(); }
       // Fish that do not like it now swim away, the ones that were waiting for it come.
-      for (const f of this.fish) if (!f.rumour && !f.secret && f !== this.eng && !this.fits(f.kind)) f.leave = true;
+      for (const f of this.fish) if (!f.rumour && f !== this.eng && !this.fits(f.kind)) f.leave = true;
       const p = PARTS[this.part], w = WEATHER[world.sky].name, fresh = this.mode === 'adv' && pageOf(world.place).find((id) => !has(id) && FISH[id].tier !== 'secret' && (FISH[id].sky || FISH[id].when) && this.fits(id));
       if (this.mode === 'adv') this.tell((was === world.sky ? p.name : p.name + ': ' + w) + (fresh ? '. Something new is here!' : ''), signOf(world.sky, p.id), fresh ? 4 : 2.4);
     },
@@ -1454,7 +1455,7 @@
       const f = this.eng;
       if (why === 'snap') { this.say('SNAP!', 'The line was too tight', '#ff6b9a', 1.4); snd.snap(); this.shake = 0.3; }
       else { this.say('It got away!', 'Don\'t let the line go slack', '#ffc21a', 1.4); snd.lost(); }
-      if (f.junk) { if (f.kind === 'chest') this.thing = { kind: 'chest', x: clamp(f.x, V.DOCK + 60, V.W - 30), y: V.BOTTOM - 6 }; } // A chest sinks back to the bottom.
+      if (f.junk) { if (f.kind === 'chest') this.thing = { kind: 'chest', x: this.bed(clamp(f.x, V.DOCK + 60, V.W - 34)), y: V.BOTTOM - 6 }; } // A chest sinks back to the bottom.
       else { f.state = 'flee'; f.dir = 1; f.fleeT = 2; f.cool = 8; }
       this.streak = 0; this.eng = null; this.lure = null;
       this.state = 'lost'; this.lostT = 1.4;
@@ -1518,7 +1519,15 @@
       if (note) { const p = notes.find((q) => q.id === world.place) || notes[0]; me.n.push(p.id); out.note = p.id; } else if (things.length) { out.decor = this.pick(things); me.d.push(out.decor); }
       me.m.chest++; this.brought(was); save(); Arcade.stat('treasure'); return out;
     },
-    drop(kind) { this.thing = { kind, x: rand(V.DOCK + 90, V.W - 34), y: V.BOTTOM - 6, born: this.t }; },
+    // Where a boot or a chest lies on the bottom. On a wide screen the buttons are in the middle, and nothing hides behind them.
+    bed(x) {
+      const { W, DOCK } = V, left = W / 2 - 250, right = W / 2 + 250, a = DOCK + 80, b = W - 34; if (V.tall || right > b - 40) return x || rand(a, b);
+      return x && (x < left || x > right) ? x : left > a + 20 && Math.random() < 0.3 ? rand(a, left) : rand(right, b);
+    },
+    drop(kind) {
+      this.thing = { kind, x: this.bed(), y: V.BOTTOM - 6, born: this.t };
+      if (kind === 'chest' && me.m.chest < 2) this.tell('A treasure chest! Drop your hook next to it.', 'chest', 6);
+    },
     // On to the next cast, after the card with the catch.
     go() {
       if (this.mode === 'round' && this.left <= 0) return this.finish();
@@ -1609,7 +1618,7 @@
           if (L.bx < V.DOCK + 12) { this.lure = null; this.eng = null; this.state = 'aim'; if (this.held) { this.state = 'charge'; this.charge = 0; this.chargeT = 0; } }
         }
         this.waitT += dt;
-        this.snag(dt); if (this.adv) this.lateGuests(dt);
+        this.snag(dt); if (this.adv && this.lure) this.lateGuests(dt); // No line any more when it was just wound in all the way.
       } else if (s === 'fight') this.fight(dt);
       else if (s === 'lift') { this.liftT += dt; if (this.liftT > 0.5) { this.state = 'show'; this.showT = 0; this.cardIn(); if (this.landed.kind === 'chest') { this.state = 'aim'; this.landed = null; this.show('chest'); } } }
       else if (s === 'show') { this.showT += dt; const l = this.landed, stay = this.adv && (l.fresh || l.record || TOP3.includes(l.tier)); if (this.showT > (stay ? 9 : this.adv ? 2.3 : 1.9)) this.go(); }
@@ -1636,12 +1645,11 @@
       if (r.at === p && !r.done && !this.fish.some((f) => f.rumour)) {
         this.rumourT += dt; if (this.rumourT > 14) { this.rumourT = 0; const f = this.add(r.id, 1.3); f.rumour = true; f.y = f.ty = clamp(L.hy + rand(-30, 30), V.SURF + 30, V.BOTTOM - 16); this.tell('Look! ' + FISH[r.id].name + '!', 'rumour'); snd.tune([523, 659, 784, 1047], 'triangle', 0.05, 0.12, 0.3); }
       }
-      if (this.eng) { this.topT = 0; return; }
+      this.secretT += dt; if (this.eng) { this.topT = 0; return; }
       this.topT = L.hy < V.SURF + 22 ? this.topT + dt : 0;
-      const id = { pine: 'bootfish', frost: 'yeti', marsh: 'ghost', coral: 'duck', ember: 'dragon', deep: 'serpent' }[p], h = world.hour;
+      const id = { pine: 'bootfish', frost: 'yeti', marsh: 'ghost', coral: 'duck', ember: 'dragon', deep: 'serpent' }[p];
       if (there(id)) return;
-      this.secretT += dt;
-      if (has(id) && this.secretT < 100) return; // An old friend: it does come again, but not all the time.
+      if (has(id) && this.secretT < 45) return; // An old friend: it does come again, but not all the time.
       const ready = { pine: () => me.g === 'boot' && this.secretT > 5, frost: () => this.fits('yeti') && this.secretT > 1.5, marsh: () => this.fits('ghost') && this.secretT > 6, coral: () => this.topT > 3.5, ember: () => this.streak >= 3, deep: () => full('deep') && this.secretT > 16 }[p]();
       if (!ready) return;
       this.secretT = -12; const f = this.add(id, 0.85 + 0.35 * Math.random(), clamp(side(), V.DOCK + 50, V.W + 30)); f.secret = true; f.dir = f.x < L.hx ? 1 : -1; f.y = f.ty = id === 'duck' ? V.SURF + 2 : clamp(L.hy + rand(-40, 40), V.SURF + 26, V.BOTTOM - 20);
@@ -1650,8 +1658,9 @@
     taste(f) {
       if (!this.adv) return 0.45;
       if (me.g === 'boot') return f.kind === 'bootfish' ? 1 : f.rumour ? 0.6 : 0;
+      if (f.kind === 'duck') return this.lure.hy < V.SURF + 40 ? 1 : 0; // It can't dive.
       if (f.rumour || f.secret) return 1;
-      const t = FISH[f.kind], more = me.m.fish < 3 ? 0.3 : 0; return (t.like === me.g ? 0.82 : me.g === 'lure' && !['common', 'uncommon'].includes(t.tier) ? 0.8 : 0.4) + more;
+      const t = FISH[f.kind], more = me.m.fish < 3 ? 0.3 : 0; return ((t.like === me.g ? 0.82 : me.g === 'lure' && !['common', 'uncommon'].includes(t.tier) ? 0.8 : 0.4) + more) * (this.fish.some((o) => o.rumour || o.secret) ? 0.35 : 1); // They make room for a special guest.
     },
     swim(dt) {
       const L = this.lure, fishable = this.state === 'wait' && L, W = V.W;
@@ -1664,7 +1673,7 @@
           if (f.retarget <= 0) { const [a, b] = this.band(f.kind); f.ty = rand(a, b); f.retarget = rand(2, 5); }
           if (f.kind === 'duck') f.y = V.SURF - 4 + world.wave(f.x); else f.y += (f.ty - f.y) * dt * 0.5 + Math.sin(this.t * 2 + f.wob) * 6 * dt;
           if (f.leave) { f.dir = 1; continue; }
-          if (f.x < V.DOCK + 30 && f.dir < 0) f.dir = 1;
+          if (f.x < V.DOCK + 30 && f.dir < 0) f.dir = 1; if ((f.rumour || f.secret) && f.x > W - 24) f.dir = -1; // A special guest stays until it is caught.
           if (Math.random() < dt * 0.08) f.dir = -f.dir;
           // Notice the hook?
           if (fishable && !this.eng && !f.cool && !this.held) {
@@ -1708,7 +1717,7 @@
       }
       // Fish that swim off the side are replaced by new ones.
       const before = this.fish.length, n = this.crowd();
-      this.fish = this.fish.filter((f) => f === this.eng || !(f.x > W + 40 + stats(f.kind).len && f.dir > 0) && !(f.x < -60));
+      this.fish = this.fish.filter((f) => f === this.eng || f.rumour || !(f.x > W + 40 + stats(f.kind).len && f.dir > 0) && !(f.x < -60));
       for (let i = this.fish.length; i < n; i++) if (Math.random() < (before > this.fish.length ? 1 : dt * 0.6)) this.spawn();
       if (!this.thing && this.state !== 'fight' && !(this.eng && this.eng.junk) && this.mode !== 'menu' && !this.panel && Math.random() < dt * 0.05) {
         if (!this.adv) this.thing = { kind: 'boot', x: rand(170, 360), y: V.BOTTOM - 6 };
@@ -1884,7 +1893,7 @@
       const { W, H, small } = V, s = this.state, round = this.mode === 'round';
       if (round) {
         const secs = Math.ceil(this.left), low = this.left <= 10 && this.left > 0, red = low && Math.floor(this.t * 4) % 2 === 0;
-        sheet(W - 90, 10, 80, 36, 10, red ? '#ff6f87' : PAPER); icon('clock', W - 72, 28, 0.8); text('0:' + String(secs).padStart(2, '0'), W - 35, 28, 20, { max: 46 });
+        sheet(W - 90, 10, 80, 36, 10, red ? '#ff6f87' : PAPER); icon('clock', W - 72, 28, 0.8); text(secs > 59 ? '1:00' : '0:' + String(secs).padStart(2, '0'), W - 35, 28, 20, { max: 46 });
         if (this.firstCast) button('home', 10, 10, 40, 36, { icon: 'home' }, () => { snd.page(); this.toMenu(); });
         else { sheet(10, 10, 70, 36, 10); fishIn('perch', 30, 28, 28, 22, 0); text('x' + this.count, 60, 28, 17, { max: 32 }); }
       } else { const free = s === 'aim', p = PARTS[this.part], h = world.hour, late = h >= 23 || h < 1.6; kept('top', 0, 0, W, 60, [world.place, found(), free, p.id, late, world.sky, this.next, Math.round(this.partT / p.secs * 130)].join(), () => { this.drawPlace(free); this.drawChip(late ? 'Midnight' : p.name); }); }
@@ -1915,18 +1924,18 @@
     },
     drawToast() {
       const t = this.toast, a = clamp(Math.min(t.life * 3, (t.max - t.life) * 5), 0, 1), size = 16, w = Math.min(V.W - 24, widthOf(t.a, size) + (t.icon ? 58 : 30)), x = (V.W - w) / 2, y = 60 - (1 - a) * 12;
-      g.save(); g.globalAlpha = a; sheet(x, y, w, 32, 16, '#ffffff'); if (t.icon) { if (t.icon === 'rumour') star(x + 21, y + 16, 11, this.t); else icon(t.icon, x + 21, y + 16, 0.95); } text(t.a, x + (t.icon ? 38 : 15), y + 16, size, { align: 'left', max: w - (t.icon ? 52 : 28) }); g.restore();
+      g.save(); g.globalAlpha = a; sheet(x, y, w, 32, 16, '#ffffff'); if (t.icon) { if (t.icon === 'rumour') star(x + 21, y + 16, 11, this.t); else if (t.icon === 'chest') { g.translate(x + 21, y + 25); g.scale(0.5, 0.5); chestArt(0); g.scale(2, 2); g.translate(-x - 21, -y - 25); } else icon(t.icon, x + 21, y + 16, 0.95); } text(t.a, x + (t.icon ? 38 : 15), y + 16, size, { align: 'left', max: w - (t.icon ? 52 : 28) }); g.restore();
     },
     // What there is to do next, in one line.
     goal() {
-      const next = PLACES.find((p) => !openPlace(p.id)), left = IDS.length - found(); if (me.m.fish < 2) return 'HOLD ANYWHERE TO CAST';
+      const next = PLACES.find((p) => !openPlace(p.id)), left = IDS.length - found(); if (me.m.fish < 2) return 'HOLD ANYWHERE TO CAST'; if (this.thing && this.thing.kind === 'chest') return 'There is treasure down there!';
       if (next) { const n = next.need - found(); return n + ' more new fish and ' + next.name + ' opens'; }
       return left ? left + ' fish are still hiding' : 'You found every fish!';
     },
     // The five buttons at the bottom, only while no line is out.
     drawBar() {
-      const { W, H, tall, small } = V, w = tall ? 70 : 84, h = small ? 50 : 58, gap = tall ? 6 : 8, y = H - h - (small ? 10 : 14), all = [['bait', 'BAIT', null, this.fresh1('b', BAIT.filter((b) => b.goal && hasBait(b.id)))], ['book', 'BOOK', 'book', this.newInBook], ['tank', 'TANK', 'tank', this.fresh1('d', me.d.map((id) => ({ id })))], ['map', 'MAP', 'map', this.fresh1('p', PLACES.filter((p) => p.need && openPlace(p.id)))], ['rest', 'REST', 'rest']], x = (W - all.length * w - (all.length - 1) * gap) / 2;
-      kept('bar', 0, y - 46, W, H - y + 46, all.map((o) => (o[3] ? 1 : 0)).join('') + me.g + this.goal(), () => { this.pill(this.goal(), y - 24); all.forEach(([id, label, ic, mark], i) => { const q = x + i * (w + gap); button(id, q, y, w, h, { c: [YELLOW, '#ff8fb0', '#7fdcff', '#a6e36a', '#ffb36b'][i], ink: true, mark, draw: () => { if (ic) icon(ic, q + w / 2, y + h * 0.4, 0.98); else lure(me.g, q + w / 2, y + h * 0.4, 0.82); text(label, q + w / 2, y + h - 11, 14); } }, () => (id === 'rest' ? this.rest() : this.show(id))); }); });
+      const { W, H, tall, small } = V, w = tall ? 70 : 84, h = small ? 50 : 58, gap = tall ? 6 : 8, y = H - h - (small ? 10 : 14), all = [['bait', 'BAIT', null, this.fresh1('b', BAIT.filter((b) => b.goal && hasBait(b.id)))], ['book', 'BOOK', 'book', this.newInBook], ['tank', 'TANK', 'tank', this.fresh1('d', me.d.map((id) => ({ id })))], ['map', 'MAP', 'map', this.fresh1('p', PLACES.filter((p) => p.need && openPlace(p.id)))], ['rest', 'REST', 'rest']], x = (W - all.length * w - (all.length - 1) * gap) / 2, up = tall && this.thing ? 58 : 24; // up: the line about what to do next stays clear of what lies on the bottom.
+      kept('bar', 0, y - 80, W, H - y + 80, all.map((o) => (o[3] ? 1 : 0)).join('') + me.g + up + this.goal(), () => { this.pill(this.goal(), y - up); all.forEach(([id, label, ic, mark], i) => { const q = x + i * (w + gap); button(id, q, y, w, h, { c: [YELLOW, '#ff8fb0', '#7fdcff', '#a6e36a', '#ffb36b'][i], ink: true, mark, draw: () => { if (ic) icon(ic, q + w / 2, y + h * 0.4, 0.98); else lure(me.g, q + w / 2, y + h * 0.4, 0.82); text(label, q + w / 2, y + h - 11, 14); } }, () => (id === 'rest' ? this.rest() : this.show(id))); }); });
     },
     // Is there something in this list that wasn't looked at yet?
     fresh1(k, all) { return all.some((o) => !me.seen.includes(k + o.id)); },
@@ -1993,18 +2002,19 @@
     },
     shut() {
       const p = this.panel; if (!p) return; this.down = null; this.sel = ''; this.hot = ''; btns.length = 0; ctx.canvas.style.cursor = '';
-      if (p.fish) { p.fish = null; snd.page(); return; }
+      if (p.fish) { this.sel = 'f' + p.fish; p.fish = null; snd.page(); return; }
       if (p.pick) { this.show('tank'); return; }
       if (p.id === 'news') { this.news.shift(); if (this.news.length) { this.show('news'); return; } }
       this.panel = null; snd.page(); if (p.id === 'chest' && this.news.length) this.show('news');
     },
     menuKey(e) {
-      const dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.code], at = btns.find((b) => b.id === this.sel), first = btns.find((b) => b.id === (this.panel ? 'ok' : 'adv'));
+      const dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.code], p = this.panel, find = (id) => btns.find((b) => b.id === id), at = find(this.sel), main = find(p ? 'ok' : 'adv');
+      const first = main || find({ book: p.fish ? 'next' : 'tab' + p.tab, map: 'go' + world.place, bait: 'b' + me.g, tank: p.decor ? 'tDECOR' : 'tFISH' }[p.id]) || btns[0]; // Where the arrows start.
       if (dir) {
         this.keys = true; let best = null, far = 1e9; const x = at && at.x + at.w / 2, y = at && at.y + at.h / 2;
         if (at) for (const b of btns) { const dx = b.x + b.w / 2 - x, dy = b.y + b.h / 2 - y, on = dx * dir[0] + dy * dir[1], off = Math.abs(dx * dir[1] + dy * dir[0]); if (b !== at && on > 4 && on + off * 2.4 < far) { far = on + off * 2.4; best = b; } }
-        this.sel = (best || at || first || btns[0] || { id: '' }).id; snd.nibble();
-      } else if ((e.code === 'Enter' || e.code === 'Space') && !e.repeat) { const b = this.keys && at ? at : first; if (b) { snd.tap(); b.go(); } else if (btns[0]) { this.keys = true; this.sel = btns[0].id; } }
+        this.sel = (best || at || first || { id: '' }).id; snd.nibble();
+      } else if ((e.code === 'Enter' || e.code === 'Space') && !e.repeat) { const b = this.keys && at ? at : main; if (b) { snd.tap(); b.go(); } else if (first) { this.keys = true; this.sel = first.id; } }
       else if (this.panel && !e.repeat && ['KeyB', 'KeyF', 'KeyA', 'KeyT', 'KeyM'].includes(e.code) && this.panel.id !== 'chest' && this.panel.id !== 'news') this.shut();
     },
     drawPanel() {
@@ -2028,9 +2038,9 @@
 
     /* ---------- The start menu ---------- */
     drawMenu() {
-      const { W, H, SURF, DOCK, tall, small } = V, n = found(), best = Arcade.store.get('fishing'), r = rumour(), cx = tall ? W / 2 : (DOCK + W) / 2 + 6;
+      const { W, H, SURF, DOCK, tall, small } = V, n = found(), best = Arcade.store.get('fishing'), r = rumour(), cx = tall ? W / 2 + 20 : (DOCK + W) / 2 + 6;
       // The name of the game rocks on the waves.
-      const size = tall ? 66 : small ? 54 : 84, word = [...'FISHING'], left = cx - (widthOf('FISHING', size) + 18) / 2, y = tall ? 62 + (H - 560) * 0.12 : small ? 46 : 78, t = calm() ? 0 : this.t, edges = [], tops = [];
+      const size = tall ? 66 : small ? 54 : 84, word = [...'FISHING'], left = cx - (widthOf('FISHING', size) + 18) / 2, y = tall ? 46 + (H - 560) * 0.16 : small ? 46 : 78, t = calm() ? 0 : this.t, edges = [], tops = [];
       let x = left; word.forEach((l, i) => { // First the dark edge of every letter, then the letters: painted once each.
         const w = widthOf(l, size), pw = w + size * 0.5, ph = size * 1.4, at = [x + w / 2, y + Math.sin(t * 2 + i * 0.7) * 3.4, Math.sin(t * 1.4 + i) * 0.03]; x += w + 3;
         for (const top of [0, 1]) (top ? tops : edges).push([at, pw, ph, painted('letter' + i + top, pw, ph, () => { g.translate(pw / 2, ph / 2); if (top) text(l, 0, 0, size, { c: shade(0, -size * 0.4, 0, size * 0.4, '#fff7c2', '#ffc93c') }); else for (const d of [5, 0]) text(l, 0, d, size, { c: INK, line: INK, lw: size * 0.22 }); })]);
@@ -2222,8 +2232,8 @@
     },
   });
 
-  // The player's name was put in, or the save of another device came in: read it again.
-  for (const what of ['own', 'saves']) if (Arcade.on) Arcade.on(what, () => { if (!me) return; load(); const now = Arcade.current && Arcade.current(); if (now && now.id === 'fishing') { game.labels(); if (game.panel && game.panel.id === 'tank') game.fillTank(); if (game.mode === 'menu') game.toMenu(); } });
+  // Another player is on this device now, or the save of another device came in: read it again.
+  for (const what of ['own', 'saves']) if (Arcade.on) Arcade.on(what, () => { if (!me) return; load(); const now = Arcade.current && Arcade.current(); if (now && now.id === 'fishing') { game.labels(); if (game.panel && game.panel.id === 'tank') game.fillTank(); if (game.mode === 'menu' || (game.adv && !openPlace(world.place))) game.toMenu(); } });
 
   Arcade.register('fishing', game);
 })();
