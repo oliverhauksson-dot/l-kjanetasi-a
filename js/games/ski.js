@@ -731,7 +731,7 @@
      card: jump (how high), spin (half turns), flip, grab (a pose), shifty, side (sliding), swap (turning round) or pipe. */
   const LESSONS = [
     { id: 'hop', name: 'HOP', kind: 'hop', need: 3, on: 'open', goal: 'DO 3 HOPS', demo: { jump: 1 },
-      keys: ['HOLD SPACE TO CROUCH DOWN.', 'LET GO TO JUMP.', 'HOLD IT LONGER TO JUMP HIGHER.'], touch: ['SWIPE UP AND KEEP YOUR FINGER DOWN.', 'LIFT IT TO JUMP.', 'WAIT LONGER TO JUMP HIGHER.'] },
+      keys: ['HOLD SPACE TO CROUCH DOWN.', 'LET GO TO JUMP.', 'HOLD IT LONGER TO JUMP HIGHER.'], touch: ['SWIPE UP AND KEEP HOLDING.', 'LIFT IT TO JUMP.', 'WAIT LONGER TO JUMP HIGHER.'] },
     { id: 'grab', name: 'GRAB', kind: 'grab', need: 3, on: 'kick', goal: 'LAND 3 GRABS', demo: { jump: 1.6, grab: 1 },
       keys: ['SKI OVER A KICKER TO FLY.', 'IN THE AIR, HOLD A KEY, 1 TO 9.', 'EACH KEY IS ANOTHER GRAB.'], touch: ['SKI OVER A KICKER TO FLY.', 'IN THE AIR, HOLD THE GRAB BUTTON.', 'EVERY PRESS IS ANOTHER GRAB.'] },
     { id: '180', name: '180', kind: 'spin1', need: 3, on: 'kick', goal: 'LAND 3 SPINS', demo: { jump: 1.5, spin: 1 },
@@ -2028,8 +2028,8 @@
     ownQuality: 1, lowest: false, // The shell leaves the picture quality to this game (see setQuality()); lowest: it can't go lighter.
     twoThumbs: 'steer', // Swapping thumbs keeps you steering: when one lifts and the other is still down, that one takes over.
     quietScore: true, // The score goes up every metre, so coins and jumps get their own sounds instead.
-    intro: 'Pick skis or a snowboard and your outfit, start with a ski jump, then ski down an endless 3D terrain park. Grind rails, slide handrails down the street stairs, fly out of the halfpipe, ski over the village rooftops and hit the mega jump. Grab, spin and flip, land clean, and beat the park challenge in every section. Stay off the fence.',
-    hint: '<kbd>←</kbd> <kbd>→</kbd> to steer and spin. Hold <kbd>Space</kbd>, let go to jump. In the air: <kbd>W</kbd> <kbd>S</kbd> to flip, hold <kbd>1</kbd>-<kbd>9</kbd> or <kbd>E</kbd> to grab, <kbd>Z</kbd> for a shifty. On the snow: <kbd>W</kbd> tuck, <kbd>S</kbd> brake. <kbd>V</kbd> camera, <kbd>P</kbd> pause. Phone: hold a side to steer, swipe up and lift to jump, swipe in the air to flip, hold GRAB to grab, tap it for a shifty',
+    intro: 'Pick skis or a snowboard and your outfit, start with a ski jump, then ski down an endless 3D terrain park. Grind rails, fly out of the halfpipe, ski over the village rooftops, and grab, spin and flip off everything. Win slaloms and trick contests, look out for moose, and race the ghost of your best run. Ski school, your trick book and your medals are in the mountain lodge. Stay off the fence.',
+    hint: '<kbd>←</kbd> <kbd>→</kbd> to steer and spin. Hold <kbd>Space</kbd>, let go to jump. In the air: <kbd>W</kbd> <kbd>S</kbd> to flip, hold <kbd>1</kbd>-<kbd>9</kbd> or <kbd>E</kbd> to grab, <kbd>Z</kbd> for a shifty. On the snow: <kbd>W</kbd> tuck, <kbd>S</kbd> brake. <kbd>F</kbd> photo in a big jump, <kbd>V</kbd> camera, <kbd>P</kbd> pause. Phone: hold a side to steer, swipe up and lift to jump, swipe in the air to flip, hold GRAB to grab, tap it for a shifty, tap PHOTO in a big jump',
 
     // o.school: the number of a lesson, for its practice hill. o.ghost: race your ghost down the mountain of your best run.
     reset(o = {}) {
@@ -2247,7 +2247,7 @@
     gateLayout() {
       const wide = W > H;
       if (!this.locker) {
-        const y = H * (wide ? 0.6 : 0.6), w = wide ? 150 : 168, h = wide ? 34 : 40, race = ghost && !this.rival;
+        const y = H * 0.6, w = wide ? 150 : 168, h = wide ? 34 : 40, race = ghost && !this.rival;
         return { outfit: { x: W / 2 - w - 5, y, w, h }, lodge: { x: W / 2 + 5, y, w, h }, ghost: race ? { x: W / 2 - w - 5, y: y + h + 8, w: w * 2 + 10, h } : null };
       }
       const p = wide ? { x: W * 0.5, y: 14, w: W * 0.5 - 14, h: H - 28 } : { x: 10, y: H * 0.46, w: W - 20, h: H * 0.54 - 10 };
@@ -3670,7 +3670,7 @@
       E.state = 2; this.ev = null; this.bonus += MEDAL_PTS[lvl]; this.keepUp();
       if (lvl) {
         const m = medalsOf(E.type).slice(); m[3 - lvl] = (m[3 - lvl] | 0) + 1; book.md[E.type] = m; this.dirty = true;
-        snd.medal(); this.puff(60, this.x, this.y + 0.5, this.d, 6, 6, this.sparks); Arcade.stat('skimedal');
+        snd.medal(); this.puff(60, this.x, this.y + 0.5, this.d, 6, 6, this.sparks);
         if (lvl === 3) Arcade.stat('skigold');
       } else snd.no();
       banner(MEDAL_NAME[lvl], { color: lvl ? MEDAL_COL[lvl] : '#c9d2ea', sub: what + (lvl ? '  +' + MEDAL_PTS[lvl].toLocaleString('en-US') : ''), size: 15, y: H * 0.3, style: 'slam', hold: 1500 });
@@ -3829,7 +3829,8 @@
       L.got = Math.min(L.les.need, L.got + n);
       if (L.got < L.les.need) { snd.ding(L.got * 3); return; }
       L.end = 0; L.stars = L.slips ? (L.slips > 2 ? 1 : 2) : 3;
-      most('sc', L.les.id, L.stars); this.dirty = true; Arcade.stat('skischool'); snd.medal();
+      most('sc', L.les.id, L.stars); this.dirty = true; snd.medal();
+      if (lessonsDone() === LESSONS.length) Arcade.stat('skischool');
     },
     schoolUpdate(dt) {
       const L = this.school; L.t += dt;
