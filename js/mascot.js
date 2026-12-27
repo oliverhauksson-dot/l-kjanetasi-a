@@ -78,6 +78,7 @@
     pingpong: ['Get in line with the ball. Your bat swings by itself.', 'Slide left and right, tap to serve.', 'Move the mouse left and right, click to serve.'],
     pong: ['Get the ball past the computer.', 'Drag up and down.', 'Move with the mouse or ↑ ↓.'],
     pool: ['The white line shows where the ball will go.', 'Drag to aim, then pull the power bar.', 'Drag to aim, then pull the power bar.'],
+    reactionchain: ['I say a chain of words. Say it back in the same order.', 'Tap the words.', 'Click the words, or press their first letters.'],
     rhythm: ['Jump over the spikes and the gaps.', 'Tap to jump, hold to keep jumping.', 'Press Space to jump, hold it to keep jumping.'],
     runner: ['Jump the icebergs and the trees.', 'Tap to jump, hold to jump higher.', 'Press Space to jump, hold it to jump higher.'],
     ski: ['Ride the rails, do tricks and land clean.', 'Hold a side to steer. Swipe up and let go to jump.', 'Steer with ← →. Hold Space and let go to jump.'],

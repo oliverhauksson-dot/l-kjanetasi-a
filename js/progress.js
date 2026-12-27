@@ -99,7 +99,9 @@
     ['rjfirst', '🎵', 'On the beat', 'Finish a level in Rhythm Jumper.', () => !!P.flags.rjfirst],
     ['rjcombo', '⚡', 'Combo king', 'Get a 50 jump combo in Rhythm Jumper.', () => !!P.flags.rjcombo],
     ['rjall', '🎧', 'Rhythm master', 'Finish all 15 levels of Rhythm Jumper.', () => !!P.flags.rjall],
-    ['jurtufound', '🔎', 'Found you!', 'Find Jurtu 3 times on a day it is hiding.', () => !!P.flags.jurtufound, true], // js/mascot.js, "Secret days".
+    ['chain10', '⛓️', 'Strong link', 'Say back a chain of 10 words in Reaction Chain.', () => !!P.flags.chain10],
+    ['chain20', '🐘', 'Never forgets', 'Say back a chain of 20 words in Reaction Chain.', () => !!P.flags.chain20],
+    ['jurtufound', '🔎', 'Found you!', 'Find Jurtu 3 times on a day he is hiding.', () => !!P.flags.jurtufound, true], // js/mascot.js, "Secret days".
     ['night', '🦉', 'Night owl', 'Finish a game between midnight and 5 am.', () => !!P.flags.night],
     ['sleigh67', '🤷', 'How Did You Find This?', 'Get exactly 67 in Sleigh Ride.', () => !!P.flags.sleigh67, true],
   ];
