@@ -492,8 +492,8 @@
      Upright, and on tablets and computers: the map with the buttons under it. On a phone held sideways: the map on its side in
      the middle, the towers to the left of it and the other buttons to the right, under the two thumbs. side: which of the two.
      MAP: where the map is, and how big (k). MID: the middle of it. MW, MH: how big it is in its own pixels, 40 for a square.
-     B: where each button and list is. Nothing else in this file knows how the phone is held, only the drawings of the cave, the
-     castle and the menus. */
+     B: where each button and list is. The rules of the game know nothing about how the phone is held, only layMap(), turn() and
+     some of the drawings do. */
   const MODES = [{ id: 'normal', n: 1 }, { id: 'week', n: 3 }, { id: 'chal', n: 4 }, { id: 'grind', n: 2 }, { id: 'box', n: 5 }]; // n: how the last mode is saved. (1 and 2 are from before there were five.)
   // The sandbox's tools, over the bottom of the map: ten monsters to send, the wave, the twist, and three ways to start over.
   const SENDS = ['slime', 'bat', 'knight', 'ghost', 'shaman', 'ogre', 'queen', 'golem', 'witch', 'count'];
