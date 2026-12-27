@@ -50,6 +50,8 @@
     get(k) { try { const v = Number(localStorage.getItem('arcade:' + k) ?? NaN); return Number.isFinite(v) ? v : null; } catch (e) { return null; } },
     set(k, v) { try { localStorage.setItem('arcade:' + k, String(v)); } catch (e) {} },
   };
+  let pretend = null; // The storage of a practice round, see pretendStart().
+  const truly = (fn) => (...a) => { const p = pretend; pretend = null; try { return fn(...a); } finally { pretend = p; } }; // fn always works with the real one.
 
   /* ---------- Sound ---------- */
   const sfx = {
@@ -855,12 +857,12 @@
     return low;
   }
   // This device's copy.
-  function collect() {
+  const collect = truly(() => {
     const best = {};
     scoreKeys().forEach((k) => { const v = store.get(k); if (v !== null) best[k] = v; });
     const fish = readJSON('arcade:fishbook', []);
     return { best, progress: readJSON('arcade:progress', {}), fish: Array.isArray(fish) ? fish : [] };
-  }
+  });
   function mergeBest(a, b, low) {
     const out = Object.assign({}, isObj(a) ? a : {});
     for (const [k, v] of Object.entries(isObj(b) ? b : {})) {
@@ -903,7 +905,7 @@
     fish: [...new Set([].concat(a.fish || [], b.fish || []).filter((f) => typeof f === 'string'))],
   });
   // Puts a copy on this device. swap: it's another player's, so scores this device has that the copy doesn't are removed.
-  function writeLocal(d, swap) {
+  const writeLocal = truly((d, swap) => {
     scoreKeys().forEach((k) => {
       if (d.best[k] !== undefined) store.set(k, d.best[k]);
       else if (swap) { try { localStorage.removeItem('arcade:' + k); } catch (e) {} }
@@ -911,7 +913,7 @@
     writeJSON('arcade:progress', d.progress);
     writeJSON('arcade:fishbook', d.fish);
     if (swap) { try { localStorage.removeItem('wingsuit.highScore.v1'); } catch (e) {} } // Wingsuit's own copy of its best score.
-  }
+  });
   /* ----- How far you got inside a game -----
      In these games the player gets further and further (levels, coins, a shop), so the game's own save goes along with the name
      as well: `saves` in the copy on the server, one save per game.
@@ -963,9 +965,9 @@
   const SEEN = 'arcade:saves-seen'; // { by: name, at: { game: save as text } }
   // who: '' for the saves in use now, '@<name>' for the ones that wait for that player (see putAway()).
   const seenSaves = (who, name) => { const s = readJSON(SEEN + who, null); return isObj(s) && s.by === name && isObj(s.at) ? s.at : {}; };
-  const saveOf = (g, who = '') => { const s = readJSON(SAVES[g].key + who, null); return isObj(s) && SAVES[g].ok(s) ? s : null; };
+  const saveOf = truly((g, who = '') => { const s = readJSON(SAVES[g].key + who, null); return isObj(s) && SAVES[g].ok(s) ? s : null; });
   // Puts this device's saves and the server's together, here, and answers what the server should have.
-  function mergeSaves(server, who, name) {
+  const mergeSaves = truly((server, who, name) => {
     const out = isObj(server) ? { ...server } : {}, seen = { ...seenSaves(who, name) }, fresh = [];
     for (const [g, k] of Object.entries(SAVES)) {
       const here = saveOf(g, who), there = isObj(out[g]) && k.ok(out[g]) ? out[g] : null;
@@ -977,9 +979,9 @@
       if (there) seen[g] = t;
     }
     writeJSON(SEEN + who, { by: name, at: seen });
-    if (fresh.length && !who) emit('saves', fresh); // A game that is open reads it again.
+    if (fresh.length && !who && !coach) emit('saves', fresh); // A game that is open reads it again. In a practice round it does that at the end.
     return out;
-  }
+  });
   // The server has these saves now.
   function savesUp(saves, name) {
     const who = (player.get() || {}).name === name ? '' : '@' + name, at = { ...seenSaves(who, name) };
@@ -1633,19 +1635,37 @@
      The first time a game is opened, and from Jurtu's button on the game's own page, Jurtu teaches it by letting the player
      play it: js/practice.js asks for one move after the other, in the real game. In a practice round nothing counts. No score
      is saved or sent, there is no badge, streak, ticket or recording, and a round that is lost starts again by itself.
+     The game also gets a storage of its own (pretendStart()), empty as for a new player: so it begins at its first level, and
+     the player's own levels, coins and records stay as they are, also when the page is closed in the middle.
      coach is what js/practice.js gave to Arcade.practice(), and null in a normal game:
-       saves            the localStorage keys this game writes to. They get their old values back afterwards
+       saves            the localStorage keys of the game that don't start with arcade:<its id>
        seed             the dice of the practice round, so that it goes the same way every time
        speed            how fast the game runs: 1 is normal, and at 0 it stands still (but is drawn)
        did(kind, a, b)  told about everything that happens: an input (see feed()), 'stat' (a badge) or 'ended' (a match)
        lost(score)      the round is over. A second later it starts again
        gone()           the practice is over: the player finished it, skipped it or left the game */
-  let coach = null, savesWere = [];
+  let coach = null;
+  const REAL = window.Storage ? { getItem: Storage.prototype.getItem, setItem: Storage.prototype.setItem, removeItem: Storage.prototype.removeItem } : null;
+  // more: the keys that don't start with arcade:<id>. The best score can still be read: the bar at the top shows it.
+  function pretendStart(more) {
+    if (!REAL) return;
+    const P = Storage.prototype, best = 'arcade:' + id, kept = pretend = new Map();
+    const its = (k) => pretend === kept && (String(k).startsWith(best) || more.includes(String(k)));
+    P.getItem = function (k) { return !its(k) || (k === best && !kept.has(k)) ? REAL.getItem.call(this, k) : kept.has(k) ? kept.get(k) : null; };
+    P.setItem = function (k, v) { if (its(k)) kept.set(String(k), String(v)); else REAL.setItem.call(this, k, v); };
+    P.removeItem = function (k) { if (its(k)) kept.set(String(k), null); else REAL.removeItem.call(this, k); };
+    emit('own', { practice: true }); // Games that keep their save in memory read it again.
+  }
+  function pretendEnd() {
+    if (!pretend) return;
+    pretend = null; Object.assign(Storage.prototype, REAL);
+    emit('own', { practice: true });
+  }
   function practice(c) {
     if (!game || screen.hidden) return null;
-    practiceEnd();
+    practiceEnd(); hideTip();
     coach = c; c.day = daily; daily = null; // The practice for the Daily Word Ladder has a ladder of its own.
-    savesWere = (c.saves || []).map((k) => [k, readText(k)]);
+    pretendStart(c.saves || []);
     if (phase !== 'idle') startGame(); // A game that was going already starts again, as a practice round.
     const mine = () => coach === c;
     return {
@@ -1688,8 +1708,7 @@
   function practiceEnd() {
     const c = coach; if (!c) return;
     coach = null; daily = c.day; Math.random = realRandom;
-    savesWere.forEach(([k, v]) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} });
-    if (savesWere.length) emit('own'); // Games that also keep their save in memory read it again.
+    pretendEnd();
     c.gone();
   }
 

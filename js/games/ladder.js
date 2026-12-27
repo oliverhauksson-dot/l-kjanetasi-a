@@ -132,6 +132,7 @@
       else this.say(up(this.start) + ' to ' + up(this.target) + ' in ' + plural(this.par, 'step'), 2000);
     },
     top() { return this.steps.length ? this.steps[this.steps.length - 1].w : this.start; },
+    next() { const way = bestWay(this.top(), this.target); return way && way.length > 1 ? way[1] : ''; }, // The next word on the shortest way, for Jurtu's practice round (js/practice.js).
     say(text, ms = 1400) {
       this.msg = text; this.msgA = { a: 1, s: 0.4 };
       tween(this.msgA, { s: 1 }, 420, { ease: 'back' });

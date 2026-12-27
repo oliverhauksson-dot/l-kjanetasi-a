@@ -12,13 +12,16 @@
      steps     the moves, see below. Two to four are enough
      begin     for a game that opens on a menu: is asked again and again. Gives a key to press, true when the round is going, or
                nothing to wait a moment
+     wait      what Jurtu says until then, instead of the first move: a function that gives a text, or nothing
      seed      the dice of the practice round. Another number gives another round
      speed     how fast it goes. 1 is normal
-     saves     the localStorage keys the game writes to. The practice puts the old values back
+     nonstop   true: it never stands still, for a game that has to keep up with its music
+     saves     what the game keeps in localStorage under other names than arcade:<id>. The practice never touches what is there: for the
+               game it is as if a new player opened it (see js/arcade.js)
      oops      what Jurtu says when the round is lost
    A step:
      say       what Jurtu asks for. One text, or two: for fingers, and for a mouse and keys. Short: about 45 letters at most.
-               Or a function that gives one, when it depends on what happens
+               Or a function that gives one, when it depends on what happens (nothing: the game isn't there yet)
      caps      the keys to show with it on a computer, like '← → Space'
      hand      what the hand on the game shows on a phone: tap(), hold(), swipe(), drag() or slide(). mouse: the same on a computer
      mark      a place in the game for the arrow to point at: [x, y, how big that thing is]
@@ -50,7 +53,7 @@
 
   const SAY = {
     name: 'PRACTICE', skip: 'SKIP', skipName: 'Skip the practice and play',
-    well: ['Nice!', 'Yes, like that!', 'Great!', 'You are good at this!'], enough: 'Good enough!', oops: 'Oops! Once more.',
+    wait: 'Here we go...', well: ['Nice!', 'Yes, like that!', 'Great!', 'You are good at this!'], enough: 'Good enough!', oops: 'Oops! Once more.',
     done: ['You\'ve got it!', 'Now for real. This one counts.', 'Play'], cheer: 'Off you go!',
     teach: 'TEACH ME', teachName: 'Jurtu: teach me this game in a practice round', howTo: 'How to play',
   };
@@ -63,6 +66,9 @@
   const ARROWS = '← ↑ ↓ →';
 
   /* ---------- Where things are in the games, for the plans below ---------- */
+  // On a phone held sideways, upright games get a wide picture with their buttons and boards at the sides (see wide() in js/arcade.js).
+  // Gives the size of the picture then, and null everywhere else. Only for games that are higher than wide.
+  const turned = (c) => { const s = c.size(); return s.w > s.h ? s : null; };
   const fruit = (c) => [(c.see('food.x') + .5) * 22, (c.see('food.y') + .5) * 22, 11];
   // A ball that bounces between two walls: where it is after it has gone from v0 at speed v for t seconds.
   const bounce = (v0, v, t, lo, hi) => { const w = hi - lo, x = (((v0 - lo + v * t) % (2 * w)) + 2 * w) % (2 * w); return lo + (x > w ? 2 * w - x : x); };
@@ -70,22 +76,26 @@
   const lands = (c) => { const v = c.see('vy'), y = c.see('by'); return v > 0 && y < 398 ? [bounce(c.see('bx'), c.see('vx'), (398 - y) / v, 6, 474), 404, 2] : null; }; // Breakout: where it comes down.
   const nearest = (from, list) => list.filter(Boolean).sort((a, b) => Math.hypot(a[0] - from[0], a[1] - from[1]) - Math.hypot(b[0] - from[0], b[1] - from[1]))[0] || null;
   const tile = (x, y) => [(x + .5) * 22, (y + .5) * 22, 11];
+  const maze = (c, p) => { const t = turned(c); return p && t ? [p[0] + Math.round((t.w - 418) / 2), p[1] - 11, p[2]] : p; }; // Maze Muncher, sideways: the maze is in the middle, half a tile higher.
   const bigDot = (c) => nearest(tile(c.see('pl.x'), c.see('pl.y')), [[1, 2], [17, 2], [1, 15], [17, 15]].map(([x, y]) => c.see('dots.' + y + '.' + x) === 2 && tile(x, y)));
   const blueGhost = (c) => (c.see('fright') > 0 ? nearest(tile(c.see('pl.x'), c.see('pl.y')), [0, 1, 2, 3].map((i) => c.see('ghosts.' + i + '.state') === 'chase' && tile(c.see('ghosts.' + i + '.x'), c.see('ghosts.' + i + '.y')))) : null);
   const over2 = (c) => { const n = c.see('blocks.length'); return Math.abs((c.see('cur.x') ?? 999) - c.see('blocks.' + (n - 1) + '.x')); }; // Stack Tower: how far the block is from the right spot.
   // Ski Runner: the next thing on this slope. And how many are behind you.
   const ice = (c) => {
     const s = 'slopes.' + c.see('seg'), u = c.see('u'); if (c.see('turn.t') !== undefined) return null;
-    for (let i = 0; i < 20; i++) { const o = c.see(s + '.obs.' + i + '.u'); if (o === undefined) return null; if (o > u - 14) return { far: o - u, x: c.see(s + '.x') + c.see(s + '.d') * o, y: c.see(s + '.y') + o * c.see(s + '.slope') - c.see(s + '.obs.' + i + '.h') - c.see('camY') }; }
+    const t = turned(c), dx = t ? (t.w - 400) / 2 : 0, dy = t ? -58 : 0; // Sideways the run is in the middle, and starts a bit higher.
+    for (let i = 0; i < 20; i++) { const o = c.see(s + '.obs.' + i + '.u'); if (o === undefined) return null; if (o > u - 14) return { far: o - u, x: dx + c.see(s + '.x') + c.see(s + '.d') * o, y: dy + c.see(s + '.y') + o * c.see(s + '.slope') - c.see(s + '.obs.' + i + '.h') - c.see('camY') }; }
     return null;
   };
   const past = (c) => { const o = ice(c); return c.times('past', !(o && o.far < 30)) - 1; };
   // Snap Grid: which piece to take, and where to, so that a row or a column gets full with as few pieces as possible.
   let carried = { of: '', way: null };
+  // Sideways the pieces wait on the right of the board, and a dragged one is on the left of the finger (the same sums as wide() and lifted() in js/games/snapgrid.js).
+  const beside = (t, i, r, q, m) => { const w = Math.min(200, t.w - 380), x = Math.round((t.w - 360 - w) / 2); return drag([x + 360 + w / 2, 20 + (i + .5) * 320 / 3], [x + 40 * (q + m[0].length) + 24, 20 + 40 * r + 20 * m.length + 14]); };
   function carry(c) {
     const N = 8, has = [], tray = [0, 1, 2].map((i) => { const m = []; for (let y = 0; c.see('tray.' + i + '.m.' + y + '.0') !== undefined; y++) { m.push([]); for (let x = 0; c.see('tray.' + i + '.m.' + y + '.' + x) !== undefined; x++) m[y].push(c.see('tray.' + i + '.m.' + y + '.' + x)); } return m; });
     for (let r = 0; r < N; r++) for (let q = 0; q < N; q++) has.push(!!c.see('board.' + r + '.' + q));
-    const of = JSON.stringify([has, tray]); if (of === carried.of) return carried.way;
+    const t = turned(c), of = JSON.stringify([has, tray, t]); if (of === carried.of) return carried.way;
     // Fills the empty cells of one line, the first one first, with at most `most` pieces. Gives the first of them.
     const fill = (line, left, most) => {
       const cell = line.find((k) => !has[k]); if (cell === undefined) return [];
@@ -102,11 +112,11 @@
     };
     const row = (r) => [...Array(N).keys()].map((q) => r * N + q), col = (q) => [...Array(N).keys()].map((r) => r * N + q), order = [5, 4, 6, 3, 7, 2, 1, 0];
     let way = null;
-    for (let most = 1; most < 4 && !way; most++) for (const line of [...order.map(row), ...order.map(col)]) { const f = fill(line, [0, 1, 2].filter((i) => tray[i].length), most); if (f && f.length) { const { i, r, q } = f[0], m = tray[i]; way = drag([60 + 120 * i, 430], [20 + 40 * q + 20 * m[0].length, 20 + 40 * (r + m.length) + 28]); break; } }
+    for (let most = 1; most < 4 && !way; most++) for (const line of [...order.map(row), ...order.map(col)]) { const f = fill(line, [0, 1, 2].filter((i) => tray[i].length), most); if (f && f.length) { const { i, r, q } = f[0], m = tray[i]; way = t ? beside(t, i, r, q, m) : drag([60 + 120 * i, 430], [20 + 40 * q + 20 * m[0].length, 20 + 40 * (r + m.length) + 28]); break; } }
     carried = { of, way }; return way;
   }
   // Smoothie Slice: a fruit that is high enough and nearly stands still in the air.
-  const ripe = (c) => { for (let i = 0; i < 8; i++) { const k = 'fruit.' + i + '.', y = c.see(k + 'y'); if (y !== undefined && y < 420 && c.see(k + 'vy') > -90 && c.see(k + 'kind') !== 'chilli') return [clamp(c.see(k + 'x'), 90, 270), y]; } return null; };
+  const ripe = (c) => { const t = turned(c); for (let i = 0; i < 8; i++) { const k = 'fruit.' + i + '.', y = c.see(k + 'y'); if (y !== undefined && y < (t ? 250 : 420) && c.see(k + 'vy') > (t ? -53 : -90) && c.see(k + 'kind') !== 'chilli') return [clamp(c.see(k + 'x'), 90, c.size().w - 90), y]; } return null; };
   const bite = (c) => c.see('eng.state') === 'bite';
   // Tower Defense has a new map every day. A good place for a tower: free, with as much as possible of the road around it.
   let plotted = null;
@@ -128,10 +138,30 @@
     return act === 'r' ? [192, H - 72] : [W - 82, H - 78];
   }
   const still = (c) => c.see('players.0.ball.rest') === true || c.see('players.0.done') === true; // Minigolf: your ball lies still.
+  // The two word games: which key of their keyboard comes next, to get the word there.
+  const letter = (c, word) => {
+    const now = String(c.see('input') ?? c.see('rows.' + c.see('row') + '.text') ?? '').toUpperCase(), k = !word.startsWith(now) ? '<' : now === word ? '>' : word[now.length];
+    for (let i = 0; i < 30; i++) if (c.see('rects.' + i + '.k') === k) return tap([c.see('rects.' + i + '.x') + c.see('rects.' + i + '.w') / 2, c.see('rects.' + i + '.y') + c.see('rects.' + i + '.h') / 2]);
+    return null;
+  };
+  const rung = (c) => String(c.ask('next') || '').toUpperCase(); // Word Ladder: the next word on the shortest way.
+  const askHint = (c) => { const t = turned(c); if (!t) return tap([154, 24]); const k = Math.min(545, t.w - 350), w = (k - 16) / 3; return tap([t.w - (t.w - 316 - k) / 3 - k + 1.5 * w + 8, 36]); }; // Its HINT button (the same sums as place() in js/games/ladder.js).
+  // Word Guesser: a first word that has some letters of the answer, in the right place and in others.
+  let tried = null;
+  const guess = (c) => {
+    const a = String(c.see('answer') || '').toUpperCase(); if (tried && tried.a === a) return tried.w;
+    const good = (w) => { const right = [...w].filter((l, i) => l === a[i]).length, else_ = [...w].filter((l, i) => l !== a[i] && a.includes(l)).length; return w === a ? -1 : Math.min(right, 2) * 2 + Math.min(else_, 2) * 2 - (right + else_ > 3 ? 1 : 0); };
+    tried = { a, w: ['CRANE', 'HOUSE', 'PLANT', 'STORY', 'LIGHT', 'MONEY', 'BREAD', 'CLOUD', 'TIGER', 'SMILE'].sort((x, y) => good(y) - good(x))[0] }; return tried.w;
+  };
+  // Apex GP: its buttons for the thumbs.
+  const pedal = (c, what) => { for (let i = 0; i < 12; i++) { const u = 'ui.' + i + '.'; if (c.see(u + 'hold') === what) return hold([c.see(u + 'x') + c.see(u + 'w') / 2, c.see(u + 'y') + c.see(u + 'h') / 2]); } return null; };
+  const slower = (c, by) => { const v = c.see('me.v') || 0; if (c.most === undefined || v > c.most) c.most = v; return v < c.most - by; };
+  // Higher or Lower: is it higher? And its buttons, which are on the page.
+  const higher = (c) => c.see('right.value') >= c.see('left.value');
+  const onPage = (b) => { const r = b.getBoundingClientRect(), s = stage.getBoundingClientRect(); return [r.left - s.left + r.width / 2, r.top - s.top + r.height * .4]; };
   // Memory: its cards are buttons on the page.
   const cards = () => [...document.querySelectorAll('#mem .mc')], up = () => cards().filter((b) => b.classList.contains('up'));
   const first = () => cards()[5], twin = () => { const a = up().find((b) => !b.classList.contains('done')) || first(); return cards().find((b) => b !== a && b.dataset.sym === a.dataset.sym); };
-  const card = (b) => { const r = b.getBoundingClientRect(), s = stage.getBoundingClientRect(); return [r.left - s.left + r.width / 2, r.top - s.top + r.height * .4]; };
 
   /* ---------- The plans ---------- */
   const STEER = { go: (c) => c.moved > 10 || c.taps > 0 }; // Games where the mouse moves the bat without being pressed.
@@ -180,8 +210,8 @@
       speed: .85,
       steps: [
         { say: ['Swipe to steer.', 'Steer with the arrow keys.'], caps: ARROWS, hand: swipe(-1, 0, [.66, .64]), when: (c) => c.turns > 1 && c.gain > 0 },
-        { say: 'Eat the dots, and get this big one!', mark: (c) => bigDot(c), when: (c) => c.see('fright') > 0, most: 40 },
-        { say: 'Now the ghosts are blue. Eat one!', flow: true, mark: (c) => blueGhost(c), when: (c) => c.times('eaten', [0, 1, 2, 3].some((i) => c.see('ghosts.' + i + '.state') === 'eyes')) > 0, most: 8 },
+        { say: 'Eat the dots, and get this big one!', mark: (c) => maze(c, bigDot(c)), when: (c) => c.see('fright') > 0, most: 40 },
+        { say: 'Now the ghosts are blue. Eat one!', flow: true, mark: (c) => maze(c, blueGhost(c)), when: (c) => c.times('eaten', [0, 1, 2, 3].some((i) => c.see('ghosts.' + i + '.state') === 'eyes')) > 0, most: 8 },
       ],
     },
     stack: {
@@ -200,8 +230,8 @@
     },
     memory: {
       steps: [
-        { say: ['Tap this card.', 'Click this card.'], hand: () => tap(card(first())), mouse: true, when: () => up().length > 0 },
-        { say: 'Its twin is here. Turn it over!', hand: () => tap(card(twin())), mouse: true, when: (c) => c.more('found') > 0 },
+        { say: ['Tap this card.', 'Click this card.'], hand: () => tap(onPage(first())), mouse: true, when: () => up().length > 0 },
+        { say: 'Its twin is here. Turn it over!', hand: () => tap(onPage(twin())), mouse: true, when: (c) => c.more('found') > 0 },
         { say: 'Find a pair yourself. Remember what you see!', when: (c) => c.more('found') > 0, most: 60 },
       ],
     },
@@ -213,15 +243,15 @@
       ],
     },
     lights: {
-      saves: ['arcade:lights-fast'], begin: (c) => (c.see('state') === 'menu' ? 'Digit2' : c.see('state') === 'ready' && c.step ? 'Space' : true), oops: 'Too early, twice! Wait for the green lights.',
+      begin: (c) => (c.see('state') === 'menu' ? 'Digit2' : c.see('state') === 'ready' && c.step ? 'Space' : true), oops: 'Too early, twice! Wait for the green lights.',
       steps: [
-        { say: ['Tap to start.', 'Press Space to start.'], caps: 'Space', hand: tap([.5, .72]), when: (c) => c.see('state') !== 'ready' },
+        { say: ['Tap to start.', 'Press Space to start.'], caps: 'Space', hand: (c) => tap(turned(c) ? [.75, .52] : [.5, .72]), when: (c) => c.see('state') !== 'ready' },
         { say: 'Wait for the GREEN lights. Then tap, fast!', flow: true, when: (c) => c.more('times.length') > 0 },
         { say: 'Once more. Can you be faster?', flow: true, when: (c) => c.more('times.length') > 0 },
       ],
     },
     slice: {
-      saves: ['arcade:slice-mode', 'arcade:slicerelax'], speed: .9, oops: 'Leave the chillies, and don\'t drop fruit!',
+      speed: .9, oops: 'Leave the chillies, and don\'t drop fruit!',
       begin: (c) => (c.see('state') === 'menu' ? 'Digit1' : c.see('state') === 'play'),
       steps: [
         { say: ['Swipe through the fruit!', 'Press, and swipe through the fruit!'], flow: true, stop: (c) => !!ripe(c), hand: (c) => { const f = ripe(c); return f && drag([f[0] - 80, f[1] + 20], [f[0] + 80, f[1] - 20]); }, mouse: true, when: (c) => c.gain > 0, most: 40 },
@@ -230,7 +260,7 @@
       ],
     },
     fishing: {
-      saves: ['arcade:fishbook', 'arcade:fishing-save'], begin: (c) => (c.see('mode') === 'menu' ? 'Enter' : true),
+      saves: ['arcade:fishbook'], begin: (c) => (c.see('mode') === 'menu' ? 'Enter' : true),
       steps: [
         { say: ['Hold to swing the rod back. Let go to cast.', 'Hold Space, and let go to cast.'], caps: 'Space', hand: hold([.62, .4]), when: (c) => /fly|sink|wait/.test(c.see('state')) },
         { say: (c) => (bite(c) ? ['Now! Tap!', 'Now! Press Space!'] : 'Wait until the float goes under...'), caps: 'Space', speed: 1.6, flow: true, stop: bite, hand: (c) => (bite(c) ? tap([.62, .4]) : null), when: (c) => c.see('state') === 'fight', most: 60 },
@@ -239,7 +269,7 @@
       ],
     },
     tower: {
-      saves: ['arcade:tower-mode', 'arcade:towergrind', 'arcade:towergrindwave', 'arcade:tower-save'], begin: (c) => (c.see('state') === 'menu' ? 'Digit1' : true),
+      begin: (c) => (c.see('state') === 'menu' ? 'Digit1' : true),
       steps: [
         { say: ['Tap here to build your first tower.', 'Click here to build your first tower.'], hand: (c) => tap(plot(c)), mouse: true, flow: true, speed: .5, when: (c) => c.more('towers.length') > 0 },
         { say: 'Now press GO: here come the monsters!', hand: tap([420, 624]), mouse: true, when: (c) => c.see('state') === 'wave' },
@@ -277,7 +307,7 @@
       ],
     },
     pingpong: {
-      seed: 7, saves: ['arcade:pp-dial', 'pp-dial'], // You serve first.
+      seed: 7, saves: ['pp-dial', 'pp-level'], // You serve first.
       begin: (c) => (c.see('phase') === 'pick' ? (c.see('dialN') > 0 ? 'Home' : 'Enter') : true),
       steps: [
         { say: ['Tap to serve.', 'Click or press Space to serve.'], caps: 'Space', hand: tap([.5, .74]), when: (c) => c.more('rally.shots') > 0 },
@@ -286,11 +316,101 @@
       ],
     },
     pool: {
-      saves: ['arcade:poolmode'], begin: (c) => (c.see('phase') === 'menu' ? 'Digit5' : c.see('mode') === 'practice' ? c.see('phase') === 'aim' : c.see('ask') ? 'KeyY' : 'KeyM'),
+      begin: (c) => (c.see('phase') === 'menu' ? 'Digit5' : c.see('mode') === 'practice' ? c.see('phase') === 'aim' : c.see('ask') ? 'KeyY' : 'KeyM'),
       steps: [
         { say: 'Drag on the table to aim.', caps: '← →', hand: slide([.35, .5], [.62, .5]), mouse: true, when: (c) => (c.dragged > 70 || c.moved > 200) && !c.down },
-        { say: 'Pull this bar down, and let go to shoot!', hand: drag([374, 140], [374, 430]), mouse: true, when: (c) => c.times('shot', c.see('phase') === 'roll') > 0 && (c.t > 5 || c.see('phase') !== 'roll') },
+        { say: 'Pull this bar down, and let go to shoot!', hand: (c) => { const t = turned(c); return t ? drag([t.w - 26, 96], [t.w - 26, 286]) : drag([374, 140], [374, 430]); }, mouse: true, when: (c) => c.times('shot', c.see('phase') === 'roll') > 0 && (c.t > 5 || c.see('phase') !== 'roll') },
         { say: 'Now pot a ball. Any colour!', flow: true, when: (c) => { const n = [...Array(15).keys()].filter((i) => c.see('B.' + (i + 1) + '.on')).length; if (c.most === undefined || n > c.most) c.most = n; return n < c.most; }, most: 60 },
+      ],
+    },
+    stickswing: {
+      speed: .9,
+      steps: [
+        { say: ['Hold to swing from the hook. Let go to fly!', 'Hold Space to swing. Let go to fly!'], caps: 'Space', hand: hold([.5, .62]), when: (c) => c.see('run.swings') > 1, most: 40 },
+        { say: 'Grab the next hook, and get over the line!', go: (c) => c.down || c.taps > 0, when: (c) => c.see('run.mode') === 'won', most: 60 },
+      ],
+    },
+    territory: {
+      saves: ['territory:save'], oops: 'Somebody cut your line. Once more!',
+      begin: (c) => (c.see('phase') === 'menu' ? ((c.easy = !c.easy) ? 'Digit1' : 'Enter') : c.see('phase') === 'play'), // EASY, and off you go.
+      steps: [
+        { say: ['Drag to steer, and leave your own land.', 'Steer with the arrows. Leave your own land.'], caps: ARROWS, hand: drag([.5, .72], [.5, .52]), when: (c) => (c.turns > 0 || c.dragged > 40) && c.t > 1.1 },
+        { say: 'Now make a loop, back home to your land!', flow: true, when: (c) => c.more('run.captured') > 0, most: 40 },
+        { say: 'All of that is yours now! Make a bigger loop.', when: (c) => c.more('run.captured') > 24, most: 40 },
+      ],
+    },
+    rhythm: {
+      nonstop: true,
+      begin: (c) => { const at = c.see('mode'); return at === 'menu' ? 'Enter' : at === 'levels' ? (c.see('sel') === 2 ? 'Enter' : 'ArrowDown') : at === 'play'; }, // PLAY LEVELS, and the first one.
+      steps: [
+        { say: ['Tap to jump over the spikes!', 'Press Space to jump over the spikes!'], caps: 'Space', hand: tap([.6, .7]), when: (c) => c.see('run.hits') > 0, most: 40 },
+        { say: 'Yes! Listen to the beat. Jump four more times.', when: (c) => c.see('run.hits') > 4, most: 40 },
+      ],
+    },
+    ski: {
+      begin: (c) => (c.see('go') === true ? true : 'Space'),
+      steps: [
+        { say: 'First comes a big ski jump. Fly!', flow: true, speed: 1.4, when: (c) => c.see('sj.done') === true && c.see('air') === false },
+        { say: ['Hold the left or the right side to steer.', 'Steer with the arrow keys.'], caps: '← →', hand: slide([.24, .7], [.76, .7]), when: (c) => c.times('left', c.see('vx') < -3) > 0 && c.times('right', c.see('vx') > 3) > 0 },
+        { say: ['Swipe up, hold a moment, and lift to jump!', 'Hold Space, and let go to jump!'], caps: 'Space', hand: swipe(0, -1, [.5, .72]), when: (c) => c.times('jump', c.see('ollie') === true) > 0 && c.see('air') === false },
+      ],
+    },
+    fliprider: {
+      wait: (c) => c.ask('sideways') && 'First, turn your phone sideways!', begin: (c) => !c.ask('sideways') && ({ title: 'Enter', menu: 'Enter', ride: true })[c.see('phase')],
+      steps: [
+        { say: ['Hold this pedal: gas!', 'Hold ↑ for gas!'], caps: '↑', hand: hold([738, 394]), when: (c) => c.more('bike.B.x') > 420 },
+        { say: ['Off the ramp! Lean back or forward to land flat.', 'Off the ramp! Lean with ← → to land flat.'], caps: '← →', go: (c) => c.down || c.taps > 0, when: (c) => c.times('jump', c.see('bike.air') > .4) > 0 && c.see('bike.air') === 0, most: 30 },
+        { say: 'Now ride to the first flag!', go: (c) => c.down || c.taps > 0, when: (c) => c.see('cp') > -1, most: 30 },
+      ],
+    },
+    gp: {
+      begin: (c) => (c.see('phase') === 'menu' ? (c.ask('ready') ? 'Enter' : null) : c.see('phase') === 'grid'),
+      steps: [
+        { say: ['Wait for the lights. Your car drives by itself.', 'When the red lights go out, hold ↑ for gas!'], caps: '↑', flow: true, when: (c) => c.see('phase') === 'race' && c.see('me.v') > 25, most: 40 },
+        { say: ['Hold the arrows to steer. Stay on the road!', 'Steer with ← and →. Stay on the road!'], caps: '← →', flow: true, hand: (c) => pedal(c, 'R'), when: (c) => c.t > 5 && c.taps > 1 },
+        { say: ['Here comes a corner. Hold BRAKE first!', 'Here comes a corner. Hold ↓ to brake first!'], caps: '↓', flow: true, hand: (c) => pedal(c, 'B'), when: (c) => slower(c, 9) },
+      ],
+    },
+    hotdog: { // The game has a hand of its own for the first hot dog.
+      speed: .8, begin: (c) => (c.see('phase') === 'menu' ? 'Enter' : c.see('people.0.state') === 'wait'),
+      steps: [
+        { say: ['A customer! Drag a bun onto the board.', 'A customer! Press 1 for a bun, or drag it.'], caps: '1', flow: true, when: (c) => c.see('plates.0.bun') > 0, most: 40 },
+        { say: ['Now a hot sausage from the pot.', 'Now a hot sausage: press 4, or drag it.'], caps: '4', flow: true, when: (c) => c.see('plates.0.saus') > 0, most: 40 },
+        { say: ['Look at the bubble: ketchup, please!', 'Look at the bubble: ketchup! Press 5.'], caps: '5', flow: true, when: (c) => c.see('plates.0.ket') > 0, most: 40 },
+        { say: ['Done! Drag the hot dog to the customer.', 'Done! Give it away with Q, W or E.'], caps: 'Q W E', flow: true, when: (c) => c.more('st.sold') > 0, most: 40 },
+      ],
+    },
+    reactionchain: {
+      oops: 'Three times wrong. Listen once more!',
+      steps: [
+        { say: ['Listen to me, then tap the same word!', 'Listen to me, then click the same word!'], flow: true, when: (c) => c.gain > 0, most: 40 },
+        { say: 'Now two words. Tap both, in the same order!', flow: true, when: (c) => c.gain > 0, most: 40 },
+        { say: 'And three! The chain gets longer and longer.', flow: true, when: (c) => c.gain > 0, most: 40 },
+        { say: 'Careful, a trick! Now YES means NO.', flow: true, when: (c) => c.gain > 0, most: 40 },
+      ],
+    },
+    ladder: {
+      seed: 120, // WARM, WORM, WORD, LORD.
+      steps: [
+        { say: (c) => rung(c) && ['Change one letter: type ' + rung(c) + '!', 'Change one letter: type ' + rung(c) + ', then Enter.'], caps: 'Enter', hand: (c) => letter(c, rung(c)), when: (c) => c.more('steps.length') > 0, most: 60 },
+        { say: ['Stuck? Tap HINT, and it climbs a step for you.', 'Stuck? HINT climbs a step for you.'], caps: 'Space', hand: askHint, when: (c) => c.more('hints') > 0, most: 40 },
+        { say: (c) => 'Now climb down to ' + String(c.see('target')).toUpperCase() + ', letter by letter!', caps: 'Enter', hand: (c) => letter(c, rung(c)), when: (c) => c.see('solved') === true, most: 90 },
+      ],
+    },
+    words: {
+      seed: 14, // The word is BREAD.
+      steps: [
+        { say: (c) => c.see('answer') && ['Guess the secret word! Type ' + guess(c) + ' first.', 'Guess the secret word! Type ' + guess(c) + ', then Enter.'], caps: 'Enter', hand: (c) => (c.see('busy') ? null : letter(c, guess(c))), when: (c) => c.more('row') > 0 && !c.see('busy'), most: 60 },
+        { say: 'Green is right. Yellow belongs in another place.', when: (c) => c.taps > 0 },
+        { say: (c) => 'Psst! The word is ' + String(c.see('answer')).toUpperCase() + '. Type it!', caps: 'Enter', hand: (c) => (c.see('busy') ? null : letter(c, String(c.see('answer')).toUpperCase())), when: (c) => c.more('solved') > 0, most: 60 },
+      ],
+    },
+    higherlower: {
+      begin: (c) => c.see('lock') === false && c.see('right.value') !== undefined, oops: 'Not this time. Once more!',
+      steps: [
+        { say: (c) => c.see('right.value') !== undefined && 'This one is ' + (higher(c) ? 'HIGHER' : 'LOWER') + ' than the first. Press it!', hand: (c) => tap(onPage($('#mem .hlb.' + (higher(c) ? 'hi' : 'lo')))), mouse: true, when: (c) => c.gain > 0, most: 40 },
+        { say: 'Now you! Is the new one higher or lower?', when: (c) => c.gain > 0, most: 60 },
+        { say: 'One more! How long can you go on?', when: (c) => c.gain > 0, most: 60 },
       ],
     },
   };
@@ -317,7 +437,7 @@
     hand.innerHTML = '<i class="coach-ring"></i>' + HAND; arrow.innerHTML = ARROW; show.append(way, hand, arrow);
     game.insertBefore(strip, stage); stage.insertBefore(show, $('#ov'));
 
-    plotted = null; carried = { of: '', way: null };
+    plotted = tried = null; carried = { of: '', way: null };
     let at = -1, step = null, fails = 0, praise = 0, praised = 0; // at: which step. praise: until when the words of praise are up.
     let fresh = true, ready = false, asked = 0; // fresh: a round has just begun. ready: it is past the game's menu.
     let since = 0, free = false, idle = 0, was = 0, raf = 0, over = false, base = 0;
@@ -382,7 +502,7 @@
       at = n; step = plan.steps[n]; fails = 0; begin();
       [...dots.children].forEach((d, i) => { d.className = i < n ? 'done' : i === n ? 'on' : ''; });
     }
-    function begin() { clear(); strip.classList.remove('well', 'oops'); keycaps(step.caps); tell(text(step), 'talk', 1100); hush(); }
+    function begin() { clear(); strip.classList.remove('well', 'oops'); keycaps(step.caps); tell((!ready && plan.wait && plan.wait(c)) || text(step) || SAY.wait, 'talk', 1100); hush(); }
     function well(enough) {
       const last = at === plan.steps.length - 1;
       praise = performance.now() + (last ? 1000 : 1100); strip.classList.add('well'); dots.children[at].className = 'done'; hush(); keycaps('');
@@ -458,7 +578,7 @@
       if (fresh) { fresh = false; ready = !plan.begin; keys.clear(); if (!praise) begin(); }
       if (!ready) {
         coach.speed = 1;
-        if (t - asked > 180) { asked = t; const key = plan.begin(c); if (key === true) { ready = true; clear(); } else if (key) G.key(key); }
+        if (t - asked > 180) { asked = t; const key = plan.begin(c); if (key === true) { ready = true; begin(); } else if (key) G.key(key); }
         if (!ready) { hush(); arrow.classList.remove('in'); return; }
       }
       idle += dt; if (G.score() > c.score) c.ups++; c.score = G.score(); c.gain = c.score - base;
@@ -466,7 +586,7 @@
       for (const code of keys.keys()) if (WAYS[code]) { c.moved += 260 * dt; c.dragged += 260 * dt; } // A key held down is as good as a drag.
       const moves = step.go ? step.go(c) : c.taps > 0 || c.dragged > 12 || c.turns > 0;
       if (moves) free = true;
-      let still = !!praise || !(free || step.flow);
+      let still = !plan.nonstop && (!!praise || !(free || step.flow));
       if (step.stop && !praise) { const halt = step.stop(c); if (halt && !c.halted) { c.halted = true; c.was = { taps: c.taps, turns: c.turns, dragged: c.dragged }; } if (!halt) c.halted = false; still = still || (halt && c.halted && c.taps === c.was.taps && c.turns === c.was.turns); }
       coach.speed = still ? 0 : (plan.speed || 1) * (step.speed || 1);
       if (!still) c.t += dt;
@@ -485,5 +605,24 @@
   A.on('opening', (d) => { const yes = due(d.id); wanted = ''; if (yes) start(d.id); });
   if (A.current() && A.playing() && due(A.current().id)) start(A.current().id); // A link straight into a game: it can be open before this file has arrived.
 
-  window.JurtuPractice = { has: (gid) => !!PLANS[gid], want: (gid) => { wanted = gid; } };
+
+  /* ---------- TEACH ME on a game's own page ---------- */
+  // Jurtu stands on the How to play list, or on the line under the picture on a page that has no such list. A tap on him opens
+  // the game like the page's own Play button does, with the practice round first, also for somebody who has played it before.
+  const page = game.dataset.page, play = page && PLANS[page] && ($('main .play') || $('#dplay'));
+  const titles = [...document.querySelectorAll('main > h2')], how = titles.find((h) => h.textContent.trim() === SAY.howTo), after = how && how.nextElementSibling;
+  const list = after && after.tagName === 'UL' ? after : null, shot = titles[0] && titles[0].previousElementSibling, spot = list || (shot && shot.matches('.shot') ? titles[0] : null);
+  if (play && spot) {
+    const root = el('div', 'mascot-guide' + (list ? '' : ' line')), me = el('button', 'mascot-me'), J = Me.jurtu(Me.wears());
+    me.type = 'button'; me.setAttribute('aria-label', SAY.teachName); me.append(J.el, el('span', 'mascot-ask', SAY.teach));
+    root.append(me); spot.before(root);
+    const put = () => { root.style.top = spot.offsetTop + 'px'; };
+    put(); new ResizeObserver(put).observe(spot.parentElement); // A picture or a font above it arrived, or the window changed.
+    me.addEventListener('click', () => { wanted = page; Me.sound([523, 784]); play.click(); });
+    // Only moves while it can be seen, and waves the first time.
+    new IntersectionObserver((l) => {
+      const on = l[l.length - 1].isIntersecting; root.classList.toggle('away', !on);
+      if (on && !root.classList.contains('in')) { root.classList.add('in'); J.act('wave', 2400); }
+    }).observe(me);
+  }
 })();
