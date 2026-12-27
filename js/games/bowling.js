@@ -327,10 +327,11 @@
       g.fillStyle = '#f4f8ff'; g.fillRect(0, y(-71), w, h); g.fillRect(0, 0, w, 12); g.beginPath(); g.ellipse(x(-42), y(74), 36, 18, 0, 0, 7); g.fill();
       g.strokeStyle = 'rgba(255,255,255,.4)'; for (let i = 0; i < 26; i++) { const a = R(0, w), b = R(h * 0.15, h * 0.85); g.lineWidth = R(3, 10); g.beginPath(); g.moveTo(a, b); g.quadraticCurveTo(a + 40, b + R(-22, 22), a + R(60, 130), b + R(-16, 16)); g.stroke(); }
     } },
-    { name: 'ALIEN', tint: '#b8e65c', holes: '#2c3d10', paint(g, w, h, R) {
+    { name: 'JURTU', tint: '#b8e65c', holes: '#2c3d10', paint(g, w, h, R) {
       g.fillStyle = '#86cf1c'; g.fillRect(0, 0, w, h);
       for (let i = 0; i < 90; i++) { g.fillStyle = i % 2 ? 'rgba(80,125,20,.35)' : 'rgba(225,255,150,.35)'; const s = 16 * Math.ceil(R(0, 2)); g.fillRect(Math.floor(R(0, w) / 16) * 16, Math.floor(R(0, h) / 16) * 16, s, s); }
-      g.fillStyle = '#15111f'; for (const x of [w / 4, w * 0.75]) for (const s of [-1, 1]) { g.fillStyle = '#15111f'; g.fillRect(x + s * 48 - 27, h * 0.5, 54, 44); g.fillStyle = '#ffffff'; g.fillRect(x + s * 48 - 15, h * 0.5 + 8, 14, 14); }
+      const px = (x, y, a, b, c = '#15111f') => { g.fillStyle = c; g.fillRect(x, h * 0.47 + y, a, b); };
+      for (const x of [w / 4, w * 0.75]) { for (const s of [-1, 1]) { px(x + s * 48 - 27, 0, 54, 40); px(x + s * 48 - 19, 6, 15, 15, '#ffffff'); } px(x - 42, 58, 16, 14); px(x - 28, 70, 56, 14); px(x + 26, 58, 16, 14); }
     } },
   ];
 
@@ -462,8 +463,9 @@
   }
 
   /* ---------- Who plays ---------- */
-  // The computer is the alien from jurtu's icon. hand: how far off it throws, in metres at the pins. spin: how much it bends the ball.
-  const LEVELS = [{ name: 'easy', hand: 0.27, spin: 0, speed: 5.4 }, { name: 'medium', hand: 0.12, spin: 6, speed: 6.2 }, { name: 'hard', hand: 0.05, spin: 17, speed: 6.8 }];
+  // The computer is Jurtu, the green face of the site. hand: how far off it throws, in metres at the pins. spin: how much it bends the ball.
+  // On average it gets about 88 points on easy, 131 on medium and 183 on hard (150 games of each).
+  const LEVELS = [{ name: 'easy', hand: 0.38, spin: 0, speed: 5.4 }, { name: 'medium', hand: 0.2, spin: 6, speed: 6.2 }, { name: 'hard', hand: 0.1, spin: 17, speed: 6.8 }];
   const MODES = [{ label: 'EASY', cpu: 0 }, { label: 'MEDIUM', cpu: 1 }, { label: 'HARD', cpu: 2 }, { label: '2', n: 2 }, { label: '3', n: 3 }, { label: '4', n: 4 }, { label: 'JUST ME', n: 1 }];
   const TINT = ['#5ce1e6', '#ff6b9a', '#ffd56b', '#b8e65c'];
   const kept = (k) => (Arcade.store ? Arcade.store.get('bowling' + k) : null), keep = (k, v) => { if (Arcade.store) Arcade.store.set('bowling' + k, v); };
@@ -480,6 +482,7 @@
     color: 'var(--cyan)', title: 'Jurtu Bowling', label: 'Score', quietScore: true, noBoard: true, letGoAt: true,
     ownQuality: 1, lowest: false, // The shell leaves the picture quality to this game (see quality()); lowest: it can't go lighter.
     hint: 'Swipe up on the lane to throw. A faster swipe is a faster ball, and a bent swipe bends the ball. Or <kbd>←</kbd><kbd>→</kbd> to move, <kbd>Space</kbd> to start and stop the arrow, <kbd>Space</kbd> again to throw (hold <kbd>←</kbd> or <kbd>→</kbd> then to bend the ball). <kbd>M</kbd> menu',
+    shareText: (s) => 'I bowled ' + s.score + ' in Jurtu Bowling on jurtu.com. Can you beat it?',
     // Closing the game gives the 3D picture's memory back (see Arcade.free3d). draw() builds it again next time.
     stop() { this.again = false; if (G) { if (Arcade.free3d) Arcade.free3d(G.r); G = null; } },
     reset() {
@@ -494,8 +497,8 @@
     },
     begin(mode) {
       const m = MODES[mode]; pick.mode = mode; keep('mode', mode);
-      const last = LOOKS.length - 1, other = (i) => (pick.ball + i) % last; // Every friend gets another ball. The last one is the alien's.
-      if (m.cpu !== undefined) this.players = [{ name: 'YOU', short: 'YOU', rolls: [], ball: pick.ball }, { name: 'ALIEN', short: 'ALIEN', rolls: [], ball: pick.ball === last ? 0 : last, cpu: m.cpu }];
+      const last = LOOKS.length - 1, other = (i) => (pick.ball + i) % last; // Every friend gets another ball. The last one is Jurtu's.
+      if (m.cpu !== undefined) this.players = [{ name: 'YOU', short: 'YOU', rolls: [], ball: pick.ball }, { name: 'JURTU', short: 'JURTU', rolls: [], ball: pick.ball === last ? 0 : last, cpu: m.cpu }];
       else this.players = Array.from({ length: m.n }, (_, i) => ({ name: m.n > 1 ? 'PLAYER ' + (i + 1) : 'YOU', short: 'P' + (i + 1), rolls: [], ball: i ? other(i) : pick.ball }));
       this.players.forEach((p, i) => { p.tint = p.cpu !== undefined ? TINT[3] : TINT[i]; });
       this.who = 0; this.x = 0; this.sign = ''; setScore(0); this.rack(); this.lift = 0; this.ready();
@@ -512,7 +515,7 @@
       this.x = clamp(this.mine ? this.me.x || 0 : 0, -EDGE, EDGE); this.ball = newBall(this.x);
       this.step = 0; this.swing = 0; this.power = 0; this.swept = true; if (this.mine) this.fast = false;
       this.plan = this.mine ? null : this.think();
-      if (!n.ball && this.players.length > 1 && !this.note) this.say(this.mine ? (this.me.name === 'YOU' ? 'YOUR TURN' : this.me.name) : "ALIEN'S TURN", this.me.tint, 1.1);
+      if (!n.ball && this.players.length > 1 && !this.note) this.say(this.mine ? (this.me.name === 'YOU' ? 'YOUR TURN' : this.me.name) : "JURTU'S TURN", this.me.tint, 1.1);
       if (this.mine) setScore(total(this.me.rolls));
     },
     // The computer's throw. On ten pins it aims beside pin 1, later at the pin in front, a little to the side of the others.
@@ -633,7 +636,7 @@
       if (this.plan) {
         // The computer walks to its place, waits a moment, and throws.
         this.x += (this.plan.x - this.x) * Math.min(1, dt * 5); this.ball.x = this.x;
-        if (this.pt > 1.25) { const p = this.plan; this.plan = null; this.throw(p.to, p.speed, p.spin); }
+        if (this.pt > 1) { const p = this.plan; this.plan = null; this.throw(p.to, p.speed, p.spin); }
         return;
       }
       const side = (this.keys.ArrowRight ? 1 : 0) - (this.keys.ArrowLeft ? 1 : 0);
@@ -660,7 +663,9 @@
       this.film();
       if (!was && b.gutter) snd.gutter();
       if (!b.gone && !W.crash) { this.rumble -= dt; if (this.rumble <= 0) { this.rumble = 0.075; snd.roll(-b.vz); } }
-      if (b.gone && (quiet(W) || W.t > 6.5) && (this.crash > 1 || !W.crash)) this.score();
+      // Over when nothing moves any more, or sooner when all pins are down: they won't stand up again.
+      const flat = W.crash && W.t > this.hitAt + REPLAY.long && this.pins.every((p) => p.gone || p.ay < 0.5);
+      if (b.gone && (flat || quiet(W) || W.t > 6.5) && (this.crash > 1 || !W.crash)) this.score();
     },
     // Remembers where everything was around the hit, for the slow replay.
     film() {
@@ -730,10 +735,10 @@
         e.title = top === 300 ? 'PERFECT GAME!' : top >= 200 ? 'AMAZING!' : top >= 150 ? 'GREAT GAME!' : top >= 100 ? 'NICE BOWLING!' : 'GOOD TRY!';
         e.msg = 'You scored ' + top + ' out of 300, with ' + many(n('X'), 'strike') + ' and ' + many(n('/'), 'spare') + '.';
       } else if (list[1].cpu !== undefined) {
-        const foe = list[1], name = 'the ' + LEVELS[foe.cpu].name + ' alien';
+        const foe = list[1], hard = ' on ' + LEVELS[foe.cpu].name;
         e.title = first.length > 1 ? "IT'S A DRAW!" : first[0] === me ? 'YOU WIN!' : undefined;
-        e.msg = first.length > 1 ? 'You and ' + name + ' both scored ' + top + '.' : first[0] === me ? 'You beat ' + name + ' ' + me.points + ' to ' + foe.points + '.' : cap(name.slice(0, 1)) + name.slice(1) + ' won ' + foe.points + ' to ' + me.points + '.';
-        e.head = e.title || 'THE ALIEN WINS'; if (first[0] === me && first.length === 1 && foe.cpu === 2 && Arcade.stat) Arcade.stat('bowlhard');
+        e.msg = (first.length > 1 ? 'You and Jurtu both scored ' + top : first[0] === me ? 'You beat Jurtu ' + me.points + ' to ' + foe.points : 'Jurtu won ' + foe.points + ' to ' + me.points) + hard + '.';
+        e.head = e.title || 'JURTU WINS'; if (first[0] === me && first.length === 1 && foe.cpu === 2 && Arcade.stat) Arcade.stat('bowlhard');
       } else {
         e.title = first.length > 1 ? "IT'S A DRAW!" : first[0].name + ' WINS!';
         e.msg = list.slice().sort((a, b) => b.points - a.points).map((p) => cap(p.name) + ' ' + p.points).join(', ') + '.';
@@ -771,7 +776,7 @@
       if (dt > 0) { G.watch += dt; G.lag = G.lag * 0.95 + dt * 0.05; if (G.watch > 3 && Arcade.gfx && Arcade.gfx.step) { const q = Arcade.gfx.step('bowling', G, G.lag, 1 / 36); if (q !== G.q) { quality(q); G.lag = 1 / 60; } G.watch = 0; } }
       const most = [150e3, 330e3, 620e3, 1150e3][G.q + 1], cw = Math.round(Math.min(ctx.canvas.width, Math.sqrt(most * W / H))), ch = Math.round(cw * H / W);
       if (G.cw !== cw || G.ch !== ch) { G.cw = cw; G.ch = ch; G.r.setSize(cw, ch, false); G.cam.aspect = W / H; G.cam.updateProjectionMatrix(); }
-      this.camera(dt); this.place3d(dt); this.friend(dt); this.lights();
+      this.camera(dt); this.place3d(dt); this.jurtu(dt); this.lights();
       G.r.render(G.scene, G.cam);
       if (G.r.getContext().isContextLost()) { ctx.fillStyle = '#07061a'; ctx.fillRect(0, 0, W, H); }
       ctx.drawImage(G.r.domElement, 0, 0, W, H);
@@ -870,26 +875,28 @@
       const m = look(i)[G.q >= 2 ? 1 : 0]; G.ball.material = m; G.ball2.material = m;
       G.ribMat.color.set(LOOKS[i].tint).multiplyScalar(1.1); G.holes.color.set(LOOKS[i].holes || '#07060c');
     },
-    // The alien. It watches from beside the lane and hops when all the pins fall. When it is its turn it comes to the ball.
-    friend(dt) {
-      const a = G.alien, menu = this.phase === 'menu', turn_ = !this.mine && (this.phase === 'aim' || this.phase === 'roll');
-      // Beside the lane it stands as close as the picture is wide enough for.
+    // Jurtu. He watches from beside the lane and hops when all the pins fall. When it is his turn he comes to the ball.
+    jurtu(dt) {
+      const o = G.jurtu, menu = this.phase === 'menu', turn_ = !this.mine && (this.phase === 'aim' || this.phase === 'roll');
+      // Beside the lane he stands as close as the picture is wide enough for.
       const x = PITCH / 2, far = clamp(x * LENS * this.H / (this.W / 2 - 40) - EYE.z, 1.4, 5.8), to = menu ? [-142 / this.wide(), 0.05, 0.004] : turn_ ? [clamp(this.phase === 'aim' ? this.ball.x : this.x, -0.3, 0.4) - 0.27, 0.12, 0.004] : [x, -far, 0.052];
-      if (!a.at) a.at = to.slice();
-      const dx = to[0] - a.at[0], dz = to[1] - a.at[1], d = Math.sqrt(dx * dx + dz * dz), go = Math.min(1, dt * 6), still = calm();
-      a.at[0] += dx * go; a.at[1] += dz * go; a.at[2] += (to[2] - a.at[2]) * go;
-      const since = this.t - (this.moodAt === undefined ? -99 : this.moodAt), glad = this.mood > 0 && since < 3.6 && !still, sad = this.mood < 0 && since < 2.4 && !still;
-      const beat = this.t * (glad ? 5.2 : 1.7), hop = still ? 0 : Math.abs(Math.sin(beat * Math.PI / 2)) * (glad ? 0.16 : 0.02) + Math.min(0.16, d * 0.35), squash = still ? 1 : 1 - Math.max(0, 0.06 - hop) * (glad ? 3 : 1);
-      a.position.set(a.at[0], a.at[2] + hop, a.at[1]); a.scale.set(2 - squash, squash, 1);
-      a.rotation.set(0, (menu ? 0.35 : turn_ ? 0 : -0.35) + (sad ? Math.sin(this.t * 14) * 0.35 : glad ? Math.sin(beat * Math.PI / 2) * 0.5 : 0), 0);
-      a.visible = this.phase !== 'replay' && this.phase !== 'end' && this.phase !== 'done';
+      if (!o.at) o.at = to.slice();
+      const dx = to[0] - o.at[0], dz = to[1] - o.at[1], d = Math.sqrt(dx * dx + dz * dz), go = Math.min(1, dt * 6), still = calm();
+      o.at[0] += dx * go; o.at[1] += dz * go; o.at[2] += (to[2] - o.at[2]) * go;
+      const since = this.t - (this.moodAt === undefined ? -99 : this.moodAt), glad = this.mood > 0 && since < 3.6, sad = this.mood < 0 && since < 2.6;
+      const beat = this.t * (glad ? 5.2 : 1.7) * Math.PI / 2, hop = still ? 0 : Math.abs(Math.sin(beat)) * (glad ? 0.16 : 0.02) + Math.min(0.16, d * 0.35), squash = still ? 1 : 1 - Math.max(0, 0.06 - hop) * (glad ? 3 : 1);
+      o.position.set(o.at[0], o.at[2] + hop, o.at[1]); o.scale.set(2 - squash, squash, 1); jurtuFace(glad ? 1 : sad ? -1 : 0);
+      o.rotation.set(0, (menu ? 0.35 : turn_ ? 0 : -0.35) + (still ? 0 : sad ? Math.sin(this.t * 14) * 0.35 : glad ? Math.sin(beat) * 0.5 : 0), 0);
+      o.visible = this.phase !== 'replay' && this.phase !== 'end' && this.phase !== 'done';
+      const soft = o.visible ? 1 - hop * 2 : 0; G.shade.setMatrixAt(11, G.m4.compose(G.v2.set(o.at[0], o.at[2] + 0.001, o.at[1]), G.q4.identity(), G.v1.set(0.33 * soft, 1, 0.25 * soft)));
     },
-    // The neon: it breathes a little, and goes wild after a strike. The sign says what you threw.
+    // The neon: it breathes a little and blinks after a strike (never faster than three times a second, because fast flashes
+    // can hurt some people). The sign says what you threw.
     lights() {
       const party = this.sign && (this.phase === 'look' || this.phase === 'replay' || (this.phase === 'end' && this.ending.title)) ? 1 : 0, t = this.t, still = calm();
-      const beat = party && !still ? (Math.floor(t * 9) % 2 ? 1.9 : 0.55) : 1 + (still ? 0 : Math.sin(t * 1.7) * 0.05);
-      G.neon[0].color.copy(G.pink).multiplyScalar(beat); G.neon[1].color.copy(G.cyan).multiplyScalar(party && !still ? 2.45 - beat : beat);
-      const say = this.sign || '', flip = party && !still ? Math.floor(t * 6) % 2 : 0;
+      const beat = party && !still ? (Math.floor(t * 5) % 2 ? 1.9 : 0.6) : 1 + (still ? 0 : Math.sin(t * 1.7) * 0.05);
+      G.neon[0].color.copy(G.pink).multiplyScalar(beat); G.neon[1].color.copy(G.cyan).multiplyScalar(party && !still ? 2.5 - beat : beat);
+      const say = this.sign || '', flip = party && !still ? Math.floor(t * 5) % 2 : 0;
       if (G.said !== say || G.flip !== flip) { G.said = say; G.flip = flip; paintSign(say, flip); }
     },
 
@@ -905,6 +912,7 @@
         if (this.players.length > 1) this.chips(h + 11);
         this.finger(dt);
         if (phase === 'aim' && this.mine) this.help();
+        if (!this.mine && !this.fast && phase !== 'roll') pill(Arcade.touch ? 'TAP: FASTER' : 'SPACE: FASTER', W / 2, H - 30, 8, 'rgba(255,255,255,.7)');
         if (phase === 'roll' && this.pt < 1.1) { ctx.globalAlpha = clamp((1.1 - this.pt) * 3, 0, 1); pill(Math.round(this.speed * 3.6) + ' KM/H', W / 2, H - 30, 10, '#5ce1e6'); ctx.globalAlpha = 1; }
         this.paint(this.buttons());
       }
@@ -982,7 +990,7 @@
     menu() {
       const { W, H } = this, list = this.buttons(), x = W / 2, y = list[0].y;
       box(x - 190, y - 30, 380, 204, 'rgba(10,8,26,.78)', 'rgba(255,79,160,.7)', 18);
-      words('AGAINST THE COMPUTER', x, y - 13, 9, '#ff8fc4'); words('WITH FRIENDS ON ONE SCREEN', x, y + 56, 9, '#8ff0f7');
+      words('PLAY AGAINST JURTU', x, y - 13, 9, '#ff8fc4'); words('WITH FRIENDS ON ONE SCREEN', x, y + 56, 9, '#8ff0f7');
       this.paint(list); words(LOOKS[pick.ball].name, x, H * 0.78 + H * 0.05 + 12, 8, '#ffffff', 3);
     },
     // Black bars above and below the slow replay, as in a film.
@@ -1013,15 +1021,15 @@
       const { r, cam, eye } = G, was = { k: eye.k, x: eye.x, phase: this.phase, pins: this.pins };
       try {
         this.rack(); this.phase = 'aim'; eye.k = 0; eye.x = 0; this.lift = 0; this.ball = newBall(0); G.lens = 0; paintSign('', 0); G.said = null; G.neon[0].color.copy(G.pink); G.neon[1].color.copy(G.cyan);
-        r.setSize(S, S, false); cam.aspect = 1; this.camera(0); this.place3d(0); G.alien.visible = false; G.dots.visible = false; r.render(G.scene, cam); g.drawImage(r.domElement, 0, 0, S, S);
+        r.setSize(S, S, false); cam.aspect = 1; this.camera(0); this.place3d(0); G.jurtu.visible = false; G.dots.visible = false; r.render(G.scene, cam); g.drawImage(r.domElement, 0, 0, S, S);
       } catch (err) { g.fillStyle = '#0d0a24'; g.fillRect(0, 0, S, S); }
       Object.assign(eye, { k: was.k, x: was.x }); this.phase = was.phase; this.pins = was.pins; G.cw = 0; G.lens = 0;
       const shade = g.createLinearGradient(0, S * 0.36, 0, S); shade.addColorStop(0, 'rgba(7,6,26,0)'); shade.addColorStop(0.2, 'rgba(7,6,26,.86)'); shade.addColorStop(1, 'rgba(7,6,26,.95)'); g.fillStyle = shade; g.fillRect(0, S * 0.36, S, S * 0.64);
       const h = n > 2 ? 84 : 104, row = h + (n > 2 ? 34 : 52), x = 40, all = S - 80;
-      let y = n > 2 ? 500 : 540; neon(g, e.head, S / 2, y, fits(g, e.head, n > 2 ? 40 : 52, S * 0.86), '#ff4fa0');
+      let y = n > 2 ? 484 : 540; neon(g, e.head, S / 2, y, fits(g, e.head, n > 2 ? 40 : 52, S * 0.86), '#ff4fa0');
       if (n === 1) { neon(g, String(e.score), S / 2, y + 140, 130, '#3fe0ef'); y += 216; }
       this.players.forEach((p, i) => {
-        const at = y + (n > 2 ? 58 : 84) + i * row; g.textBaseline = 'middle';
+        const at = y + (n > 2 ? 54 : 84) + i * row; g.textBaseline = 'middle';
         if (n > 1) { g.textAlign = 'left'; g.font = font(n > 2 ? 20 : 26); g.fillStyle = p.tint; g.fillText(p.name, x + 4, at); g.textAlign = 'right'; g.fillStyle = '#ffffff'; g.fillText(total(p.rolls), x + all - 4, at); }
         board(g, p.rolls, x, at + (n > 1 ? n > 2 ? 16 : 24 : -40), all, h, -1, p.tint);
       });
@@ -1079,7 +1087,7 @@
     if (rx) { t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(rx, ry); }
     return t;
   }
-  // The alien from jurtu's own icon.
+  // Jurtu, the green face of the site, on his own grid of 12 x 9 squares. k: how big a square is.
   function alien(g, x, y, k, col = '#b8e65c') {
     g.fillStyle = col; [[1, 0, 10, 3], [0, 3, 12, 3], [0, 6, 2, 3], [10, 6, 2, 3]].forEach(([a, b, c, d]) => g.fillRect(x + a * k, y + b * k, c * k, d * k));
     g.fillStyle = '#15111f'; [[3, 4, 2, 1], [7, 4, 2, 1]].forEach(([a, b, c, d]) => g.fillRect(x + a * k, y + b * k, c * k, d * k));
@@ -1208,16 +1216,25 @@
     const lime = glow(new T.Color('#b8e65c').multiplyScalar(1.25)), railZ = (RAILS - 0.3) / 2, railLong = -RAILS - 0.3;
     G.rails = [M, M2].map((g) => { const r_ = new T.Group(); g.add(r_); many(new T.BoxGeometry(0.05, 0.1, railLong), side_('#2a1c66'), 2, r_, (i) => at((i ? 1 : -1) * (HALF + 0.027), 0.08, railZ)); many(new T.BoxGeometry(0.034, 0.03, railLong), lime, 2, r_, (i) => at((i ? 1 : -1) * (HALF + 0.027), 0.144, railZ)); return r_; });
 
-    /* The alien from jurtu's icon, made of blocks: head, arms, two legs and the eyes. */
-    const block = 0.021, parts = [[1, 0, 10, 3], [0, 3, 12, 3], [0, 6, 2, 3], [10, 6, 2, 3], [3, 4, 2, 1], [7, 4, 2, 1]];
-    G.alien = many(new T.BoxGeometry(1, 1, 1), new T.MeshStandardMaterial({ roughness: 0.45, envMapIntensity: 0.9 }), parts.length, M, (i) => { const [x, y, w, h] = parts[i], eye = i > 3; m4.makeScale(w * block, h * block, eye ? 0.02 : 0.105).setPosition((x + w / 2 - 6) * block, (9 - y - h / 2) * block, eye ? 0.054 : 0); });
-    parts.forEach((p, i) => G.alien.setColorAt(i, new T.Color(i > 3 ? '#15111f' : '#8ed61e')));
+    /* Jurtu, made of blocks (see jurtuFace). */
+    G.jurtu = many(new T.BoxGeometry(1, 1, 1), new T.MeshStandardMaterial({ roughness: 0.45, envMapIntensity: 0.9 }), 11, M, none); G.mood = 9; jurtuFace(0);
 
     /* The sweep. */
     const barTex = canvasTex(1024, 170, (g, w, h) => { g.fillStyle = '#17123c'; g.fillRect(0, 0, w, h); g.fillStyle = '#ff4fa0'; g.fillRect(0, h - 22, w, 10); g.fillStyle = '#3fe0ef'; g.fillRect(0, 12, w, 6); for (let i = 0; i < 9; i++) alien(g, 40 + i * 110, 44, 6, ['#b8e65c', '#5ce1e6', '#ffd56b'][i % 3]); });
     const side = side_('#17123c'), front = new T.MeshBasicMaterial({ map: barTex, toneMapped: false });
     G.bar = new T.Mesh(new T.BoxGeometry(2 * WALL - 0.03, 0.25, 0.05), [side, side, side, side, front, side]); G.bar.visible = false; S.add(G.bar);
     quality(lastQ);
+  }
+  // The same Jurtu in 3D: head, arms, two legs, eyes with a light in them, and a mouth. mood: 1 glad, 0 as always, -1 sad.
+  function jurtuFace(mood) {
+    if (G.mood === mood) return; G.mood = mood;
+    const lime = '#8ed61e', ink = '#15111f', k = 0.021;
+    const mouth = mood > 0 ? [[4.3, 3.95, 3.4, 1.4, ink], [5.1, 4.75, 1.8, 0.5, '#ff6b8a', 1], [6, 4, 0, 0, ink]] : mood < 0 ? [[4.9, 4.4, 2.2, 0.5, ink], [4.4, 4.75, 0.6, 0.5, ink], [7, 4.75, 0.6, 0.5, ink]] : [[4.4, 4.1, 0.6, 0.5, ink], [4.9, 4.5, 2.2, 0.5, ink], [7, 4.1, 0.6, 0.5, ink]];
+    [[1, 0, 10, 3, lime], [0, 3, 12, 3, lime], [0, 6, 2, 3, lime], [10, 6, 2, 3, lime], [2.6, 1.9, 2.2, 1.45, ink], [7.2, 1.9, 2.2, 1.45, ink], [2.9, 2.1, 0.6, 0.55, '#ffffff', 1], [7.5, 2.1, 0.6, 0.55, '#ffffff', 1], ...mouth].forEach(([x, y, w, h, col, top], i) => {
+      const body = i < 4; G.m4.makeScale(w * k, h * k, body ? 0.105 : 0.01).setPosition((x + w / 2 - 6) * k, (9 - y - h / 2) * k, body ? 0 : top ? 0.053 : 0.05);
+      G.jurtu.setMatrixAt(i, G.m4); G.jurtu.setColorAt(i, new T.Color(col));
+    });
+    G.jurtu.instanceMatrix.needsUpdate = G.jurtu.instanceColor.needsUpdate = true;
   }
   const side_ = (color) => new T.MeshStandardMaterial({ color, roughness: 0.4 });
   // What a ball is made of: a plain one and a glossy one. Painted the first time that ball is used.

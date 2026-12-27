@@ -75,6 +75,10 @@
     ['poolwin', '🎱', 'Pool champ', 'Beat the computer in Pool.', () => !!P.flags.poolwin],
     ['poolhard', '🎯', 'Cue master', 'Beat the Hard computer in Pool.', () => !!P.flags.poolhard],
     ['poolrun', '⚡', 'On a roll', 'Pot 4 of your balls in one turn in Pool.', () => !!P.flags.poolrun],
+    ['bowlturkey', '🦃', 'Turkey', 'Throw 3 strikes in a row in Jurtu Bowling.', () => !!P.flags.bowlturkey],
+    ['bowl200', '🎳', '200 club', 'Score 200 in one game of Jurtu Bowling.', () => !!P.flags.bowl200],
+    ['bowl300', '💯', 'Perfect game', 'Score 300 in Jurtu Bowling: 12 strikes in a row.', () => !!P.flags.bowl300],
+    ['bowlhard', '👾', 'Beat Jurtu', 'Beat Jurtu on Hard in Jurtu Bowling.', () => !!P.flags.bowlhard],
     ['ppgame', '🏓', 'Game point', 'Win a game against the computer in Ping Pong at 50% or harder.', () => !!P.flags.ppgame],
     ['ppwin', '🥇', 'Table tennis champ', 'Beat the computer in a Ping Pong match at 50% or harder.', () => !!P.flags.ppwin],
     ['pprally', '🔁', 'Long rally', 'Win a point after a rally of 12 shots or more in Ping Pong.', () => !!P.flags.pprally],
@@ -102,6 +106,7 @@
     ['chain10', '⛓️', 'Strong link', 'Say back a chain of 10 words in Reaction Chain.', () => !!P.flags.chain10],
     ['chain20', '🐘', 'Never forgets', 'Say back a chain of 20 words in Reaction Chain.', () => !!P.flags.chain20],
     ['night', '🦉', 'Night owl', 'Finish a game between midnight and 5 am.', () => !!P.flags.night],
+    ['bowl67', '🙌', 'Six Seven', 'Leave only pins 6 and 7 standing in Jurtu Bowling.', () => !!P.flags.bowl67, true],
     ['sleigh67', '🤷', 'How Did You Find This?', 'Get exactly 67 in Sleigh Ride.', () => !!P.flags.sleigh67, true],
   ];
   // Checks every badge and returns the ones that were just earned. changed: false when nothing was added to what is saved.
