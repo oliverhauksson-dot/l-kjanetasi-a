@@ -77,7 +77,11 @@
   const nearest = (from, list) => list.filter(Boolean).sort((a, b) => Math.hypot(a[0] - from[0], a[1] - from[1]) - Math.hypot(b[0] - from[0], b[1] - from[1]))[0] || null;
   const tile = (x, y) => [(x + .5) * 22, (y + .5) * 22, 11];
   const maze = (c, p) => { const t = turned(c); return p && t ? [p[0] + Math.round((t.w - 418) / 2), p[1] - 11, p[2]] : p; }; // Maze Muncher, sideways: the maze is in the middle, half a tile higher.
-  const bigDot = (c) => nearest(tile(c.see('pl.x'), c.see('pl.y')), [[1, 2], [17, 2], [1, 15], [17, 15]].map(([x, y]) => c.see('dots.' + y + '.' + x) === 2 && tile(x, y)));
+  // The nearest big dot. Once picked it stays the one until it is eaten, or the arrow would jump from one to the other halfway.
+  const bigDot = (c) => {
+    const left = [[1, 2], [17, 2], [1, 15], [17, 15]].filter(([x, y]) => c.see('dots.' + y + '.' + x) === 2).map(([x, y]) => tile(x, y));
+    c.dot = left.find((d) => c.dot && d[0] === c.dot[0] && d[1] === c.dot[1]) || nearest(tile(c.see('pl.x'), c.see('pl.y')), left); return c.dot;
+  };
   const blueGhost = (c) => (c.see('fright') > 0 ? nearest(tile(c.see('pl.x'), c.see('pl.y')), [0, 1, 2, 3].map((i) => c.see('ghosts.' + i + '.state') === 'chase' && tile(c.see('ghosts.' + i + '.x'), c.see('ghosts.' + i + '.y')))) : null);
   const over2 = (c) => { const n = c.see('blocks.length'); return Math.abs((c.see('cur.x') ?? 999) - c.see('blocks.' + (n - 1) + '.x')); }; // Stack Tower: how far the block is from the right spot.
   // Ski Runner: the next thing on this slope. And how many are behind you.
@@ -118,19 +122,27 @@
   // Smoothie Slice: a fruit that is high enough and nearly stands still in the air.
   const ripe = (c) => { const t = turned(c); for (let i = 0; i < 8; i++) { const k = 'fruit.' + i + '.', y = c.see(k + 'y'); if (y !== undefined && y < (t ? 250 : 420) && c.see(k + 'vy') > (t ? -53 : -90) && c.see(k + 'kind') !== 'chilli') return [clamp(c.see(k + 'x'), 90, c.size().w - 90), y]; } return null; };
   const bite = (c) => c.see('eng.state') === 'bite';
-  // Tower Defense has a new map every day. A good place for a tower: free, with as much as possible of the road around it.
+  // Tower Defense: where the map and two of its buttons are. On a phone held sideways the map lies on its side, with the buttons
+  // left and right of it (the same sums as place() in js/games/tower.js).
+  function camp(c) {
+    const { w: W, h: H } = c.size(); if (W < H) return { x: 0, y: 0, k: 40, cols: 12, rows: 14, go: [420, 624], up: [196, 678] };
+    const room = W - 448, left = Math.round(clamp(room * .36, 78, 150)), right = Math.min(room - left, 270), y = Math.round((H - 384) / 2);
+    return { x: Math.round(left + (room - left - right) / 2), y, k: 32, cols: 14, rows: 12, go: [W - right / 2, y + 74], up: [W - right / 2, y + 237] };
+  }
+  // It has a new map every day. A good place for a tower: free, with as much as possible of the road around it.
   let plotted = null;
   function plot(c) {
-    if (plotted) return plotted;
+    const m = camp(c); if (plotted && plotted.of === m.k) return plotted.at;
     let best = null; const free = [];
-    for (let r = 0; r < 14; r++) for (let q = 0; q < 12; q++) free[r * 12 + q] = c.ask('canBuild', q, r);
-    for (let r = 1; r < 9; r++) for (let q = 1; q < 11; q++) {
-      if (!free[r * 12 + q]) continue;
-      let n = 0; for (let y = -2; y < 3; y++) for (let x = -2; x < 3; x++) if (free[(r + y) * 12 + q + x] === false && q + x >= 0 && q + x < 12) n += x * x + y * y < 3 ? 1.4 : 1;
+    for (let r = 0; r < m.rows; r++) for (let q = 0; q < m.cols; q++) free[r * m.cols + q] = c.ask('canBuild', q, r);
+    for (let r = 1; r < 9; r++) for (let q = 1; q < m.cols - 1; q++) {
+      if (!free[r * m.cols + q]) continue;
+      let n = 0; for (let y = -2; y < 3; y++) for (let x = -2; x < 3; x++) if (free[(r + y) * m.cols + q + x] === false && q + x >= 0 && q + x < m.cols) n += x * x + y * y < 3 ? 1.4 : 1;
       if (!best || n > best[0]) best = [n, q, r];
     }
-    plotted = best ? [best[1] * 40 + 20, best[2] * 40 + 20] : [.5, .3]; return plotted;
+    plotted = { of: m.k, at: best ? [m.x + (best[1] + .5) * m.k, m.y + (best[2] + .5) * m.k] : [.5, .3] }; return plotted.at;
   }
+  const tower1 = (c) => { const m = camp(c); return [m.x + c.see('towers.0.x') * m.k / 40, m.y + c.see('towers.0.y') * m.k / 40]; }; // The first one that was built.
   // Dunk Duel: where its buttons for the thumbs are (the same sums as pads() in js/games/dunkduel.js).
   function pad(c, act) {
     const { w: W, h: H } = c.size(), h = H - 585, k = clamp(h / 300, .6, 1.06), m = 585 + h * .5 + 14 * k;
@@ -272,9 +284,9 @@
       begin: (c) => (c.see('state') === 'menu' ? 'Digit1' : true),
       steps: [
         { say: ['Tap here to build your first tower.', 'Click here to build your first tower.'], hand: (c) => tap(plot(c)), mouse: true, flow: true, speed: .5, when: (c) => c.more('towers.length') > 0 },
-        { say: 'Now press GO: here come the monsters!', hand: tap([420, 624]), mouse: true, when: (c) => c.see('state') === 'wave' },
+        { say: 'Now press GO: here come the monsters!', hand: (c) => tap(camp(c).go), mouse: true, when: (c) => c.see('state') === 'wave' },
         { say: 'Your tower shoots by itself. Watch!', flow: true, speed: 1.4, when: (c) => c.ups > 1, most: 20 },
-        { say: (c) => (c.see('sel.lv') ? 'Now press UPGRADE.' : ['You have coins. Tap your tower.', 'You have coins. Click your tower.']), hand: (c) => tap(c.see('sel.lv') ? [196, 678] : [c.see('towers.0.x'), c.see('towers.0.y')]), mouse: true, when: (c) => c.more('towers.0.lv') > 0 },
+        { say: (c) => (c.see('sel.lv') ? 'Now press UPGRADE.' : ['You have coins. Tap your tower.', 'You have coins. Click your tower.']), hand: (c) => tap(c.see('sel.lv') ? camp(c).up : tower1(c)), mouse: true, when: (c) => c.more('towers.0.lv') > 0 },
       ],
     },
     chase: {
