@@ -99,6 +99,7 @@
     ['rjfirst', '🎵', 'On the beat', 'Finish a level in Rhythm Jumper.', () => !!P.flags.rjfirst],
     ['rjcombo', '⚡', 'Combo king', 'Get a 50 jump combo in Rhythm Jumper.', () => !!P.flags.rjcombo],
     ['rjall', '🎧', 'Rhythm master', 'Finish all 15 levels of Rhythm Jumper.', () => !!P.flags.rjall],
+    ['jurtufound', '🔎', 'Found you!', 'Find Jurtu 3 times on a day it is hiding.', () => !!P.flags.jurtufound, true], // js/mascot.js, "Secret days".
     ['night', '🦉', 'Night owl', 'Finish a game between midnight and 5 am.', () => !!P.flags.night],
     ['sleigh67', '🤷', 'How Did You Find This?', 'Get exactly 67 in Sleigh Ride.', () => !!P.flags.sleigh67, true],
   ];
@@ -229,8 +230,9 @@
     // Rhythm Jumper's levels end on a screen of their own, not with a game over, so a finished level is counted here.
     if (d.kind === 'rjfirst') { countDay(); P.total++; P.played.rhythm = (P.played.rhythm || 0) + 1; }
     save();
-    // Shown at game over, so nothing pops up while you play.
+    // Shown at game over, so nothing pops up while you play. No game open (Jurtu was found on the front page): right away.
     check().forEach((bid) => { const b = badge(bid); waiting.push([b[1], 'Badge unlocked: ' + b[2], b[3]]); });
+    if (!A.current()) flush();
   });
   A.on('home', () => { reload(); paintHome(); flush(); });
   window.addEventListener('pageshow', (e) => { if (e.persisted) { reload(); paintHome(); } });
