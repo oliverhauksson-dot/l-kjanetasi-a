@@ -191,7 +191,8 @@
 :is(.tip, .hint) .jurtu { --s: 1.25px; display: inline-block; vertical-align: middle; margin: -5px 11px -3px 0; }
 
 /* ---------- On a game's own page ---------- */
-/* It stands at the end of the line "How to play", on the list under it (js/mascot.js measures where that is). */
+/* It stands at the end of the line "How to play", on the list under it (js/mascot.js measures where that is). On a page
+   without that list (.line) it stands on the line under the picture. */
 .mascot-guide { position: absolute; z-index: 2; left: 0; right: 0; height: 0; }
 .mascot-guide .mascot-me { right: 14px; bottom: 9px; opacity: 1; }
 .mascot-guide .jurtu { --s: 2.5px; opacity: 0; }
@@ -206,6 +207,8 @@
 .mascot-guide.open .mascot-ask { display: none; }
 /* The steps: the bubble takes the place of the list until it is closed. */
 .mascot-guide .mascot-say { left: 3px; right: 3px; top: -6px; padding: 14px; }
+.mascot-guide.line .mascot-me { bottom: 0; }
+.mascot-guide.line .mascot-say { top: 3px; }
 .mascot-guide .mascot-text > span { font-size: 15px; line-height: 1.55; }
 .mascot-guide .mascot-text b { padding-bottom: 6px; }
 .mascot-guide .mascot-tail { right: 32px; bottom: 100%; transform: scaleY(-1); }

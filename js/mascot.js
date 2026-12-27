@@ -501,15 +501,20 @@
   /* ---------- On a game's own page ---------- */
   // Jurtu stands at the end of the line "How to play". One tap, and it goes through the list under it one step at a time, in
   // a bubble that lies over the list. After the last step comes the page's own Play button.
-  const how = !home && [...document.querySelectorAll('main > h2')].find((h) => h.textContent.trim() === SAY.howTo);
-  if (how && how.nextElementSibling && how.nextElementSibling.tagName === 'UL') guide(how.nextElementSibling);
-  function guide(list) {
-    const steps = [...list.children].map((li) => li.textContent.trim()).filter((t) => t && t.length <= 260).slice(0, 8), play = $('main .play') || $('#dplay');
+  // On a page without that list it stands on the line under the picture and says its own words about the game (LESSONS), and
+  // the page makes room for the bubble while it is open.
+  if (!home) guide();
+  function guide() {
+    const titles = [...document.querySelectorAll('main > h2')], play = $('main .play') || $('#dplay'), how = titles.find((h) => h.textContent.trim() === SAY.howTo);
+    const list = how && how.nextElementSibling && how.nextElementSibling.tagName === 'UL' ? how.nextElementSibling : null;
+    const first = titles[0] && titles[0].previousElementSibling && titles[0].previousElementSibling.matches('.shot') ? titles[0] : null;
+    const own = first && play && LESSONS[play.dataset.game], spot = list || first;
+    const steps = list ? [...list.children].map((li) => li.textContent.trim()).filter((t) => t && t.length <= 260).slice(0, 8) : own ? [own[0], own[touch ? 1 : 2]] : [];
     if (steps.length < 2) return;
-    const root = el('div', 'mascot-guide'), me = el('button', 'mascot-me'), J = jurtu(wears()), B = bubble();
-    me.type = 'button'; me.setAttribute('aria-label', SAY.showName); me.append(J.el, el('span', 'mascot-ask', SAY.show));
-    root.append(me, B.box, B.aloud); list.before(root);
-    let at = -1;
+    const root = el('div', 'mascot-guide' + (list ? '' : ' line')), me = el('button', 'mascot-me'), J = jurtu(wears()), B = bubble();
+    me.type = 'button'; me.setAttribute('aria-label', SAY.showName); me.append(J.el, el('span', 'mascot-ask', list ? SAY.show : SAY.howTo.toUpperCase()));
+    root.append(me, B.box, B.aloud); spot.before(root);
+    let at = -1, room = 0;
     function show(n) {
       at = n; root.classList.add('open');
       const last = n >= steps.length, line = last ? { title: SAY.yours, words: SAY.ready, button: play ? SAY.play : '' } : { title: SAY.step(n + 1, steps.length), words: steps[n], button: SAY.next };
@@ -518,13 +523,17 @@
       if (last) confetti(J.el, 20);
       put();
     }
-    // The place: on the list. While the bubble is open it takes the list's place, and keeps the height of the longest step so far.
+    // The place: on the list, or on the line. The open bubble has as much room as the longest step so far needs: the list is
+    // away and gives its own, or the title moves down.
+    const gap = parseFloat(getComputedStyle(spot).marginTop);
     function put() {
-      root.style.top = list.offsetTop + 'px';
-      if (at >= 0) list.style.cssText = 'visibility:hidden;overflow:hidden;height:' + Math.max(parseFloat(list.style.height) || 0, B.box.offsetHeight - 6) + 'px';
+      room = at < 0 ? 0 : Math.max(room, B.box.offsetHeight);
+      if (list) list.style.cssText = room ? 'visibility:hidden;overflow:hidden;height:' + (room - 6) + 'px' : '';
+      else spot.style.marginTop = room ? gap + room + 24 + 'px' : '';
+      root.style.top = spot.offsetTop - (list || !room ? 0 : room + 24) + 'px';
     }
-    new ResizeObserver(put).observe(list.parentElement); // A picture or a font above it arrived, or the window changed.
-    function close() { at = -1; B.close(); root.classList.remove('open'); list.style.cssText = ''; J.act('idle'); }
+    new ResizeObserver(put).observe(spot.parentElement); // A picture or a font above it arrived, or the window changed.
+    function close() { at = -1; B.close(); root.classList.remove('open'); put(); J.act('idle'); }
     me.addEventListener('click', (e) => { sound([523, 784]); if (at < 0) { show(0); follow(e, B.go); } else B.go.click(); });
     B.go.addEventListener('click', (e) => { if (at < steps.length) { show(at + 1); if (B.go.hidden) follow(e, me); } else { close(); if (play) play.click(); } });
     B.shut.addEventListener('click', (e) => { close(); follow(e, me); });
