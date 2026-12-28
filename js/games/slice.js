@@ -491,6 +491,7 @@
       if (this.mode) this.begin(this.mode); else this.menu();
     },
     stop() { this.mode = null; this.blades.clear(); freeLayers(); },
+    forTry() { this.mode = 'rush'; }, // A match in Jurtu Rivals is always a 60-Second Rush.
     menu() {
       this.mode = null; this.state = 'menu'; this.t = 0; this.score = 0; this.blast = 0; this.full = 0;
       this.fruit = []; this.halves = []; this.queue = []; this.pours = []; this.say = null;
@@ -541,7 +542,7 @@
       if (this.state === 'menu') {
         const card = CARDS.find((c) => inside(from, c) && inside(p, c));
         if (card) { snd.click(); this.begin(card.m); }
-      } else if ((this.state === 'play' || this.state === 'intro') && inside(from, PILL) && inside(p, PILL)) { snd.click(); this.leave(); }
+      } else if ((this.state === 'play' || this.state === 'intro') && inside(from, PILL) && inside(p, PILL) && !Arcade.trying()) { snd.click(); this.leave(); }
     },
     key(e, down) {
       if (!down || e.repeat) return;
@@ -549,7 +550,7 @@
       if (this.state === 'menu') {
         const i = ['Digit1', 'Digit2', 'Digit3'].indexOf(c), j = ['Numpad1', 'Numpad2', 'Numpad3'].indexOf(c);
         if (i >= 0 || j >= 0) { snd.click(); this.begin(ORDER[Math.max(i, j)]); } else if (c === 'Space' || c === 'Enter') { snd.click(); this.begin(this.last); }
-      } else if (c === 'KeyM' && (this.state === 'play' || this.state === 'intro')) this.leave();
+      } else if (c === 'KeyM' && (this.state === 'play' || this.state === 'intro') && !Arcade.trying()) this.leave();
     },
 
     /* ---------- Slicing ---------- */
@@ -985,7 +986,7 @@
       ctx.globalAlpha = 1;
     },
     drawPill() {
-      if (this.state !== 'play' && this.state !== 'intro') return;
+      if ((this.state !== 'play' && this.state !== 'intro') || Arcade.trying()) return;
       rr(ctx, PILL.x, PILL.y, PILL.w, PILL.h, 14); ctx.fillStyle = 'rgba(255,255,255,.88)'; ctx.fill();
       note('‹ MODES', PILL.x + PILL.w / 2, PILL.y + PILL.h / 2 + 0.5, 11.5, GRAPE, 'center', 800);
     },

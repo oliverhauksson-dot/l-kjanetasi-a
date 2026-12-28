@@ -153,7 +153,7 @@ To also free up the name for someone else: `DELETE FROM players WHERE name = 'BA
 
 contact.html says a player can ask for this. On the admin page, find the name and press **Delete this player** (twice). That
 deletes the name and its PIN, every score (also under "Removed scores"), the copy of their badges, streak, best scores and game progress,
-and their runs on Jurtu TV. There is no way back. The name is free again after that; a banned name stays banned.
+their runs on Jurtu TV, their profile pic and all their matches in Jurtu Rivals (the friends they played lose those old matches too). There is no way back. The name is free again after that; a banned name stays banned.
 A device that is still signed in can't save anything with the name after that: it asks for the name and PIN again. If someone
 then types the name, it is a new player, and the scores on that device go up with it. So a player who wants everything gone
 should press **Switch player** first on every device where they use the name.
@@ -308,6 +308,30 @@ still saved and the top 10 still answered, just without the crown part.
 
 To look at it: `SELECT * FROM crowns ORDER BY at DESC;` in the D1 console.
 To give another game a crown: add its id to `CROWNS` in `worker.js` and to `GAMES` in `js/crown.js`.
+
+## Jurtu Rivals
+
+A match between two friends that lasts a week (jurtu.com/rivals/). Every Monday at midnight in Iceland the Worker picks five games, the
+same five for everyone. Both players get three tries in each, the best one counts, and who wins the most games wins the week.
+The rules, the tables and every kind of question the page asks are written down at the top of "Jurtu Rivals" in `worker.js`.
+
+- **It turns itself on.** The Worker makes the tables by itself. Until this version of `worker.js` is online, the site hides
+  everything about Rivals. After that each visitor sees it from the next page they open.
+- **Which games.** `RIVAL_GAMES` in `worker.js`: only games where two scores can be compared. A game never comes two weeks in a row.
+  A new game goes in there with its kind, and it needs a line in `GAMES` with a highest score, as for a leaderboard.
+- **To pick a week yourself**, put it in before its Monday begins (`week` is that Monday, and the ids have one space between them):
+
+  ```sql
+  INSERT INTO rivalweeks (week, games) VALUES ('2027-01-11', 'snake minigolf lights stack fishing');
+  ```
+
+- **Nobody can be found by strangers.** A match only starts with the link a player sends. **New link** on the page makes the old one
+  useless, and **Stop playing** ends it with one person for good. There is no chat and nothing to upload.
+- **Real games only.** A try counts with the ticket of its own game, as on the leaderboards. A try is used when the game starts.
+- **A banned name** can't play, and its friends don't see it anymore.
+- To look at this week's matches: `SELECT * FROM rivals ORDER BY week DESC, at DESC LIMIT 50;` in the D1 console.
+
+The profile pics (table `pics`) are picked there too, and are also in the answers of `/api/scores` and `/api/profile`.
 
 ## The free limit of the database
 

@@ -1,0 +1,68 @@
+---
+---
+<!doctype html>
+<html lang="en">
+<head>
+{% include head-top.html %}
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Jurtu Rivals: Challenge a Friend for a Week | jurtu.com</title>
+<meta name="description" content="Challenge a friend to a week of games. Five games, three tries in each, Monday to Sunday. Win the most games and you win the week. Free, no download.">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta property="og:site_name" content="jurtu.com">
+<meta property="og:title" content="Jurtu Rivals: you against a friend">
+<meta property="og:description" content="Five games, three tries in each, one week. Win the most games and you win the week. Tap to play!">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://jurtu.com/rivals/">
+<meta property="og:image" content="https://jurtu.com/images/rivals.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A match in Jurtu Rivals: two players and the five games of the week">
+<meta name="twitter:card" content="summary_large_image">
+{% include head-end.html root="../" ads="off" %}
+<!-- The games open right on this page (js/arcade.js), as on the front page. css/rivals.css and js/rivals.js are only for this page. -->
+<link rel="stylesheet" href="../css/arcade.css?v={{ site.time | date: '%s' }}">
+<link rel="stylesheet" href="../page.css?v={{ site.time | date: '%s' }}">
+<link rel="stylesheet" href="../css/rivals.css?v={{ site.time | date: '%s' }}">
+<script src="../js/vendor/tween.umd.min.js" defer></script>
+<script src="../js/arcade.js?v={{ site.time | date: '%s' }}" defer></script>
+<script src="../js/progress.js?v={{ site.time | date: '%s' }}" defer></script>
+<script src="../js/crown.js?v={{ site.time | date: '%s' }}" defer></script>
+<script src="../js/rivals.js?v={{ site.time | date: '%s' }}" defer></script>
+<link rel="canonical" href="https://jurtu.com/rivals/">
+</head>
+<body class="rvbody">
+<main class="rvpage">
+{% include nav.html root="../" back="◀ PLAY GAMES" %}
+<header class="rvbar">
+  <img src="../icons/favicon.svg" alt="" width="34" height="34">
+  <h1>Jurtu Rivals</h1>
+  <span class="rvchip" id="rvchip" hidden></span>
+</header>
+<!-- js/rivals.js shows the match here. Before that, and without JavaScript, there is only this line. -->
+<div class="rv" id="rv">
+  <p class="rvlead">Challenge a friend to a week of games.</p>
+</div>
+<section class="rvhow">
+  <h2>How it works</h2>
+  <ol>
+    <li><b>Send a friend your link.</b> When they open it, you are rivals for the week.</li>
+    <li><b>Play the five games.</b> You both get three tries in each one, and your best try counts.</li>
+    <li><b>Win the most games.</b> The week ends on Sunday at midnight, Iceland time. Then you can ask for a rematch.</li>
+  </ol>
+  <h2>Questions</h2>
+  <h3>Which games do we play?</h3>
+  <p>Jurtu picks five every Monday, the same five for everyone. They are always games with a score, like Snake or Minigolf.</p>
+  <h3>When is a try used?</h3>
+  <p>When the game starts. If you leave in the middle, your score so far counts.</p>
+  <h3>What if we get the same score?</h3>
+  <p>Then nobody wins that game. If you both win the same number of games, the week is a draw.</p>
+  <h3>Can I have more than one rival?</h3>
+  <p>Yes. Send the same link to more friends. Your tries count against all of them.</p>
+  <h3>Who can see me?</h3>
+  <p>Only friends who opened your link can play against you. There is no chat, and you can't upload anything.</p>
+</section>
+<p class="muted"><a href="../about.html">About</a> · <a href="../whats-new.html">What's new</a> · <a href="../contact.html">Contact</a> · <a href="../terms.html">Terms</a> · <a href="../privacy.html">Privacy policy</a></p>
+</main>
+{% include game-screen.html %}
+</body>
+</html>
