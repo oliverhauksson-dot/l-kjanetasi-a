@@ -1,0 +1,4 @@
+{% if include.game %}<h2>Look inside the game</h2>
+<ul>
+{% for s in site.data.stories %}{% if s.games contains include.game %}  <li><a href="../stories/{{ s.id }}.html">{{ s.name }}</a>: {{ s.text }}</li>
+{% endif %}{% endfor %}</ul>{% else %}{% assign dot = "" %}{% for s in site.data.stories %}{% unless s.id == include.skip %}{{ dot }}<a href="{{ s.id }}.html">{{ s.name }}</a>{% assign dot = " · " %}{% endunless %}{% endfor %}{% endif %}

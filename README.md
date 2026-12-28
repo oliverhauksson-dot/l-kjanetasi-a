@@ -72,6 +72,7 @@ Plain HTML, CSS and JavaScript. There is no build step: GitHub Pages serves thes
 - `js/search.js`: the search box looks at the games' names only ("y" finds every game with a y in its name), names that start with what was typed first. When nothing matches, it shows the closest names under "Did you mean:" ("snaek" shows Snake).
 - `js/boardpick.js`: on phones the Leaderboard shows one button with the game whose board is up, and the games open in a side panel (it is the row of game buttons from `js/arcade.js`, laid out as a list). Tablets and computers keep the rows of buttons.
 - `games/index.html`: the Game guides page, a picture card for every guide (`_includes/guide-card.html`) with a find box (`js/guides.js`). Wingsuit's guide is `games/wingsuit-guide.html`, because `games/wingsuit.html` is the game itself.
+- `stories/`, `js/stories/`, `css/stories.css`, `images/stories/`: How the games work, eight stories that show how a game works inside, each with something to press, turn or drive. `_data/stories.json` is the list of them, and `_includes/story-links.html` the links to them. See "Adding a story" below.
 - `games/manhattan.html`, `games/manhattan/`, `games/manhattan-guide.html`: Manhattan Landscape, a 3D city to look around in (not a game: no points, no leaderboard). Like Wingsuit it is a page of its own (`"standalone": true` in `_data/games.json`), so it has neither the shared game screen nor `js/arcade.js`; `visit.js` does the few things that would have done (counts a play, Recently played, badges). `world.js` starts it, `tour.js` is the flight that plays first (a list of points to change), `build.js` the buildings, `street.js` everything on the pavement, `traffic.js` and `walkers.js` who moves where, `ride.js` the bicycle. The files with letters and numbers only (`city.js`, `net.js`, `*data.js`) are the packed map: don't edit them by hand. `LICENSE.txt` lists the sources. The map is under the ODbL, so the credit at the bottom of the page, the guide's list of sources and that file must stay. `sw.js` leaves its 12 MB out of the offline copy. For testing: `?fps` shows the pictures a second, `?go=3` opens at the fourth place, `?at=40.7484,-73.9857,200,30,-10` anywhere (latitude, longitude, height, compass, tilt).
 - `_includes/cards.html`: the game cards, shared by the front page and the game pages. A new game gets its card here.
 - `_data/games.json`: the one list of games (id, name, and the date its page last changed, for the sitemap). The number of games on every page, the "More games" links on each game page, the "How to play" links on the front page, `sitemap.xml`, the list in `sw.js` and the list in `llms.txt` are all filled in from it when the site is published, so none of them is typed by hand. `_includes/game-links.html` is the row of links. `_includes/game-names.html` is the same list as plain words ("Snake, Ski Runner ... and Start Lights"), used by the "Which games can I play?" answer on the front page.
@@ -88,6 +89,20 @@ Plain HTML, CSS and JavaScript. There is no build step: GitHub Pages serves thes
 8. Write its practice round: a plan of two to four moves in `PLANS` in `js/practice.js`. How is explained at the top of that file. Without one the game simply starts, with no tutorial and no TEACH ME button on its page.
 
 Everything else (the count, the links, the sitemap, offline play) follows by itself.
+
+### Adding a story
+
+A story (`stories/<id>.html`) shows how something in the games works, and has at least one thing to try on the page.
+
+1. Add one line for it to `_data/stories.json`: its id, its name, one short sentence, the games it is really about, and the day it last changed. The list at `stories/`, "More stories" under each story, "Look inside the game" in the guides of those games, `sitemap.xml` and `llms.txt` are filled in from it.
+2. Copy another story's page. Its `<main data-story="<id>">` is how the code finds it.
+3. Its code is `js/stories/<id>.js`, with the big lists it needs in `js/stories/<id>-data.js`. `js/stories/kit.js` has the parts every story needs: a canvas that fits its box and stands still while nobody sees it, sliders, and rows of buttons.
+4. Two pictures: `images/stories/<id>.jpg` (1200 x 630, for shared links) and `images/stories/<id>-small.jpg` (480 x 268, for its card).
+5. A game that has no "Look inside the game" in its guide yet gets the line `{% include story-links.html game="<game id>" %}` just above "More games".
+
+The stories are full of numbers that were read from the code of the games or measured with it. If you change a speed, a
+rule or a sound in Pong, Ping Pong, Dunk Duel, Pool, Minigolf, Apex GP, Police Chase, Word Ladder, Manhattan Landscape or
+Rhythm Jumper, or one of the sounds that "How a game makes its own sounds" plays, correct its story too, and the day in its last line.
 
 ### Keeping the privacy page true
 
