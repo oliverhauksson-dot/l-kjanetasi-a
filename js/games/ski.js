@@ -1490,6 +1490,8 @@
     get W() { if (!locked || !ski.go) { // Until you drop in, a phone that is turned gets the other shape.
       const wide = window.innerWidth > window.innerHeight; W = wide ? 640 : 450; H = wide ? 360 : 600; } return W; },
     get H() { return H; },
+    // The phone was turned (see js/arcade.js): the picture takes the other shape, also in the middle of a run.
+    wide() { const was = locked; locked = false; W = this.W; locked = was; },
     color: 'var(--violet)', title: 'Endless Ski', label: 'Score',
     ownQuality: 1, lowest: false, // The shell leaves the picture quality to this game (see setQuality()); lowest: it can't go lighter.
     twoThumbs: 'steer', // Swapping thumbs keeps you steering: when one lifts and the other is still down, that one takes over.

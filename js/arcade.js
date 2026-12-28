@@ -19,6 +19,10 @@
    boardId (a game with several leaderboards, like Apex GP with one per track: the board the next score goes on),
    bestLabel (the word in front of the best score, instead of Best / Fewest),
    W and H can be getters: a game that takes the shape of the screen reads Arcade.room() in them (Dunk Duel, Stick Swing),
+   wide(r): for an upright game, which would only be a thin strip on a phone held sideways. The shell calls it when the phone is
+   turned, also in the middle of a run: r is how wide the room for the game is (width / height, about 2). The game sets a wide W
+   and H and moves its buttons and boards to the sides. r is 0 when the phone is upright again, and wide() is never called on
+   tablets and computers. Only the layout may change: the rules, the speeds and the random numbers stay the same.
    tape (a number: runs of this game can be recorded for Jurtu TV, see "Jurtu TV: recording a run" below; raise the
    number whenever the game's rules or speeds change, so older recordings are no longer played), tvH (how much of the
    game's height Jurtu TV shows, for a game with buttons under the board).
@@ -1726,6 +1730,7 @@
     showNum(bestEl, fmtBest(game.boardId || gid)); $('#hint').innerHTML = game.hint + (!PAGE && !daily && cardOf(gid) ? ' <a href="' + ROOT + 'games/' + gid + '.html">Tips and full guide</a>' : ''); // On the front page: the way to the game's own page.
     $('#mem').hidden = !game.dom; cv.hidden = !!game.dom;
     watchStart();
+    shape();
     if (!game.dom) {
       dpr = Math.min(window.devicePixelRatio || 1, 2);
       cv.width = game.W * dpr; cv.height = game.H * dpr;
@@ -1878,14 +1883,25 @@
     const cs = getComputedStyle(screen);
     return { w: screen.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 6, h: room() }; // 6 = the frame at the sides
   }
+  // Tells an upright game that the phone was turned (see wide() at the top). The size is the one css/arcade.css uses for a phone held sideways.
+  function shape() {
+    if (!game || !game.wide) return;
+    const on = touch && innerWidth > innerHeight && innerHeight <= 520 ? roomFor() : null;
+    const r = on && on.h > 0 ? clamp(Math.round(on.w / on.h * 50) / 50, 1.5, 2.4) : 0;
+    if (r === (game.side || 0)) return;
+    game.side = r;
+    game.wide(r); freeLayers(); // Its cached drawings have the old size.
+  }
   function fit() {
     // In full screen a canvas game grows as big as it can while keeping its shape.
     if (!game) return;
+    shape();
     if (game.dom) {
-      // A square board (Memory) shrinks to fit a short screen, like a phone turned sideways, so no row is cut off.
+      // A square board (Memory) shrinks to fit a short screen, so no row is cut off. On a phone held sideways it is 1.9 times as wide
+      // as high (the same number as for .mem in css/arcade.css).
       // On a tablet (fingers, and at least 600 px each way) the board gets bigger.
-      const cap = touch && Math.min(innerWidth, innerHeight) >= 600 ? 720 : 520;
-      stage.style.maxWidth = (game.square && isFull() ? Math.max(220, Math.min(cap, Math.floor(room()))) : cap) + 'px';
+      const cap = touch && Math.min(innerWidth, innerHeight) >= 600 ? 720 : 520, wide = game.side ? 1.9 : 1;
+      stage.style.maxWidth = (game.square && isFull() ? Math.max(220, Math.min(cap, Math.floor(room())) * wide) : cap) + 'px';
       return;
     }
     // A game that takes the shape of the screen, on a phone that was turned: the canvas gets the new shape first, then its place is measured.

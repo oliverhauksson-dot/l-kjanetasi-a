@@ -78,7 +78,7 @@ Plain HTML, CSS and JavaScript. There is no build step: GitHub Pages serves thes
 
 1. Add one line for it to `_data/games.json`.
 2. Add its card to `_includes/cards.html`.
-3. Make its page `games/<id>.html` (copy another game's page) and its code `js/games/<id>.js`, and a picture `images/games/<id>.jpg`.
+3. Make its page `games/<id>.html` (copy another game's page) and its code `js/games/<id>.js`, and a picture `images/games/<id>.jpg`. Make it work on a phone held sideways too: an upright game is only a thin strip there, so it gets a `wide(r)` that moves things to the sides (explained at the top of `js/arcade.js`, `js/games/stack.js` is a short example), or it takes the shape of the screen by itself with `Arcade.room()`, like Stick Swing.
 4. Add one line for it to `GAMES` at the top of `leaderboard/worker.js`.
 5. Write a few words about it in `about.html`, `llms.txt` and `whats-new.html`, and add its card to the Game guides page: one `guide-card.html` line in `games/index.html` and a small picture `images/guides/<id>.jpg` (480 x 268, a still from the preview clip: `ffmpeg -ss 2 -i previews/<id>.mp4 -frames:v 1 -q:v 4 images/guides/<id>.jpg`).
 6. If you want its card to show a moving preview (it plays when the mouse is over the card, or a finger is held on it): put a short clip of the game at `previews/<id>.mp4` and add `"preview": true` to its line in `_data/games.json`. The clip is 480 x 268, about 6 seconds, without sound, H.264, and under about 150 KB. A game without one simply has no preview.

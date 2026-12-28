@@ -24,7 +24,7 @@
 {% include head-end.html root="../" ads="off" side="off" %}
 <link id="css" rel="stylesheet" href="manhattan/fonts/fonts.css">
 <style>
-:root{color-scheme:dark}*{box-sizing:border-box}
+:root{color-scheme:dark;-webkit-text-size-adjust:100%;text-size-adjust:100%}*{box-sizing:border-box}
 html,body{height:100%;margin:0;overflow:hidden;background:#8fb0cc;font:600 15px/1.35 Overpass,"Helvetica Neue",Arial,sans-serif;color:#fff;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 canvas{background:#000;position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:0}
 #sign{position:fixed;left:14px;top:14px;display:grid;gap:4px;justify-items:start;pointer-events:none}
@@ -53,6 +53,8 @@ button:hover{background:#1d3446}button:focus-visible{outline:3px solid #ffd400}b
 #title h1{font-size:clamp(38px,8.4vw,112px);line-height:1;letter-spacing:-.02em;font-weight:800;margin:0;padding:0 16px}#title p{font-size:clamp(15px,1.6vw,22px);margin:12px 0 0;padding:0 20px}
 #top,#go,#home,#keys{transition:opacity .6s}.tour.idle #top,.tour.idle #go,.tour.idle #home,.tour.idle #keys{opacity:0;pointer-events:none}.tour.idle canvas{cursor:none}
 @media(max-width:640px) and (min-height:440px){.tour #top{bottom:130px}}
+@media(max-height:440px){#title h1{font-size:clamp(32px,7vw,64px)}}
+@media(max-height:380px) and (min-width:660px){.touch #sign{grid-template-columns:auto auto;column-gap:8px}.touch #home{grid-row:1/3;align-self:start}}
 @media(prefers-reduced-motion:reduce){#title,#top,#go,#home,#keys,#wait{transition:none}}
 </style>
 </head>
