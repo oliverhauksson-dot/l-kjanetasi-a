@@ -2,6 +2,7 @@
 :root { --bg: #05060e; --panel: #0b1026; --line: #263563; --ink: #f2f5ff; --muted: #a6afcb; --cyan: #7fb2ff; --ice: #dce6ff; --gold: #f3cf7c; --amber: var(--gold); --on: #05060e; --edge: rgba(160, 190, 255, .24); --display: "Archivo Wide", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; --body: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace; color-scheme: dark; }
 * { box-sizing: border-box; }
 html { background: var(--bg); }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; } /* An iPhone held sideways makes text bigger by itself, which breaks buttons and boxes. */
 body {
   position: relative; margin: 0; min-height: 100vh; min-height: 100dvh; color: var(--ink); font: 15px/1.7 var(--body); padding-inline: 16px; padding-block: 36px 56px;
   background: radial-gradient(1100px 520px at 50% -160px, rgba(47, 107, 255, .30), transparent 70%) no-repeat, radial-gradient(700px 420px at 108% 260px, rgba(127, 178, 255, .10), transparent 70%) no-repeat;

@@ -94,7 +94,8 @@
       ctx.fillStyle = C.amber;
       for (let i = 0; i < this.lives; i++) { ctx.beginPath(); ctx.arc(80 + i * 16, 27, 5, 0, Math.PI * 2); ctx.fill(); }
       ctx.fillStyle = C.muted; ctx.textAlign = 'right'; ctx.fillText('WALL ' + this.level, this.W - 16, 22);
-      if (this.stuck > 0) { ctx.textAlign = 'center'; ctx.fillStyle = C.ink; ctx.fillText('GET READY', this.W / 2, 300); }
+      // Still a whole second to go: the shell's "tap to start" stands here, and the game waits for it (READY in js/arcade.js).
+      if (this.stuck > 0 && this.stuck < 1) { ctx.textAlign = 'center'; ctx.fillStyle = C.ink; ctx.fillText('GET READY', this.W / 2, 300); }
     },
   };
 
