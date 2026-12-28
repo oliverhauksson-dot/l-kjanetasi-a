@@ -2044,9 +2044,11 @@ async function adminOne(db, id) {
      try     { week, game, id }            -> { n, run, seed }   a try starts. id: 16 random letters, so that a try that is asked
                                               for twice (the first answer got lost) is only used once
      score   { week, game, n, score, run, sum }   how it ended. A try without a score is a try somebody left
-     pic     { pic }                       -> { pic }   the player's profile pic
+     pic     { pic }                       -> { pic }   the player's profile pic: a free one, or one they have won
      link                                  a new link. The old one stops working
      off     { rival }                     no more matches with this player. The one that is running goes on for the other player
+   What there is to win: a profile pic for every week somebody wins, one more for winning all five games, and six badges. prizes()
+   works that out from table rivals every time, so it is not written down anywhere, and weeks from before it existed count too.
    The tables are made here the first time they are needed:
    - rivalweeks: the five games of each week. They are picked when the week's first visitor comes and then they stay, also when this
      file changes. To pick a coming week yourself, put it in by hand (week: its Monday, games: five ids with a space between).
@@ -2069,9 +2071,14 @@ const RIVAL_TRIES = 3;
 const RIVAL_MOST = 20; // Matches one player can have in one week.
 const RIVAL_LATE = 60 * 60 * 1000;
 const RIVAL_KEEP = 4;
-const RIVAL_OLD = 150; // Old matches that are sent to the page at most.
+const RIVAL_OLD = 150; // Old matches that are sent to the page at most. All of them are read, because they all count for prizes().
 const RIVAL_LIMIT = 600; // What one visitor can save here in 10 minutes. A whole school counts as one visitor.
-const RIVAL_PICS = ['snake', 'jurtu', 'alien', 'shark', 'skier', 'ninja', 'fish', 'melon', 'helmet', 'cube', 'eight', 'golf']; // The same as PICS in js/rivals.js.
+// The profile pics. All of them are in js/pics.js too. RIVAL_PICS are free. RIVAL_WINS are the ones to win, in this order: one for
+// every week with a win. A new one goes in at the end, and players who have won more weeks than there were pics have it right away.
+// Never take one away that somebody may have. The golden snake is in neither list, because nobody picks or keeps it: the site shows it
+// next to whoever is number 1 in Snake (picOf() in js/arcade.js).
+const RIVAL_PICS = ['snake', 'jurtu', 'alien', 'shark', 'skier', 'ninja', 'fish', 'melon', 'helmet', 'cube', 'eight', 'golf'];
+const RIVAL_WINS = ['hotdog', 'basket', 'wing', 'muncher', 'queen', 'police', 'golem', 'count'];
 const RIVAL_LETTERS = 'bcdfghjkmnpqrstvwxyz23456789'; // For the codes. No vowels, so a code is never a word.
 const RIVAL_TABLES = ['pics', 'rivalcodes', 'rivaltries', 'rivaloff']; // Those with a player's name in the column name, for the admin page's delete.
 const WEEK = 7 * 864e5, A_MONDAY = Date.parse('2026-12-21');
@@ -2184,6 +2191,32 @@ async function judge(db, rows, of, now) {
   for (const r of over) r.done = now;
 }
 
+// What their weeks have brought a player: badges (their ids in js/progress.js) and pics, the oldest first. rows: all their matches of weeks
+// that are over, after judge(). Each one gets a list, got, of what came with it.
+function prizes(rows, name) {
+  const badges = [], pics = [], met = {};
+  let week = '', hit = true, run = 0, won = 0; // hit: there is a win in this week already. run: how many weeks they played were won in a row. won: all of them.
+  for (const r of rows.sort((x, y) => (x.week < y.week ? -1 : x.week > y.week ? 1 : x.at - y.at))) {
+    r.got = [];
+    if (r.wa === null) continue; // One of the two never played, so it does not count.
+    const give = (list, id) => { if (id && !list.includes(id)) { list.push(id); r.got.push(id); } };
+    const [me, them, other] = r.a === name ? [r.wa, r.wb, r.b] : [r.wb, r.wa, r.a];
+    if (r.week !== week) { if (!hit) run = 0; week = r.week; hit = false; }
+    give(badges, 'rivalfirst');
+    met[other] = (met[other] || 0) + 1;
+    if (met[other] >= 10) give(badges, 'rivalold');
+    if (me <= them) continue;
+    give(badges, 'rivalwon');
+    if (r.back) give(badges, 'rivalback');
+    if (me === 5) give(badges, 'rivalsweep');
+    if (hit) continue; // Two friends beaten in one week is still one week won.
+    hit = true;
+    if (++run >= 3) give(badges, 'rivalhat');
+    give(pics, RIVAL_WINS[won++]);
+  }
+  return { badges, pics };
+}
+
 // The player whose link has this code: { name, pic }, or null.
 async function linkOwner(db, code) {
   if (typeof code !== 'string' || !/^[a-z0-9]{8}$/.test(code)) return null;
@@ -2210,36 +2243,39 @@ const rivalLower = Object.keys(RIVAL_GAMES).filter((g) => GAMES[g].lowerWins);
    name, code (for the link), pics: { name: pic } of the player and everyone below
    mine: { game: [score or null, ...] }, one for each try used. null: no score (left, or still playing)
    rivals: this week's matches, [{ name, at, tries: the same as mine }], the oldest first
-   past: the weeks before, the newest first: [{ name, week, me, them, games: [[game, my best, their best], ...], final }]. me and them are
-         the games won, or null if the week did not count. final: the last scores are in */
-async function rivalSee(db, name, more) {
-  const now = Date.now(), { week, games } = await thisWeek(db, now), cols = 'SELECT a, b, week, at, done, wa, wb, games FROM rivals WHERE';
+   past: the weeks before, the newest first: [{ name, week, me, them, games: [[game, my best, their best], ...], final, got }]. me and them
+         are the games won, or null if the week did not count. final: the last scores are in. got: the badges and pics that came with it
+   won, badges: all the pics and badges the player has won, see prizes() */
+async function rivalState(db, name) {
+  const now = Date.now(), { week, games } = await thisWeek(db, now), cols = 'SELECT a, b, week, at, done, wa, wb, back, games FROM rivals WHERE';
   const [asA, asB, codes, off] = await db.batch([
-    db.prepare(`${cols} a = ? ORDER BY week DESC LIMIT ${RIVAL_OLD}`).bind(name),
-    db.prepare(`${cols} b = ? ORDER BY week DESC LIMIT ${RIVAL_OLD}`).bind(name),
+    db.prepare(`${cols} a = ?`).bind(name),
+    db.prepare(`${cols} b = ?`).bind(name),
     db.prepare('SELECT code FROM rivalcodes WHERE name = ?').bind(name),
     db.prepare('SELECT other FROM rivaloff WHERE name = ?').bind(name),
   ]);
-  const gone = new Set(off.results.map((r) => r.other)), other = (r) => (r.a === name ? r.b : r.a);
+  const all = [...asA.results, ...asB.results], gone = new Set(off.results.map((r) => r.other)), other = (r) => (r.a === name ? r.b : r.a);
   const { results: faces } = await db.prepare(`SELECT n.value AS name, p.pic FROM json_each(?) n LEFT JOIN pics p ON p.name = n.value
-    WHERE NOT EXISTS (SELECT 1 FROM players WHERE name = n.value AND pin = ?)`).bind(JSON.stringify([...new Set([name, ...asA.results.map(other), ...asB.results.map(other)])]), BANNED).all();
+    WHERE NOT EXISTS (SELECT 1 FROM players WHERE name = n.value AND pin = ?)`).bind(JSON.stringify([...new Set([name, ...all.map(other)])]), BANNED).all();
   const pics = Object.fromEntries(faces.filter((r) => !gone.has(r.name)).map((r) => [r.name, r.pic])); // Without those the player or the owner has shut out.
-  const list = [...asA.results, ...asB.results].filter((r) => other(r) in pics).sort((x, y) => (x.week < y.week ? 1 : x.week > y.week ? -1 : x.at - y.at));
-  const running = list.filter((r) => r.week === week), open = list.filter((r) => r.week < week && !r.done);
+  const list = all.filter((r) => other(r) in pics).sort((x, y) => (x.week < y.week ? 1 : x.week > y.week ? -1 : x.at - y.at));
+  const running = list.filter((r) => r.week === week), old = all.filter((r) => r.week < week), open = old.filter((r) => !r.done);
   const of = await triesOf(db, [[week, name], ...running.map((r) => [week, other(r)]), ...open.flatMap((r) => [[r.week, r.a], [r.week, r.b]])]);
   await judge(db, open, of, now);
+  const { pics: won, badges } = prizes(old, name); // Also from weeks against somebody they don't see here anymore.
   const scores = (tries) => { const out = {}; for (const t of tries) (out[t.game] = out[t.game] || []).push(t.score); return out; };
-  return json(Object.assign({
-    ok: true, now, week, end: weekEnd(week), games, tries: RIVAL_TRIES, lower: rivalLower,
+  return {
+    ok: true, now, week, end: weekEnd(week), games, tries: RIVAL_TRIES, lower: rivalLower, won, badges,
     name, code: codes.results[0] ? codes.results[0].code : await giveCode(db, name), pics,
     mine: scores(of(week, name)),
     rivals: running.map((r) => ({ name: other(r), at: r.at, tries: scores(of(week, other(r))) })),
     past: list.filter((r) => r.week < week).slice(0, RIVAL_OLD).map((r) => {
       const flip = r.b === name, rows = JSON.parse(r.games || '[]');
-      return { name: other(r), week: r.week, me: flip ? r.wb : r.wa, them: flip ? r.wa : r.wb, games: flip ? rows.map(([g, x, y]) => [g, y, x]) : rows, final: r.done > 0 };
+      return { name: other(r), week: r.week, me: flip ? r.wb : r.wa, them: flip ? r.wa : r.wb, games: flip ? rows.map(([g, x, y]) => [g, y, x]) : rows, final: r.done > 0, got: r.got };
     }),
-  }, more));
+  };
 }
+const rivalSee = async (db, name, more) => json({ ...await rivalState(db, name), ...more });
 
 async function rivals(request, env) {
   if (request.method === 'GET') return json({ ok: true });
@@ -2264,7 +2300,7 @@ async function rivals(request, env) {
   if (!await maySave(db, 'rival ' + who, now, RIVAL_LIMIT)) return json({ error: 'Slow down! Try again in a few minutes.' }, 429);
 
   if (act === 'pic') {
-    if (!RIVAL_PICS.includes(body.pic)) return json({ error: 'Bad request' }, 400);
+    if (!RIVAL_PICS.includes(body.pic) && !(await rivalState(db, name)).won.includes(body.pic)) return json({ error: 'You have to win this pic first.' }, 400);
     await db.prepare('INSERT INTO pics (name, pic, at) VALUES (?, ?, ?) ON CONFLICT (name) DO UPDATE SET pic = excluded.pic, at = excluded.at').bind(name, body.pic, now).run();
     return json({ ok: true, pic: body.pic });
   }

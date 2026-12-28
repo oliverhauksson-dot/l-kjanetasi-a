@@ -9,6 +9,7 @@
 // - arcade:counted: one play a day is counted for "most played", like js/popular.js does for the other games.
 // - arcade:progress: a finished flight keeps the daily streak going and counts as a game, and a score that was saved
 //   counts for the leaderboard badges, like js/progress.js does.
+// - arcade:crowns: who is number 1 in Snake, and so wears the golden snake (js/crown.js).
 // Every run is sent at most once: started() gives each flight a number, and ended() does nothing for a number it has seen.
 function createBoard(){
  const GAME='wingsuit',API=/(^|\.)jurtu\.com$/.test(location.hostname)?'https://pocketarcade.net':'';
@@ -108,6 +109,15 @@ function createBoard(){
   const w=top&&top[0];
   el.textContent=!top?'':(w?'World record  '+w.name+'  '+fmt(w.score):'No world record yet. Set the first one.')+(mine?'  ·  You are #'+mine.rank.toLocaleString('en-US'):'')
  }
+ // A player's profile pic, the same one as on the other leaderboards ("Profile pics" in js/arcade.js): the golden snake for the
+ // number 1 in Snake (js/crown.js keeps who that is), else the one they picked, else the one that their name gets.
+ const FACES=['alien','shark','skier','ninja','fish','melon','helmet','cube','eight','golf'];
+ function face(s){
+  const champ=((readJSON('arcade:crowns',{}).champ||{}).snake||{}).name,i=new Image();i.className='pic';i.alt='';
+  const own=/^[a-z]+$/.test(s.pic||'')?s.pic:FACES[[...s.name].reduce((n,c)=>(n*31+c.charCodeAt(0))>>>0,0)%FACES.length];
+  i.src='../icons/pics/'+(s.name===champ?'goldsnake':own)+'.svg';
+  return i
+ }
  // The box in the crash panel: where the run stands, the top 3, a link to the full board, and the name form.
  function panel(lines,form){
   const el=$('board');if(!el)return;
@@ -115,7 +125,7 @@ function createBoard(){
   for(const [cls,text] of lines){const p=document.createElement('span');if(cls)p.className=cls;p.textContent=text;el.appendChild(p)}
   if(top&&top.length){
    const ol=document.createElement('ol');
-   top.slice(0,3).forEach((s,i)=>{const li=document.createElement('li');li.textContent=(i+1)+'  '+s.name+'  '+fmt(s.score);if(mine&&mine.rank===i+1)li.className='me';ol.appendChild(li)});
+   top.slice(0,3).forEach((s,i)=>{const li=document.createElement('li');li.append((i+1)+'  ',face(s),s.name+'  '+fmt(s.score));if(mine&&mine.rank===i+1)li.className='me';ol.appendChild(li)});
    el.appendChild(ol)
   }
   if(form)el.appendChild(form);
