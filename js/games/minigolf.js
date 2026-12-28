@@ -22,7 +22,11 @@
   };
   load3d();
 
-  const W = 400, H = 640;
+  // The size of the picture. On a phone held sideways (WIDE) it is r times as wide as it is high, and shows a bit less of the sky and the ground.
+  let W, H, WIDE;
+  const size = (r) => { WIDE = r > 0; H = WIDE ? 360 : 640; W = WIDE ? Math.round(H * r) : 400; };
+  size(0);
+  const LOW = () => H - (WIDE ? 24 : 70); // Where the words at the bottom go.
   const R = 0.5, CUP = 1.15, GRAV = 30, MAX_SHOTS = 7, MAX_SPEED = 78, STEP_UP = 0.35;
   // How fast a rolling ball slows down on each surface: a fixed part and a part that grows with speed.
   const FRICTION = { grass: [6, 0.6], wood: [6, 0.6], stone: [6, 0.6], basalt: [6, 0.6], sand: [40, 1.8], ice: [2.2, 0.11], water: [6, 0.6] };
@@ -548,6 +552,7 @@
     hint: 'Pull back anywhere and let go to putt; slide sideways to aim. Or <kbd>←</kbd><kbd>→</kbd> aim, <kbd>↑</kbd><kbd>↓</kbd> power, <kbd>Space</kbd> putt, <kbd>C</kbd> view the hole. <kbd>P</kbd> to pause',
     // Closing the game gives the 3D picture's memory back (see Arcade.free3d). draw() builds it again next time.
     stop() { lastQ = null; if (G) { if (Arcade.free3d) Arcade.free3d(G.r); G = null; } },
+    wide(r) { size(r); this.W = W; this.H = H; }, // The phone was turned: draw() gives the camera its new shape.
     reset() {
       if (failed && !T) load3d();
       this.holes = makeHoles();
@@ -935,6 +940,10 @@
       if (kind === 'over') {
         const xs = Hl.route.map((r) => r[0]).concat(Hl.tee[0]), zs = Hl.route.map((r) => r[2]), ys = Hl.route.map((r) => r[1]);
         const x0 = Math.min(...xs) - 6, x1 = Math.max(...xs) + 6, z0 = Math.min(...zs) - 4, z1 = Math.max(...zs) + 4, top = Math.max(...ys);
+        if (WIDE) { // Seen from the side: the tee on the left, the cup on the right.
+          const h = Math.max((x1 - x0) * 1.35, (z1 - z0) * 1.5 * H / W) + 4, x = (x0 + x1) / 2, z = (z0 + z1) / 2;
+          return { p: [x - h * 0.42, top + h, z], l: [x - h * 0.03, top * 0.5, z] };
+        }
         const s = Math.max((x1 - x0) * 1.5, z1 - z0);
         return { p: [(x0 + x1) / 2, top + s * 0.95 + 6, z0 - s * 0.32], l: [(x0 + x1) / 2, top * 0.5, (z0 + z1) / 2 + s * 0.06] };
       }
@@ -1005,8 +1014,9 @@
       G.sky.position.copy(cam.position);
       const l = this.cam.l;
       G.sun.position.set(l[0] + 30, l[1] + 60, l[2] - 20); G.sun.target.position.set(l[0], l[1], l[2]); G.sun.target.updateMatrixWorld();
-      const cw = Math.min(ctx.canvas.width, G.q >= 1 ? 900 : G.q === 0 ? 640 : 320), ch = Math.round(cw * H / W);
-      if (G.cw !== cw) { G.cw = cw; G.r.setSize(cw, ch, false); }
+      // As many points as the graphics chip can take. A wide picture has the same number of them as an upright one.
+      const cw = Math.min(ctx.canvas.width, Math.round((G.q >= 1 ? 900 : G.q === 0 ? 640 : 320) * (WIDE ? Math.sqrt(1.6 * W / H) : 1))), ch = Math.round(cw * H / W);
+      if (G.cw !== cw || G.ch !== ch) { G.cw = cw; G.ch = ch; G.r.setSize(cw, ch, false); cam.aspect = W / H; cam.fov = WIDE ? 42 : 55; cam.updateProjectionMatrix(); }
       // Anything between the camera and your ball fades out.
       const want = new Map(), me = this.me().ball, tgt = [me.x, me.y + 0.6, me.z];
       for (const k of Hl.blockers) for (const m of k.mats || []) want.set(m, Math.min(want.has(m) ? want.get(m) : 1, !pod && !this.overview && !this.me().done && blocks(k, tgt, this.cam.p) ? 0.25 : 1));
@@ -1191,12 +1201,14 @@
       }
       ctx.globalAlpha = 1;
       this.chatHud();
-      // The bar at the top.
-      ctx.fillStyle = 'rgba(6,10,24,.72)'; ctx.fillRect(0, 0, W, 34);
-      ctx.font = font(9); ctx.fillStyle = C.ink; ctx.textAlign = 'left';
-      ctx.fillText((this.n + 1) + '/9 ' + Hl.name.toUpperCase(), 10, 17);
+      // The bar at the top. Sideways only the two ends of it, so the hole can be seen in between.
+      const left = (this.n + 1) + '/9 ' + Hl.name.toUpperCase(), right = 'PAR ' + Hl.par + '  SHOTS ' + me.shots;
+      ctx.font = font(9); ctx.fillStyle = 'rgba(6,10,24,.72)';
+      if (WIDE) { const w1 = ctx.measureText(left).width + 20, w2 = ctx.measureText(right).width + 20; ctx.fillRect(0, 0, w1, 34); ctx.fillRect(W - w2, 0, w2, 34); } else ctx.fillRect(0, 0, W, 34);
+      ctx.fillStyle = C.ink; ctx.textAlign = 'left';
+      ctx.fillText(left, 10, 17);
       ctx.textAlign = 'right'; ctx.fillStyle = me.shots >= MAX_SHOTS - 1 ? C.pink : C.ink;
-      ctx.fillText('PAR ' + Hl.par + '  SHOTS ' + me.shots, W - 10, 17);
+      ctx.fillText(right, W - 10, 17);
       // Everyone's shots on this hole.
       ctx.font = font(7);
       this.players.forEach((p, i) => {
@@ -1211,8 +1223,8 @@
       if (this.phase === 'intro') this.introHud();
       else if (this.phase === 'play') {
         ctx.font = font(8); ctx.fillStyle = 'rgba(244,236,220,.9)';
-        if (!this.seen && this.n === 0 && this.canPutt()) ctx.fillText('PULL BACK AND LET GO', W / 2, H - 70);
-        if (me.done && !this.players.every((p) => p.done)) ctx.fillText(this.fast ? 'FAST FORWARD...' : 'WAITING FOR THE BOTS · TAP TO SPEED UP', W / 2, H - 70);
+        if (!this.seen && this.n === 0 && this.canPutt()) ctx.fillText('PULL BACK AND LET GO', W / 2, LOW());
+        if (me.done && !this.players.every((p) => p.done)) ctx.fillText(this.fast ? 'FAST FORWARD...' : 'WAITING FOR THE BOTS · TAP TO SPEED UP', W / 2, LOW());
       } else if (this.phase === 'card') this.scorecard();
       this.bannerHud();
       ctx.restore();
@@ -1229,7 +1241,7 @@
       ctx.font = font(16); ctx.fillStyle = '#ffd56b'; ctx.fillText('HOLE ' + (this.n + 1), W / 2, y - 14);
       ctx.font = font(9); ctx.fillStyle = C.ink; ctx.fillText(Hl.name.toUpperCase() + ' · PAR ' + Hl.par + (Hl.wind ? ' · WINDY' : ''), W / 2, y + 14);
       ctx.restore();
-      ctx.globalAlpha = 0.7; ctx.font = font(7); ctx.fillStyle = C.ink; ctx.fillText('TAP TO SKIP', W / 2, H - 70);
+      ctx.globalAlpha = 0.7; ctx.font = font(7); ctx.fillStyle = C.ink; ctx.fillText('TAP TO SKIP', W / 2, LOW());
       ctx.globalAlpha = 1;
     },
     // Speech bubbles over the bots.
@@ -1285,7 +1297,7 @@
         ctx.strokeText(txt, 0, 0); ctx.fillStyle = won ? '#ffd56b' : C.ink; ctx.fillText(txt, 0, 0);
         ctx.restore();
       }
-      if (this.phase === 'podium' && this.podT > 2.2) { ctx.font = font(7); ctx.globalAlpha = 0.8; ctx.fillStyle = C.ink; ctx.fillText('TAP TO SEE YOUR SCORE', W / 2, H - 70); ctx.globalAlpha = 1; }
+      if (this.phase === 'podium' && this.podT > 2.2) { ctx.font = font(7); ctx.globalAlpha = 0.8; ctx.fillStyle = C.ink; ctx.fillText('TAP TO SEE YOUR SCORE', W / 2, LOW()); ctx.globalAlpha = 1; }
     },
     windSign() {
       const w = this.Hl.wind, rel = Math.atan2(w[0], w[1]) - this.camA, x = 34, y = 62, s = Math.hypot(w[0], w[1]);
@@ -1305,9 +1317,9 @@
     },
     // The scorecard after each hole: the box drops in, the rows slide in one by one, the totals count up and birdies glow.
     scorecard() {
-      const Hl = this.Hl, el = 3.6 - this.cardT, x0 = 34, w = W - 68, still = calm();
+      const Hl = this.Hl, el = 3.6 - this.cardT, w = 332, x0 = (W - w) / 2, still = calm();
       const tot = (p) => p.card.reduce((s, v) => s + (v || 0), 0), par = this.holes.slice(0, this.n + 1).reduce((s, h) => s + h.par, 0);
-      const y0 = 150 + (still ? 0 : (1 - easeBack(clamp(el / 0.4, 0, 1))) * -60);
+      const y0 = (WIDE ? 75 : 150) + (still ? 0 : (1 - easeBack(clamp(el / 0.4, 0, 1))) * -60);
       ctx.globalAlpha = clamp(el * 4, 0, 1);
       ctx.fillStyle = 'rgba(6,10,24,.86)'; ctx.fillRect(x0, y0, w, 210);
       ctx.strokeStyle = '#ffd56b'; ctx.lineWidth = 2; ctx.strokeRect(x0, y0, w, 210);

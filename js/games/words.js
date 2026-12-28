@@ -5,7 +5,7 @@
    Every 5th word is a Golden Word, worth double. Miss a word and the game is over.
    Once per word, HINT shows one right letter in its spot (for a few points). */
 (() => {
-  const { ctx, C, font, shuffle, sfx, setScore, over, tween, pop, shake } = Arcade;
+  const { ctx, C, clamp, font, shuffle, sfx, setScore, over, tween, pop, shake } = Arcade;
 
   // The secret words: everyday English words that most people (and kids) know, picked by hand.
   const ANSWERS = 'about above actor adult after again agent agree ahead alarm album alert alien alike alive allow alone along angel anger angle angry ankle apart apple apply apron arena argue arise armor arrow aside attic audio avoid awake award aware awful bacon badge badly baker basic beach beard beast begin being belly below bench berry birth black blade blame blank blast blaze blend bless blind blink block bloom board bonus boost brain brake brave bread break brick bride bring broom brown brush build bunch bunny burst cabin cable camel candy canoe cargo carry catch cause chain chair chalk charm chart chase cheap check cheek cheer chess chest chick chief child chili chill chunk class clean clear click cliff climb clock close cloth cloud clown coach coast cocoa color comet comic coral couch cough count court cover crack craft crane crash crawl crazy cream creek crisp crowd crown crumb crust cubic curve cycle daily dairy daisy dance delay diary dizzy dodge donut dough drama dream dress drill drink drive eagle early earth eight elbow empty enjoy enter error event extra fairy false fancy feast fence ferry fetch fever field fifty fight final flame flash flock flood floor flour flute focus force found frame fresh frost fruit fudge funny gamer ghost giant glass globe glove goofy goose grain grand grape grass great greed green greet grill group guard guess guest guide habit happy heart heavy hedge hello hippo hobby honey honor horse hotel house human humor hurry igloo image jelly jewel jolly judge juice juicy jumbo kayak kebab kitty knife knock koala label laser laugh learn lemon level light limit llama loose lucky lunar lunch magic major mango maple march match mayor medal melon merry metal meter model money month moose motor mouse mouth movie muddy music never night ninja noise north nurse ocean offer often olive onion opera orbit order otter paint panda paper party pasta patch peace peach pearl pedal penny phone photo piano piece pilot pizza place plane plant plate plush point polar porch pouch pound power press price pride print prize proud punch puppy queen quest quick quiet quilt quote radar radio rainy rally ranch rapid raven razor reach ready relax remix reply rhyme rider right river roast robin robot rocky rodeo rough round royal rugby ruler rusty salad salsa sauce scale scarf scene scoop score scout shade shake shape share shark sharp sheep sheet shelf shell shine shiny shirt shock shore short shout shrub sight silly skate skill skirt skull sleep slice slide slope smart smell smile smoke snack snail snake sneak snowy solar solid solve sound south space spark speak speed spell spend spice spike spoon sport spray squad stack stage stair stamp stand start steam steel stick still stone stool storm story stove straw strip stuck study style sugar sunny super sushi swamp sweat sweep sweet swing sword table taste teach teddy teeth thank theme thick thief thing think thorn three throw thumb tiger timer toast today token topic torch total touch tough towel tower track trade trail train treat trick truck truly trunk trust truth tulip tutor twist uncle under until upset video virus visit voice wagon waist watch water whale wheat wheel where while white whole windy witch woman world worry wound wrist write wrong young yummy zebra'.split(' ');
@@ -19,13 +19,27 @@
     return dict.has(w);
   };
 
-  const W = 400, H = 620, ROWS = 6, LEN = 5, TILE = 52, GAP = 6;
-  const GX = (W - (LEN * TILE + (LEN - 1) * GAP)) / 2, GY = 54;
+  const ROWS = 6, LEN = 5, GAP = 6;
   const GREEN = '#3f9a5c', GOLD = '#d1a33a', GREY = '#3b3452', EDGE = '#3a3052';
   const KEYS = ['QWERTYUIOP', 'ASDFGHJKL', '>ZXCVBNM<']; // > is Enter, < is Backspace.
-  const KW = 34, KH = 50, KG = 5, KY = 440;
-  const HINT_COST = 5, GOLDEN_EVERY = 5;
-  const HINT = { x: 308, y: 6, w: 84, h: 38 }; // The HINT button, top right.
+  const HINT_COST = 5, GOLDEN_EVERY = 5, KG = 5;
+  // Where everything is. The board: TILE, its corner GX, GY and its middle BX. The keyboard: the size of a key KW, KH (BIG: Enter
+  // and Delete), its middle KX and its top KY, with the message at MY above it. The streak is at SX and HINT is the button.
+  let W, H, TILE, GX, GY, BX, KW, KH, BIG, KX, KY, MY, SX, TOP, HINT;
+  function place(r) {
+    W = 400; H = 620; TILE = 52; GY = 54; BX = KX = W / 2; KW = 34; KH = 50; BIG = 52; KY = 440; MY = 418; SX = 50; TOP = 0;
+    HINT = { x: 308, y: 6, w: 84, h: 38 };
+    if (r) { // A phone held sideways, r times as wide as it is high: the board on the left, all the rest to the right of it.
+      H = 372; W = Math.round(H * r);
+      TILE = clamp(Math.floor((W - 443) / LEN), 36, 52); // A narrow phone gets a smaller board, so the keys stay big enough for a thumb.
+      const board = LEN * TILE + (LEN - 1) * GAP, keys = Math.min(545, W - 44 - board), m = (W - board - keys) / 3;
+      KW = (keys - 9 * KG) / 10; KH = 58; BIG = KW * 1.5; KY = H - 16 - 3 * KH - 12; MY = 118; TOP = 11;
+      BX = m + board / 2; KX = W - m - keys / 2; GY = (H - ROWS * (TILE + GAP) + GAP) / 2; SX = W - m - keys + 44;
+      HINT = { x: W - m - 92, y: 14, w: 92, h: 44 };
+    }
+    GX = BX - (LEN * TILE + (LEN - 1) * GAP) / 2;
+  }
+  place(0);
   const RANK = { absent: 1, present: 2, correct: 3 };
   const FILL = { absent: GREY, present: GOLD, correct: GREEN };
 
@@ -41,6 +55,7 @@
     W, H, color: 'var(--gold)', title: 'Word Guesser', label: 'Score', typing: true,
     intro: 'Guess the 5-letter word in 6 tries. Green: right spot. Gold: in the word. Stuck? Tap HINT. Solve words in a row for a streak bonus, and every 5th word is a Golden Word worth double!',
     hint: 'Type a word and press <kbd>Enter</kbd>, or tap the letters. <kbd>Space</kbd> or the HINT button for a hint. <kbd>Esc</kbd> to leave',
+    wide(r) { place(r); this.W = W; this.H = H; this.rects = null; },
     reset() {
       this.deck = shuffle(ANSWERS.slice()); this.score = 0; this.solved = 0; this.wordN = 0; this.t = 0;
       this.streak = 0; this.streakPop = { s: 1 }; this.flash = { a: 0, c: '209,163,58' }; this.hintBtn = { a: 0 };
@@ -120,7 +135,7 @@
       }
       for (let i = 0; i < 48; i++) {
         const ang = -Math.PI / 2 + ((i % 16) / 15 - 0.5) * 2.8, sp = 110 + (i * 37 % 120);
-        const b = { x: W / 2 + ((i * 53) % 240) - 120, y, dx: Math.cos(ang) * sp, dy: Math.sin(ang) * sp, k: 0, c: cols[i % cols.length], r: i, big: i % 3 === 0 };
+        const b = { x: BX + ((i * 53) % 240) - 120, y, dx: Math.cos(ang) * sp, dy: Math.sin(ang) * sp, k: 0, c: cols[i % cols.length], r: i, big: i % 3 === 0 };
         this.burst.push(b);
         tween(b, { k: 1 }, 1200, { ease: 'linear', done: () => { this.burst = this.burst.filter((q) => q !== b); } });
       }
@@ -141,9 +156,9 @@
         const pts = ((ROWS + 1 - guesses) * 10 + bonus) * (this.golden ? 2 : 1);
         this.score += pts; this.solved++; setScore(this.score); Arcade.stat('word'); // For the word badges.
         this.say(['GENIUS!', 'AMAZING!', 'GREAT!', 'NICE!', 'GOOD!', 'PHEW!'][guesses - 1], 900);
-        pop(W / 2, GY + this.row * (TILE + GAP) - 6, '+' + pts, C.lime, 14);
+        pop(BX, GY + this.row * (TILE + GAP) - 6, '+' + pts, C.lime, 14);
         if (this.streak >= 2) {
-          pop(W / 2, GY + this.row * (TILE + GAP) + TILE + 18, this.streak + ' IN A ROW!', C.amber, 12);
+          pop(BX, GY + this.row * (TILE + GAP) + TILE + 18, this.streak + ' IN A ROW!', C.amber, 12);
           this.streakPop = { s: 1.6 }; tween(this.streakPop, { s: 1 }, 450, { ease: 'back' });
         }
         // Every win flashes the screen; a 1 or 2 guess win or a Golden Word flashes brighter and shakes it.
@@ -197,10 +212,9 @@
       if (this.rects) return this.rects;
       const out = [];
       KEYS.forEach((row, ri) => {
-        const wide = ri === 2 ? 52 : KW;
-        const total = row.split('').reduce((s, k) => s + (k === '>' || k === '<' ? wide : KW), 0) + (row.length - 1) * KG;
-        let x = (W - total) / 2;
-        for (const k of row) { const w = k === '>' || k === '<' ? wide : KW; out.push({ k, x, y: KY + ri * (KH + 6), w, h: KH }); x += w + KG; }
+        const total = row.split('').reduce((s, k) => s + (k === '>' || k === '<' ? BIG : KW), 0) + (row.length - 1) * KG;
+        let x = KX - total / 2;
+        for (const k of row) { const w = k === '>' || k === '<' ? BIG : KW; out.push({ k, x, y: KY + ri * (KH + 6), w, h: KH }); x += w + KG; }
       });
       return (this.rects = out);
     },
@@ -222,11 +236,11 @@
       ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.font = font(9); ctx.fillStyle = C.muted;
-      ctx.font = font(8); ctx.fillText('WORD ' + this.wordN + ' · SOLVED ' + this.solved, W / 2, 18);
-      if (this.golden) { ctx.fillStyle = '#ffd75a'; ctx.font = font(8); ctx.fillText('- GOLDEN WORD x2 -', W / 2, 36); }
+      ctx.font = font(8); ctx.fillText('WORD ' + this.wordN + ' · SOLVED ' + this.solved, KX, TOP + 18);
+      if (this.golden) { ctx.fillStyle = '#ffd75a'; ctx.font = font(8); ctx.fillText('- GOLDEN WORD x2 -', KX, TOP + 36); }
       // The streak, top left. It pops when it grows.
       if (this.streak >= 2) {
-        ctx.save(); ctx.translate(50, 25); ctx.scale(this.streakPop.s, this.streakPop.s);
+        ctx.save(); ctx.translate(SX, TOP + 25); ctx.scale(this.streakPop.s, this.streakPop.s);
         ctx.fillStyle = C.amber; ctx.fillRect(-42, -19, 84, 38);
         ctx.fillStyle = C.bg; ctx.font = font(8); ctx.fillText('STREAK', 0, -7); ctx.font = font(13); ctx.fillText('x' + this.streak, 0, 9);
         ctx.restore();
@@ -270,7 +284,7 @@
       if (this.flash.a > 0.01) { ctx.fillStyle = 'rgba(' + this.flash.c + ',' + this.flash.a + ')'; ctx.fillRect(0, 0, W, H); } // Win flash.
       if (this.msgA.a > 0.01) {
         ctx.globalAlpha = Math.min(1, this.msgA.a * 1.5);
-        ctx.save(); ctx.translate(W / 2, 418); ctx.scale(this.msgA.s, this.msgA.s);
+        ctx.save(); ctx.translate(KX, MY); ctx.scale(this.msgA.s, this.msgA.s);
         ctx.font = font(11); const tw = ctx.measureText(this.msg).width + 28;
         ctx.fillStyle = C.ink; ctx.fillRect(-tw / 2, -14, tw, 28);
         ctx.fillStyle = C.bg; ctx.fillText(this.msg, 0, 1);

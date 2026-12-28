@@ -36,7 +36,17 @@
   };
   if (!window.GP_NO_3D) load3d();
 
-  const W = 400, H = 640, TAU = Math.PI * 2, DS = 2, G = 9.81;
+  // The size of the picture. On a phone held sideways (WIDE) it is r times as wide as it is high (see wide() in js/arcade.js), and the
+  // menus have two columns, COL wide: X1 and X2 are their left edges, and M1 and M2 their middles. Upright M1 and M2 are the middle of the picture.
+  let W, H, WIDE, X1, X2, M1, M2;
+  const COL = 288;
+  function size(r) {
+    WIDE = r > 0; H = WIDE ? 360 : 640; W = WIDE ? Math.round(H * r) : 400;
+    X1 = WIDE ? Math.max(8, Math.min(70, Math.round((W - COL * 2) / 3))) : 56; X2 = W - X1 - COL;
+    M1 = WIDE ? X1 + COL / 2 : W / 2; M2 = WIDE ? X2 + COL / 2 : W / 2;
+  }
+  size(0);
+  const TAU = Math.PI * 2, DS = 2, G = 9.81;
   const LAPS = 5, TT_LAPS = 3, FRIEND_LAPS = 3;
   const lerp = (a, b, k) => a + (b - a) * k;
   const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -356,6 +366,7 @@
       if (this.net) this.leave(true);
       setScore('-:--.--');
     },
+    wide(r) { size(r); this.W = W; this.H = H; this.fingers.clear(); this.btn = {}; }, // The phone was turned: all buttons move, so every finger lets go.
     // Closing the game also gives the 3D picture's memory back (see Arcade.free3d). draw() builds it again next time.
     stop() { engineSound(0); this.leave(true); lastQ = null; if (R) { if (S) disposeScene(); if (Arcade.free3d) Arcade.free3d(R); R = null; } },
 
@@ -1151,21 +1162,22 @@
       const me = this.me, tr = this.tr, cam = S.cam, dt = Math.min(0.05, this.clock - (this.camClock ?? this.clock)); this.camClock = this.clock;
       const sh = this.shake > 0 && !Arcade.calm() ? this.shake * 0.35 : 0;
       const rnd = () => (Math.random() - 0.5) * 2 * sh;
+      const lens = WIDE ? 0.78 : 1, away = WIDE ? 1.2 : 1; // A wide picture: zoomed in a bit, from a bit further away.
       const bump = me.surf && me.v > 5 && !Arcade.calm() ? (Math.random() - 0.5) * (me.surf * 0.03) * Math.min(1, me.v / 40) : 0;
       if (this.phase === 'grid' && this.gridT < 3.4) {
         // The start: swoop down from above the grid to behind your car.
         const k = ease(clamp(this.gridT / 3.4, 0, 1));
         const fx = Math.cos(me.h), fz = Math.sin(me.h);
-        const hx = me.x - fx * 6.2, hz = me.z - fz * 6.2;
-        cam.position.set(lerp(me.x + fx * 40 - fz * 30, hx, k), lerp(60, 2.15, k), lerp(me.z + fz * 40 + fx * 30, hz, k));
-        cam.fov = 60; cam.near = 0.3; cam.far = 3000; cam.updateProjectionMatrix();
+        const hx = me.x - fx * 6.2 * away, hz = me.z - fz * 6.2 * away;
+        cam.position.set(lerp(me.x + fx * 40 - fz * 30, hx, k), lerp(60, 2.15 * away, k), lerp(me.z + fz * 40 + fx * 30, hz, k));
+        cam.fov = 60 * lens; cam.near = 0.3; cam.far = 3000; cam.updateProjectionMatrix();
         cam.lookAt(lerp(me.x + fx * 10, me.x + fx * 6, k), 1, lerp(me.z + fz * 10, me.z + fz * 6, k));
         this.camSet = false;
         return;
       }
       if (this.phase === 'done' || this.phase === 'results') {
         const a = this.clock * 0.25, r = 9;
-        cam.position.set(me.x + Math.cos(a) * r, 3.2, me.z + Math.sin(a) * r); cam.fov = 55; cam.updateProjectionMatrix();
+        cam.position.set(me.x + Math.cos(a) * r, 3.2, me.z + Math.sin(a) * r); cam.fov = 55 * lens; cam.updateProjectionMatrix();
         cam.lookAt(me.x, 0.8, me.z);
         return;
       }
@@ -1173,7 +1185,7 @@
       if (this.view === 1) {
         // Cockpit: just above the driver's helmet.
         cam.position.set(me.x + fx * 0.22 + rnd() * 0.3, 1.0 + bump + rnd() * 0.2, me.z + fz * 0.22 + rnd() * 0.3);
-        cam.fov = 68 + me.v * 0.08; cam.near = 0.1; cam.updateProjectionMatrix();
+        cam.fov = (68 + me.v * 0.08) * (WIDE ? 0.88 : 1); cam.near = 0.1; cam.updateProjectionMatrix();
         cam.lookAt(me.x + fx * 20, 0.45, me.z + fz * 20);
         this.camSet = false;
         return;
@@ -1182,9 +1194,9 @@
       if (!this.camSet) { this.camH = me.th; this.camSet = true; }
       this.camH += wrapA(me.th + me.slip * 0.3 - this.camH) * Math.min(1, dt * 6);
       const cx = Math.cos(this.camH), cz = Math.sin(this.camH);
-      const back = 5.9 + me.v * 0.014, up = 2.05 + me.v * 0.004;
+      const back = (5.9 + me.v * 0.014) * away, up = (2.05 + me.v * 0.004) * away;
       cam.position.set(me.x - cx * back + rnd(), up + bump + rnd() * 0.5, me.z - cz * back + rnd());
-      cam.fov = 62 + me.v * 0.12; cam.near = 0.3; cam.far = S.far; cam.updateProjectionMatrix();
+      cam.fov = (62 + me.v * 0.12) * lens; cam.near = 0.3; cam.far = S.far; cam.updateProjectionMatrix();
       cam.lookAt(me.x + cx * 6, 0.85, me.z + cz * 6);
       S.sunAt(me.x, me.z, tr);
     },
@@ -1225,9 +1237,9 @@
       }
       // Track map, top right.
       this.minimap(W - 104, 64, 98);
-      // Speed, gear, tyres and fuel, bottom middle.
+      // Speed, gear, tyres and fuel, bottom middle. Sideways at the top, where they don't hide the car. note: where the words next to them go.
       const kmh = Math.round(me.v * 3.6), gear = me.v < 1 ? 'N' : String(clamp(1 + Math.floor(me.v / GEAR_V), 1, GEARS));
-      const by = H - 66;
+      const by = WIDE ? 12 : H - 66, note = (k) => (WIDE ? 68 + k * 12 : by - 16 - k * 12);
       box(W / 2 - 62, by - 6, 136, 52);
       ctx.textAlign = 'center'; ctx.font = font(18); ctx.fillStyle = C.ink; ctx.fillText(String(kmh), W / 2 - 20, by + 12);
       ctx.font = font(6); ctx.fillStyle = C.muted; ctx.fillText('KM/H', W / 2 - 20, by + 32);
@@ -1249,10 +1261,10 @@
         ring(W / 2 + 24, life, tcol, 'T');
         ring(W / 2 + 52, me.fuel, fcol, 'F');
       }
-      if (me.tow > 0.15 && this.phase === 'race') { ctx.font = font(7); ctx.fillStyle = 'rgba(92,225,230,' + (0.4 + me.tow * 0.6) + ')'; ctx.fillText('SLIPSTREAM', W / 2, by - 16); }
+      if (me.tow > 0.15 && this.phase === 'race') { ctx.font = font(7); ctx.fillStyle = 'rgba(92,225,230,' + (0.4 + me.tow * 0.6) + ')'; ctx.fillText('SLIPSTREAM', W / 2, note(0)); }
       const tr2 = this.tr, lane = tr2.inPitZone(me.idx) && me.d * tr2.side > tr2.divD;
       const stopped = me.pit && me.pit.stage === 'stop';
-      if (lane) { ctx.font = font(7); ctx.fillStyle = '#ffd56b'; ctx.fillText(stopped ? (me.pit.t < TYRE_STOP ? 'NEW TYRES + FUEL...' : 'FUEL...') : 'PIT LIMITER 80', W / 2, by - 28); }
+      if (lane) { ctx.font = font(7); ctx.fillStyle = '#ffd56b'; ctx.fillText(stopped ? (me.pit.t < TYRE_STOP ? 'NEW TYRES + FUEL...' : 'FUEL...') : 'PIT LIMITER 80', W / 2, note(1)); }
       // A warning a lap before the fuel runs out (with the gas held down), and when the tyres are down to about 60%.
       if (race && this.phase === 'race' && !me.pit) {
         const left = total * tr.L - me.prog, fuelM = me.fuel * FUEL_LAPS * tr.L, toIn = ((tr.pitIn * DS - me.s) % tr.L + tr.L) % tr.L;
@@ -1260,7 +1272,7 @@
         if (me.fuel <= 0) warn = 'OUT OF FUEL: LIMP TO THE PITS';
         else if (fuelM < left && fuelM < toIn + tr.L) warn = 'FUEL LOW: BOX THIS LAP';
         else if (me.wear > TYRE_CLIFF - 0.03 && left > 1.3 * tr.L) warn = 'TYRES AT 60%: BOX THIS LAP?';
-        if (warn && Math.floor(this.clock * 2) % 2) { ctx.font = font(6); ctx.fillStyle = me.fuel <= 0 ? '#ff6b9a' : '#ff9f5a'; ctx.fillText(warn, W / 2, by - 40); }
+        if (warn && Math.floor(this.clock * 2) % 2) { ctx.font = font(6); ctx.fillStyle = me.fuel <= 0 ? '#ff6b9a' : '#ff9f5a'; ctx.fillText(warn, W / 2, note(2)); }
       }
       // The start lights.
       if (this.phase === 'grid') {
@@ -1311,31 +1323,32 @@
       const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(6,11,31,0.55)'); g.addColorStop(0.5, 'rgba(6,11,31,0.25)'); g.addColorStop(1, 'rgba(6,11,31,0.8)');
       ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.font = font(26); ctx.fillStyle = '#0d0a15'; ctx.fillText('APEX GP', W / 2 + 3, 47); ctx.fillStyle = '#ffd56b'; ctx.fillText('APEX GP', W / 2, 44);
-      ctx.font = font(7); ctx.fillStyle = C.ink; ctx.fillText('3D GRAND PRIX RACING', W / 2, 72);
-      // The track card.
-      const cy = 92, ch = 250;
-      ctx.fillStyle = 'rgba(6,11,31,0.72)'; ctx.fillRect(40, cy, W - 80, ch);
-      ctx.strokeStyle = 'rgba(126,170,255,0.4)'; ctx.lineWidth = 2; ctx.strokeRect(41, cy + 1, W - 82, ch - 2);
-      ctx.font = font(12); ctx.fillStyle = C.ink; ctx.fillText(def.name.toUpperCase(), W / 2, cy + 22);
+      ctx.font = font(26); ctx.fillStyle = '#0d0a15'; ctx.fillText('APEX GP', M2 + 3, 47); ctx.fillStyle = '#ffd56b'; ctx.fillText('APEX GP', M2, 44);
+      ctx.font = font(7); ctx.fillStyle = C.ink; ctx.fillText('3D GRAND PRIX RACING', M2, 72);
+      // The track card. Sideways it is the left column.
+      const cx = WIDE ? X1 + 38 : 40, cw = WIDE ? COL - 76 : W - 80, cy = WIDE ? 16 : 92, ch = WIDE ? 304 : 250;
+      ctx.fillStyle = 'rgba(6,11,31,0.72)'; ctx.fillRect(cx, cy, cw, ch);
+      ctx.strokeStyle = 'rgba(126,170,255,0.4)'; ctx.lineWidth = 2; ctx.strokeRect(cx + 1, cy + 1, cw - 2, ch - 2);
+      ctx.font = font(12); ctx.fillStyle = C.ink; ctx.fillText(def.name.toUpperCase(), M1, cy + 22);
       const m = mapShape(tr, 150);
-      ctx.save(); ctx.translate(W / 2 - 75 + m.ox, cy + 40 + m.oy);
+      ctx.save(); ctx.translate(M1 - 75 + m.ox, cy + 40 + m.oy);
       ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4; ctx.lineJoin = 'round'; ctx.stroke(m.path);
       const s0 = at(tr, 0, 0); ctx.fillStyle = '#ff3b5c'; ctx.beginPath(); ctx.arc(s0.x * m.k, s0.z * m.k, 4, 0, TAU); ctx.fill();
       ctx.restore();
       ctx.font = '12px "IBM Plex Mono", monospace'; ctx.fillStyle = C.ink;
-      wrapText(def.blurb, W / 2, cy + 206, W - 110, 15);
+      wrapText(def.blurb, M1, cy + (WIDE ? 228 : 206), WIDE ? cw - 16 : W - 110, 15);
       ctx.font = font(7); ctx.fillStyle = C.muted;
-      const best = store.get(def.board);
-      ctx.fillText((tr.L / 1000).toFixed(2) + ' KM  ·  YOUR BEST LAP ' + (best ? fmtLap(best) : '-:--.--'), W / 2, cy + 238);
+      const best = store.get(def.board), km = (tr.L / 1000).toFixed(2) + ' KM';
+      if (WIDE) { ctx.fillText(km, M1, cy + 276); ctx.fillText('YOUR BEST LAP: ' + (best ? fmtLap(best) : 'NONE'), M1, cy + 290); }
+      else ctx.fillText(km + '  ·  YOUR BEST LAP ' + (best ? fmtLap(best) : '-:--.--'), W / 2, cy + 238);
       // Arrows to change track.
       const arrow = (x, dir) => {
         ctx.fillStyle = 'rgba(6,11,31,0.72)'; ctx.fillRect(x, cy + 80, 34, 90);
         ctx.fillStyle = '#ffd56b'; ctx.font = font(16); ctx.fillText(dir < 0 ? '◀' : '▶', x + 17, cy + 126);
         this.ui.push({ x: x - 6, y: cy + 70, w: 46, h: 110, tap: () => this.pickTrack(dir) });
       };
-      arrow(2, -1); arrow(W - 36, 1);
-      for (let i = 0; i < TRACKS.length; i++) { ctx.fillStyle = i === this.ti ? '#ffd56b' : 'rgba(255,255,255,0.3)'; ctx.fillRect(W / 2 - 22 + i * 18, cy + ch + 10, 8, 8); }
+      arrow(cx - 38, -1); arrow(cx + cw + 4, 1);
+      for (let i = 0; i < TRACKS.length; i++) { ctx.fillStyle = i === this.ti ? '#ffd56b' : 'rgba(255,255,255,0.3)'; ctx.fillRect(M1 - 22 + i * 18, cy + ch + 10, 8, 8); }
       // Race or Time Trial.
       const pill = (x, y, w, h, title, sub, on, tap) => {
         ctx.fillStyle = on ? 'rgba(56,217,238,0.9)' : 'rgba(6,11,31,0.72)'; ctx.fillRect(x, y, w, h);
@@ -1344,23 +1357,23 @@
         if (sub) { ctx.font = font(6); ctx.fillText(sub, x + w / 2, y + h / 2 + 11); }
         this.ui.push({ x, y, w, h, tap });
       };
-      const my = 372;
-      pill(10, my, 122, 56, 'RACE', '5 LAPS VS 7 CARS', this.mode === 'race', () => { this.mode = 'race'; });
-      pill(139, my, 122, 56, 'TIME TRIAL', '3 LAPS ALONE', this.mode === 'tt', () => { this.mode = 'tt'; });
-      pill(268, my, 122, 56, 'FRIENDS', 'RACE BY CODE', false, () => this.toScreen('friends'));
+      const my = WIDE ? 92 : 372;
+      pill(WIDE ? X2 : 10, my, WIDE ? 100 : 122, 56, 'RACE', '5 LAPS VS 7 CARS', this.mode === 'race', () => { this.mode = 'race'; });
+      pill(WIDE ? X2 + 103 : 139, my, WIDE ? 106 : 122, 56, 'TIME TRIAL', '3 LAPS ALONE', this.mode === 'tt', () => { this.mode = 'tt'; });
+      pill(WIDE ? X2 + 212 : 268, my, WIDE ? 76 : 122, 56, 'FRIENDS', 'RACE BY CODE', false, () => this.toScreen('friends'));
       if (TOUCH) {
-        ctx.font = font(7); ctx.fillStyle = C.ink; ctx.fillText('STEERING', W / 2, my + 78);
-        pill(60, my + 90, 136, 40, 'BUTTONS', '', !this.tilt, () => { if (this.tilt) this.askTilt(); });
-        pill(204, my + 90, 136, 40, 'TILT', '', this.tilt, () => { if (!this.tilt) this.askTilt(); });
+        ctx.font = font(7); ctx.fillStyle = C.ink; ctx.fillText('STEERING', M2, my + (WIDE ? 74 : 78));
+        pill(M2 - 140, my + (WIDE ? 84 : 90), 136, 40, 'BUTTONS', '', !this.tilt, () => { if (this.tilt) this.askTilt(); });
+        pill(M2 + 4, my + (WIDE ? 84 : 90), 136, 40, 'TILT', '', this.tilt, () => { if (!this.tilt) this.askTilt(); });
       }
       // Start.
-      const sy = TOUCH ? 530 : 470, ready = this.ready();
+      const sy = WIDE ? 250 : TOUCH ? 530 : 470, ready = this.ready();
       const pulse = 1 + Math.sin(this.clock * 4) * 0.03;
-      ctx.save(); ctx.translate(W / 2, sy + 30); ctx.scale(pulse, pulse);
+      ctx.save(); ctx.translate(M2, sy + 30); ctx.scale(pulse, pulse);
       ctx.fillStyle = ready ? '#ffd56b' : '#6b6450'; ctx.fillRect(-120, -30, 240, 60);
       ctx.fillStyle = '#06102e'; ctx.font = font(14); ctx.fillText(this.mode === 'race' ? 'START RACE' : 'START', 0, 1);
       ctx.restore();
-      this.ui.push({ x: W / 2 - 120, y: sy, w: 240, h: 60, tap: () => this.go() });
+      this.ui.push({ x: M2 - 120, y: sy, w: 240, h: 60, tap: () => this.go() });
       if (!TOUCH) { ctx.font = font(6); ctx.fillStyle = C.muted; ctx.fillText('LEFT/RIGHT: TRACK  ·  UP/DOWN: MODE  ·  ENTER: START', W / 2, sy + 84); ctx.fillText('F: RACE FRIENDS', W / 2, sy + 100); }
     },
 
@@ -1371,7 +1384,7 @@
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     },
     heading(text, y) {
-      ctx.textAlign = 'center'; ctx.font = font(16); ctx.fillStyle = '#0d0a15'; ctx.fillText(text, W / 2 + 2, y + 2); ctx.fillStyle = '#ffd56b'; ctx.fillText(text, W / 2, y);
+      ctx.textAlign = 'center'; ctx.font = font(16); ctx.fillStyle = '#0d0a15'; ctx.fillText(text, M1 + 2, y + 2); ctx.fillStyle = '#ffd56b'; ctx.fillText(text, M1, y);
     },
     // A button: kind 'go' (yellow), 'alt' (dark with a blue edge) or 'off' (greyed out, still tappable for a message).
     uiBtn(x, y, w, h, label, kind, tap, size) {
@@ -1383,83 +1396,86 @@
     note(text, y, col) {
       if (!text) return;
       ctx.font = '12px "IBM Plex Mono", monospace'; ctx.fillStyle = col || '#ff8fae'; ctx.textAlign = 'center';
-      wrapText(text, W / 2, y, W - 60, 15);
+      wrapText(text, M1, y, WIDE ? COL : W - 60, 15);
     },
     friendsMenu() {
       this.shade();
       this.heading('RACE FRIENDS', 50);
-      ctx.fillStyle = 'rgba(6,11,31,0.72)'; ctx.fillRect(30, 84, W - 60, 196);
-      ctx.strokeStyle = 'rgba(126,170,255,0.4)'; ctx.lineWidth = 2; ctx.strokeRect(31, 85, W - 62, 194);
+      const bx = WIDE ? X1 : 30, bw = WIDE ? COL : W - 60, by = WIDE ? 78 : 306; // The box with the words, and the buttons: under it, or right of it.
+      ctx.fillStyle = 'rgba(6,11,31,0.72)'; ctx.fillRect(bx, 84, bw, 196);
+      ctx.strokeStyle = 'rgba(126,170,255,0.4)'; ctx.lineWidth = 2; ctx.strokeRect(bx + 1, 85, bw - 2, 194);
       ctx.font = '13px "IBM Plex Mono", monospace'; ctx.fillStyle = C.ink;
-      wrapText('Race your friends live, each on your own phone or computer. One of you makes a room and sends the code to the others.', W / 2, 136, W - 100, 17);
-      ctx.font = font(8); ctx.fillStyle = '#5ce1e6'; ctx.fillText(FRIEND_LAPS + ' LAPS · UP TO 8 PLAYERS', W / 2, 200);
-      ctx.fillStyle = '#ff8fae'; ctx.fillText('CARS CAN CRASH!', W / 2, 222);
+      wrapText('Race your friends live, each on your own phone or computer. One of you makes a room and sends the code to the others.', M1, 136, WIDE ? COL - 20 : W - 100, 17);
+      ctx.font = font(8); ctx.fillStyle = '#5ce1e6'; ctx.fillText(FRIEND_LAPS + ' LAPS · UP TO 8 PLAYERS', M1, 200);
+      ctx.fillStyle = '#ff8fae'; ctx.fillText('CARS CAN CRASH!', M1, 222);
       const name = Arcade.player && Arcade.player.lastName ? Arcade.player.lastName() : '';
       ctx.font = font(6); ctx.fillStyle = C.muted;
-      ctx.fillText(name ? 'YOU RACE AS ' + name : 'NO NAME SAVED: YOU RACE AS PLAYER 1, 2...', W / 2, 254);
-      this.uiBtn(50, 306, W - 100, 60, 'MAKE A ROOM', 'go', () => this.makeRoom(), 13);
-      this.uiBtn(50, 380, W - 100, 60, 'JOIN WITH A CODE', 'alt', () => this.toScreen('join'), 11);
-      this.note(this.friendMsg, 474);
-      this.uiBtn(W / 2 - 80, 548, 160, 44, '◀ BACK', 'alt', () => this.toScreen('menu'), 9);
+      ctx.fillText(name ? 'YOU RACE AS ' + name : 'NO NAME SAVED: YOU RACE AS PLAYER 1, 2...', M1, 254);
+      this.uiBtn(M2 - 144, by, 288, 60, 'MAKE A ROOM', 'go', () => this.makeRoom(), 13);
+      this.uiBtn(M2 - 144, by + 74, 288, 60, 'JOIN WITH A CODE', 'alt', () => this.toScreen('join'), 11);
+      this.note(this.friendMsg, WIDE ? 312 : 474);
+      this.uiBtn(M2 - 80, WIDE ? 236 : 548, 160, 44, '◀ BACK', 'alt', () => this.toScreen('menu'), 9);
       if (!TOUCH) { ctx.font = font(6); ctx.fillStyle = C.muted; ctx.fillText('ENTER: MAKE A ROOM  ·  J: JOIN  ·  BACKSPACE: BACK', W / 2, 612); }
     },
     joinMenu() {
       this.shade();
       this.heading('JOIN A ROOM', 44);
-      ctx.font = font(7); ctx.fillStyle = C.ink; ctx.fillText('TYPE YOUR FRIEND\'S CODE', W / 2, 74);
+      ctx.font = font(7); ctx.fillStyle = C.ink; ctx.fillText('TYPE YOUR FRIEND\'S CODE', M1, 74);
       const t = this.typed || '';
       for (let i = 0; i < 4; i++) {
-        const x = W / 2 - 116 + i * 60;
+        const x = M1 - 116 + i * 60;
         ctx.fillStyle = 'rgba(6,11,31,0.85)'; ctx.fillRect(x, 92, 52, 62);
         ctx.strokeStyle = i === t.length ? '#ffd56b' : 'rgba(126,170,255,0.5)'; ctx.lineWidth = 2; ctx.strokeRect(x + 1, 93, 50, 60);
         if (t[i]) { ctx.font = font(24); ctx.fillStyle = '#ffd56b'; ctx.fillText(t[i], x + 27, 125); }
       }
-      // The keys: the 20 letters a code can have.
+      // The keys: the 20 letters a code can have. Under the code, or right of it.
+      const kx = WIDE ? X2 : 24, ky = WIDE ? 36 : 178, kd = WIDE ? 59 : 72;
       for (let i = 0; i < CODE_LETTERS.length; i++) {
-        const ch = CODE_LETTERS[i], x = 24 + (i % 5) * 72, y = 178 + Math.floor(i / 5) * 58;
-        this.uiBtn(x, y, 64, 50, ch, 'alt', () => this.typeCode(ch), 16);
+        const ch = CODE_LETTERS[i], x = kx + (i % 5) * kd, y = ky + Math.floor(i / 5) * 58;
+        this.uiBtn(x, y, kd - 8, 50, ch, 'alt', () => this.typeCode(ch), 16);
       }
-      this.uiBtn(24, 412, 136, 52, 'DELETE', 'alt', () => this.typeCode(null), 9);
-      this.uiBtn(168, 412, 208, 52, 'JOIN', t.length === 4 ? 'go' : 'off', () => this.typeCode('GO'), 12);
-      this.note(this.friendMsg, 494);
-      this.uiBtn(W / 2 - 80, 548, 160, 44, '◀ BACK', 'alt', () => this.toScreen('friends'), 9);
+      this.uiBtn(kx, ky + 234, kd * 2 - 8, 52, 'DELETE', 'alt', () => this.typeCode(null), 9);
+      this.uiBtn(kx + kd * 2, ky + 234, kd * 3 - 8, 52, 'JOIN', t.length === 4 ? 'go' : 'off', () => this.typeCode('GO'), 12);
+      this.note(this.friendMsg, WIDE ? 200 : 494);
+      this.uiBtn(M1 - 80, WIDE ? 262 : 548, 160, 44, '◀ BACK', 'alt', () => this.toScreen('friends'), 9);
     },
     roomMenu() {
       const net = this.net;
       this.shade();
       if (!net) return;
       const host = this.isHost(), ok = net.open && net.you;
-      ctx.font = font(10); ctx.fillStyle = C.ink; ctx.fillText('FRIENDS ROOM', W / 2, 26);
+      ctx.font = font(10); ctx.fillStyle = C.ink; ctx.fillText('FRIENDS ROOM', M1, 26);
       // The code, big.
-      ctx.fillStyle = 'rgba(6,11,31,0.8)'; ctx.fillRect(40, 42, W - 80, 92);
-      ctx.strokeStyle = 'rgba(255,213,107,0.6)'; ctx.lineWidth = 2; ctx.strokeRect(41, 43, W - 82, 90);
-      ctx.font = font(6); ctx.fillStyle = C.muted; ctx.fillText('ROOM CODE', W / 2, 56);
+      const bx = WIDE ? X1 : 40, bw = WIDE ? COL : W - 80, px = WIDE ? X2 : 40, py = WIDE ? 28 : 210; // The boxes, and the list of players: under them, or right of them.
+      ctx.fillStyle = 'rgba(6,11,31,0.8)'; ctx.fillRect(bx, 42, bw, 92);
+      ctx.strokeStyle = 'rgba(255,213,107,0.6)'; ctx.lineWidth = 2; ctx.strokeRect(bx + 1, 43, bw - 2, 90);
+      ctx.font = font(6); ctx.fillStyle = C.muted; ctx.fillText('ROOM CODE', M1, 56);
       if (ok) {
-        ctx.font = font(30); ctx.fillStyle = '#ffd56b'; ctx.fillText(net.code.split('').join(' '), W / 2, 90);
-        ctx.font = font(6); ctx.fillStyle = C.ink; ctx.fillText('SEND THIS CODE TO YOUR FRIENDS', W / 2, 120);
-      } else { ctx.font = font(10); ctx.fillStyle = C.ink; ctx.fillText(Math.floor(this.clock * 3) % 2 ? 'CONNECTING...' : 'CONNECTING..', W / 2, 92); }
+        ctx.font = font(30); ctx.fillStyle = '#ffd56b'; ctx.fillText(net.code.split('').join(' '), M1, 90);
+        ctx.font = font(6); ctx.fillStyle = C.ink; ctx.fillText('SEND THIS CODE TO YOUR FRIENDS', M1, 120);
+      } else { ctx.font = font(10); ctx.fillStyle = C.ink; ctx.fillText(Math.floor(this.clock * 3) % 2 ? 'CONNECTING...' : 'CONNECTING..', M1, 92); }
       // The track: the host picks it.
-      ctx.fillStyle = 'rgba(6,11,31,0.72)'; ctx.fillRect(40, 144, W - 80, 50);
-      ctx.font = font(10); ctx.fillStyle = C.ink; ctx.fillText(TRACKS[this.ti].name.toUpperCase(), W / 2, 162);
-      ctx.font = font(6); ctx.fillStyle = C.muted; ctx.fillText(host ? 'TAP THE ARROWS TO CHANGE TRACK' : 'THE HOST PICKS THE TRACK', W / 2, 182);
+      ctx.fillStyle = 'rgba(6,11,31,0.72)'; ctx.fillRect(bx, 144, bw, 50);
+      ctx.font = font(10); ctx.fillStyle = C.ink; ctx.fillText(TRACKS[this.ti].name.toUpperCase(), M1, 162);
+      ctx.font = font(6); ctx.fillStyle = C.muted; ctx.fillText(host ? 'TAP THE ARROWS TO CHANGE TRACK' : 'THE HOST PICKS THE TRACK', M1, 182);
       if (host && net.phase === 'lobby') {
         const arrow = (x, dir) => {
           ctx.fillStyle = 'rgba(6,11,31,0.85)'; ctx.fillRect(x, 144, 34, 50);
           ctx.fillStyle = '#ffd56b'; ctx.font = font(14); ctx.fillText(dir < 0 ? '◀' : '▶', x + 17, 170);
           this.ui.push({ x: x - 8, y: 136, w: 50, h: 66, tap: () => this.roomTrack(dir) });
         };
-        arrow(4, -1); arrow(W - 38, 1);
+        arrow(WIDE ? bx : 4, -1); arrow(WIDE ? bx + bw - 34 : W - 38, 1);
       }
       // Who is in.
-      ctx.textAlign = 'left'; ctx.font = font(6); ctx.fillStyle = C.muted; ctx.fillText('PLAYERS ' + net.players.length + '/8', 44, 210);
+      ctx.textAlign = 'left'; ctx.font = font(6); ctx.fillStyle = C.muted; ctx.fillText('PLAYERS ' + net.players.length + '/8', px + 4, py);
       net.players.forEach((p, i) => {
-        const y = 220 + i * 30, mine = p.id === net.you, liv = SLOTS[p.slot % SLOTS.length];
-        ctx.fillStyle = mine ? 'rgba(47,107,255,0.6)' : 'rgba(6,11,31,0.72)'; ctx.fillRect(40, y, W - 80, 26);
-        ctx.fillStyle = liv.col; ctx.fillRect(40, y, 6, 26);
-        ctx.textAlign = 'left'; ctx.font = font(8); ctx.fillStyle = C.ink; ctx.fillText(p.name + (mine ? ' (YOU)' : ''), 56, y + 14);
+        const y = py + 10 + i * (WIDE ? 38 : 30), mine = p.id === net.you, liv = SLOTS[p.slot % SLOTS.length];
+        ctx.fillStyle = mine ? 'rgba(47,107,255,0.6)' : 'rgba(6,11,31,0.72)'; ctx.fillRect(px, y, bw, 26);
+        ctx.fillStyle = liv.col; ctx.fillRect(px, y, 6, 26);
+        ctx.textAlign = 'left'; ctx.font = font(8); ctx.fillStyle = C.ink; ctx.fillText(p.name + (mine ? ' (YOU)' : ''), px + 16, y + 14);
         ctx.textAlign = 'right'; ctx.font = font(6);
-        if (p.id === net.host) { ctx.fillStyle = '#ffd56b'; ctx.fillText('HOST', W - 48, y + 14); }
-        else if (net.phase === 'race' && p.racing) { ctx.fillStyle = '#5ce1e6'; ctx.fillText('RACING', W - 48, y + 14); }
+        if (p.id === net.host) { ctx.fillStyle = '#ffd56b'; ctx.fillText('HOST', px + bw - 8, y + 14); }
+        else if (net.phase === 'race' && p.racing) { ctx.fillStyle = '#5ce1e6'; ctx.fillText('RACING', px + bw - 8, y + 14); }
       });
       ctx.textAlign = 'center';
       // Start, or wait.
@@ -1469,9 +1485,9 @@
       else if (raceOn) line = me && me.racing ? 'Waiting for the others to finish the race...' : 'A race is on. You will race in the next one.';
       else if (host) line = net.players.length < 2 ? 'Waiting for friends to join... You can also start alone.' : '';
       else line = 'Waiting for the host to start the race...';
-      this.note(line, 476, C.ink);
-      if (host && ok) this.uiBtn(W / 2 - 120, 500, 240, 56, 'START RACE', !raceOn && this.ready() ? 'go' : 'off', () => this.roomStart(), 14);
-      this.uiBtn(W / 2 - 80, 574, 160, 44, 'LEAVE', 'alt', () => this.leave(), 9);
+      this.note(line, WIDE ? 220 : 476, C.ink);
+      if (host && ok) this.uiBtn(M1 - 120, WIDE ? 244 : 500, 240, 56, 'START RACE', !raceOn && this.ready() ? 'go' : 'off', () => this.roomStart(), 14);
+      this.uiBtn(M1 - 80, WIDE ? 308 : 574, 160, 44, 'LEAVE', 'alt', () => this.leave(), 9);
       if (!TOUCH) { ctx.font = font(6); ctx.fillStyle = C.muted; ctx.fillText((host ? 'ENTER: START  ·  ' : '') + 'BACKSPACE: LEAVE', W / 2, 630); }
     },
     // The results of a friends race: filled in as friends cross the line.
@@ -1479,8 +1495,8 @@
       const net = this.net, me = this.me;
       ctx.fillStyle = 'rgba(6,11,31,0.78)'; ctx.fillRect(0, 0, W, H);
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.font = font(14); ctx.fillStyle = '#ffd56b'; ctx.fillText('RESULTS', W / 2, 52);
-      ctx.font = font(7); ctx.fillStyle = C.muted; ctx.fillText(this.tr.def.name.toUpperCase() + ' · ' + FRIEND_LAPS + ' LAPS · FRIENDS', W / 2, 76);
+      ctx.font = font(14); ctx.fillStyle = '#ffd56b'; ctx.fillText('RESULTS', W / 2, WIDE ? 32 : 52);
+      ctx.font = font(7); ctx.fillStyle = C.muted; ctx.fillText(this.tr.def.name.toUpperCase() + ' · ' + FRIEND_LAPS + ' LAPS · FRIENDS', W / 2, WIDE ? 56 : 76);
       const rows = [];
       for (const [id, r] of Object.entries(net.results || {})) rows.push({ id: +id, name: r.name, col: SLOTS[(r.slot || 0) % SLOTS.length].col, time: r.time, best: r.best, pits: r.pits, done: true });
       if (me && me.finished && !rows.some((r) => r.id === net.you)) rows.push({ id: net.you, name: me.name, col: me.col, time: me.finishT, best: this.bestLap, pits: me.pits, done: true });
@@ -1488,51 +1504,53 @@
       for (const c of this.order) if (!c.left && !rows.some((r) => r.id === c.id)) rows.push({ id: c.id, name: c.name, col: c.col, laps: c.laps, done: false, dnf: net.over || c.dnf });
       const lead = rows.length && rows[0].done ? rows[0].time : 0;
       rows.slice(0, 8).forEach((r, i) => {
-        const y = 100 + i * 40, mine = r.id === net.you;
-        ctx.fillStyle = mine ? 'rgba(47,107,255,0.6)' : 'rgba(255,255,255,0.06)'; ctx.fillRect(24, y, W - 48, 34);
-        ctx.fillStyle = r.col; ctx.fillRect(24, y, 5, 34);
-        ctx.textAlign = 'left'; ctx.font = font(11); ctx.fillStyle = r.done && i < 3 ? ['#ffd56b', '#d9dde6', '#e0a070'][i] : C.ink; ctx.fillText(r.done ? String(i + 1) : '-', 38, y + 17);
-        ctx.font = font(8); ctx.fillStyle = C.ink; ctx.fillText(mine ? 'YOU' : r.name, 70, y + 12);
+        const [x, y, w] = this.rowAt(i, 100), mine = r.id === net.you;
+        ctx.fillStyle = mine ? 'rgba(47,107,255,0.6)' : 'rgba(255,255,255,0.06)'; ctx.fillRect(x, y, w, 34);
+        ctx.fillStyle = r.col; ctx.fillRect(x, y, 5, 34);
+        ctx.textAlign = 'left'; ctx.font = font(11); ctx.fillStyle = r.done && i < 3 ? ['#ffd56b', '#d9dde6', '#e0a070'][i] : C.ink; ctx.fillText(r.done ? String(i + 1) : '-', x + 14, y + 17);
+        ctx.font = font(8); ctx.fillStyle = C.ink; ctx.fillText(mine ? 'YOU' : r.name, x + 46, y + 12);
         ctx.font = font(6); ctx.fillStyle = C.muted;
-        ctx.fillText(r.done ? 'BEST LAP ' + (r.best ? fmtT(r.best) : '-:--.--') + ' · ' + r.pits + (r.pits === 1 ? ' STOP' : ' STOPS') : 'LAP ' + Math.min(FRIEND_LAPS, r.laps + 1) + '/' + FRIEND_LAPS, 70, y + 25);
+        ctx.fillText(r.done ? 'BEST LAP ' + (r.best ? fmtT(r.best) : '-:--.--') + ' · ' + r.pits + (r.pits === 1 ? ' STOP' : ' STOPS') : 'LAP ' + Math.min(FRIEND_LAPS, r.laps + 1) + '/' + FRIEND_LAPS, x + 46, y + 25);
         ctx.textAlign = 'right'; ctx.font = font(8); ctx.fillStyle = r.done ? C.ink : r.dnf ? '#ff6b9a' : '#5ce1e6';
-        ctx.fillText(r.done ? (i === 0 ? fmtT(r.time) : '+' + (r.time - lead).toFixed(2) + 's') : r.dnf ? 'DNF' : 'RACING', W - 34, y + 17);
+        ctx.fillText(r.done ? (i === 0 ? fmtT(r.time) : '+' + (r.time - lead).toFixed(2) + 's') : r.dnf ? 'DNF' : 'RACING', x + w - 10, y + 17);
       });
       ctx.textAlign = 'center'; ctx.font = font(8); ctx.fillStyle = C.ink;
-      ctx.fillText('YOUR BEST LAP: ' + (this.bestLap ? fmtT(this.bestLap) : 'NONE'), W / 2, 440);
-      if (!net.over && rows.some((r) => !r.done)) { ctx.font = font(6); ctx.fillStyle = C.muted; ctx.fillText('WAITING FOR THE OTHERS TO FINISH...', W / 2, 462); }
-      this.uiBtn(W / 2 - 120, H - 110, 240, 50, net.lost ? 'CONTINUE' : 'BACK TO ROOM', 'go', () => this.end(), 11);
+      ctx.fillText('YOUR BEST LAP: ' + (this.bestLap ? fmtT(this.bestLap) : 'NONE'), W / 2, WIDE ? 256 : 440);
+      if (!net.over && rows.some((r) => !r.done)) { ctx.font = font(6); ctx.fillStyle = C.muted; ctx.fillText('WAITING FOR THE OTHERS TO FINISH...', W / 2, WIDE ? 274 : 462); }
+      this.uiBtn(W / 2 - 120, H - (WIDE ? 68 : 110), 240, 50, net.lost ? 'CONTINUE' : 'BACK TO ROOM', 'go', () => this.end(), 11);
     },
 
     /* ---------- The results ---------- */
+    // Where a row of the results goes (left, top, width), with the first one at y0. Sideways: two columns of four.
+    rowAt(i, y0) { return WIDE ? [i < 4 ? 20 : W / 2 + 5, 74 + (i % 4) * 40, W / 2 - 25] : [24, y0 + i * 40, W - 48]; },
     results() {
       this.resT = (this.resT || 0);
       if (this.net) { this.friendsResults(); return; }
       ctx.fillStyle = 'rgba(6,11,31,0.78)'; ctx.fillRect(0, 0, W, H);
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       const def = this.tr.def;
-      ctx.font = font(14); ctx.fillStyle = '#ffd56b'; ctx.fillText(this.mode === 'race' ? 'RESULTS' : 'TIME TRIAL', W / 2, 52);
-      ctx.font = font(7); ctx.fillStyle = C.muted; ctx.fillText(def.name.toUpperCase() + (this.mode === 'race' ? ' · 5 LAPS' : ''), W / 2, 76);
+      ctx.font = font(14); ctx.fillStyle = '#ffd56b'; ctx.fillText(this.mode === 'race' ? 'RESULTS' : 'TIME TRIAL', W / 2, WIDE ? 32 : 52);
+      ctx.font = font(7); ctx.fillStyle = C.muted; ctx.fillText(def.name.toUpperCase() + (this.mode === 'race' ? ' · 5 LAPS' : ''), W / 2, WIDE ? 56 : 76);
       if (this.mode === 'race' && this.result) {
         const lead = this.result[0].t;
         this.result.forEach((r, i) => {
-          const y = 104 + i * 40, c = r.c, mine = c === this.me;
-          ctx.fillStyle = mine ? 'rgba(47,107,255,0.6)' : 'rgba(255,255,255,0.06)'; ctx.fillRect(24, y, W - 48, 34);
-          ctx.fillStyle = c.col; ctx.fillRect(24, y, 5, 34);
-          ctx.textAlign = 'left'; ctx.font = font(11); ctx.fillStyle = i < 3 ? ['#ffd56b', '#d9dde6', '#e0a070'][i] : C.ink; ctx.fillText(String(i + 1), 38, y + 17);
-          ctx.font = font(8); ctx.fillStyle = C.ink; ctx.fillText(mine ? 'YOU' : c.name, 70, y + 12);
-          ctx.font = font(6); ctx.fillStyle = C.muted; ctx.fillText(c.team.toUpperCase() + ' · ' + c.pits + (c.pits === 1 ? ' STOP' : ' STOPS'), 70, y + 25);
+          const [x, y, w] = this.rowAt(i, 104), c = r.c, mine = c === this.me;
+          ctx.fillStyle = mine ? 'rgba(47,107,255,0.6)' : 'rgba(255,255,255,0.06)'; ctx.fillRect(x, y, w, 34);
+          ctx.fillStyle = c.col; ctx.fillRect(x, y, 5, 34);
+          ctx.textAlign = 'left'; ctx.font = font(11); ctx.fillStyle = i < 3 ? ['#ffd56b', '#d9dde6', '#e0a070'][i] : C.ink; ctx.fillText(String(i + 1), x + 14, y + 17);
+          ctx.font = font(8); ctx.fillStyle = C.ink; ctx.fillText(mine ? 'YOU' : c.name, x + 46, y + 12);
+          ctx.font = font(6); ctx.fillStyle = C.muted; ctx.fillText(c.team.toUpperCase() + ' · ' + c.pits + (c.pits === 1 ? ' STOP' : ' STOPS'), x + 46, y + 25);
           ctx.textAlign = 'right'; ctx.font = font(8); ctx.fillStyle = C.ink;
-          ctx.fillText(i === 0 ? fmtT(r.t) : '+' + (r.t - lead).toFixed(2) + 's', W - 34, y + 17);
+          ctx.fillText(i === 0 ? fmtT(r.t) : '+' + (r.t - lead).toFixed(2) + 's', x + w - 10, y + 17);
         });
       }
       ctx.textAlign = 'center'; ctx.font = font(8); ctx.fillStyle = C.ink;
-      const yb = this.mode === 'race' ? 440 : 200;
+      const yb = WIDE ? (this.mode === 'race' ? 256 : 150) : this.mode === 'race' ? 440 : 200, yc = H - (WIDE ? 68 : 110); // yc: the CONTINUE button.
       ctx.fillText('YOUR BEST LAP: ' + (this.bestLap ? fmtT(this.bestLap) : 'NONE'), W / 2, yb);
       if (!this.bestLap) { ctx.font = font(6); ctx.fillStyle = C.muted; ctx.fillText('Every lap was cut (track limits)', W / 2, yb + 18); }
-      ctx.fillStyle = '#ffd56b'; ctx.fillRect(W / 2 - 110, H - 110, 220, 50);
-      ctx.fillStyle = '#06102e'; ctx.font = font(11); ctx.fillText('CONTINUE', W / 2, H - 84);
-      this.ui.push({ x: W / 2 - 110, y: H - 110, w: 220, h: 50, tap: () => this.end() });
+      ctx.fillStyle = '#ffd56b'; ctx.fillRect(W / 2 - 110, yc, 220, 50);
+      ctx.fillStyle = '#06102e'; ctx.font = font(11); ctx.fillText('CONTINUE', W / 2, yc + 26);
+      this.ui.push({ x: W / 2 - 110, y: yc, w: 220, h: 50, tap: () => this.end() });
     },
 
     /* ---------- Engine sound ---------- */
@@ -2422,8 +2440,9 @@
     const t = performance.now() / 1000;
     if (S.water) S.water.material.color.setHSL(0.57, 0.6, 0.32 + Math.sin(t * 0.5) * 0.01);
     if (S.arch) S.arch.material.color.setHSL((t * 0.05) % 1, 0.8, 0.6);
-    const cw = Math.min(ctx.canvas.width, R.q === 2 ? 900 : R.q === 1 ? 640 : R.q === 0 ? 460 : 300), ch = Math.round(cw * H / W);
-    if (R.cw !== cw) { R.cw = cw; R.setSize(cw, ch, false); }
+    const most = R.q === 2 ? 900 : R.q === 1 ? 640 : R.q === 0 ? 460 : 300; // Pixels across, held upright. A wide picture has as many points in all.
+    const cw = Math.min(ctx.canvas.width, Math.round(most * (WIDE ? Math.sqrt(1.6 * W / H) : 1))), ch = Math.round(cw * H / W);
+    if (R.cw !== cw || R.ch !== ch) { R.cw = cw; R.ch = ch; R.setSize(cw, ch, false); }
     S.cam.aspect = W / H; S.cam.updateProjectionMatrix();
     R.render(S.scene, S.cam);
     ctx.drawImage(R.domElement, 0, 0, W, H);

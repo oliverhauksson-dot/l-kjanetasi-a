@@ -243,7 +243,7 @@ The screen on the front page plays the best runs of the day back. A run is not s
 player's keys and taps and how long every frame took, a few thousand letters. The website plays the tape back through
 the game's own code (`js/tv.js`), so what you see is the real run.
 
-- Only games marked `tv: true` in `GAMES` are on TV (Snake, Rocket Jurtu and Ski Runner), and only players with a name
+- Only games marked `tv: true` in `GAMES` are on TV (Snake, Jurtu Run and Ski Runner), and only players with a name
   and PIN. The main `README.md` says what a game needs before it can be marked.
 - The Worker keeps one tape per name per game per day, for the 3 best names (`TV_KEEP`), and the newest 30 runs of each
   game (`TV_RUNS`), however old they are. Older ones are deleted when a new run of that game comes in. One tape can be at most 120,000 letters (`TAPE_MAX`); a

@@ -1,6 +1,6 @@
 # jurtu.com
 
-Twenty-five retro games in one web page: Snake, Ski Runner, Breakout, Memory, Pong, Snap Grid, Invaders, Rocket Jurtu, Maze Muncher, Rhythm Jumper, Police Chase, Endless Ski, Tower Defense, Fishing, Stack Tower, Minigolf, Word Guesser, Higher or Lower, Pool, Apex GP, Ping Pong, Territory.io, Flip Rider, Start Lights and Smoothie Slice.
+Twenty-five retro games in one web page: Snake, Ski Runner, Breakout, Memory, Pong, Snap Grid, Invaders, Jurtu Run, Maze Muncher, Rhythm Jumper, Police Chase, Endless Ski, Tower Defense, Fishing, Stack Tower, Minigolf, Word Guesser, Higher or Lower, Pool, Apex GP, Ping Pong, Territory.io, Flip Rider, Start Lights and Smoothie Slice.
 
 Play it at https://jurtu.com. Best scores are saved in your browser, and every game has a public all-time top 10 leaderboard (it never resets) that also shows your own place.
 
@@ -51,7 +51,6 @@ Plain HTML, CSS and JavaScript. There is no build step: GitHub Pages serves thes
 - `js/crown.js`: the world champion's crown. The number 1 of Snake's all-time top 10 gets the line "NAME is world champion in Snake" in the game by itself, a player who takes the top spot is told "You took the Snake crown from NAME!", and the old champion gets a "You lost your crown" box the next time they open the front page. Only Snake has a crown: to give another game one, add its id to `GAMES` in that file and to `CROWNS` in `leaderboard/worker.js`, and draw the line in the game (see `drawChamp` in `js/games/snake.js`).
 - `higher-or-lower-questions.txt`: the cards for Higher or Lower (see above).
 - `js/games/*.js`: one file per game. A game file is only downloaded when someone opens that game.
-- `images/flappy/`: the pictures of Rocket Jurtu, made in 3D with Blender and then packed small. `js/games/flappy.js` loads the first ones with the game, and the next world when you are two gaps into the one before it.
 - `js/vendor/three.module.min.js`: three.js, the 3D engine Police Chase, Endless Ski, Minigolf and Pool use (MIT license, see `three-LICENSE.txt`). Only downloaded when one of those games is opened.
 - `js/countdowns.js`: the countdown badges under the title on the front page (none right now; there is an example in the file). Each one goes away by itself a few days after its date. If a date moves, change it at the top of that file.
 - `fonts/`: the fonts, served from this site. Archivo Wide (titles, buttons, labels; sized in `fonts/fonts.css` to take the same room as the pixel letters did), Archivo (only the glowing title), IBM Plex Mono (small text) and Press Start 2P (the pixel letters inside the games).
@@ -79,7 +78,7 @@ Plain HTML, CSS and JavaScript. There is no build step: GitHub Pages serves thes
 
 1. Add one line for it to `_data/games.json`.
 2. Add its card to `_includes/cards.html`.
-3. Make its page `games/<id>.html` (copy another game's page) and its code `js/games/<id>.js`, and a picture `images/games/<id>.jpg`.
+3. Make its page `games/<id>.html` (copy another game's page) and its code `js/games/<id>.js`, and a picture `images/games/<id>.jpg`. Make it work on a phone held sideways too: an upright game is only a thin strip there, so it gets a `wide(r)` that moves things to the sides (explained at the top of `js/arcade.js`, `js/games/stack.js` is a short example), or it takes the shape of the screen by itself with `Arcade.room()`, like Stick Swing.
 4. Add one line for it to `GAMES` at the top of `leaderboard/worker.js`.
 5. Write a few words about it in `about.html`, `llms.txt` and `whats-new.html`, and add its card to the Game guides page: one `guide-card.html` line in `games/index.html` and a small picture `images/guides/<id>.jpg` (480 x 268, a still from the preview clip: `ffmpeg -ss 2 -i previews/<id>.mp4 -frames:v 1 -q:v 4 images/guides/<id>.jpg`).
 6. If you want its card to show a moving preview (it plays when the mouse is over the card, or a finger is held on it): put a short clip of the game at `previews/<id>.mp4` and add `"preview": true` to its line in `_data/games.json`. The clip is 480 x 268, about 6 seconds, without sound, H.264, and under about 150 KB. A game without one simply has no preview.
@@ -105,7 +104,7 @@ the same game happens again. The run that just ended is checked this way before 
 and every viewer's browser checks a tape again (with the picture off) before showing it. A tape that does not end with
 the score it claims is never shown, so a made-up score cannot get on TV.
 
-There are three channels: Snake, Rocket Jurtu and Ski Runner (`CHANNELS` in `js/tv.js`). Each shows the best run of
+There are three channels: Snake, Jurtu Run and Ski Runner (`CHANNELS` in `js/tv.js`). Each shows the best run of
 today. The TV changes every day: on a day nobody has played a game yet, its channel shows another of the runs the
 server keeps ("Today's pick"), a different one each day and the same one for every visitor, and the TV starts on
 another channel each day. Days are UTC. With only one run saved for a game, its channel has nothing to change to. Only

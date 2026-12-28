@@ -384,6 +384,8 @@
 
     // Closing the game gives the 3D picture's memory back (see Arcade.free3d). draw() builds it again next time.
     stop() { lastQ = null; if (T) failed = false; if (G) { if (Arcade.free3d) Arcade.free3d(G.r); G = null; } },
+    // A phone held sideways: a wide picture that shows more of the city left and right, and less up and down. draw() gives the camera its new shape.
+    wide(r) { this.W = r ? Math.round(360 * r) : 400; this.H = r ? 360 : 560; this.side = r; if (this.stick) Object.assign(this.stick, { base: null, bases: {} }); },
     reset() {
       if (failed && !T) load3d();
       this.t = 0; this.clock = 0; this.bonus = 0; this.score = 0; this.lives = LIVES;
@@ -455,7 +457,7 @@
         if (!open(cx, cy)) continue;
         const d = this.field[cy * GN + cx], x = cx * CELL + CELL / 2, y = cy * CELL + CELL / 2;
         if (d < min || d > 900) continue;
-        if (hidden && Math.hypot(x - this.cam.x, y - this.cam.y) < 480) continue;
+        if (hidden && (this.side ? Math.abs(x - this.cam.x) < 560 && Math.abs(y - this.cam.y) < 330 : Math.hypot(x - this.cam.x, y - this.cam.y) < 480)) continue;
         if (this.coins.some((c) => Math.hypot(c.x - x, c.y - y) < 60)) continue;
         return { x, y };
       }
@@ -752,8 +754,8 @@
       if (fdt > 0) { G.watch += fdt; G.lag = G.lag * 0.97 + fdt * 0.03; if (G.watch > 3 && Arcade.gfx?.step) { const q = Arcade.gfx.step('chase', G, G.lag, 1 / 38); if (q !== G.q) quality(q); G.watch = 0; } }
 
       // Render, then copy the picture onto the arcade's canvas and draw the flat bits on top.
-      const cw = Math.min(ctx.canvas.width, G.q === 2 ? 900 : G.q >= 0 ? 640 : 320), ch = Math.round(cw * H / W);
-      if (G.cw !== cw) { G.cw = cw; G.r.setSize(cw, ch, false); }
+      const cw = Math.min(ctx.canvas.width, Math.round((G.q === 2 ? 900 : G.q >= 0 ? 640 : 320) * (this.side ? Math.sqrt(1.4 * W / H) : 1))), ch = Math.round(cw * H / W); // A wide picture has as many points as an upright one.
+      if (G.cw !== cw || G.ch !== ch) { G.cw = cw; G.ch = ch; G.r.setSize(cw, ch, false); G.cam.aspect = W / H; G.cam.fov = this.side ? 32 : 45; G.cam.updateProjectionMatrix(); }
       G.r.render(G.scene, G.cam);
       ctx.drawImage(G.r.domElement, 0, 0, W, H);
 
