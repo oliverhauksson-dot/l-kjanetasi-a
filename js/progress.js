@@ -253,6 +253,29 @@
     streakBtn.title = !n ? 'Finish a game today to start a streak.'
       : playedToday() ? 'You played today. Come back tomorrow!' : 'Play a game today to keep your streak!';
     profBtn.textContent = '🏅 MY BADGES ' + Object.keys(P.badges).filter((b) => badge(b)).length + '/' + BADGES.length;
+    paintRivals();
+  }
+
+  // The box of Jurtu Rivals. It tells about your match, as the Rivals page saw it last (js/rivals.js keeps the server's last answer on
+  // this device). Nothing is asked here, so it only says what can't have changed since: against whom, and how much is left.
+  const rbox = $('#rivals'), rboxNew = rbox && rbox.innerHTML; // As it is for somebody without a match.
+  function paintRivals() {
+    if (!rbox) return;
+    const me = A.player.get();
+    let k = null; try { k = me && JSON.parse(localStorage.getItem('arcade:rivals@' + me.name)); } catch (e) {}
+    const see = k && k.see, on = see && see.rivals ? see.rivals.map((r) => r.name) : [], old = see && see.past && see.past.length ? see.past[0].name : '';
+    if (rbox.innerHTML !== rboxNew) rbox.innerHTML = rboxNew;
+    if (!on.length && !old) return;
+    const name = on.length ? on[on.length - 1] : old, ms = see.end - Date.now() - (k.skew || 0), over = ms <= 0, n = (v, one, more) => v + ' ' + (v === 1 ? one : more);
+    const time = (ms >= 864e5 ? n(Math.floor(ms / 864e5), 'day', 'days') : n(Math.max(1, Math.floor(ms / 36e5)), 'hour', 'hours')) + ' left';
+    const tries = see.games.length * see.tries - Object.values(see.mine).reduce((s, t) => s + t.length, 0);
+    let line = time + '. ' + (tries ? 'You still have ' + n(tries, 'try', 'tries') + '.' : 'You have played all your tries.'), go = tries ? '▶ PLAY' : '▶ LOOK';
+    if (over) { line = on.length ? 'The week is over. Who won?' : 'Five new games are here. Ask for a rematch!'; go = on.length ? '▶ SEE' : '▶ PLAY'; }
+    else if (!on.length) { line = 'Ask for a rematch this week: ' + time + '.'; go = '▶ PLAY'; }
+    rbox.querySelector('.dtag').textContent = 'JURTU RIVALS';
+    rbox.querySelector('h2').textContent = 'You against ' + (on.length > 1 ? on.length + ' friends' : name);
+    $('#rbline').textContent = line; $('#rbplay').textContent = go;
+    $('#rbpics').replaceChildren(A.pic(me.name, see.pics[me.name]), A.pic(name, see.pics[name]));
   }
 
   /* ---------- My profile page ---------- */
@@ -261,6 +284,12 @@
   function openProfile() {
     const me = A.player.get();
     $('#pname').textContent = me ? 'Playing as ' + me.name : 'No leaderboard name yet. Pick one in the Daily Challenge box.';
+    if (me) { // The profile pic. It is picked in Jurtu Rivals.
+      const pic = A.myPic(), a = el('a', '', pic ? 'Change pic' : 'Pick a profile pic');
+      a.href = 'rivals/#pics'; a.dataset.rivals = '';
+      if (pic) $('#pname').prepend(A.pic(me.name, pic));
+      $('#pname').append(' ', a);
+    }
     const n = liveStreak();
     const nudge = !P.total ? 'Finish any game to start your first streak.'
       : playedToday() ? 'You played today. Come back tomorrow to make it ' + (n + 1) + '!'
