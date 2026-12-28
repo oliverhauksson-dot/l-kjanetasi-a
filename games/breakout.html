@@ -6,11 +6,11 @@
 {% include head-top.html %}
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Breakout: Free Brick Breaker Game Online | jurtu.com</title>
-<meta name="description" content="Play Breakout, the classic brick breaker game, free online. Smash every brick and beat each faster wall. Works on phone and computer, no download.">
+<meta name="description" content="Play Breakout, the classic brick breaker game, free online. With a guide from 2,250 test games: where to hit the ball and why the tunnel works so well.">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <meta property="og:site_name" content="jurtu.com">
 <meta property="og:title" content="Breakout: Free Brick Breaker Game Online | jurtu.com">
-<meta property="og:description" content="Play Breakout, the classic brick breaker game, free online. Smash every brick and beat each faster wall. Works on phone and computer, no download.">
+<meta property="og:description" content="Play Breakout, the classic brick breaker game, free online. With a guide from 2,250 test games: where to hit the ball and why the tunnel works so well.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://jurtu.com/games/breakout.html">
 <meta property="og:image" content="https://jurtu.com/images/games/breakout.jpg">
@@ -108,18 +108,10 @@
     "mainEntity": [
       {
         "@type": "Question",
-        "name": "How do I aim the ball in Breakout?",
-        "acceptedAnswer": {
-          "@type": "Answer",
-          "text": "Where the ball hits your paddle decides its angle. Hit it with the edge of the paddle to send it out at a sharp angle."
-        }
-      },
-      {
-        "@type": "Question",
         "name": "How many lives do I get?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "You get 3 balls. The game ends when the last one falls past your paddle."
+          "text": "You get 3 balls for the whole game, not 3 for every wall. There are no extra balls."
         }
       },
       {
@@ -127,7 +119,15 @@
         "name": "What happens when I clear all the bricks?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "A new wall appears and the ball is faster. Bricks on later walls are worth more points."
+          "text": "A new wall of 40 bricks appears. The ball starts faster than on the wall before, and every brick is worth 10 points more."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Why does my ball only go up and down?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Because it keeps landing on the middle of the paddle. Move a little to one side, so that it lands halfway to the edge, and it flies off at an angle again."
         }
       }
     ]
@@ -139,56 +139,55 @@
 <main>
 {% include nav.html root="../" back="◀ ALL GAMES" %}
 <h1>Breakout</h1>
-<p>Bounce the ball off your paddle and clear every brick. Each new wall is faster. Free to play in your browser, with no download and no account.</p>
+<p>Keep the ball in play with your paddle and knock out every brick. You get 3 balls for the whole game, and every new wall brings a faster one.</p>
 <button class="play" type="button" data-game="breakout">▶ PLAY BREAKOUT</button>
 <button class="shot" type="button" data-game="breakout" aria-label="Play Breakout"><img src="../images/games/breakout.jpg" alt="Breakout game screen on jurtu.com" width="1200" height="630" decoding="async"></button>
-<h2>About Breakout</h2>
-<p>Breakout is a brick breaker game. Bounce the ball off your paddle to smash a wall of bricks. Clear the wall and a new, faster one appears. You get 3 balls.</p>
-<ul>
-  <li>Free to play, with no download and no account.</li>
-  <li>Works on phones, tablets and computers.</li>
-  <li>Your best score is saved in your browser.</li>
-</ul>
-<h2>Tips</h2>
-<ul>
-  <li>Hit the ball with the edge of the paddle to send it at a sharper angle.</li>
-  <li>Try to break a hole at the side and get the ball above the bricks.</li>
-  <li>Each wall is faster, and bricks are worth more points on later walls.</li>
-  <li>Press P to pause.</li>
-</ul>
-<h2>How to play</h2>
-<ul>
-  <li>Move the paddle to keep the ball in play. You get 3 balls.</li>
-  <li>Every brick you hit breaks and scores points.</li>
-  <li>Clear the whole wall and a faster one appears.</li>
-</ul>
-<h2>Controls</h2>
-<p>Mouse or arrow keys on a computer, drag on a phone.</p>
+<h2>You aim with the paddle</h2>
+<p>A ball doesn't bounce off the paddle the way it bounces off a wall. All that counts is the spot where it lands. In the middle it goes straight up. Halfway to the edge it flies off at 30 degrees, and at the very edge at 60. Where it came from makes no difference. So every time the ball comes down, you decide where it goes next.</p>
+<p>Move the paddle with the mouse or the arrow keys. On a phone you drag, and your thumb can be anywhere, also below the game, so that it doesn't cover the paddle.</p>
+<h2>Five habits, 150 games each</h2>
+<p>We let a small program clear the first wall again and again. It never misses the ball, but it has one habit: it always hits it with the same part of the paddle. This is how long a typical game took to break all 40 bricks.</p>
+<div class="tablewrap"><table class="facts">
+<thead><tr><th>Part of the paddle</th><th class="n">Time</th><th class="n">Hits needed</th></tr></thead>
+<tbody>
+<tr><td>Exactly the middle</td><td class="n">never done</td><td class="n">never done</td></tr>
+<tr><td>A quarter of the way out</td><td class="n">72 seconds</td><td class="n">43</td></tr>
+<tr><td>Halfway out</td><td class="n">62 seconds</td><td class="n">31</td></tr>
+<tr><td>Close to the edge</td><td class="n">75 seconds</td><td class="n">28</td></tr>
+<tr><td>A different part every time</td><td class="n">66 seconds</td><td class="n">35</td></tr>
+</tbody></table></div>
+<p>The middle is a trap. The ball goes straight up and comes straight down through the same gap, for ever. We stopped those games after 400 seconds, and 34 of the 40 bricks were still there. Halfway out was the fastest. Close to the edge you need fewer hits, but the ball takes a long way round, and you miss it more easily.</p>
+<div class="figs">
+<figure><img src="../images/guides/breakout/aim.jpg" alt="Dotted lines from the paddle: straight up from the middle, 30 degrees from halfway and 60 degrees from the edge" width="900" height="825" loading="lazy" decoding="async"><figcaption>The same paddle, three directions. The ball from the edge even touches the side wall on its way up.</figcaption></figure>
+<figure><img src="../images/guides/breakout/tunnel.jpg" alt="The ball bouncing between the ceiling and the top of the wall, after it went through a gap on the left" width="900" height="825" loading="lazy" decoding="async"><figcaption>Through the gap and over the top. Up here the ball works alone and can't get lost.</figcaption></figure>
+</div>
+<h2>Why the tunnel works</h2>
+<p>The best moment in Breakout is when the ball slips through a gap and starts to bounce between the ceiling and the top row. We counted the bricks in 1,500 more games, for as long as at least half of the wall was standing. When the ball stayed below the wall, it broke 1.2 bricks on average before it came back to the paddle. When it got over the top, it broke 3.7. The best trip of all took 20 bricks in one go.</p>
+<p>There is a second reason to like the tunnel. The ball gets 2% faster every time it touches your paddle, and only then. Bricks that fall while the ball is up there don't make it any faster.</p>
+<p>So pick one side and send the ball to the same spot until all five rows have a hole. After that, just keep the paddle under the hole and wait.</p>
+<h2>What each wall is worth</h2>
+<p>A brick is worth 10 points times the number of the wall. The ball starts faster on every new wall, up to wall 10. From there it is at full speed from the first second.</p>
+<div class="tablewrap"><table class="facts">
+<thead><tr><th>Wall</th><th class="n">Speed at the start</th><th class="n">One brick</th><th class="n">Your score after it</th></tr></thead>
+<tbody>
+<tr><td>1</td><td class="n">100%</td><td class="n">10</td><td class="n">400</td></tr>
+<tr><td>2</td><td class="n">110%</td><td class="n">20</td><td class="n">1,200</td></tr>
+<tr><td>3</td><td class="n">121%</td><td class="n">30</td><td class="n">2,400</td></tr>
+<tr><td>4</td><td class="n">131%</td><td class="n">40</td><td class="n">4,000</td></tr>
+<tr><td>5</td><td class="n">141%</td><td class="n">50</td><td class="n">6,000</td></tr>
+<tr><td>10</td><td class="n">193%</td><td class="n">100</td><td class="n">22,000</td></tr>
+</tbody></table></div>
+<p>You can read your score like a map: 5,000 points means that you were in the middle of wall 5. And when you lose a ball, the next one starts at the slower speed again, so a lost ball is also a chance to calm down.</p>
 <h2>Questions</h2>
-<h3>How do I aim the ball in Breakout?</h3>
-<p>Where the ball hits your paddle decides its angle. Hit it with the edge of the paddle to send it out at a sharp angle.</p>
 <h3>How many lives do I get?</h3>
-<p>You get 3 balls. The game ends when the last one falls past your paddle.</p>
+<p>You get 3 balls for the whole game, not 3 for every wall. There are no extra balls.</p>
 <h3>What happens when I clear all the bricks?</h3>
-<p>A new wall appears and the ball is faster. Bricks on later walls are worth more points.</p>
-<h2>Breakout strategy guide</h2>
-<p>Breakout looks like a game of quick hands, but it is really about aiming. The paddle decides where the ball goes, so every hit is a small choice.</p>
-<h3>Aim with the paddle</h3>
-<p>A ball that hits the middle of the paddle goes almost straight up. A ball that hits near an edge flies off at a steep angle, up to about 60 degrees. Use the middle when you want a safe return, and the edges when you want to reach a corner.</p>
-<h3>Dig a tunnel</h3>
-<p>The best trick in Breakout is to break a hole through one side of the wall. Once the ball gets above the bricks, it bounces between the top wall and the bricks on its own and clears lots of them without you doing anything.</p>
-<h3>Stay calm when it speeds up</h3>
-<p>The ball gets 2% faster every time it hits your paddle. When it starts to feel too fast, keep the paddle under the ball and only aim when you are sure you can reach it.</p>
-<h2>Good to know</h2>
-<ul>
-  <li>Each wall has 40 bricks in 5 rows of 8.</li>
-  <li>A brick is worth 10 points times the wall number, so a brick on wall 3 is 30 points. Clearing wall 1 gives 400 points, wall 2 gives 800.</li>
-  <li>Each new wall starts with a faster ball.</li>
-  <li>You get 3 balls for the whole game, not one per wall.</li>
-</ul>
-<h2>A short history of Breakout</h2>
-<p>Breakout came out as an Atari arcade game in 1976 and led to a whole family of brick breaker games. Our version is made for phones too: you can drag anywhere on the screen to move the paddle, also below the game, so your thumb doesn't cover it.</p>
-<p class="muted">Guide checked against the game on 22 December 2026.</p>
+<p>A new wall of 40 bricks appears. The ball starts faster than on the wall before, and every brick is worth 10 points more.</p>
+<h3>Why does my ball only go up and down?</h3>
+<p>Because it keeps landing on the middle of the paddle. Move a little to one side, so that it lands halfway to the edge, and it flies off at an angle again.</p>
+<h2>Four nights before Apple</h2>
+<p>Breakout is an Atari arcade game from 1976. Nolan Bushnell and Steve Bristow wanted a kind of Pong that one person could play alone, against a wall of bricks. Steve Jobs, who worked at Atari, promised a first version within four days and asked his friend Steve Wozniak for help. Wozniak built it in four nights, next to his normal job. It used so few parts that Atari could not make it in its factory and had to draw up a version of its own. In 1976, the year Breakout came out, the two friends started Apple.</p>
+<p class="muted">Guide checked against the game on 27 December 2026.</p>
 <h2>More games</h2>
 <p>{% include game-links.html skip="breakout" %}</p>
 <p class="muted"><a href="../about.html">About</a> · <a href="../whats-new.html">What's new</a> · <a href="../quiz/">Quiz archive</a> · <a href="../contact.html">Contact</a> · <a href="../terms.html">Terms</a> · <a href="../privacy.html">Privacy policy</a></p>
