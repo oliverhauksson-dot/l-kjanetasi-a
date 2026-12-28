@@ -135,7 +135,7 @@
   function room(g, x, y) {
     const m = g.getTransform(), at = m.a * x + m.c * y + m.e, size = Math.hypot(m.a, m.b) || 1, w = g.canvas.width, edge = w * 0.015;
     const left = at - edge, right = w - edge - at, side = g.textAlign;
-    if (m.b || at < 0 || at > w) return Infinity; // Turned, or sliding in from the side.
+    if (Math.abs(m.b) > size * 0.1 || at < 0 || at > w) return Infinity; // Turned (more than a little), or sliding in from the side.
     return (side === 'center' ? 2 * Math.min(left, right) : side === 'right' || side === 'end' ? left : right) / size;
   }
   for (const name of ['fillText', 'strokeText']) {
