@@ -345,7 +345,7 @@ span.pic { display: grid; place-items: center; line-height: 1; font-family: var(
 .hlc.bad .hlprice { background-color: var(--pink); }
 @keyframes hltag { 40% { transform: scale(1.08) rotate(-2deg); } }
 @media (prefers-reduced-motion: reduce) { .hlc.ok .hlprice { animation: none; } .hlimg { transition: none; } }
-.hlask { flex: none; max-width: none; margin: 0; text-align: center; font-size: clamp(13px, 2.6cqh, 19px); line-height: 1.3; color: #cfc6e0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hlask { flex: none; max-width: none; margin: 0; text-align: center; font-size: clamp(12px, min(max(13px, 2.6cqh), 3.5cqw), 19px); line-height: 1.3; color: #cfc6e0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hlask b { color: var(--ink); }
 .hlbtns { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: var(--hlgap); width: min(100%, 820px); margin: 0 auto; padding-bottom: 4px; /* The buttons' edge. */ }
 .hlb {
