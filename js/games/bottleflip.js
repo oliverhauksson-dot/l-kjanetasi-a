@@ -60,7 +60,9 @@
        *1.2 2.4          a bottle cap: 1.2 from the left side of the last piece and 2.4 above its top
        pool 14           water on the floor, from here on, 14 wide
        ... @2 0 4 0.5    moves to and fro by 2, 0 in 4 seconds, starting half way round
-       ... cat           a cat sits on it                    ... belt 1.5, hot 0.7   another number than usual */
+       ... cat           a cat sits on it                    ... belt 1.5, hot 0.7   another number than usual
+       ... at 3          only for the first piece: the bottle starts this far from its left side (0.8 if it doesn't say)
+     The first tap of a level always has to land somewhere, because dots show the way it goes (see firstJump() below). */
   function build(text) {
     const L = { things: [], models: [], caps: [], pools: [], end: 0, far: 0 };
     let cx = 0, base = null; // cx: the right side of the last piece. base: that piece, for what stands on it.
@@ -82,7 +84,7 @@
       if (name === 'F') L.end = L.things.length - 1;
       L.far = Math.max(L.far, x0 + w);
     }
-    const s = L.things[0]; L.from = s.x0 + Math.min(0.8, (s.x1 - s.x0) / 2);
+    L.from = L.things[0].x0 + (L.models[0].more.at || 0.8);
     return L;
   }
 
@@ -150,19 +152,22 @@
     const L = r.L, y0 = r.y; let g = R.G, held = false;
     for (const o of L.things) if (o.wind && r.x > o.x0 - 0.1 && r.x < o.x1 + 0.1 && r.y < o.y + o.wind && r.y > o.y - 0.3) { g = r.vy < 6.4 ? R.G - 46 : 0; break; }
     r.x += R.V * dt; r.y += r.vy * dt - g * dt * dt / 2; r.vy -= g * dt;
+    const near = [], tops = []; let best = null;
     for (const o of L.things) {
       if (r.x < o.x0 - Math.abs(o.mx) - 0.4 || r.x > o.x1 + Math.abs(o.mx) + 0.4) continue;
       if (o.crumble && r.broken[o.i] !== undefined && r.t - r.broken[o.i] >= o.crumble) continue; // It lies on the floor by now.
-      const [ox, oy] = moved(o, r.t), a = o.x0 + ox, b = o.x1 + ox, top = o.y + oy, low = o.b + oy;
+      const [ox, oy] = moved(o, r.t), a = o.x0 + ox, b = o.x1 + ox, top = o.y + oy; near.push([o, a, b, top, o.b + oy]);
       // On to its top. A top that comes up by itself counts too.
-      if (!o.lamp) {
-        const was = o.T ? o.y + moved(o, r.t - dt)[1] : top;
-        if (r.vy <= (top - was) / dt + 0.01 && r.y <= top && y0 >= was - R.STEP && r.x >= a - R.FOOT && r.x <= b + R.FOOT) {
-          // A bit too low: only when the middle of the bottle gets over the edge in time.
-          if (r.x >= a - R.EASY || y0 >= was - 0.02) { land(r, o.i, ox, oy); return; }
-          continue;
-        }
+      if (o.lamp) continue; const was = o.T ? o.y + moved(o, r.t - dt)[1] : top;
+      if (r.vy <= (top - was) / dt + 0.01 && r.y <= top && y0 >= was - R.STEP && r.x >= a - R.FOOT && r.x <= b + R.FOOT) {
+        tops.push(o); const inside = Math.min(r.x - a, b - r.x);
+        // A bit too low: only when the middle of the bottle gets over the edge in time. Where two pieces stand side by side it lands on the one that is more under it.
+        if ((r.x >= a - R.EASY || y0 >= was - 0.02) && (!best || inside > best.inside)) best = { o, ox, oy, inside };
       }
+    }
+    if (best) { land(r, best.o.i, best.ox, best.oy); return; }
+    for (const [o, a, b, top, low] of near) {
+      if (tops.includes(o)) continue;
       if (r.x < a - 0.16 || r.x > b + 0.1 || r.y + 0.9 <= low || r.y >= top - R.STEP) continue;
       // Its head against a lamp, or the underside of a table: that only stops the way up.
       if (y0 + 0.9 <= low + 0.1 && r.x > a - 0.1) { r.y = low - 0.9; if (r.vy > 0) { r.vy = -1; r.tell('bump', o); } continue; }
@@ -177,7 +182,7 @@
   function ahead(r) {
     const q = { ...r, broken: { ...r.broken }, tell: () => {}, want: -9, caps: 7 }; let t = 0;
     while (q.mode === 'air' && t < 5) { step(q, 1 / 120); t += 1 / 120; }
-    return { t, end: q, y: q.y, ok: q.mode === 'stand' || q.mode === 'won', won: q.mode === 'won', edge: q.on >= 0 && q.mode !== 'air' ? Math.min(q.s - q.L.things[q.on].x0, q.L.things[q.on].x1 - q.s) : -1 };
+    return { t, y: q.y, ok: q.mode === 'stand' || q.mode === 'won', won: q.mode === 'won', edge: q.on >= 0 && q.mode !== 'air' ? Math.min(q.s - q.L.things[q.on].x0, q.L.things[q.on].x1 - q.s) : -1 };
   }
 
   /* ---------- The levels ---------- How they are written: see build() above. tip: a line at the start, where something is new. */
@@ -185,48 +190,48 @@
     // 1-8: the kitchen.
     { name: 'FIRST FLIPS', map: 'table 0 5; *4 2.3; counter 0.8 5.5; *4.6 2.3; table 0.6 5; *4.5 2.2; F 0.8 3' },
     { name: 'TWO FLIPS', map: 'counter 0 4.5; table 2.2 3.6; *2 2.4; counter 1.6 4; *-1.2 3.2; washer 1.6 3; *1.5 3.4; F 2.6 2.8', tip: 'TAP AGAIN IN THE AIR' },
-    { name: 'BREAKFAST', map: 'table 0 4.5; chair 1; *0.9 2.2; table 0.8 3.6; chair 0.6; *-0.6 3.4; counter 1.2 4; chair 1.2; *2.6 3.2; table 1.4 3.4; F 1.6' },
-    { name: 'TOAST', map: 'counter 0 6.5; ^toaster 3.6; *5.4 3.6; table 2 4; *2 2.4; counter 1.4 6; ^toaster 3.4; *6.8 5.4; washer 2.6 3; F 2', tip: 'THE TOASTER THROWS YOU' },
-    { name: 'BAR STOOLS', map: 'counter 0 3.6; stool 1.8 2; *1 2.2; stool 1.5 2; stool 1.5 2; *-0.7 3.9; counter 1 3.6; stool 1.8 2 3.2; stool 1.5 2; *2.8 2.6; F 1.6' },
+    { name: 'BREAKFAST', map: 'table 0 4.5 at 2.9; chair 1; *0.9 2.2; table 1.3 3.6; chair 0.6; *-0.6 3.4; counter 1.3 4; chair 1.2; *2.6 3.2; table 1.4 3.4; F 2.1' },
+    { name: 'TOAST', map: 'counter 0 6.5 at 1.3; ^toaster 3.6; *5.4 3.6; table 2 4.2; *2 2.4; counter 1.1 6; ^toaster 3.4; *6.8 5.4; washer 2 2.9; F 2.4', tip: 'THE TOASTER THROWS YOU' },
+    { name: 'BAR STOOLS', map: 'counter 0 3.6 at 3; stool 1.8 2; *1 2.2; stool 1.2 2; stool 1.5 2; *-0.7 3.9; counter 1 3.6; stool 1.8 2 3.2; stool 1.5 2; *2.8 2.6; F 1.6' },
     { name: 'HOT STOVE', map: 'counter 0 4.5; stove 0; counter 0 3; *1.4 2.3; table 1.4 3.4; *1.7 3.5; counter 1.2 1.6; stove 0; counter 0 1.6; stove 0; *3 2.6; counter 0 2; F 2.4', tip: 'HOT! DO NOT STAY' },
-    { name: 'TO THE TOP', map: 'table 0 3.6; washer 1; *1.3 2.3; shelf 0.9 2.6 5; fridge 0.8; *1.2 2.3; shelf 1.4 2.4 4.4; *2.4 4.4; table 1.2 3.4; counter 1.8 3; F 2' },
-    { name: 'THE BIG BREAKFAST', map: 'counter 0 8.2; ^pot 3; ^toaster 6.2; *7.8 4.6; stove 2.2; counter 0 4.4; ^micro 1.6; stool 1.6 2; *1 3.2; table 1.4 4.4; ^cereal 2.6 1.3; counter 1 4.9; ^toaster 3.4; *6.7 5; F 3' },
+    { name: 'TO THE TOP', map: 'table 0 3.6 at 2.2; washer 1; *1.3 2.3; shelf 0.9 2.6 5; fridge 0.8; *1.2 2.3; shelf 1.4 2.4 4.4; *2.4 4.4; table 1.2 3.4; counter 1.8 3; F 2' },
+    { name: 'THE BIG BREAKFAST', map: 'counter 0 8.2; ^pot 3; ^toaster 6.2; *7.8 4.6; stove 2.2; counter 0 4.4; ^micro 1.6; stool 2.3 2; *1 3.2; table 1.4 4.4; ^cereal 2.6 1.3; counter 2 4.9; ^toaster 3.4; *6.7 5; F 3' },
     // 9-16: the living room.
-    { name: 'COUCH', map: 'tv 0 4.4; coffee 1.4 3; *1.5 2.4; sofa 1.2 6; *3 3.6; coffee 1.2 3; sofa 1.2 4.6; *2.3 3.9; F 2' },
+    { name: 'COUCH', map: 'tv 0 4.4 at 3.7; coffee 1.4 3; *1.5 2.4; sofa 1.2 6; *3 3.6; coffee 1.2 3; sofa 1.2 4.6; *2.3 3.9; F 2' },
     { name: 'BASS', map: 'bookcase 0 4.5 3.6; speaker 1.4; speaker 1.87; *0.85 3; speaker 1.87; coffee 2.2 3.4; *-0.9 4.6; speaker 1.4 1.7 3.6; bookcase 2 3 4.4; *1.5 3.5; speaker 2; F 2.4', tip: 'SPEAKERS BOUNCE' },
     { name: 'THE CAT', map: 'coffee 0 4.5; tv 1.2 5 1.9 cat; *2.5 2.4; side 1; sofa 1.2 5; *2.5 3.8; side 1 1.5 2.9; tv 1.6 4.4 1.9 cat; *-0.8 4.2; F 1.2', tip: 'QUICK! THE CAT PUSHES BOTTLES' },
-    { name: 'ROBOT VACUUM', map: 'coffee 0 4.4; vac 3 1.9 @2 0 5; *1 2.4; coffee 2.4 3; *1.5 3.1; bookcase 1.4 2.6 3.4; vac 2.4 1.9 @1.8 0 4; tv 3 3; *1.5 3.2; F 1.8', tip: 'WAIT FOR THE ROBOT' },
-    { name: 'BOOKCASES', map: 'tv 0 3.6; bookcase 0.9 2.2 3.6; bookcase 0.7 2 5; *1 2.4; shelf 0.6 2 6.2; *1 2.4; bookcase 1.6 2 4.4; side 1.8; *0.75 4.2; bookcase 1.2 2 4; speaker 1.5; F 2.8' },
+    { name: 'ROBOT VACUUM', map: 'coffee 0 4.4; vac 3 1.9 @2 0 5; *1 2.4; coffee 2.4 3; *1.5 3.1; bookcase 1.4 2.6 3.4; vac 2.4 1.9 @1.8 0 4; tv 3 3; *1.5 3.2; F 1.8', tip: 'THE ROBOT DRIVES AROUND' },
+    { name: 'BOOKCASES', map: 'tv 0 3.6 at 3.2; bookcase 0.6 2.2 3.6; bookcase 1 2 5; *1 2.4; shelf 1.1 2 6.2; *1 2.4; bookcase 1.4 2 4.4; side 1.8; *0.75 4.2; bookcase 1.2 2 4; speaker 1.5; F 2.8' },
     { name: 'TREADMILL', map: 'tv 0 4.5 2; tread 1.2 6 1 belt -1.2; *3 2.6; coffee 1.2 2.6; tread 1.2 5 1 belt 1.6; *2.5 2.4; side 1.2 1.7; *2.7 2.9; tread 1.6 3.6 1 belt -1.2; F 1.4', tip: 'THE BELT CARRIES YOU' },
-    { name: 'HOUSE PARTY', map: 'bookcase 0 3.4 3.6; speaker 1.8; coffee 2.2 3 1.7 cat; *1.5 2.4; speaker 2; speaker 1.87; *2.6 3.6; side 2; sofa 1.4 4.8 1.95 cat; *2.4 3.8; speaker 1.6 1.7 3.6; F 3' },
-    { name: 'MOVIE NIGHT', map: 'coffee 0 3.6; sofa 1.2 4.8; *2.4 3.8; vac 2.8 1.8 @1.8 0 4; bookcase 2.4 2.4 3.4 cat; *3 2.6; speaker 1.4; tread 2.4 3.8 1 belt -1.2; side 1.5 1.6 2.5; *2.5 2.8; tv 2 3 1.9 cat; F 2.6' },
+    { name: 'HOUSE PARTY', map: 'bookcase 0 3.4 3.6 at 2.4; speaker 1.8; coffee 1.9 3 1.7 cat; *1.5 2.4; speaker 2; speaker 1.77; *2.6 3.6; side 2.2; sofa 1.6 4.8 1.95 cat; *2.4 3.8; speaker 1.9 1.7 3.6; F 3' },
+    { name: 'MOVIE NIGHT', map: 'coffee 0 4.5 at 4; sofa 0.6 4.8; *2.4 3.8; vac 2.8 1.8 @1.8 0 4; bookcase 2.4 2.4 3.4 cat; *3 2.6; speaker 1.4; tread 2.4 3.8 1 belt -1.2; side 1.5 1.6 2.5; *2.5 2.8; tv 2.7 3 1.9 cat; F 2.5' },
     // 17-24: the kid's room.
-    { name: 'BOUNCY BED', map: 'desk 0 4.4; bed 1 7; *4 4.6; cubes 2 1.6 2.4; bed 0.4 6; *3 5.6; desk 0.8 3.6; *1.8 3.8; F 2', tip: 'BOING!' },
-    { name: 'DRAWERS', map: 'desk 0 3.6; dresser 1.2 2.4 3.6; drawer -0.75 2.3 2.4 @0.55 0 4; *2.4 2.4; desk 1.4 3; dresser 1.4 2.2 4.4; drawer -0.75 2.3 3 @0.55 0 3.2; *2.8 3.2; cubes 1.6 1.6 2; drawer 1.9 2.3 3 @0.55 0 3.2 0.5; dresser -0.75 2.2 4; *1.1 2.3; F 2.2', tip: 'DRAWERS OPEN AND CLOSE' },
-    { name: 'TAKE THE TRAIN', map: 'desk 0 3.6; train 3.2 2.6 @2.4 0 6; *1.2 2.6; cubes 2.8 2.2 2.4; desk 1.4 3; *1.5 3.8; train 2.6 2.4 @2 0 5; train 0.3 2.4 @2 0 5; *1 3.6; dresser 2.6 2.6 3; F 1.8', tip: 'TAKE THE TRAIN' },
-    { name: 'JACK IN THE BOX', map: 'desk 0 3.6; jack 1.6 1.7 2.6 @0 1.3 3; *0.85 3.8; cubes 1.6 1.5 2.6; jack 1.6 1.7 3 @0 1.5 3; jack 2.2 1.7 3 @0 1.5 3 0.5; *0.85 4.2; dresser 1.6 2.4 3.8; jack 1.8 1.6 2.6 @0 1.4 2.4; *0.8 4; F 2' },
-    { name: 'SKATE PARK', map: 'desk 0 3.4; skate 2.6 2.3 @1.8 0 4; *1.1 2.6; cubes 1.8 1.5 2; skate 2.6 2.2 @2 0 3.2; bed 2.5 5.4; *3 5; cubes 1.8 2 2.4; skate 2.8 2.2 @1.8 0 4; *1.1 3.6; dresser 2.6 2.2 2.6; F 2' },
-    { name: 'ABC', map: 'desk 0 3.4; cubes 1.6 1.7 2.4; cubes 1.2 1.7 3.4; *0.85 2.4; cubes 0.9 1.7 4.4; cubes 2 1.7 3.4; *0.85 3.4; cubes 1.8 1.7 2.4; cubes 2 1.7 1.4; *0.85 3.2; dresser 1.8 2.4 3; F 2.2' },
-    { name: 'DRUM KIT', map: 'desk 0 3.4; drum 1.6; drum 1.53; *0.95 3; drum 1.53; cubes 1.4 1.4 2.6; *0.7 4; drum 1.7 1.8; drum 2.6 1.8; *-0.4 3.6; drum 1.63 1.8; desk 2.2 2.4; F 1.8' },
-    { name: 'TOY BOX', map: 'desk 0 3; bed 1.4 5; cubes 1.8 2 3; *1 3.4; jack 1.8 1.8 3 @0 1.2 3; drum 2 2; cubes 2.4 1.8 2.4; train 3.2 2.3 @2 0 6; *1.1 3; drawer 3 2.3 2.8 @0.55 0 3 0.5; dresser -0.75 2 3.8; *3 2.4; drum 2 1.9; F 2.4' },
+    { name: 'BOUNCY BED', map: 'desk 0 4.4 at 3; bed 1 7.6; *4 4.6; cubes 2.4 1.8 2.4; bed 0.4 5.9; *3 5.6; desk 0.6 3.5; *1.8 3.8; F 1.7', tip: 'BOING!' },
+    { name: 'DRAWERS', map: 'desk 0 3.6 at 2; dresser 0.9 2.4 3.6; drawer -0.45 2.3 2.4 @0.55 0 4; *2.4 2.4; desk 1.4 3; dresser 1.4 2.2 4.4; drawer -0.75 2.3 3 @0.55 0 3.2; *2.8 3.2; cubes 1.6 1.6 2; drawer 1.9 2.3 3 @0.55 0 3.2 0.5; dresser -0.75 2.2 4; *1.1 2.3; F 2.2', tip: 'DRAWERS OPEN AND CLOSE' },
+    { name: 'TAKE THE TRAIN', map: 'desk 0 4.5 at 0.6; train 2.9 2.6 @2.4 0 6; *1.2 2.6; cubes 2.5 2.2 2.4; desk 1.4 3; *1.5 3.8; train 2.6 2.4 @2 0 5; train 0.3 2.4 @2 0 5; *1 3.6; dresser 2.6 2.6 3; F 1.8', tip: 'TAKE THE TRAIN' },
+    { name: 'JACK IN THE BOX', map: 'desk 0 4.5 at 0.6; jack 1 1.7 2.6 @0 1.3 3; *0.85 3.8; cubes 1.3 1.5 2.6; jack 1.6 1.7 3 @0 1.5 3; jack 2.2 1.7 3 @0 1.5 3 0.5; *0.85 4.2; dresser 1.6 2.4 3.8; jack 1.8 1.6 2.6 @0 1.4 2.4; *0.8 4; F 2' },
+    { name: 'SKATE PARK', map: 'desk 0 4.5 at 0.6; skate 2.3 2.3 @1.8 0 4; *1.1 2.6; cubes 2.1 1.5 2; skate 2.6 2.2 @2 0 3.2; bed 2.5 5.4; *3 5; cubes 1.8 2 2.4; skate 2.8 2.2 @1.8 0 4; *1.1 3.6; dresser 2.6 2.2 2.6; F 2' },
+    { name: 'ABC', map: 'desk 0 3.4 at 2.6; cubes 1.6 1.7 2.4; cubes 0.9 1.7 3.4; *0.85 2.4; cubes 1.7 1.7 4.4; cubes 2 1.7 3.4; *0.85 2.9; cubes 2.7 1.7 2.4; cubes 2.7 1.7 1.4; *0.85 3.2; dresser 1.8 2.4 3; F 2.2' },
+    { name: 'DRUM KIT', map: 'desk 0 3.4 at 2.6; drum 1.6; drum 2.43; *0.95 3; drum 1.53; cubes 1.6 1.4 2.6; *0.7 3.4; drum 2.3 1.8; drum 2.6 1.8; *-0.4 3.6; drum 1.63 1.8; desk 2.3 2.4; F 1.8' },
+    { name: 'TOY BOX', map: 'desk 0 3 at 2.2; bed 0.8 5; cubes 1.8 2 3; *1 3.4; jack 1.8 1.8 3 @0 1.2 3; drum 2 2; cubes 2.4 1.8 2.4; train 3.2 2.3 @2 0 6; *1.1 3; drawer 3 2.3 2.8 @0.55 0 3 0.5; dresser -0.75 2 3.8; *3 2.4; drum 2 1.9; F 2.4' },
     // 25-32: school.
-    { name: 'FIRST LESSON', map: 'tdesk 0 4.5; sdesk 1.4; schair 1; *0.8 3.2; sdesk 1; schair 1; sdesk 1; *1.25 3.4; schair 1.6; sdesk 1.8; *-1 3.8; cubby 1.4 3; F 2' },
-    { name: 'MIND THE LAMPS', map: 'tdesk 0 4.6; !lamp 1.6 1.6 6.9; sdesk 1.4; schair 1; !lamp 0.1 1.8 6.2; *-0.4 2.4; tdesk 1.2 5; !lamp 2 1.8 7; *4.3 2.2; sdesk 1.2; *1.2 4.2; schair 1; !lamp 0.4 2 5.6; cubby 0.8 3.4; F 1.6', tip: 'DO NOT BUMP THE LAMPS' },
+    { name: 'FIRST LESSON', map: 'tdesk 0 4.5 at 3; sdesk 1.4; schair 2.1; *0.8 3.2; sdesk 1.5; schair 1.2; sdesk 1; *1.25 3.4; schair 1.5; sdesk 1.8; *-1 3.8; cubby 1.4 3; F 2' },
+    { name: 'MIND THE LAMPS', map: 'tdesk 0 4.6; !lamp 1.6 1.6 6.9; sdesk 1.4; schair 0.8; !lamp 0.1 1.8 6.2; *-0.4 2.4; tdesk 1.2 5; !lamp 2 1.8 7; *4.3 2.2; sdesk 0.9; *1.2 4.2; schair 1; !lamp 0.4 2 5.6; cubby 0.7 3.4; F 2.2', tip: 'DO NOT BUMP THE LAMPS' },
     { name: 'THE CART', map: 'tdesk 0 4.5; cart 2.2 2.4 @1.8 0 4; *1.2 3.8; cubby 2 2.6; cart 2.4 2.2 @1.6 0 3.2; cart 3.6 2.2 @1.6 0 3.2 0.5; *-0.8 3.8; schair 2.8; *0.8 3.6; sdesk 1.2; F 1.8' },
-    { name: 'WOBBLY BOOKS', map: 'tdesk 0 4.5; books 1.4 1.6 2.8; *0.8 2.4; sdesk 1.4; books 0.8 1.6 3.4; books 1.7 1.6 2.6; *0.8 3.8; cubby 1.4 3; books 1.9 1.5 4.2; books 1.7 1.5 3.2; *-0.8 3.8; F 1.8', tip: 'THE BOOKS FALL OVER' },
-    { name: 'THE FAN', map: 'tdesk 0 4.5; fan 1.4; *0.95 5.4; cubby 2.4 3; *1.5 3.6; fan 1.4; locker 1.8 1.8 5.2; sdesk 2.2; fan 1.2; *0.95 6; cubby 2.6 3; F 1.6', tip: 'THE FAN BLOWS YOU UP' },
-    { name: 'LOCKERS', map: 'cubby 0 3.4; locker 1 1.7 4.6; locker 1.1 1.7 5.6; *0.85 2.3; locker 1.3 1.7 6.6; sdesk 2.4; *-1 5.2; cubby 1.2 2.6; locker 1.4 1.6 5; books 1.7 1.5 3.6; *0.75 4.2; F 2.2' },
-    { name: 'BOOK FAIR', map: 'tdesk 0 3.6; books 1.6 1.5 3; !lamp 1.9 1.6 6.4; books 1.9 1.5 3; *0.75 2.4; fan 3.1; books 2.4 1.6 3.8; *0.8 3.8; books 1.7 1.4 3; sdesk 1.8; !lamp 1.8 1.8 6; books 1.2 1.5 2.4; fan 2; *0.95 5.8; F 2.8' },
-    { name: 'LAST BELL', map: 'tdesk 0 3; schair 1.4; cart 2.6 2.2 @1.6 0 4; *1.1 3.6; books 2.4 1.5 3.4; fan 1.8; locker 1.9 1.6 5; *0.8 3.6; sdesk 2.6 2.2 3.1 cat; books 1 1.4 3; !lamp 1.6 1.6 6.2; cart 3 2.2 @1.6 0 3.2; *1.1 3.6; F 3.2' },
+    { name: 'WOBBLY BOOKS', map: 'tdesk 0 4.5; books 1.4 1.6 2.8; *0.8 2.4; sdesk 1.4; books 1.9 1.6 3.4; books 2 1.6 2.6; *0.8 3.8; cubby 1.3 3; books 1.9 1.5 4.2; books 1.7 1.5 3.2; *-0.8 3.8; F 1.8', tip: 'THE BOOKS FALL OVER' },
+    { name: 'THE FAN', map: 'tdesk 0 4.5; fan 1.4; *0.95 5.4; cubby 2.6 3; *1.5 3.6; fan 1.4; locker 1.8 1.8 5.2; sdesk 2.2; fan 1.3; *0.95 6; cubby 2.6 3; F 1.8', tip: 'THE FAN BLOWS YOU UP' },
+    { name: 'LOCKERS', map: 'cubby 0 3.4 at 2.2; locker 0.7 1.7 4.6; locker 1.5 1.7 5.6; *0.85 2.3; locker 1.3 1.7 6.6; sdesk 2.4; *-1 5.2; cubby 0.8 2.6; locker 1.4 1.6 5; books 1.4 1.6 3.6; *0.75 4.2; F 1.8' },
+    { name: 'BOOK FAIR', map: 'tdesk 0 3.6 at 2.8; books 1.5 1.4 3; !lamp 1.9 1.6 6.4; books 2.1 1.5 3; *0.75 2.4; fan 2.9; books 3.4 1.6 3.8; *1.2 3; books 1.8 1.4 3; sdesk 2.7; !lamp 1.8 1.8 6; books 1.5 1.7 2.4; fan 1.7; *0.95 5.8; F 2.6' },
+    { name: 'LAST BELL', map: 'tdesk 0 3 at 1.4; schair 1.4; cart 2.8 2.2 @1.6 0 4; *1.1 3.6; books 2.1 1.5 3.4; fan 1.7; locker 1.9 1.6 5; *0.8 3.6; sdesk 2.6 2.4 3.1 cat; sdesk 1.2 2.2 3; !lamp 1.4 1.6 6.2; cart 2.5 2.4 @1.2 0 4; *1.1 3.6; F 3' },
     // 33-40: the garden.
     { name: 'TRAMPOLINE', map: 'picnic 0 4.5; tramp 1.6; *2.8 5; barrel 1.3; tramp 2.2 4; tramp 1.8 4; *-0.9 5.4; stump 2 1.6; picnic 1.4 3; *1.5 3.4; F 2', tip: 'HIGH IN THE SKY' },
-    { name: 'BARBECUE', map: 'picnic 0 3.6; grill 1; cooler 1.4; *1.1 2.6; grill 1; grill 1.4; *1.1 3.6; barrel 1.2; grill 1 2.2 3.4 hot 1.5; tramp 1.4 4; *2.8 5; F 1.8' },
+    { name: 'BARBECUE', map: 'picnic 0 3.6 at 2; grill 1; cooler 1.7; *1.1 2.6; grill 1; grill 1.4; *1.1 3.6; barrel 1.2; grill 1 2.2 3.4 hot 1.5; tramp 1.4 4; *2.8 5; F 1.8' },
     { name: 'POOL PARTY', map: 'bench 0 4.5; pool 14; float 1.6 2.4 0.5 @0 0.15 3; float 1.6 2.4 0.5 @1 0 4; *1.2 2.6; float 3 2.4 0.5 @1.4 0 4 0.5; cooler 3; *3.3 2.6; pool 9; float 2.4 2.2 0.5 @1.5 0 3; barrel 2.7 1.9 2; *2.8 2.6; F 2', tip: 'DO NOT GET WET' },
     { name: 'SWINGS', map: 'picnic 0 4.5; swing 2.2 2 2.4 @1.7 0 4 0 6; *1 3; barrel 2.4 1.7; *0.85 4; swing 2.8 2 2.4 @1.9 0 3.6 0 6; swing 3 2 2.4 @1.9 0 3.6 0.5 6; *1 3.8; picnic 2 3; F 1.8' },
-    { name: 'SPRINKLERS', map: 'picnic 0 3.6; sprinkler 1.8; barrel 2; !umbrella 2.4 2.6 6; stump 2.4 1.6 2; *0.8 2.6; sprinkler 1.4; sprinkler 2.2; *0.85 6; grill 2.2 2.3 3.4 hot 1.5; bench 1.6 3; !umbrella 0.6 2 5; *3.6 2.4; F 1.2' },
-    { name: 'CATS IN THE GARDEN', map: 'bench 0 3 1.9; picnic 1.4 3.4 3.2 cat 2; *1.7 2.4; barrel 2.4 1.6 2.6 cat 1.9; tramp 1.8 4; *2.8 5; cooler 2.2 2.4 1.9; swing 1.7 2 2.6 @1.6 0 3.6 0 6; bench 2.6 2.6 1.9 cat 1.9; *1.3 3.6; stump 2.8 1.3 3 cat 1.9; F 2.6' },
-    { name: 'STUMPS', map: 'bench 0 3; stump 2 1.6 1.6; stump 1.5 1.6 2.2; *0.8 2.4; stump 1.3 1.5 2.8; stump 2.1 1.6 1.6; *-0.8 3.6; stump 1.2 1.5 2.6; stump 1.4 1.4 3.4; stump 2.2 1.6 2; *0.8 3.4; F 2' },
-    { name: 'THE LAST FLIP', map: 'picnic 0 3; tramp 1.8 4; barrel 1.8 1.8 3; *0.9 3.6; pool 9.5; float 2.4 2.2 0.5 @1.2 0 3.6; swing 3.4 2 2.6 @1.6 0 3.6 0.25 6; grill 2.8 2.2 3.4 hot 1.5; *1.1 3.6; stump 1.2 1.4 2.6 cat 1.9; sprinkler 1.8; stump 2.2 1.3 3.4; tramp 2.2 3.6; *4.4 5; F 2.6' },
+    { name: 'SPRINKLERS', map: 'picnic 0 4.5; sprinkler 1.8; barrel 2.4; !umbrella 2.4 2.6 6; stump 2.9 1.6 2; *0.8 2.6; sprinkler 1.7; sprinkler 2.5; *0.85 6; grill 2.6 2.3 3.4 hot 1.5; bench 1.6 3; !umbrella 0.6 2 5; *3.6 2.4; F 1.2' },
+    { name: 'CATS IN THE GARDEN', map: 'bench 0 3 1.9 at 2.4; picnic 0.8 3.4 3.2 cat 2; *1.7 2.4; barrel 2.4 1.6 2.6 cat 1.9; tramp 1.8 4; *2.8 5; cooler 2.2 2.4 1.9; swing 1.7 2 2.6 @1.6 0 3.6 0 6; bench 2.6 2.6 1.9 cat 1.9; *1.3 3.6; stump 2.7 1.7 3 cat 1.9; F 2.6' },
+    { name: 'STUMPS', map: 'bench 0 3 at 2.4; stump 2 1.6 1.6; stump 1.2 1.6 2.2; *0.8 2.4; stump 1.3 1.5 2.8; stump 2.2 1.6 1.6; *-0.8 3.6; stump 2.1 1.5 2.6; stump 0.9 1.4 3.4; stump 2 1.6 2; *0.8 3.4; F 2.7' },
+    { name: 'THE LAST FLIP', map: 'picnic 0 3 at 2.5; tramp 1.8 4; barrel 1.3 1.8 3; *0.9 3.6; pool 9.5; float 2.2 2.2 0.5 @1.2 0 3.6; swing 3.4 2 2.6 @1.6 0 3.6 0.25 6; grill 2.8 2.2 3.4 hot 1.5; *1.1 3.6; stump 1.4 1.4 2.6 cat 1.9; sprinkler 1.5; stump 2.3 1.3 3.4; tramp 2.2 3.6; *4.4 5; F 2.4' },
   ];
 
   /* ==========================================================================================================
@@ -338,6 +343,8 @@
   const WOOD = '#dfa468', WOOD2 = '#c07f47', WOOD3 = '#8a5532', WHITE = '#fbf7ef', STEEL = '#cdd6e0', IRON = '#59607a', RUBBER = '#34344a', RED = '#f0524f', YELLOW = '#ffc933', BLUE = '#3f9bf0', GREEN = '#46c07a', PINK = '#ff86b0', PURPLE = '#8d6bef', ORANGE = '#ff9142', TEAL = '#2fb9ad';
   const TOYS = [RED, YELLOW, BLUE, GREEN, ORANGE, PURPLE, PINK, TEAL];
   const some = (o, list) => list[Math.floor(o.rnd() * list.length) % list.length];
+  // The first of these places on a top that is not right behind the bottle at the start of a level (o.from), or 0. half: half as wide as what goes there.
+  const clear = (o, half, ...places) => places.find((x) => Math.abs(x - o.from) > half + 0.7) || 0;
   // Big letters for pictures.
   const big = (g, text, x, y, size, col, font = '"Lilita One", "Arial Black", sans-serif') => { g.font = `400 ${size}px ${font}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = col; g.fillText(text, x, y); };
   const paper = (g, w, h, c) => { g.fillStyle = c; g.fillRect(-2, -2, w + 4, h + 4); };
@@ -365,7 +372,7 @@
     box(b, w, h) { b.box(0, w, 0, h, -w / 2, w / 2, '#d9a066', 0.03); b.box(w * 0.42, w * 0.58, h - 0.02, h + 0.004, -w / 2 - 0.004, w / 2 + 0.004, '#f0d9a8', 0.002); b.box(w * 0.42, w * 0.58, h * 0.66, h, w / 2 - 0.02, w / 2 + 0.008, '#f0d9a8', 0.002); },
     table(b, w, h, o) {
       const c = some(o, [[WOOD, WOOD2], [WHITE, WOOD2], ['#f2b872', '#a9683a']]); b.box(0, w, h - 0.26, h, BACK + 0.1, FRONT, c[0], 0.08, { lo: 0.8 }); b.box(0.35, w - 0.35, h - 0.52, h - 0.2, BACK + 0.35, BACK + 0.45, c[1]); legs(b, w, h - 0.2, BACK + 0.2, FRONT - 0.12, 0.17, c[1]);
-      if (w > 3 && !o.busy) { const x = w * (o.first ? 0.72 : 0.3 + o.rnd() * 0.4), kind = o.rnd(); if (kind < 0.45) { b.turn(x, h, -1.35, [[0.2, 0], [0.24, 0.06], [0.5, 0.3], [0.46, 0.32], [0.2, 0.12], [0, 0.1]], '#6ec6e8'); [[-0.16, 0.05, RED], [0.17, 0.03, ORANGE], [0, -0.17, '#8bd05a'], [0.02, 0.2, YELLOW]].forEach(([dx, dz, k]) => b.ball(x + dx, h + 0.33, -1.35 + dz, 0.17, k, { seg: 10 })); } else if (kind < 0.8) plant(b, x, h, -1.4, 0.95, o); }
+      if (w > 3 && !o.busy) { const x = o.first ? clear(o, 0.55, w * 0.72, w - 0.6, 0.6) : w * (0.3 + o.rnd() * 0.4), kind = x ? o.rnd() : 1; if (kind < 0.45) { b.turn(x, h, -1.35, [[0.2, 0], [0.24, 0.06], [0.5, 0.3], [0.46, 0.32], [0.2, 0.12], [0, 0.1]], '#6ec6e8'); [[-0.16, 0.05, RED], [0.17, 0.03, ORANGE], [0, -0.17, '#8bd05a'], [0.02, 0.2, YELLOW]].forEach(([dx, dz, k]) => b.ball(x + dx, h + 0.33, -1.35 + dz, 0.17, k, { seg: 10 })); } else if (kind < 0.8) plant(b, x, h, -1.4, 0.95, o); }
       b.shade(0.2, w - 0.2, BACK + 0.3, FRONT - 0.2, 0.012, 1);
     },
     chair(b, w, h, o) {
@@ -380,7 +387,7 @@
     counter(b, w, h, o) {
       const c = o.c[0]; b.box(0, w, h - 0.26, h, BACK, FRONT, '#f3e3cb', 0.06, { lo: 0.86, top: '#fbf0dd' }); b.box(0.06, w - 0.06, 0.34, h - 0.24, BACK, FRONT - 0.16, c, 0.03, { lo: 0.8 }); b.box(0.2, w - 0.2, 0, 0.36, BACK, FRONT - 0.45, INK, 0.02);
       const n = Math.max(1, Math.round(w / 1.7)), s = (w - 0.16) / n; for (let i = 0; i < n; i++) { const x = 0.08 + i * s; door(b, x + 0.05, x + s - 0.05, h - 0.95, h - 0.34, FRONT - 0.16, c); door(b, x + 0.05, x + s - 0.05, 0.44, h - 1.03, FRONT - 0.16, c, i % 2 ? -1 : 1); }
-      if (w > 3.4 && !o.busy) { const x = w - 0.7; b.cyl(x, h, h + 0.62, -1.45, 0.24, '#7fd3e6'); [[-0.08, 0.3, WOOD], [0.09, -0.24, WOOD2], [0, 0.05, RED]].forEach(([dx, tilt, k]) => b.at(x + dx, h + 0.4, -1.45, () => { b.rod([0, 0, 0], [0, 0.75, 0], 0.035, k); b.ball(0, 0.8, 0, 0.11, k, { sz: 0.5, sy: 1.3, seg: 8, rings: 6 }); }, 0, tilt)); }
+      const x = w > 3.4 && !o.busy && clear(o, 0.3, w - 0.7, 0.5); if (x) { b.cyl(x, h, h + 0.62, -1.45, 0.24, '#7fd3e6'); [[-0.08, 0.3, WOOD], [0.09, -0.24, WOOD2], [0, 0.05, RED]].forEach(([dx, tilt, k]) => b.at(x + dx, h + 0.4, -1.45, () => { b.rod([0, 0, 0], [0, 0.75, 0], 0.035, k); b.ball(0, 0.8, 0, 0.11, k, { sz: 0.5, sy: 1.3, seg: 8, rings: 6 }); }, 0, tilt)); }
       b.shade(0, w, BACK, FRONT);
     },
     fridge(b, w, h) { b.box(0, w, 0.12, h, BACK, FRONT - 0.12, '#8fd8dc', 0.14, { lo: 0.78 }); b.box(0.1, w - 0.1, 0, 0.2, BACK, FRONT - 0.3, INK); const y = h * 0.63; for (const [y0, y1] of [[0.24, y - 0.04], [y + 0.04, h - 0.06]]) b.box(0.05, w - 0.05, y0, y1, FRONT - 0.2, FRONT, '#a5e4e6', 0.1, { lo: 0.86 }); b.box(0.24, 0.36, y - 1.3, y - 0.2, FRONT, FRONT + 0.14, STEEL, 0.05); b.box(0.24, 0.36, y + 0.2, y + 1.05, FRONT, FRONT + 0.14, STEEL, 0.05); b.pic('note', w * 0.5, w * 0.82, y + 0.65, y + 1.15, FRONT + 0.006, 90, (g, W, H) => { paper(g, W, H, '#fff3a3'); g.strokeStyle = '#d8a93c'; g.lineWidth = 3; for (let i = 0; i < 3; i++) { g.beginPath(); g.moveTo(10, 16 + i * 15); g.lineTo(W - 12 - i * 12, 16 + i * 15); g.stroke(); } }); [[0.45, 0.95, RED], [0.72, 0.4, YELLOW], [0.62, 1.3, BLUE]].forEach(([x, dy, k]) => b.ball(w * x, y - dy, FRONT + 0.01, 0.075, k, { sz: 0.6, seg: 8, rings: 6 })); b.shade(0, w, BACK, FRONT); },
@@ -403,7 +410,7 @@
       for (let i = 0; i < n; i++) { b.box(0.86 + i * s, 0.84 + (i + 1) * s, h - 0.62, h, BACK + 0.5, FRONT - 0.02, d, 0.17, { lo: 0.8 }); b.box(0.9 + i * s, 0.8 + (i + 1) * s, h - 0.05, h + 1.55, BACK + 0.45, BACK + 1, d, 0.24, { lo: 0.84 }); }
       b.at(1.35, h + 0.5, BACK + 1.25, () => b.box(-0.5, 0.5, -0.5, 0.5, -0.15, 0.15, YELLOW, 0.14), 0, 0.12, -0.3); for (const x of [0.3, w - 0.3]) b.cyl(x, 0, 0.32, FRONT - 0.35, 0.1, WOOD3); b.shade(0, w, BACK, FRONT);
     },
-    coffee(b, w, h, o) { b.box(0, w, h - 0.22, h, BACK + 0.5, FRONT, WOOD, 0.08, { lo: 0.82 }); b.box(0.25, w - 0.25, 0.42, 0.54, BACK + 0.7, FRONT - 0.2, WOOD2, 0.04); legs(b, w, h - 0.18, BACK + 0.55, FRONT - 0.05, 0.12, WOOD3); b.box(0.6, 1.5, 0.54, 0.62, -0.9, 0.3, RED, 0.02); b.box(0.7, 1.55, 0.62, 0.69, -0.8, 0.35, '#5cc3e8', 0.02); if (w > 2.8 && !o.busy) { const x = w * 0.72; b.turn(x, h, -1.05, [[0.17, 0], [0.19, 0.03], [0.2, 0.4], [0.17, 0.4], [0.16, 0.08], [0, 0.07]], '#ff86b0', { seg: 12 }); b.rod([x + 0.2, h + 0.3, -1.05], [x + 0.33, h + 0.2, -1.05], 0.035, '#ff86b0'); b.rod([x + 0.33, h + 0.2, -1.05], [x + 0.2, h + 0.1, -1.05], 0.035, '#ff86b0'); } b.shade(0, w, BACK + 0.6, FRONT); },
+    coffee(b, w, h, o) { b.box(0, w, h - 0.22, h, BACK + 0.5, FRONT, WOOD, 0.08, { lo: 0.82 }); b.box(0.25, w - 0.25, 0.42, 0.54, BACK + 0.7, FRONT - 0.2, WOOD2, 0.04); legs(b, w, h - 0.18, BACK + 0.55, FRONT - 0.05, 0.12, WOOD3); b.box(0.6, 1.5, 0.54, 0.62, -0.9, 0.3, RED, 0.02); b.box(0.7, 1.55, 0.62, 0.69, -0.8, 0.35, '#5cc3e8', 0.02); const x = w > 2.8 && !o.busy && clear(o, 0.25, w * 0.72, 0.5); if (x) { b.turn(x, h, -1.05, [[0.17, 0], [0.19, 0.03], [0.2, 0.4], [0.17, 0.4], [0.16, 0.08], [0, 0.07]], '#ff86b0', { seg: 12 }); b.rod([x + 0.2, h + 0.3, -1.05], [x + 0.33, h + 0.2, -1.05], 0.035, '#ff86b0'); b.rod([x + 0.33, h + 0.2, -1.05], [x + 0.2, h + 0.1, -1.05], 0.035, '#ff86b0'); } b.shade(0, w, BACK + 0.6, FRONT); },
     // A low cupboard with the TV on it, at the back.
     tv(b, w, h, o) {
       b.box(0, w, h - 0.2, h, BACK, FRONT, WOOD, 0.05, { lo: 0.86 }); b.box(0.08, w - 0.08, 0.2, h - 0.18, BACK, FRONT - 0.14, WOOD2, 0.04, { lo: 0.8 }); const n = Math.max(2, Math.round(w / 1.6)), s = (w - 0.3) / n; for (let i = 0; i < n; i++) b.box(0.18 + i * s, 0.12 + (i + 1) * s, 0.32, h - 0.3, FRONT - 0.18, FRONT - 0.07, i % 2 ? '#e9b77e' : WHITE, 0.04), knob(b, 0.15 + (i + 0.5) * s, h * 0.5, FRONT - 0.04, 0.07, WOOD3); for (const x of [0.3, w - 0.3]) b.cyl(x, 0, 0.24, FRONT - 0.4, 0.09, WOOD3);
@@ -441,12 +448,12 @@
     jack(b, w, h, o) { const r = w / 2, c = [YELLOW, '#7fe0b0', PINK][o.at % 3], face = (eye) => (g, W, H) => { paper(g, W, H, c); for (const x of [0.3, 0.7]) { disc(g, W * (x + eye), H * 0.36, H * 0.13, '#fff'); disc(g, W * (x + eye) + H * 0.03, H * 0.38, H * 0.07, INK); } g.strokeStyle = INK; g.lineWidth = H * 0.07; g.beginPath(); g.arc(W * (0.5 + eye), H * 0.46, H * 0.3, 0.35, 2.79); g.stroke(); disc(g, W * (0.16 + eye), H * 0.62, H * 0.08, 'rgba(255,80,90,.5)'); disc(g, W * (0.84 + eye), H * 0.62, H * 0.08, 'rgba(255,80,90,.5)'); };
       b.box(0, w, h - 0.95, h, -r, r, c, 0.1, { lo: 0.86, top: '#fff3c4' }); b.box(0.1, w - 0.1, h - 1.06, h - 0.9, -r + 0.1, r - 0.1, RED, 0.05); b.pic('face' + c, 0.1, w - 0.1, h - 0.9, h - 0.08, r + 0.004, 128, face(0)); b.left('face2' + c, -0.004, h - 0.9, h - 0.08, -r + 0.1, r - 0.1, 128, face(0.16)); },
     skate(b, w, h, o) { const c = TOYS[(o.at * 5 + 1) % 8]; b.box(0.2, w - 0.2, h - 0.13, h, -0.42, 0.42, c, 0.05, { lo: 0.8, top: '#3c3a55' }); b.at(0.22, h - 0.07, 0, () => b.box(-0.3, 0.05, -0.06, 0.06, -0.4, 0.4, c, 0.05), 0, -0.35); b.at(w - 0.22, h - 0.07, 0, () => b.box(-0.05, 0.3, -0.06, 0.06, -0.4, 0.4, c, 0.05), 0, 0.35); for (const x of [0.5, w - 0.5]) { b.box(x - 0.08, x + 0.08, 0.2, h - 0.1, -0.15, 0.15, STEEL, 0.03); for (const z of [-0.3, 0.3]) wheel(b, x, 0.18, z, 0.18, YELLOW, WHITE, 0.18); } b.shade(0.1, w - 0.1, -0.35, 0.35, 0.012, 0.35); },
-    desk(b, w, h, o) { const c = o.c[0]; b.box(0, w, h - 0.24, h, BACK + 0.1, FRONT, WOOD, 0.07, { lo: 0.85 }); if (w > 3) { b.box(0.15, 1.45, 0.1, h - 0.2, BACK + 0.2, FRONT - 0.15, c, 0.05, { lo: 0.8 }); for (let i = 0; i < 3; i++) { b.box(0.24, 1.36, 0.25 + i * (h - 0.6) / 3, 0.15 + (i + 1) * (h - 0.6) / 3, FRONT - 0.2, FRONT - 0.08, WHITE, 0.04); knob(b, 0.8, 0.2 + (i + 0.5) * (h - 0.6) / 3, FRONT - 0.05, 0.07, YELLOW); } for (const z of [BACK + 0.35, FRONT - 0.2]) b.cyl(w - 0.3, 0, h - 0.2, z, 0.12, WHITE); } else legs(b, w, h - 0.2, BACK + 0.2, FRONT - 0.1, 0.13, WHITE); if (w > 2.8 && !o.busy) { b.cyl(w - 0.75, h, h + 0.5, -1.35, 0.2, c); [RED, YELLOW, BLUE].forEach((k, i) => b.at(w - 0.75, h + 0.3, -1.35, () => b.rod([0, 0, 0], [0, 0.65, 0], 0.035, k, { seg: 6 }), i * 2, 0.22)); b.box(w - 2.2, w - 1.35, h, h + 0.09, -1.7, -1, BLUE, 0.02); b.box(w - 2.1, w - 1.3, h + 0.09, h + 0.16, -1.65, -0.95, YELLOW, 0.02); } b.shade(0.1, w - 0.1, BACK + 0.2, FRONT); },
+    desk(b, w, h, o) { const c = o.c[0]; b.box(0, w, h - 0.24, h, BACK + 0.1, FRONT, WOOD, 0.07, { lo: 0.85 }); if (w > 3) { b.box(0.15, 1.45, 0.1, h - 0.2, BACK + 0.2, FRONT - 0.15, c, 0.05, { lo: 0.8 }); for (let i = 0; i < 3; i++) { b.box(0.24, 1.36, 0.25 + i * (h - 0.6) / 3, 0.15 + (i + 1) * (h - 0.6) / 3, FRONT - 0.2, FRONT - 0.08, WHITE, 0.04); knob(b, 0.8, 0.2 + (i + 0.5) * (h - 0.6) / 3, FRONT - 0.05, 0.07, YELLOW); } for (const z of [BACK + 0.35, FRONT - 0.2]) b.cyl(w - 0.3, 0, h - 0.2, z, 0.12, WHITE); } else legs(b, w, h - 0.2, BACK + 0.2, FRONT - 0.1, 0.13, WHITE); if (w > 2.8 && !o.busy) { const x = clear(o, 0.2, w - 0.75, 0.45), q = clear(o, 0.45, w - 1.75, 0.6); if (x) { b.cyl(x, h, h + 0.5, -1.35, 0.2, c); [RED, YELLOW, BLUE].forEach((k, i) => b.at(x, h + 0.3, -1.35, () => b.rod([0, 0, 0], [0, 0.65, 0], 0.035, k, { seg: 6 }), i * 2, 0.22)); } if (q && Math.abs(q - x) > 0.7) { b.box(q - 0.45, q + 0.4, h, h + 0.09, -1.7, -1, BLUE, 0.02); b.box(q - 0.35, q + 0.45, h + 0.09, h + 0.16, -1.65, -0.95, YELLOW, 0.02); } } b.shade(0.1, w - 0.1, BACK + 0.2, FRONT); },
 
     /* School. */
     sdesk(b, w, h, o) { b.box(0, w, h - 0.16, h, -0.95, 0.9, '#efc188', 0.06, { lo: 0.9 }); b.box(0.12, w - 0.12, h - 0.74, h - 0.12, -0.8, 0.7, '#8fa3b8', 0.05, { lo: 0.8 }); b.box(0.25, w - 0.25, h - 0.62, h - 0.24, 0.66, 0.72, '#3f4c63', 0.02); for (const x of [0.22, w - 0.22]) { for (const z of [-0.7, 0.62]) b.rod([x, 0.1, z], [x, h - 0.7, z], 0.06, o.c[1]); b.rod([x, 0.08, -0.95], [x, 0.08, 0.9], 0.06, o.c[1]); } if (o.rnd() < 0.6) { b.at(w * 0.62, h + 0.05, -0.55, () => { b.box(-0.35, 0.35, -0.04, 0.04, -0.27, 0.27, some(o, TOYS), 0.02); }, 0.3); b.rod([w * 0.3, h + 0.04, -0.7], [w * 0.55, h + 0.04, -0.35], 0.035, YELLOW, { seg: 6 }); } b.shade(0.1, w - 0.1, -0.8, 0.8); },
     schair(b, w, h, o) { const c = o.c[2], d = w / 2; b.box(0, w, h - 0.18, h, -d, d, c, 0.09, { lo: 0.85 }); b.box(0.12, w - 0.12, h + 0.85, h + 1.7, -d - 0.08, -d + 0.06, c, 0.08); for (const x of [0.2, w - 0.2]) { b.rod([x, h - 0.1, -d + 0.1], [x, h + 1.2, -d - 0.06], 0.055, STEEL); b.rod([x, 0, d + 0.05], [x, h - 0.14, d - 0.25], 0.055, STEEL); b.rod([x, 0, -d - 0.1], [x, h - 0.14, -d + 0.2], 0.055, STEEL); } b.shade(0.1, w - 0.1, -d, d); },
-    tdesk(b, w, h, o) { b.box(0, w, h - 0.24, h, BACK + 0.1, FRONT, '#e2a15f', 0.06, { lo: 0.86 }); b.box(0.15, w - 0.15, 0.1, h - 0.2, BACK + 0.3, FRONT - 0.2, '#c98245', 0.04, { lo: 0.78 }); const n = Math.max(2, Math.round(w / 1.8)), s = (w - 0.5) / n; for (let i = 0; i < n; i++) b.box(0.3 + i * s, 0.2 + (i + 1) * s, 0.4, h - 0.5, FRONT - 0.24, FRONT - 0.14, '#d99354', 0.05, { lo: 0.9 }); if (!o.busy) { const x = w * (o.first ? 0.48 : 0.28); b.ball(x, h + 0.19, -1.3, 0.21, RED); b.rod([x, h + 0.36, -1.3], [x + 0.05, h + 0.52, -1.3], 0.025, WOOD3, { seg: 5 }); for (let i = 0; i < 4; i++) b.box(w * 0.55 + i * 0.03, w * 0.55 + 0.85 - i * 0.04, h + i * 0.13, h + 0.12 + i * 0.13, -1.7, -1.05, TOYS[(i * 3 + o.at) % 8], 0.025); } b.shade(0.1, w - 0.1, BACK + 0.2, FRONT); },
+    tdesk(b, w, h, o) { b.box(0, w, h - 0.24, h, BACK + 0.1, FRONT, '#e2a15f', 0.06, { lo: 0.86 }); b.box(0.15, w - 0.15, 0.1, h - 0.2, BACK + 0.3, FRONT - 0.2, '#c98245', 0.04, { lo: 0.78 }); const n = Math.max(2, Math.round(w / 1.8)), s = (w - 0.5) / n; for (let i = 0; i < n; i++) b.box(0.3 + i * s, 0.2 + (i + 1) * s, 0.4, h - 0.5, FRONT - 0.24, FRONT - 0.14, '#d99354', 0.05, { lo: 0.9 }); if (!o.busy) { const x = clear(o, 0.2, w * 0.28, w * 0.48, 0.4), q = clear(o, 0.45, w * 0.55 + 0.42, w - 0.6, 0.6); if (x && Math.abs(x - q) > 0.65) { b.ball(x, h + 0.19, -1.3, 0.21, RED); b.rod([x, h + 0.36, -1.3], [x + 0.05, h + 0.52, -1.3], 0.025, WOOD3, { seg: 5 }); } if (q) for (let i = 0; i < 4; i++) b.box(q - 0.42 + i * 0.03, q + 0.43 - i * 0.04, h + i * 0.13, h + 0.12 + i * 0.13, -1.7, -1.05, TOYS[(i * 3 + o.at) % 8], 0.025); } b.shade(0.1, w - 0.1, BACK + 0.2, FRONT); },
     // A stack of books that falls over.
     books(b, w, h, o) { const n = Math.max(4, Math.round(h / 0.36)), s = h / n; for (let i = 0; i < n; i++) { const last = i === n - 1, dx = last ? 0 : (o.rnd() - 0.5) * 0.22, c = TOYS[(i * 3 + o.at * 5) % 8]; b.at(w / 2 + dx, i * s, 0, () => { const q = w / 2, d = 0.62 + (i % 3) * 0.05; b.box(-q, q, 0, s * 0.16, -d, d, c, 0.02, { lo: 1 }); b.box(-q, q, s * 0.84, s, -d, d, c, 0.02, { lo: 1 }); b.box(-q, -q + 0.07, 0, s, -d, d, c, 0.02); b.box(-q + 0.05, q - 0.06, s * 0.14, s * 0.86, -d + 0.05, d - 0.06, '#fff8e6', 0.01, { lo: 0.9 }); }, last ? 0 : (o.rnd() - 0.5) * 0.3); } b.shade(0.05, w - 0.05, -0.6, 0.6, 0.012, 0.4); },
     locker(b, w, h, o) { const c = o.c[1]; b.box(0, w, 0.15, h, BACK + 0.3, FRONT - 0.05, c, 0.05, { lo: 0.78 }); b.box(0.06, w - 0.06, 0, 0.2, BACK + 0.4, FRONT - 0.2, INK); b.box(0.12, w - 0.12, 0.34, h - 0.14, FRONT - 0.1, FRONT, c, 0.05, { lo: 0.86 }); for (let i = 0; i < 3; i++) for (const y of [h - 0.6, 0.75]) b.box(0.4, w - 0.4, y - i * 0.17, y - i * 0.17 + 0.07, FRONT - 0.01, FRONT + 0.012, INK, 0.01, { lo: 1 }); b.box(w - 0.42, w - 0.3, h * 0.42, h * 0.55, FRONT, FRONT + 0.12, STEEL, 0.03); b.pic('no' + (o.at + 60), 0.42, w - 0.42, h * 0.62, h * 0.62 + 0.42, FRONT + 0.006, 80, (g, W, H) => { paper(g, W, H, WHITE); big(g, String(o.at + 60), W / 2, H * 0.55, H * 0.8, INK); }); b.shade(0, w, BACK + 0.4, FRONT); },
@@ -459,7 +466,7 @@
     /* The garden. */
     picnic(b, w, h, o) {
       for (let i = 0; i < 5; i++) b.box(0, w, h - 0.18, h - 0.008, BACK + 0.12 + i * 0.57, BACK + 0.65 + i * 0.57, i % 2 ? WOOD : '#e8b27a', 0.04, { lo: 0.85 }); for (const x of [0.55, w - 0.55]) { b.rod([x, 0, BACK - 0.2], [x, h - 0.15, -0.9], 0.1, WOOD2, { seg: 6 }); b.rod([x, 0, FRONT + 0.3], [x, h - 0.15, -0.2], 0.1, WOOD2, { seg: 6 }); b.box(x - 0.1, x + 0.1, h * 0.42, h * 0.42 + 0.18, BACK - 0.6, FRONT + 1.1, WOOD2, 0.03); }
-      b.box(0.1, w - 0.1, h * 0.42 + 0.18, h * 0.42 + 0.32, FRONT + 0.55, FRONT + 1.15, WOOD, 0.05, { lo: 0.9 }); const cw = Math.min(1.9, w * 0.5), x = (w - cw) / 2; b.top('cloth', x, x + cw, h, BACK + 0.1, FRONT + 0.02, 128, CHECK); b.pic('cloth2', x, x + cw, h - 0.6, h, FRONT + 0.024, 128, CHECK); if (!o.busy && !o.first) { b.turn(w * 0.5, h, -1.35, [[0.3, 0], [0.42, 0.28], [0.38, 0.28], [0, 0.12]], WOOD2, { seg: 14 }); for (let i = 0; i < 5; i++) b.ball(w * 0.5 + Math.cos(i * 1.3) * 0.18, h + 0.32, -1.35 + Math.sin(i * 1.3) * 0.18, 0.13, i % 2 ? RED : '#8bd05a', { seg: 8, rings: 6 }); } b.shade(0.2, w - 0.2, BACK, FRONT + 1, 0.012, 0.9);
+      b.box(0.1, w - 0.1, h * 0.42 + 0.18, h * 0.42 + 0.32, FRONT + 0.55, FRONT + 1.15, WOOD, 0.05, { lo: 0.9 }); const cw = Math.min(1.9, w * 0.5), x = (w - cw) / 2; b.top('cloth', x, x + cw, h, BACK + 0.1, FRONT + 0.02, 128, CHECK); b.pic('cloth2', x, x + cw, h - 0.6, h, FRONT + 0.024, 128, CHECK); const q = !o.busy && clear(o, 0.45, w * 0.5, w - 0.6); if (q) { b.turn(q, h, -1.35, [[0.3, 0], [0.42, 0.28], [0.38, 0.28], [0, 0.12]], WOOD2, { seg: 14 }); for (let i = 0; i < 5; i++) b.ball(q + Math.cos(i * 1.3) * 0.18, h + 0.32, -1.35 + Math.sin(i * 1.3) * 0.18, 0.13, i % 2 ? RED : '#8bd05a', { seg: 8, rings: 6 }); } b.shade(0.2, w - 0.2, BACK, FRONT + 1, 0.012, 0.9);
     },
     bench(b, w, h) { for (let i = 0; i < 3; i++) b.box(0, w, h - 0.17, h, -0.8 + i * 0.56, -0.28 + i * 0.56, i % 2 ? '#5cc38a' : '#6fd39b', 0.05, { lo: 0.85 }); for (let i = 0; i < 2; i++) b.box(0, w, h + 0.55 + i * 0.6, h + 1 + i * 0.6, -1.08, -0.94, '#6fd39b', 0.05); for (const x of [0.4, w - 0.4]) { b.box(x - 0.08, x + 0.08, 0, h - 0.12, -0.75, -0.6, IRON, 0.03); b.box(x - 0.08, x + 0.08, 0, h - 0.12, 0.6, 0.75, IRON, 0.03); b.box(x - 0.08, x + 0.08, h - 0.2, h - 0.1, -0.95, 0.78, IRON, 0.03); b.box(x - 0.07, x + 0.07, h - 0.15, h + 1.65, -0.98, -0.84, IRON, 0.03); } b.shade(0.1, w - 0.1, -0.8, 0.8); },
     grill(b, w, h) { b.box(0.05, w - 0.05, h - 0.95, h - 0.08, -1.05, 0.95, '#d8433f', 0.12, { lo: 0.75 }); b.box(0, w, h - 0.14, h - 0.03, -1.1, 1, '#3a3950', 0.04, { lo: 1 }); b.shine.box(0.16, w - 0.16, h - 0.05, h - 0.02, -0.95, 0.85, '#ff6a2a', 0.01, { lo: 1 }); const n = 9; for (let i = 0; i < n; i++) b.box(0.12 + i * (w - 0.3) / (n - 1), 0.18 + i * (w - 0.3) / (n - 1), h - 0.04, h, -1, 0.9, '#4e4d66', 0.015, { lo: 1 }); for (const x of [0.3, w - 0.3]) for (const z of [-0.8, 0.7]) b.rod([x, 0.1, z], [x, h - 0.8, z], 0.07, IRON); b.box(0.2, w - 0.2, 0.8, 0.92, -0.85, 0.75, IRON, 0.03); wheel(b, 0.3, 0.24, 0.84, 0.24); wheel(b, w - 0.3, 0.24, 0.84, 0.24); for (let i = 0; i < 3; i++) b.ball(0.6 + i * (w - 1.2) / 2, h - 0.5, 0.95, 0.1, STEEL, { seg: 8, rings: 6 }); b.shade(0.1, w - 0.1, -0.9, 0.9); },
@@ -749,7 +756,7 @@
     const P = placeOf(i), l = lookOf(i), b = new Kit(), sun = l.sun || P.sun; G.hemi.color.set(P.sky); G.hemi.groundColor.set(P.low); G.hemi.intensity = P.hemi; G.sun.color.set(sun[0]); G.sun.intensity = sun[1]; G.scene.background = new T.Color(P.out ? l.air[1] : l.wall);
     room(G.lvl, b, L, i); G.acts = []; G.cats = []; G.stacks = []; G.caps = []; G.belts = []; G.fans = [];
     L.models.forEach((m, n) => {
-      const K = KINDS[m.k], w = m.w, h = m.h > 50 ? 1 : m.h, busy = !!m.more.cat || L.models.some((q) => q !== m && q.b > 0 && Math.abs(q.b - m.y) < 0.01 && q.x0 < m.x0 + w && q.x0 + q.w > m.x0) || L.caps.some((c) => c.x > m.x0 && c.x < m.x0 + w && c.y < m.y + 1.4), o = { rnd: dice(i * 41 + n * 7 + 5), c: l.c, at: i * 3 + n, busy, len: m.len, first: !n };
+      const K = KINDS[m.k], w = m.w, h = m.h > 50 ? 1 : m.h, busy = !!m.more.cat || L.models.some((q) => q !== m && q.b > 0 && Math.abs(q.b - m.y) < 0.01 && q.x0 < m.x0 + w && q.x0 + q.w > m.x0) || L.caps.some((c) => c.x > m.x0 && c.x < m.x0 + w && c.y < m.y + 1.4), o = { rnd: dice(i * 41 + n * 7 + 5), c: l.c, at: i * 3 + n, busy, len: m.len, first: !n, from: n ? -9 : L.from - m.x0 };
       if (m.k === 'books') { stack(m, o); b.shade(m.x0 + 0.1, m.x0 + w - 0.1, -0.6, 0.6, 0.012, 0.4); return; }
       if (DEEP[m.k]) DEEP[m.k](b, m, o);
       const alive = m.T || GIVE[m.k] || m.k === 'lamp' || m.k === 'umbrella';
@@ -792,7 +799,7 @@
     const r = game.run, a = ahead(r); S.ang = S.ang % TAU; if (S.ang > 0.6) S.ang -= TAU; if (a.t > 1.02 && turns === 1 && a.ok) turns = 2;
     // Turned already for a part (a second tap in the air): finish that flip and do one more, unless there is no time for it.
     let goal = -TAU * turns; if (S.fly && S.ang < -0.4) { goal = -TAU * (turns + 1); if (a.t > 0 && (S.ang - goal) / a.t > 15) goal += TAU; }
-    S.fly = { goal, ok: a.ok, end: a.end, at: r.t + a.t, len: a.t, t0: r.t, y0: r.y }; S.from = S.to; S.to = a.ok ? a.y : Math.min(S.to, r.y); S.lean = S.leanV = 0;
+    S.fly = { goal, ok: a.ok, at: r.t + a.t, len: a.t, t0: r.t, y0: r.y }; S.from = S.to; S.to = a.ok ? a.y : Math.min(S.to, r.y); S.lean = S.leanV = 0;
   }
 
   // Everything that moves for show: turning, leaning, the water, the camera.
@@ -968,42 +975,14 @@
   const cross = (g, x, y, s) => { const m = s * 0.3; g.strokeStyle = INK; g.lineWidth = s * 0.125; g.lineCap = 'round'; g.beginPath(); g.moveTo(x + m, y + m * 0.92); g.lineTo(x + s - m, y + s * 0.95 - m * 0.92); g.moveTo(x + s - m, y + m * 0.92); g.lineTo(x + m, y + s * 0.95 - m * 0.92); g.stroke(); };
   const count = (n) => { let c = 0; while (n) { c += n & 1; n >>= 1; } return c; };
 
-  /* ---------- Where it will land ----------
-     White dots show the way one tap goes, with a ring where the bottle comes down. Is one flip not enough, then a yellow 2 shows where to tap again:
-     in the first place always, everywhere else after two misses. In the air a ring runs along and shows where a second tap at this very moment would
-     bring the bottle: green is good. It is all worked out with the real rules, so what you see is what happens. */
-  const helped = () => game.level < 8 || game.falls >= 2, stands = (q) => q.mode === 'stand' || q.mode === 'won', trial = (r) => ({ ...r, broken: { ...r.broken }, tell: () => {}, want: -9, caps: 7 });
-  // Flies on until it is over. two: tap again after this time (-1: don't). dots: gets the way it goes. line: tells where it comes down through this height.
-  function flight(q, two = -1, dots = null, line = 99) {
-    let t = 0, n = 0; while (q.mode === 'air' && t < 5) { if (two >= 0 && t >= two && q.left) { if (dots) { dots.two = dots.length; dots.push([q.x, q.y]); } tap(q); } const y = q.y; step(q, DT); t += DT; if (dots && ++n % 8 === 0) dots.push([q.x, q.y]); if (y > line && q.y <= line) q.cross = q.x; } return q;
-  }
-  // The best moment for a second tap: well inside the time that ends well, and near the top of the flight if there is a choice.
-  function second(air) {
-    let best = null, from = -1, to = 0; for (let t = 0.1; t < 1.4; t += 0.05) {
-      const q = flight(trial(air), t), ok = t < 1.35 && stands(q) && q.on > air.from && !q.left; if (ok) { if (from < 0) from = t; to = t; }
-      else if (from >= 0) { const long = to - from, at = long < 0.3 ? (from + to) / 2 : clamp(0.47, from + 0.15, to - 0.15), score = Math.min(long, 0.5) - Math.abs(at - 0.47) * 0.4; if (!best || score > best.score) best = { at, score }; from = -1; }
-    }
-    if (best) { best.dots = []; best.end = flight(trial(air), best.at, best.dots); } return best;
-  }
-  // A ring on the thing where it lands. On a thing that moves it stays on the same place of it.
-  function ring(g, q, c, wide, a = 1) { const o = q.on >= 0 ? q.L.things[q.on] : null, [ox, oy] = o ? moved(o, game.run.t) : [0, 0], [X, Y, u] = toS(o ? q.s + ox : q.x, (o ? o.y + oy : q.y) + 0.03, 0), k = 0.32 + 0.04 * Math.sin(S.rest * 7); g.globalAlpha = a; g.beginPath(); g.ellipse(X, Y, u * k, u * k * 0.36, 0, 0, 7); g.fillStyle = c; g.globalAlpha = a * (wide > 3 ? 0.45 : 0.2); g.fill(); g.globalAlpha = a; for (const [w, col] of [[wide + 4, 'rgba(42,39,64,.45)'], [wide, c]]) { g.lineWidth = w; g.strokeStyle = col; g.beginPath(); g.ellipse(X, Y, u * k, u * k * 0.36, 0, 0, 7); g.stroke(); } g.globalAlpha = 1; }
-  function dotted(g, list, a, color) { const n = list.length; list.forEach(([x, y], i) => { const [X, Y, u] = toS(x, y + 0.1, 0), big = u * 0.055 * (1 + 0.5 * Math.max(0, Math.cos((i / n - S.rest * 0.9) * TAU))); g.globalAlpha = a; g.fillStyle = 'rgba(42,39,64,.35)'; g.beginPath(); g.arc(X, Y, big + 2, 0, 7); g.fill(); g.fillStyle = color(i); g.beginPath(); g.arc(X, Y, big, 0, 7); g.fill(); }); g.globalAlpha = 1; }
-  // The yellow 2: here is a good place to tap again.
-  function mark(g, two, a) { const [x, y] = two.dots[two.dots.two], [X, Y, u] = toS(x, y + MID, 0), q = Math.max(13, u * 0.19) * (1 + 0.07 * Math.sin(S.rest * 7)); g.globalAlpha = a; g.fillStyle = INK; g.beginPath(); g.arc(X, Y, q + 3, 0, 7); g.fill(); g.fillStyle = '#ffd23f'; g.beginPath(); g.arc(X, Y, q, 0, 7); g.fill(); g.font = F(q * 1.45); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = INK; g.fillText('2', X, Y + q * 0.08); g.globalAlpha = 1; }
-  function aim(g) {
-    const r = game.run, L = r.L; S.now = false;
-    if (r.mode === 'stand') {
-      const o = L.things[r.on]; if (o.spring) return; const a = r.flips ? clamp((r.stay - 0.08) / 0.15, 0, 1) : 1; if (!a) return;
-      // Looked at once after every landing, and again and again where something moves.
-      const next = L.things.find((p) => !p.lamp && p.x0 > r.x), moves = o.T || o.belt || next && next.T, key = r.flips + (moves ? ':' + Math.floor(r.t * 30) : '');
-      if (S.aimKey !== key) { S.aimKey = key; const air = trial(r); tap(air); const dots = [], end = flight(trial(air), -1, dots); S.aim = { dots: dots.slice(2), end, ok: stands(end) }; if (S.aim.ok) S.two = null; else if (helped() && !(S.two && r.t - S.twoAt < 0.2)) { S.two = second(air); S.twoAt = r.t; } }
-      const { dots, end, ok } = S.aim, two = S.two; if (two) { dotted(g, two.dots.slice(2), a, (i) => (i + 2 < two.dots.two ? '#fff' : '#ffd23f')); ring(g, two.end, '#3ddc97', 4, a); mark(g, two, a); }
-      else { dotted(g, ok ? dots : dots.filter((d) => d[1] > r.y - 1.2), a * (ok ? 1 : 0.8), () => (ok ? '#fff' : '#ffb3b3')); if (ok) ring(g, end, '#fff', 3, a); }
-    } else if (r.mode === 'air' && S.fly) {
-      if (S.fly.ok) { ring(g, S.fly.end, '#fff', 3, 0.9); return; } if (!r.left) return;
-      const next = L.things.find((p) => !p.lamp && p.i > r.from && p.x1 + moved(p, r.t)[0] > r.x + 0.2), y = next ? next.y + moved(next, r.t)[1] : 99, q = trial(r); tap(q); flight(q, -1, null, y); S.now = stands(q) && q.on > r.from;
-      if (S.now) ring(g, q, '#3ddc97', 5); else if (q.cross !== undefined) ring(g, { on: -1, x: q.cross, y }, '#ffb3b3', 2.5, 0.75); if (S.two && r.t - S.fly.t0 < S.two.at + 0.12) mark(g, S.two, 1);
-    }
+  /* ---------- Where the first jump lands ----------
+     Before the first tap of a level white dots show the way it goes, with a ring where the bottle comes down. After that the player is alone: nothing
+     says when to tap. That the first tap lands is up to the level (see build()). */
+  function firstJump(g) {
+    const r = game.run; if (r.flips || r.mode !== 'stand') return;
+    if (S.first !== r) { S.first = r; S.dots = []; const q = { ...r, broken: {}, tell: () => {}, caps: 7 }; tap(q); for (let n = 1; q.mode === 'air' && n < 600; n++) { step(q, DT); if (n > 16 && n % 8 === 0) S.dots.push([q.x, q.y]); } S.ends = [q.x, q.y]; }
+    const n = S.dots.length; S.dots.forEach(([x, y], i) => { const [X, Y, u] = toS(x, y + 0.1, 0), big = u * 0.055 * (1 + 0.5 * Math.max(0, Math.cos((i / n - S.rest * 0.9) * TAU))); g.fillStyle = 'rgba(42,39,64,.35)'; g.beginPath(); g.arc(X, Y, big + 2, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(X, Y, big, 0, 7); g.fill(); });
+    const [X, Y, u] = toS(S.ends[0], S.ends[1] + 0.03, 0), k = u * (0.32 + 0.04 * Math.sin(S.rest * 7)); g.beginPath(); g.ellipse(X, Y, k, k * 0.36, 0, 0, 7); g.fillStyle = 'rgba(255,255,255,.2)'; g.fill(); for (const [w, c] of [[7, 'rgba(42,39,64,.45)'], [3, '#fff']]) { g.lineWidth = w; g.strokeStyle = c; g.stroke(); }
   }
 
   function hud(g) {
@@ -1023,9 +1002,9 @@
       const top = tall ? Math.min(view.H * 0.2, 215) : 98;
       if (game.level === 0) { const size = tall ? 84 : 64; g.font = F(size); const a = g.measureText('BOTTLE').width, c = g.measureText('FLIP').width, gap = size * 0.34; words(g, 'BOTTLE', tall ? mid : mid - (c + gap) / 2, top, size, '#fff', { tilt: -0.03 }); words(g, 'FLIP', tall ? mid : mid + (a + gap) / 2, top + (tall ? 78 : -7), size, '#ffd23f', { tilt: -0.03 }); }
       else { words(g, 'LEVEL ' + (game.level + 1), mid, top, tall ? 62 : 48); words(g, lv.tip || lv.name, mid, top + (tall ? 50 : 40), 25, lv.tip ? '#ffd23f' : '#fff'); }
-      words(g, S.two ? 'TAP TWICE' : 'TAP TO FLIP', mid, low, 36, '#fff', { k: beat });
+      words(g, 'TAP TO FLIP', tall ? mid : clamp(toS(r.x, r.y, 0)[0], 120, W - 120), low, 36, '#fff', { k: beat });
       if (game.falls >= 5 && game.level < LEVELS.length - 1) { const bw = 168, bx = tall ? mid - bw / 2 : W - bw - 20, by = tall ? low + 44 : view.H - 72; button(g, 'skip', bx, by, bw, 44); words(g, 'SKIP THIS LEVEL', bx + bw / 2, by + 23, 18, INK, { flat: true }); }
-    } else if (S.now && helped()) words(g, 'TAP AGAIN!', mid, low, 48, '#ffd23f', { k: 1.05 }); else if (r.mode === 'tip') words(g, 'TAP!', mid, low, 60, '#ff8d8d', { k: 1 + 0.08 * Math.sin(S.t * 40) });
+    }
     for (const w of S.words) { const [x, sy] = toS(w.x, w.y, 0), k = clamp(w.t / 0.16, 0, 1); words(g, w.text, clamp(x, 90, W - 90), sy - 14 - w.t * 34, w.size, w.c, { k: 0.5 + 0.5 * k + Math.sin(k * Math.PI) * 0.25, a: (0.95 - w.t) * 5, tilt: -0.04 }); }
   }
 
@@ -1110,9 +1089,9 @@
     // Something happened in the rules: show it and let it be heard.
     told(what, a, b, c, d) {
       const r = this.run, act = (o) => (G && G.built === this.level ? G.acts.find((q) => q.m === o.model) : null), on = r.on >= 0 ? r.L.things[r.on] : null;
-      if (what === 'jump') { snd.flip(false); dust(r.x, r.y, 6); takeOff(1); S.two = !S.fly.ok && helped() ? second(r) : null; S.gold = false; if (a) { say('SAVED!', '#3ddc97', 38); S.slow = 0; } }
-      if (what === 'again') { snd.flip(true); takeOff(1); S.two = null; const [x, y] = middle(); bit({ kind: 'ring', x, y, r: 0.9, g: 0, life: 0.3, c: '#ffffff' }); burst(x, y, 0, 6, ['#fff', '#ffd23f'], 3, { g: 2 }); }
-      if (what === 'boing') { snd.boing(a.k); takeOff(1); S.two = !S.fly.ok && helped() ? second(r) : null; const q = act(a); if (q) { q.v = -22; if (q.toast) for (const t of q.toast) Object.assign(t, { up: true, v: 7.5 + Math.random(), w: 5 + Math.random() * 3 }); } dust(r.x, r.y, 8, a.k === 'speaker' ? 'rgba(255,93,143,.8)' : 'rgba(255,255,255,.85)'); if (a.k === 'speaker' || a.k === 'drum') bit({ kind: 'ring', x: r.x, y: r.y + 0.05, r: 2.2, g: 0, life: 0.4, c: '#ff5d8f' }); }
+      if (what === 'jump') { snd.flip(false); dust(r.x, r.y, 6); takeOff(1); S.gold = false; if (a) { say('SAVED!', '#3ddc97', 38); S.slow = 0; } }
+      if (what === 'again') { snd.flip(true); takeOff(1); const [x, y] = middle(); bit({ kind: 'ring', x, y, r: 0.9, g: 0, life: 0.3, c: '#ffffff' }); burst(x, y, 0, 6, ['#fff', '#ffd23f'], 3, { g: 2 }); }
+      if (what === 'boing') { snd.boing(a.k); takeOff(1); const q = act(a); if (q) { q.v = -22; if (q.toast) for (const t of q.toast) Object.assign(t, { up: true, v: 7.5 + Math.random(), w: 5 + Math.random() * 3 }); } dust(r.x, r.y, 8, a.k === 'speaker' ? 'rgba(255,93,143,.8)' : 'rgba(255,255,255,.85)'); if (a.k === 'speaker' || a.k === 'drum') bit({ kind: 'ring', x: r.x, y: r.y + 0.05, r: 2.2, g: 0, life: 0.4, c: '#ff5d8f' }); }
       if (what === 'land' || what === 'won') {
         const o = what === 'won' ? on : d, left = ((S.ang % TAU) + TAU + Math.PI) % TAU - Math.PI, near = a < 0.11 && what === 'land', side = r.s > (o.x0 + o.x1) / 2 ? -1 : 1; snd.land(o.k, c < 0 ? -c : c); dust(r.x, r.y, 8); S.lean = clamp(left, -0.35, 0.35); S.leanV = near ? side * 5.4 : -2.1; S.squashV = -Math.min(2.6, Math.abs(c) * 0.22); S.sloshV += 8; S.ang = 0; const q = act(o); if (q) { q.v += o.spring ? 30 : 0; }
         if (near && !o.spring) { say('PHEW!', '#ffd23f', 36); snd.phew(); S.slow = 0.22; }
@@ -1122,7 +1101,7 @@
       if (what === 'edge') { snd.edge(); S.lean = clamp(((S.ang % TAU) + TAU + Math.PI) % TAU - Math.PI, -0.3, 0.3); S.leanV = -a * 1.5; S.ang = 0; S.slow = R.SAVE; }
       if (what === 'cap') { snd.cap(); S.capAt[a] = S.rest; burst(b.x, b.y, 0, 12, ['#ff3f5c', '#ffd23f', '#fff'], 4.5, { kind: 'star', r: 0.09, va: 6 }); }
       if (what === 'bump') { snd.bump(); const q = act(a); if (q) q.sv = 2.4; burst(r.x, r.y + 0.95, 0, 9, ['#ffd23f', '#fff'], 4); S.squashV = -1.6; if (S.fly) takeOff(1); }
-      if (what === 'side') { snd.side(); burst(r.x + 0.16, r.y + 0.5, 0, 6, '#fff', 2.4); if (S.fly) { const f = S.fly, k = ahead(r); f.ok = k.ok; f.at = r.t + k.t; f.end = k.end; S.to = k.ok ? k.y : S.to; } }
+      if (what === 'side') { snd.side(); burst(r.x + 0.16, r.y + 0.5, 0, 6, '#fff', 2.4); if (S.fly) { const f = S.fly, k = ahead(r); f.ok = k.ok; f.at = r.t + k.t; S.to = k.ok ? k.y : S.to; } }
       if (what === 'down') this.fell(a, b);
     },
     // This try is over.
@@ -1181,7 +1160,7 @@
       const now = performance.now(), dt = Math.min(0.1, (now - (G.last || now)) / 1000); G.last = now;
       // A phone that can't keep up gets a lighter picture (see quality()). Judged on 3 seconds of play, not a number of frames. Arcade.gfx.step takes it back if it doesn't help.
       if (dt > 0) { G.watch += dt; G.lag = G.lag * 0.97 + dt * 0.03; if (G.watch > 3 && Arcade.gfx && Arcade.gfx.step) { const q = Arcade.gfx.step('bottleflip', G, G.lag, 1 / 38); if (q !== G.q) { quality(q); G.lag = 1 / 60; } G.watch = 0; } }
-      scene(Math.min(1 / 30, dt) * (S.slow > 0 ? 0.42 : 1)); g.drawImage(G.r.domElement, 0, 0, W, H); if (!this.page) aim(g); bits(g);
+      scene(Math.min(1 / 30, dt) * (S.slow > 0 ? 0.42 : 1)); g.drawImage(G.r.domElement, 0, 0, W, H); if (!this.page) firstJump(g); bits(g);
       if (S.fade > 0) { g.globalAlpha = S.fade; g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
       if (this.page === 'levels') levelPage(g); else if (this.page) bottlePage(g); else { hud(g); if (this.run.mode === 'won') wonCard(g); }
     },
