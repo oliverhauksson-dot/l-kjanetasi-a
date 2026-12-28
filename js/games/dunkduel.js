@@ -903,10 +903,11 @@
   function rr(g, x, y, w, h, r) { r = Math.min(r, w / 2, h / 2); g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
   const disc = (g, x, y, r) => { g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); };
   const oval = (g, x, y, rx, ry, a = 0) => { g.beginPath(); g.ellipse(x, y, rx, ry, a, 0, TAU); };
+  // o.max: how wide it may be. A longer text (Spanish) is squeezed.
   function word(g, t, x, y, px, col, o = {}) {
     g.font = F(px); g.textAlign = o.align || 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-    if (o.line !== 0) { g.lineWidth = o.line || Math.max(3, px * 0.2); g.strokeStyle = o.edge || LINE; g.strokeText(t, x, y + (o.drop ?? px * 0.05)); }
-    g.fillStyle = col; g.fillText(t, x, y);
+    if (o.line !== 0) { g.lineWidth = o.line || Math.max(3, px * 0.2); g.strokeStyle = o.edge || LINE; g.strokeText(t, x, y + (o.drop ?? px * 0.05), o.max); }
+    g.fillStyle = col; g.fillText(t, x, y, o.max);
   }
   // Two bones from (x0, y0) to (x1, y1): where the elbow or knee goes. bend: which side it sticks out to. Arms may stretch a little.
   function joint(x0, y0, x1, y1, a, b, bend) {
@@ -1393,12 +1394,12 @@
     if (p.ai || save.leaps >= 6 || G0.phase !== 'play' || !canLeap(G0, p, G0.p[1 - p.i])) return;
     const x = clamp(p.x, 90, COURT - 90), y = p.y - 178 * S(p) + Math.sin(G0.t * 9) * 3, w = 158; g.fillStyle = LINE; rr(g, x - w / 2 - 3, y - 19, w + 6, 40, 13); g.fill(); g.fillStyle = '#8a5cff'; rr(g, x - w / 2, y - 16, w, 32, 10); g.fill();
     if (FINGERS) { word(g, 'TAP OVER!', x, y + 1, 19, '#fff', { line: 4 }); return; }
-    g.fillStyle = '#fff'; rr(g, x - w / 2 + 6, y - 11, 24, 22, 6); g.fill(); if (p.i) { g.save(); g.translate(x - w / 2 + 18, y); g.strokeStyle = '#3a2470'; g.lineWidth = 4; g.lineCap = 'round'; g.beginPath(); g.moveTo(0, 7); g.lineTo(0, -7); g.moveTo(-6, -1); g.lineTo(0, -7); g.lineTo(6, -1); g.stroke(); g.restore(); } else word(g, 'W', x - w / 2 + 18, y + 1, 17, '#3a2470', { line: 0 }); word(g, 'JUMP OVER', x + 14, y + 1, 18, '#fff', { line: 4 });
+    g.fillStyle = '#fff'; rr(g, x - w / 2 + 6, y - 11, 24, 22, 6); g.fill(); if (p.i) { g.save(); g.translate(x - w / 2 + 18, y); g.strokeStyle = '#3a2470'; g.lineWidth = 4; g.lineCap = 'round'; g.beginPath(); g.moveTo(0, 7); g.lineTo(0, -7); g.moveTo(-6, -1); g.lineTo(0, -7); g.lineTo(6, -1); g.stroke(); g.restore(); } else word(g, 'W', x - w / 2 + 18, y + 1, 17, '#3a2470', { line: 0 }); word(g, 'JUMP OVER', x + 14, y + 1, 18, '#fff', { line: 4, max: w - 44 });
   }
   // Your super is ready: say so, and keep the key in sight above your head until you use it.
   function superHint(g, G0, p) {
     if (p.ai || !p.readyT || G0.phase !== 'play' || (save.leaps < 6 && canLeap(G0, p, G0.p[1 - p.i])) || (p.state === 'shot' && !p.let)) return;
-    const y = p.y - 172 * S(p) + Math.sin(G0.t * 6) * 4, name = SUPERS[p.c.sup].name, big = p.readyT < 2.6, w = big ? 62 + name.length * 11.5 : 34, x = clamp(p.x, w / 2 + 10, COURT - w / 2 - 10), pop = Math.min(1, p.readyT / 0.15);
+    const y = p.y - 172 * S(p) + Math.sin(G0.t * 6) * 4, name = Arcade.say(SUPERS[p.c.sup].name), big = p.readyT < 2.6, w = big ? 62 + name.length * 11.5 : 34, x = clamp(p.x, w / 2 + 10, COURT - w / 2 - 10), pop = Math.min(1, p.readyT / 0.15);
     if (FINGERS && !big) return; g.save(); g.translate(x, y); g.scale(pop, pop); g.fillStyle = LINE; rr(g, -w / 2 - 3, -19, w + 6, 40, 13); g.fill(); g.fillStyle = '#ffb81f'; rr(g, -w / 2, -16, w, 32, 10); g.fill();
     g.fillStyle = '#fff'; rr(g, -w / 2 + 5, -11, 24, 22, 6); g.fill(); if (FINGERS) { g.save(); g.translate(-w / 2 + 17, 0); g.scale(0.82, 0.82); icon(g, 'bolt', 22); g.fillStyle = '#e08a00'; g.beginPath(); g.moveTo(3, -12); g.lineTo(-7, 2); g.lineTo(0, 2); g.lineTo(-3, 12); g.lineTo(7, -3); g.lineTo(0, -3); g.closePath(); g.fill(); g.restore(); } else word(g, 'Z', -w / 2 + 17, 1, 18, '#3a2470', { line: 0 });
     if (big) word(g, name, 14, 1, 18, '#fff', { line: 4 }); g.restore();
@@ -1637,8 +1638,8 @@
       g.fillStyle = LINE; disc(g, 0, 3, b.r + 3); g.fillStyle = low ? '#5a5080' : col; disc(g, 0, 0, b.r); if (low) fillUp(g, G0, me, b.r); g.fillStyle = 'rgba(255,255,255,0.2)'; g.beginPath(); g.arc(0, 0, b.r, Math.PI, TAU); g.fill(); g.globalAlpha = full ? 1 : 0.5;
       if (b.act === 'act' && calm < 0.95) { g.fillStyle = 'rgba(14,8,34,0.45)'; disc(g, 0, 0, b.r); g.strokeStyle = '#fff'; g.lineWidth = 6; g.beginPath(); g.arc(0, 0, b.r - 4, -Math.PI / 2, -Math.PI / 2 + TAU * calm); g.stroke(); } // Filling up: wait for it.
       if (b.icon) icon(g, b.icon, b.r);
-      else if (b.act === 'act') word(g, mine ? (near ? (dr ? 'DUNK' : 'LAY UP') : 'SHOOT') : 'STEAL', 0, 1, b.r * (near && !dr ? 0.36 : 0.42), calm < 0.95 ? '#a9bfe0' : '#fff');
-      else if (b.act === 'jump') { const over = canLeap(G0, me, G0.p[1]); if (over) { g.strokeStyle = '#fff'; g.lineWidth = 4; g.beginPath(); g.arc(0, 0, b.r - 2, 0, TAU); g.stroke(); } word(g, mine ? 'FAKE' : over ? 'OVER' : 'BLOCK', 0, 1, b.r * 0.46, '#fff'); }
+      else if (b.act === 'act') word(g, mine ? (near ? (dr ? 'DUNK' : 'LAY UP') : 'SHOOT') : 'STEAL', 0, 1, b.r * (near && !dr ? 0.36 : 0.42), calm < 0.95 ? '#a9bfe0' : '#fff', { max: b.r * 1.8 });
+      else if (b.act === 'jump') { const over = canLeap(G0, me, G0.p[1]); if (over) { g.strokeStyle = '#fff'; g.lineWidth = 4; g.beginPath(); g.arc(0, 0, b.r - 2, 0, TAU); g.stroke(); } word(g, mine ? 'FAKE' : over ? 'OVER' : 'BLOCK', 0, 1, b.r * 0.46, '#fff', { max: b.r * 1.8 }); }
       else if (b.act === 'dash') icon(g, 'dash', b.r);
       else { if (low) g.globalAlpha = 0.9; icon(g, 'bolt', b.r * (full ? 1 + Math.sin(G0.t * 9) * 0.08 : 0.9)); }
       g.restore();
@@ -1663,13 +1664,13 @@
       g.restore();
     });
     const low = G0.clock <= 10 && !G0.golden; g.fillStyle = LINE; rr(g, mid - 43, y - 6, 86, h + 14, 13); g.fill(); g.fillStyle = low ? '#6e1226' : '#241a45'; rr(g, mid - 40, y - 3, 80, h + 8, 10); g.fill();
-    if (G0.golden) { word(g, 'NEXT', mid, y + 14, 17, '#ffd23f'); word(g, 'WINS', mid, y + 34, 17, '#ffd23f'); }
+    if (G0.golden) { word(g, 'NEXT', mid, y + 14, 17, '#ffd23f', { max: 70 }); word(g, 'WINS', mid, y + 34, 17, '#ffd23f', { max: 70 }); }
     else word(g, low ? G0.clock.toFixed(1) : Math.ceil(G0.clock), mid, y + h / 2 + 2, low ? 28 : 34, low ? '#ff8f8f' : '#fff');
     if (G0.shotClock < 5 && G0.ball.owner && G0.play === 'play') { g.fillStyle = LINE; rr(g, mid - 25, y + h + 12, 50, 28, 8); g.fill(); word(g, Math.ceil(G0.shotClock), mid, y + h + 27, 20, '#ff6b6b'); }
   }
   function drawBanner(g, G0) {
-    const b = G0.banner; if (!b) return; const k = b.t < 0.16 ? lerp(2.2, 1, ease(b.t / 0.16)) : 1, a = b.t > b.hold ? 1 - (b.t - b.hold) / 0.25 : Math.min(1, b.t / 0.08);
-    g.save(); g.globalAlpha = clamp(a, 0, 1); g.translate(view.W / 2, view.tall ? view.top + 70 : 128); g.rotate(-0.035); g.scale(k, k); word(g, b.text, 0, 0, Math.min(56, view.W / (b.text.length * 0.56)), b.color, { line: 12, drop: 4 }); g.restore();
+    const b = G0.banner; if (!b) return; const text = Arcade.say(b.text), k = b.t < 0.16 ? lerp(2.2, 1, ease(b.t / 0.16)) : 1, a = b.t > b.hold ? 1 - (b.t - b.hold) / 0.25 : Math.min(1, b.t / 0.08);
+    g.save(); g.globalAlpha = clamp(a, 0, 1); g.translate(view.W / 2, view.tall ? view.top + 70 : 128); g.rotate(-0.035); g.scale(k, k); word(g, text, 0, 0, Math.min(56, view.W / (text.length * 0.56)), b.color, { line: 12, drop: 4 }); g.restore();
   }
 
   /* ---------- Menus ---------- */
@@ -1678,7 +1679,7 @@
     g.save(); g.translate(x + w / 2, y + h / 2); if (on) { const s = 1.03 + Math.sin(G0.t * 6) * 0.008; g.scale(s, s); }
     g.fillStyle = LINE; rr(g, -w / 2 - 3, -h / 2 - 3, w + 6, h + 11, 17); g.fill(); g.fillStyle = dark(o.col || '#ff7a1c', 0.4); rr(g, -w / 2, -h / 2 + 4, w, h, 14); g.fill(); g.fillStyle = o.col || '#ff7a1c'; rr(g, -w / 2, -h / 2, w, h, 14); g.fill(); g.fillStyle = 'rgba(255,255,255,0.18)'; rr(g, -w / 2, -h / 2, w, h * 0.46, 14); g.fill();
     if (on) { g.strokeStyle = '#fff'; g.lineWidth = 3.4; rr(g, -w / 2, -h / 2, w, h, 14); g.stroke(); }
-    word(g, text, 0, o.sub ? -h * 0.13 : 1, o.px || Math.min(30, h * 0.52), '#fff'); if (o.sub) word(g, o.sub, 0, h * 0.27, 13.5, '#ffe9cf', { line: 3 }); g.restore();
+    word(g, text, 0, o.sub ? -h * 0.13 : 1, o.px || Math.min(30, h * 0.52), '#fff', { max: w - 18 }); if (o.sub) word(g, o.sub, 0, h * 0.27, 13.5, '#ffe9cf', { line: 3, max: w - 18 }); g.restore();
   }
   function dim(g, a) { g.fillStyle = 'rgba(14,8,34,' + a + ')'; g.fillRect(0, 0, view.W, view.H); }
   function drawMenu(g, G0) {
@@ -1691,9 +1692,9 @@
     button(g, G0, 'level', mid - w / 2, row, w, 52, 'LEVEL: ' + LEVELS[save.level].name, () => { A.click(); save.level = (save.level + 1) % 3; keep(); }, { col: '#6b46d8', px: 23 }); row += 52 + 24;
     if (tall) { // Upright there is room for how to play.
       const x = 34, w2 = W - 68, y1 = Math.max(row + 10, H * 0.6), rows = [['SHOOT', 'Hold it to jump, let go in the green', '#ff7a1c'], ['STEAL', 'One good try. Mash it and you fall', '#2f9cff'], ['BLOCK', 'Jump up. With the ball it is a fake', '#8a5cff'], ['OVER', 'BLOCK, when your rival got past you', '#8a5cff'], ['DASH', 'Or two quick taps on an arrow', '#5a5080'], ['SUPER', 'When the ring over you is full', '#ffc21c']], rh = Math.min(62, (H - y1 - 74) / 6);
-      if (rh > 30) rows.forEach(([a, b, col], i) => { const yy = y1 + i * rh; g.fillStyle = 'rgba(30,19,66,0.9)'; rr(g, x, yy, w2, rh - 8, 12); g.fill(); g.fillStyle = col; rr(g, x + 6, yy + 6, 104, rh - 20, 9); g.fill(); word(g, a, x + 58, yy + (rh - 8) / 2 + 1, 19, '#fff', { line: 4 }); word(g, b, x + 126, yy + (rh - 8) / 2 + 1, 19, '#efe9ff', { align: 'left', line: 0 }); });
+      if (rh > 30) rows.forEach(([a, b, col], i) => { const yy = y1 + i * rh; g.fillStyle = 'rgba(30,19,66,0.9)'; rr(g, x, yy, w2, rh - 8, 12); g.fill(); g.fillStyle = col; rr(g, x + 6, yy + 6, 104, rh - 20, 9); g.fill(); word(g, a, x + 58, yy + (rh - 8) / 2 + 1, 19, '#fff', { line: 4, max: 94 }); word(g, b, x + 126, yy + (rh - 8) / 2 + 1, 19, '#efe9ff', { align: 'left', line: 0, max: w2 - 136 }); });
     } else if (FINGERS) { word(g, tall ? 'Hold SHOOT to jump, let go in the green' : 'Hold SHOOT to jump and let go in the green. Two quick taps on an arrow is a dash.', mid, row + 14, 17, '#fff', { line: 4 }); }
-    else { const L = [['MOVE', 'A D'], ['SHOOT', 'SPACE'], ['STEAL', 'E'], ['BLOCK / FAKE', 'W'], ['DASH', 'SHIFT'], ['SUPER', 'Z']]; const cw = Math.min(150, (W - 40) / 6); L.forEach(([a, b], i) => { const x = mid + (i - 2.5) * cw; g.fillStyle = 'rgba(14,8,34,0.72)'; rr(g, x - cw / 2 + 5, row, cw - 10, 62, 12); g.fill(); word(g, b, x, row + 23, 22, '#ffd23f'); word(g, a, x, row + 46, 14, '#fff', { line: 3 }); }); word(g, 'One steal at a time: mash E and you fall over.   Z works when the ring over your head is full.', mid, row + 84, 15, '#cfc6ff', { line: 3 }); }
+    else { const L = [['MOVE', 'A D'], ['SHOOT', 'SPACE'], ['STEAL', 'E'], ['BLOCK / FAKE', 'W'], ['DASH', 'SHIFT'], ['SUPER', 'Z']]; const cw = Math.min(150, (W - 40) / 6); L.forEach(([a, b], i) => { const x = mid + (i - 2.5) * cw; g.fillStyle = 'rgba(14,8,34,0.72)'; rr(g, x - cw / 2 + 5, row, cw - 10, 62, 12); g.fill(); word(g, b, x, row + 23, 22, '#ffd23f', { max: cw - 20 }); word(g, a, x, row + 46, 14, '#fff', { line: 3, max: cw - 18 }); }); word(g, 'One steal at a time: mash E and you fall over.   Z works when the ring over your head is full.', mid, row + 84, 15, '#cfc6ff', { line: 3 }); }
   }
   const demoPose = (t) => { const s = Math.sin(t * 3); return { ...REST, hip: -37 + s, ax: -12, bx: 13, nx: 27, ny: -52 - Math.abs(Math.sin(t * 7)) * 8, fx: -2 + 20, fy: -58 + s }; };
   function drawPick(g, G0) {
@@ -1707,7 +1708,7 @@
     // Name, team and what they are good at.
     const ix = tall ? 262 : 22, iw = tall ? W - 284 : W * 0.29, iy = tall ? 88 : 312, al = { align: 'left' };
     word(g, c.name.toUpperCase(), ix, iy + 6, Math.min(tall ? 29 : 26, iw / (c.name.length * 0.56)), '#fff', al); word(g, c.team, ix, iy + 31, Math.min(17, iw / (c.team.length * 0.52)), light(kit, 0.68), { ...al, line: 3 });
-    c.st.forEach((v, i) => { const y = iy + 54 + i * (tall ? 23 : 18); word(g, STAT[i], ix, y, 13.5, '#fff', { ...al, line: 3 }); for (let k = 0; k < 10; k++) { g.fillStyle = k < v ? '#ffd23f' : 'rgba(255,255,255,0.16)'; rr(g, ix + 74 + k * (iw - 78) / 10, y - 6, (iw - 78) / 10 - 2.5, 11, 3); g.fill(); } });
+    c.st.forEach((v, i) => { const y = iy + 54 + i * (tall ? 23 : 18); word(g, STAT[i], ix, y, 13.5, '#fff', { ...al, line: 3, max: 68 }); for (let k = 0; k < 10; k++) { g.fillStyle = k < v ? '#ffd23f' : 'rgba(255,255,255,0.16)'; rr(g, ix + 74 + k * (iw - 78) / 10, y - 6, (iw - 78) / 10 - 2.5, 11, 3); g.fill(); } });
     // The signature move, then the super.
     const sy = iy + (tall ? 154 : 137), S0 = SUPERS[c.sup], S1 = SIGS[c.sig], gap2 = tall ? 58 : 50;
     word(g, S1.name, ix, sy, 17, '#5dff8f', { ...al, line: 4 }); wrap(g, S1.text, ix, sy + 17, iw, 13);
@@ -1726,7 +1727,7 @@
     button(g, G0, 'back', gx, by, 130, bh, 'BACK', back, { col: '#5a5080', px: 22 }); const can = G0.shown ?? 0;
     button(g, G0, 'go', gx + gw - (gw - 144), by, gw - 144, bh, G0.cup ? 'ENTER AS ' + CHARS[can].short : G0.who === 0 ? 'PICK ' + CHARS[can].short : 'PLAY AGAINST ' + CHARS[can].short, () => { if (G0.who === 1 && can === save.me) { A.tone(150, 0.2, 'square', 0.04); return; } G0.choose(can); }, { px: 22 });
   }
-  function wrap(g, text, x, y, w, px) { g.font = '600 ' + px + 'px system-ui, sans-serif'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = '#efe9ff'; let line = ''; for (const t of text.split(' ')) { if (g.measureText(line + t).width > w && line) { g.fillText(line.trim(), x, y); y += px * 1.25; line = ''; } line += t + ' '; } g.fillText(line.trim(), x, y); }
+  function wrap(g, text, x, y, w, px) { g.font = '600 ' + px + 'px system-ui, sans-serif'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = '#efe9ff'; let line = ''; for (const t of Arcade.say(text).split(' ')) { if (g.measureText(line + t).width > w && line) { g.fillText(line.trim(), x, y); y += px * 1.25; line = ''; } line += t + ' '; } g.fillText(line.trim(), x, y); }
   function drawVs(g, G0) {
     const W = view.W, H = view.H, k = ease(clamp(G0.wait / 0.4, 0, 1)), out = clamp((G0.wait - 2.15) / 0.25, 0, 1), tall = view.tall;
     G0.p.forEach((p, i) => {
@@ -1737,11 +1738,11 @@
       const tx = tall ? W * (i ? 0.27 : 0.73) : x, ty = tall ? H * (i ? 0.8 : 0.24) : H * 0.13; const [first, last] = p.c.name.toUpperCase().split(' '), room = tall ? W * 0.46 : W * 0.38; word(g, first, tx, ty - 40, 26, light(kit, 0.6)); word(g, last, tx, ty, Math.min(52, room / (last.length * 0.6)), '#fff', { line: 11 }); word(g, p.c.team.toUpperCase(), tx, ty + 38, Math.min(20, room / (p.c.team.length * 0.6)), light(kit, 0.6)); word(g, p.c.role, tx, ty + 62, 16, '#ffd23f', { line: 4 }); g.restore(); g.restore();
     });
     const v = clamp((G0.wait - 0.35) / 0.2, 0, 1) * (1 - out); if (v > 0) { g.save(); g.translate(W / 2, H / 2); const s = lerp(3, 1, v); g.scale(s, s); g.globalAlpha = v; g.rotate(-0.1); word(g, 'VS', 0, 0, 110, '#ffd23f', { line: 20, drop: 6 }); g.restore(); g.globalAlpha = 1; }
-    if (G0.cup && v > 0) { const name = ROUNDS[round(save.cup)], y = tall ? H / 2 - 96 : 34; g.globalAlpha = v; g.fillStyle = LINE; rr(g, W / 2 - 113, y - 22, 226, 48, 15); g.fill(); g.fillStyle = '#ffd23f'; rr(g, W / 2 - 110, y - 19, 220, 38, 12); g.fill(); word(g, name, W / 2, y + 1, 24, '#fff'); g.globalAlpha = 1; }
+    if (G0.cup && v > 0) { const name = ROUNDS[round(save.cup)], y = tall ? H / 2 - 96 : 34; g.globalAlpha = v; g.fillStyle = LINE; rr(g, W / 2 - 113, y - 22, 226, 48, 15); g.fill(); g.fillStyle = '#ffd23f'; rr(g, W / 2 - 110, y - 19, 220, 38, 12); g.fill(); word(g, name, W / 2, y + 1, 24, '#fff', { max: 204 }); g.globalAlpha = 1; }
     // Which court it is this time, and what is special about it.
     const c = clamp((G0.wait - 0.6) / 0.25, 0, 1) * (1 - out); if (c > 0) {
-      const notes = court.notes.join(' · '), h = notes ? 62 : 42, w = Math.min(W - 24, notes.length > 26 ? 440 : 340), y = tall ? H / 2 + 74 : H - h - 16 + (1 - ease(c)) * 90;
-      g.globalAlpha = c; g.fillStyle = LINE; rr(g, W / 2 - w / 2 - 3, y - 3, w + 6, h + 8, 16); g.fill(); g.fillStyle = '#241a4a'; rr(g, W / 2 - w / 2, y, w, h, 13); g.fill(); word(g, court.place.name, W / 2, y + 23, 28, '#fff'); if (notes) word(g, notes, W / 2, y + 47, 15.5, '#5dff8f', { line: 3 }); g.globalAlpha = 1;
+      const notes = court.notes.map((n) => Arcade.say(n)).join(' · '), h = notes ? 62 : 42, w = Math.min(W - 24, notes.length > 26 ? 440 : 340), y = tall ? H / 2 + 74 : H - h - 16 + (1 - ease(c)) * 90;
+      g.globalAlpha = c; g.fillStyle = LINE; rr(g, W / 2 - w / 2 - 3, y - 3, w + 6, h + 8, 16); g.fill(); g.fillStyle = '#241a4a'; rr(g, W / 2 - w / 2, y, w, h, 13); g.fill(); word(g, court.place.name, W / 2, y + 23, 28, '#fff'); if (notes) word(g, notes, W / 2, y + 47, 15.5, '#5dff8f', { line: 3, max: w - 16 }); g.globalAlpha = 1;
     }
   }
   function drawResult(g, G0) {
@@ -1749,7 +1750,7 @@
     const w = Math.min(470, W - 40), h = tall ? 430 : 372, x = W / 2 - w / 2, y = lerp(-h, tall ? H * 0.24 : 92, k), P = G0.p, won = P[G0.winner]; dim(g, 0.4 * k);
     g.fillStyle = LINE; rr(g, x - 4, y - 4, w + 8, h + 12, 24); g.fill(); g.fillStyle = '#241a4a'; rr(g, x, y, w, h, 20); g.fill(); const kit = kitOf(won.c); g.save(); rr(g, x, y, w, h, 20); g.clip(); g.fillStyle = kit; g.fillRect(x, y, w, 88); g.fillStyle = 'rgba(255,255,255,0.15)'; g.fillRect(x, y, w, 40); g.restore();
     const c = G0.cup && save.cup, sub = !c ? '' : c.done === 2 ? 'YOU WON THE CUP!' : c.done ? 'OUT IN THE ' + ROUNDS[c.out] : 'THROUGH TO THE ' + ROUNDS[round(c)];
-    word(g, G0.winner === 0 ? 'YOU WIN!' : 'YOU LOSE', W / 2, y + (sub ? 34 : 45), sub ? 44 : 50, '#fff', { line: 10 }); if (sub) word(g, sub, W / 2, y + 69, 19, '#ffe9a0', { line: 5 });
+    word(g, G0.winner === 0 ? 'YOU WIN!' : 'YOU LOSE', W / 2, y + (sub ? 34 : 45), sub ? 44 : 50, '#fff', { line: 10 }); if (sub) word(g, sub, W / 2, y + 69, 19, '#ffe9a0', { line: 5, max: w - 30 });
     headAt(g, P[0].c, x + 74, y + 178, 1.12, 1, P[0].mood); headAt(g, P[1].c, x + w - 74, y + 178, 1.12, -1, P[1].mood); word(g, G0.score[0] + ' : ' + G0.score[1], W / 2, y + 138, 60, '#fff', { line: 11 });
     [['3-POINTERS', 'threes'], ['DUNKS', 'dunks'], ['STEALS', 'steals'], ['BLOCKS', 'blocks']].forEach(([n, s], i) => { const yy = y + 204 + i * 25; g.fillStyle = i % 2 ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.1)'; rr(g, x + 60, yy - 12, w - 120, 24, 7); g.fill(); word(g, n, W / 2, yy, 15, '#cfc6ff', { line: 3 }); word(g, P[0].stat[s], x + 92, yy, 18, '#fff', { line: 3 }); word(g, P[1].stat[s], x + w - 92, yy, 18, '#fff', { line: 3 }); });
     const bw = (w - 62) / 2, by = y + h - 68;
