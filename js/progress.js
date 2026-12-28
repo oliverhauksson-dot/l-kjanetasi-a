@@ -78,7 +78,7 @@
     ['bowlturkey', '🦃', 'Turkey', 'Throw 3 strikes in a row in Jurtu Bowling.', () => !!P.flags.bowlturkey],
     ['bowl200', '🎳', '200 club', 'Score 200 in one game of Jurtu Bowling.', () => !!P.flags.bowl200],
     ['bowl300', '💯', 'Perfect game', 'Score 300 in Jurtu Bowling: 12 strikes in a row.', () => !!P.flags.bowl300],
-    ['bowlhard', '👾', 'Beat Jurtu', 'Beat Jurtu on Hard in Jurtu Bowling.', () => !!P.flags.bowlhard],
+    ['bowlwins', '👾', 'Beat Jurtu', 'Beat Jurtu 3 times in a row in Jurtu Bowling.', () => !!P.flags.bowlwins],
     ['ppgame', '🏓', 'Game point', 'Win a game against the computer in Ping Pong at 50% or harder.', () => !!P.flags.ppgame],
     ['ppwin', '🥇', 'Table tennis champ', 'Beat the computer in a Ping Pong match at 50% or harder.', () => !!P.flags.ppwin],
     ['pprally', '🔁', 'Long rally', 'Win a point after a rally of 12 shots or more in Ping Pong.', () => !!P.flags.pprally],

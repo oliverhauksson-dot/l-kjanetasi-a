@@ -478,15 +478,14 @@
   }
 
   /* ---------- Who plays ---------- */
-  // The computer is Jurtu, the green face of the site. hand: how far off it throws, in metres at the pins. spin: how much it bends the ball.
-  // On average it gets about 85 points on easy, 127 on medium and 185 on hard (150 games of each).
-  const LEVELS = [{ name: 'easy', hand: 0.38, spin: 0, speed: 5.4 }, { name: 'medium', hand: 0.2, spin: 6, speed: 6.2 }, { name: 'hard', hand: 0.1, spin: 17, speed: 6.8 }];
-  const MODES = [{ label: 'EASY', cpu: 0 }, { label: 'MEDIUM', cpu: 1 }, { label: 'HARD', cpu: 2 }, { label: '2', n: 2 }, { label: '3', n: 3 }, { label: '4', n: 4 }, { label: 'JUST ME', n: 1 }];
-  const TINT = ['#5ce1e6', '#ff6b9a', '#ffd56b', '#b8e65c'];
+  // One person on one device: against Jurtu, the green face of the site, or alone. Nobody has to pick how good he is. When you beat
+  // him he throws a little better the next time, and when he wins a little worse, so after some games he is about as good as you.
+  // hand: how far off he throws, in metres at the pins. spin: how much he bends the ball.
+  // From the first to the last he gets 66, 86, 110, 130, 150, 168 and 187 points on average (150 games each).
+  const JURTU = [[0.55, 0, 5.2], [0.38, 0, 5.5], [0.27, 3, 5.9], [0.2, 6, 6.2], [0.16, 9, 6.4], [0.125, 13, 6.6], [0.1, 17, 6.8]].map(([hand, spin, speed]) => ({ hand, spin, speed }));
   const kept = (k) => (Arcade.store ? Arcade.store.get('bowling' + k) : null), keep = (k, v) => { if (Arcade.store) Arcade.store.set('bowling' + k, v); };
-  const pick = { mode: clamp(kept('mode') || 0, 0, MODES.length - 1), ball: clamp(kept('ball') || 0, 0, LOOKS.length - 1), rails: kept('rails') === 1, thrown: kept('thrown') || 0 };
+  const pick = { alone: kept('alone') === 1, level: clamp(kept('level') ?? 1, 0, JURTU.length - 1), wins: kept('wins') || 0, ball: clamp(kept('ball') || 0, 0, LOOKS.length - 1), rails: kept('rails') === 1, thrown: kept('thrown') || 0 };
   const inBox = (p, b) => p.x >= b.x - 4 && p.x <= b.x + b.w + 4 && p.y >= b.y - 4 && p.y <= b.y + b.h + 4;
-  const cap = (s) => s.charAt(0) + s.slice(1).toLowerCase();
 
   /* ---------- The game ---------- */
   const FRONT = 0.36; // The sweep comes down this far in front of pin 1.
@@ -505,24 +504,23 @@
     reset() {
       if (failed && !T) load3d();
       this.t = 0; this.keys = {}; this.path = null; this.trail = null; this.note = null; this.tip = null; this.bits = []; this.ask = false; this.fast = false; this.rec = null; this.sign = ''; this.tv = this.next = null;
-      // The menu comes first. Play again goes straight on with the same players.
-      if (this.again) this.begin(pick.mode); else this.toMenu();
+      // The menu comes first. Play again goes straight on, against Jurtu or alone as before.
+      if (this.again) this.begin(pick.alone); else this.toMenu();
     },
     toMenu() {
-      this.players = [{ name: 'YOU', short: 'YOU', rolls: [], ball: pick.ball }]; this.who = 0; this.round = -1; this.mood = 0; this.moodAt = undefined; this.x = 0; this.ask = false; this.world = null; this.lift = 0; this.tv = this.next = null;
+      this.players = [{ name: 'YOU', rolls: [], ball: pick.ball }]; this.who = 0; this.round = -1; this.mood = 0; this.moodAt = undefined; this.x = 0; this.ask = false; this.world = null; this.lift = 0; this.tv = this.next = null;
       this.ball = newBall(0); this.rack(); this.phase = 'menu'; this.pt = 0; this.step = 0; setScore(0);
     },
-    begin(mode) {
-      const m = MODES[mode]; pick.mode = mode; keep('mode', mode);
-      const last = LOOKS.length - 1, other = (i) => (pick.ball + i) % last; // Every friend gets another ball. The last one is Jurtu's.
-      if (m.cpu !== undefined) this.players = [{ name: 'YOU', short: 'YOU', rolls: [], ball: pick.ball }, { name: 'JURTU', short: 'JURTU', rolls: [], ball: pick.ball === last ? 0 : last, cpu: m.cpu }];
-      else this.players = Array.from({ length: m.n }, (_, i) => ({ name: m.n > 1 ? 'PLAYER ' + (i + 1) : 'YOU', short: 'P' + (i + 1), rolls: [], ball: i ? other(i) : pick.ball }));
-      this.players.forEach((p, i) => { p.tint = p.cpu !== undefined ? TINT[3] : TINT[i]; });
+    begin(alone) {
+      pick.alone = !!alone; keep('alone', alone ? 1 : 0);
+      const green = LOOKS.length - 1; // The last ball is Jurtu's own. If you took it he plays with the first one.
+      this.players = [{ name: 'YOU', rolls: [], ball: pick.ball, tint: '#5ce1e6' }];
+      if (!alone) this.players.push({ name: 'JURTU', rolls: [], ball: pick.ball === green ? 0 : green, tint: '#b8e65c', cpu: JURTU[pick.level] });
       this.who = 0; this.x = 0; this.sign = ''; this.tv = this.next = null; this.shown = {}; this.balls = 0; setScore(0); this.rack(); this.lift = 0; this.ready();
     },
     get me() { return this.players[this.who]; },
-    // Whether a person throws now, and not the computer.
-    get mine() { return this.me.cpu === undefined; },
+    // Whether you throw now, and not Jurtu.
+    get mine() { return !this.me.cpu; },
     // Ten new pins.
     rack() { this.pins = SPOTS.map((s, i) => newPin(i + 1)); },
     // The ball is back and the player can aim.
@@ -532,12 +530,12 @@
       this.x = clamp(this.mine ? this.me.x || 0 : 0, -EDGE, EDGE); this.ball = newBall(this.x);
       this.step = 0; this.swing = 0; this.power = 0; this.swept = true; if (this.mine) this.fast = false;
       this.plan = this.mine ? null : this.think();
-      if (!n.ball && this.players.length > 1 && !this.note) this.say(this.mine ? (this.me.name === 'YOU' ? 'YOUR TURN' : this.me.name) : "JURTU'S TURN", this.me.tint, 1.1, this.tv ? -0.3 : 0);
+      if (!n.ball && this.players.length > 1 && !this.note) this.say(this.mine ? 'YOUR TURN' : "JURTU'S TURN", this.me.tint, 1.1, this.tv ? -0.3 : 0);
       if (this.mine) setScore(total(this.me.rolls));
     },
-    // The computer's throw. On ten pins it aims beside pin 1, later at the pin in front, a little to the side of the others.
+    // Jurtu's throw. On ten pins he aims beside pin 1, later at the pin in front, a little to the side of the others.
     think() {
-      const L = LEVELS[this.me.cpu], up = this.pins.filter(upright), all = up.length === 10;
+      const L = this.me.cpu, up = this.pins.filter(upright), all = up.length === 10;
       const front = up.reduce((a, p) => (p.z > a.z ? p : a), up[0]), mean = up.reduce((s, p) => s + p.x, 0) / up.length;
       const miss = (Math.random() + Math.random() + Math.random() - 1.5) * 2 * L.hand, spin = all ? L.spin * (0.8 + Math.random() * 0.4) : 0;
       const to = (all ? (L.spin > 9 ? 0.09 : 0.055) : front.x + clamp((mean - front.x) * 0.4, -0.06, 0.06)) + miss;
@@ -571,7 +569,7 @@
       this.ball.x = this.x;
     },
     cancel() { this.path = null; },
-    // A tap while the pins fall, during a cartoon, or while the computer plays: go on.
+    // A tap while the pins fall, during a cartoon, or while Jurtu plays: go on.
     hurry() {
       const tv = this.tv;
       if (tv && tv.t < tv.long) { if (tv.t > 0.25) tv.t = tv.long; }
@@ -592,8 +590,7 @@
       const go = k === 'Space' || k === 'Enter' || k === 'ArrowUp';
       if (this.ask) { if (k === 'KeyY' || k === 'Enter') this.toMenu(); else if (k === 'KeyN' || k === 'Space' || k === 'KeyM') this.ask = false; return; }
       if (this.phase === 'menu') {
-        const n = /^Digit([1-7])$/.exec(k);
-        if (n) this.begin(n[1] - 1); else if (go) this.begin(pick.mode);
+        if (k === 'Digit1' || k === 'Digit2') this.begin(k === 'Digit2'); else if (go) this.begin(pick.alone);
         else if (k === 'ArrowLeft') this.nextBall(-1); else if (k === 'ArrowRight') this.nextBall(1); else if (k === 'KeyB') this.rails();
         return;
       }
@@ -610,17 +607,17 @@
     },
     nextBall(d) { pick.ball = (pick.ball + d + LOOKS.length) % LOOKS.length; keep('ball', pick.ball); this.players[0].ball = pick.ball; this.pt = 0; snd.tick(); },
     rails() { pick.rails = !pick.rails; keep('rails', pick.rails ? 1 : 0); snd.bar(); },
-    // Where the parts of the menu are: the middle of its panel and of the ball to pick, the first row of buttons, and the bumpers.
-    spots() { const { W, H } = this; return view.low ? { panel: 200, ball: W / 2 + 235, top: H / 2 - 103, rails: H / 2 + 91 } : { panel: W / 2, ball: W / 2, top: Math.min(H * 0.43, H * 0.725 - 182), rails: H - 42 }; },
+    // Where the parts of the menu are: the middle of the two big buttons and of the ball to pick, the first button, and the bumpers.
+    spots() { const { W, H } = this; return view.low ? { side: 200, ball: W / 2 + 235, top: H / 2 - 84, rails: H / 2 + 52 } : { side: W / 2, ball: W / 2, top: H * 0.725 - 136, rails: H - 42 }; },
     // The buttons that show now: where they are, what they say, and what they do.
     buttons() {
       const { W, H } = this, out = [];
       if (this.ask) return [{ x: W / 2 - 116, y: H / 2 + 6, w: 108, h: 44, label: 'YES', tint: '#3fe0ef', go: () => this.toMenu() }, { x: W / 2 + 8, y: H / 2 + 6, w: 108, h: 44, label: 'NO', on: true, tint: '#3fe0ef', go: () => { this.ask = false; } }];
       if (this.phase === 'menu') {
-        const at = this.spots(), x0 = at.panel - 176, y0 = at.top, tints = ['#ff4fa0', '#3fe0ef', '#ffd56b'];
-        MODES.forEach((m, i) => { const row = i < 3 ? 0 : i < 6 ? 1 : 2, k = i % 3; out.push({ x: row === 2 ? x0 : x0 + k * 120, y: y0 + [10, 78, 128][row], w: row === 2 ? 352 : 112, h: 44, label: m.label, n: row === 1 ? m.n : 0, tint: tints[row], on: i === pick.mode, go: () => { snd.tick(); this.begin(i); } }); });
+        const at = this.spots();
+        ['PLAY AGAINST JURTU', 'PLAY ALONE'].forEach((label, i) => out.push({ x: at.side - 156, y: at.top + i * 64, w: 312, h: 54, label, tint: ['#ff4fa0', '#3fe0ef'][i], on: !!i === pick.alone, go: () => { snd.tick(); this.begin(i); } }));
         for (const d of [-1, 1]) out.push({ x: at.ball + d * 78 - 23, y: H * 0.78 - 23, w: 46, h: 46, arrow: d, tint: '#ffd56b', go: () => this.nextBall(d) });
-        out.push({ x: at.panel - 88, y: at.rails, w: 176, h: 32, label: pick.rails ? 'BUMPERS ON' : 'BUMPERS OFF', small: true, on: pick.rails, tint: '#b8e65c', go: () => this.rails() });
+        out.push({ x: at.side - 88, y: at.rails, w: 176, h: 32, label: pick.rails ? 'BUMPERS ON' : 'BUMPERS OFF', small: true, on: pick.rails, tint: '#b8e65c', go: () => this.rails() });
       } else if (this.phase === 'aim' && this.mine && !this.step) out.push({ x: 8, y: H - 46, w: 38, h: 38, bars: true, tint: 'rgba(255,255,255,.35)', go: () => this.leave() });
       return out;
     },
@@ -660,11 +657,11 @@
       else if (this.phase === 'show') { if (!this.busy) this.finish(); } // The last cartoon of a game.
       else if (this.phase === 'end' && this.pt > 5) this.finishNow();
     },
-    // Whether a cartoon still plays (after it the screen goes up again, and the next player can already aim).
+    // Whether a cartoon still plays (after it the screen goes up again, and you can already aim).
     get busy() { return !!this.tv && this.tv.t < this.tv.long; },
     aim(dt) {
       if (this.plan) {
-        // The computer walks to its place, waits a moment, and throws.
+        // Jurtu walks to his place, waits a moment, and throws.
         this.x += (this.plan.x - this.x) * Math.min(1, dt * 5); this.ball.x = this.x;
         if (this.pt > 1) { const p = this.plan; this.plan = null; this.throw(p.to, p.speed, p.spin); }
         return;
@@ -728,7 +725,7 @@
     },
     after() { if (this.replays && this.rec && this.rec.length > 9) { this.phase = 'replay'; this.pt = 0; this.shot = (this.shot || 0) + 1; } else this.clear(); },
     // The cartoon that comes next, if any. The ones for the same thing take turns, and except for strikes none comes again within
-    // six balls. The computer only gets them for its strikes, and not when you want it to hurry.
+    // six balls. Jurtu only gets them for his strikes, and not when you want him to hurry.
     choose(what, say) {
       const list = FOR[what], strike = ['strike', 'double', 'turkey', 'more', 'perfect'].includes(what); this.balls++;
       if (!list || (!this.mine && (!strike || this.fast))) return null;
@@ -766,25 +763,21 @@
       if (this.set) this.lift = 1 - part(1.0, 1.36);
       if (t > 1.45) { this.lift = 0; if (!this.busy) this.ready(); }
     },
-    // Everybody is done. All the score sheets show for a moment before the site's own Game Over box comes.
+    // It is over. The score sheets show for a moment before the site's own Game Over box comes.
     finish() {
-      const list = this.players.map((p) => ({ name: p.name, points: total(p.rolls), cpu: p.cpu })), top = Math.max(...list.map((p) => p.points)), first = list.filter((p) => p.points === top), me = list[0];
-      const e = { title: undefined, msg: '', score: null };
-      if (list.length === 1 || me.cpu === undefined && list[1].cpu !== undefined) e.score = me.points;
-      if (list.length === 1) {
-        const rows = sheet(this.players[0].rolls), n = (m) => rows.reduce((s, r) => s + r.marks.filter((x) => x === m).length, 0), many = (k, w) => (k ? [k + ' ' + w + (k === 1 ? '' : 's')] : []), good = [...many(n('X'), 'strike'), ...many(n('/'), 'spare')];
-        e.title = top === 300 ? 'PERFECT GAME!' : top >= 200 ? 'AMAZING!' : top >= 150 ? 'GREAT GAME!' : top >= 100 ? 'NICE BOWLING!' : 'GOOD TRY!';
-        e.msg = 'You scored ' + top + ' out of 300' + (good.length ? ', with ' + good.join(' and ') : '') + '.';
-      } else if (list[1].cpu !== undefined) {
-        const foe = list[1], hard = ' on ' + LEVELS[foe.cpu].name;
-        e.title = first.length > 1 ? "IT'S A DRAW!" : first[0] === me ? 'YOU WIN!' : undefined;
-        e.msg = (first.length > 1 ? 'You and Jurtu both scored ' + top : first[0] === me ? 'You beat Jurtu ' + me.points + ' to ' + foe.points : 'Jurtu won ' + foe.points + ' to ' + me.points) + hard + '.';
-        e.head = e.title || 'JURTU WINS'; if (first[0] === me && first.length === 1 && foe.cpu === 2 && Arcade.stat) Arcade.stat('bowlhard');
+      const [me, foe] = this.players.map((p) => total(p.rolls)), e = { score: me, title: undefined, msg: '' };
+      if (foe === undefined) {
+        const rows = sheet(this.me.rolls), n = (m) => rows.reduce((s, r) => s + r.marks.filter((x) => x === m).length, 0), many = (k, w) => (k ? [k + ' ' + w + (k === 1 ? '' : 's')] : []), good = [...many(n('X'), 'strike'), ...many(n('/'), 'spare')];
+        e.title = me === 300 ? 'PERFECT GAME!' : me >= 200 ? 'AMAZING!' : me >= 150 ? 'GREAT GAME!' : me >= 100 ? 'NICE BOWLING!' : 'GOOD TRY!';
+        e.msg = 'You scored ' + me + ' out of 300' + (good.length ? ', with ' + good.join(' and ') : '') + '.';
       } else {
-        e.title = first.length > 1 ? "IT'S A DRAW!" : first[0].name + ' WINS!';
-        e.msg = list.slice().sort((a, b) => b.points - a.points).map((p) => cap(p.name) + ' ' + p.points).join(', ') + '.';
+        const won = me > foe, top = JURTU.length - 1;
+        e.title = won ? 'YOU WIN!' : me === foe ? "IT'S A DRAW!" : undefined;
+        e.msg = won ? 'You beat Jurtu ' + me + ' to ' + foe + '. ' + (pick.level === top ? 'That was Jurtu at his best!' : 'He will be a bit better next time.') : me === foe ? 'You and Jurtu both scored ' + me + '.' : 'Jurtu won ' + foe + ' to ' + me + '.';
+        if (me !== foe) keep('level', pick.level = clamp(pick.level + (won ? 1 : -1), 0, top));
+        keep('wins', pick.wins = won ? pick.wins + 1 : 0); if (pick.wins > 2 && Arcade.stat) Arcade.stat('bowlwins');
       }
-      e.head = e.head || e.title || 'GAME OVER'; this.ending = e; this.phase = 'end'; this.pt = 0; this.note = null; this.sign = e.head; this.mood = e.title ? 1 : 0; this.moodAt = this.t;
+      e.head = e.title || 'JURTU WINS'; this.ending = e; this.phase = 'end'; this.pt = 0; this.note = null; this.sign = e.head; this.mood = e.title ? 1 : 0; this.moodAt = this.t;
       if (e.title) { snd.strike(3); this.confetti(2); }
     },
     finishNow() {
@@ -1044,7 +1037,7 @@
       if (seen > 0) {
         ctx.globalAlpha = seen; const n = this.players.length, side = s.side, x0 = s.x + s.pad, y0 = iy;
         board(ctx, this.me.rolls, x0 + side, y0, s.w - s.pad * 2 - side, s.sheet, this.round, this.me.tint);
-        if (n > 1) { if (side) this.names(x0, y0, side - 6, s.sheet, n > 2 ? 2 : 1); else this.names(x0, y0 + s.sheet + 2, s.w - s.pad * 2, 16, n); }
+        if (n > 1) { if (side) this.names(x0, y0, side - 6, s.sheet); else this.names(x0, y0 + s.sheet + 2, s.w - s.pad * 2, 16); }
       }
       if (show > 0 && G.pic) {
         ctx.globalAlpha = show; ctx.drawImage(G.pic, ix, iy + (ih - iw / 1.5) / 2, iw, iw / 1.5);
@@ -1059,15 +1052,15 @@
         ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.font = font(7); ctx.fillStyle = 'rgba(255,255,255,.5)'; ctx.fillText('JURTU TV', ix + 15, cy); ctx.textAlign = 'right'; ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.fillText(Arcade.touch ? 'TAP TO SKIP' : 'SPACE TO SKIP', ix + iw - 2, cy); ctx.globalAlpha = 1;
       }
     },
-    // Everybody's points so far, in columns. Whose turn it is has a bright edge.
-    names(x, y, w, h, cols) {
-      const n = this.players.length, rows = Math.ceil(n / cols), cw = (w - (cols - 1) * 4) / cols, rh = (h - (rows - 1) * 3) / rows, one = !view.tall && n < 3;
+    // Your points and Jurtu's: under the score sheet on a phone held upright, else beside it. Whose turn it is has a bright edge.
+    names(x, y, w, h) {
+      const { tall } = view, pw = tall ? (w - 4) / 2 : w, ph = tall ? h : (h - 3) / 2, size = Math.min(tall ? 8 : 9, ph * 0.62);
       this.players.forEach((p, i) => {
-        const px = x + (i % cols) * (cw + 4), py = y + Math.floor(i / cols) * (rh + 3), on = i === this.who, name = one ? p.name : p.short, size = Math.min(one ? 9 : 8, rh * 0.62), mid = py + rh / 2 + 1;
-        rr(ctx, px + 0.75, py + 0.75, cw - 1.5, rh - 1.5, 5); ctx.fillStyle = on ? 'rgba(255,255,255,.14)' : 'rgba(10,8,26,.45)'; ctx.fill(); if (on) { ctx.strokeStyle = p.tint; ctx.lineWidth = 1.5; ctx.stroke(); }
+        const px = x + (tall ? i * (pw + 4) : 0), py = y + (tall ? 0 : i * (ph + 3)), on = i === this.who, mid = py + ph / 2 + 1;
+        rr(ctx, px + 0.75, py + 0.75, pw - 1.5, ph - 1.5, 5); ctx.fillStyle = on ? 'rgba(255,255,255,.14)' : 'rgba(10,8,26,.45)'; ctx.fill(); if (on) { ctx.strokeStyle = p.tint; ctx.lineWidth = 1.5; ctx.stroke(); }
         ctx.font = font(size); ctx.textBaseline = 'middle';
-        if (view.tall) { ctx.textAlign = 'center'; const a = name + ' ', b = String(total(p.rolls)), wa = ctx.measureText(a).width, all = wa + ctx.measureText(b).width; ctx.textAlign = 'left'; ctx.fillStyle = p.tint; ctx.fillText(a, px + (cw - all) / 2, mid); ctx.fillStyle = '#ffffff'; ctx.fillText(b, px + (cw - all) / 2 + wa, mid); }
-        else { ctx.textAlign = 'left'; ctx.fillStyle = p.tint; ctx.fillText(name, px + 7, mid); ctx.textAlign = 'right'; ctx.fillStyle = '#ffffff'; ctx.fillText(total(p.rolls), px + cw - 6, mid); }
+        if (tall) { ctx.textAlign = 'left'; const a = p.name + ' ', b = String(total(p.rolls)), wa = ctx.measureText(a).width, all = wa + ctx.measureText(b).width; ctx.fillStyle = p.tint; ctx.fillText(a, px + (pw - all) / 2, mid); ctx.fillStyle = '#ffffff'; ctx.fillText(b, px + (pw - all) / 2 + wa, mid); }
+        else { ctx.textAlign = 'left'; ctx.fillStyle = p.tint; ctx.fillText(p.name, px + 7, mid); ctx.textAlign = 'right'; ctx.fillStyle = '#ffffff'; ctx.fillText(total(p.rolls), px + pw - 6, mid); }
       });
     },
     paint(list) {
@@ -1079,16 +1072,12 @@
         if (b.arrow) { ctx.fillStyle = ink; ctx.beginPath(); ctx.moveTo(b.x + b.w / 2 + b.arrow * 8, cy); ctx.lineTo(b.x + b.w / 2 - b.arrow * 6, cy - 9); ctx.lineTo(b.x + b.w / 2 - b.arrow * 6, cy + 9); ctx.fill(); }
         else if (b.bars) { ctx.fillStyle = ink; for (const d of [-7, -1, 5]) ctx.fillRect(b.x + b.w / 2 - 9, cy + d, 18, 2.6); }
         else {
-          words(b.label, b.x + b.w / 2, b.n ? cy - 6 : cy + 1, b.small ? 9 : b.n ? 15 : 12, ink);
-          for (let i = 0; i < (b.n || 0); i++) { ctx.fillStyle = b.on || hot ? ink : TINT[i]; ctx.beginPath(); ctx.arc(b.x + b.w / 2 + (i - (b.n - 1) / 2) * 12, cy + 12, 3.6, 0, 7); ctx.fill(); }
+          words(b.label, b.x + b.w / 2, cy + 1, b.small ? 9 : b.w > 200 ? 14 : 12, ink);
         }
       }
     },
     menu() {
-      const { H } = this, list = this.buttons(), at = this.spots(), x = at.panel, y = at.top + 10;
-      box(x - 190, y - 30, 380, 204, 'rgba(10,8,26,.78)', 'rgba(255,79,160,.7)', 18);
-      words('PLAY AGAINST JURTU', x, y - 13, 9, '#ff8fc4'); words('WITH FRIENDS ON ONE SCREEN', x, y + 56, 9, '#8ff0f7');
-      this.paint(list); words(LOOKS[pick.ball].name, at.ball, H * 0.78 + H * 0.05 + 12, 8, '#ffffff', 3);
+      this.paint(this.buttons()); words(LOOKS[pick.ball].name, this.spots().ball, this.H * 0.78 + this.H * 0.05 + 12, 8, '#ffffff', 3);
     },
     // Black bars above and below the slow replay, as in a film.
     film_() {
@@ -1097,7 +1086,7 @@
       ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.font = font(10); ctx.fillStyle = '#ffffff'; ctx.fillText('REPLAY', 33, H * 0.0425 + 1);
       words(Arcade.touch ? 'TAP TO SKIP' : 'SPACE TO SKIP', W / 2, H - H * 0.0425 + 1, 8, 'rgba(255,255,255,.6)'); ctx.globalAlpha = 1;
     },
-    // The end: everybody's whole score sheet, under the sign that says who won.
+    // The end: the whole score sheet, and Jurtu's below it, under the sign that says who won.
     results() {
       const { W, H } = this, n = this.players.length, k = clamp(this.pt / 0.3, 0, 1), tall = view.tall, all = Math.min(W - 16, 680), x = (W - all) / 2;
       const top = H * (tall ? 0.375 : 0.33), big = n === 1 ? 74 : 0, h = tall ? 46 : view.low ? clamp((H - top - big) / n - 25, 26, 46) : 56, row = h + (tall ? 28 : 24), y0 = top + (H - top - big - n * row) * 0.25;
@@ -1122,13 +1111,13 @@
       } catch (err) { g.fillStyle = '#0d0a24'; g.fillRect(0, 0, S, S); }
       Object.assign(eye, { k: was.k, x: was.x }); this.phase = was.phase; this.pins = was.pins; G.cw = 0; G.lens = 0;
       const shade = g.createLinearGradient(0, S * 0.36, 0, S); shade.addColorStop(0, 'rgba(7,6,26,0)'); shade.addColorStop(0.2, 'rgba(7,6,26,.86)'); shade.addColorStop(1, 'rgba(7,6,26,.95)'); g.fillStyle = shade; g.fillRect(0, S * 0.36, S, S * 0.64);
-      const h = n > 2 ? 84 : 104, row = h + (n > 2 ? 34 : 52), x = 40, all = S - 80;
-      let y = n > 2 ? 484 : 540; neon(g, e.head, S / 2, y, fits(g, e.head, n > 2 ? 40 : 52, S * 0.86), '#ff4fa0');
+      const h = 104, row = h + 52, x = 40, all = S - 80;
+      let y = 540; neon(g, e.head, S / 2, y, fits(g, e.head, 52, S * 0.86), '#ff4fa0');
       if (n === 1) { neon(g, String(e.score), S / 2, y + 140, 130, '#3fe0ef'); y += 216; }
       this.players.forEach((p, i) => {
-        const at = y + (n > 2 ? 54 : 84) + i * row; g.textBaseline = 'middle';
-        if (n > 1) { g.textAlign = 'left'; g.font = font(n > 2 ? 20 : 26); g.fillStyle = p.tint; g.fillText(p.name, x + 4, at); g.textAlign = 'right'; g.fillStyle = '#ffffff'; g.fillText(total(p.rolls), x + all - 4, at); }
-        board(g, p.rolls, x, at + (n > 1 ? n > 2 ? 16 : 24 : -40), all, h, -1, p.tint);
+        const at = y + 84 + i * row; g.textBaseline = 'middle';
+        if (n > 1) { g.textAlign = 'left'; g.font = font(26); g.fillStyle = p.tint; g.fillText(p.name, x + 4, at); g.textAlign = 'right'; g.fillStyle = '#ffffff'; g.fillText(total(p.rolls), x + all - 4, at); }
+        board(g, p.rolls, x, at + (n > 1 ? 24 : -40), all, h, -1, p.tint);
       });
       g.textAlign = 'center'; g.font = font(26); g.fillStyle = '#b8e65c'; g.fillText('PLAY FREE ON JURTU.COM', S / 2, S - 40);
       return new Promise((done) => c.toBlob((b) => done(b ? new File([b], 'jurtu-bowling.jpg', { type: 'image/jpeg' }) : null), 'image/jpeg', 0.9));
@@ -1820,7 +1809,7 @@
   }
 
   // For tests: the game's own rules and physics.
-  game._t = { step, newPin, newBall, world, quiet, launch, bend, slopeFor, upright, readSwipe, sheet, turn, total, streak, isSplit, LEVELS, MODES, LOOKS, pick, PIN, BALL, SPOTS, STEP, LONG, HALF, DECK, EDGE, SLOW, FAST, SHOWS, FOR, film };
+  game._t = { step, newPin, newBall, world, quiet, launch, bend, slopeFor, upright, readSwipe, sheet, turn, total, streak, isSplit, JURTU, LOOKS, pick, PIN, BALL, SPOTS, STEP, LONG, HALF, DECK, EDGE, SLOW, FAST, SHOWS, FOR, film };
   Object.defineProperty(game, '_G', { get: () => G });
   if (/[?&]bowlingtest\b/.test(location.search) || window.BOWLING_NO_3D) window.BOWLING = game;
   Arcade.register('bowling', game);
