@@ -1,6 +1,6 @@
 # jurtu.com
 
-Twenty-five retro games in one web page: Snake, Ski Runner, Breakout, Memory, Pong, Snap Grid, Invaders, Sleigh Ride, Maze Muncher, Rhythm Jumper, Police Chase, Endless Ski, Tower Defense, Fishing, Stack Tower, Minigolf, Word Guesser, Higher or Lower, Pool, Apex GP, Ping Pong, Territory.io, Flip Rider, Start Lights and Smoothie Slice.
+Twenty-five retro games in one web page: Snake, Ski Runner, Breakout, Memory, Pong, Snap Grid, Invaders, Jurtu Run, Maze Muncher, Rhythm Jumper, Police Chase, Endless Ski, Tower Defense, Fishing, Stack Tower, Minigolf, Word Guesser, Higher or Lower, Pool, Apex GP, Ping Pong, Territory.io, Flip Rider, Start Lights and Smoothie Slice.
 
 Play it at https://jurtu.com. Best scores are saved in your browser, and every game has a public all-time top 10 leaderboard (it never resets) that also shows your own place.
 
@@ -104,7 +104,7 @@ the same game happens again. The run that just ended is checked this way before 
 and every viewer's browser checks a tape again (with the picture off) before showing it. A tape that does not end with
 the score it claims is never shown, so a made-up score cannot get on TV.
 
-There are three channels: Snake, Sleigh Ride and Ski Runner (`CHANNELS` in `js/tv.js`). Each shows the best run of
+There are three channels: Snake, Jurtu Run and Ski Runner (`CHANNELS` in `js/tv.js`). Each shows the best run of
 today. The TV changes every day: on a day nobody has played a game yet, its channel shows another of the runs the
 server keeps ("Today's pick"), a different one each day and the same one for every visitor, and the TV starts on
 another channel each day. Days are UTC. With only one run saved for a game, its channel has nothing to change to. Only
