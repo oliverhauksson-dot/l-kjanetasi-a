@@ -100,4 +100,8 @@ if (window.Lang && Lang.add) Lang.add({
   '{a}, so Player {n} wins.': '{a}: gana el jugador {n}.',
   '2 players': '2 jugadores',
   'Points only count in games against the computer.': 'Los puntos solo cuentan en partidas contra la computadora.',
+  // Jurtu's practice round (js/practice.js). Short: two lines on a phone.
+  'Drag on the table to aim.': 'Arrastra sobre la mesa para apuntar.',
+  'Pull this bar down, and let go to shoot!': '¡Baja esta barra y suelta para tirar!',
+  'Now pot a ball. Any colour!': 'Ahora mete una bola. ¡De cualquier color!',
 });

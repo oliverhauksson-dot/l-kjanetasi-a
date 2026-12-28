@@ -21,6 +21,8 @@
   const ask = new URLSearchParams(location.search);
   const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   const touch = A ? A.touch : matchMedia('(pointer: coarse)').matches;
+  // On a Spanish page the words turn Spanish when they are shown (js/translate.js). inLang() is for a text that is typed letter by letter, put together or measured before that.
+  const inLang = (t) => (window.Lang && window.Lang.say ? window.Lang.say(t) : t);
 
   /* ---------- What it says ---------- */
   // [title, words, button]. The button can be left out.
@@ -172,10 +174,10 @@
     return {
       box, go, shut, aloud,
       open(l) {
-        title.textContent = l.title; pic.hidden = !l.card; pic.innerHTML = l.card ? picture(l.card) : '';
-        go.hidden = !l.button; go.textContent = l.button || ''; aloud.textContent = l.title + ' ' + l.words;
+        const said = inLang(l.words); title.textContent = l.title; pic.hidden = !l.card; pic.innerHTML = l.card ? picture(l.card) : '';
+        go.hidden = !l.button; go.textContent = l.button || ''; aloud.textContent = inLang(l.title) + ' ' + said;
         box.hidden = false;
-        return type(l.words);
+        return type(said);
       },
       close() { clearInterval(typing); box.hidden = true; aloud.textContent = ''; },
     };
@@ -316,7 +318,7 @@
     spot.addEventListener('click', () => {
       const n = hunted() + 1; keep((v) => { v.hunt = { day: today(), n }; });
       if (hiding && !box.hidden) hush();
-      spot.disabled = true; spot.classList.add('up'); H.act('cheer'); tag.textContent = SAY.found[n - 1] || SAY.found[2]; tag.hidden = false;
+      spot.disabled = true; spot.classList.add('up'); H.act('cheer'); tag.textContent = inLang(SAY.found[n - 1] || SAY.found[2]); tag.hidden = false;
       tag.style.marginLeft = 0; const r = tag.getBoundingClientRect(); tag.style.marginLeft = Math.max(6 - r.left, Math.min(0, document.documentElement.clientWidth - 6 - r.right)) + 'px'; // At the edge of a phone: moved in, so that it can be read.
       if (n < SPOTS.length) { sound([523, 659, 784]); setTimeout(() => spot.classList.add('down'), 1500); setTimeout(hide, 2000); return; }
       sound([523, 659, 784, 1047]); confetti(spot, 40);
@@ -436,12 +438,12 @@
     for (let i = 0; i < steps; i++) dots.append(el('i'));
     top.append(dots); box.append(top, words, caps, skip); box.insertAdjacentHTML('beforeend', TAIL); strip.append(J.el, box);
     hand.innerHTML = '<i class="coach-ring"></i>' + HAND; arrow.innerHTML = ARROW; show.append(way, hand, arrow);
-    let at = 0, praised = 0;
+    let at = 0, praised = 0, said = ''; // said: the line in the strip, as it was given to tell(). On a Spanish page the strip has it in Spanish.
     const T = {
       strip, show, skip, // The strip, what lies over the game, and the SKIP button.
-      get line() { return words.textContent; },
+      get line() { return said; },
       step(n) { at = n; [...dots.children].forEach((d, i) => { d.className = i < n ? 'done' : i === n ? 'on' : ''; }); },
-      tell(line, look, ms) { if (words.textContent !== line) words.textContent = line; J.act(look, ms, 'open'); },
+      tell(line, look, ms) { if (said !== line) words.textContent = said = line; J.act(look, ms, 'open'); },
       ask(line, keys) { strip.classList.remove('well', 'oops'); T.keys(keys); T.tell(line, 'talk', 1100); T.hush(); },
       well(enough) { strip.classList.add('well'); dots.children[at].className = 'done'; T.hush(); T.keys(''); T.tell(enough ? SAY.enough : SAY.well[praised++ % SAY.well.length], 'cheer', 1000); },
       oops(line) { strip.classList.add('oops'); T.hush(); T.keys(''); T.tell(line || SAY.oops, 'wow', 1300); },

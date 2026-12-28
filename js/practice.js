@@ -598,7 +598,7 @@
   // Jurtu stands on the How to play list, or on the line under the picture on a page that has no such list. A tap on him opens
   // the game like the page's own Play button does, with the practice round first, also for somebody who has played it before.
   const page = game.dataset.page, play = page && PLANS[page] && ($('main .play') || $('#dplay'));
-  const titles = [...document.querySelectorAll('main > h2')], how = titles.find((h) => h.textContent.trim() === SAY.howTo), after = how && how.nextElementSibling;
+  const titles = [...document.querySelectorAll('main > h2')], how = titles.find((h) => h.textContent.trim() === A.say(SAY.howTo)), after = how && how.nextElementSibling;
   const list = after && after.tagName === 'UL' ? after : null, shot = titles[0] && titles[0].previousElementSibling, spot = list || (shot && shot.matches('.shot') ? titles[0] : null);
   if (play && spot) {
     const root = el('div', 'mascot-guide' + (list ? '' : ' line')), me = el('button', 'mascot-me'), J = Me.jurtu(Me.wears());

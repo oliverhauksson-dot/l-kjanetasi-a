@@ -7,4 +7,10 @@ if (window.Lang && Lang.add) Lang.add({
   'a snowball': 'una bola de nieve',
   'an iceberg': 'un iceberg',
   'A falling snowball knocked you over after {n} m.': 'Una bola de nieve te tumbó a los {n} m.',
+  // Jurtu's practice round (js/practice.js). Short: two lines on a phone.
+  'Tap to jump!': '¡Toca para saltar!',
+  'Press Space to jump!': '¡Pulsa Espacio para saltar!',
+  'Hold it down to jump higher.': 'Mantén pulsado para saltar más alto.',
+  'Hold Space down to jump higher.': 'Mantén Espacio para saltar más alto.',
+  'Jump over three of these!': '¡Salta tres de estos!',
 });

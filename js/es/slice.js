@@ -44,4 +44,10 @@ if (window.Lang && Lang.add) Lang.add({
   '{a} A new Relax best!': '{a} ¡Nuevo récord en Relax!',
   '{a} Your Relax best is {n}.': '{a} Tu récord en Relax es {n}.',
   'I scored {n} in 60-Second Rush in Smoothie Slice on jurtu.com. Can you beat it?': 'Hice {n} puntos en 60 segundos en Smoothie Slice, en jurtu.com. ¿Puedes superarme?',
+  // Jurtu's practice round (js/practice.js). Short: two lines on a phone.
+  'Leave the chillies, and don\'t drop fruit!': 'Deja los chiles. ¡Que no se caiga la fruta!',
+  'Swipe through the fruit!': '¡Desliza para cortar la fruta!',
+  'Press, and swipe through the fruit!': '¡Mantén el clic y desliza sobre la fruta!',
+  'Three more. Two in one swipe is a combo!': 'Tres más. ¡Dos de un corte es un combo!',
+  'Never cut a red hot chilli! Five more fruit.': '¡Nunca cortes un chile rojo! Cinco frutas más.',
 });

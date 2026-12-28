@@ -26,4 +26,8 @@ if (window.Lang && Lang.add) Lang.add({
   'LEVELS': 'NIVELES',
   'ALL LEVELS': 'TODOS LOS NIVELES',
   '{n} of {n} cleared': '{n} de {n} superados',
+  // Jurtu's practice round (js/practice.js). Short: two lines on a phone.
+  'Hold to swing from the hook. Let go to fly!': 'Mantén para columpiarte. ¡Suelta para volar!',
+  'Hold Space to swing. Let go to fly!': 'Mantén Espacio: te columpias. ¡Suelta y vuela!',
+  'Grab the next hook, and get over the line!': 'Agarra otro gancho, ¡y cruza la meta!',
 });

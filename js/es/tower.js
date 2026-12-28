@@ -320,6 +320,14 @@ if (window.Lang && Lang.add) (() => {
     '{n} stars. For 3 stars, lose no lives. You have {n} of {n} stars.': '{n} estrellas. Para 3 estrellas, no pierdas ninguna vida. Tienes {n} de {n} estrellas.',
     '{n} star. For 3 stars, lose no lives. You have {n} of {n} stars.': '{n} estrella. Para 3 estrellas, no pierdas ninguna vida. Tienes {n} de {n} estrellas.',
     '{a} Most damage: {raw} ({b}).': '{a} Más daño: {raw} ({b}).',
+    // Jurtu's practice round (js/practice.js). Short: two lines on a phone.
+    'Tap here to build your first tower.': 'Toca aquí y construye tu primera torre.',
+    'Click here to build your first tower.': 'Haz clic aquí y construye tu primera torre.',
+    'Now press GO: here come the monsters!': 'Pulsa VAMOS: ¡ya vienen los monstruos!',
+    'Your tower shoots by itself. Watch!': 'Tu torre dispara sola. ¡Mira!',
+    'Now press UPGRADE.': 'Ahora pulsa MEJORAR.',
+    'You have coins. Tap your tower.': 'Tienes monedas. Toca tu torre.',
+    'You have coins. Click your tower.': 'Tienes monedas. Haz clic en tu torre.',
   };
   // The name of the map: a world and a place. SNOWY RIDGE: SIERRA NEVADA. The four forms: el, la, los, las.
   const places = { PASS: ['PASO', 0], VALLEY: ['VALLE', 0], HILLS: ['COLINAS', 3], WOODS: ['BOSQUE', 0], RIDGE: ['SIERRA', 1], FIELDS: ['CAMPOS', 2], CANYON: ['BARRANCO', 0], TRAIL: ['SENDERO', 0] };

@@ -8,4 +8,10 @@ if (window.Lang && Lang.add) Lang.add({
   'THAT IS YOU! YOUR RECORD: {n}': '¡ERES TÚ! TU RÉCORD: {n}',
   'BEAT {n} TO TAKE THE CROWN': 'SUPERA {n} Y LLÉVATE LA CORONA',
   'You filled the whole board!': '¡Llenaste todo el tablero!',
+  // Jurtu's practice round (js/practice.js). Short: two lines on a phone.
+  'Turn before you reach a wall. Once more.': 'Gira antes de llegar a la pared. Otra vez.',
+  'Swipe to turn.': 'Desliza para girar.',
+  'Turn with the arrow keys.': 'Gira con las flechas.',
+  'Now eat the fruit!': '¡Ahora come la fruta!',
+  'Two more! Don\'t hit your own tail.': '¡Dos más! No choques con tu cola.',
 });

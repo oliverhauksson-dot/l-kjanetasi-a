@@ -68,4 +68,12 @@ if (window.Lang && Lang.add) Lang.add({
   'Jurtu got you with "{a}".': 'Jurtu te engañó con "{a}".',
   'The next word was {a}.': 'La siguiente palabra era {a}.',
   'I said back {n} words in a row in Reaction Chain on jurtu.com, while Jurtu tried to trick me. Can you beat it?': 'Repetí {n} palabras seguidas en Reaction Chain en jurtu.com, mientras Jurtu intentaba engañarme. ¿Puedes superarlo?',
+  // Jurtu's practice round (js/practice.js). Short: two lines on a phone.
+  'Three times wrong. Listen once more!': 'Tres errores. ¡Escucha otra vez!',
+  'Listen to me, then tap the same word!': '¡Escúchame y toca la misma palabra!',
+  'Listen to me, then click the same word!': '¡Escúchame y haz clic en la misma palabra!',
+  'Now two words. Tap both, in the same order!': 'Ahora dos palabras. ¡Tócalas en orden!',
+  'Now two words. Click both, in the same order!': 'Ahora dos palabras. ¡Haz clic en orden!',
+  'And three! The chain gets longer and longer.': '¡Y tres! La cadena crece y crece.',
+  'Careful, a trick! Now YES means NO.': '¡Ojo, un truco! Ahora SÍ es NO.',
 });

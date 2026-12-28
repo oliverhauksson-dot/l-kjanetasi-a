@@ -665,6 +665,7 @@ html.lock:has(#ov[hidden]) .toast.in { opacity: 0; } /* Not over a game that is 
 }
 .marquee h1 .tagline { width: 31.2em; max-width: 100%; padding-right: 20.5%; } /* 30 letters at 1.04em each */
 html[lang="es"] .marquee h1 .tagline { width: auto; padding-right: 0; } /* The Spanish line is a bit longer. */
+@media (max-width: 343px) { html[lang="es"] .marquee h1 .tagline { font-size: 8.6px; letter-spacing: 0; } } /* On the narrowest phones it would end behind Jurtu (js/mascot.js). */
 .daily > div:not(.who) > .dtag { word-spacing: .73em; } /* these two lines have many spaces, and a pixel space was a whole letter wide */
 .party .dtag { word-spacing: .62em; }
 .daily .dwords { padding-right: 6%; }

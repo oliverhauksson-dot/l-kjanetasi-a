@@ -73,4 +73,12 @@ if (window.Lang && Lang.add) Lang.add({
   'You scored {n} out of 300, with {n} strike and {n} spares.': 'Hiciste {n} de 300 puntos, con {n} strike y {n} spares.',
   'You scored {n} out of 300, with {n} strikes and {n} spares.': 'Hiciste {n} de 300 puntos, con {n} strikes y {n} spares.',
   'PLAY FREE ON JURTU.COM': 'JUEGA GRATIS EN JURTU.COM',
+  // Jurtu's practice round (js/practice.js). Short: two lines on a phone.
+  'The gutter! Once more, straight up.': '¡A la canaleta! Otra vez, derecho arriba.',
+  'Swipe up to throw the ball!': '¡Desliza arriba para lanzar la bola!',
+  'Drag up with the mouse to throw the ball!': '¡Arrastra arriba con el ratón para lanzar!',
+  'You get two balls in every round.': 'Tienes dos bolas en cada ronda.',
+  'Now throw at the pins that still stand.': 'Ahora tira los pinos que quedan de pie.',
+  'Ten new pins. Throw again!': 'Diez pinos nuevos. ¡Lanza otra vez!',
+  'A fast swipe is a fast ball. Get all ten!': 'Desliza rápido: bola rápida. ¡Tira los diez!',
 });

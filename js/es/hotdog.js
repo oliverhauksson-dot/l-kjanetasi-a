@@ -165,6 +165,15 @@ if (window.Lang && Lang.add) (() => {
     'Even fewer thieves': 'Todavía menos ladrones',
     'Extra heart': 'Corazón extra',
     '4 hearts, not 3': '4 corazones, no 3',
+    // Jurtu's practice round (js/practice.js). Short: two lines on a phone.
+    'A customer! Drag a bun onto the board.': '¡Un cliente! Arrastra un pan a la tabla.',
+    'A customer! Press 1 for a bun, or drag it.': '¡Un cliente! Pulsa 1 o arrastra un pan.',
+    'Now a hot sausage from the pot.': 'Ahora una salchicha caliente de la olla.',
+    'Now a hot sausage: press 4, or drag it.': 'Ahora una salchicha: pulsa 4 o arrástrala.',
+    'Look at the bubble: ketchup, please!': 'Mira el pedido: ¡kétchup, por favor!',
+    'Look at the bubble: ketchup! Press 5.': 'Mira el pedido: ¡kétchup! Pulsa 5.',
+    'Done! Drag the hot dog to the customer.': '¡Listo! Arrastra el hot dog al cliente.',
+    'Done! Give it away with Q, W or E.': '¡Listo! Entrégalo con Q, W o E.',
   };
   // What goes on a hot dog. In an order it is written small: "No raw onion, please!".
   const foods = {

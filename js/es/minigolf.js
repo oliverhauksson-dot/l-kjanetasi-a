@@ -84,4 +84,8 @@ if (window.Lang && Lang.add) Lang.add({
   '{n} over par': '{n} sobre par',
   '{n} under par': '{n} bajo par',
   '{a} Best bot: {raw} with {n}.': '{a} Mejor bot: {raw} con {n}.',
+  // Jurtu's practice round (js/practice.js). Short: two lines on a phone.
+  'Pull back, and let go to hit the ball.': 'Tira hacia atrás y suelta para golpear.',
+  'Press, pull back and let go.': 'Pulsa, tira hacia atrás y suelta.',
+  'Pull to the side to aim. Get it in the hole!': 'Apunta tirando a un lado. ¡Métela en el hoyo!',
 });

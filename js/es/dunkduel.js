@@ -210,6 +210,15 @@ if (window.Lang && Lang.add) (() => {
     '{a} win the rookie cup': '{a} gana la copa novato',
     '{a} win the pro cup': '{a} gana la copa pro',
     '{a} win the legend cup': '{a} gana la copa leyenda',
+    // Jurtu's practice round (js/practice.js). Short: two lines on a phone.
+    'Lost this one. Once more!': 'Esta se perdió. ¡Otra vez!',
+    'Hold an arrow to run.': 'Mantén una flecha para correr.',
+    'Run with A and D.': 'Corre con A y D.',
+    'Take the ball. Hold SHOOT, let go on green!': 'Toma el balón. Mantén TIRO y suelta en verde.',
+    'Take the ball. Hold Space, let go on green!': 'Toma el balón. Mantén Espacio, suelta en verde.',
+    'Your rival has the ball. Get close, and STEAL!': '¡Balón del rival! Acércate y pulsa ROBAR.',
+    'Your rival has it. Get close: Space steals!': 'Lo tiene tu rival. Acércate: ¡Espacio roba!',
+    'Now score a basket!': '¡Ahora mete una canasta!',
   };
   // The super powers. Used in a match, their name stands large over the court, with a "!".
   const supers = {

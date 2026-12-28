@@ -73,4 +73,10 @@ if (window.Lang && Lang.add) Lang.add({
   'Back to the start screen?': '¿Volver al inicio?',
   "This run's points won't be saved.": 'No se guardarán los puntos de esta partida.',
   'YES': 'SÍ',
+  // Jurtu's practice round (js/practice.js). Short: two lines on a phone.
+  'Somebody cut your line. Once more!': 'Alguien cortó tu rastro. ¡Otra vez!',
+  'Drag to steer, and leave your own land.': 'Arrastra para girar y sal de tu terreno.',
+  'Steer with the arrows. Leave your own land.': 'Gira con las flechas y sal de tu terreno.',
+  'Now make a loop, back home to your land!': '¡Da la vuelta y regresa a tu terreno!',
+  'All of that is yours now! Make a bigger loop.': '¡Todo eso ya es tuyo! Da una vuelta más grande.',
 });

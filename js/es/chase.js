@@ -8,4 +8,10 @@ if (window.Lang && Lang.add) Lang.add({
   'BOOST!': '¡TURBO!',
   'CRASH +{n}': 'CHOQUE +{n}',
   'The police caught you after {n} seconds. Score {n}.': 'La policía te atrapó a los {n} segundos. Puntos: {n}.',
+  // Jurtu's practice round (js/practice.js). Short: two lines on a phone.
+  'Drag where you want to drive.': 'Arrastra hacia donde quieras ir.',
+  'Drive with the arrow keys.': 'Conduce con las flechas.',
+  'Now turn: drag to the side.': 'Ahora gira: arrastra hacia un lado.',
+  'Now turn into another street.': 'Ahora gira hacia otra calle.',
+  'Here come the police! Stay free, grab coins.': '¡Viene la policía! Escapa y junta monedas.',
 });

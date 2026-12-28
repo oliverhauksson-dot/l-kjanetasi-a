@@ -139,4 +139,11 @@ if (window.Lang && Lang.add) Lang.add({
   '{raw}: P{n} of {n}. {a} (+{n} s jump start)': '{raw}: {n}.º de {n}. {a} (+{n} s por salida adelantada)',
   'Best lap {n}.': 'Mejor vuelta: {n}.',
   'No clean lap (all were cut).': 'Ninguna vuelta limpia (todas anuladas).',
+  // Jurtu's practice round (js/practice.js). Short: two lines on a phone.
+  'Wait for the lights. Your car drives by itself.': 'Espera el semáforo. Tu auto acelera solo.',
+  'When the red lights go out, hold ↑ for gas!': 'Cuando se apague el rojo, ¡mantén ↑!',
+  'Hold the arrows to steer. Stay on the road!': 'Mantén las flechas para girar. ¡No te salgas!',
+  'Steer with ← and →. Stay on the road!': 'Gira con ← y →. ¡No te salgas!',
+  'Here comes a corner. Hold BRAKE first!': 'Viene una curva. ¡Primero mantén FRENO!',
+  'Here comes a corner. Hold ↓ to brake first!': 'Viene una curva. ¡Primero frena con ↓!',
 });

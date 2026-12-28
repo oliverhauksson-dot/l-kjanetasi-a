@@ -282,6 +282,7 @@
 .mascot-me:hover .mascot-ask { filter: brightness(1.08); }
 .mascot-guide.line .mascot-me { bottom: 0; }
 @media (max-width: 345px) { .mascot-guide .jurtu { --s: 2px; } }
+@media (max-width: 329px) { html[lang="es"] .mascot-ask { padding: 8px 6px; font-size: 9px; } } /* So it doesn't lie on the heading beside it. */
 
 /* ---------- Players who asked for less motion: Jurtu stands still ---------- */
 @media (prefers-reduced-motion: reduce) {

@@ -5,4 +5,9 @@ if (window.Lang && Lang.add) Lang.add({
   'Hidden card': 'Carta tapada',
   'Cleared!': '¡Completado!',
   'All {n} pairs in {n} moves.': 'Las {n} parejas en {n} jugadas.',
+  // Jurtu's practice round (js/practice.js). Short: two lines on a phone.
+  'Tap this card.': 'Toca esta carta.',
+  'Click this card.': 'Haz clic en esta carta.',
+  'Its twin is here. Turn it over!': 'Su pareja está aquí. ¡Dale la vuelta!',
+  'Find a pair yourself. Remember what you see!': 'Busca tú otra pareja. ¡Recuerda lo que ves!',
 });

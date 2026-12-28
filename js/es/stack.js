@@ -16,4 +16,9 @@ if (window.Lang && Lang.add) Lang.add({
   '{n} perfect drops.': '{n} caídas perfectas.',
   '{n} perfect drop, best combo {n}.': '{n} caída perfecta, mejor combo {n}.',
   '{n} perfect drops, best combo {n}.': '{n} caídas perfectas, mejor combo {n}.',
+  // Jurtu's practice round (js/practice.js). Short: two lines on a phone.
+  'Tap to drop the block.': 'Toca para soltar el bloque.',
+  'Press Space to drop the block.': 'Pulsa Espacio para soltar el bloque.',
+  'What hangs over the edge is cut off. Three more!': 'Lo que sobresale se corta. ¡Tres más!',
+  'Now a perfect one, exactly on top!': '¡Ahora uno perfecto, justo encima!',
 });

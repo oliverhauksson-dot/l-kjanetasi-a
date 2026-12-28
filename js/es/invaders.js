@@ -6,4 +6,10 @@ if (window.Lang && Lang.add) Lang.add({
   'WAVE {n}': 'OLEADA {n}',
   'The aliens landed. Score {n}.': 'Los aliens aterrizaron. Puntos: {n}.',
   'Your last ship was hit. Score {n}.': 'Le dieron a tu última nave. Puntos: {n}.',
+  // Jurtu's practice round (js/practice.js). Short: two lines on a phone.
+  'Drag to move your ship.': 'Arrastra para mover tu nave.',
+  'Move your ship with the mouse or the arrows.': 'Mueve tu nave con el ratón o las flechas.',
+  'Tap to shoot. Hit an alien!': 'Toca para disparar. ¡Dale a un alien!',
+  'Hit an alien! Space or a click shoots.': '¡Dale a un alien! Dispara con Espacio o clic.',
+  'Three more! Stay away from their bombs.': '¡Tres más! Esquiva sus bombas.',
 });

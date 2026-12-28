@@ -74,4 +74,11 @@ if (window.Lang && Lang.add) Lang.add({
   'You lose': 'Perdiste',
   'Player {n} wins {n} - {n}.': 'Gana el jugador {n}, {n} - {n}.',
   'PLAYER {n} WINS!': '¡GANA EL JUGADOR {n}!',
+  // Jurtu's practice round (js/practice.js). Short: two lines on a phone.
+  'Too early, twice! Wait for the green lights.': '¡Muy pronto, dos veces! Espera el verde.',
+  'Tap to start.': 'Toca para empezar.',
+  'Press Space to start.': 'Pulsa Espacio para empezar.',
+  'Wait for the GREEN lights. Then tap, fast!': 'Espera las luces VERDES y toca, ¡rápido!',
+  'Wait for the GREEN lights. Then click, fast!': 'Espera las luces VERDES y haz clic, ¡rápido!',
+  'Once more. Can you be faster?': 'Otra vez. ¿Puedes ir más rápido?',
 });

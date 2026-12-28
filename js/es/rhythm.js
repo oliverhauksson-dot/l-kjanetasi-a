@@ -105,4 +105,8 @@ if (window.Lang && Lang.add) Lang.add({
   'NEXT LEVEL': 'SIGUIENTE',
   'REPLAY': 'REPETIR',
   'Score {n} · best combo {n} · {n} coins.': 'Puntos: {n} · mejor combo: {n} · {n} monedas.',
+  // Jurtu's practice round (js/practice.js). Short: two lines on a phone.
+  'Tap to jump over the spikes!': '¡Toca para saltar los pinchos!',
+  'Press Space to jump over the spikes!': '¡Pulsa Espacio para saltar los pinchos!',
+  'Yes! Listen to the beat. Jump four more times.': '¡Sí! Escucha el ritmo. Salta cuatro veces más.',
 });

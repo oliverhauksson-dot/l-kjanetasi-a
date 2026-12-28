@@ -5,4 +5,9 @@ if (window.Lang && Lang.add) Lang.add({
   'YOU': 'TÚ',
   'CPU ({n} WINS)': 'CPU (HASTA {n})',
   'The computer reached {n}. You scored {n}.': 'La computadora llegó a {n}. Marcaste {n}.',
+  // Jurtu's practice round (js/practice.js). Short: two lines on a phone.
+  'Drag up and down to move your bat.': 'Arrastra arriba y abajo para mover tu pala.',
+  'Move your bat with the mouse or the arrows.': 'Mueve tu pala con el ratón o las flechas.',
+  'Now hit the ball back!': '¡Ahora devuelve la pelota!',
+  'Two more! Past the other bat is a point.': '¡Dos más! Si pasa la otra pala, es punto.',
 });

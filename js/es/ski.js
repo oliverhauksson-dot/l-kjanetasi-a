@@ -203,4 +203,10 @@ if (window.Lang && Lang.add) Lang.add({
   'You skied into the church': 'Chocaste con la iglesia',
   'You skied into a house': 'Chocaste con una casa',
   'You came up short on the gap jump': 'No llegaste al otro lado del hueco',
+  // Jurtu's practice round (js/practice.js). Short: two lines on a phone.
+  'First comes a big ski jump. Fly!': 'Primero, un gran salto de esquí. ¡Vuela!',
+  'Hold the left or the right side to steer.': 'Mantén el lado izquierdo o derecho para girar.',
+  'Steer with the arrow keys.': 'Gira con las flechas.',
+  'Swipe up, hold a moment, and lift to jump!': 'Desliza arriba, aguanta un poco, ¡y suelta!',
+  'Hold Space, and let go to jump!': '¡Mantén Espacio y suelta para saltar!',
 });

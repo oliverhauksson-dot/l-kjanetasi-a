@@ -458,4 +458,14 @@ if (window.Lang && Lang.add) Lang.add({
   'UFO Fish': 'Pez ovni', 'It only wanted to ask for the way home.': 'Solo quería preguntar cómo volver a casa.',
   'Planet Fish': 'Pez planeta', "It has its own moon. You don't.": 'Tiene su propia luna. Tú no.',
   'Black Hole Fish': 'Pez agujero negro', 'It eats everything. Even the end of this sent': 'Se come todo. Hasta el final de esta fra',
+  // Jurtu's practice round (js/practice.js). Short: two lines on a phone.
+  'Hold to swing the rod back. Let go to cast.': 'Mantén pulsado y suelta para lanzar.',
+  'Hold Space, and let go to cast.': 'Mantén Espacio y suelta para lanzar.',
+  'Now! Tap!': '¡Ahora! ¡Toca!',
+  'Now! Press Space!': '¡Ahora! ¡Pulsa Espacio!',
+  'Wait until the float goes under...': 'Espera a que se hunda el flotador...',
+  'It got away. Cast again!': 'Se escapó. ¡Lanza otra vez!',
+  'Now wait for a bite, and hook it.': 'Espera a que pique uno y engánchalo.',
+  'Hold to reel it in. Line too red? Let go!': 'Mantén para recoger. ¿Hilo rojo? ¡Suelta!',
+  'Hold Space to reel in. Line too red? Let go!': 'Espacio para recoger. ¿Hilo rojo? ¡Suelta!',
 });

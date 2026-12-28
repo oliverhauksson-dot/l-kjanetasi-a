@@ -40,4 +40,9 @@ if (window.Lang && Lang.add) Lang.add({
   'You beat the computer!': '¡Le ganaste a la computadora!',
   'You won the match {n}-{n}! Points: {n}.': '¡Ganaste el partido {n}-{n}! Puntos: {n}.',
   'The computer won {n}-{n}. Points: {n}.': 'La computadora ganó {n}-{n}. Puntos: {n}.',
+  // Jurtu's practice round (js/practice.js). Short: two lines on a phone.
+  'Tap to serve.': 'Toca para sacar.',
+  'Click or press Space to serve.': 'Haz clic o pulsa Espacio para sacar.',
+  'Get behind the ball. Your bat swings by itself!': 'Sigue la bola. ¡La raqueta golpea sola!',
+  'Now win a point!': '¡Ahora gana un punto!',
 });

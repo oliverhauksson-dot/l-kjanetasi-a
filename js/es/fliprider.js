@@ -178,4 +178,11 @@ if (window.Lang && Lang.add) Lang.add({
   'no crash, secret gem': 'sin caídas, gema secreta',
   'every coin, secret gem': 'todas las monedas, gema secreta',
   'no crash, every coin, secret gem': 'sin caídas, todas las monedas, gema secreta',
+  // Jurtu's practice round (js/practice.js). Short: two lines on a phone.
+  'First, turn your phone sideways!': 'Primero, ¡pon tu teléfono de lado!',
+  'Hold this pedal: gas!': 'Mantén este pedal: ¡gas!',
+  'Hold ↑ for gas!': 'Mantén ↑: ¡gas!',
+  'A jump! LEAN to land on both wheels.': '¡Un salto! INCLINA para caer en las dos ruedas.',
+  'A jump! Lean with ← → to land flat.': '¡Un salto! Inclínate con ← → para caer bien.',
+  'Now ride to the first flag!': '¡Ahora llega a la primera bandera!',
 });

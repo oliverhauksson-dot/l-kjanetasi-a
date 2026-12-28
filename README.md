@@ -117,11 +117,13 @@ What is missing? Open a Spanish page, play a bit, open the browser's console and
 
 The how-to-play pages are written out in Spanish, one file per game: `es/games/<id>.html`, a copy of `games/<id>.html` with every text in Spanish (the texts for Google at the top too). Each has its own picture with Spanish words in it, `images/es/<id>.jpg` (1200 x 630, like the English one in `images/games/`). A picture further down in a guide needs a Spanish copy only if it has words in it: `images/es/<id>/<name>.jpg`, the same size as the English one in `images/guides/`. Change both when a game changes, and the date at the top of the Spanish one. A game without a Spanish page opens its English one, and its card in `es/games/index.html` says so by itself. The menus, the sitemap, the offline copy and the links between the two languages follow by themselves.
 
+Jurtu the mascot speaks Spanish too. What he says anywhere (the `SAY` lists and the seasons in `js/mascot.js` and `js/practice.js`) is in `_data/es/scripts.json`. The lines of a game's practice round are in `js/es/<id>.js` with the other words of that game (Word Guesser, Word Ladder and Higher or Lower have a list with only these lines). His strip above a game holds two short lines, about 45 letters. His bubble on the front page also shows the text of a new game's card, so keep that one under 75 letters.
+
 Jurtu Rivals has a page of its own in Spanish as well: `es/rivals/index.html` is written out like a how-to-play page, its picture is `images/es/rivals.jpg`, and the words that `js/rivals.js` shows are in `js/es/rivals.js`. A friend gets the link in the language of the page it was sent from.
 
 The language button and the question at the top ("¿Quieres jugar en español?") are in `_includes/nav.html` and `js/lang.js`. The choice is kept on the device. Nobody is sent to the other language because of their browser, only because of what they picked.
 
-Still in English on the Spanish pages: Word Guesser, Word Ladder, Higher or Lower and Útlendingaleikurinn (they are about English words and questions), Fishing, Wingsuit and Manhattan Landscape (not done yet), the stories about how the games work, and About, What's new, Contact, Terms and Privacy. The Spanish pages have no ads until somebody who speaks Spanish has read them: Google doesn't allow ads on pages with texts nobody has checked. To turn the ads on, take `ads="off"` out of the pages in `es/`.
+Still in English on the Spanish pages: Word Guesser, Word Ladder, Higher or Lower and Útlendingaleikurinn (they are about English words and questions), Wingsuit and Manhattan Landscape (not done yet), the stories about how the games work, and About, What's new, Contact, Terms and Privacy. The Spanish pages have no ads until somebody who speaks Spanish has read them: Google doesn't allow ads on pages with texts nobody has checked. To turn the ads on, take `ads="off"` out of the pages in `es/`.
 
 ### Adding a story
 
