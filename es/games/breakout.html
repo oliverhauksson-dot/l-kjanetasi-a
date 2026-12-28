@@ -1,0 +1,199 @@
+---
+updated: 2026-12-28
+---
+{% capture html %}<!doctype html>
+<html lang="es">
+<head>
+{% include head-top.html %}
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Breakout: juego gratis de romper ladrillos | jurtu.com</title>
+<meta name="description" content="Breakout, el clásico juego de romper ladrillos, gratis online. Con una guía de 2,250 partidas de prueba: dónde golpear la bola y por qué funciona el túnel.">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta property="og:site_name" content="jurtu.com">
+<meta property="og:title" content="Breakout: juego gratis de romper ladrillos | jurtu.com">
+<meta property="og:description" content="Breakout, el clásico juego de romper ladrillos, gratis online. Con una guía de 2,250 partidas de prueba: dónde golpear la bola y por qué funciona el túnel.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://jurtu.com/es/games/breakout.html">
+<meta property="og:image" content="https://jurtu.com/images/es/breakout.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Pantalla del juego Breakout en jurtu.com">
+<meta name="twitter:card" content="summary_large_image">
+{% include head-end.html root="../../" ads="off" %}
+{% include game-head.html root="../../" %}
+<link rel="canonical" href="https://jurtu.com/es/games/breakout.html">
+<script type="application/ld+json">
+[
+  {
+    "@context": "https://schema.org",
+    "@type": "VideoGame",
+    "name": "Breakout",
+    "url": "https://jurtu.com/es/games/breakout.html",
+    "description": "Haz rebotar la bola en tu barra y rompe todos los ladrillos. Cada muro nuevo es más rápido.",
+    "genre": [
+      "Arcade",
+      "Romper ladrillos"
+    ],
+    "gamePlatform": "Web browser",
+    "applicationCategory": "Game",
+    "operatingSystem": "Any",
+    "isAccessibleForFree": true,
+    "image": "https://jurtu.com/images/es/breakout.jpg",
+    "inLanguage": "es",
+    "playMode": "SinglePlayer",
+    "numberOfPlayers": {
+      "@type": "QuantitativeValue",
+      "value": 1
+    },
+    "keywords": "Breakout, romper ladrillos, juego de ladrillos, juego de breakout, estilo arkanoid, gratis, juego de navegador, sin descargas, jugar online, jugar en el teléfono, sin registro",
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    },
+    "potentialAction": {
+      "@type": "PlayAction",
+      "target": "https://jurtu.com/es/games/breakout.html"
+    },
+    "isPartOf": {
+      "@type": "WebSite",
+      "name": "jurtu.com",
+      "url": "https://jurtu.com/"
+    },
+    "screenshot": {
+      "@type": "ImageObject",
+      "url": "https://jurtu.com/images/es/breakout.jpg",
+      "width": 1200,
+      "height": 630,
+      "caption": "Breakout en jurtu.com"
+    },
+    "author": {
+      "@type": "Organization",
+      "name": "jurtu.com",
+      "url": "https://jurtu.com/"
+    },
+    "publisher": {
+      "@type": "Organization",
+      "@id": "https://jurtu.com/#org",
+      "name": "jurtu.com",
+      "url": "https://jurtu.com/",
+      "logo": {
+        "@type": "ImageObject",
+        "url": "https://jurtu.com/icons/icon-512.png",
+        "width": 512,
+        "height": 512
+      }
+    }
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    "itemListElement": [
+      {
+        "@type": "ListItem",
+        "position": 1,
+        "name": "jurtu.com",
+        "item": "https://jurtu.com/es/"
+      },
+      {
+        "@type": "ListItem",
+        "position": 2,
+        "name": "Breakout",
+        "item": "https://jurtu.com/es/games/breakout.html"
+      }
+    ]
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "¿Cuántas vidas tengo?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Tienes 3 bolas para toda la partida, no 3 para cada muro. No hay bolas extra."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "¿Qué pasa cuando rompo todos los ladrillos?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Aparece un muro nuevo de 40 ladrillos. La bola sale más rápido que en el muro anterior, y cada ladrillo vale 10 puntos más."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "¿Por qué mi bola solo sube y baja?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Porque siempre cae en el centro de la barra. Muévete un poco hacia un lado, para que caiga a medio camino del borde, y volverá a salir inclinada."
+        }
+      }
+    ]
+  }
+]
+</script>
+</head>
+<body>
+<main>
+{% include nav.html root="../../" back="◀ ALL GAMES" %}
+<h1>Breakout</h1>
+<p>No dejes caer la bola: devuélvela con tu barra y rompe todos los ladrillos. Tienes 3 bolas para toda la partida, y cada muro nuevo trae una más rápida.</p>
+<button class="play" type="button" data-game="breakout">▶ JUGAR BREAKOUT</button>
+<button class="shot" type="button" data-game="breakout" aria-label="Jugar Breakout"><img src="../../images/es/breakout.jpg" alt="Pantalla del juego Breakout en jurtu.com" width="1200" height="630" decoding="async"></button>
+<h2>Apuntas con la barra</h2>
+<p>La bola no rebota en la barra como en una pared. Solo cuenta el punto donde cae. En el centro sale recta hacia arriba. A medio camino del borde sale a 30 grados, y en el borde mismo a 60. No importa de dónde venía. Así que, cada vez que baja la bola, tú decides adónde va después.</p>
+<p>Mueve la barra con el mouse o con las flechas. En un teléfono arrastras, y tu pulgar puede estar en cualquier parte, también debajo del juego, para que no tape la barra.</p>
+<h2>Cinco costumbres, 150 partidas cada una</h2>
+<p>Pusimos a un pequeño programa a romper el primer muro una y otra vez. Nunca falla la bola, pero tiene una costumbre: siempre la golpea con la misma parte de la barra. Esto es lo que tardó una partida típica en romper los 40 ladrillos.</p>
+<div class="tablewrap"><table class="facts">
+<thead><tr><th>Parte de la barra</th><th class="n">Tiempo</th><th class="n">Golpes</th></tr></thead>
+<tbody>
+<tr><td>El centro exacto</td><td class="n">no termina nunca</td><td class="n">no termina nunca</td></tr>
+<tr><td>A un cuarto del camino al borde</td><td class="n">72 segundos</td><td class="n">43</td></tr>
+<tr><td>A medio camino del borde</td><td class="n">62 segundos</td><td class="n">31</td></tr>
+<tr><td>Cerca del borde</td><td class="n">75 segundos</td><td class="n">28</td></tr>
+<tr><td>Cada vez una parte distinta</td><td class="n">66 segundos</td><td class="n">35</td></tr>
+</tbody></table></div>
+<p>El centro es una trampa. La bola sube recta y baja recta por el mismo hueco, para siempre. Paramos esas partidas a los 400 segundos, y todavía quedaban 34 de los 40 ladrillos. Lo más rápido fue a medio camino. Cerca del borde necesitas menos golpes, pero la bola da un rodeo largo y es más fácil que se te escape.</p>
+<div class="figs">
+<figure><img src="../../images/es/breakout/aim.jpg" alt="Líneas de puntos desde la barra: recta hacia arriba desde el centro, 30 grados desde la mitad y 60 grados desde el borde" width="900" height="825" loading="lazy" decoding="async"><figcaption>La misma barra, tres direcciones. La bola que sale del borde hasta toca la pared del costado al subir.</figcaption></figure>
+<figure><img src="../../images/es/breakout/tunnel.jpg" alt="La bola rebota entre el techo y la parte de arriba del muro, después de pasar por un hueco a la izquierda" width="900" height="825" loading="lazy" decoding="async"><figcaption>Por el hueco y por encima del muro. Aquí arriba la bola trabaja sola y no se puede perder.</figcaption></figure>
+</div>
+<h2>Por qué funciona el túnel</h2>
+<p>El mejor momento de Breakout es cuando la bola se cuela por un hueco y empieza a rebotar entre el techo y la fila de arriba. Contamos los ladrillos en otras 1,500 partidas, mientras quedaba en pie al menos la mitad del muro. Cuando la bola se quedó debajo del muro, rompió 1.2 ladrillos en promedio antes de volver a la barra. Cuando pasó por encima, rompió 3.7. El mejor viaje de todos se llevó 20 ladrillos de una vez.</p>
+<p>Hay otra razón para querer el túnel. La bola se acelera un 2% cada vez que toca tu barra, y solo entonces. Los ladrillos que caen mientras la bola está allá arriba no la hacen más rápida.</p>
+<p>Así que elige un lado y manda la bola al mismo lugar hasta que las cinco filas tengan un hueco. Después, solo deja la barra debajo del hueco y espera.</p>
+<h2>Cuánto vale cada muro</h2>
+<p>Un ladrillo vale 10 puntos por el número del muro. La bola sale más rápido en cada muro nuevo, hasta el muro 10. De ahí en adelante va a toda velocidad desde el primer segundo.</p>
+<div class="tablewrap"><table class="facts">
+<thead><tr><th>Muro</th><th class="n">Velocidad al empezar</th><th class="n">Un ladrillo</th><th class="n">Tus puntos al terminarlo</th></tr></thead>
+<tbody>
+<tr><td>1</td><td class="n">100%</td><td class="n">10</td><td class="n">400</td></tr>
+<tr><td>2</td><td class="n">110%</td><td class="n">20</td><td class="n">1,200</td></tr>
+<tr><td>3</td><td class="n">121%</td><td class="n">30</td><td class="n">2,400</td></tr>
+<tr><td>4</td><td class="n">131%</td><td class="n">40</td><td class="n">4,000</td></tr>
+<tr><td>5</td><td class="n">141%</td><td class="n">50</td><td class="n">6,000</td></tr>
+<tr><td>10</td><td class="n">193%</td><td class="n">100</td><td class="n">22,000</td></tr>
+</tbody></table></div>
+<p>Puedes leer tus puntos como un mapa: 5,000 puntos significa que estabas a la mitad del muro 5. Y cuando pierdes una bola, la siguiente vuelve a salir a la velocidad lenta, así que una bola perdida también es una oportunidad para calmarte.</p>
+<h2>Preguntas</h2>
+<h3>¿Cuántas vidas tengo?</h3>
+<p>Tienes 3 bolas para toda la partida, no 3 para cada muro. No hay bolas extra.</p>
+<h3>¿Qué pasa cuando rompo todos los ladrillos?</h3>
+<p>Aparece un muro nuevo de 40 ladrillos. La bola sale más rápido que en el muro anterior, y cada ladrillo vale 10 puntos más.</p>
+<h3>¿Por qué mi bola solo sube y baja?</h3>
+<p>Porque siempre cae en el centro de la barra. Muévete un poco hacia un lado, para que caiga a medio camino del borde, y volverá a salir inclinada.</p>
+<h2>Cuatro noches antes de Apple</h2>
+<p>Breakout es una máquina arcade de Atari de 1976. Nolan Bushnell y Steve Bristow querían una especie de Pong para una sola persona, contra un muro de ladrillos. Steve Jobs, que trabajaba en Atari, prometió una primera versión en cuatro días y le pidió ayuda a su amigo Steve Wozniak. Wozniak la construyó en cuatro noches, además de su trabajo normal. Usaba tan pocas piezas que Atari no pudo fabricarla así y tuvo que diseñar su propia versión. En 1976, el año en que salió Breakout, los dos amigos fundaron Apple.</p>
+<p class="muted">Guía comprobada con el juego el 27 de diciembre de 2026.</p>
+<h2>Más juegos</h2>
+<p>{% include game-links.html path="../../games/" skip="breakout" %}</p>
+<p class="muted"><a href="../../about.html">Acerca de</a> · <a href="../../whats-new.html">Novedades</a> · <a href="../../quiz/">Archivo de trivias</a> · <a href="../../contact.html">Contacto</a> · <a href="../../terms.html">Términos</a> · <a href="../../privacy.html">Política de privacidad</a></p>
+</main>
+{% include game-screen.html id="breakout" %}
+</body>
+</html>
+{% endcapture %}{% include spanish.html root="../../" home="../" %}

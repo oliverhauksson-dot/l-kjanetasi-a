@@ -1,0 +1,204 @@
+---
+updated: 2026-12-28
+---
+{% capture html %}<!doctype html>
+<html lang="es">
+<head>
+{% include head-top.html %}
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Laberinto glotón: juego gratis con fantasmas | jurtu.com</title>
+<meta name="description" content="Cómete todas las bolitas mientras te persiguen cuatro fantasmas, y luego persíguelos tú. Juego de laberinto gratis, con una guía de qué hace cada fantasma.">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta property="og:site_name" content="jurtu.com">
+<meta property="og:title" content="Laberinto glotón: juego gratis con fantasmas | jurtu.com">
+<meta property="og:description" content="Cómete todas las bolitas mientras te persiguen cuatro fantasmas, y luego persíguelos tú. Juego de laberinto gratis, con una guía de qué hace cada fantasma.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://jurtu.com/es/games/muncher.html">
+<meta property="og:image" content="https://jurtu.com/images/es/muncher.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Pantalla del juego Laberinto glotón en jurtu.com">
+<meta name="twitter:card" content="summary_large_image">
+{% include head-end.html root="../../" ads="off" %}
+{% include game-head.html root="../../" %}
+<link rel="canonical" href="https://jurtu.com/es/games/muncher.html">
+<script type="application/ld+json">
+[
+  {
+    "@context": "https://schema.org",
+    "@type": "VideoGame",
+    "name": "Laberinto glotón",
+    "url": "https://jurtu.com/es/games/muncher.html",
+    "description": "Cómete todas las bolitas del laberinto mientras te persiguen cuatro fantasmas. Come una bolita grande para que se pongan azules y persíguelos tú.",
+    "genre": [
+      "Arcade",
+      "Laberinto"
+    ],
+    "gamePlatform": "Web browser",
+    "applicationCategory": "Game",
+    "operatingSystem": "Any",
+    "isAccessibleForFree": true,
+    "image": "https://jurtu.com/images/es/muncher.jpg",
+    "inLanguage": "es",
+    "playMode": "SinglePlayer",
+    "numberOfPlayers": {
+      "@type": "QuantitativeValue",
+      "value": 1
+    },
+    "keywords": "Laberinto glotón, juego de laberinto, comer bolitas, juego de fantasmas, juego retro, gratis, juego de navegador, sin descargas, jugar online, jugar en el teléfono, sin registro",
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    },
+    "potentialAction": {
+      "@type": "PlayAction",
+      "target": "https://jurtu.com/es/games/muncher.html"
+    },
+    "isPartOf": {
+      "@type": "WebSite",
+      "name": "jurtu.com",
+      "url": "https://jurtu.com/"
+    },
+    "screenshot": {
+      "@type": "ImageObject",
+      "url": "https://jurtu.com/images/es/muncher.jpg",
+      "width": 1200,
+      "height": 630,
+      "caption": "Laberinto glotón en jurtu.com"
+    },
+    "author": {
+      "@type": "Organization",
+      "name": "jurtu.com",
+      "url": "https://jurtu.com/"
+    },
+    "publisher": {
+      "@type": "Organization",
+      "@id": "https://jurtu.com/#org",
+      "name": "jurtu.com",
+      "url": "https://jurtu.com/",
+      "logo": {
+        "@type": "ImageObject",
+        "url": "https://jurtu.com/icons/icon-512.png",
+        "width": 512,
+        "height": 512
+      }
+    }
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    "itemListElement": [
+      {
+        "@type": "ListItem",
+        "position": 1,
+        "name": "jurtu.com",
+        "item": "https://jurtu.com/es/"
+      },
+      {
+        "@type": "ListItem",
+        "position": 2,
+        "name": "Laberinto glotón",
+        "item": "https://jurtu.com/es/games/muncher.html"
+      }
+    ]
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "¿Qué hacen las bolitas grandes?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Ponen azules a los fantasmas durante unos segundos, para que puedas atraparlos. Cada fantasma que atrapas con la misma bolita grande vale el doble que el anterior."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "¿Cuántas vidas tengo?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Tienes 3 vidas. Cuando un fantasma te atrapa, todos vuelven al inicio, pero las bolitas que ya te comiste no vuelven."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "¿Qué pasa cuando me como todas las bolitas?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Ganas 500 puntos extra y el laberinto se llena otra vez. El siguiente nivel es un poco más rápido, hasta el nivel 6, y los fantasmas están azules menos tiempo."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "¿Cómo me muevo?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Con las flechas o con W, A, S y D en una computadora, y deslizando el dedo en un teléfono. Puedes girar antes de tiempo: el juego recuerda la dirección y la toma en el siguiente cruce."
+        }
+      }
+    ]
+  }
+]
+</script>
+</head>
+<body>
+<main>
+{% include nav.html root="../../" back="◀ ALL GAMES" %}
+<h1>Laberinto glotón</h1>
+<p>Cómete todas las bolitas del laberinto mientras te persiguen cuatro fantasmas. Luego come una de las bolitas grandes: durante unos segundos los fantasmas se ponen azules y los persigues tú.</p>
+<button class="play" type="button" data-game="muncher">▶ JUGAR LABERINTO GLOTÓN</button>
+<button class="shot" type="button" data-game="muncher" aria-label="Jugar Laberinto glotón"><img src="../../images/es/muncher.jpg" alt="Pantalla del juego Laberinto glotón en jurtu.com" width="1200" height="630" decoding="async"></button>
+<h2>Cuatro fantasmas, cuatro costumbres</h2>
+<p>Los fantasmas no corren al azar. En cada cruce, cada uno elige el camino que lo acerca a una casilla especial. El truco es saber qué casilla.</p>
+<ul>
+  <li><b>El rosa</b> quiere la casilla donde estás tú. Casi siempre es el que va justo detrás de ti.</li>
+  <li><b>El naranja</b> quiere la casilla que está cuatro pasos delante de ti. Intenta cerrarte el paso.</li>
+  <li><b>El verde</b> quiere el lado contrario de donde estás. Si estás abajo a la izquierda, va hacia arriba a la derecha. Casi siempre te lo encuentras por casualidad, cerca del centro.</li>
+  <li><b>El morado</b> te persigue hasta que está a menos de seis casillas. Entonces se asusta y corre a la esquina de abajo a la izquierda.</li>
+</ul>
+<div class="figs">
+<figure><img src="../../images/guides/muncher/targets.jpg" alt="El laberinto con una línea de puntos desde cada fantasma hasta la casilla a la que va" width="900" height="995" loading="lazy" decoding="async"><figcaption>Adónde quiere ir cada fantasma en este momento. Tú eres el cuadrado celeste de la izquierda, y vas hacia arriba.</figcaption></figure>
+<figure><img src="../../images/guides/muncher/blue.jpg" alt="Tres fantasmas azules cerca de ti, y un cuarto fantasma que espera en casa" width="900" height="995" loading="lazy" decoding="async"><figcaption>Hora azul, con tres fantasmas cerca. El morado todavía no salió de casa, así que no está azul.</figcaption></figure>
+</div>
+<p>En un pasillo, un fantasma nunca da la vuelta por su cuenta. Tú puedes darla cuando quieras, también a medio camino entre dos bolitas, y ese es tu mejor truco cuando tienes uno justo detrás y otro viene de frente.</p>
+<h2>Siete segundos tranquilos</h2>
+<p>Los fantasmas descansan. Cada 27 segundos todos dejan de perseguirte durante 7 segundos y se van a sus esquinas: el rosa arriba a la derecha, el naranja arriba a la izquierda, el verde abajo a la derecha y el morado abajo a la izquierda. El primer descanso es justo al empezar la partida. Úsalo para las filas largas del centro, y no te acerques a las esquinas.</p>
+<h2>Hora azul</h2>
+<p>En cuanto te comes una bolita grande, todos los fantasmas dan la vuelta y corren hacia el otro lado. Ahora están azules, lentos y confundidos, y en cada cruce sí eligen el camino al azar. En el nivel 1 dura 7 segundos, y desde el nivel 5 solo 3. En el último segundo y medio parpadean en blanco, y esa es tu señal para parar.</p>
+<p>El primer fantasma azul vale 200 puntos, el segundo 400, el tercero 800 y el cuarto 1,600. Los cuatro suman 3,000. Todas las bolitas de un nivel juntas, pequeñas y grandes, son solo 1,670. Así que los puntos están en los fantasmas, no en las bolitas.</p>
+<p>Así que no uses una bolita grande solo para salvarte. Espera a tener dos o tres fantasmas cerca detrás de ti, cómetela, da la vuelta y ve por ellos. En el nivel 1 necesitas poco más de un segundo para atrapar a un fantasma que está a cuatro casillas, aunque huya en línea recta. Y hay un premio para quien es muy rápido: un fantasma comido corre a casa y vuelve a salir después de un segundo, y si los demás siguen azules, él también está azul. Tu quinto fantasma valdría 3,200.</p>
+<h2>Qué cambia de un nivel a otro</h2>
+<div class="tablewrap"><table class="facts">
+<thead><tr><th>Nivel</th><th class="n">Tú</th><th class="n">Fantasmas</th><th class="n">Fantasmas azules</th><th class="n">Hora azul</th></tr></thead>
+<tbody>
+<tr><td>1</td><td class="n">6.0</td><td class="n">5.4</td><td class="n">3.0</td><td class="n">7 s</td></tr>
+<tr><td>2</td><td class="n">6.4</td><td class="n">5.8</td><td class="n">3.2</td><td class="n">6 s</td></tr>
+<tr><td>3</td><td class="n">6.8</td><td class="n">6.1</td><td class="n">3.4</td><td class="n">5 s</td></tr>
+<tr><td>4</td><td class="n">7.2</td><td class="n">6.5</td><td class="n">3.6</td><td class="n">4 s</td></tr>
+<tr><td>5</td><td class="n">7.6</td><td class="n">6.8</td><td class="n">3.8</td><td class="n">3 s</td></tr>
+<tr><td>6 en adelante</td><td class="n">8.0</td><td class="n">7.2</td><td class="n">4.0</td><td class="n">3 s</td></tr>
+</tbody></table></div>
+<p>Las velocidades están en casillas por segundo. Siempre vas un poco más rápido que un fantasma, así que uno solo no puede atraparte en línea recta. Dos sí pueden, uno por cada lado. Cuando eso pase, corre al túnel que está a los lados del laberinto. Te lleva al otro lado, y ahí dentro los fantasmas van un 40% más lento, mientras que tú sigues a tu velocidad.</p>
+<h2>Preguntas</h2>
+<h3>¿Qué hacen las bolitas grandes?</h3>
+<p>Ponen azules a los fantasmas durante unos segundos, para que puedas atraparlos. Cada fantasma que atrapas con la misma bolita grande vale el doble que el anterior.</p>
+<h3>¿Cuántas vidas tengo?</h3>
+<p>Tienes 3 vidas. Cuando un fantasma te atrapa, todos vuelven al inicio, pero las bolitas que ya te comiste no vuelven.</p>
+<h3>¿Qué pasa cuando me como todas las bolitas?</h3>
+<p>Ganas 500 puntos extra y el laberinto se llena otra vez. El siguiente nivel es un poco más rápido, hasta el nivel 6, y los fantasmas están azules menos tiempo.</p>
+<h3>¿Cómo me muevo?</h3>
+<p>Con las flechas o con W, A, S y D en una computadora, y deslizando el dedo en un teléfono. Puedes girar antes de tiempo: el juego recuerda la dirección y la toma en el siguiente cruce.</p>
+<h2>La familia de donde viene</h2>
+<p>Todos los juegos como este vienen de Pac-Man, que Toru Iwatani hizo para la empresa Namco en 1980. Su mejor idea fue que cada fantasma tiene su propio carácter, así que cada persecución se siente distinta. Laberinto glotón tiene su propio laberinto y sus propios cuatro fantasmas, pero conservamos esa idea, porque es lo que hace divertido el juego.</p>
+<p class="muted">Guía comprobada con el juego el 27 de diciembre de 2026.</p>
+<h2>Más juegos</h2>
+<p>{% include game-links.html path="../../games/" skip="muncher" %}</p>
+<p class="muted"><a href="../../about.html">Acerca de</a> · <a href="../../whats-new.html">Novedades</a> · <a href="../../quiz/">Archivo de trivias</a> · <a href="../../contact.html">Contacto</a> · <a href="../../terms.html">Términos</a> · <a href="../../privacy.html">Política de privacidad</a></p>
+</main>
+{% include game-screen.html id="muncher" %}
+</body>
+</html>
+{% endcapture %}{% include spanish.html root="../../" home="../" %}

@@ -1,0 +1,205 @@
+---
+updated: 2026-12-28
+---
+{% capture html %}<!doctype html>
+<html lang="es">
+<head>
+{% include head-top.html %}
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Torre de bloques: juego gratis de apilar online | jurtu.com</title>
+<meta name="description" content="Toca para soltar cada bloque y construye la torre más alta. Juego gratis de un solo toque, sin descargas, con una guía de qué tan exactos deben ser tus toques.">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta property="og:site_name" content="jurtu.com">
+<meta property="og:title" content="Torre de bloques: juego gratis de apilar online | jurtu.com">
+<meta property="og:description" content="Toca para soltar cada bloque y construye la torre más alta. Juego gratis de un solo toque, sin descargas, con una guía de qué tan exactos deben ser tus toques.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://jurtu.com/es/games/stack.html">
+<meta property="og:image" content="https://jurtu.com/images/es/stack.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Pantalla del juego Torre de bloques en jurtu.com">
+<meta name="twitter:card" content="summary_large_image">
+{% include head-end.html root="../../" ads="off" %}
+{% include game-head.html root="../../" %}
+<link rel="canonical" href="https://jurtu.com/es/games/stack.html">
+<script type="application/ld+json">
+[
+  {
+    "@context": "https://schema.org",
+    "@type": "VideoGame",
+    "name": "Torre de bloques",
+    "url": "https://jurtu.com/es/games/stack.html",
+    "description": "Suelta los bloques que se deslizan, uno encima del otro, y construye la torre más alta que puedas.",
+    "genre": [
+      "Arcade"
+    ],
+    "gamePlatform": "Web browser",
+    "applicationCategory": "Game",
+    "operatingSystem": "Any",
+    "isAccessibleForFree": true,
+    "image": "https://jurtu.com/images/es/stack.jpg",
+    "inLanguage": "es",
+    "playMode": "SinglePlayer",
+    "numberOfPlayers": {
+      "@type": "QuantitativeValue",
+      "value": 1
+    },
+    "keywords": "Torre de bloques, juego de apilar, apilar bloques, juego de torre, juego de un solo botón, gratis, juego de navegador, sin descargas, jugar online, jugar en el teléfono, sin registro",
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    },
+    "potentialAction": {
+      "@type": "PlayAction",
+      "target": "https://jurtu.com/es/games/stack.html"
+    },
+    "isPartOf": {
+      "@type": "WebSite",
+      "name": "jurtu.com",
+      "url": "https://jurtu.com/"
+    },
+    "screenshot": {
+      "@type": "ImageObject",
+      "url": "https://jurtu.com/images/es/stack.jpg",
+      "width": 1200,
+      "height": 630,
+      "caption": "Torre de bloques en jurtu.com"
+    },
+    "author": {
+      "@type": "Organization",
+      "name": "jurtu.com",
+      "url": "https://jurtu.com/"
+    },
+    "publisher": {
+      "@type": "Organization",
+      "@id": "https://jurtu.com/#org",
+      "name": "jurtu.com",
+      "url": "https://jurtu.com/",
+      "logo": {
+        "@type": "ImageObject",
+        "url": "https://jurtu.com/icons/icon-512.png",
+        "width": 512,
+        "height": 512
+      }
+    }
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    "itemListElement": [
+      {
+        "@type": "ListItem",
+        "position": 1,
+        "name": "jurtu.com",
+        "item": "https://jurtu.com/es/"
+      },
+      {
+        "@type": "ListItem",
+        "position": 2,
+        "name": "Torre de bloques",
+        "item": "https://jurtu.com/es/games/stack.html"
+      }
+    ]
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "¿Cómo se cuentan los puntos?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Cada bloque que se queda en la torre es 1 punto. Un perfecto no da puntos extra. Lo que te da es un bloque más ancho, y eso vale más."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "¿Por qué mi bloque contó como fallo si tocó la torre?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Cuando quedan menos de 2 píxeles sobre la torre, el juego lo cuenta como fallo. Un bloque tan delgado sería casi invisible."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "¿Cómo suelto el bloque?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Toca o haz clic en cualquier parte del juego, o pulsa Espacio o la flecha abajo."
+        }
+      }
+    ]
+  }
+]
+</script>
+</head>
+<body>
+<main>
+{% include nav.html root="../../" back="◀ ALL GAMES" %}
+<h1>Torre de bloques</h1>
+<p>Un bloque se desliza de un lado a otro sobre tu torre. Toca, y cae. Lo que sobresale se corta, así que la torre se hace más delgada, y cuando un bloque no cae sobre ella, se acaba la partida.</p>
+<button class="play" type="button" data-game="stack">▶ JUGAR TORRE DE BLOQUES</button>
+<button class="shot" type="button" data-game="stack" aria-label="Jugar Torre de bloques"><img src="../../images/es/stack.jpg" alt="Pantalla del juego Torre de bloques en jurtu.com" width="1200" height="630" decoding="async"></button>
+<h2>¿Cuánta precisión hace falta?</h2>
+<p>Una caída es perfecta cuando no se corta nada. Para eso, el bloque puede estar hasta 5 píxeles de más a la izquierda o a la derecha. Parece fácil, pero los bloques se deslizan más rápido en cada piso, así que el tiempo que tienes para tocar es cada vez más corto:</p>
+<div class="tablewrap"><table class="facts">
+<thead><tr><th>Piso</th><th class="n">Tiempo para un perfecto</th></tr></thead>
+<tbody>
+<tr><td>1</td><td class="n">64 milésimas de segundo</td></tr>
+<tr><td>10</td><td class="n">48</td></tr>
+<tr><td>20</td><td class="n">37</td></tr>
+<tr><td>30</td><td class="n">30</td></tr>
+<tr><td>40</td><td class="n">26</td></tr>
+<tr><td>54 en adelante</td><td class="n">21</td></tr>
+</tbody></table></div>
+<p>Para que te hagas una idea: en el cine, cada imagen de una película está en la pantalla 42 milésimas de segundo. Desde el piso 16 tienes menos tiempo que eso. La buena noticia es que en el piso 54 deja de ponerse más difícil. A partir de ahí los bloques se deslizan siempre a la misma velocidad, tres veces más rápido que en el piso 1.</p>
+<h2>Qué dice tu torre de tus toques</h2>
+<p>Nadie toca siempre en el momento exacto. Por eso pusimos a construir torres a un pequeño programa que toca un poco antes o un poco después, como una persona. Construyó 400 torres por cada línea de esta tabla.</p>
+<div class="tablewrap"><table class="facts">
+<thead><tr><th>Error de los toques, más o menos</th><th class="n">Torre en promedio</th></tr></thead>
+<tbody>
+<tr><td>70 milésimas de segundo</td><td class="n">17 pisos</td></tr>
+<tr><td>50</td><td class="n">23</td></tr>
+<tr><td>40</td><td class="n">28</td></tr>
+<tr><td>30</td><td class="n">38</td></tr>
+<tr><td>25</td><td class="n">46</td></tr>
+<tr><td>20</td><td class="n">57</td></tr>
+<tr><td>15</td><td class="n">84</td></tr>
+<tr><td>10</td><td class="n">más de 300</td></tr>
+</tbody></table></div>
+<p>También puedes leerla de derecha a izquierda. Si tus torres suelen tener unos 38 pisos, tus toques fallan por unas 30 milésimas de segundo. Y cada poco de práctica vale más que el anterior: pasar de 50 a 40 te da 5 pisos más, pero pasar de 20 a 15 te da 27.</p>
+<div class="figs">
+<figure><img src="../../images/guides/stack/cut.jpg" alt="Un bloque morado sobre la torre, y el pedazo que sobresalía cayendo" width="900" height="925" loading="lazy" decoding="async"><figcaption>Demasiado tarde. El pedazo de la derecha se cae, y el siguiente bloque es exactamente tan ancho como lo que queda.</figcaption></figure>
+<figure><img src="../../images/guides/stack/perfect.jpg" alt="Una caída perfecta con un anillo brillante alrededor del bloque nuevo, que es más ancho que el de abajo" width="900" height="925" loading="lazy" decoding="async"><figcaption>Un perfecto con premio: el bloque nuevo es más ancho que el piso de abajo, por eso sobresale a la izquierda.</figcaption></figure>
+</div>
+<h2>Cómo vuelve a ser ancha una torre delgada</h2>
+<p>Un perfecto conserva el ancho que tienes. Tres seguidos hacen más: a partir del tercero, cada perfecto hace el bloque 10 píxeles más ancho, hasta que es tan ancho como el primero de todos, que mide 180. Con un solo corte, la cuenta vuelve a empezar.</p>
+<p>Así que no des por perdida una torre delgada. Siete perfectos seguidos convierten un bloque de 40 píxeles en uno de 90.</p>
+<ul>
+  <li><b>Mira la torre, no el bloque.</b> Fíjate en el borde del último piso y toca cuando llegue ahí el borde que se mueve. Es mucho más fácil que seguir el bloque con los ojos.</li>
+  <li><b>Usa la sombra.</b> La forma oscura encima de la torre es la parte que se quedaría si tocaras ahora. Cuando cubra toda la parte de arriba, toca.</li>
+  <li><b>Déjalo pasar.</b> No hay reloj. Un bloque va de un lado a otro hasta que tocas, así que, si se te pasó el momento, espera el siguiente.</li>
+</ul>
+<h2>Lo que ves al subir</h2>
+<p>Empiezas frente a una ciudad al anochecer. Hacia el piso 35 ya no se ve el brillo de la ciudad, y la luna está al lado de tu torre. A partir de ahí el cielo es cada vez más oscuro y tiene más estrellas, y un poco más arriba del piso 100 estás en el espacio. Cada 10 pisos un letrero te dice qué tan alto vas. Una línea punteada marca tu mejor torre, así que ves venir el récord.</p>
+<div class="figs one">
+<figure><img src="../../images/guides/stack/space.jpg" alt="Una torre verde en el piso 74 junto a la luna, con las palabras COMBO x5" width="900" height="925" loading="lazy" decoding="async"><figcaption>Piso 74, cinco perfectos seguidos, y la luna de vecina.</figcaption></figure>
+</div>
+<h2>Preguntas</h2>
+<h3>¿Cómo se cuentan los puntos?</h3>
+<p>Cada bloque que se queda en la torre es 1 punto. Un perfecto no da puntos extra. Lo que te da es un bloque más ancho, y eso vale más.</p>
+<h3>¿Por qué mi bloque contó como fallo si tocó la torre?</h3>
+<p>Cuando quedan menos de 2 píxeles sobre la torre, el juego lo cuenta como fallo. Un bloque tan delgado sería casi invisible.</p>
+<h3>¿Cómo suelto el bloque?</h3>
+<p>Toca o haz clic en cualquier parte del juego, o pulsa Espacio o la flecha abajo.</p>
+<p class="muted">Guía comprobada con el juego el 27 de diciembre de 2026.</p>
+<h2>Más juegos</h2>
+<p>{% include game-links.html path="../../games/" skip="stack" %}</p>
+<p class="muted"><a href="../../about.html">Acerca de</a> · <a href="../../whats-new.html">Novedades</a> · <a href="../../quiz/">Archivo de trivias</a> · <a href="../../contact.html">Contacto</a> · <a href="../../terms.html">Términos</a> · <a href="../../privacy.html">Política de privacidad</a></p>
+</main>
+{% include game-screen.html id="stack" %}
+</body>
+</html>
+{% endcapture %}{% include spanish.html root="../../" home="../" %}
