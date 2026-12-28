@@ -328,6 +328,9 @@ The rules, the tables and every kind of question the page asks are written down 
 - **Nobody can be found by strangers.** A match only starts with the link a player sends. **New link** on the page makes the old one
   useless, and **Stop playing** ends it with one person for good. There is no chat and nothing to upload.
 - **Real games only.** A try counts with the ticket of its own game, as on the leaderboards. A try is used when the game starts.
+- **Prizes.** Every week with a win brings the next profile pic of `RIVAL_WINS`, all five games in one week the golden snake, and there are
+  six badges. `prizes()` works it out from the old results each time, so there is nothing to give or take by hand. A pic that is added at the
+  end of the list goes to everybody who has already won enough weeks.
 - **A banned name** can't play, and its friends don't see it anymore.
 - To look at this week's matches: `SELECT * FROM rivals ORDER BY week DESC, at DESC LIMIT 50;` in the D1 console.
 

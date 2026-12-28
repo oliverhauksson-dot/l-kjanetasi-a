@@ -135,7 +135,7 @@ button.rvrow { cursor: pointer; }
 .rvprize.face .pic { width: 68px; height: 68px; }
 .rvprize.face p { display: grid; gap: 6px; }
 .rvprize.face b { font-size: 16px; }
-.rvwear { min-height: 44px; padding: 0 14px; border: 0; border-radius: 10px; cursor: pointer; font: 11px/1.2 var(--display); color: #1c1300; background: var(--gold); }
+.rvwear { min-height: 44px; padding: 0 14px; border: 0; border-radius: 10px; cursor: pointer; font: 11px/1.2 var(--display); white-space: nowrap; color: #1c1300; background: var(--gold); }
 .rvwear:disabled { padding: 0; cursor: default; color: var(--gold); background: none; }
 .rvparty { position: absolute; z-index: 3; left: 0; right: 0; top: 0; height: 620px; overflow: hidden; pointer-events: none; }
 .rvparty i { position: absolute; top: -20px; width: 8px; height: 14px; border-radius: 2px; background: var(--c); animation: rvfall var(--t) var(--d) cubic-bezier(.3, .3, .6, 1) both; }
@@ -226,9 +226,11 @@ button.rvrow { cursor: pointer; }
 @media (min-width: 700px) and (max-width: 999px) {
   .rvvs { --out: 60px; -webkit-mask: linear-gradient(90deg, transparent, #000 var(--out), #000 calc(100% - var(--out)), transparent); mask: linear-gradient(90deg, transparent, #000 var(--out), #000 calc(100% - var(--out)), transparent); }
 }
+@media (max-width: 699px), (max-height: 480px) {
+  .rvbody .talk-btn { display: none !important; } /* It would lie over the scores and the button to play. The chat is in the menu too. */
+}
 @media (max-width: 699px) {
   .rvbody { padding-top: 14px; }
-  .rvbody .talk-btn { display: none !important; } /* It would lie over the scores and the button to play. The chat is in the MENU too. */
   html.has-talk .rvbody { padding-bottom: calc(40px + env(safe-area-inset-bottom, 0px)); }
 }
 /* A phone with the browser's own bars on the screen: a bit smaller, so that the whole match fits. */

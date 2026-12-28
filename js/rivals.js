@@ -69,7 +69,7 @@
     see = data; skew = data.now - Date.now(); offline = false;
     keep((k) => { k.see = data; k.skew = skew; });
     const p = A.player.get();
-    if (p && p.name === data.name) A.earn(data.badges || [], due().flatMap(gets)); // js/progress.js. Those of a result that is about to be shown are told there.
+    if (p && p.name === data.name) A.earn(data.badges || [], due().flatMap((r) => r.got || [])); // js/progress.js. A result that is about to be shown tells about its own.
   }
   // One thing after the other: a score must be in before the next question about how things stand.
   let line = Promise.resolve();
@@ -177,12 +177,10 @@
   };
   const unseen = () => due()[0] || null;
   const seen = (p) => { keep((k) => { k.seen[p.name] = mark(p); }); };
-  // The badges and pics that a result on the screen tells about: its own, and those of a week before it that was never shown.
-  const gets = (p) => { const last = (kept.seen[p.name] || '').slice(0, 10); return see.past.filter((o) => o === p || (o.name === p.name && o.week < p.week && o.week > last && ago(o.week) <= 2)).flatMap((o) => o.got || []); };
-  // Who lost the last week has a fish on the head until the next one is over: 1 for me, -1 for this rival (without a name: any rival).
-  const fish = (name) => { const p = see.past.find((o) => o.me !== null && (!name || o.name === name)); return p ? Math.sign(p.them - p.me) : 0; };
-  const won = () => (see.won || []).filter((id) => PRIZES[id]);
-  const newPics = () => won().filter((id) => !kept.pics.includes(id));
+  // Who lost a week has a fish on the head until they win one: 1 for me, -1 for this rival (without a name: any rival). A draw changes nothing.
+  const fish = (name) => { const p = see.past.find((o) => o.me !== o.them && (!name || o.name === name)); return p ? Math.sign(p.them - p.me) : 0; };
+  const wonPics = () => (see.won || []).filter((id) => PRIZES[id]);
+  const newPics = () => wonPics().filter((id) => !kept.pics.includes(id));
 
   /* ---------- Pieces of the page ---------- */
   // el('b', { class: 'x', onclick: f }, 'words', another): a tag with what is in it. Words always go in as words, never as HTML.
@@ -431,19 +429,19 @@
     },
 
     result() {
-      const p = unseen(), won = p.me > p.them, lost = p.me < p.them, on = !!match(p.name);
-      const line = won && p.me === p.games.length ? 'Every single game. Wow!' : won || lost ? (Math.abs(p.me - p.them) === 1 ? 'That was close!' : won ? 'Well played!' : 'Get them back this week!') : 'Nobody wins this one. Play again?';
-      const hat = won ? ' Now ' + p.name + ' wears the fish.' : lost ? ' You wear the fish until you win.' : '';
+      const p = unseen(), won = p.me > p.them, lost = p.me < p.them, on = !!match(p.name), hat = fish(p.name);
+      const line = won || lost ? (won && p.me === p.games.length ? 'Every single game. Wow!' : Math.abs(p.me - p.them) === 1 ? 'That was close!' : won ? 'Well played!' : 'Get them back this week!') + (won ? ' Now ' + p.name + ' wears the fish.' : ' You wear the fish until you win.')
+        : hat ? 'Nobody wins this one, so ' + (hat > 0 ? 'you keep' : p.name + ' keeps') + ' the fish.' : 'Nobody wins this one. Play again?';
       const cheer = won && partied !== mark(p); partied = mark(p);
       const b = button('rvgo', [on ? 'PLAY THIS WEEK' : 'REMATCH', on ? el('small', null, p.name + ' is in already') : ''], () => { seen(p); if (on) { rival = p.name; pick = ''; note = ''; paint(true); } else again(p.name, b); }, { 'data-k': 'rematch' });
       return [el('h2', { class: 'rvhead' + (won ? '' : lost ? ' lost' : ' draw') }, won ? 'YOU WIN THE WEEK' : lost ? p.name + ' WINS THE WEEK' : 'IT\'S A DRAW'),
-        vs(side(me.name, see.pics[me.name], won ? 'gold' : lost ? 'me fish' : 'me', 'YOU'), big(p.me, p.them), side(p.name, see.pics[p.name], lost ? 'gold' : won ? 'them fish' : 'them', p.name)),
-        lead('', (ago(p.week) > 1 ? 'Two weeks ago. ' : '') + line + hat), prizes(gets(p)), oldRows(p), el('div', { class: 'rvstick' }, b),
+        vs(side(me.name, see.pics[me.name], won ? 'gold' : 'me' + (hat > 0 ? ' fish' : ''), 'YOU'), big(p.me, p.them), side(p.name, see.pics[p.name], lost ? 'gold' : 'them' + (hat < 0 ? ' fish' : ''), p.name)),
+        lead('', (ago(p.week) > 1 ? 'Two weeks ago. ' : '') + line), prizes(p.got || []), oldRows(p), el('div', { class: 'rvstick' }, b),
         el('div', { class: 'rvmore' }, button('rvalso', 'Not now', () => { seen(p); note = ''; paint(true); })), cheer ? party() : ''];
     },
 
     pics() {
-      const mine = won(), left = Object.keys(PRIZES).filter((id) => !mine.includes(id)), next = left[0] === 'goldsnake' ? '' : left[0];
+      const mine = wonPics(), left = Object.keys(PRIZES).filter((id) => !mine.includes(id)), next = left[0] === 'goldsnake' ? '' : left[0];
       const back = () => { keep((k) => { k.pics = mine; }); picking = false; paint(true); };
       const locked = (id) => {
         const face = A.pic(PRIZES[id], id), label = id === 'goldsnake' ? '5–0' : id === next ? 'NEXT' : '', mark = el(label ? 'small' : 'em', null, label);

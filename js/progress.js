@@ -285,7 +285,7 @@
     rbox.querySelector('.dtag').textContent = 'JURTU RIVALS';
     rbox.querySelector('h2').textContent = 'You against ' + (on.length > 1 ? on.length + ' friends' : name);
     $('#rbline').textContent = line; $('#rbplay').textContent = go;
-    const last = see.past.find((p) => p.name === name && p.me !== null); // Who lost it wears the fish, as on the Rivals page.
+    const last = see.past.find((p) => p.name === name && p.me !== p.them); // Who lost it wears the fish, as on the Rivals page.
     const face = (who, fish) => { const s = el('span', fish ? 'fish' : ''); s.append(A.pic(who, see.pics[who])); return s; };
     $('#rbpics').replaceChildren(face(me.name, last && last.me < last.them), face(name, last && last.me > last.them));
   }
