@@ -1,0 +1,130 @@
+---
+---
+<!doctype html>
+<html lang="en">
+<head>
+{% include head-top.html %}
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How the Police Always Find You in a Car Chase Game | jurtu.com</title>
+<meta name="description" content="The police cars in Police Chase have no map. They read a number painted on the road. Tap a city street and watch how the numbers lead them to your car.">
+<meta name="robots" content="index, follow, max-image-preview:large">
+{% include head-end.html root="../" %}
+<link rel="stylesheet" href="../page.css?v={{ site.time | date: '%s' }}">
+<link rel="stylesheet" href="../css/stories.css?v={{ site.time | date: '%s' }}">
+<script src="../js/stories/kit.js?v={{ site.time | date: '%s' }}" defer></script>
+<script src="../js/stories/police-map.js?v={{ site.time | date: '%s' }}" defer></script>
+<meta property="og:site_name" content="jurtu.com">
+<meta property="og:title" content="How the Police Always Find You in a Car Chase Game">
+<meta property="og:description" content="The police cars in Police Chase have no map. They read a number painted on the road. Tap a city street and watch how the numbers lead them to your car.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://jurtu.com/stories/police-map.html">
+<meta property="og:image" content="https://jurtu.com/images/stories/police-map.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The city of Police Chase from above, with numbers on the streets, an orange car and police cars on all sides">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://jurtu.com/stories/police-map.html">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    {
+      "@type": "ListItem",
+      "position": 1,
+      "name": "jurtu.com",
+      "item": "https://jurtu.com/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 2,
+      "name": "How the games work",
+      "item": "https://jurtu.com/stories/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 3,
+      "name": "How the police always find you",
+      "item": "https://jurtu.com/stories/police-map.html"
+    }
+  ]
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Article",
+  "headline": "How the police always find you",
+  "description": "The police cars in Police Chase have no map. They read a number painted on the road. Tap a city street and watch how the numbers lead them to your car.",
+  "image": "https://jurtu.com/images/stories/police-map.jpg",
+  "datePublished": "2026-12-28",
+  "dateModified": "2026-12-28",
+  "inLanguage": "en",
+  "mainEntityOfPage": "https://jurtu.com/stories/police-map.html",
+  "author": {
+    "@type": "Organization",
+    "name": "jurtu.com",
+    "url": "https://jurtu.com/about.html"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "name": "jurtu.com",
+    "url": "https://jurtu.com/",
+    "logo": "https://jurtu.com/icons/icon-192.png"
+  }
+}
+</script>
+</head>
+<body>
+<main data-story="police-map">
+{% include nav.html root="../" to="stories/" back="◀ ALL STORIES" %}
+<h1>How the police always find you</h1>
+<p>In Police Chase you can hide behind a skyscraper, cross a park or drive in circles. It doesn't help for long. A police car on the other side of the city still knows which way to turn at every corner. It has no map and it doesn't remember where it has been. It only reads a number painted on the road.</p>
+
+<h2>Numbers that run through the streets</h2>
+<p>This is a small city. Tap any street to park your orange car there, and watch what happens.</p>
+<div class="toy">
+  <canvas data-el="small" role="img" aria-label="A small city from above. Every piece of road gets a number: how many steps it is away from the orange car."></canvas>
+  <div class="btns"><button class="go" type="button" data-el="again">Park somewhere else</button></div>
+  <p class="say" data-el="told" aria-live="polite"></p>
+</div>
+<p>The piece of road under your car gets a 0. Every road next to it gets a 1, the roads next to those get a 2, and so on, until the numbers have reached the last street. They spread like water, so they always take the shortest way round a building.</p>
+<p>Now the police have an easy job. A police car looks at the roads around it and drives to the one with the lowest number. Then it looks again. It is like walking down a hill: whatever way you take, if every step goes down, you end up at the bottom. And at the bottom is you.</p>
+
+<h2>The real city has 1,376 numbers</h2>
+<p>The game does this with a city of 7 by 7 blocks. It cuts the whole city into 2,601 squares, and 1,376 of them are road. You keep moving, so the numbers go bad quickly. That is why the game paints all of them again five times every second. Here is the city of the game, seen from above. Bright streets are close to you and dark ones are far away. Tap where you want to drive.</p>
+<div class="toy">
+  <canvas data-el="city" role="img" aria-label="The city of Police Chase from above, with your orange car, the police and the numbers on the streets."></canvas>
+  <div class="btns">
+    <button class="go" type="button" data-el="start">Start the chase</button>
+    <button class="soft" type="button" data-el="more">One more police car</button>
+  </div>
+  <div class="picks" data-el="brain" role="group" aria-label="What the police use">
+    <button type="button" data-v="numbers" aria-pressed="true">Police read the numbers</button>
+    <button type="button" data-v="straight" aria-pressed="false">Police drive straight at you</button>
+  </div>
+  <p class="say" data-el="news" aria-live="polite">Your car drives by itself to the place you tap. The police drive with the same rules as in the game.</p>
+</div>
+<p>Try the second button too. Then the police forget the numbers and just point their car at you, and most of them end up with their nose against a wall. We tested it. A thousand police cars, one after the other, had to find a car that stood still, about 37 squares away. With the numbers all of them got there, after 10 seconds on average. Without them only 523 made it within a minute.</p>
+
+<h2>When they are close, they stop reading</h2>
+<p>Numbers are good for finding the right street, but bad for catching a car on it. So when a police car is near you, at most 4 squares away, it stops reading and drives straight at you. It even aims a little in front of your car, at the spot where you will be in a quarter of a second.</p>
+<p>That is your chance. A police car can't turn as sharply as you can. If you wait until it comes straight at you and then take a corner, it slides past.</p>
+
+<h2>They don't talk to each other</h2>
+<p>There can be 8 police cars after you, and each of them only thinks about its own next square. None of them knows where the others are going. That is why they come out of two side streets at the same moment and drive into each other. When two of them meet faster than 120, both spin out for 3 seconds and you get 100 points.</p>
+<p>It would be easy to make the police smarter, so that one of them waits at the next corner while the others push you towards it. But then a good driver could never get away, and the funniest crashes would be gone.</p>
+
+<h2>What makes it hard, then?</h2>
+<p>Speed and numbers. A new police car joins every 15 seconds until there are 8. In the beginning they drive at 180 and you at 240. They get a little faster every second, and after 100 seconds they are faster than you. From then on you can only win in the corners.</p>
+<p>The same trick with the numbers is used far away from any police car. It is also how Word Ladder knows that its puzzle can be solved, and <a href="word-ladder-map.html">that story</a> shows a whole map of words made with it.</p>
+
+<h2>Now get away</h2>
+<p><a href="../games/chase.html">Police Chase</a> · <a href="../games/ladder.html">Word Ladder</a></p>
+<p class="muted">Every number on this page was read from the code of the game, or measured with it, on 28 December 2026.</p>
+<h2>More stories</h2>
+<p>{% include story-links.html skip="police-map" %}</p>
+<p class="muted"><a href="../about.html">About</a> · <a href="../whats-new.html">What's new</a> · <a href="../quiz/">Quiz archive</a> · <a href="../contact.html">Contact</a> · <a href="../terms.html">Terms</a> · <a href="../privacy.html">Privacy policy</a></p>
+</main>
+</body>
+</html>
