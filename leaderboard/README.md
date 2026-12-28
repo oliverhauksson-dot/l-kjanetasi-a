@@ -153,7 +153,7 @@ To also free up the name for someone else: `DELETE FROM players WHERE name = 'BA
 
 contact.html says a player can ask for this. On the admin page, find the name and press **Delete this player** (twice). That
 deletes the name and its PIN, every score (also under "Removed scores"), the copy of their badges, streak, best scores and game progress,
-and their runs on Jurtu TV. There is no way back. The name is free again after that; a banned name stays banned.
+their runs on Jurtu TV, their profile pic and all their matches in Jurtu Rivals (the friends they played lose those old matches too). There is no way back. The name is free again after that; a banned name stays banned.
 A device that is still signed in can't save anything with the name after that: it asks for the name and PIN again. If someone
 then types the name, it is a new player, and the scores on that device go up with it. So a player who wants everything gone
 should press **Switch player** first on every device where they use the name.
@@ -213,7 +213,7 @@ A name that was taken before a word was blocked stays on the boards until you ba
 ## Cheating
 
 A name only works with its PIN. A name that exists with a wrong PIN always says "This name is taken"; it never makes a new player.
-Every PIN of 4 digits is allowed, and a player can try as often as they want. So somebody who is patient, or who knows that a friend picked 1234, can get into a name. There they can save a higher score or a run for Jurtu TV with it, and add to the saved copy of its badges and streak, but not take anything away from those. They can also see that copy, and play on in its saved games (Flip Rider, Stick Swing, Hot Dog Rush, Bottle Flip), so spend the coins or start the hot dog stand over. They can't change the PIN, and there is no email or real name to find. On the admin page you can take a score off, or reset the PIN.
+Every PIN of 4 digits is allowed, and a player can try as often as they want. So somebody who is patient, or who knows that a friend picked 1234, can get into a name. There they can save a higher score or a run for Jurtu TV with it, and add to the saved copy of its badges and streak, but not take anything away from those. They can also see that copy, and play on in its saved games (Flip Rider, Stick Swing, Hot Dog Rush, Tower Defense, Bottle Flip), so spend the coins or start the hot dog stand over. They can't change the PIN, and there is no email or real name to find. On the admin page you can take a score off, or reset the PIN.
 Only a script is stopped: after 1,000 wrong PINs from one internet address in an hour (`SCRIPT_TRIES`) nobody can sign in from that address until the hour is over.
 One visitor can take at most 100 new names in an hour (`NEW_NAMES`), so nobody can take all the nice names or fill the database with made-up players.
 A score typed in by hand doesn't get on a board: every game gets a ticket from the server when it starts, and a score only counts with the ticket of a game that lasted long enough for it ("Real games only" in `worker.js`). A score without that is saved when it is outside the top 10. If it would be in the top 10, nobody sees it until you decide on the admin page: **Scores**, then **Scores to check**. A player whose internet was gone when the game started ends up there too, so it isn't always a cheater.
@@ -308,6 +308,30 @@ still saved and the top 10 still answered, just without the crown part.
 
 To look at it: `SELECT * FROM crowns ORDER BY at DESC;` in the D1 console.
 To give another game a crown: add its id to `CROWNS` in `worker.js` and to `GAMES` in `js/crown.js`.
+
+## Jurtu Rivals
+
+A match between two friends that lasts a week (jurtu.com/rivals/). Every Monday at midnight in Iceland the Worker picks five games, the
+same five for everyone. Both players get three tries in each, the best one counts, and who wins the most games wins the week.
+The rules, the tables and every kind of question the page asks are written down at the top of "Jurtu Rivals" in `worker.js`.
+
+- **It turns itself on.** The Worker makes the tables by itself. Until this version of `worker.js` is online, the site hides
+  everything about Rivals. After that each visitor sees it from the next page they open.
+- **Which games.** `RIVAL_GAMES` in `worker.js`: only games where two scores can be compared. A game never comes two weeks in a row.
+  A new game goes in there with its kind, and it needs a line in `GAMES` with a highest score, as for a leaderboard.
+- **To pick a week yourself**, put it in before its Monday begins (`week` is that Monday, and the ids have one space between them):
+
+  ```sql
+  INSERT INTO rivalweeks (week, games) VALUES ('2027-01-11', 'snake minigolf lights stack fishing');
+  ```
+
+- **Nobody can be found by strangers.** A match only starts with the link a player sends. **New link** on the page makes the old one
+  useless, and **Stop playing** ends it with one person for good. There is no chat and nothing to upload.
+- **Real games only.** A try counts with the ticket of its own game, as on the leaderboards. A try is used when the game starts.
+- **A banned name** can't play, and its friends don't see it anymore.
+- To look at this week's matches: `SELECT * FROM rivals ORDER BY week DESC, at DESC LIMIT 50;` in the D1 console.
+
+The profile pics (table `pics`) are picked there too, and are also in the answers of `/api/scores` and `/api/profile`.
 
 ## The free limit of the database
 

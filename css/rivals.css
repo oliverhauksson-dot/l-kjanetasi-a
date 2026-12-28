@@ -1,0 +1,227 @@
+/* Jurtu Rivals (rivals/index.html, js/rivals.js). Loaded after css/arcade.css and page.css, whose colours and letters it uses.
+   You are always blue and on the left, your rival is pink and on the right, and gold is what matters now. */
+.rvpage { --me: #6f9dff; --them: #ff6b9a; max-width: 540px; gap: 14px; }
+.rvpage[hidden] { display: none; }
+
+/* ---------- The top line ---------- */
+.rvbar { display: flex; align-items: center; gap: 10px; margin-top: 2px; }
+.rvbar img { width: 34px; height: 34px; border-radius: 9px; box-shadow: 0 0 0 1px var(--edge); }
+.rvbar h1 { flex: 1; margin: 0; font-size: 17px; line-height: 1.6; }
+.rvchip { flex: none; font: 10px/1 var(--display); padding: 9px 12px; border-radius: 99px; border: 1px solid var(--edge); color: var(--ice); background: rgba(11, 16, 38, .7); }
+.rvchip.hot { color: #1c1300; background: var(--gold); border-color: var(--gold); }
+.rvchip[hidden] { display: none; }
+
+.rv { display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 420px; } /* Not a grid: there the button to play could not stay in sight (.rvstick). */
+.rv p { margin: 0; max-width: none; }
+.rvlead { text-align: center; font-size: 15px; line-height: 1.5; color: var(--ice); text-wrap: balance; }
+.rvlead b { font: 21px/1.3 var(--display); display: block; color: var(--ink); margin-bottom: 6px; overflow-wrap: anywhere; }
+.rvnote { text-align: center; font-size: 14px; line-height: 1.45; color: var(--gold); border: 1px solid rgba(243, 207, 124, .4); border-radius: 12px; padding: 10px 14px; background: rgba(11, 16, 38, .7); }
+
+/* ---------- The two players ---------- */
+/* The light behind them is painted on a bigger box: it begins higher, under the top line, and is as wide as the phone. --out: how far
+   it goes out of the page on both sides, --up: how much higher it begins, --mid: where the middle of a pic is. */
+.rvvs {
+  --out: 16px; --up: 74px; --mid: 52px;
+  position: relative; display: grid; grid-template-columns: 112px 1fr 112px; align-items: start; justify-items: center; overflow: hidden;
+  margin: calc(var(--up) * -1) calc(var(--out) * -1) -26px; padding: calc(var(--up) + 8px) calc(var(--out) + 2px) 28px; pointer-events: none;
+  background:
+    radial-gradient(calc(var(--mid) * 2.9) calc(var(--mid) * 2.3) at calc(var(--out) + var(--mid) - 12px) calc(var(--up) + var(--mid)), rgba(47, 107, 255, .5), transparent),
+    radial-gradient(calc(var(--mid) * 2.9) calc(var(--mid) * 2.3) at calc(100% - var(--out) - var(--mid) + 12px) calc(var(--up) + var(--mid)), rgba(224, 53, 110, .5), transparent);
+}
+.rvvs > * { pointer-events: auto; }
+:where(.rvbar, .rv > :not(.rvvs)) { position: relative; z-index: 1; } /* Everything around the two players lies over that light. */
+.rvside { display: grid; justify-items: center; gap: 9px; width: 112px; padding: 0; background: none; border: 0; color: inherit; font: inherit; }
+.rvside b { font: 11px/1.25 var(--display); letter-spacing: .4px; text-align: center; overflow-wrap: anywhere; }
+button.rvside { cursor: pointer; }
+.rvring { position: relative; display: block; width: 104px; height: 104px; padding: 4px; border-radius: 50%; box-shadow: 0 0 0 2.5px var(--c), 0 0 24px -4px var(--c); }
+.rvring .pic { width: 100%; height: 100%; font-size: 40px; }
+.rvring.me { --c: var(--me); }
+.rvring.them { --c: var(--them); }
+.rvring.gold { --c: var(--gold); }
+.rvring.none { --c: transparent; border: 2.5px dashed rgba(255, 107, 154, .75); display: grid; place-items: center; font: 44px/1 var(--display); color: var(--them); }
+.rvside em { position: absolute; right: -2px; bottom: 0; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--ink); color: var(--on); box-shadow: 0 0 0 3px var(--bg); }
+.rvside em svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.rvside:focus-visible, .rvrow:focus-visible, .rvgo:focus-visible, .rvalso:focus-visible, .rvtile:focus-visible, .rvpics button:focus-visible, .rvwho button:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+.rvbig { display: flex; align-items: center; gap: 9px; height: 104px; font: 41px/1 var(--display); letter-spacing: -1px; white-space: nowrap; color: var(--ink); }
+.rvbig i { font-style: normal; font-size: 22px; color: var(--muted); }
+.rvbig .w { color: var(--gold); }
+.rvbig.word { font-size: 24px; letter-spacing: 1px; color: var(--ice); }
+
+/* Small pics at the top to go from one rival to the next. */
+.rvwho { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.rvwho button { width: 48px; height: 48px; padding: 3px; border: 0; border-radius: 50%; background: none; cursor: pointer; box-shadow: 0 0 0 1.5px var(--edge); color: var(--ice); font: 20px/1 var(--display); }
+.rvwho button[aria-pressed="true"] { box-shadow: 0 0 0 2.5px var(--them); }
+.rvwho .pic { width: 100%; height: 100%; font-size: 17px; }
+
+/* ---------- The five games ---------- */
+.rvrows { display: grid; gap: 7px; }
+.rvrow {
+  position: relative; display: grid; grid-template-columns: 1fr 132px 1fr; align-items: stretch; width: 100%; min-height: 73px; padding: 0; overflow: hidden;
+  border: 1px solid var(--edge); border-radius: 14px; background: var(--glass); color: var(--ink); font: inherit; text-align: center;
+}
+button.rvrow { cursor: pointer; }
+.rvrow > span { position: relative; display: grid; align-content: center; justify-items: center; gap: 8px; min-width: 0; }
+.rvrow b { font: 19px/1 var(--display); letter-spacing: -.2px; color: var(--muted); white-space: nowrap; }
+.rvrow b.long { font-size: 14px; }
+.rvrow .win b { color: #fff; }
+.rvrow .win.me { background: linear-gradient(90deg, rgba(47, 107, 255, .62), rgba(47, 107, 255, .06)); }
+.rvrow .win.them { background: linear-gradient(270deg, rgba(224, 53, 110, .62), rgba(224, 53, 110, .06)); }
+.rvrow .rvgame { grid-template-columns: 40px 1fr; align-items: center; justify-items: start; gap: 9px; text-align: left; }
+.rvgame img { width: 40px; height: 40px; border-radius: 10px; background: var(--bg); box-shadow: 0 0 0 1px var(--edge); display: block; }
+.rvrow .rvgame b { font-size: 10px; line-height: 1.35; letter-spacing: 0; color: var(--ink); white-space: normal; overflow-wrap: anywhere; }
+.rvdots { display: flex; gap: 5px; }
+.rvdots i { width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid rgba(220, 230, 255, .62); }
+.rvdots i.used { background: rgba(220, 230, 255, .82); border-color: transparent; }
+.rvrow[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--gold), 0 0 24px -8px var(--gold); border-color: var(--gold); }
+.rvrow[aria-pressed="true"] .me .rvdots i:not(.used) { border-color: var(--gold); background: rgba(243, 207, 124, .28); box-shadow: 0 0 9px var(--gold); }
+.rvrows.small { gap: 5px; }
+.rvrows.small .rvrow { min-height: 46px; grid-template-columns: 1fr 124px 1fr; border-radius: 11px; }
+.rvrows.small .rvrow b { font-size: 14px; }
+.rvrows.small .rvrow .rvgame { grid-template-columns: 28px 1fr; gap: 8px; }
+.rvrows.small .rvrow .rvgame b { font-size: 9.5px; }
+.rvrows.small .rvgame img { width: 28px; height: 28px; border-radius: 7px; }
+@media (hover: hover) { button.rvrow:hover { border-color: var(--cyan); } }
+
+/* Only the five pictures, before there is a match. */
+.rvfive { list-style: none; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; padding: 0; margin: 0; }
+.rvfive li { display: grid; justify-items: center; align-content: start; gap: 7px; font: 9px/1.3 var(--display); color: var(--muted); text-align: center; }
+.rvfive img { width: 48px; height: 48px; border-radius: 11px; background: var(--bg); box-shadow: 0 0 0 1px var(--edge); }
+
+/* ---------- Buttons ---------- */
+.rvgo {
+  display: grid; gap: 7px; justify-items: center; width: 100%; padding: 17px 12px; border: 0; border-radius: 12px; cursor: pointer; text-decoration: none; text-align: center;
+  font: 14px/1.1 var(--display); color: var(--on); background: var(--ink); box-shadow: 0 0 26px -8px rgba(220, 230, 255, .8); transition: filter .15s, transform .15s;
+}
+.rvgo small { font: 600 12px/1 var(--body); opacity: .72; }
+.rvgo:active { transform: translateY(2px); }
+.rvgo:disabled { opacity: .6; cursor: default; }
+.rvgo.alt { background: rgba(11, 16, 38, .85); color: var(--ink); box-shadow: inset 0 0 0 1px var(--edge); }
+/* The button to play stays in sight on a phone, however long the page is. */
+.rvstick { position: sticky; z-index: 4; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); display: grid; gap: 8px; }
+.rvstick::before { content: ""; position: absolute; z-index: -1; inset: -14px -16px calc(-10px - env(safe-area-inset-bottom, 0px)); background: linear-gradient(180deg, rgba(5, 6, 14, 0), rgba(5, 6, 14, .88) 30%); pointer-events: none; }
+.rvstick.done { position: static; }
+.rvstick.done::before { content: none; }
+@media (hover: hover) { .rvgo:hover { filter: brightness(1.08); transform: translateY(-1px); } }
+.rvalso { justify-self: center; padding: 8px 10px; border: 0; background: none; cursor: pointer; font: 13px/1.3 var(--body); color: var(--cyan); text-decoration: underline; text-underline-offset: 3px; }
+.rvalso:hover { color: #fff; }
+.rvmore { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 10px; }
+
+/* ---------- Old matches ---------- */
+.rvold { display: grid; gap: 10px; padding: 13px 14px; border: 1px solid var(--edge); border-radius: 14px; background: var(--glass); }
+.rvold > p { display: flex; justify-content: space-between; gap: 12px; font: 10px/1.3 var(--display); color: var(--ice); }
+.rvold > p em { font-style: normal; color: var(--gold); text-align: right; }
+.rvtiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.rvtile { padding: 10px 6px 9px; border: 0; border-radius: 10px; cursor: pointer; text-align: center; color: var(--ink); font: 14px/1.2 var(--display); background: rgba(166, 175, 203, .2); }
+.rvtile.won { background: rgba(47, 107, 255, .5); }
+.rvtile.lost { background: rgba(224, 53, 110, .38); }
+.rvtile[aria-expanded="true"] { box-shadow: 0 0 0 2px var(--gold); }
+.rvtile small { display: block; margin-top: 4px; font: 11px/1.3 var(--body); color: var(--ice); }
+
+/* ---------- The result of a week ---------- */
+.rvhead { margin: 4px 0 0; padding: 0; border: 0; text-align: center; text-wrap: balance; font: 21px/1.25 var(--display); letter-spacing: 0; color: var(--gold); text-shadow: 0 0 24px rgba(243, 207, 124, .5); overflow-wrap: anywhere; }
+.rvhead.lost { color: var(--them); text-shadow: 0 0 24px rgba(255, 107, 154, .5); }
+.rvhead.draw { color: var(--ice); text-shadow: none; }
+.rvparty { position: absolute; z-index: 3; left: 0; right: 0; top: 0; height: 620px; overflow: hidden; pointer-events: none; }
+.rvparty i { position: absolute; top: -20px; width: 8px; height: 14px; border-radius: 2px; background: var(--c); animation: rvfall var(--t) var(--d) cubic-bezier(.3, .3, .6, 1) both; }
+@keyframes rvfall { from { transform: translate3d(0, 0, 0) rotate(0); opacity: 1; } 80% { opacity: 1; } to { transform: translate3d(var(--x), 640px, 0) rotate(var(--r)); opacity: 0; } }
+
+/* ---------- Name, PIN and profile pic ---------- */
+.rvform { display: grid; gap: 14px; padding: 18px 16px; border: 1px solid var(--edge); border-radius: 14px; background: var(--glass); }
+.rvform h2 { margin: 0; padding: 0; border: 0; font-size: 13px; color: var(--ink); }
+.rvform > p { font-size: 13px; line-height: 1.5; color: var(--muted); }
+.rvform .rvmsg { color: var(--gold); font-size: 14px; }
+.rvform .rvmsg:empty { display: none; }
+.rvfields { display: grid; grid-template-columns: 1fr 124px; gap: 10px; }
+.rvfields label { display: grid; gap: 7px; min-width: 0; font: 9.5px/1 var(--display); letter-spacing: .4px; color: var(--muted); }
+.rvfields input { width: 100%; min-width: 0; font: 16px/1.2 var(--body); color: var(--ink); background: rgba(5, 6, 14, .6); border: 1px solid var(--edge); border-radius: 10px; padding: 13px 12px; } /* 16px: iPhones zoom in on smaller boxes. */
+.rvfields input[name="name"] { text-transform: uppercase; }
+.rvfields input[name="name"]::placeholder { text-transform: none; }
+.rvfields input::placeholder { color: #6f83b3; }
+.rvfields input:focus { outline: none; border-color: var(--cyan); box-shadow: 0 0 0 3px rgba(127, 178, 255, .25); }
+.rvpics { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 9px; }
+.rvpics button { padding: 3px; border: 0; border-radius: 50%; background: none; cursor: pointer; aspect-ratio: 1; box-shadow: 0 0 0 1px transparent; transition: transform .12s; }
+.rvpics .pic { width: 100%; height: 100%; }
+.rvpics button[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--gold), 0 0 18px -3px var(--gold); }
+.rvpics.big { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+@media (hover: hover) { .rvpics button:hover { transform: scale(1.06); } }
+
+/* Under the Game over box of a try: the game's own row, and how the match stands. */
+.ovtry { width: min(100%, 372px); display: grid; gap: 8px; }
+.ovtry .rvrow { background: rgba(11, 16, 38, .92); }
+.ovtry p { justify-self: center; font: 12px/1.3 var(--display); color: var(--ice); }
+.ovtry p b { font: inherit; color: var(--gold); }
+@container (max-height: 420px) { .ovtry .rvrow { min-height: 56px; } }
+@container (max-height: 300px) { .ovtry { display: none; } }
+
+/* ---------- The words under the match ---------- */
+.rvhow { margin-top: 16px; }
+.rvhow, .rvhow ol { display: grid; gap: 10px; }
+.rvhow ol { margin: 0; padding-left: 22px; }
+.rvhow h3 { margin: 6px 0 -4px; }
+.rvhow p, .rvhow li { font-size: 14px; line-height: 1.6; }
+.rvhow li::marker { color: var(--gold); font: 12px/1 var(--display); }
+.rvhow b { color: var(--ink); }
+
+/* The first look at a match: the two players come in from the sides, then the games. */
+.rv.in .rvvs > :first-child { animation: rvleft .5s cubic-bezier(.2, .9, .3, 1.15) both; }
+.rv.in .rvvs > :last-child { animation: rvright .5s cubic-bezier(.2, .9, .3, 1.15) both; }
+.rv.in .rvvs > .rvbig { animation: rvpop .45s .18s cubic-bezier(.2, .9, .3, 1.3) both; }
+.rv.in .rvrows:not(.small) > * { animation: rvup .36s calc(.12s + var(--i, 0) * .05s) ease-out both; }
+@keyframes rvleft { from { transform: translateX(-60px); opacity: 0; } }
+@keyframes rvright { from { transform: translateX(60px); opacity: 0; } }
+@keyframes rvpop { from { transform: scale(.5); opacity: 0; } }
+@keyframes rvup { from { transform: translateY(14px); opacity: 0; } }
+
+@media (min-width: 700px) {
+  .rvpage { gap: 18px; }
+  .rvbar h1 { font-size: 21px; }
+  .rv { gap: 16px; }
+  .rvvs { --mid: 66px; --up: 96px; --out: 150px; grid-template-columns: 140px 1fr 140px; }
+  .rvside { width: 140px; }
+  .rvring { width: 132px; height: 132px; }
+  .rvbig { height: 132px; font-size: 58px; gap: 14px; }
+  .rvbig i { font-size: 30px; }
+  .rvside b { font-size: 13px; }
+  .rvrow { grid-template-columns: 1fr 176px 1fr; }
+  .rvrow b { font-size: 22px; }
+  .rvrow b.long { font-size: 17px; }
+  .rvrow .rvgame b { font-size: 12px; }
+  .rvstick { position: static; }
+  .rvstick::before { content: none; }
+  .rvhead { font-size: 32px; }
+  .rvlead { font-size: 16px; }
+}
+/* In between there is less room beside the page, so the light behind the two players has to end sooner. */
+@media (min-width: 700px) and (max-width: 999px) {
+  .rvvs { --out: 60px; -webkit-mask: linear-gradient(90deg, transparent, #000 var(--out), #000 calc(100% - var(--out)), transparent); mask: linear-gradient(90deg, transparent, #000 var(--out), #000 calc(100% - var(--out)), transparent); }
+}
+@media (max-width: 699px) {
+  .rvbody { padding-top: 14px; }
+  .rvbody .talk-btn { display: none !important; } /* It would lie over the scores and the button to play. The chat is in the MENU too. */
+  html.has-talk .rvbody { padding-bottom: calc(40px + env(safe-area-inset-bottom, 0px)); }
+}
+/* A phone with the browser's own bars on the screen: a bit smaller, so that the whole match fits. */
+@media (max-width: 699px) and (max-height: 780px) {
+  .rvpage { gap: 11px; }
+  .rv { gap: 10px; }
+  .rvvs { --mid: 46px; }
+  .rvring { width: 92px; height: 92px; }
+  .rvbig { height: 92px; }
+  .rvrows { gap: 6px; }
+  .rvrow { min-height: 63px; }
+  .rvgo { padding-block: 15px; }
+}
+@media (max-width: 350px) {
+  .rvvs { grid-template-columns: 92px 1fr 92px; }
+  .rvside { width: 92px; }
+  .rvring { width: 84px; height: 84px; }
+  .rvbig { height: 84px; font-size: 32px; }
+  .rvrow { grid-template-columns: 1fr 116px 1fr; }
+  .rvrow b { font-size: 16px; }
+  .rvrow b.long { font-size: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rv.in .rvvs > *, .rv.in .rvrows:not(.small) > * { animation: none !important; }
+  .rvparty { display: none; }
+  .rvgo, .rvgo:hover, .rvpics button, .rvpics button:hover { transition: none; transform: none; }
+}

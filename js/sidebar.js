@@ -61,6 +61,16 @@
     if (clean(a.pathname) === clean(location.pathname) && !a.hash) { a.classList.add('on'); a.setAttribute('aria-current', 'page'); }
   });
 
+  /* ---------- Jurtu Rivals ---------- */
+  // Rivals needs its part of the leaderboard server (leaderboard/worker.js), and that is put online by hand, after the site. So the
+  // link in the menu, the box on the front page and everything else with data-rivals are hidden (css/sidebar.css) until the server
+  // says yes. A device asks at every page until then, and never again after that.
+  const there = () => root.classList.add('has-rivals');
+  let known = false; try { known = !!localStorage.getItem('arcade:rivals-on'); } catch (e) {}
+  if (known) there();
+  else fetch((/(^|\.)jurtu\.com$/.test(location.hostname) ? 'https://pocketarcade.net' : '') + '/api/rivals', { cache: 'no-store' })
+    .then((r) => (r.ok ? r.json() : {})).then((d) => { if (!d.ok) return; there(); localStorage.setItem('arcade:rivals-on', '1'); }).catch(() => {});
+
   const menu = $('menu'), home = $('home');
   const front = !!(menu && home);
   // Every link closes the sidebar on a phone. On other pages the links simply go to the front page.
