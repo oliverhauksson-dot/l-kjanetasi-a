@@ -13,7 +13,7 @@
 - [Pong](https://jurtu.com/games/pong.html): Pong is the classic paddle game. You are the left paddle and play against the computer. Score as many points as you can before the computer reaches 5.
 - [Snap Grid](https://jurtu.com/games/snapgrid.html): Snap Grid is a block puzzle. Drag pieces onto an 8x8 grid. A full row or column clears and gives points, with bonus points for clearing several at once. The game ends when none of your pieces fit.
 - [Invaders](https://jurtu.com/games/invaders.html): Invaders is a retro space shooter. Move your cannon left and right and shoot down waves of aliens before they land, while dodging their shots. You have 3 ships.
-- [Sleigh Ride](https://jurtu.com/games/flappy.html): Sleigh Ride is a one-button Christmas game (it used to be called Flappy). Tap to fly Santa's sleigh up and steer through the gaps between brick chimneys and hanging icicles over a snowy town at night. Every chimney passed is a point; a bump or the snow ends the ride.
+- [Jurtu Run](https://jurtu.com/games/flappy.html): Jurtu Run is a simple one-button flying game (it used to be called Sleigh Ride, and Flappy before that). Tap to fly Jurtu, the site's green mascot, up and through the gaps between wooden posts. Every gap is a point; touching a post, the ground or the top of the picture ends the flight.
 - [Maze Muncher](https://jurtu.com/games/muncher.html): Maze Muncher is a maze chase game. Eat every dot in the maze while four ghosts chase you. Big dots turn the ghosts blue for a few seconds so you can chase them back. You have 3 lives.
 - [Rhythm Jumper](https://jurtu.com/games/rhythm.html): Rhythm Jumper is a one-button neon rhythm platformer. A small shape runs on its own; jump over spikes, gaps, blocks and saws, bounce on pads and rings, and flip gravity. Every jump is on a note of the music, which is made in the browser. 15 levels (easy to master), Practice mode with checkpoints, and Endless, which keeps speeding up. Perfect timing builds a combo multiplier (up to x8); coins unlock new characters and trails. The top 10 is for Endless scores.
 - [Police Chase](https://jurtu.com/games/chase.html): Police Chase is a top-down driving game in a 3D city of skyscrapers and apartment buildings. Drive a getaway car round the city, grab coins and speed boosts, and don't let the police catch you. More police join the longer you last, and police cars that crash into each other stop for a while. They catch you 3 times and it's over.
@@ -43,7 +43,7 @@
 
 Every game can be played on its own page, `https://jurtu.com/games/<game>.html`, which also has its how-to-play guide and FAQ. Press Play there to start it.
 
-Open `https://jurtu.com/?play=<game>` to start a game right away, where `<game>` is one of: {% for g in site.data.games %}{{ g.id }}{% unless forloop.last %}, {% endunless %}{% endfor %}. (Sleigh Ride uses the id flappy.)
+Open `https://jurtu.com/?play=<game>` to start a game right away, where `<game>` is one of: {% for g in site.data.games %}{{ g.id }}{% unless forloop.last %}, {% endunless %}{% endfor %}. (Jurtu Run uses the id flappy.)
 
 ## Daily Challenge
 
