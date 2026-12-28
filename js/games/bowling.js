@@ -731,7 +731,7 @@
       if (!list || (!this.mine && (!strike || this.fast))) return null;
       const at = turns[what] === undefined ? Math.floor(Math.random() * list.length) : turns[what] + 1, id = list[at % list.length];
       if (!strike && this.balls - this.shown[id] < 7) return null;
-      turns[what] = at; this.shown[id] = this.balls; return { id, say, t: 0, heard: 0, long: calm() ? 1.9 : LEAD + SHOWS[id].long };
+      turns[what] = at; this.shown[id] = this.balls; return { id, say: Arcade.say(say), t: 0, heard: 0, long: calm() ? 1.9 : LEAD + SHOWS[id].long };
     },
     say(text, col, long, t = 0) { this.note = { text, col, t, long }; }, // t below 0: it waits, until the screen is up again.
     // The machine: pins that still stand are lifted for the next ball, the bar sweeps the rest away, and the pins come down.
@@ -1430,7 +1430,7 @@
       for (const [d, from, c] of [[-1, 0.15, '#2f6bff'], [1, 0.65, '#ff3f8f']]) { const x = side(d, from); shade(x, 0, 1.6); orb({ x, y: 0.72 + (f > 0 ? Math.abs(Math.sin(f * 9)) * 0.3 * Math.exp(-f * 3) : 0), r: 0.72, col: c, ry: -d * (f > 0.5 ? 0.35 : 0.85), look: [-d * 0.5, 0], brow: f > 0 ? null : 0.45, rz: -d * (t < hit ? ease(t, 1.05, 1.25) * 0.35 : 0) }); }
       if (f < 0) {
         const l = t < 0.45 ? 0 : t < 0.95 ? -1 : t < 1.12 ? 1 : 0; shade(0, 0, 0.9);
-        pal({ s: 1.35, look: [l, l ? 0 : t > 1 ? 0.1 : 0.8], ry: l * 0.35, big: t < 0.45 ? 1 : 1.45, brow: t < 0.45 ? null : -0.4, says: t < 0.45 ? 'smile' : t < 1.12 ? 'o' : 'flat', hands: t > 1.12 ? [[-0.24, 1.32, 0.12], [0.24, 1.32, 0.12]] : undefined, more: t > 1.12 ? () => { put('box', 0, 1.42, 0.14, 0.74, 0.34, 0.04, '#ffffff'); on(0, 1.42, 0.17, 0, 0, 0, 1, () => letters('UH OH', 0.0165, Array(8).fill('#e8142c'), undefined, false)); } : null });
+        pal({ s: 1.35, look: [l, l ? 0 : t > 1 ? 0.1 : 0.8], ry: l * 0.35, big: t < 0.45 ? 1 : 1.45, brow: t < 0.45 ? null : -0.4, says: t < 0.45 ? 'smile' : t < 1.12 ? 'o' : 'flat', hands: t > 1.12 ? [[-0.24, 1.32, 0.12], [0.24, 1.32, 0.12]] : undefined, more: t > 1.12 ? () => { put('box', 0, 1.42, 0.14, 0.74, 0.34, 0.04, '#ffffff'); on(0, 1.42, 0.17, 0, 0, 0, 1, () => letters(Arcade.say('UH OH'), 0.0165, Array(8).fill('#e8142c'), undefined, false)); } : null });
       } else {
         // Flat as paper, it sways down to the floor.
         const wob = Math.sin(f * 11) * Math.exp(-f * 1.6), down = ease(f, 0.95, 1.5), y = 0.1 + 0.3 * Math.sin(clamp(f / 1.1, 0, 1) * Math.PI), spin = f < 0.18 ? Math.PI / 2 : Math.PI / 2 * (1 - ease(f, 0.18, 0.45));
@@ -1505,7 +1505,7 @@
       burst(f, 14, 31, 'star', 0, 0.1, 0.4, 2.4, 0.12, STARS, 5);
       if (rip) for (let i = 0; i < 3; i++) { const k = mod(t * 1.6 + i * 0.33, 1); for (const d of [-1, 1]) put('bead', d * (0.42 + k * 0.5), 1.62 + k * 0.55 - k * k * 0.5, 0.35, 0.05, 0.085, 0.05, '#8fe4ff', 0, 0, -d * 0.7); }
       // The word tears in two as well.
-      const k = leap(t, 1.45, 1.8); if (t > 1.45) { const u = 0.048, cut = Math.ceil(say.length / 2), a = say.slice(0, cut), b = say.slice(cut), gap = 0.03 + 0.17 * k + Math.sin(t * 7) * 0.02; glued(0, 0.7, 3, () => { on(-gap - a.length * 4 * u, 0, 0, 0, 0, 0.1 * k, k, () => letters(a, u, FIRE)); on(gap + b.length * 4 * u, 0, 0, 0, 0, -0.1 * k, k, () => letters(b, u, FIRE)); }); }
+      const k = leap(t, 1.45, 1.8); if (t > 1.45) { const cut = Math.ceil(say.length / 2), u = cut > 3 ? 0.144 / cut : 0.048, a = say.slice(0, cut), b = say.slice(cut), gap = 0.03 + 0.17 * k + Math.sin(t * 7) * 0.02; glued(0, 0.7, 3, () => { on(-gap - a.length * 4 * u, 0, 0, 0, 0, 0.1 * k, k, () => letters(a, u, FIRE)); on(gap + b.length * 4 * u, 0, 0, 0, 0, -0.1 * k, k, () => letters(b, u, FIRE)); }); }
     } },
     // Another split: a banana split.
     banana: { long: 3.5, still: 2.2, hear: [[0.35, () => snd.pop()], [0.7, () => snd.pop(1.12)], [1.05, () => snd.pop(1.26)], [1.5, () => snd.zip(260, 1100, 0.4)], [1.9, () => snd.splat()], [2.16, () => snd.pop(1.7)], ...notes(2.3, 0.13, [784, 988, 1175, 988, 1319, 0, 1568], 0.12, 'triangle', 0.06)], play(t, say) {
