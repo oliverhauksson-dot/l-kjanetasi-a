@@ -98,13 +98,28 @@
   }
 
   /* ---------- The game ---------- */
-  const W = 400, H = 620, TILE = 42, GAP = 6, PITCH = 48;
-  const GX = (W - (4 * TILE + 3 * GAP)) / 2, TOP = 66, SLOTS = 5; // SLOTS: rows between the start and the goal.
-  const GOAL_Y = TOP + (SLOTS + 1) * PITCH;
+  const TILE = 42, GAP = 6, PITCH = 48, SLOTS = 5; // SLOTS: rows between the start and the goal.
   const GREEN = '#3f9a5c', GOLD = '#d1a33a', EDGE = '#3a3052', DARK = '#120e1c';
   const KEYS = ['QWERTYUIOP', 'ASDFGHJKL', '>ZXCVBNM<']; // > is Enter, < is Backspace.
-  const KW = 34, KH = 50, KG = 5, KY = 440;
-  const BTN = { undo: { x: 8, y: 6, w: 92, h: 36, t: 'UNDO' }, hint: { x: 108, y: 6, w: 92, h: 36, t: 'HINT' }, quit: { x: 292, y: 6, w: 100, h: 36, t: 'GIVE UP' } };
+  const KG = 5;
+  // Where everything is. The ladder: its left side GX, its middle BX, TOP and the goal at GOAL_Y. The keyboard: the size of a key
+  // KW, KH (BIG: Enter and Delete), its middle KX and its top KY. INFO: the line with par and time, MY: messages.
+  let W, H, GX, BX, TOP, GOAL_Y, KW, KH, BIG, KX, KY, INFO, MY, BTN;
+  function place(r) {
+    W = 400; H = 620; BX = KX = W / 2; TOP = 66; KW = 34; KH = 50; BIG = 52; KY = 440; INFO = 52; MY = 418;
+    BTN = { undo: { x: 8, y: 6, w: 92, h: 36, t: 'UNDO' }, hint: { x: 108, y: 6, w: 92, h: 36, t: 'HINT' }, quit: { x: 292, y: 6, w: 100, h: 36, t: 'GIVE UP' } };
+    if (r) { // A phone held sideways, r times as wide as it is high: the ladder on the left, all the rest to the right of it.
+      H = 372; W = Math.round(H * r);
+      const board = 316, keys = Math.min(545, W - 34 - board), m = (W - board - keys) / 3, x = W - m - keys; // board: with its words at both sides
+      KW = (keys - 9 * KG) / 10; KH = 56; BIG = Math.max(44, KW * 1.5); KY = H - 14 - 3 * KH - 12;
+      BX = m + board / 2 - 4; KX = x + keys / 2; TOP = (H - (SLOTS + 1) * PITCH - TILE) / 2; INFO = 80; MY = 142;
+      const w = (keys - 16) / 3;
+      BTN.undo.x = x; BTN.hint.x = x + w + 8; BTN.quit.x = x + 2 * w + 16;
+      for (const b of Object.values(BTN)) { b.y = 14; b.w = w; b.h = 44; }
+    }
+    GX = BX - (4 * TILE + 3 * GAP) / 2; GOAL_Y = TOP + (SLOTS + 1) * PITCH;
+  }
+  place(0);
   const STEP_COST = 100, HINT_COST = 150, TIME_BONUS = 500, TIME_DROP = 2;
   const up = (w) => w.toUpperCase();
   const clock = (s) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
@@ -117,6 +132,7 @@
     daily: dailyPuzzle,
     answer: (day) => { const p = dailyPuzzle(day); return bestWay(p.start, p.target); }, // One shortest way, as a list of words.
     result: (day) => results()[day] || null,
+    wide(r) { place(r); this.W = W; this.H = H; this.rects = null; },
     reset() {
       loadWords();
       this.day = Arcade.daily ? Arcade.daily() : null;
@@ -235,7 +251,7 @@
       const n = more ? 72 : 44;
       for (let i = 0; i < n; i++) {
         const ang = -Math.PI / 2 + ((i % 16) / 15 - 0.5) * 2.8, sp = 120 + (i * 37 % 140);
-        const b = { x: W / 2 + ((i * 53) % 220) - 110, y, dx: Math.cos(ang) * sp, dy: Math.sin(ang) * sp - 60, k: 0, c: cols[i % cols.length], r: i, big: i % 3 === 0 };
+        const b = { x: BX + ((i * 53) % 220) - 110, y, dx: Math.cos(ang) * sp, dy: Math.sin(ang) * sp - 60, k: 0, c: cols[i % cols.length], r: i, big: i % 3 === 0 };
         this.burst.push(b);
         tween(b, { k: 1 }, 1300, { ease: 'linear', done: () => { this.burst = this.burst.filter((q) => q !== b); } });
       }
@@ -273,10 +289,9 @@
       if (this.rects) return this.rects;
       const out = [];
       KEYS.forEach((row, ri) => {
-        const wide = ri === 2 ? 52 : KW;
-        const total = row.split('').reduce((s, k) => s + (k === '>' || k === '<' ? wide : KW), 0) + (row.length - 1) * KG;
-        let x = (W - total) / 2;
-        for (const k of row) { const w = k === '>' || k === '<' ? wide : KW; out.push({ k, x, y: KY + ri * (KH + 6), w, h: KH }); x += w + KG; }
+        const total = row.split('').reduce((s, k) => s + (k === '>' || k === '<' ? BIG : KW), 0) + (row.length - 1) * KG;
+        let x = KX - total / 2;
+        for (const k of row) { const w = k === '>' || k === '<' ? BIG : KW; out.push({ k, x, y: KY + ri * (KH + 6), w, h: KH }); x += w + KG; }
       });
       return (this.rects = out);
     },
@@ -335,8 +350,9 @@
       // The info line: daily or practice, par, steps so far and the time.
       ctx.font = font(8); ctx.fillStyle = C.muted;
       const what = this.day ? 'DAILY ' + new Date(this.day + 'T12:00:00Z').toLocaleDateString('en', { month: 'short', day: 'numeric', timeZone: 'UTC' }).toUpperCase() : 'PRACTICE';
-      ctx.fillText(what + '  ·  PAR ' + this.par + '  ·  STEPS ' + this.steps.length + '  ·  ' + clock(this.t), W / 2, 52);
-      ctx.fillText(this.hints ? plural(this.hints, 'HINT').toUpperCase() : '', 246, 24);
+      const par = what + '  ·  PAR ' + this.par, now = 'STEPS ' + this.steps.length + '  ·  ' + clock(this.t), hints = this.hints ? plural(this.hints, 'HINT').toUpperCase() : '';
+      if (W > H) { ctx.fillText(par, KX, INFO); ctx.fillText(now + (hints && '  ·  ' + hints), KX, INFO + 20); } // Sideways: two lines, there is less room beside the ladder.
+      else { ctx.fillText(par + '  ·  ' + now, KX, INFO); ctx.fillText(hints, 246, 24); }
       ctx.globalAlpha = this.show.a;
       // The ladder's two rails and its rungs, behind the words.
       const RL = GX - 14, RR = GX + 4 * TILE + 3 * GAP + 14;
@@ -377,7 +393,7 @@
       if (this.flash.a > 0.01) { ctx.fillStyle = 'rgba(120,220,140,' + this.flash.a + ')'; ctx.fillRect(0, 0, W, H); }
       if (this.msgA.a > 0.01) {
         ctx.globalAlpha = Math.min(1, this.msgA.a * 1.5);
-        ctx.save(); ctx.translate(W / 2, 418); ctx.scale(this.msgA.s, this.msgA.s);
+        ctx.save(); ctx.translate(KX, MY); ctx.scale(this.msgA.s, this.msgA.s);
         ctx.font = font(10); const tw = Math.min(W - 8, ctx.measureText(this.msg).width + 28);
         ctx.fillStyle = C.ink; ctx.fillRect(-tw / 2, -13, tw, 26);
         ctx.fillStyle = C.bg; ctx.fillText(this.msg, 0, 1, W - 20);

@@ -28,6 +28,7 @@
     name: 'Jurtu. Tap for a tip', close: 'Close', play: '▶ PLAY',
     hello: ['Hi, I\'m Jurtu!', 'I live here now. I show you new games and cheer when you do well.', 'HI JURTU!'],
     fresh: (game) => 'New: ' + game,
+    about: { flappy: 'That\'s me! Fly me between the wooden posts.' }, // Said instead of the words on the card: in Jurtu Run he is the hero himself.
     proud: (game) => ['Nice one in ' + game + '!', 'I saw that. Your best so far!'],
     waits: (n) => ['Your ' + n + '-day streak is waiting', 'One game today keeps it going.'],
     streak: (n) => [n + ' days in a row!', 'See you again tomorrow?'],
@@ -215,7 +216,7 @@
       return A.cards().filter((c) => c.dataset.new >= day && !done[c.dataset.game] && !met.includes(c.dataset.game)).sort((a, b) => b.dataset.new.localeCompare(a.dataset.new));
     }
     const short = (t) => ((t.length > 60 && /^.*?[.!?](?= )/.exec(t)) || [t])[0]; // Of a long text only the first sentence: the bubble is small.
-    const show = (card) => make('game-' + card.dataset.game, [SAY.fresh($('h2', card).textContent), short($('p', card).textContent.trim()), SAY.play], () => card.click(), {
+    const show = (card) => make('game-' + card.dataset.game, [SAY.fresh($('h2', card).textContent), SAY.about[card.dataset.game] || short($('p', card).textContent.trim()), SAY.play], () => card.click(), {
       card, seen: () => keep((v) => { v.met = [...new Set(listed(v.met).concat(card.dataset.game))]; }),
     });
     // A streak that ends tonight if no game is played today.

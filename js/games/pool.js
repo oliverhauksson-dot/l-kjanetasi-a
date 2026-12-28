@@ -24,7 +24,8 @@
   };
   if (!window.POOL_NO_3D) load3d();
 
-  const W = 400, H = 640, TAU = Math.PI * 2;
+  let W, H, WIDE; // The size of the picture. WIDE: a phone held sideways (see place() below).
+  const TAU = Math.PI * 2;
   const lerp = (a, b, k) => a + (b - a) * k;
   const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
   const ease = (k) => k * k * (3 - 2 * k);
@@ -500,29 +501,54 @@
   const powerOf = (v) => Math.pow(clamp((v - 0.25) / (MAX_SPEED - 0.25), 0, 1), 1 / 1.5);
 
   /* ---------- Screen layout ---------- */
-  const UI = {
-    menu: { x: 200, y: 24, r: 16 },
-    power: { x: 356, y: 120, w: 36, h: 380 },
-    spin: { x: 40, y: 598, r: 25 },
-    view: { x: W - 40, y: 598, r: 25 },
-    zin: { x: 28, y: 286, r: 17 },
-    zout: { x: 28, y: 334, r: 17 },
-    fine: { x: 84, y: 580, w: 232, h: 36 },
-    ok: { x: 130, y: 578, w: 140, h: 42 },
-    pick: { x: 200, y: 300, r: 104 },
-    rack: { x: 8, y: 8, w: 108, h: 32 },
-    move: { x: 284, y: 8, w: 108, h: 32 },
-  };
+  let UI, MENU_BTNS, ASK_BTNS;
+  function place(r) {
+    WIDE = r > 0;
+    if (WIDE) { // A phone held sideways, r times as wide as it is high: the power bar on the right, all other buttons on the left.
+      H = 360; W = Math.round(H * r);
+      UI = {
+        menu: { x: 27, y: 24, r: 16 },
+        power: { x: W - 44, y: 74, w: 36, h: 252 },
+        spin: { x: 37, y: 316, r: 25 },
+        view: { x: 37, y: 224, r: 25 },
+        zin: { x: 27, y: 96, r: 17 },
+        zout: { x: 27, y: 142, r: 17 },
+        fine: { x: W / 2 - 116, y: 328, w: 232, h: 28 },
+        ok: { x: W - 80, y: 150, w: 72, h: 60 },
+        pick: { x: W / 2 - 130, y: 180, r: 110 },
+        rack: { x: 54, y: 8, w: 108, h: 32 },
+        move: { x: W - 116, y: 8, w: 108, h: 32 },
+      };
+    } else {
+      W = 400; H = 640;
+      UI = {
+        menu: { x: 200, y: 24, r: 16 },
+        power: { x: 356, y: 120, w: 36, h: 380 },
+        spin: { x: 40, y: 598, r: 25 },
+        view: { x: W - 40, y: 598, r: 25 },
+        zin: { x: 28, y: 286, r: 17 },
+        zout: { x: 28, y: 334, r: 17 },
+        fine: { x: 84, y: 580, w: 232, h: 36 },
+        ok: { x: 130, y: 578, w: 140, h: 42 },
+        pick: { x: 200, y: 300, r: 104 },
+        rack: { x: 8, y: 8, w: 108, h: 32 },
+        move: { x: 284, y: 8, w: 108, h: 32 },
+      };
+    }
+    // The menu's buttons: under the title, or right of it. The two of "Leave this game?" are in the middle of the picture.
+    const x = WIDE ? W - 366 : 30, y = WIDE ? 74 : 292, gap = WIDE ? 80 : 92;
+    MENU_BTNS = [
+      { x, y, w: 104, h: 48, mode: 'cpu', level: 0, label: 'EASY' },
+      { x: x + 118, y, w: 104, h: 48, mode: 'cpu', level: 1, label: 'MEDIUM' },
+      { x: x + 236, y, w: 104, h: 48, mode: 'cpu', level: 2, label: 'HARD' },
+      { x, y: y + gap, w: 340, h: 52, mode: 'two', level: 1, label: '2 PLAYERS', sub: 'TAKE TURNS ON ONE DEVICE' },
+      { x, y: y + gap + 68, w: 340, h: 52, mode: 'practice', level: 1, label: 'PRACTICE', sub: 'NO RULES, JUST SHOTS' },
+    ];
+    ASK_BTNS = [{ x: W / 2 - 130, y: H / 2 + 10, w: 120, h: 44, yes: true, label: 'YES' }, { x: W / 2 + 10, y: H / 2 + 10, w: 120, h: 44, yes: false, label: 'NO' }];
+  }
+  place(0);
   const inBox = (p, b, pad = 0) => p.x >= b.x - pad && p.x <= b.x + b.w + pad && p.y >= b.y - pad && p.y <= b.y + b.h + pad;
   const inCircle = (p, c, pad = 0) => Math.hypot(p.x - c.x, p.y - c.y) <= c.r + pad;
-  const MENU_BTNS = [
-    { x: 30, y: 292, w: 104, h: 48, mode: 'cpu', level: 0, label: 'EASY' },
-    { x: 148, y: 292, w: 104, h: 48, mode: 'cpu', level: 1, label: 'MEDIUM' },
-    { x: 266, y: 292, w: 104, h: 48, mode: 'cpu', level: 2, label: 'HARD' },
-    { x: 30, y: 384, w: 340, h: 52, mode: 'two', level: 1, label: '2 PLAYERS', sub: 'TAKE TURNS ON ONE DEVICE' },
-    { x: 30, y: 452, w: 340, h: 52, mode: 'practice', level: 1, label: 'PRACTICE', sub: 'NO RULES, JUST SHOTS' },
-  ];
-  const ASK_BTNS = [{ x: 70, y: 330, w: 120, h: 44, yes: true, label: 'YES' }, { x: 210, y: 330, w: 120, h: 44, yes: false, label: 'NO' }];
 
   let last = null;
   const readLast = () => { last = null; try { const v = Arcade.store.get('poolmode'); if (v !== null && MODES[Math.floor(v / 10)]) last = { mode: MODES[Math.floor(v / 10)], level: clamp(v % 10, 0, 2) }; } catch (e) {} };
@@ -536,6 +562,8 @@
     hint: 'Drag on the table to aim, then pull the power bar down and let go. The cue ball button adds spin. Or <kbd>←</kbd><kbd>→</kbd> aim (<kbd>Shift</kbd> for fine), hold <kbd>Space</kbd> for power, <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> spin, <kbd>V</kbd> view, <kbd>M</kbd> menu (there <kbd>1</kbd> to <kbd>5</kbd> pick a mode). Camera: drag up or down to tilt, <kbd>+</kbd><kbd>−</kbd> or the mouse wheel to zoom, <kbd>Q</kbd><kbd>E</kbd> to tilt. <kbd>P</kbd> to pause',
     // Shown at game over where the top 10 would be, when there is no score to save (a 2 player game).
     noScore: ['2 players', 'Points only count in games against the computer.'],
+    // The phone was turned: a new layout. draw() gives the camera its new shape. A pull on the power bar is put down, because the bar moves.
+    wide(r) { place(r); this.W = W; this.H = H; this.cancel(); },
     // Closing the game gives the 3D picture's memory back (see Arcade.free3d). draw() builds it again next time.
     stop() { lastQ = null; if (G) { if (Arcade.free3d) Arcade.free3d(G.r); G = null; } },
     reset() {
@@ -922,12 +950,19 @@
     /* ---------- Camera ---------- */
     pose(kind) {
       const c = this.B[0];
-      if (kind === 'top') return { p: [0, 3.25, 0.34], l: [0, 0, 0.05], fov: 50 };
-      if (kind === 'menu') { const a = this.t * 0.1 + 0.6; return { p: [Math.sin(a) * 2.6, 1.05, Math.cos(a) * 2.9], l: [0, -0.15, 0], fov: 50 }; }
+      if (kind === 'top') {
+        // Sideways the table lies along the picture, with the rack on the right. See: how many metres fit from top to bottom, so the buttons at the sides stay clear of the cloth.
+        if (WIDE) { const see = Math.max(1.62, 2.62 * H / (W - 126)), h = see / 0.669; return { p: [h * 0.09 + 0.02, h, 0], l: [0.02, 0, 0], fov: 37 }; }
+        return { p: [0, 3.25, 0.34], l: [0, 0, 0.05], fov: 50 };
+      }
+      if (kind === 'menu') {
+        const a = this.t * 0.1 + 0.6, to = WIDE ? 1.25 : 0, x = Math.cos(a) * to, z = -Math.sin(a) * to; // Sideways the table is on the left, next to the buttons.
+        return { p: [Math.sin(a) * 2.6 + x, 1.05, Math.cos(a) * 2.9 + z], l: [x, -0.15, z], fov: 50 };
+      }
       if (kind === 'aim') {
         // camTilt: 0 = low behind the cue, 1 = high above it. camZoom: under 1 is closer.
         const [dx, dz] = dir(this.aim.a), t = this.camTilt, z = this.camZoom, back = 1.05 * z, ahead = lerp(0.75, 0.35, t) * Math.min(1, z);
-        return { p: [c.x - dx * back, lerp(0.3, 1.25, t) * z, c.z - dz * back], l: [c.x + dx * ahead, -0.08, c.z + dz * ahead], fov: 50 };
+        return { p: [c.x - dx * back, lerp(0.3, 1.25, t) * z, c.z - dz * back], l: [c.x + dx * ahead, -0.08, c.z + dz * ahead], fov: WIDE ? 37 : 50 };
       }
       // Watching a shot: from behind and above, looking at the balls that are moving.
       // Faster balls count more, so a ball that slows down fades out of the picture instead of the view jumping when it stops.
@@ -937,7 +972,7 @@
       else [fx, fz] = this.watchF || [c.x, c.z];
       const [dx, dz] = dir(this.camYaw + this.lookYaw), z = this.camZoom;
       fx = clamp(fx, -HX * 0.6, HX * 0.6); fz = clamp(fz, -HZ * 0.75, HZ * 0.75);
-      return { p: [fx - dx * 1.25 * z, (0.95 + this.camTilt * 0.6) * z, fz - dz * 1.25 * z], l: [fx + dx * 0.15, -0.05, fz + dz * 0.15], fov: 52 };
+      return { p: [fx - dx * 1.25 * z, (0.95 + this.camTilt * 0.6) * z, fz - dz * 1.25 * z], l: [fx + dx * 0.15, -0.05, fz + dz * 0.15], fov: WIDE ? 41 : 52 };
     },
     // The camera glides around the table (like a person walking round it) instead of cutting straight across.
     // It is kept as: the point it looks at, which way it faces, how high it looks down from, how far away, and zoom.
@@ -992,8 +1027,9 @@
       const changed = this.place3d(fdt);
       const cam = G.cam, cp = this.cam;
       const moved = !G.lastCam || cp.p.some((v, i) => Math.abs(v - G.lastCam.p[i]) > 1e-5) || cp.l.some((v, i) => Math.abs(v - G.lastCam.l[i]) > 1e-5) || Math.abs(cp.fov - G.lastCam.fov) > 1e-3;
-      const cw = Math.min(ctx.canvas.width, G.q === 2 ? 820 : G.q === 1 ? 600 : G.q === 0 ? 440 : 300), ch = Math.round(cw * H / W);
-      if (G.cw !== cw) { G.cw = cw; G.r.setSize(cw, ch, false); G.dirty = true; }
+      // As many points as the graphics chip can take. A wide picture has the same number of them as an upright one.
+      const cw = Math.min(ctx.canvas.width, Math.round((G.q === 2 ? 820 : G.q === 1 ? 600 : G.q === 0 ? 440 : 300) * (WIDE ? Math.sqrt(1.6 * W / H) : 1))), ch = Math.round(cw * H / W);
+      if (G.cw !== cw || G.ch !== ch) { G.cw = cw; G.ch = ch; G.r.setSize(cw, ch, false); cam.aspect = W / H; cam.updateProjectionMatrix(); G.dirty = true; }
       G.rendered = false;
       if (G.dirty || moved || changed || this.phase !== G.lastPhase) {
         cam.position.set(...cp.p); cam.lookAt(...cp.l);
@@ -1138,7 +1174,7 @@
       else if (ph === 'roll' && !this.fast && this.rollT > 1.2) msg = 'TAP TO SPEED UP';
       if (msg) {
         ctx.font = font(8); ctx.textAlign = 'center';
-        const w = ctx.measureText(msg).width + 20, y = ph === 'place' || this.canAim() ? 548 : 600;
+        const w = ctx.measureText(msg).width + 20, y = WIDE ? 24 : ph === 'place' || this.canAim() ? 548 : 600;
         ctx.fillStyle = 'rgba(8,10,18,.62)'; rr(W / 2 - w / 2, y - 12, w, 24, 12); ctx.fill();
         ctx.fillStyle = ph === 'place' ? '#ffd56b' : '#f4ecdc'; ctx.fillText(msg, W / 2, y + 1);
       }
@@ -1156,7 +1192,7 @@
       if (this.pops) this.pops.forEach((q, i) => {
         const k = q.t / 1.4; ctx.globalAlpha = clamp((1 - k) * 2, 0, 1);
         ctx.font = font(12); ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = '#0d0a15';
-        const y = 210 - k * 40 - i * 22; ctx.strokeText(q.text, W / 2, y); ctx.fillStyle = q.col; ctx.fillText(q.text, W / 2, y);
+        const y = (WIDE ? 120 : 210) - k * 40 - i * 22; ctx.strokeText(q.text, W / 2, y); ctx.fillStyle = q.col; ctx.fillText(q.text, W / 2, y);
         ctx.globalAlpha = 1;
       });
       if (this.spinOpen) this.spinPicker();
@@ -1164,8 +1200,16 @@
       ctx.restore();
     },
     topBar() {
-      ctx.fillStyle = 'rgba(6,8,16,.7)'; ctx.fillRect(0, 0, W, 48);
-      ctx.fillStyle = 'rgba(255,213,107,.5)'; ctx.fillRect(0, 48, W, 1);
+      const x1 = WIDE ? 52 : 6, x2 = WIDE ? W - 164 : 236; // The two players.
+      ctx.fillStyle = 'rgba(6,8,16,.7)';
+      if (WIDE) { // No bar across a picture this low, only what is needed.
+        ctx.beginPath(); ctx.arc(UI.menu.x, UI.menu.y, UI.menu.r + 4, 0, TAU); ctx.fill();
+        if (this.mode !== 'practice') for (const x of [x1, x2]) { rr(x, 4, 158, 40, 8); ctx.fill(); }
+        else for (const b of [UI.rack, UI.move]) { rr(b.x, b.y, b.w, b.h, 8); ctx.fill(); }
+      } else {
+        ctx.fillRect(0, 0, W, 48);
+        ctx.fillStyle = 'rgba(255,213,107,.5)'; ctx.fillRect(0, 48, W, 1);
+      }
       if (this.mode === 'practice') {
         for (const [b, label] of [[UI.rack, 'NEW RACK'], [UI.move, 'MOVE WHITE']]) {
           ctx.fillStyle = 'rgba(255,255,255,.1)'; rr(b.x, b.y, b.w, b.h, 8); ctx.fill();
@@ -1174,7 +1218,7 @@
         }
       } else {
         this.players.forEach((p, i) => {
-          const x = i ? 236 : 6, w = 158, on = i === this.turn && this.phase !== 'end';
+          const x = i ? x2 : x1, w = 158, on = i === this.turn && this.phase !== 'end';
           if (on) { ctx.fillStyle = 'rgba(92,225,230,.16)'; rr(x, 4, w, 40, 8); ctx.fill(); ctx.strokeStyle = '#5ce1e6'; ctx.lineWidth = 1.5; ctx.stroke(); }
           ctx.font = font(7); ctx.textAlign = i ? 'right' : 'left'; ctx.fillStyle = on ? '#ffffff' : '#a39abb';
           const nx = i ? x + w - 8 : x + 8;
@@ -1223,7 +1267,8 @@
       const off = ((this.aim.a / 0.0006) % 12 + 12) % 12;
       for (let x = b.x - 12 + off; x < b.x + b.w + 12; x += 12) { const k = 1 - Math.abs((x - (b.x + b.w / 2)) / (b.w / 2)); ctx.fillStyle = 'rgba(255,255,255,' + (0.08 + k * 0.3).toFixed(2) + ')'; ctx.fillRect(x, b.y + 8, 2, b.h - 16); }
       ctx.restore();
-      ctx.font = font(6); ctx.textAlign = 'center'; ctx.fillStyle = '#f4ecdc'; ctx.fillText('FINE AIM', b.x + b.w / 2, b.y - 8);
+      ctx.font = font(6); ctx.textAlign = 'center'; ctx.fillStyle = '#f4ecdc';
+      if (WIDE) { ctx.textAlign = 'right'; ctx.fillText('FINE AIM', b.x - 8, b.y + b.h / 2 + 1); } else ctx.fillText('FINE AIM', b.x + b.w / 2, b.y - 8);
     },
     spinButton() {
       const s = UI.spin;
@@ -1241,28 +1286,32 @@
       ctx.fillStyle = 'rgba(4,6,12,.6)'; ctx.fillRect(0, 0, W, H);
       const p = UI.pick;
       cueBallIcon(p.x, p.y, p.r, this.aim.sx, this.aim.sy, true);
+      const x = WIDE ? W / 2 + 122 : W / 2, y = WIDE ? 170 : p.y + p.r + 30; // The words: right of the ball, or above and under it.
       ctx.textAlign = 'center'; ctx.fillStyle = '#ffd56b'; ctx.font = font(10);
-      ctx.fillText('WHERE TO HIT THE WHITE', W / 2, p.y - p.r - 40);
+      ctx.fillText('WHERE TO HIT THE WHITE', x, WIDE ? y - 34 : p.y - p.r - 40);
       ctx.font = font(7); ctx.fillStyle = '#f4ecdc';
-      ctx.fillText('HIGH = FOLLOW   LOW = COME BACK', W / 2, p.y + p.r + 30);
-      ctx.fillText('LEFT / RIGHT = SIDE SPIN', W / 2, p.y + p.r + 48);
-      ctx.fillStyle = '#a39abb'; ctx.fillText('TAP OUTSIDE THE BALL WHEN DONE', W / 2, p.y + p.r + 76);
+      ctx.fillText('HIGH = FOLLOW   LOW = COME BACK', x, y);
+      ctx.fillText('LEFT / RIGHT = SIDE SPIN', x, y + 18);
+      ctx.fillStyle = '#a39abb'; ctx.fillText('TAP OUTSIDE THE BALL WHEN DONE', x, y + 46);
     },
     askHud() {
       ctx.fillStyle = 'rgba(4,6,12,.7)'; ctx.fillRect(0, 0, W, H);
-      ctx.fillStyle = '#1a1530'; rr(40, 240, 320, 160, 14); ctx.fill(); ctx.strokeStyle = '#ffd56b'; ctx.lineWidth = 2; ctx.stroke();
-      ctx.textAlign = 'center'; ctx.fillStyle = '#f4ecdc'; ctx.font = font(10); ctx.fillText('LEAVE THIS GAME?', W / 2, 280);
-      ctx.font = font(7); ctx.fillStyle = '#a39abb'; ctx.fillText('YOU CAN PICK ANOTHER MODE', W / 2, 302);
+      const y = H / 2;
+      ctx.fillStyle = '#1a1530'; rr(W / 2 - 160, y - 80, 320, 160, 14); ctx.fill(); ctx.strokeStyle = '#ffd56b'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.textAlign = 'center'; ctx.fillStyle = '#f4ecdc'; ctx.font = font(10); ctx.fillText('LEAVE THIS GAME?', W / 2, y - 40);
+      ctx.font = font(7); ctx.fillStyle = '#a39abb'; ctx.fillText('YOU CAN PICK ANOTHER MODE', W / 2, y - 18);
       for (const b of ASK_BTNS) { ctx.fillStyle = b.yes ? '#ff6b9a' : '#5ce1e6'; rr(b.x, b.y, b.w, b.h, 10); ctx.fill(); ctx.fillStyle = '#0d0a15'; ctx.font = font(10); ctx.fillText(b.label, b.x + b.w / 2, b.y + b.h / 2 + 1); }
     },
     menuHud() {
-      const g = ctx.createLinearGradient(0, 120, 0, 560);
-      g.addColorStop(0, 'rgba(6,8,16,0)'); g.addColorStop(0.25, 'rgba(6,8,16,.72)'); g.addColorStop(1, 'rgba(6,8,16,.85)');
-      ctx.fillStyle = g; ctx.fillRect(0, 120, W, H - 120);
+      // The title is above the buttons, or left of them on a phone held sideways, on a shade that keeps the words easy to read.
+      const x = MENU_BTNS[0].x, y = MENU_BTNS[0].y, tx = WIDE ? x / 2 : W / 2, ty = WIDE ? 90 : 196, bx = x + 170;
+      const g = WIDE ? ctx.createLinearGradient(x - 130, 0, x + 40, 0) : ctx.createLinearGradient(0, 120, 0, 560);
+      g.addColorStop(0, 'rgba(6,8,16,0)'); g.addColorStop(WIDE ? 1 : 0.25, 'rgba(6,8,16,.72)'); g.addColorStop(1, WIDE ? 'rgba(6,8,16,.8)' : 'rgba(6,8,16,.85)');
+      ctx.fillStyle = g; if (WIDE) ctx.fillRect(x - 130, 0, W - x + 130, H); else ctx.fillRect(0, 120, W, H - 120);
       ctx.textAlign = 'center';
-      ctx.font = font(30); ctx.lineWidth = 6; ctx.strokeStyle = '#0d0a15'; ctx.strokeText('POOL', W / 2, 196); ctx.fillStyle = '#ffd56b'; ctx.fillText('POOL', W / 2, 196);
-      ctx.font = font(8); ctx.fillStyle = '#f4ecdc'; ctx.fillText('8-BALL IN 3D', W / 2, 228);
-      ctx.font = font(7); ctx.fillStyle = '#5ce1e6'; ctx.fillText('PLAY THE COMPUTER', W / 2, 276);
+      ctx.font = font(30); ctx.lineWidth = 6; ctx.strokeStyle = '#0d0a15'; ctx.strokeText('POOL', tx, ty); ctx.fillStyle = '#ffd56b'; ctx.fillText('POOL', tx, ty);
+      ctx.font = font(8); ctx.fillStyle = '#f4ecdc'; ctx.fillText('8-BALL IN 3D', tx, ty + 32);
+      ctx.font = font(7); ctx.fillStyle = '#5ce1e6'; ctx.fillText('PLAY THE COMPUTER', bx, y - 16);
       for (const b of MENU_BTNS) {
         ctx.fillStyle = b.mode === 'cpu' ? ['#b8e65c', '#ffd56b', '#ff6b9a'][b.level] : 'rgba(255,255,255,.12)';
         rr(b.x, b.y, b.w, b.h, 10); ctx.fill();
@@ -1271,7 +1320,7 @@
         ctx.fillText(b.label, b.x + b.w / 2, b.y + (b.sub ? 19 : b.h / 2 + 1));
         if (b.sub) { ctx.font = font(6); ctx.fillStyle = '#a39abb'; ctx.fillText(b.sub, b.x + b.w / 2, b.y + 37); }
       }
-      ctx.font = font(6); ctx.fillStyle = '#a39abb'; ctx.fillText('POINTS ONLY COUNT AGAINST THE COMPUTER', W / 2, 536);
+      ctx.font = font(6); ctx.fillStyle = '#a39abb'; ctx.fillText('POINTS ONLY COUNT AGAINST THE COMPUTER', bx, MENU_BTNS[4].y + 84);
     },
   };
 
