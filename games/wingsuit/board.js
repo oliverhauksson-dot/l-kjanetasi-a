@@ -2,6 +2,7 @@
 // Wingsuit runs on its own page without js/arcade.js, so this file does the few things the shell does for the other games,
 // with the same saved data, so the name, PIN, best score and waiting scores are shared with the rest of the site:
 // - arcade:name / arcade:pin: the player's leaderboard name and 4-digit PIN (the same name works in every game).
+// - arcade:cookie-of: whose name and PIN the server's cookie has, for a browser that forgets the ones above.
 // - arcade:wingsuit: this device's best, which js/arcade.js copies to the player's profile on every device.
 // - arcade:outbox: scores that could not be sent (offline, or the page closed mid-flight). js/arcade.js sends them
 //   at the next sync on any jurtu.com page, and so does this file when the page opens.
@@ -156,9 +157,21 @@ function createBoard(){
   if(AGAIN.test(r.error)){if(id===ask)panel([['',r.error===OFFLINE?LATER:BUSY]]);return}
   if(id===ask)panel([['',r.error]])
  }
+ // Nobody's name is here: maybe the browser forgot it (Safari does, after a week away). Then the cookie still knows who it was.
+ // See "Staying signed in" in js/arcade.js, which does the rest: with arcade:cookie-of there, one of the other pages has asked already.
+ async function whoWasIt(){
+  if(read('arcade:name')||read('arcade:cookie-of'))return;
+  try{
+   const d=await(await fetch('/api/me',{method:'POST',headers:{'content-type':'application/json'},body:'{}'})).json();
+   if(!d.ok)return;
+   if(d.name&&!read('arcade:name')){write('arcade:name',d.name);write('arcade:pin',d.pin)}
+   write('arcade:cookie-of',(d.name||'')+'@'+Date.now())
+  }catch{} // The server isn't there.
+ }
  // Scores that waited (offline, or the page closed mid-flight) go first, then the board is read. The best on this device is
  // not sent from here: it can be another player's, or one that the owner took off the board.
  async function boot(){
+  await whoWasIt();
   const me=player(),w=me&&outbox.find(me.name);
   if(w){
    const r=await api('/api/scores',{game:GAME,name:me.name,pin:me.pin,score:w.score,...runOf(w.score),auto:1});

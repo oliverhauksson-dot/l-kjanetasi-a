@@ -493,8 +493,8 @@
       } catch (e) { return null; }
     },
     lastName() { try { return localStorage.getItem('arcade:name') || ''; } catch (e) { return ''; } },
-    set(name, pin) { try { localStorage.setItem('arcade:name', name); localStorage.setItem('arcade:pin', pin); localStorage.removeItem('arcade:pin-wrong'); } catch (e) {} },
-    forget() { try { localStorage.removeItem('arcade:pin'); } catch (e) {} }, // The name stays filled in for next time.
+    set(name, pin) { try { localStorage.setItem('arcade:name', name); localStorage.setItem('arcade:pin', pin); localStorage.removeItem('arcade:pin-wrong'); } catch (e) {} keepCookie(); },
+    forget() { try { localStorage.removeItem('arcade:pin'); } catch (e) {} keepCookie(); }, // The name stays filled in for next time.
   };
   // The leaderboard server lives on pocketarcade.net (its DNS is on Cloudflare, jurtu.com's is on Wix),
   // so jurtu.com asks it there. Anywhere else (pocketarcade.net itself, or a local test copy) uses /api/ directly.
@@ -756,6 +756,7 @@
     if (whoNote) { const n = document.createElement('p'); n.className = 'lbmsg'; n.textContent = whoNote; who.append(n); }
     who.append(form, help);
   }
+  const welcomeBack = (name) => 'Welcome back, ' + name + '! Your scores, badges and levels from your other devices are on their way.';
   // Signs in with a leaderboard name and PIN: a new name is claimed, a taken one needs its PIN (POST /api/name).
   // Used by the box under the Daily Challenge and by the "Don't forget to sign in" popup.
   async function signIn(name, pin, was) {
@@ -763,9 +764,33 @@
     if (error) return { error };
     signedIn(data.name, pin); whoLeft = '';
     if (!player.get()) return { error: 'Your name could not be kept in this browser: its storage is full or blocked.' };
-    whoNote = data.created ? 'Name saved! Remember your PIN for your other devices.' : 'Welcome back, ' + data.name + '! Your scores, badges and levels from your other devices are on their way.';
+    whoNote = data.created ? 'Name saved! Remember your PIN for your other devices.' : welcomeBack(data.name);
     paintWho(); sync();
     return { data };
+  }
+
+  /* ---------- Staying signed in ----------
+     The name and PIN are kept in this browser (player, above). Safari on iPhones, iPads and Macs throws that away when somebody
+     has not been here for a week, and the jurtu icon on an iPhone's home screen starts without it. A cookie from our own server
+     is not thrown away. So the name and PIN are in one of those too, locked ("Staying signed in" in leaderboard/worker.js), and a
+     browser that has nobody's name any more gets them back from there. games/wingsuit/board.js does the same on its own page.
+     "arcade:cookie-of" says whose that cookie is: NAME@when. @when is nobody's, ?@when is when the server couldn't say.
+     If anything goes wrong here, it is as if there was no cookie. It never signs anybody out. */
+  const COOKIE_OF = 'arcade:cookie-of';
+  let cookieWork = Promise.resolve(); // One at a time, so the last change wins.
+  // Makes the cookie say the same as this browser: after every change, and at the start of every page (start: true).
+  function keepCookie(start) { cookieWork = cookieWork.then(() => checkCookie(start)).catch(() => {}); }
+  async function checkCookie(start) {
+    const me = player.get(), [whose, when] = (readText(COOKIE_OF) || '?@0').split('@'), ago = Math.abs(Date.now() - when);
+    if (whose === (me ? me.name : '') && (!me || ago < 864e5)) return; // It does. A player's cookie is renewed once a day, so it lasts.
+    if (whose === '?' && start && ago < 36e5) return; // The server isn't there: not again at every page.
+    const lost = !me && !player.lastName(); // Nobody has signed in here yet, or the browser forgot who did: the cookie knows.
+    // From this site itself, not from API: a browser doesn't keep another site's cookie.
+    const r = await fetch('/api/me', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(me || (lost ? {} : { out: true })), keepalive: true });
+    const data = await r.json().catch(() => null), ok = !!data && data.ok === true;
+    try { localStorage.setItem(COOKIE_OF, (ok ? data.name || '' : '?') + '@' + Date.now()); } catch (e) {}
+    if (!ok || !lost || !data.name || player.lastName()) return; // The last one: they typed a name while this was on its way.
+    signedIn(data.name, data.pin); whoNote = welcomeBack(data.name); paintWho(); emit('back'); sync();
   }
 
   /* ---------- "Don't forget to sign in" popup ---------- */
@@ -2339,6 +2364,7 @@
 
   refreshMenu();
   if (player.get()) { swapSaves(player.get().name); sync(); }
+  keepCookie(true);
   // Old links and bookmarks open a game on the front page as ?play=<game>. ?daily opens today's Daily Challenge.
   const RETIRED = { cube: 'rhythm' }; // Old ?play= links of a game that was replaced open the game that took its place.
   const params = new URLSearchParams(location.search), startId = RETIRED[params.get('play')] || params.get('play');

@@ -540,6 +540,7 @@
     keep((k) => { if (k.live[playing]) k.live[playing].at = 0; }); // It broke down in the middle, without an end: rescue() takes it.
     paint(); look();
   });
+  A.on('back', look); // The browser had forgotten who plays here, and got it back ("Staying signed in" in js/arcade.js).
   document.addEventListener('visibilitychange', look);
   addEventListener('pageshow', (e) => { if (e.persisted) look(); });
   addEventListener('online', look);
