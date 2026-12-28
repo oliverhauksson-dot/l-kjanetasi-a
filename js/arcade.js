@@ -12,6 +12,7 @@
    Optional flags: lowerWins (fewer is better), quietScore (no sound when the score goes up), typing (P doesn't pause),
    noBoard (no leaderboard: Word Ladder, Territory.io; a card with data-noboard gets no tab on the Leaderboard page),
    shareText(s) (the "Challenge a friend" message, or null for the usual one),
+   picture() (a picture of how the game ended, as an image File or a promise of one: the end box gets a "Share picture" button for it. Jurtu Bowling),
    square (a dom game whose board is square, so it shrinks to fit a short full screen),
    Two fingers: the newest finger plays and older ones are ignored. twoThumbs: 'steer' (hold to steer: when a thumb lifts and
    the other is still down, that one takes over) or 'fire' (the finger that drags moves, the others only press) changes that.
@@ -401,7 +402,7 @@
   function showOverlay(title, text, btn, action, share) {
     $('#ovt').textContent = title; $('#ovp').textContent = text; $('#ovb').textContent = btn; $('#ovb').hidden = !btn;
     tryBox.hidden = tryBtn.hidden = true;
-    shareInfo = share || null; shareBtn.hidden = !share; shareBtn.textContent = SHARE;
+    shareInfo = share || null; shareBtn.hidden = !share; shareBtn.textContent = SHARE; picture = null; picBtn.hidden = true;
     ovAction = action; ov.hidden = false; board.hide(); next.hidden = true;
     hideTip();
     // The box fades in and its words slide up into place.
@@ -438,6 +439,27 @@
     // No share sheet (most computers): copy the message so it can be pasted anywhere.
     try { await navigator.clipboard.writeText(text + ' ' + url); shareBtn.textContent = 'Copied!'; } catch (e) { shareBtn.textContent = 'Could not copy'; }
     setTimeout(() => { if (shareInfo === s) shareBtn.textContent = SHARE; }, 2000);
+  });
+
+  /* ---------- Share picture ---------- */
+  // A game that makes a picture of how it ended (picture(), see the top) gets one more button in the end box. A phone opens its
+  // own share menu with the picture, a computer without one saves it. The picture is made in the browser and is not sent to us.
+  const picBtn = document.createElement('button'); picBtn.className = 'alt'; picBtn.hidden = true; shareBtn.after(picBtn);
+  let picture = null;
+  const canSend = (file) => { try { return !!navigator.canShare && navigator.canShare({ files: [file] }); } catch (e) { return false; } };
+  const picWord = () => { picBtn.textContent = canSend(picture) ? 'Share picture' : 'Save picture'; };
+  async function offerPicture() {
+    const at = overAt; let file = null;
+    try { file = await game.picture(); } catch (e) { console.error(e); }
+    if (file && phase === 'over' && overAt === at) { picture = file; picWord(); picBtn.hidden = false; } // Not if the next game has started.
+  }
+  picBtn.addEventListener('click', async () => {
+    const file = picture; if (!file || justOver()) return;
+    if (window.track) window.track('share', { game_name: id });
+    if (canSend(file)) { try { await navigator.share({ files: [file] }); } catch (e) { /* Changed their mind. */ } return; }
+    const a = document.createElement('a'), url = URL.createObjectURL(file); a.href = url; a.download = file.name; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    picBtn.textContent = 'Saved!'; setTimeout(() => { if (picture === file) picWord(); }, 2000);
   });
 
   /* ---------- Play next ---------- */
@@ -1511,7 +1533,7 @@
   // (Start Lights is here and not in ANYWHERE because it also wants to know where the finger is: its menu and the two players.)
   // A mouse that slips off the edge of the first four keeps moving the bat or the ship too.
   const ANYWHERE = new Set(['flappy', 'runner', 'stack', 'fishing', 'rhythm', 'stickswing']), SWIPE_ANYWHERE = new Set(['snake', 'muncher']);
-  const DRAG_ANYWHERE = new Set(['breakout', 'invaders', 'pong', 'pingpong', 'chase', 'territory', 'ski', 'lights']), MOUSE_ANYWHERE = new Set(['breakout', 'invaders', 'pong', 'pingpong']);
+  const DRAG_ANYWHERE = new Set(['breakout', 'invaders', 'pong', 'pingpong', 'chase', 'territory', 'ski', 'lights', 'bowling']), MOUSE_ANYWHERE = new Set(['breakout', 'invaders', 'pong', 'pingpong']);
   const beside = (e) => { const r = cv.getBoundingClientRect(); return e.clientY > r.top && e.clientY < r.bottom; };
   let anyFinger = null;
   // Snake and Maze Muncher: where the swipe of every finger on the screen starts. Each finger swipes on its own, so a
@@ -1704,6 +1726,7 @@
     if (trying) { showOverlay(title || 'Game over', line, '', null); tryOver(none ? null : score, bid, better); }
     else showOverlay(title || 'Game over', line, daily ? 'Done for today' : 'Play again', daily ? closeGame : playAgain,
       none ? null : { id, board: bid, title: game.title, label: game.label, score, day: daily });
+    if (game.picture && !trying) offerPicture();
     if (better && prev !== null && !trying) newBest();
     else if (!title) shake(7, 380);
     if (game.noBoard || trying) board.hide();
