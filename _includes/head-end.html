@@ -1,7 +1,8 @@
 <!-- Shared by every page: icon, app manifest, fonts, visitor stats (Plausible) and Google ads. Pages in games/ pass root="../".
      ?v= changes every time the site is published, so browsers load the new files right away.
      The icon is a real file (not drawn inside the page), so Google and Bing can fetch it and show it beside the site in search results.
-     A page with nothing to read (404.html) passes ads="off": Google's rules don't allow ads there.
+     A page with little of its own to read passes ads="off", because Google's rules don't allow ads there: 404.html, the
+     quiz pages (mostly lists of numbers), the list of guides, Contact, Terms, Privacy and Útlendingaleikurinn.
      A page without the menu (_includes/nav.html) passes side="off", so it doesn't load the sidebar's look and code, nor the
      Talk to Jurtu button (js/talk.js), the private chat with the owner of the site. -->
 <link rel="icon" href="{{ include.root }}icons/icon-192.png" type="image/png" sizes="192x192">
