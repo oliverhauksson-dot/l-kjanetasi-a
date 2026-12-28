@@ -14,9 +14,9 @@
   const A = window.Arcade, root = document.getElementById('rv'), chip = document.getElementById('rvchip');
   if (!A || !A.openTry || !root) return;
   const DAY = 864e5, MINUTE = 60 * 1000;
-  // The profile pics, the free ones and the ones to win. The drawings are in icons/pics/, and leaderboard/worker.js has the same lists
-  // (RIVAL_PICS, and RIVAL_WINS with RIVAL_GOLD): the server knows who has won what.
+  // The free profile pics. The drawings are in icons/pics/, and leaderboard/worker.js has the same list (RIVAL_PICS).
   const PICS = { snake: 'Snake', jurtu: 'Jurtu', alien: 'Alien', shark: 'Shark', skier: 'Skier', ninja: 'Ninja', fish: 'Fish', melon: 'Melon', helmet: 'Racing driver', cube: 'Cube', eight: 'Eight ball', golf: 'Golf ball' };
+  // The pics to win, in this order. The server has them in RIVAL_WINS and RIVAL_GOLD, and it says who has won what.
   const PRIZES = { hotdog: 'Hot Dog', basket: 'Basketball', wing: 'Wingsuit', muncher: 'Muncher', queen: 'Slime Queen', police: 'Police car', golem: 'Iron Golem', count: 'Count Bat', goldsnake: 'Golden snake' };
   const some = (list) => list[Math.floor(Math.random() * list.length)];
   const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -204,8 +204,9 @@
   function side(name, pic, cls, words, edit) {
     const ring = el('span', { class: 'rvring ' + cls }, cls === 'none' ? '?' : A.pic(name || '?', pic));
     if (!edit) return el('div', { class: 'rvside' }, ring, el('b', null, words));
-    const news = newPics().length > 0, pen = el('em', news ? { class: 'new' } : null); pen.innerHTML = PEN; // In gold when there is a pic they have won and not looked at yet.
+    const pen = el('em', null); pen.innerHTML = PEN;
     ring.append(pen);
+    const news = newPics().length > 0; if (news) pen.className = 'new'; // In gold when there is a pic they have won and not looked at yet.
     return button('rvside', [ring, el('b', null, words)], () => { picking = true; note = ''; paint(true); }, { 'aria-label': 'You. Change your profile pic' + (news ? ', you have won a new one' : ''), 'data-k': 'me' });
   }
   const vs = (a, middle, b) => el('div', { class: 'rvvs' }, a, middle, b);
