@@ -6,11 +6,11 @@
 {% include head-top.html %}
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Memory Game: Free Card Matching Game Online | jurtu.com</title>
-<meta name="description" content="Flip the cards and find all 8 pairs in as few moves as you can. A quick, free memory game for kids and adults. Play on phone or computer, no download.">
+<meta name="description" content="Flip the cards and find all 8 pairs in as few moves as you can. A free memory game for kids and adults, with a guide to what a good score really is.">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <meta property="og:site_name" content="jurtu.com">
 <meta property="og:title" content="Memory Game: Free Card Matching Game Online | jurtu.com">
-<meta property="og:description" content="Flip the cards and find all 8 pairs in as few moves as you can. A quick, free memory game for kids and adults. Play on phone or computer, no download.">
+<meta property="og:description" content="Flip the cards and find all 8 pairs in as few moves as you can. A free memory game for kids and adults, with a guide to what a good score really is.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://jurtu.com/games/memory.html">
 <meta property="og:image" content="https://jurtu.com/images/games/memory.jpg">
@@ -108,14 +108,6 @@
     "mainEntity": [
       {
         "@type": "Question",
-        "name": "What is a good score in Memory?",
-        "acceptedAnswer": {
-          "@type": "Answer",
-          "text": "A perfect game is 8 moves, one for each pair, but that needs luck. Finishing in under 15 moves is very good."
-        }
-      },
-      {
-        "@type": "Question",
         "name": "Is the board the same every time?",
         "acceptedAnswer": {
           "@type": "Answer",
@@ -124,10 +116,26 @@
       },
       {
         "@type": "Question",
+        "name": "Which symbols are there?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Eight: a star, a heart, a diamond, a circle, a triangle, a square, a club and a moon. Each one is on two cards, and each one has its own colour."
+        }
+      },
+      {
+        "@type": "Question",
         "name": "Why is a lower score better?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "Your score is how many moves (two flips) you needed to find all 8 pairs. Fewer moves means a better memory."
+          "text": "Because your score is the number of moves you needed. Fewer moves means that you remembered more."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Can I play without a mouse?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes. On a phone or tablet you tap the cards. On a keyboard you go to a card with Tab and turn it over with Enter."
         }
       }
     ]
@@ -139,56 +147,52 @@
 <main>
 {% include nav.html root="../" back="◀ ALL GAMES" %}
 <h1>Memory</h1>
-<p>Flip cards two at a time and find all 8 pairs in as few moves as you can. Free to play in your browser, with no download and no account.</p>
+<p>Sixteen cards, eight pairs. Turn over two at a time and find all the pairs in as few moves as you can. A move is two cards.</p>
 <button class="play" type="button" data-game="memory">▶ PLAY MEMORY</button>
 <button class="shot" type="button" data-game="memory" aria-label="Play Memory"><img src="../images/games/memory.jpg" alt="Memory game screen on jurtu.com" width="1200" height="630" decoding="async"></button>
-<h2>About Memory</h2>
-<p>Memory is a card matching game. Flip two cards at a time and try to find all 8 matching pairs in as few moves as possible.</p>
+<h2>What is a good score?</h2>
+<p>A perfect game would be 8 moves, but nobody can do that on purpose, because you don't know anything about the first cards. By pure luck it happens once in 2,027,025 games. So what can you really reach? We let a small program play 60,000 games for every line of this table. It always plays the same way. Only its memory is different.</p>
+<div class="tablewrap"><table class="facts">
+<thead><tr><th>How much it remembers</th><th class="n">Average moves</th></tr></thead>
+<tbody>
+<tr><td>Every card it has seen</td><td class="n">12.4</td></tr>
+<tr><td>The last 8 cards</td><td class="n">13.8</td></tr>
+<tr><td>The last 6 cards</td><td class="n">14.9</td></tr>
+<tr><td>The last 5 cards</td><td class="n">15.7</td></tr>
+<tr><td>The last 4 cards</td><td class="n">17.2</td></tr>
+<tr><td>The last 3 cards</td><td class="n">19.6</td></tr>
+<tr><td>The last 2 cards</td><td class="n">25.6</td></tr>
+<tr><td>Nothing at all</td><td class="n">64.1</td></tr>
+</tbody></table></div>
+<p>Even with a perfect memory you need 12 or 13 moves. If you get there, you made no mistakes. With 15 moves you play as if you never forget the last six cards, which is very good. And a score of 10 or less is mostly luck: the program with the perfect memory got it in only 4 of 1,000 games.</p>
+<p>The table also shows where practice pays. Going from two cards in your head to three saves you six moves. Going from six to eight saves only one.</p>
+<h2>Two rules that save moves</h2>
+<h3>Start with a card you haven't seen</h3>
+<p>If you know where both cards of a pair are, take them. If not, turn over a card that has never been open. When its partner is one of the cards you remember, you have a pair. When it isn't, you have learned something.</p>
+<h3>Make the second card a new one too</h3>
+<p>If the first card was new and you don't know its partner, it is tempting to turn over a card you already know, just to be safe. But that shows you nothing. We tested it with the perfect memory, and it costs 2.4 moves a game: 14.8 on average instead of 12.4.</p>
+<div class="figs">
+<figure><img src="../images/guides/memory/second-card.jpg" alt="One open card with a circle, four faint cards that were seen before, and rings around a known card and a new card" width="900" height="902" loading="lazy" decoding="async"><figcaption>The circle is open, and you have seen the four faint cards before. The star teaches you nothing. The green card can be the second circle, and if it isn't, you know one card more.</figcaption></figure>
+<figure><img src="../images/guides/memory/board.jpg" alt="The board with three pairs found in green and two open cards, a diamond and a circle, that don't match" width="900" height="902" loading="lazy" decoding="async"><figcaption>Three pairs found, and a move that didn't work. The diamond and the circle stay open for 0.8 seconds, so look at both of them.</figcaption></figure>
+</div>
+<h2>How to keep the cards in your head</h2>
 <ul>
-  <li>Free to play, with no download and no account.</li>
-  <li>Works on phones, tablets and computers.</li>
-  <li>Your best score is saved in your browser.</li>
+  <li><b>Say what you see.</b> "Moon, second row, left." A symbol with a place and a word is much easier to keep than a picture alone.</li>
+  <li><b>Go in order.</b> Open new cards from left to right, row by row. Then you only need to remember the order, and not sixteen different places.</li>
+  <li><b>Take your time.</b> Nothing in this game runs on a clock. Only the moves count, so stop and think before every first card.</li>
 </ul>
-<h2>Tips</h2>
-<ul>
-  <li>Start by flipping cards you haven&#x27;t seen yet, so you learn more of the board.</li>
-  <li>Say the symbols in your head to remember where they are.</li>
-  <li>Fewer moves is a better score, so think before you flip.</li>
-  <li>You can also play with Tab and Enter on a keyboard.</li>
-</ul>
-<h2>How to play</h2>
-<ul>
-  <li>Flip two cards. If they match, they stay face up.</li>
-  <li>If not, they turn back over, so try to remember where they were.</li>
-  <li>Find all 8 pairs. Fewer moves is a better score.</li>
-</ul>
-<h2>Controls</h2>
-<p>Click or tap a card.</p>
 <h2>Questions</h2>
-<h3>What is a good score in Memory?</h3>
-<p>A perfect game is 8 moves, one for each pair, but that needs luck. Finishing in under 15 moves is very good.</p>
 <h3>Is the board the same every time?</h3>
 <p>No. The cards are shuffled for every new game, so you can't learn where they are.</p>
+<h3>Which symbols are there?</h3>
+<p>Eight: a star, a heart, a diamond, a circle, a triangle, a square, a club and a moon. Each one is on two cards, and each one has its own colour.</p>
 <h3>Why is a lower score better?</h3>
-<p>Your score is how many moves (two flips) you needed to find all 8 pairs. Fewer moves means a better memory.</p>
-<h2>Memory strategy guide</h2>
-<p>There are 16 cards, which means 8 pairs. Your score is how many moves you need, and a move is two flips. Luck matters a little, but a good system matters much more.</p>
-<h3>Learn first, match later</h3>
-<p>At the start, every flip shows you a new card. Use your first few moves to see as many new cards as you can. When your first card of a move is one you have seen the partner of, go and get the pair straight away.</p>
-<h3>Never waste a second flip</h3>
-<p>If your first flip is a brand new symbol and you have not seen its partner, flip another card you have not seen yet. That way, even a miss teaches you two new cards.</p>
-<h3>Use a memory trick</h3>
-<p>Give each row a name in your head, like "star, heart, gap, moon". Saying the symbols to yourself works much better than just looking.</p>
-<h2>Good to know</h2>
-<ul>
-  <li>The 8 symbols are a star, a heart, a diamond, a circle, a triangle, a square, a club and a moon.</li>
-  <li>Cards that don't match stay face up for a short moment, so you can remember them.</li>
-  <li>The cards are shuffled for every game.</li>
-  <li>The lowest possible score is 8 moves. Around 12 to 14 moves is very good.</li>
-</ul>
-<h2>A short history of Memory</h2>
-<p>Memory is a very old card game, also called Pairs or Concentration. People played it with normal playing cards long before computers. Our version works with a mouse, a finger, or the Tab and Enter keys.</p>
-<p class="muted">Guide checked against the game on 30 November 2026.</p>
+<p>Because your score is the number of moves you needed. Fewer moves means that you remembered more.</p>
+<h3>Can I play without a mouse?</h3>
+<p>Yes. On a phone or tablet you tap the cards. On a keyboard you go to a card with Tab and turn it over with Enter.</p>
+<h2>One game, many names</h2>
+<p>Memory is much older than computers. All you need is a pack of playing cards, spread out face down on a table. Depending on where you grew up, you may know it as Pairs, Concentration or Pelmanism. With all 52 cards it takes quite a while. This one has 16, so you can always try once more.</p>
+<p class="muted">Guide checked against the game on 27 December 2026.</p>
 <h2>More games</h2>
 <p>{% include game-links.html skip="memory" %}</p>
 <p class="muted"><a href="../about.html">About</a> · <a href="../whats-new.html">What's new</a> · <a href="../quiz/">Quiz archive</a> · <a href="../contact.html">Contact</a> · <a href="../terms.html">Terms</a> · <a href="../privacy.html">Privacy policy</a></p>

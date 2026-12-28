@@ -6,11 +6,11 @@
 {% include head-top.html %}
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Snake Game: Play Classic Snake Free Online | jurtu.com</title>
-<meta name="description" content="Play the classic Snake game free online. Eat fruit, grow longer and dodge your own tail. Works on phone and computer, no download. Beat the all-time top 10!">
+<meta name="description" content="Play the classic Snake game free online, on a phone or a computer. With a guide from 1,000 test games: how fast it gets and how to fill the whole board.">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <meta property="og:site_name" content="jurtu.com">
 <meta property="og:title" content="Snake Game: Play Classic Snake Free Online | jurtu.com">
-<meta property="og:description" content="Play the classic Snake game free online. Eat fruit, grow longer and dodge your own tail. Works on phone and computer, no download. Beat the all-time top 10!">
+<meta property="og:description" content="Play the classic Snake game free online, on a phone or a computer. With a guide from 1,000 test games: how fast it gets and how to fill the whole board.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://jurtu.com/games/snake.html">
 <meta property="og:image" content="https://jurtu.com/images/games/snake.jpg">
@@ -107,18 +107,18 @@
     "mainEntity": [
       {
         "@type": "Question",
-        "name": "Does the snake get faster?",
+        "name": "What is the highest score in Snake?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "Yes, a little with every fruit you eat. Turn early, because by the time the snake is long it moves quickly."
+          "text": "397. The board is 20 by 20, so it has 400 squares, and the snake already fills 3 of them when it starts. The Top 10 at the end of a game shows how close the best players get."
         }
       },
       {
         "@type": "Question",
-        "name": "What is the highest score in Snake?",
+        "name": "Does the snake keep getting faster?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "A perfect game fills the whole 20 by 20 board, which is 397 fruit. Check the Top 10 at the end of a game to see how close the best players get."
+          "text": "No. After 24 fruit it has reached its top speed, almost 17 squares a second, and it stays there."
         }
       },
       {
@@ -127,6 +127,14 @@
         "acceptedAnswer": {
           "@type": "Answer",
           "text": "Swipe up, down, left or right anywhere on the game to turn the snake. You don't need to hold your finger down."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Whose name is that with the crown?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "That is Snake's world champion, the number 1 of the all-time Top 10. The board shows the name and the score while the snake waits for your first move. Beat that score and the crown is yours."
         }
       }
     ]
@@ -138,57 +146,56 @@
 <main>
 {% include nav.html root="../" back="◀ ALL GAMES" %}
 <h1>Snake</h1>
-<p>Eat the fruit and grow longer without hitting the walls or your own tail. Free to play in your browser, with no download and no account.</p>
+<p>Steer the snake to the fruit. Every bite makes it one square longer and a little faster. A wall or its own tail ends the game.</p>
 <button class="play" type="button" data-game="snake">▶ PLAY SNAKE</button>
 <button class="shot" type="button" data-game="snake" aria-label="Play Snake"><img src="../images/games/snake.jpg" alt="Snake game screen on jurtu.com" width="1200" height="630" decoding="async"></button>
-<h2>About Snake</h2>
-<p>Snake is the classic arcade game where you steer a growing snake around the board. Every fruit you eat makes the snake longer, so the board gets more crowded the better you do.</p>
+<h2>Steering, and the three turns it remembers</h2>
+<p>On a computer you steer with the arrow keys or with W, A, S and D. On a phone you swipe, anywhere on the game, and you can lift your finger straight away. The snake is 3 squares long at the start. It waits for your first move, so you have time to see where the fruit is.</p>
+<p>The game remembers up to three turns ahead. For a tight U-turn, press two arrows quickly, one after the other. If the snake is going right, up and then left turns it around, one square higher. Practise that while the game is slow. Later there is no time to wait for the first turn before you press the second one.</p>
+<h2>How fast the snake gets</h2>
+<p>Every fruit is 1 point and makes the snake a little faster, until you have eaten 24. From then on the speed stays the same.</p>
+<div class="tablewrap"><table class="facts">
+<thead><tr><th>Fruit eaten</th><th class="n">Squares a second</th><th class="n">From wall to wall</th></tr></thead>
+<tbody>
+<tr><td>0</td><td class="n">7.7</td><td class="n">2.6 seconds</td></tr>
+<tr><td>5</td><td class="n">8.7</td><td class="n">2.3 seconds</td></tr>
+<tr><td>10</td><td class="n">10.0</td><td class="n">2.0 seconds</td></tr>
+<tr><td>15</td><td class="n">11.8</td><td class="n">1.7 seconds</td></tr>
+<tr><td>20</td><td class="n">14.3</td><td class="n">1.4 seconds</td></tr>
+<tr><td>24 or more</td><td class="n">16.7</td><td class="n">1.2 seconds</td></tr>
+</tbody></table></div>
+<p>The biggest change comes between 10 and 24 fruit. If your games often end there, it is probably the speed that gets you and not the length. Turn a square earlier than feels right.</p>
+<h2>One program, three ways to play</h2>
+<p>What really ends a game of Snake? To find out, we let a small program play this exact game with three different habits. It never presses a wrong key, so only the plan counts.</p>
+<h3>1. Always straight to the fruit</h3>
+<p>This one takes the shortest way to every fruit and never thinks further than the next square. We let it play 1,000 games. A typical game ended at 28 fruit, the best one at 70 and the worst one at 6. All 1,000 ended the same way: the snake had shut itself in and had no free square left.</p>
+<h3>2. To the fruit, but only with a way back to the tail</h3>
+<p>This one asks a question first: after this fruit, can I still reach the end of my own tail? If yes, it goes. If no, it follows its tail and waits for a better moment. That one question changes everything. In 30 games it always got at least 383 fruit, and five times it filled the whole board.</p>
+<h3>3. One round trip over every square</h3>
+<p>The third one doesn't even look at the fruit. It makes the same round trip again and again: up and down through the board like a ribbon, then home along the top row. It filled the board 20 times out of 20. One game takes about 42 minutes, so it is the safest way to play Snake, and also the most boring one.</p>
+<div class="figs">
+<figure><img src="../images/guides/snake/trapped.jpg" alt="A long snake that has closed a wall around itself, with 14 red squares left inside" width="900" height="900" loading="lazy" decoding="async"><figcaption>45 fruit, and no way out. The snake has 14 red squares left, but the first gap in the wall only opens after 21 steps.</figcaption></figure>
+<figure><img src="../images/guides/snake/ribbon.jpg" alt="A snake folded into straight lanes on the right half of the board, with a dotted line that shows its route" width="900" height="900" loading="lazy" decoding="async"><figcaption>125 fruit on the round trip. The dotted line is the way it always goes, through all 400 squares.</figcaption></figure>
+</div>
+<h2>What that means for your next game</h2>
 <ul>
-  <li>Free to play, with no download and no account.</li>
-  <li>Works on phones, tablets and computers.</li>
-  <li>Your best score is saved in your browser.</li>
+  <li><b>Up to about 30 fruit:</b> go straight for the fruit, but keep off the walls, so that you can always turn to both sides.</li>
+  <li><b>From about 30:</b> look for the end of your tail before you take a fruit. If you could still get to it afterwards, go. If not, follow the tail for a while.</li>
+  <li><b>From about 100:</b> fold the snake into long, straight lanes like in the second picture, and keep one lane along the edge free.</li>
+  <li><b>Shut in already?</b> Count the squares you have left and use up all of them. The end of the tail moves on by one square with every step, and the gap opens where the tail was.</li>
 </ul>
-<h2>Tips</h2>
-<ul>
-  <li>Stay near the middle early on so you have room to turn.</li>
-  <li>Don&#x27;t chase every fruit straight on. Plan a path that leaves you a way out.</li>
-  <li>The snake speeds up a little with every fruit, so turn early.</li>
-  <li>Press P to pause.</li>
-</ul>
-<h2>How to play</h2>
-<ul>
-  <li>Steer the snake toward the fruit. Each bite makes it longer and adds to your score.</li>
-  <li>Hitting a wall or your own tail ends the game.</li>
-  <li>Plan ahead: the longer you get, the less room you have.</li>
-</ul>
-<h2>Controls</h2>
-<p>Arrow keys or WASD on a computer, swipe on a phone.</p>
 <h2>Questions</h2>
-<h3>Does the snake get faster?</h3>
-<p>Yes, a little with every fruit you eat. Turn early, because by the time the snake is long it moves quickly.</p>
 <h3>What is the highest score in Snake?</h3>
-<p>A perfect game fills the whole 20 by 20 board, which is 397 fruit. Check the Top 10 at the end of a game to see how close the best players get.</p>
+<p>397. The board is 20 by 20, so it has 400 squares, and the snake already fills 3 of them when it starts. The Top 10 at the end of a game shows how close the best players get.</p>
+<h3>Does the snake keep getting faster?</h3>
+<p>No. After 24 fruit it has reached its top speed, almost 17 squares a second, and it stays there.</p>
 <h3>How do I play Snake on my phone?</h3>
 <p>Swipe up, down, left or right anywhere on the game to turn the snake. You don't need to hold your finger down.</p>
-<h2>Snake strategy guide</h2>
-<p>Early on, Snake is easy: the board is empty and the snake is short. The game is really decided later, when the snake is long and fast. Good players start planning for that from the first fruit.</p>
-<h3>Hug the walls when you get long</h3>
-<p>Once the snake is about 30 long, stop going straight for the fruit. Instead, run the snake in long lines along the walls and fold it back and forth like a ribbon. That way your tail is always moving out of the space you will need next.</p>
-<h3>Follow your tail</h3>
-<p>If you are trapped, steer towards the end of your tail. The tail moves away one square every step, so chasing it is almost always safe.</p>
-<h3>Queue up quick turns</h3>
-<p>The game remembers up to three turns ahead. To make a tight U-turn, press the two arrows quickly one after the other (for example up, then left) and the snake does both, one square apart.</p>
-<h2>Good to know</h2>
-<ul>
-  <li>The board is 20 by 20 squares and the snake starts 3 squares long.</li>
-  <li>Each fruit is 1 point and makes the snake a little faster, until it reaches its top speed after about 23 fruit.</li>
-  <li>The snake waits for your first arrow or swipe, so you have time to look before it moves.</li>
-  <li>The number 1 on the all-time top 10 is Snake's world champion. While the snake waits, the board shows their name with a crown and "is world champion in Snake", and the score you have to beat to take the crown.</li>
-  <li>A perfect game fills the whole board.</li>
-</ul>
-<h2>A short history of Snake</h2>
-<p>The idea of a line that grows and must not hit itself goes back to the arcade game Blockade from 1976. Snake became famous around the world in 1997, when it came built into Nokia mobile phones. Our version keeps the classic rules and adds swipe controls, smooth animation and an all-time top 10.</p>
-<p class="muted">Guide checked against the game on 30 November 2026.</p>
+<h3>Whose name is that with the crown?</h3>
+<p>That is Snake's world champion, the number 1 of the all-time Top 10. The board shows the name and the score while the snake waits for your first move. Beat that score and the crown is yours.</p>
+<h2>From the arcade to the Nokia phone</h2>
+<p>The idea is from 1976. In the arcade game Blockade, by a company called Gremlin, two players each steered a line that got longer and longer, and whoever hit a wall gave the other one a point. In the late 1990s Taneli Armanto in Finland turned the idea into Snake, a small game for the Nokia 6110, and it went around the world with that phone. Our snake keeps the old rules. The swiping and the crown are new.</p>
+<p class="muted">Guide checked against the game on 27 December 2026.</p>
 <h2>More games</h2>
 <p>{% include game-links.html skip="snake" %}</p>
 <p class="muted"><a href="../about.html">About</a> · <a href="../whats-new.html">What's new</a> · <a href="../quiz/">Quiz archive</a> · <a href="../contact.html">Contact</a> · <a href="../terms.html">Terms</a> · <a href="../privacy.html">Privacy policy</a></p>

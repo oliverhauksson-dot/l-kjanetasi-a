@@ -19,6 +19,10 @@
    boardId (a game with several leaderboards, like Apex GP with one per track: the board the next score goes on),
    bestLabel (the word in front of the best score, instead of Best / Fewest),
    W and H can be getters: a game that takes the shape of the screen reads Arcade.room() in them (Dunk Duel, Stick Swing),
+   wide(r): for an upright game, which would only be a thin strip on a phone held sideways. The shell calls it when the phone is
+   turned, also in the middle of a run: r is how wide the room for the game is (width / height, about 2). The game sets a wide W
+   and H and moves its buttons and boards to the sides. r is 0 when the phone is upright again, and wide() is never called on
+   tablets and computers. Only the layout may change: the rules, the speeds and the random numbers stay the same.
    tape (a number: runs of this game can be recorded for Jurtu TV, see "Jurtu TV: recording a run" below; raise the
    number whenever the game's rules or speeds change, so older recordings are no longer played), tvH (how much of the
    game's height Jurtu TV shows, for a game with buttons under the board).
@@ -1275,6 +1279,7 @@
   function loop(t) {
     watchSpeed(t - last);
     if (!running) return; // The "too slow here" box just stopped the game.
+    if (waitTap && keyStarts()) endWait();
     if (waitTap) {
       // Waiting for the first tap (see "Phones and tablets"): the game is drawn but doesn't move, and no frame is recorded.
       last = t;
@@ -1407,11 +1412,23 @@
     tipTimer = setTimeout(() => { tipEl.classList.add('out'); tipTimer = setTimeout(hideTip, 450); }, 4500);
   }
   window.addEventListener('resize', () => { if (!tipEl.hidden && tipWide !== null && (innerWidth > innerHeight) !== tipWide) hideTip(); }); // Turned: the advice is old.
-  // Sleigh Ride and Ski Runner wait for the first tap before they move (on a phone the run used to be over before the
+  // Jurtu Run and Ski Runner wait for the first tap before they move (on a phone the run used to be over before the
   // player had found the game). Nothing is recorded while waiting, so a run on Jurtu TV plays back the same.
-  // Sleigh Ride waits on computers too: the sleigh is on the ground in under a second. (Ski Runner gives three.)
+  // Jurtu Run waits on computers too: he is down in under a second. (Ski Runner gives three.)
   const READY = touch ? { flappy: 'TAP TO FLY', runner: 'TAP TO START' } : { flappy: 'PRESS SPACE TO FLY' };
   const READY_KEYS = ['Space', 'ArrowUp', 'KeyW']; // The keys both games fly and jump with. Any other key keeps waiting.
+  // These games start by themselves too, and on a phone the tip still lay over them: all three balls of Breakout were gone
+  // 10 seconds after opening it. So they wait as well. On a computer only Breakout does: there is no tip, but its ball flies off.
+  // Moving the mouse over the game doesn't start it. A click does, and so does every key it is played with.
+  const READY_MORE = touch ? { breakout: 'TAP TO START', pong: 'TAP TO START', invaders: 'TAP TO START', chase: 'TAP TO START', muncher: 'SWIPE TO START' }
+    : { breakout: 'CLICK OR PRESS SPACE TO START' };
+  Object.assign(READY, READY_MORE);
+  const MORE_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowDown', 'KeyA', 'KeyD', 'KeyS'], keyStarts = () => !!READY_MORE[id] && MORE_KEYS.some((code) => held.has(code));
+  // The first tap has been: the tip fades out, so it doesn't cover the game that starts now.
+  function tipAway() {
+    if (tipEl.hidden || tipEl.classList.contains('out')) return;
+    clearTimeout(tipTimer); tipEl.classList.add('out'); tipTimer = setTimeout(hideTip, 450);
+  }
   const readyEl = document.createElement('div'); readyEl.className = 'ready'; readyEl.hidden = true; readyEl.setAttribute('aria-hidden', 'true');
   stage.insertBefore(readyEl, ov);
   let waitTap = false;
@@ -1454,7 +1471,7 @@
     feed('press', true, e);
   });
   document.addEventListener('pointermove', (e) => {
-    if (e.pointerType === 'mouse' && e.target !== cv && finger === null && phase === 'play' && MOUSE_ANYWHERE.has(id) && game.point) feed('point', toGame(e));
+    if (e.pointerType === 'mouse' && e.target !== cv && finger === null && phase === 'play' && !waitTap && MOUSE_ANYWHERE.has(id) && game.point) feed('point', toGame(e));
     const from = swipes.get(e.pointerId);
     if (!from || phase !== 'play' || !game) return;
     const dx = e.clientX - from.x, dy = e.clientY - from.y;
@@ -1519,6 +1536,7 @@
   // kind: 'key' (event, down), 'press' (down, event), 'point' ({ x, y }), 'swipe' (dx, dy) or 'tap'.
   function feed(kind, a, b) {
     if (waitTap && (kind === 'key' ? b && !a.repeat && READY_KEYS.includes(a.code) : kind !== 'press' || a)) endWait();
+    if (READY[id] && !waitTap) tipAway();
     const h = { lag: -1 };
     if (tape) {
       // Positions are rounded to a 16th of a game pixel and swipes to a quarter, and the game gets the rounded ones.
@@ -1726,6 +1744,7 @@
     showNum(bestEl, fmtBest(game.boardId || gid)); $('#hint').innerHTML = game.hint + (!PAGE && !daily && cardOf(gid) ? ' <a href="' + ROOT + 'games/' + gid + '.html">Tips and full guide</a>' : ''); // On the front page: the way to the game's own page.
     $('#mem').hidden = !game.dom; cv.hidden = !!game.dom;
     watchStart();
+    shape();
     if (!game.dom) {
       dpr = Math.min(window.devicePixelRatio || 1, 2);
       cv.width = game.W * dpr; cv.height = game.H * dpr;
@@ -1878,14 +1897,25 @@
     const cs = getComputedStyle(screen);
     return { w: screen.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 6, h: room() }; // 6 = the frame at the sides
   }
+  // Tells an upright game that the phone was turned (see wide() at the top). The size is the one css/arcade.css uses for a phone held sideways.
+  function shape() {
+    if (!game || !game.wide) return;
+    const on = touch && innerWidth > innerHeight && innerHeight <= 520 ? roomFor() : null;
+    const r = on && on.h > 0 ? clamp(Math.round(on.w / on.h * 50) / 50, 1.5, 2.4) : 0;
+    if (r === (game.side || 0)) return;
+    game.side = r;
+    game.wide(r); freeLayers(); // Its cached drawings have the old size.
+  }
   function fit() {
     // In full screen a canvas game grows as big as it can while keeping its shape.
     if (!game) return;
+    shape();
     if (game.dom) {
-      // A square board (Memory) shrinks to fit a short screen, like a phone turned sideways, so no row is cut off.
+      // A square board (Memory) shrinks to fit a short screen, so no row is cut off. On a phone held sideways it is 1.9 times as wide
+      // as high (the same number as for .mem in css/arcade.css).
       // On a tablet (fingers, and at least 600 px each way) the board gets bigger.
-      const cap = touch && Math.min(innerWidth, innerHeight) >= 600 ? 720 : 520;
-      stage.style.maxWidth = (game.square && isFull() ? Math.max(220, Math.min(cap, Math.floor(room()))) : cap) + 'px';
+      const cap = touch && Math.min(innerWidth, innerHeight) >= 600 ? 720 : 520, wide = game.side ? 1.9 : 1;
+      stage.style.maxWidth = (game.square && isFull() ? Math.max(220, Math.min(cap, Math.floor(room())) * wide) : cap) + 'px';
       return;
     }
     // A game that takes the shape of the screen, on a phone that was turned: the canvas gets the new shape first, then its place is measured.
@@ -2053,6 +2083,7 @@
     }
     // Only the finger that plays. (With none down it is a mouse that moves; a finger beside the game has its own handler above.)
     if (finger !== null ? e.pointerId !== finger : anyFinger !== null) return;
+    if (waitTap && finger === null) return; // A mouse that only moves over the game doesn't start it (see READY_MORE).
     if (game.point) feed('point', toGame(e));
     if (swipeStart) {
       const dx = e.clientX - swipeStart.x, dy = e.clientY - swipeStart.y;
