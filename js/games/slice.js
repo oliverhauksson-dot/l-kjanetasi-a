@@ -14,8 +14,12 @@
 (() => {
   const { ctx, clamp, sfx, store, setScore, over, calm } = Arcade;
 
-  const W = 360, H = 640, TAU = Math.PI * 2;
-  const FLOOR = 580; // The top of the counter. Fruit comes up from behind it and is lost when it falls back behind it.
+  const TAU = Math.PI * 2;
+  // The size of the picture and where things are in it: set by place(), below the drawings.
+  let W, H;
+  let FLOOR; // The top of the counter. Fruit comes up from behind it and is lost when it falls back behind it.
+  let LOW; // How high everything flies, next to the upright picture (1). Things also fall that much slower, so they are in the air just as long.
+  let SEA, ROOF; // Where the sea starts, and the top of the awning.
   const GRAV = 620; // Pixels per second, per second.
   const CHAIN = 0.32; // Fruit sliced less than this many seconds apart, by the same finger, are one swipe.
   const TRAIL = 0.17; // How long the ribbon behind the finger lasts, in seconds.
@@ -310,13 +314,15 @@
 
   // The beach behind the game: sky, sun, sea, sand and palm leaves. hot: the colours of a Blender Blast.
   const scene = (hot) => layer(hot ? 'scene-hot' : 'scene', W, H, (g) => {
-    const sky = g.createLinearGradient(0, 0, 0, 380);
+    const up = 376 - SEA, sunX = W > H ? W * 0.62 : 262; // Painted for the upright picture, and moved up in the wide one.
+    g.translate(0, -up);
+    const sky = g.createLinearGradient(0, up, 0, 380);
     if (hot) { sky.addColorStop(0, '#7b5cff'); sky.addColorStop(0.6, '#ff5fa2'); sky.addColorStop(1, '#ffb15c'); }
     else { sky.addColorStop(0, '#86d4ff'); sky.addColorStop(0.65, '#ffd9b3'); sky.addColorStop(1, '#ffe8c7'); }
     g.fillStyle = sky; g.fillRect(0, 0, W, H);
     if (!hot) {
-      const sun = g.createRadialGradient(262, 356, 10, 262, 356, 92); sun.addColorStop(0, 'rgba(255,247,210,1)'); sun.addColorStop(0.35, 'rgba(255,214,120,.9)'); sun.addColorStop(1, 'rgba(255,200,120,0)');
-      g.fillStyle = sun; g.beginPath(); g.arc(262, 356, 92, 0, TAU); g.fill();
+      const sun = g.createRadialGradient(sunX, 356, 10, sunX, 356, 92); sun.addColorStop(0, 'rgba(255,247,210,1)'); sun.addColorStop(0.35, 'rgba(255,214,120,.9)'); sun.addColorStop(1, 'rgba(255,200,120,0)');
+      g.fillStyle = sun; g.beginPath(); g.arc(sunX, 356, 92, 0, TAU); g.fill();
     }
     const sea = g.createLinearGradient(0, 376, 0, 436); sea.addColorStop(0, hot ? '#5b3bd6' : '#3cc4d4'); sea.addColorStop(1, hot ? '#3a1f9e' : '#1d93b5');
     g.fillStyle = sea; g.fillRect(0, 376, W, 60);
@@ -324,15 +330,15 @@
     g.fillStyle = hot ? '#ffd9f0' : '#ffffff'; g.beginPath(); g.moveTo(84, 362); g.lineTo(84, 380); g.lineTo(71, 380); g.closePath(); g.fill();
     g.beginPath(); g.moveTo(87, 367); g.lineTo(87, 380); g.lineTo(96, 380); g.closePath(); g.fill();
     g.fillStyle = hot ? '#2a1570' : '#c2553f'; g.beginPath(); g.moveTo(68, 381); g.lineTo(100, 381); g.lineTo(95, 386); g.lineTo(73, 386); g.closePath(); g.fill();
-    const sand = g.createLinearGradient(0, 436, 0, FLOOR); sand.addColorStop(0, hot ? '#ffcf8a' : '#ffe2a8'); sand.addColorStop(1, hot ? '#ffb86b' : '#ffd590');
-    g.fillStyle = sand; g.fillRect(0, 436, W, H - 436);
+    const sand = g.createLinearGradient(0, 436, 0, FLOOR + up); sand.addColorStop(0, hot ? '#ffcf8a' : '#ffe2a8'); sand.addColorStop(1, hot ? '#ffb86b' : '#ffd590');
+    g.fillStyle = sand; g.fillRect(0, 436, W, H + up - 436);
     g.fillStyle = hot ? 'rgba(255,255,255,.35)' : 'rgba(255,255,255,.6)'; g.beginPath(); g.moveTo(0, 436);
     for (let x = 0; x <= W; x += 30) g.quadraticCurveTo(x + 15, 444 + (x / 30 % 2) * 3, x + 30, 437);
     g.lineTo(W, 434); g.lineTo(0, 434); g.fill();
     const f = fixed(17); g.fillStyle = hot ? 'rgba(160,70,60,.22)' : 'rgba(190,140,70,.25)';
-    for (let i = 0; i < 70; i++) { g.beginPath(); g.arc(f() * W, 450 + f() * 126, 0.8 + f(), 0, TAU); g.fill(); }
+    for (let i = 0; i < 70; i++) { g.beginPath(); g.arc(f() * W, 450 + f() * (FLOOR + up - 454), 0.8 + f(), 0, TAU); g.fill(); }
     g.fillStyle = hot ? 'rgba(40,10,90,.35)' : 'rgba(30,110,70,.55)';
-    for (const [px, py, s, a0] of [[-10, 112, 1, 0.2], [W + 10, 186, -1, 0.1]]) {
+    for (const [px, py, s, a0] of [[-10, 112 + up * 0.6, 1, 0.2], [W + 10, 186 + up * 0.6, -1, 0.1]]) {
       for (let i = 0; i < 5; i++) {
         g.save(); g.translate(px, py); g.scale(s, 1); g.rotate(a0 - 0.5 + i * 0.32);
         g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(60, -30, 118, 6); g.quadraticCurveTo(60, -4, 0, 0); g.fill();
@@ -343,8 +349,9 @@
   // The striped awning of the juice bar, along the top.
   const AWN = 52;
   const awning = (hot) => layer(hot ? 'awning-hot' : 'awning', W, AWN + 30, (g) => {
-    g.fillStyle = 'rgba(40,20,70,.12)'; for (let i = 0; i < 9; i++) { g.beginPath(); g.arc(i * 40 + 20, AWN + 5, 20, 0, Math.PI); g.fill(); }
-    for (let i = 0; i < 9; i++) {
+    const n = Math.ceil(W / 40);
+    g.fillStyle = 'rgba(40,20,70,.12)'; for (let i = 0; i < n; i++) { g.beginPath(); g.arc(i * 40 + 20, AWN + 5, 20, 0, Math.PI); g.fill(); }
+    for (let i = 0; i < n; i++) {
       g.fillStyle = i % 2 ? '#ffffff' : (hot ? '#ffcf3f' : '#ff6f91'); g.fillRect(i * 40, 0, 40, AWN);
       g.beginPath(); g.arc(i * 40 + 20, AWN, 20, 0, Math.PI); g.fill();
     }
@@ -428,10 +435,26 @@
     ctx.fillStyle = INK; ctx.fillText(str, x, y);
   }
 
-  const CARDS = ORDER.map((m, i) => ({ m, x: 34, y: 262 + i * 80, w: 292, h: 68 }));
+  const CARDS = ORDER.map((m) => ({ m, x: 34, y: 0, w: 292, h: 68 }));
   const PILL = { x: 10, y: 603, w: 86, h: 28 }; // "MODES", on the counter: back to the three modes.
   const CUP = { x: 312, w: 58, h: 104 }; // The smoothie cup stands on the counter. x is its middle.
-  const MOUTH = { x: CUP.x, y: FLOOR - CUP.h + 4 };
+  const MOUTH = { x: 0, y: 0 };
+  let LANE0, LANE; // The seven spots behind the counter where fruit comes up: the first one, and how far apart they are.
+  let TOPY, SAYY, BANY, NAME, ABOUT, FOOT; // Heights: score and lives, the big words, the blast's banner. The menu: the game's name, what the cup is for, the last line.
+  function place(r) {
+    W = 360; H = 640; FLOOR = 580; LOW = 1; SEA = 376; ROOF = 0; LANE0 = 38; LANE = 47.3;
+    TOPY = 102; SAYY = 290; BANY = 176; NAME = { x: 180, y: 148 }; ABOUT = { x: 34, y: 516 }; FOOT = TOUCH ? 616 : 608;
+    CUP.x = 312; PILL.y = 603;
+    if (r) { // A phone held sideways, r times as wide as it is high: a lower and wider beach. The menu has its three modes on the right.
+      H = 380; W = Math.round(H * r); FLOOR = 344; LOW = 0.59; SEA = 196; ROOF = -26;
+      const wide = Math.min(W - 76, 560); LANE0 = (W - wide) / 2; LANE = wide / 6;
+      TOPY = 72; SAYY = 184; BANY = 104; CUP.x = W - 44; PILL.y = FLOOR + 5;
+      const x = W - 90 - 292; NAME = { x: x / 2, y: 128 }; ABOUT = { x: x / 2 - 90, y: 256 }; FOOT = 364;
+      CARDS.forEach((c, i) => { c.x = x; c.y = 72 + i * 82; });
+    } else CARDS.forEach((c, i) => { c.x = 34; c.y = 262 + i * 80; });
+    MOUTH.x = CUP.x; MOUTH.y = FLOOR - CUP.h + 4;
+  }
+  place(0);
 
   const game = {
     W, H, color: 'var(--lime)', title: 'Smoothie Slice', label: 'Score', quietScore: true,
@@ -441,6 +464,16 @@
     // Classic and Rush each have their own top 10. Relax has none.
     get boardId() { return this.mode ? MODES[this.mode].board : 'slice'; },
     get noBoard() { return this.mode === 'relax'; },
+    // The phone was turned: what is in the air goes on from the same place in the new picture, the splashes are left out.
+    wide(r) {
+      const w = W, floor = FLOOR, low = LOW;
+      place(r); this.W = W; this.H = H;
+      freeLayers(); this.blades.clear();
+      if (!this.fruit) return;
+      const kx = W / w, ky = LOW / low;
+      for (const f of [...this.fruit, ...this.halves]) { f.x *= kx; f.vx *= kx; f.y = FLOOR + (f.y - floor) * ky; f.vy *= ky; if (f.g) f.g *= ky; }
+      this.bits = []; this.splats = []; this.pours = []; this.pops = []; this.marks = [];
+    },
     shareText(s) { return this.mode === 'rush' ? 'I scored ' + s.score + ' in 60-Second Rush in Smoothie Slice on jurtu.com. Can you beat it?' : null; },
 
     reset() {
@@ -569,7 +602,7 @@
       this.score += bonus; setScore(this.score);
       if (n > this.combo) this.combo = n;
       if (n >= 10) Arcade.stat('slicecombo');
-      this.pop(clamp(x, 96, W - 96), clamp(y - 30, this.blast > 0 ? 292 : 120, FLOOR - 120), n + ' FRUIT COMBO!', { px: 23, fill: SUN, line: GRAPE, sub: '+' + bonus, life: 1.25, tilt: rnd(-0.1, 0.06) });
+      this.pop(clamp(x, 96, W - 96), clamp(y - 30, this.blast > 0 ? BANY + 116 : TOPY + 18, FLOOR - 120), n + ' FRUIT COMBO!', { px: 23, fill: SUN, line: GRAPE, sub: '+' + bonus, life: 1.25, tilt: rnd(-0.1, 0.06) });
       snd.combo(n);
     },
     // A sliced chilli.
@@ -635,16 +668,16 @@
       if (m === 'classic' && L >= 26 && Math.random() < 0.3) list.push('chilli');
       mix(list);
       // Seven lanes along the counter, so two things in one throw never start in the same spot.
-      const lanes = mix([0, 1, 2, 3, 4, 5, 6]), from = rnd(90, W - 90);
+      const lanes = mix([0, 1, 2, 3, 4, 5, 6]), from = rnd(LANE0 + 52, W - LANE0 - 52);
       list.forEach((what, i) => this.queue.push({ t: style === 'burst' ? rnd(0, 0.12) : style === 'stream' ? i * 0.2 : i * 0.05, kind: what, lane: lanes[i % 7], pace, fan: style === 'fan' ? from : null }));
       this.next = gap + list.length * 0.1 + (style === 'stream' ? list.length * 0.2 : 0);
       snd.toss();
     },
     launch(q) {
       const def = q.kind === 'chilli' ? CHILLI : q.kind === 'gold' ? GOLD : pick(FRUIT), r = def.r;
-      const x0 = q.fan !== null ? q.fan + rnd(-14, 14) : 38 + q.lane * 47.3 + rnd(-13, 13), y0 = FLOOR + r + 6;
-      const top = q.kind === 'gold' ? rnd(100, 190) : rnd(108, 292); // How high it goes.
-      const g = GRAV * q.pace * q.pace, vy = -Math.sqrt(2 * g * (y0 - top)), air = -2 * vy / g;
+      const x0 = q.fan !== null ? q.fan + rnd(-14, 14) : LANE0 + q.lane * LANE + rnd(-13, 13), y0 = FLOOR + r + 6;
+      const top = FLOOR - LOW * (580 - (q.kind === 'gold' ? rnd(100, 190) : rnd(108, 292))); // How high it goes.
+      const g = GRAV * LOW * q.pace * q.pace, vy = -Math.sqrt(2 * g * (y0 - top)), air = -2 * vy / g;
       // It comes down somewhere on the screen too: usually across the middle from where it started.
       const x1 = clamp(q.fan !== null ? x0 + rnd(-170, 170) : W - x0 + rnd(-80, 80), 36, W - 36);
       this.fruit.push({ kind: q.kind, def, r, x: x0, y: y0, vx: (x1 - x0) / air, vy, g, rot: rnd(0, TAU), vr: rnd(1.2, 3.4) * (Math.random() < 0.5 ? -1 : 1), free: this.blast > 0, t: 0 });
@@ -652,7 +685,7 @@
     // One fruit of the rain in a Blender Blast, from under the awning.
     drip(gold) {
       const def = gold ? GOLD : pick(FRUIT);
-      this.fruit.push({ kind: gold ? 'gold' : 'fruit', def, r: def.r, x: rnd(30, W - 30), y: AWN - def.r, vx: rnd(-26, 26), vy: rnd(230, 330), g: 130, rot: rnd(0, TAU), vr: rnd(-3, 3), free: true, t: 0 });
+      this.fruit.push({ kind: gold ? 'gold' : 'fruit', def, r: def.r, x: rnd(LANE0 - 8, W - LANE0 + 8), y: ROOF + AWN - def.r, vx: rnd(-26, 26), vy: LOW * rnd(230, 330), g: LOW * 130, rot: rnd(0, TAU), vr: rnd(-3, 3), free: true, t: 0 });
     },
 
     /* ---------- The clock ---------- */
@@ -706,7 +739,7 @@
       }
       for (let i = this.halves.length - 1; i >= 0; i--) {
         const h = this.halves[i];
-        h.t += dt; h.vy += GRAV * dt; h.x += h.vx * dt; h.y += h.vy * dt; h.rot += h.vr * dt;
+        h.t += dt; h.vy += GRAV * LOW * dt; h.x += h.vx * dt; h.y += h.vy * dt; h.rot += h.vr * dt;
         if (h.y - h.def.r * 2 > FLOOR) this.halves.splice(i, 1);
       }
       for (let i = this.bits.length - 1; i >= 0; i--) {
@@ -756,17 +789,17 @@
       if (hot > 0.02) this.rays(hot);
       // Glints on the sea and two slow clouds.
       ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.beginPath();
-      for (let i = 0; i < 9; i++) { const x = ((i * 47 + T * (6 + i % 3 * 3)) % (W + 30)) - 15, y = 388 + (i * 13) % 40; ctx.moveTo(x, y); ctx.lineTo(x + 16, y); }
+      for (let i = 0; i < 9; i++) { const x = ((i * 47 * W / 360 + T * (6 + i % 3 * 3)) % (W + 30)) - 15, y = SEA + 12 + (i * 13) % 40; ctx.moveTo(x, y); ctx.lineTo(x + 16, y); }
       ctx.stroke();
       const c = cloud(); ctx.globalAlpha = 0.9 - hot * 0.5;
-      ctx.drawImage(c, ((T * 5 + 40) % (W + 100)) - 96, 228, 92, 40); ctx.drawImage(c, ((T * 3.2 + 250) % (W + 100)) - 96, 296, 69, 30);
+      ctx.drawImage(c, ((T * 5 + 40) % (W + 100)) - 96, SEA - 148, 92, 40); ctx.drawImage(c, ((T * 3.2 + 250) % (W + 100)) - 96, SEA - 80, 69, 30);
       ctx.globalAlpha = 1;
       if (this.state === 'menu') { this.drawMenu(both); return; }
       this.drawSplats();
       this.drawFruit();
       both(counter, 0, FLOOR - 8, W, H - FLOOR + 8);
       this.drawCup();
-      both(awning, 0, 0, W, AWN + 30);
+      both(awning, 0, ROOF, W, AWN + 30);
       this.drawBits();
       this.drawMarks();
       this.drawBlades();
@@ -778,7 +811,7 @@
     },
     // Turning beams of light behind a Blender Blast.
     rays(hot) {
-      ctx.save(); ctx.translate(W / 2, 330); ctx.rotate(calm() ? 0 : this.T * 0.35);
+      ctx.save(); ctx.translate(W / 2, SEA - 46); ctx.rotate(calm() ? 0 : this.T * 0.35);
       ctx.globalAlpha = 0.16 * hot; ctx.fillStyle = '#fff'; ctx.beginPath();
       for (let i = 0; i < 8; i++) { const a = i * TAU / 8; ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a - 0.11) * 700, Math.sin(a - 0.11) * 700); ctx.lineTo(Math.cos(a + 0.11) * 700, Math.sin(a + 0.11) * 700); }
       ctx.fill(); ctx.restore();
@@ -824,7 +857,7 @@
       }
       // The first chillies and golden apple of a game say what they are.
       for (const f of this.fruit) {
-        if (f.y > FLOOR - 30 || f.y < AWN + 34) continue;
+        if (f.y > FLOOR - 30 || f.y < ROOF + AWN + 34) continue;
         if (f.kind === 'chilli' && (f.tip || (this.tips > 0 && !f.seen))) { if (!f.seen) { f.seen = true; f.tip = true; this.tips--; } tag('Hot chilli: don’t slice!', clamp(f.x, 74, W - 74), f.y + f.r + 16); }
         if (f.kind === 'gold' && (f.tip || (this.goldTip > 0 && !f.seen))) { if (!f.seen) { f.seen = true; f.tip = true; this.goldTip--; } tag('Golden apple +10', clamp(f.x, 60, W - 60), f.y + f.r + 18); }
       }
@@ -907,40 +940,40 @@
     },
     drawHud(hot) {
       const M = MODES[this.mode], best = store.get(M.board);
-      words(String(this.score), 14, 102, 40, '#fff', GRAPE, 8, 'left');
-      if (best !== null) note('BEST ' + best, 16, 131, 12, hot > 0.5 ? '#fff' : INK, 'left', 700);
+      words(String(this.score), 14, TOPY, 40, '#fff', GRAPE, 8, 'left');
+      if (best !== null) note('BEST ' + best, 16, TOPY + 29, 12, hot > 0.5 ? '#fff' : INK, 'left', 700);
       if (M.lives) {
         for (let i = 0; i < M.lives; i++) {
           const gone = i >= this.lives, last = i === this.lives, k = last && this.heart > 0 ? 1 + this.heart * 0.7 : 1;
-          ctx.save(); ctx.translate(W - 26 - (M.lives - 1 - i) * 28, 98); ctx.scale(k * 1.15, k * 1.15);
+          ctx.save(); ctx.translate(W - 26 - (M.lives - 1 - i) * 28, TOPY - 4); ctx.scale(k * 1.15, k * 1.15);
           ctx.beginPath(); ctx.moveTo(0, 8); ctx.bezierCurveTo(-15, -3, -8, -14, 0, -6); ctx.bezierCurveTo(8, -14, 15, -3, 0, 8); ctx.closePath();
           ctx.fillStyle = gone ? 'rgba(255,255,255,.55)' : '#ff4f6d'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5; ctx.lineJoin = 'round'; ctx.stroke();
           ctx.restore();
         }
       } else {
         const s = Math.ceil(this.left), low = s <= 10 && this.state === 'play', k = low ? 1 + (1 - (this.left % 1)) * 0.12 : 1;
-        ctx.save(); ctx.translate(W - 14, 102); ctx.scale(k, k);
+        ctx.save(); ctx.translate(W - 14, TOPY); ctx.scale(k, k);
         words(Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'), 0, 0, 32, low ? SUN : '#fff', low ? '#e3121b' : GRAPE, 7, 'right');
         ctx.restore();
       }
       if (this.blast > 0) {
         // The blast's own banner, with the time left as a bar.
         const k = backOut((BLAST - this.blast) / 0.3), bob = calm() ? 0 : Math.sin(this.T * 9) * 0.02;
-        ctx.save(); ctx.translate(W / 2, 176); ctx.rotate(-0.05 + bob); ctx.scale(k, k);
+        ctx.save(); ctx.translate(W / 2, BANY); ctx.rotate(-0.05 + bob); ctx.scale(k, k);
         words('BLENDER BLAST!', 0, 0, 35, '#fff', ROSE, 9); words('x2', 0, 40, 34, SUN, GRAPE, 8);
         ctx.restore();
-        ctx.fillStyle = 'rgba(255,255,255,.35)'; rr(ctx, 60, 240, 240, 12, 6); ctx.fill();
-        ctx.fillStyle = SUN; rr(ctx, 60, 240, Math.max(12, 240 * this.blast / BLAST), 12, 6); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,.35)'; rr(ctx, W / 2 - 120, BANY + 64, 240, 12, 6); ctx.fill();
+        ctx.fillStyle = SUN; rr(ctx, W / 2 - 120, BANY + 64, Math.max(12, 240 * this.blast / BLAST), 12, 6); ctx.fill();
       }
       const s = this.say;
       if (s) {
         const k = backOut(s.t / 0.22), out = clamp((s.life - s.t) / 0.25, 0, 1);
-        ctx.save(); ctx.globalAlpha = out; ctx.translate(W / 2, 290); ctx.rotate(-0.04); ctx.scale(k, k);
+        ctx.save(); ctx.globalAlpha = out; ctx.translate(W / 2, SAYY); ctx.rotate(-0.04); ctx.scale(k, k);
         words(s.a, 0, 0, s.px, s.fill, s.line, 10);
         ctx.restore(); ctx.globalAlpha = 1;
       }
       // How to play, for the first seconds.
-      if (this.state === 'intro' || (this.state === 'play' && this.wave < 3 && this.sliced < 3)) tag(TOUCH ? 'Swipe across the fruit to slice it' : 'Hold the mouse button and swipe across the fruit', W / 2, 548);
+      if (this.state === 'intro' || (this.state === 'play' && this.wave < 3 && this.sliced < 3)) tag(TOUCH ? 'Swipe across the fruit to slice it' : 'Hold the mouse button and swipe across the fruit', W / 2, FLOOR - 32);
     },
     drawPops() {
       for (const p of this.pops) {
@@ -962,12 +995,12 @@
       ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.fillRect(0, 0, W, H);
       both(counter, 0, FLOOR - 8, W, H - FLOOR + 8);
       this.drawCup();
-      both(awning, 0, 0, W, AWN + 30);
+      both(awning, 0, ROOF, W, AWN + 30);
       // Fruit bobbing around the name.
-      [[0, 60, 122, 0.95, -0.3], [1, 304, 112, 1, 0.4], [4, 312, 214, 0.95, 0.3], [3, 44, 214, 0.9, 0.5], [7, 182, 84, 0.72, 0.1]].forEach(([k, x, y, s, rot], i) => {
-        this.stamp(FRUIT[k], false, x, y + (calm() ? 0 : Math.sin(T * 1.6 + i * 1.7) * 5), rot + (calm() ? 0 : Math.sin(T * 1.1 + i) * 0.12), s);
+      [[0, -120, -26, 0.95, -0.3], [1, 124, -36, 1, 0.4], [4, 132, 66, 0.95, 0.3], [3, -136, 66, 0.9, 0.5], [7, 2, -64, 0.72, 0.1]].forEach(([k, x, y, s, rot], i) => {
+        this.stamp(FRUIT[k], false, NAME.x + x, NAME.y + y + (calm() ? 0 : Math.sin(T * 1.6 + i * 1.7) * 5), rot + (calm() ? 0 : Math.sin(T * 1.1 + i) * 0.12), s);
       });
-      ctx.save(); ctx.translate(W / 2, 148); ctx.rotate(-0.06);
+      ctx.save(); ctx.translate(NAME.x, NAME.y); ctx.rotate(-0.06);
       words('SMOOTHIE', 0, 0, 52, '#fff', GRAPE, 10); words('SLICE', 0, 52, 60, SUN, GRAPE, 10);
       ctx.restore();
       for (const c of CARDS) {
@@ -980,10 +1013,10 @@
         note(M.text, c.x + 26, c.y + 48, 12.5, '#6b6878', 'left', 500);
         note(best !== null ? 'Best ' + best : c.m === 'relax' ? 'Just for fun' : 'Top 10', c.x + c.w - 14, c.y + 25, 12, GRAPE, 'right', 700);
       }
-      note('Fill the smoothie cup for a', 34, 516, 12.5, INK, 'left', 600);
-      words('BLENDER BLAST', 34, 538, 20, '#fff', ROSE, 5, 'left');
-      note('Fruit rain and double points!', 34, 559, 12.5, INK, 'left', 600);
-      note(TOUCH ? 'Swipe to slice. Don’t slice the hot chillies!' : 'Hold the mouse button and swipe to slice.', W / 2, TOUCH ? 616 : 608, 12.5, INK, 'center', 700);
+      note('Fill the smoothie cup for a', ABOUT.x, ABOUT.y, 12.5, INK, 'left', 600);
+      words('BLENDER BLAST', ABOUT.x, ABOUT.y + 22, 20, '#fff', ROSE, 5, 'left');
+      note('Fruit rain and double points!', ABOUT.x, ABOUT.y + 43, 12.5, INK, 'left', 600);
+      note(TOUCH ? 'Swipe to slice. Don’t slice the hot chillies!' : 'Hold the mouse button and swipe to slice.', W / 2, FOOT, 12.5, INK, 'center', 700);
       if (!TOUCH) note('Keys 1, 2, 3 pick a mode. Don’t slice the hot chillies!', W / 2, 626, 11.5, INK, 'center', 600);
       this.drawBits(); this.drawBlades();
     },

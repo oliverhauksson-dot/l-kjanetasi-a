@@ -3,6 +3,7 @@
 :root { --bg: #060b1f; --panel: #0e1c48; --ink: #eef5ff; --muted: #9fb2da; --cyan: #38d9ee; --ice: #d5e6ff; --gold: #f3cf7c; --green: #5fe08a; --red: #ff7d8a; --on: #06102e; --edge: rgba(126, 170, 255, .3); --display: "Press Start 2P", "Courier New", monospace; --body: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace; color-scheme: dark; }
 * { box-sizing: border-box; }
 html { background: var(--bg); }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; } /* iPhone á hlið stækkar annars textann sjálfkrafa. */
 body {
   position: relative; margin: 0; min-height: 100vh; min-height: 100dvh; color: var(--ink); font: 15px/1.6 var(--body);
   background: radial-gradient(1100px 520px at 50% -160px, rgba(40, 96, 230, .42), transparent 70%) no-repeat, radial-gradient(700px 420px at 108% 260px, rgba(56, 217, 238, .10), transparent 70%) no-repeat;

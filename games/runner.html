@@ -6,11 +6,11 @@
 {% include head-top.html %}
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ski Runner: Free Skiing Game Online, No Download | jurtu.com</title>
-<meta name="description" content="Ski down an endless zig-zag mountain, jump trees and fly off ramps. It gets faster the further you go. Free on phone or computer, no download.">
+<meta name="description" content="Ski down an endless zig-zag mountain, jump trees and fly off ramps. Free on phone or computer, no download. With a guide to every jump and what waits where.">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <meta property="og:site_name" content="jurtu.com">
 <meta property="og:title" content="Ski Runner: Free Skiing Game Online, No Download | jurtu.com">
-<meta property="og:description" content="Ski down an endless zig-zag mountain, jump trees and fly off ramps. It gets faster the further you go. Free on phone or computer, no download.">
+<meta property="og:description" content="Ski down an endless zig-zag mountain, jump trees and fly off ramps. Free on phone or computer, no download. With a guide to every jump and what waits where.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://jurtu.com/games/runner.html">
 <meta property="og:image" content="https://jurtu.com/images/games/runner.jpg">
@@ -28,7 +28,7 @@
     "@type": "VideoGame",
     "name": "Ski Runner",
     "url": "https://jurtu.com/games/runner.html",
-    "description": "Ski down an endless zig-zag mountain, jump the icebergs and trees, and fly off a ramp at every turn. It gets faster, steeper and tighter the further you go, and after 400 m snowballs fall from the sky.",
+    "description": "Ski down an endless zig-zag mountain, jump the icebergs and trees, and fly off a ramp at every turn. It gets faster, steeper and tighter for the first 1,200 m, and after 400 m snowballs fall from the sky.",
     "genre": [
       "Arcade",
       "Skiing",
@@ -112,7 +112,7 @@
         "name": "How do I jump higher in Ski Runner?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "Hold Space or keep your finger down. A quick tap is a short hop, and holding gives a higher, longer jump for trees and wide icebergs."
+          "text": "Hold Space or the up arrow, or keep your finger on the screen. A quick tap is a short hop, and holding makes the jump higher and longer."
         }
       },
       {
@@ -120,7 +120,7 @@
         "name": "What are the shadows on the snow?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "After 400 m, snowballs fall from the sky. The shadow shows where one will land, so don't be under it."
+          "text": "After 400 m, snowballs fall from the sky. The shadow shows where one will land. It lands just before you get there, so jump over that spot."
         }
       },
       {
@@ -128,7 +128,15 @@
         "name": "Does Ski Runner ever end?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "No. The mountain never ends, but it gets faster and steeper the further you go. Your score is how far you get."
+          "text": "No. The mountain never ends, and after about 1,200 metres it stops getting harder. Your score is how far you get, in metres."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Is there a ski game in 3D too?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes. In Endless Ski you ski through a 3D valley and do tricks. Ski Runner is the flat one, seen from the side."
         }
       }
     ]
@@ -140,57 +148,56 @@
 <main>
 {% include nav.html root="../" back="◀ ALL GAMES" %}
 <h1>Ski Runner</h1>
-<p>Ski down an endless zig-zag mountain, jump the icebergs and trees, and fly off a ramp at every turn. It gets faster, steeper and tighter the further you go, and after 400 m snowballs fall from the sky. Free to play in your browser, with no download and no account.</p>
+<p>Your skier goes down the mountain alone. All you do is jump: over trees, over icebergs and, after 400 metres, over snowballs that fall from the sky. Your score is how far you get.</p>
 <button class="play" type="button" data-game="runner">▶ PLAY SKI RUNNER</button>
 <button class="shot" type="button" data-game="runner" aria-label="Play Ski Runner"><img src="../images/games/runner.jpg" alt="Ski Runner game screen on jurtu.com" width="1200" height="630" decoding="async"></button>
-<h2>About Ski Runner</h2>
-<p>Ski Runner is an endless skiing game. Your skier heads down a zig-zag mountain on their own, and every slope is different. You jump the icebergs and trees, and at the end of each slope you fly off a ramp, turn round in the air and land on the slope below. After 400 m, snowballs start falling from the sky.</p>
-<ul>
-  <li>Free to play, with no download and no account.</li>
-  <li>Works on phones, tablets and computers.</li>
-  <li>Your best score is saved in your browser.</li>
-</ul>
-<h2>Tips</h2>
-<ul>
-  <li>Tap or press quickly for a short hop, and hold for a higher jump.</li>
-  <li>Watch for a shadow on the snow: that's where a falling snowball will land.</li>
-  <li>Trees and wide icebergs need a longer jump.</li>
-  <li>Watch further ahead as the game speeds up, so you can time jumps.</li>
-  <li>Press P to pause.</li>
-</ul>
-<h2>How to play</h2>
-<ul>
-  <li>Your skier goes down the slope on their own. Jump to clear the icebergs and trees.</li>
-  <li>Hold jump to go higher. Trees and wide icebergs need a longer jump.</li>
-  <li>At the end of each slope you fly off the ramp, turn round in the air, and land on the next slope going the other way.</li>
-  <li>The further you go, the faster and steeper it gets, the slopes get shorter, and snowballs start rolling down the slope ahead of you.</li>
-  <li>After 400 m snowballs drop out of the sky. Watch for their shadow on the snow and don't be under one when it lands.</li>
-  <li>Your score is how far you get.</li>
-</ul>
-<h2>Controls</h2>
-<p>Space on a computer, tap on a phone.</p>
+<h2>The first 1,200 metres</h2>
+<p>The mountain never ends, and it is a new one every time. But new things always come in the same order. We looked at 200 mountains, and this is the earliest that each of them came:</p>
+<div class="tablewrap"><table class="facts">
+<thead><tr><th>Distance</th><th class="n">Time</th><th class="n">Speed</th><th>What is new</th></tr></thead>
+<tbody>
+<tr><td>Start</td><td class="n">0 s</td><td class="n">58 km/h</td><td>Small icebergs</td></tr>
+<tr><td>230 m</td><td class="n">13 s</td><td class="n">72 km/h</td><td>Trees</td></tr>
+<tr><td>370 m</td><td class="n">20 s</td><td class="n">80 km/h</td><td>Double icebergs</td></tr>
+<tr><td>400 m</td><td class="n">21 s</td><td class="n">82 km/h</td><td>Snowballs fall from the sky</td></tr>
+<tr><td>660 m</td><td class="n">31 s</td><td class="n">98 km/h</td><td>Snowballs roll down the slope</td></tr>
+<tr><td>1,000 m</td><td class="n">43 s</td><td class="n">119 km/h</td><td>Nothing new, only faster</td></tr>
+<tr><td>1,176 m</td><td class="n">48 s</td><td class="n">130 km/h</td><td>Top speed</td></tr>
+</tbody></table></div>
+<p>At about 1,200 metres the slopes are as short and as steep as they get, and you are at top speed. After that it doesn't get any harder. So if you can stay on your feet there, you can go on for as long as your nerves hold. Every second is worth another 36 metres.</p>
+<h2>Tap or hold?</h2>
+<p>A quick tap is a hop: 7 metres high, half a second in the air. If you hold, you jump almost 10 metres high and fly for 0.7 seconds. You only need to hold until the highest point. After that it makes no difference.</p>
+<p>We measured how much room each jump gives you, with the rules of the game itself. The numbers say how many seconds you have between "a moment too early" and "a moment too late".</p>
+<div class="tablewrap"><table class="facts">
+<thead><tr><th>You jump over</th><th class="n">Shortest tap</th><th class="n">Normal tap</th><th class="n">Hold</th></tr></thead>
+<tbody>
+<tr><td>The tallest iceberg, at the start</td><td class="n">0.13</td><td class="n">0.22</td><td class="n">0.41</td></tr>
+<tr><td>A tall tree at 230 m</td><td class="n">0.05</td><td class="n">0.18</td><td class="n">0.38</td></tr>
+<tr><td>A double iceberg at 370 m</td><td class="n">0.13</td><td class="n">0.22</td><td class="n">0.41</td></tr>
+<tr><td>A tall tree at top speed</td><td class="n">0.12</td><td class="n">0.25</td><td class="n">0.45</td></tr>
+</tbody></table></div>
+<p>A held jump gives you about twice as much room as a tap. Why not hold every time? Because you can't jump again until you have landed. So hold over trees and double icebergs, and tap over a single iceberg when something else stands close behind it.</p>
+<p>The last line is a surprise: at top speed the same tree is easier to clear than at 230 metres, because you are past it sooner. The jump is not what gets harder. Seeing the tree in time is. Look far ahead, and not at your skis.</p>
+<div class="figs">
+<figure><img src="../images/guides/runner/jumps.jpg" alt="The skier in front of a tree, with a low dotted arc for a tap and a high one for a held jump" width="900" height="742" loading="lazy" decoding="async"><figcaption>The same tree with the shortest tap and with a held jump. The tap only just clears the top.</figcaption></figure>
+<figure><img src="../images/guides/runner/snowball.jpg" alt="A snowball falling towards its shadow on the slope below the skier" width="900" height="742" loading="lazy" decoding="async"><figcaption>589 metres. The grey patch behind the iceberg is the shadow of the snowball above it.</figcaption></figure>
+</div>
+<h2>Snowballs from the sky</h2>
+<p>After 400 metres, snowballs drop out of the sky. A dark shadow on the snow shows where the next one will land. It is no accident that they always land in your way: the game works out where you are going, and the snowball comes down 0.35 to 0.8 seconds before you get there. Then it rolls slowly down the slope in front of you.</p>
+<p>So don't wait for it to be gone. A shadow is an iceberg that hasn't arrived yet. Get ready, and jump over that spot when you reach it. There is one kind thing about them: they never land on a ramp, or in the place where you come down after one.</p>
+<h2>The ramp is your break</h2>
+<p>At the end of every slope a ramp throws you over the edge. You turn round in the air and land on the next slope, which goes the other way. You don't have to press anything, and nothing can hit you while you fly. It takes half a second at the start and less than 0.4 seconds at top speed. Use that moment to look at the slope below you.</p>
+<p>Every slope has its own mix. Some are a small forest, some are full of ice, and about one in fourteen is completely empty.</p>
 <h2>Questions</h2>
 <h3>How do I jump higher in Ski Runner?</h3>
-<p>Hold Space or keep your finger down. A quick tap is a short hop, and holding gives a higher, longer jump for trees and wide icebergs.</p>
+<p>Hold Space or the up arrow, or keep your finger on the screen. A quick tap is a short hop, and holding makes the jump higher and longer.</p>
 <h3>What are the shadows on the snow?</h3>
-<p>After 400 m, snowballs fall from the sky. The shadow shows where one will land, so don't be under it.</p>
+<p>After 400 m, snowballs fall from the sky. The shadow shows where one will land. It lands just before you get there, so jump over that spot.</p>
 <h3>Does Ski Runner ever end?</h3>
-<p>No. The mountain never ends, but it gets faster and steeper the further you go. Your score is how far you get.</p>
-<h2>Ski Runner strategy guide</h2>
-<p>Ski Runner starts slow and gets faster the further you go, up to more than twice the starting speed. Most runs end because the player jumps too early or too late when it gets fast.</p>
-<h3>Short hops are safer</h3>
-<p>A long jump keeps you in the air for a long time, and you can't jump again until you land. Use short hops for small icebergs, so you are back on the snow and ready for the next one.</p>
-<h3>Use the ramp</h3>
-<p>At the end of each slope you fly off the ramp and land on the slope below. You don't have to do anything for this, so use the flight to look at what is coming on the next slope.</p>
-<h3>Watch for shadows</h3>
-<p>After 400 m, snowballs fall from the sky. A dark shadow on the snow shows where one will land. Time your jumps so you are not under it when it lands.</p>
-<h2>Good to know</h2>
-<ul>
-  <li>Your score is how far you get, in metres.</li>
-  <li>Each slope is different, and slopes get shorter and steeper as you go.</li>
-  <li>Ski Runner is the 2D skiing game. For the 3D one with tricks, try Endless Ski.</li>
-</ul>
-<p class="muted">Guide checked against the game on 30 November 2026.</p>
+<p>No. The mountain never ends, and after about 1,200 metres it stops getting harder. Your score is how far you get, in metres.</p>
+<h3>Is there a ski game in 3D too?</h3>
+<p>Yes. In <a href="ski.html">Endless Ski</a> you ski through a 3D valley and do tricks. Ski Runner is the flat one, seen from the side.</p>
+<p class="muted">Guide checked against the game on 27 December 2026.</p>
 <h2>More games</h2>
 <p>{% include game-links.html skip="runner" %}</p>
 <p class="muted"><a href="../about.html">About</a> · <a href="../whats-new.html">What's new</a> · <a href="../quiz/">Quiz archive</a> · <a href="../contact.html">Contact</a> · <a href="../terms.html">Terms</a> · <a href="../privacy.html">Privacy policy</a></p>
