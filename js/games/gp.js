@@ -498,8 +498,14 @@
       }
     },
     // The player leaves, and the race is over but CONTINUE was never pressed: the lap counts all the same.
-    // (A friends race has nothing to save: it goes back to its room.)
-    finishNow() { if (this.net) return; if (this.phase === 'done') this.showResults(); this.end(); },
+    // So does the best clean lap of a race or time trial that isn't over yet: a race takes 7 minutes, and leaving it early
+    // used to throw the lap away. (A friends race has nothing to save: it goes back to its room.)
+    finishNow() {
+      if (this.net) return;
+      if (this.phase === 'done') this.showResults();
+      if (this.phase === 'race' && this.bestLap !== null) { this.phase = 'results'; this.finalPlace = 0; } // 0: no place, so nothing but the lap counts.
+      this.end();
+    },
     end() {
       if (this.phase !== 'results') return;
       if (this.net) { this.backToRoom(); return; }
@@ -510,6 +516,7 @@
       if (this.mode === 'tt') over(score, name + ' time trial. ' + lapTxt, 'TIME TRIAL');
       else {
         const p = this.finalPlace;
+        if (!p) { over(score, name + ', left early. ' + lapTxt, 'LAP SAVED'); return; }
         over(score, name + ': P' + p + ' of 8. ' + lapTxt + (this.jump ? ' (+5 s jump start)' : ''), p === 1 ? 'YOU WIN!' : p <= 3 ? 'PODIUM! P' + p : 'FINISHED P' + p);
       }
     },
