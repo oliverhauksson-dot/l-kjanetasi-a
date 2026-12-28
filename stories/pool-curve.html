@@ -1,0 +1,157 @@
+---
+---
+<!doctype html>
+<html lang="en">
+<head>
+{% include head-top.html %}
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What Makes a Pool Ball Curve? Try It Yourself | jurtu.com</title>
+<meta name="description" content="Hit a pool ball high, in the middle or low and watch its path bend. How sliding, rolling and side spin work, with the same physics as our 3D Pool game.">
+<meta name="robots" content="index, follow, max-image-preview:large">
+{% include head-end.html root="../" %}
+<link rel="stylesheet" href="../page.css?v={{ site.time | date: '%s' }}">
+<link rel="stylesheet" href="../css/stories.css?v={{ site.time | date: '%s' }}">
+<script src="../js/stories/kit.js?v={{ site.time | date: '%s' }}" defer></script>
+<script src="../js/stories/pool-curve.js?v={{ site.time | date: '%s' }}" defer></script>
+<meta property="og:site_name" content="jurtu.com">
+<meta property="og:title" content="What Makes a Pool Ball Curve? Try It Yourself">
+<meta property="og:description" content="Hit a pool ball high, in the middle or low and watch its path bend. How sliding, rolling and side spin work, with the same physics as our 3D Pool game.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://jurtu.com/stories/pool-curve.html">
+<meta property="og:image" content="https://jurtu.com/images/stories/pool-curve.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A white pool ball hits a red one and its path bends like a banana">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://jurtu.com/stories/pool-curve.html">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    {
+      "@type": "ListItem",
+      "position": 1,
+      "name": "jurtu.com",
+      "item": "https://jurtu.com/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 2,
+      "name": "How the games work",
+      "item": "https://jurtu.com/stories/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 3,
+      "name": "What makes a pool ball curve",
+      "item": "https://jurtu.com/stories/pool-curve.html"
+    }
+  ]
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Article",
+  "headline": "What makes a pool ball curve",
+  "description": "Hit a pool ball high, in the middle or low and watch its path bend. How sliding, rolling and side spin work, with the same physics as our 3D Pool game.",
+  "image": "https://jurtu.com/images/stories/pool-curve.jpg",
+  "datePublished": "2026-12-28",
+  "dateModified": "2026-12-28",
+  "inLanguage": "en",
+  "mainEntityOfPage": "https://jurtu.com/stories/pool-curve.html",
+  "author": {
+    "@type": "Organization",
+    "name": "jurtu.com",
+    "url": "https://jurtu.com/about.html"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "name": "jurtu.com",
+    "url": "https://jurtu.com/",
+    "logo": "https://jurtu.com/icons/icon-192.png"
+  }
+}
+</script>
+</head>
+<body>
+<main data-story="pool-curve">
+{% include nav.html root="../" to="stories/" back="◀ ALL STORIES" %}
+<h1>What makes a pool ball curve</h1>
+<p>Hit the white ball low and it comes back to you. Hit it high and it runs on. And when it hits another ball from the side, its path can bend like a banana. Nobody touches the ball while it does that. The cloth bends it, and it has less than a second to do it. On this page you can hit the ball yourself, with the same physics as in our <a href="../games/pool.html">Pool</a> game.</p>
+
+<h2>Take a shot</h2>
+<p>The white comes from the left. Tap the big white ball to choose where the cue hits it.</p>
+<div class="toy">
+  <canvas data-el="table" role="img" aria-label="A piece of a pool table from above, with the way of the white ball and of the red ball."></canvas>
+  <div class="cue">
+    <canvas data-el="face" role="img" aria-label="The white ball seen from the cue. The dot is the place the cue hits."></canvas>
+    <div class="dialrow one">
+      <label>How hard <output></output><input data-el="speed" type="range" min="0.6" max="4" step="0.1" value="2.8"></label>
+      <label>How full it hits the red ball <output></output><input data-el="thick" type="range" min="10" max="100" step="5" value="60"></label>
+    </div>
+  </div>
+  <div class="picks" data-el="spin" role="group" aria-label="Where the cue hits">
+    <button type="button" data-v="0.5" aria-pressed="true">High</button>
+    <button type="button" data-v="0" aria-pressed="false">Middle</button>
+    <button type="button" data-v="-0.5" aria-pressed="false">Low</button>
+  </div>
+  <div class="btns"><button class="go" type="button" data-el="shoot">Shoot</button></div>
+  <p class="say" data-el="told" aria-live="polite"></p>
+</div>
+<p>The gold part of the line is where the white ball still slides. That is the only part that can bend. As soon as the line turns white, the ball rolls and goes straight on.</p>
+
+<h2>First it slides, then it rolls</h2>
+<p>A ball that is hit in the middle doesn't roll at first. It slides over the cloth like a puck on ice. The cloth rubs against it from below, and that does two things at once: it slows the ball down and starts to turn it. When the turning fits the speed, the ball rolls, and the rubbing is over. By then two sevenths of the speed are gone.</p>
+<div class="tablewrap"><table class="facts">
+<tr><th>Speed of the shot</th><th class="n">Slides for</th><th class="n">That takes</th><th class="n">Rolls on at</th></tr>
+<tr><td>1 metre a second</td><td class="n">12 cm</td><td class="n">0.15 s</td><td class="n">0.7 m/s</td></tr>
+<tr><td>2 metres a second</td><td class="n">50 cm</td><td class="n">0.29 s</td><td class="n">1.4 m/s</td></tr>
+<tr><td>3 metres a second</td><td class="n">1.1 m</td><td class="n">0.44 s</td><td class="n">2.1 m/s</td></tr>
+<tr><td>4 metres a second</td><td class="n">2 m</td><td class="n">0.58 s</td><td class="n">2.9 m/s</td></tr>
+</table></div>
+<p>Twice as fast means four times as far. That is why hard shots are so different from soft ones: a hard ball is still sliding when it hits something.</p>
+
+<h2>Where the curve comes from</h2>
+<p>When the white hits the red ball from the side, the two of them part at almost a right angle. Without spin the white would just go on along that line. But if it is still turning forwards, it now turns in one direction and moves in another. The cloth grabs it and pulls it forwards, like a car with spinning wheels. The path bends until the turning and the moving fit together again.</p>
+<p>So a high hit bends the path forwards and a low hit bends it backwards. The curve always comes right after the hit, and never at the end.</p>
+
+<h2>The 30 degree rule</h2>
+<p>Pool players know <a href="https://drdavepoolinfo.com/faq/30-90-rules/30-degree-rule/" target="_blank" rel="noopener">a handy rule</a>. If the white ball rolls when it hits, it ends up going about 30 degrees away from its old line. It hardly matters how full the hit is, as long as it covers between a quarter and three quarters of the red ball. We never told our game about that rule. But when you shoot softly, so that the white has time to roll, you get 29 degrees for three quarters, 34 for a half and 27 for a quarter. The rule comes out by itself when the cloth and the balls are right.</p>
+
+<h2>Why a soft shot doesn't come back</h2>
+<p>You hit the white as low as you can, it hits the red ball full, and then it just stops. What went wrong? The shot was too soft. On its way to the red ball the cloth eats the backspin. We took the cushions away, put the red ball 60 centimetres in front of the white one and measured where the white stops:</p>
+<div class="tablewrap"><table class="facts">
+<tr><th>Speed</th><th class="n">Low hit</th><th class="n">Middle</th><th class="n">High hit</th></tr>
+<tr><td>1 metre a second</td><td class="n">stops</td><td class="n">8 cm on</td><td class="n">20 cm on</td></tr>
+<tr><td>2 metres a second</td><td class="n">10 cm back</td><td class="n">43 cm on</td><td class="n">94 cm on</td></tr>
+<tr><td>3 metres a second</td><td class="n">1.3 m back</td><td class="n">15 cm on</td><td class="n">2.2 m on</td></tr>
+<tr><td>4 metres a second</td><td class="n">3.1 m back</td><td class="n">11 cm on</td><td class="n">4 m on</td></tr>
+</table></div>
+<p>Look at the middle column too. A hit in the middle only stops the white ball when the shot is hard. If it is soft, the ball starts to roll on the way and runs after the red one, maybe right into the pocket.</p>
+
+<h2>Side spin waits for the cushion</h2>
+<p>You can also hit the white on its left or right side. Many people think that the ball then flies a curve. In our game it doesn't: a ball that spins like a top goes straight on over the cloth. The spin waits until the ball touches a cushion.</p>
+<div class="toy">
+  <canvas data-el="rail" role="img" aria-label="The white ball meets a cushion and leaves it again. Side spin changes the angle."></canvas>
+  <div class="dialrow">
+    <label>Side of the ball <output></output><input data-el="side" type="range" min="-50" max="50" step="5" value="50"></label>
+    <label>How hard <output></output><input data-el="rspeed" type="range" min="0.6" max="4" step="0.1" value="2"></label>
+  </div>
+  <p class="say" data-el="rtold" aria-live="polite"></p>
+</div>
+<p>Spin on the side the ball is travelling to makes the angle wider, up to 56 degrees instead of 41. Spin on the other side changes almost nothing here, because a ball without spin already rubs along the cushion as hard as the cushion can.</p>
+
+<h2>A few numbers make a table</h2>
+<p>All of this comes from a handful of numbers: how big the ball is, how rough the cloth is, how much a rolling ball is slowed down, how bouncy the balls and the cushions are. The game uses them for every ball, at least 240 times a second and more often when a ball is fast, so that no ball ever moves more than 5 millimetres between two looks. It doesn't know what a stop shot or a screw shot is. It only knows the cloth.</p>
+
+<h2>Try it on a full table</h2>
+<p><a href="../games/pool.html">Pool</a> · <a href="../games/minigolf.html">Minigolf</a> · <a href="../games/pingpong.html">Ping Pong</a></p>
+<p class="muted">Every number on this page was read from the code of the game, or measured with it, on 28 December 2026.</p>
+<h2>More stories</h2>
+<p>{% include story-links.html skip="pool-curve" %}</p>
+<p class="muted"><a href="../about.html">About</a> · <a href="../whats-new.html">What's new</a> · <a href="../quiz/">Quiz archive</a> · <a href="../contact.html">Contact</a> · <a href="../terms.html">Terms</a> · <a href="../privacy.html">Privacy policy</a></p>
+</main>
+</body>
+</html>

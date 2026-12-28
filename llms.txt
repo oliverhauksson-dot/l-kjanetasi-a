@@ -44,6 +44,12 @@ Every game can be played on its own page, `https://jurtu.com/games/<game>.html`,
 
 Open `https://jurtu.com/?play=<game>` to start a game right away, where `<game>` is one of: {% for g in site.data.games %}{{ g.id }}{% unless forloop.last %}, {% endunless %}{% endfor %}. (Jurtu Run uses the id flappy.)
 
+## How the games work
+
+{{ site.data.stories | size }} stories (https://jurtu.com/stories/) explain how the games work inside, with numbers read from the games' own code and parts to try right on the page:
+
+{% for s in site.data.stories %}- [{{ s.name }}](https://jurtu.com/stories/{{ s.id }}.html): {{ s.text }}
+{% endfor %}
 ## Daily Challenge
 
 The Daily Challenge is one Word Ladder puzzle a day, the same for everyone on the same date, with a new one at the player's own midnight. Daily ladders take 3 steps on Monday and Tuesday, 4 on Wednesday and Thursday, 5 on Friday and Saturday and 6 on Sunday. Players get one try a day, and there is no daily leaderboard. Get from a start word to a goal word by changing one letter at a time, every step a real 4-letter word. Points: 1,000 for a ladder in par, minus 100 per extra step and 150 per hint, plus a time bonus of up to 500. Word Ladder is only the daily, not a game in the list. It has its own page, [Daily Word Ladder](https://jurtu.com/games/ladder.html), with today's ladder, the rules, tips, and the ladders and answers of the past 7 days. Open `https://jurtu.com/?daily` to play today's ladder right away.

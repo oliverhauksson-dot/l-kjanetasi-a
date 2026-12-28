@@ -1,0 +1,137 @@
+---
+---
+<!doctype html>
+<html lang="en">
+<head>
+{% include head-top.html %}
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Word Ladder Solver: From Lead to Gold in 4 Steps | jurtu.com</title>
+<meta name="description" content="Type two four-letter words and get the shortest word ladder between them. Then look at the map of 1,513 words behind it, and at 67 words that can never change.">
+<meta name="robots" content="index, follow, max-image-preview:large">
+{% include head-end.html root="../" %}
+<link rel="stylesheet" href="../page.css?v={{ site.time | date: '%s' }}">
+<link rel="stylesheet" href="../css/stories.css?v={{ site.time | date: '%s' }}">
+<script src="../js/stories/kit.js?v={{ site.time | date: '%s' }}" defer></script>
+<script src="../js/stories/word-ladder-map-data.js?v={{ site.time | date: '%s' }}" defer></script>
+<script src="../js/stories/word-ladder-map.js?v={{ site.time | date: '%s' }}" defer></script>
+<meta property="og:site_name" content="jurtu.com">
+<meta property="og:title" content="Word Ladder Solver: From Lead to Gold in 4 Steps">
+<meta property="og:description" content="Type two four-letter words and get the shortest word ladder between them. Then look at the map of 1,513 words behind it, and at 67 words that can never change.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://jurtu.com/stories/word-ladder-map.html">
+<meta property="og:image" content="https://jurtu.com/images/stories/word-ladder-map.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A map of words in circles, with a gold line from LEAD over HEAD, HELD and HOLD to GOLD">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://jurtu.com/stories/word-ladder-map.html">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    {
+      "@type": "ListItem",
+      "position": 1,
+      "name": "jurtu.com",
+      "item": "https://jurtu.com/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 2,
+      "name": "How the games work",
+      "item": "https://jurtu.com/stories/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 3,
+      "name": "You can turn lead into gold, but a lion never moves",
+      "item": "https://jurtu.com/stories/word-ladder-map.html"
+    }
+  ]
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Article",
+  "headline": "You can turn lead into gold, but a lion never moves",
+  "description": "Type two four-letter words and get the shortest word ladder between them. Then look at the map of 1,513 words behind it, and at 67 words that can never change.",
+  "image": "https://jurtu.com/images/stories/word-ladder-map.jpg",
+  "datePublished": "2026-12-28",
+  "dateModified": "2026-12-28",
+  "inLanguage": "en",
+  "mainEntityOfPage": "https://jurtu.com/stories/word-ladder-map.html",
+  "author": {
+    "@type": "Organization",
+    "name": "jurtu.com",
+    "url": "https://jurtu.com/about.html"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "name": "jurtu.com",
+    "url": "https://jurtu.com/",
+    "logo": "https://jurtu.com/icons/icon-192.png"
+  }
+}
+</script>
+</head>
+<body>
+<main data-story="word-ladder-map">
+{% include nav.html root="../" to="stories/" back="◀ ALL STORIES" %}
+<h1>You can turn lead into gold, but a lion never moves</h1>
+<p>In a word ladder you change one letter at a time, and every step has to be a real word. LEAD becomes GOLD in four steps: head, held, hold, gold. LION becomes nothing at all, however long you try. A computer sees both in about a thousandth of a second. It doesn't guess. It draws a map of all the words, and then it looks at the map.</p>
+
+<h2>Type two words</h2>
+<p>Pick any two words with four letters. You get the shortest ladder between them, or the news that there is none.</p>
+<div class="toy">
+  <div class="words">
+    <label>From <input data-el="from" type="text" value="LEAD" maxlength="4" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false"></label>
+    <span aria-hidden="true">to</span>
+    <label>To <input data-el="to" type="text" value="GOLD" maxlength="4" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false"></label>
+  </div>
+  <ol class="steps" data-el="ladder"></ol>
+  <p class="say" data-el="told" aria-live="polite"></p>
+  <div class="btns"><button class="go" type="button" data-el="random">Two random words</button></div>
+</div>
+<p>These are the 1,513 everyday words of our daily puzzle, <a href="../games/ladder.html">Word Ladder</a>. The game also takes 671 rarer words when you type them, but it never makes you use one.</p>
+
+<h2>First, find the neighbours</h2>
+<p>Two words are neighbours when only one letter is different, like COLD and CORD. The slow way to find them all is to compare every word with every other word. That is more than a million pairs.</p>
+<p>The game does it with labels instead. It covers up one letter of a word and writes down what is left. COLD gets four labels: _OLD, C_LD, CO_D and COL_. CORD also gets the label CO_D, and that makes them neighbours. So writing down about 6,000 labels does the work of a million comparisons, and it is done before you have let go of the button.</p>
+<p>Some words have many friends. MALE has 21 neighbours, and CARE and WARE have 20 each. If you are stuck in a puzzle, try to get to one of those.</p>
+
+<h2>Then, walk in circles</h2>
+<p>Put one word in the middle. All its neighbours go in the first circle around it. The neighbours of those go in the second circle, and so on, until no new word turns up. The circle a word lands in is the number of steps you need to get there. This is how it looks for a real word. Tap any dot to see its ladder.</p>
+<div class="toy">
+  <canvas data-el="map" role="img" aria-label="A map of words. The word in the middle has its neighbours around it in circles, one circle for every step."></canvas>
+  <p class="say long" data-el="found" aria-live="polite"></p>
+  <div class="btns">
+    <button class="go" type="button" data-el="centre">Put this word in the middle</button>
+    <button class="soft" type="button" data-word="cold">Cold</button>
+    <button class="soft" type="button" data-word="band">Band</button>
+    <button class="soft" type="button" data-word="amps">Amps</button>
+    <button class="soft" type="button" data-word="lion">Lion</button>
+  </div>
+</div>
+<p>BAND is the best place to stand. From there you need 4.5 steps to a word on average. AMPS is the worst, with more than 11. Its longest way goes to UNIT and takes 19 steps, and there is nothing shorter with everyday words:</p>
+<p class="codeline">amps apps apes ares area aria arid grid grad glad clad claw flaw flow slow snow know knot knit unit</p>
+
+<h2>Islands you can never leave</h2>
+<p>Almost all words hang together: 1,388 of them are in one big group, and you can get from any one to any other. The rest live on small islands. HIGH only knows SIGH and SIGN. EDDY, EDGE and EDGY keep to themselves. And GAME can't get to OVER, because OVER is stuck on an island with EVER, EVEN, OVEN, OPEN, OMEN and AMEN.</p>
+<p>Then there are 67 words with no neighbour at all. LION is one of them, and so are LYNX, YETI, KIWI, TOFU, JAZZ, TAXI, ZINC and ONCE. No word ladder will ever start with them.</p>
+
+<h2>Why every daily puzzle can be solved</h2>
+<p>Word Ladder has 1,001 daily puzzles, enough for almost three years. Each of them went through this map before it got its day. The computer looked for the shortest way and wrote down its length, which is the par you see in the game. It also made sure that everyday words are enough to do it in par. If somebody tells you that today's ladder is impossible, you can be sure it isn't.</p>
+<p>In 426 of them there is just one shortest way. The kindest one goes from HALL to LINE, where 23 different ladders are all par.</p>
+<p>The police in our car chase use the same circles to find you, with streets instead of words. That is the story of <a href="police-map.html">how the police always find you</a>.</p>
+
+<h2>Play today's ladder</h2>
+<p><a href="../games/ladder.html">Word Ladder</a> · <a href="../games/words.html">Word Guesser</a> · <a href="../games/chase.html">Police Chase</a></p>
+<p class="muted">Every number on this page was worked out with the word list and the code of the game on 28 December 2026.</p>
+<h2>More stories</h2>
+<p>{% include story-links.html skip="word-ladder-map" %}</p>
+<p class="muted"><a href="../about.html">About</a> · <a href="../whats-new.html">What's new</a> · <a href="../quiz/">Quiz archive</a> · <a href="../contact.html">Contact</a> · <a href="../terms.html">Terms</a> · <a href="../privacy.html">Privacy policy</a></p>
+</main>
+</body>
+</html>
