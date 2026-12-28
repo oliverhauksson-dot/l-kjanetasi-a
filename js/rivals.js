@@ -14,9 +14,8 @@
   const A = window.Arcade, root = document.getElementById('rv'), chip = document.getElementById('rvchip');
   if (!A || !A.openTry || !root) return;
   const DAY = 864e5, MINUTE = 60 * 1000;
-  // The free profile pics. The drawings are in icons/pics/, and leaderboard/worker.js has the same list (RIVAL_PICS). It has plane too:
-  // when Sleigh Ride has become Paper Plane, put plane: 'Paper plane' here instead of santa. (Keep santa.svg for those who picked it.)
-  const PICS = { snake: 'Snake', jurtu: 'Jurtu', santa: 'Santa', shark: 'Shark', skier: 'Skier', ninja: 'Ninja', fish: 'Fish', melon: 'Melon', helmet: 'Racing driver', cube: 'Cube', eight: 'Eight ball', golf: 'Golf ball' };
+  // The free profile pics. The drawings are in icons/pics/, and leaderboard/worker.js has the same list (RIVAL_PICS).
+  const PICS = { snake: 'Snake', jurtu: 'Jurtu', alien: 'Alien', shark: 'Shark', skier: 'Skier', ninja: 'Ninja', fish: 'Fish', melon: 'Melon', helmet: 'Racing driver', cube: 'Cube', eight: 'Eight ball', golf: 'Golf ball' };
   const some = (list) => list[Math.floor(Math.random() * list.length)];
   const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 

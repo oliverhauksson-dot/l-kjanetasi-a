@@ -2017,7 +2017,7 @@ const RIVAL_LATE = 60 * 60 * 1000;
 const RIVAL_KEEP = 4;
 const RIVAL_OLD = 150; // Old matches that are sent to the page at most.
 const RIVAL_LIMIT = 600; // What one visitor can save here in 10 minutes. A whole school counts as one visitor.
-const RIVAL_PICS = ['snake', 'jurtu', 'santa', 'shark', 'skier', 'ninja', 'fish', 'melon', 'helmet', 'cube', 'eight', 'golf', 'plane']; // plane is not on the page yet: it takes Santa's place once Sleigh Ride is Paper Plane (PICS in js/rivals.js).
+const RIVAL_PICS = ['snake', 'jurtu', 'alien', 'shark', 'skier', 'ninja', 'fish', 'melon', 'helmet', 'cube', 'eight', 'golf']; // The same as PICS in js/rivals.js.
 const RIVAL_LETTERS = 'bcdfghjkmnpqrstvwxyz23456789'; // For the codes. No vowels, so a code is never a word.
 const RIVAL_TABLES = ['pics', 'rivalcodes', 'rivaltries', 'rivaloff']; // Those with a player's name in the column name, for the admin page's delete.
 const WEEK = 7 * 864e5, A_MONDAY = Date.parse('2026-12-21');

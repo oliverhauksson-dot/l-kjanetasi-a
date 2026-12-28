@@ -1307,7 +1307,7 @@
   function loop(t) {
     watchSpeed(t - last);
     if (!running) return; // The "too slow here" box just stopped the game.
-    if (waitTap && keyStarts()) endWait();
+    if (waitTap && keyStarts()) firstTap();
     if (waitTap) {
       // Waiting for the first tap (see "Phones and tablets"): the game is drawn but doesn't move, and no frame is recorded.
       last = t;
@@ -1462,6 +1462,7 @@
   let waitTap = false;
   function waitFor() { waitTap = !!READY[id] && !!game && !game.dom; readyEl.hidden = !waitTap; if (waitTap) readyEl.textContent = READY[id]; }
   function endWait() { waitTap = false; readyEl.hidden = true; }
+  function firstTap() { endWait(); if (trying) trying.began(); } // A try in Jurtu Rivals isn't used until then.
   // In games played with one tap (fly, jump, drop, cast), a tap anywhere on the game screen counts, not only on the
   // game itself: beside a small game, or on the side of a phone held sideways, where the thumbs are.
   // Snake and Maze Muncher take a swipe anywhere on the screen the same way: a swipe can then start high up, away
@@ -1563,7 +1564,7 @@
   // Every key, tap and drag goes to the game through here, so a recorded run can note it.
   // kind: 'key' (event, down), 'press' (down, event), 'point' ({ x, y }), 'swipe' (dx, dy) or 'tap'.
   function feed(kind, a, b) {
-    if (waitTap && (kind === 'key' ? b && !a.repeat && READY_KEYS.includes(a.code) : kind !== 'press' || a)) endWait();
+    if (waitTap && (kind === 'key' ? b && !a.repeat && READY_KEYS.includes(a.code) : kind !== 'press' || a)) firstTap();
     if (READY[id] && !waitTap) tipAway();
     const h = { lag: -1 };
     if (tape) {
@@ -1631,7 +1632,7 @@
   }
   function fresh() { // A daily game starts the same way every time.
     clearPlayFx(); if (daily) seedRandom(daily); if (trying) tryDice(); setScore(0);
-    waitFor();
+    waitFor(); if (trying && !waitTap) trying.began();
     runStart();
     tapeStart();
     inGame++; try { game.reset(); } finally { inGame--; }
@@ -1690,11 +1691,11 @@
        goal                 { name, score }: the friend's score, shown at the top as the one to beat. Or null
        start()              asks the server for a try. Only once the game is here, so a download that fails never costs one.
                             Resolves to { run, seed }: the game's ticket ("Real games only" above) and its dice. Or { error }
-       began()              the game starts: the try is used now
+       began()              the game starts (after the first tap, if it waits for one): the try is used now
        so(score, sum)       the score so far, every time it changes
        over(end, show)      the game is over: { score, sum, title, text }. show({ title, text, box, next, back }) fills the Game over
                             box, now and again when the server has answered. next: the button for another try ('' for none)
-       left(score, sum)     the player stopped in the middle, with this many points (null: nothing that counts)
+       left(score, sum)     the player stopped in the middle, with this many points (null: nothing that counts). Not called before began()
        failed(error)        it could not start
      sum ties a score to the ticket, for the server. Both friends get the same dice in the same try, so the same course where the
      game allows it. A try is not recorded for Jurtu TV, has no Play next and no ad, and leaving halfway is asked first. */
@@ -1706,7 +1707,6 @@
     const dice = seeded(trying.seed);
     // As for a recorded run, only the game's own code gets these numbers. A game made of buttons (Memory) uses them at its taps too.
     Math.random = game.dom ? dice : () => (inGame ? dice() : realRandom());
-    trying.began();
   }
   // Asks for a try and gets everything ready for it. Answers false if the player has gone back in the meantime.
   async function getTry(t, ask) {
@@ -1736,9 +1736,10 @@
     paintNames();
     startGame();
   }
-  // ◀ BACK or Esc in the middle of a try. True: the player is asked first. Once more and the game closes.
+  // ◀ BACK or Esc in the middle of a try. True: the player is asked first. Once more and the game closes. Before the first tap
+  // there is nothing to ask: the try is still there.
   function askLeave() {
-    if (!trying || !game || (phase !== 'play' && phase !== 'paused') || (!ov.hidden && !tryBtn.hidden)) return false;
+    if (!trying || waitTap || !game || (phase !== 'play' && phase !== 'paused') || (!ov.hidden && !tryBtn.hidden)) return false;
     letGo();
     running = false; cancelAnimationFrame(raf); phase = 'paused';
     showOverlay('Stop here?', 'This try is used up. ' + (soFar()[0] === null ? 'You get no score for it.' : 'Your score so far counts.'), 'Keep playing', play);
@@ -1882,7 +1883,7 @@
     openAsk++;
     // The run is over and only the game's own last screen is still up (a podium, a crash): its score counts all the same.
     if ((phase === 'play' || phase === 'paused') && game && game.finishNow) { try { game.finishNow(); } catch (e) { console.error(e); } }
-    if ((phase === 'play' || phase === 'paused') && game && trying) trying.left(...soFar());
+    if ((phase === 'play' || phase === 'paused') && game && trying && !waitTap) trying.left(...soFar());
     // Takes the game's history step away again. The browser does that a moment later, so it is counted until it has happened.
     if (history.state && history.state.arcadeGame && !closingFromBack && !ownBacks) { try { history.back(); ownBacks++; } catch (e) {} }
     stopGame();
