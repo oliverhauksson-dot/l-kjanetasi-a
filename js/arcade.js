@@ -1379,13 +1379,14 @@
     pauseBtn.classList.toggle('on', paused); pauseBtn.setAttribute('aria-label', paused ? 'Resume' : 'Pause');
   }
   // The tip over the game: how to play with fingers, and on a phone held the wrong way for this game, to turn it.
+  // (Higher or Lower has none: its two buttons say it all, and the tip would lie over the name of the topic.)
   const TIPS = {
     runner: 'Tap anywhere to jump, hold to jump higher', breakout: 'Drag anywhere to move',
     memory: 'Tap two cards to find a pair', pong: 'Drag up and down to move your bat', snapgrid: 'Drag a piece onto the grid',
     invaders: 'Drag anywhere to move, tap to fire', flappy: 'Tap anywhere to fly up', muncher: 'Swipe to move', rhythm: 'Tap anywhere, hold to keep jumping',
     chase: 'Drag anywhere to drive', tower: 'Tap the grass to build, tap a tower to upgrade', fishing: 'Hold to cast, tap to hook, hold to reel',
     stack: 'Tap anywhere to drop the block', minigolf: 'Pull back and let go to putt', words: 'Tap the letters to make a word',
-    higherlower: 'Tap HIGHER or LOWER', pool: 'Drag on the table to aim, pull the power bar to shoot', gp: 'Steer with ◀ ▶, brake with BRAKE',
+    pool: 'Drag on the table to aim, pull the power bar to shoot', gp: 'Steer with ◀ ▶, brake with BRAKE',
     pingpong: 'Slide left and right, your bat swings by itself', lights: 'Tap the moment the lights change', slice: 'Swipe to slice the fruit, not the chillies',
     ladder: 'Tap the letters to make the next word', ski: 'Hold a side to steer, swipe up and let go to jump',
     fliprider: 'Left buttons lean, right buttons brake and gas', territory: 'Drag to steer, loop back to your land to capture it',

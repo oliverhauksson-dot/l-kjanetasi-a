@@ -1,17 +1,19 @@
-/* Higher or Lower: Price Edition. Loaded on demand by js/arcade.js the first time the game is opened.
-   Two cards from the same topic: the left one shows its price, the right one hides it.
-   Guess if the right card's price is HIGHER or LOWER. Right: +1 and the right card slides over to the left.
-   Wrong: game over. The score is how many you got right in a row. If two prices are the same, both answers are right.
-   The more you get right, the closer the two prices are to each other (GAP and APART in the questions file).
+/* Higher or Lower. Loaded on demand by js/arcade.js the first time the game is opened.
+   Two cards from the same topic: the left one shows its number (a price, plays on Spotify, people in a city...), the right one hides it.
+   Guess if the right card's number is HIGHER or LOWER. Right: +1 and the right card slides over to the left.
+   Wrong: game over. The score is how many you got right in a row. If two numbers are the same, both answers are right.
+   After PER_TOPIC guesses the game jumps to another topic, so one run is a mix of everything.
+   The more you get right, the closer the two numbers are to each other (GAP and APART in the questions file),
+   and the more often the less known cards come up (POPULAR).
    The cards are not in this file: they are in higher-or-lower-questions.txt at the top of the site, so they are easy
-   to change (see the notes at the top of that file). The game can also ask about other numbers than prices, like the
-   Spotify plays it had before. A card is not used twice in one run until every card has been used. */
+   to change (see the notes at the top of that file). A card is not used twice in one run until every card has been used. */
 (() => {
   const { $, shuffle, setScore, over, sfx, calm } = Arcade;
 
   const FILE = 'higher-or-lower-questions.txt';
-  const PER_TOPIC = 5; // After this many guesses in a row from one topic, the next pair comes from another topic.
+  const PER_TOPIC = 3; // After this many guesses in a row from one topic, the next pair comes from another topic.
   const HARDEST = 20; // With this many right in a row, "GAP: x8 to x2" has gone all the way from x8 to x2.
+  const MORE_FROM = 10; // From this many right in a row, a topic with a MORE file gets the cards in it too.
   const local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
 
   /* ---------- Reading the questions file ---------- */
@@ -28,17 +30,23 @@
     const p = text.split(/\s+to\s+/i).map(read);
     return p.length < 3 && p.every((n) => n > 0) ? [p[0], p[p.length - 1]] : null;
   }
-  function parse(text) {
+  // With a topic, the text is that topic's MORE file: only cards, and they go after the ones it already has.
+  function parse(text, topic = null) {
     const topics = [], skipped = [];
-    let title = '', topic = null;
+    let title = '', group = '';
     text.split(/\r?\n/).forEach((raw, i) => {
       const line = raw.trim(), n = i + 1;
       if (!line || line.startsWith('#')) return;
-      const head = line.match(/^(TITLE|TOPIC|UNIT|ASK|GAP|APART|POPULAR|PHOTOS|NUMBERS)\s*:\s*(.*)$/i);
+      const head = line.match(/^(TITLE|GROUP|TOPIC|UNIT|ASK|GAP|APART|POPULAR|PHOTOS|NUMBERS|MORE)\s*:\s*(.*)$/i);
       if (head) {
         const kind = head[1].toUpperCase(), value = head[2].trim();
         if (kind === 'TITLE') title = value;
-        else if (kind === 'TOPIC') { const [emoji, name] = splitEmoji(value); topic = { emoji: emoji || '❓', name: name || 'Quiz', unit: '', money: '', ask: null, gap: null, times: null, apart: null, popular: 0, wide: false, large: false, whole: false, compact: false, cards: [] }; topics.push(topic); }
+        else if (kind === 'GROUP') group = value;
+        else if (kind === 'TOPIC') {
+          const [emoji, name] = splitEmoji(value);
+          topic = { emoji: emoji || '❓', name: name || 'Quiz', group: group || name, unit: '', money: '', ask: null, gap: null, times: null, apart: null, percent: null, popular: null, wide: false, large: false, whole: false, compact: false, more: '', cards: [] };
+          topics.push(topic);
+        }
         else if (!topic) skipped.push([n, raw, kind + ' must come after a TOPIC line']);
         // UNIT: $ to build makes the numbers prices: the sign goes in front of the number, on a price tag.
         else if (kind === 'UNIT') { const m = value.match(/^([$€£¥])\s*(.*)$/); topic.money = m ? m[1] : ''; topic.unit = m ? m[2] : value; }
@@ -49,9 +57,8 @@
         }
         else if (kind === 'POPULAR') {
           // yes is the same as 20. A bigger number, like 200, mixes in more of the cards further down (see drawPopular).
-          if (/^(yes|no)$/i.test(value)) topic.popular = /^yes$/i.test(value) ? 20 : 0;
-          else if (/^\d+$/.test(value) && Number(value) > 0) topic.popular = Number(value);
-          else skipped.push([n, raw, 'POPULAR must be yes, no or a number like 200']);
+          topic.popular = /^no$/i.test(value) ? null : range(value.replace(/^yes$/i, '20'), toNumber);
+          if (!topic.popular && !/^no$/i.test(value)) skipped.push([n, raw, 'POPULAR must be yes, no or a number, like POPULAR: 200 or POPULAR: 20 to 200']);
         }
         else if (kind === 'PHOTOS') {
           if (/^(wide|big|whole|square)$/i.test(value)) { topic.wide = /^wide$/i.test(value); topic.whole = /^whole$/i.test(value); topic.large = topic.whole || /^big$/i.test(value); }
@@ -62,9 +69,15 @@
           if (/^(short|full)$/i.test(value)) topic.compact = /^short$/i.test(value);
           else skipped.push([n, raw, 'NUMBERS must be short or full']);
         }
+        else if (kind === 'MORE') {
+          if (/^[\w-]+\.txt$/.test(value)) topic.more = value;
+          else skipped.push([n, raw, 'MORE needs the name of a file at the top of the site, like MORE: higher-or-lower-songs.txt']);
+        }
+        // APART: 10% is a gap in percent, APART: 5 is a gap in plain numbers.
         else if (kind === 'APART') {
-          topic.apart = range(value, (x) => (/%$/.test(x) ? toNumber(x.slice(0, -1)) : NaN));
-          if (!topic.apart) skipped.push([n, raw, 'APART needs a percent, like APART: 10% or APART: 50% to 10%']);
+          topic.percent = range(value, (x) => (/%$/.test(x) ? toNumber(x.slice(0, -1)) : NaN));
+          topic.apart = topic.percent ? null : range(value, toNumber);
+          if (!topic.percent && !topic.apart) skipped.push([n, raw, 'APART needs a percent or a number, like APART: 10%, APART: 50% to 10% or APART: 5 to 1']);
         }
         // GAP: x4 is a gap in times (at most 4 times bigger or smaller). GAP: 8 is a gap in plain numbers.
         else {
@@ -99,11 +112,15 @@
     return { title, topics: usable, skipped };
   }
 
-  let quiz = null, quizError = '', ready = null;
-  // Asks the server every time if the file changed (no-cache), so a new week's questions show up right away.
-  // If it could not load (no internet for a moment), the next time the game is opened asks again.
-  const ask = () => ready || (ready = fetch((Arcade.root || '') + FILE, { cache: 'no-cache' }) // From the site's top folder, also on the game's own page.
+  // Gets a file with cards from the site's top folder, also on the game's own page.
+  // It asks the server every time if the file changed (no-cache), so new questions show up right away.
+  const load = (file) => fetch((Arcade.root || '') + file, { cache: 'no-cache' })
     .then((r) => { if (!r.ok) throw new Error(r.status); return r.text(); })
+    .then((text) => { if (/^\s*</.test(text)) throw new Error('This is a web page, not the cards.'); return text; }); // A wifi login can answer with a page of its own.
+
+  let quiz = null, quizError = '', ready = null;
+  // If it could not load (no internet for a moment), the next time the game is opened asks again.
+  const ask = () => ready || (ready = load(FILE)
     .then((text) => {
       quiz = parse(text);
       if (quiz.skipped.length) console.warn('Higher or Lower skipped these lines in ' + FILE + ':', quiz.skipped);
@@ -111,6 +128,18 @@
     })
     .catch(() => { quizError = 'The questions could not load. Check your connection and try again.'; ready = null; }));
   ask();
+  // MORE: a big topic has its best known cards in the questions file, and the rest in a file of its own, so the game opens fast.
+  // Only a good run gets the rest. If they can't load, the run goes on without them, and they are asked for again the next time.
+  function loadMore(t) {
+    const file = t.more, had = t.cards.length;
+    if (!file) return;
+    t.more = '';
+    load(file).then((text) => {
+      const { skipped } = parse(text, t), deck = game.decks.get(t);
+      if (skipped.length) console.warn('Higher or Lower skipped these lines in ' + file + ':', skipped);
+      if (deck) { deck.push(...t.cards.slice(had)); shuffle(deck); }
+    }).catch(() => { t.more = file; });
+  }
 
   // A Commons file name becomes a 250 pixel wide picture, and its credit links to the file's page on Commons.
   // A wide or big photo on a sharp screen (most phones) asks for 500 pixels, so it does not look blurry.
@@ -119,8 +148,12 @@
     ? 'https://commons.wikimedia.org/wiki/Special:FilePath/' + commons(photo) + '?width=' + (large && devicePixelRatio > 1.3 ? 500 : 250) : photo);
   // A range from the questions file (x8 to x2) at this score: x8 at the start, x2 from HARDEST right in a row.
   const at = ([from, to], score) => from + (to - from) * Math.min(1, score / HARDEST);
-  // APART: 10% keeps out two numbers that are so close that nobody could tell which one is higher.
-  const tooClose = (t, a, b, score) => !!t.apart && Math.min(a, b) > 0 && Math.max(a, b) / Math.min(a, b) < 1 + at(t.apart, score) / 100;
+  // APART: 10% (or APART: 5) keeps out two numbers that are so close that nobody could tell which one is higher.
+  function tooClose(t, a, b, score) {
+    const lo = Math.min(a, b), hi = Math.max(a, b);
+    if (t.apart) return hi - lo < at(t.apart, score);
+    return !!t.percent && lo > 0 && hi / lo < 1 + at(t.percent, score) / 100;
+  }
   // Is card c near enough to card not? GAP: 8 is at most 8 apart, GAP: x4 is at most 4 times bigger or smaller.
   // A bonus card is always near enough.
   function near(t, c, not, score) {
@@ -157,17 +190,15 @@
   // 12,345 gets a comma, 1969 does not (it may be a year). In a topic with big numbers (city populations) 2,484 gets one too.
   const fmt = (v, t) => (t && t.money ? price(v, t.money).join(' ').trim() : (t && t.compact && compact(v)) || full(v, t));
   const full = (v, t) => (Math.abs(v) >= (t && t.big ? 1000 : 10000) ? v.toLocaleString('en', { maximumFractionDigits: 2 }) : String(Math.round(v * 100) / 100));
-  // A right guess sounds like the till in a shop: the drawer, then the bell.
-  function till() {
-    sfx.tone(140, 0.06, 'square', 0.04);
-    setTimeout(() => { sfx.tone(1568, 0.35, 'triangle', 0.06); sfx.tone(2093, 0.5, 'triangle', 0.045); }, 70);
-  }
+  // A right guess rings a bell. When it is a price, it sounds like the till in a shop: first the drawer, then the bell.
+  const bell = () => { sfx.tone(1568, 0.35, 'triangle', 0.06); sfx.tone(2093, 0.5, 'triangle', 0.045); };
+  const till = () => { sfx.tone(140, 0.06, 'square', 0.04); setTimeout(bell, 70); };
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 
   const game = {
-    dom: true, color: 'var(--cyan)', title: 'Higher or Lower: Price Edition', label: 'In a row',
+    dom: true, color: 'var(--cyan)', title: 'Higher or Lower', label: 'In a row',
     hint: 'Tap <b>HIGHER</b> or <b>LOWER</b>, or press <kbd>↑</kbd> / <kbd>↓</kbd>',
-    shareText: (s) => 'I guessed ' + s.score + (s.score === 1 ? ' price' : ' prices in a row') + ' in Higher or Lower: Price Edition on jurtu.com. Can you beat it?',
+    shareText: (s) => 'I got ' + s.score + ' right in a row in Higher or Lower on jurtu.com. Can you beat it?',
     reset() {
       this.stop();
       this.score = 0; this.lock = true; this.topic = null; this.inTopic = 0;
@@ -191,7 +222,7 @@
         }
         box.append(note); return;
       }
-      this.decks = new Map(); this.bag = [];
+      this.decks = new Map();
       this.titleEl = el('p', 'hltitle', quiz.title); this.titleEl.hidden = !quiz.title;
       this.tagEl = el('p', 'hltag');
       this.view = el('div', 'hlview'); this.row = el('div', 'hlrow'); this.view.append(this.row);
@@ -235,9 +266,11 @@
       // A card's weight is (its place in the list + 20) to the power -1.5, so the first 100 cards of a big list come up about 2 times in 3.
       // In a small topic (20 cards) the first card is only about 3 times as likely as the last.
       // POPULAR: 200 puts 200 in the place of 20: the first 100 cards come up about 1 time in 5, the first 1,000 about 3 times in 4.
+      // POPULAR: 20 to 200 goes from one to the other: the famous ones at the start of a run, more of the others later on.
+      const soft = at(t.popular, this.score);
       const pick = (ok) => {
         let best = -1, total = 0;
-        d.forEach((c, i) => { if (!ok(c)) return; const w = Math.pow(c.rank + t.popular, -1.5); total += w; if (Math.random() * total < w) best = i; });
+        d.forEach((c, i) => { if (!ok(c)) return; const w = Math.pow(c.rank + soft, -1.5); total += w; if (Math.random() * total < w) best = i; });
         return best;
       };
       let i = pick((c) => fits(c) && (!not || c.value !== not.value));
@@ -254,15 +287,20 @@
       d.forEach((c, i) => { if (other(c) && (best < 0 || away(c) < away(d[best]))) best = i; });
       return best < 0 ? not : d.splice(best, 1)[0];
     },
-    // Every topic comes up once, in a new order, before any of them comes back.
+    // The groups take turns, and so do the topics in a group: the one that has had the fewest turns is next (any of them, if there are more).
+    // The turns are counted for as long as the page is open, so the next run doesn't start with the same thing again.
+    turns: new Map(),
     pickTopic() {
-      const left = (t) => this.deck(t).length >= 2;
-      const next = () => this.bag.find((t) => t !== this.topic && left(t));
-      let t = next();
-      if (!t) { this.bag = shuffle([...quiz.topics]); t = next() || this.bag.find(left); } // One topic only, or the others are used up: stay in it.
-      if (!t) { this.decks.clear(); t = next() || this.bag[0]; } // Every card has been used: all of them come back.
-      this.bag.splice(this.bag.indexOf(t), 1);
-      return t;
+      let left = quiz.topics.filter((t) => this.deck(t).length >= 2);
+      if (!left.length) { this.decks.clear(); left = quiz.topics; } // Every card has been used: all of them come back.
+      // Another group than the one before, or else another topic. With one topic only, stay in it.
+      const other = (ok) => { const list = left.filter(ok); if (list.length) left = list; return list.length; };
+      if (this.topic) other((t) => t.group !== this.topic.group) || other((t) => t !== this.topic);
+      const had = (x) => this.turns.get(x) || 0;
+      const next = (list) => { const least = Math.min(...list.map(had)); return shuffle(list.filter((x) => had(x) === least))[0]; };
+      const group = next([...new Set(left.map((t) => t.group))]), topic = next(left.filter((t) => t.group === group));
+      for (const x of [group, topic]) this.turns.set(x, had(x) + 1);
+      return topic;
     },
     card(c, shown) {
       // PHOTOS: big, wide and whole also change the cards without a photo: the emoji gets a box as big as a photo, so the two cards line up.
@@ -302,6 +340,7 @@
     // A new topic: both cards change.
     newPair(animated) {
       this.topic = this.pickTopic(); this.inTopic = 0;
+      if (this.score >= MORE_FROM) loadMore(this.topic);
       this.left = this.draw(this.topic, null);
       this.right = this.draw(this.topic, this.left) || this.closest(this.topic, this.left);
       const paint = () => {
@@ -311,7 +350,7 @@
         this.row.append(this.leftEl, this.rightEl);
         this.tagEl.textContent = this.topic.emoji + ' ' + this.topic.name.toUpperCase();
         this.paintAsk(); this.squeeze(); this.later(() => this.squeeze(), 50); // Again when a friend's challenge box has come above the game.
-        if (animated && !calm()) { this.view.classList.remove('swap'); void this.view.offsetWidth; this.view.classList.add('swap'); }
+        if (animated && !calm()) for (const [e, c] of [[this.view, 'swap'], [this.tagEl, 'new']]) { e.classList.remove(c); void e.offsetWidth; e.classList.add(c); }
         this.lock = false;
       };
       if (animated && !calm()) { this.view.classList.add('out'); this.later(() => { this.view.classList.remove('out'); paint(); }, 260); }
@@ -351,7 +390,7 @@
           return;
         }
         this.score++; setScore(this.score);
-        if (this.topic.money) till();
+        (this.topic.money ? till : bell)();
         if (this.score === 10) Arcade.stat('quiz10'); // For the Know-it-all badge.
         this.inTopic++;
         this.later(() => this.next(), 450);
