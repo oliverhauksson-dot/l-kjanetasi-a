@@ -10,7 +10,11 @@ workers_dev = true
 
 # The games call https://pocketarcade.net/api/... . Apex GP's race rooms (pocketarcade.net/api/race*, see race-server/)
 # have a more exact route of their own, so those addresses go there and everything else under /api/ comes here.
-routes = [{ pattern = "pocketarcade.net/api/*", zone_name = "pocketarcade.net" }]
+# jurtu.com/api/* is for the cookie that keeps players signed in (see "Keep players signed in" in README.md).
+routes = [
+  { pattern = "pocketarcade.net/api/*", zone_name = "pocketarcade.net" },
+  { pattern = "jurtu.com/api/*", zone_name = "jurtu.com" },
+]
 
 # The database with the scores. worker.js reads it as env.DB.
 # database_id is the Database ID shown in Cloudflare > Storage & Databases > D1 SQL Database > arcade-scores.
