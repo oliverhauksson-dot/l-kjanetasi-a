@@ -20,9 +20,11 @@ before, after = sys.argv[1], sys.argv[2]
 key = next(f[:-4] for f in sorted(os.listdir(".")) if re.fullmatch(r"[0-9a-f]{32}\.txt", f))
 with open("_data/games.json", encoding="utf-8") as f:
     games = [g["id"] for g in json.load(f)]
+with open("_data/stories.json", encoding="utf-8") as f:
+    stories = [s["id"] for s in json.load(f)]
 with open("sitemap.xml", encoding="utf-8") as f:
     in_sitemap = set(re.findall(r"<loc>https://jurtu\.com/([^<{]*)</loc>", f.read()))
-in_sitemap |= {"games/" + g + ".html" for g in games}
+in_sitemap |= {"games/" + g + ".html" for g in games} | {"stories/" + s + ".html" for s in stories}
 for folder, _, files in os.walk("es"):  # The Spanish pages: es/index.html is the page es/.
     in_sitemap |= {re.sub(r"(^|/)index\.html$", r"\1", folder.replace(os.sep, "/") + "/" + f) for f in files if f.endswith(".html")}
 
@@ -35,6 +37,8 @@ def pages(path):
         return ["", "es/"]  # The front page, in both languages.
     if path.startswith("_data/es/"):
         return ["es/"]  # Its Spanish words.
+    if path == "_data/stories.json":
+        return ["stories/"]
     if path == "_includes/daily-box.html":
         return ["", "games/ladder.html", "es/"]  # The Daily Challenge box is on all three.
     if path == "js/ladder-days.js":
