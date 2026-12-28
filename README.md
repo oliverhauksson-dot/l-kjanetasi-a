@@ -118,7 +118,7 @@ Jurtu Rivals has a page of its own in Spanish as well: `es/rivals/index.html` is
 
 The language button and the question at the top ("¿Quieres jugar en español?") are in `_includes/nav.html` and `js/lang.js`. The choice is kept on the device. Nobody is sent to the other language because of their browser, only because of what they picked.
 
-Still in English on the Spanish pages: Word Guesser, Word Ladder, Higher or Lower and Útlendingaleikurinn (they are about English words and questions), the stories about how the games work, and About, What's new, Contact, Terms and Privacy. The Spanish pages have no ads until somebody who speaks Spanish has read them: Google doesn't allow ads on pages with texts nobody has checked. To turn the ads on, take `ads="off"` out of the pages in `es/`.
+Still in English on the Spanish pages: Word Guesser, Word Ladder, Higher or Lower and Útlendingaleikurinn (they are about English words and questions), Fishing, Wingsuit and Manhattan Landscape (not done yet), the stories about how the games work, and About, What's new, Contact, Terms and Privacy. The Spanish pages have no ads until somebody who speaks Spanish has read them: Google doesn't allow ads on pages with texts nobody has checked. To turn the ads on, take `ads="off"` out of the pages in `es/`.
 
 ### Adding a story
 
