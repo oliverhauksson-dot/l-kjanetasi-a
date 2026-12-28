@@ -6,11 +6,11 @@
 {% include head-top.html %}
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Invaders: Free Retro Space Shooter Game Online | jurtu.com</title>
-<meta name="description" content="Blast waves of alien invaders and dodge their shots in this free retro space shooter. Play on phone or computer, no download. How many waves can you last?">
+<meta name="description" content="Blast waves of aliens in this free retro space shooter, on phone or computer. With a guide from almost 4,000 test games: which aliens to shoot first.">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <meta property="og:site_name" content="jurtu.com">
 <meta property="og:title" content="Invaders: Free Retro Space Shooter Game Online | jurtu.com">
-<meta property="og:description" content="Blast waves of alien invaders and dodge their shots in this free retro space shooter. Play on phone or computer, no download. How many waves can you last?">
+<meta property="og:description" content="Blast waves of aliens in this free retro space shooter, on phone or computer. With a guide from almost 4,000 test games: which aliens to shoot first.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://jurtu.com/games/invaders.html">
 <meta property="og:image" content="https://jurtu.com/images/games/invaders.jpg">
@@ -111,7 +111,7 @@
         "name": "Do the aliens get faster?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "Yes. The fewer aliens are left in a wave, the faster they move, so the last few are the hardest to hit."
+          "text": "Yes, in two ways. They speed up as there are fewer of them in a wave, and every new wave is faster than the one before. New waves also start a little lower, up to wave 5."
         }
       },
       {
@@ -119,7 +119,7 @@
         "name": "How many lives do I have?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "You have 3 ships. You lose one when an alien shot hits you, and the game ends if the aliens reach the ground."
+          "text": "You have 3 ships. After a hit, all the alien shots in the air disappear and your new ship blinks for a second and a half. Nothing can hit it while it blinks. If the aliens reach the ground, the game is over at once."
         }
       },
       {
@@ -127,7 +127,7 @@
         "name": "How do I shoot on a phone?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "Drag to move your cannon and tap to shoot."
+          "text": "Drag to move your cannon and tap to shoot. You can use one thumb for each."
         }
       }
     ]
@@ -139,56 +139,56 @@
 <main>
 {% include nav.html root="../" back="◀ ALL GAMES" %}
 <h1>Invaders</h1>
-<p>Defend the ground from waves of aliens while dodging their shots. Free to play in your browser, with no download and no account.</p>
+<p>Move your cannon left and right and shoot the aliens before they land. They shoot back, you have 3 ships, and the last aliens of every wave are the fastest.</p>
 <button class="play" type="button" data-game="invaders">▶ PLAY INVADERS</button>
 <button class="shot" type="button" data-game="invaders" aria-label="Play Invaders"><img src="../images/games/invaders.jpg" alt="Invaders game screen on jurtu.com" width="1200" height="630" decoding="async"></button>
-<h2>About Invaders</h2>
-<p>Invaders is a retro space shooter. Move your cannon left and right and shoot down waves of aliens before they land, while dodging their shots. You have 3 ships.</p>
-<ul>
-  <li>Free to play, with no download and no account.</li>
-  <li>Works on phones, tablets and computers.</li>
-  <li>Your best score is saved in your browser.</li>
-</ul>
-<h2>Tips</h2>
-<ul>
-  <li>Clear one side of the alien group first so they take longer to reach the edge.</li>
-  <li>Keep moving so their shots are harder to land.</li>
-  <li>The aliens speed up as there are fewer of them.</li>
-  <li>Press P to pause.</li>
-</ul>
-<h2>How to play</h2>
-<ul>
-  <li>Move your cannon left and right and shoot the aliens.</li>
-  <li>Dodge their shots and stop them before they reach the ground. You have 3 ships.</li>
-  <li>Clear a wave and a new one comes in.</li>
-</ul>
-<h2>Controls</h2>
-<p>Arrow keys and Space on a computer, drag and tap on a phone.</p>
+<h2>One shot at a time</h2>
+<p>You can only have one shot in the air. That rule decides everything. At the start of a wave your shot needs a third of a second to reach the lowest row and a bit more than half a second to reach the top one. If it hits nothing, you wait 0.7 seconds until it has left the screen. So one miss costs as much time as two hits on the lowest row.</p>
+<p>It also means that you shoot faster when the aliens are close. A low group looks scary, but you can fire again sooner.</p>
+<p>On a computer you move with the arrow keys and fire with Space. You can hold Space down, and the next shot leaves as soon as the last one is gone. On a phone you drag to move and tap to fire. With two thumbs, one can steer while the other one shoots.</p>
+<h2>The march, and why the last one is so hard</h2>
+<p>A wave has 45 aliens, 9 beside each other and 5 rows deep. They walk sideways step by step. When one of them reaches the side, the whole group comes down a step and turns round. The fewer of them are left, the faster they walk. The numbers are steps a second:</p>
+<div class="tablewrap"><table class="facts">
+<thead><tr><th>Aliens left</th><th class="n">Wave 1</th><th class="n">Wave 3</th><th class="n">Wave 5</th></tr></thead>
+<tbody>
+<tr><td>45</td><td class="n">1.5</td><td class="n">2.0</td><td class="n">2.4</td></tr>
+<tr><td>30</td><td class="n">2.2</td><td class="n">2.8</td><td class="n">3.5</td></tr>
+<tr><td>20</td><td class="n">3.1</td><td class="n">4.0</td><td class="n">4.9</td></tr>
+<tr><td>10</td><td class="n">5.2</td><td class="n">6.7</td><td class="n">8.3</td></tr>
+<tr><td>5</td><td class="n">7.9</td><td class="n">10.3</td><td class="n">12.6</td></tr>
+<tr><td>The last one</td><td class="n">13.6</td><td class="n">17.7</td><td class="n">21.8</td></tr>
+</tbody></table></div>
+<p>The last alien of wave 1 walks nine times as fast as the full group did. While your shot is in the air, it moves two to three times its own width. So don't aim at it. Aim at the spot where it is going to be.</p>
+<p>And here is something you don't see at first: the aliens drop the same number of shots however many of them are left. The last one shoots as much as all 45 did together.</p>
+<div class="figs">
+<figure><img src="../images/guides/invaders/rows.jpg" alt="A full wave of 45 aliens with the points beside each row: 30, 20, 20, 10 and 10" width="900" height="825" loading="lazy" decoding="async"><figcaption>What each row is worth. A whole wave is 810 points.</figcaption></figure>
+<figure><img src="../images/guides/invaders/late.jpg" alt="Eight aliens left, close to the ground and split into two small groups" width="900" height="825" loading="lazy" decoding="async"><figcaption>Eight left. They are fast now, and they still shoot as much as the whole group did.</figcaption></figure>
+</div>
+<h2>What if you never shoot?</h2>
+<p>We tried it. On wave 1 the aliens need 95 seconds to land. On wave 2 it is 75 seconds, on wave 4 it is 54, and on wave 8 it is 34. So on the first waves you have more time than it feels like. Look up at what is falling, and shoot when it is safe.</p>
+<h2>Which ones first? We tried four plans</h2>
+<p>Everybody has an idea about this, so we tested it. A small program played about 1,000 games with each plan. It aims and dodges the same way every time, and only the choice of the next alien is different.</p>
+<div class="tablewrap"><table class="facts">
+<thead><tr><th>Plan</th><th class="n">Average score</th></tr></thead>
+<tbody>
+<tr><td>The top rows first</td><td class="n">3,720</td></tr>
+<tr><td>The bottom rows first</td><td class="n">3,610</td></tr>
+<tr><td>Always the nearest alien</td><td class="n">3,410</td></tr>
+<tr><td>The outside columns first</td><td class="n">2,590</td></tr>
+</tbody></table></div>
+<p>The last line surprised us. Clearing the sides first is an old tip, and an earlier version of this page gave it too: a narrow group needs longer to get from one side to the other. That is true, but time is not the problem. Of all those games only 25 ended because the aliens landed. In all the others the last ship was hit.</p>
+<p>The real danger is the side wall. Close to it you can only step aside one way, and there our ship was hit two to five times as often as in the middle. The plan with the outside columns stood there more than a third of the time. So take the top rows or the bottom rows, whichever you like, and stay out of the corners.</p>
 <h2>Questions</h2>
 <h3>Do the aliens get faster?</h3>
-<p>Yes. The fewer aliens are left in a wave, the faster they move, so the last few are the hardest to hit.</p>
+<p>Yes, in two ways. They speed up as there are fewer of them in a wave, and every new wave is faster than the one before. New waves also start a little lower, up to wave 5.</p>
 <h3>How many lives do I have?</h3>
-<p>You have 3 ships. You lose one when an alien shot hits you, and the game ends if the aliens reach the ground.</p>
+<p>You have 3 ships. After a hit, all the alien shots in the air disappear and your new ship blinks for a second and a half. Nothing can hit it while it blinks. If the aliens reach the ground, the game is over at once.</p>
 <h3>How do I shoot on a phone?</h3>
-<p>Drag to move your cannon and tap to shoot.</p>
-<h2>Invaders strategy guide</h2>
-<p>You can only have one shot on the screen at a time. That one rule decides the whole game: a missed shot means you have to wait until it leaves the screen before you can fire again.</p>
-<h3>Shoot close, not far</h3>
-<p>Shots fired at aliens that are low and close hit much faster, so you can fire again sooner. Don't shoot at an empty space hoping an alien moves into it.</p>
-<h3>Take out a whole column</h3>
-<p>The group only turns around and moves down when its edge reaches the side of the screen. Clear the outside columns first and the group has further to travel each time, which buys you time.</p>
-<h3>Save the top row for points</h3>
-<p>The top row is worth 30 points, the middle rows 20 and the bottom rows 10. The bottom rows are the dangerous ones though, so clear those first when the group gets low.</p>
-<h2>Good to know</h2>
-<ul>
-  <li>Each wave has 45 aliens in 5 rows of 9, and is worth up to 810 points.</li>
-  <li>The aliens move faster as there are fewer of them, and every new wave starts a little lower and drops shots faster.</li>
-  <li>Alien shots always come from the lowest alien in a column.</li>
-  <li>After you are hit, your ship blinks for a moment and can't be hit again.</li>
-</ul>
-<h2>A short history of Invaders</h2>
-<p>Shooting games like this started with Space Invaders, made in Japan in 1978. In the original, the aliens sped up as you shot them because the old computer had fewer aliens to draw. That accident became the most famous rule of the game, and our version keeps it.</p>
-<p class="muted">Guide checked against the game on 30 November 2026.</p>
+<p>Drag to move your cannon and tap to shoot. You can use one thumb for each.</p>
+<h2>The accident that made it famous</h2>
+<p>Space Invaders came out in Japan in 1978. Tomohiro Nishikado made it for the company Taito, and his computer was slow. When there were fewer aliens to draw, it finished each picture sooner, so the aliens ran faster. He could have fixed that, but he decided to keep it as a part of the game. Today nothing about it is slow, so in our game the aliens speed up on purpose.</p>
+<p class="muted">Guide checked against the game on 27 December 2026.</p>
+{% include story-links.html game="invaders" %}
 <h2>More games</h2>
 <p>{% include game-links.html skip="invaders" %}</p>
 <p class="muted"><a href="../about.html">About</a> · <a href="../whats-new.html">What's new</a> · <a href="../quiz/">Quiz archive</a> · <a href="../contact.html">Contact</a> · <a href="../terms.html">Terms</a> · <a href="../privacy.html">Privacy policy</a></p>

@@ -1,0 +1,148 @@
+---
+---
+<!doctype html>
+<html lang="en">
+<head>
+{% include head-top.html %}
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How Race Cars in Games Know When to Brake | jurtu.com</title>
+<meta name="description" content="Brake for a real corner from Apex GP. Then see how the computer finds the right speed for every two metres of a race track by going round it backwards.">
+<meta name="robots" content="index, follow, max-image-preview:large">
+{% include head-end.html root="../" %}
+<link rel="stylesheet" href="../page.css?v={{ site.time | date: '%s' }}">
+<link rel="stylesheet" href="../css/stories.css?v={{ site.time | date: '%s' }}">
+<script src="../js/stories/kit.js?v={{ site.time | date: '%s' }}" defer></script>
+<script src="../js/stories/when-to-brake.js?v={{ site.time | date: '%s' }}" defer></script>
+<meta property="og:site_name" content="jurtu.com">
+<meta property="og:title" content="How Race Cars in Games Know When to Brake">
+<meta property="og:description" content="Brake for a real corner from Apex GP. Then see how the computer finds the right speed for every two metres of a race track by going round it backwards.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://jurtu.com/stories/when-to-brake.html">
+<meta property="og:image" content="https://jurtu.com/images/stories/when-to-brake.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A race track from above, with a line that is red where the cars brake, gold in the corners and green at full gas">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://jurtu.com/stories/when-to-brake.html">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    {
+      "@type": "ListItem",
+      "position": 1,
+      "name": "jurtu.com",
+      "item": "https://jurtu.com/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 2,
+      "name": "How the games work",
+      "item": "https://jurtu.com/stories/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 3,
+      "name": "How race cars know when to brake",
+      "item": "https://jurtu.com/stories/when-to-brake.html"
+    }
+  ]
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Article",
+  "headline": "How race cars know when to brake",
+  "description": "Brake for a real corner from Apex GP. Then see how the computer finds the right speed for every two metres of a race track by going round it backwards.",
+  "image": "https://jurtu.com/images/stories/when-to-brake.jpg",
+  "datePublished": "2026-12-28",
+  "dateModified": "2026-12-28",
+  "inLanguage": "en",
+  "mainEntityOfPage": "https://jurtu.com/stories/when-to-brake.html",
+  "author": {
+    "@type": "Organization",
+    "name": "jurtu.com",
+    "url": "https://jurtu.com/about.html"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "name": "jurtu.com",
+    "url": "https://jurtu.com/",
+    "logo": "https://jurtu.com/icons/icon-192.png"
+  }
+}
+</script>
+</head>
+<body>
+<main data-story="when-to-brake">
+{% include nav.html root="../" to="stories/" back="◀ ALL STORIES" %}
+<h1>How race cars know when to brake</h1>
+<p>The computer cars in <a href="../games/gp.html">Apex GP</a> brake at the right moment for every corner. They don't look at the corner to do it. Before the race starts, the game has already written down the right speed for every two metres of the track. The trick is that it worked them out backwards.</p>
+
+<h2>First, you try it</h2>
+<p>A car comes down the straight. Brake as late as you can, but be slow enough at the corner. These are real corners from the game, and you have the game's brakes.</p>
+<div class="toy" data-el="ride">
+  <canvas data-el="road" role="img" aria-label="A straight road with a corner at the end, and a race car. Signs show the metres to the corner."></canvas>
+  <div class="btns"><button class="go big" type="button" data-el="go">Go</button></div>
+  <p class="say long" data-el="told" aria-live="polite"></p>
+</div>
+<p>It is hard, because at 200 km/h you travel more than 55 metres in a second. Blink, and you have missed it by the length of a bus. Racing drivers use the signs at the side of the road, and the game has them too.</p>
+
+<h2>What a corner allows</h2>
+<p>In a corner the tyres must hold the car, or it slides off the road. How fast you can go depends on how tight the corner is. The game has one sum for it, and it is the same for you and for the computer cars:</p>
+<div class="tablewrap"><table class="facts">
+<tr><th>Radius of the corner</th><th class="n">Fastest speed</th></tr>
+<tr><td>15 metres</td><td class="n">52 km/h</td></tr>
+<tr><td>30 metres</td><td class="n">75 km/h</td></tr>
+<tr><td>60 metres</td><td class="n">107 km/h</td></tr>
+<tr><td>120 metres</td><td class="n">157 km/h</td></tr>
+<tr><td>300 metres</td><td class="n">239 km/h, flat out</td></tr>
+</table></div>
+<p>A corner that is four times as wide can be driven about twice as fast. That is why drivers fight for every metre of road.</p>
+
+<h2>A rubber band finds the way</h2>
+<p>The game also needs a path to drive on. It puts a point on the road every two metres, 1,307 of them in Harbour City. Then it pulls each point towards the middle between its neighbours, as if they hung on a rubber band. After 420 rounds of pulling, the band lies where racing drivers drive: outside, inside, outside. Nobody told it to. And it is 63 metres shorter than the middle of the road.</p>
+
+<h2>Now backwards</h2>
+<p>When do I have to brake? That is a hard question. The computer asks an easy one instead. It stands at the corner, where it knows the speed, and takes one step back. How fast may I be here, so that I can still slow down in the next two metres? Then it takes another step back, and another one. This is the first corner of Harbour City, read from right to left:</p>
+<p class="codeline">... 94, 90, 86, 83, 78, 74, 71, 70, <b>69 km/h in the corner</b></p>
+<p>At some point the number is higher than the speed the car has anyway. That spot is where it has to brake. The computer never had to guess.</p>
+<div class="toy">
+  <div class="picks" data-el="tracks" role="group" aria-label="Which track">
+    <button type="button" data-v="harbour" aria-pressed="true">Harbour City</button>
+    <button type="button" data-v="valley" aria-pressed="false">Pine Valley</button>
+    <button type="button" data-v="dunes" aria-pressed="false">Dune Lights</button>
+  </div>
+  <div class="picks" data-el="steps" role="group" aria-label="Which step">
+    <button type="button" data-v="1" aria-pressed="true">1. Corners</button>
+    <button type="button" data-v="2" aria-pressed="false">2. Backwards</button>
+    <button type="button" data-v="3" aria-pressed="false">3. Forwards</button>
+  </div>
+  <canvas data-el="lap" role="img" aria-label="The track from above with the racing line, and a graph of the speed once round the track."></canvas>
+  <p class="say long" data-el="lapsay" aria-live="polite"></p>
+  <div class="dialrow three">
+    <label>Grip of the tyres <output></output><input data-el="grip" type="range" min="40" max="160" step="5" value="100"></label>
+    <label>Brakes <output></output><input data-el="stop" type="range" min="30" max="200" step="5" value="100"></label>
+    <label>Engine <output></output><input data-el="pull" type="range" min="40" max="200" step="5" value="100"></label>
+  </div>
+</div>
+<p>The white dot drives the lap four times as fast as in the game. You can also pull it along the graph. For the last step the computer goes round once more, this time forwards, and asks the engine: how fast can I be here, if I was this fast two metres ago?</p>
+<p>It does each round twice. A lap has no beginning, and after one round it wouldn't know yet that it has to brake before the first corner.</p>
+
+<h2>Why the computer cars don't finish together</h2>
+<p>If all seven of them followed the plan to the letter, nobody would ever pass anybody. So each driver only gets a part of the speed: the fastest one about 97.5 percent, the slowest about 94.5. That makes more than two and a half seconds between them on every lap. And now and then one of them gets a corner wrong. It locks its wheels, runs wide and lets you past.</p>
+
+<h2>You can beat the plan</h2>
+<p>The plan is careful. It counts on only 82 percent of the brakes, so there is always a bit left. You have all of them. At the first corner of Harbour City the plan needs 102 metres to get from 202 to 69 km/h. With the whole brake pedal 83 are enough. When we wrote this, the best lap that a player had driven there was 1:14.62. That is more than five seconds faster than the plan.</p>
+
+<h2>Try it on the track</h2>
+<p><a href="../games/gp.html">Apex GP</a> · <a href="../games/lights.html">Start Lights</a> · <a href="../games/chase.html">Police Chase</a></p>
+<p class="muted">Every number on this page was read from the code of the game, or measured with it, on 28 December 2026.</p>
+<h2>More stories</h2>
+<p>{% include story-links.html skip="when-to-brake" %}</p>
+<p class="muted"><a href="../about.html">About</a> · <a href="../whats-new.html">What's new</a> · <a href="../quiz/">Quiz archive</a> · <a href="../contact.html">Contact</a> · <a href="../terms.html">Terms</a> · <a href="../privacy.html">Privacy policy</a></p>
+</main>
+</body>
+</html>

@@ -107,7 +107,7 @@
     ['chain20', '🐘', 'Never forgets', 'Say back a chain of 20 words in Reaction Chain.', () => !!P.flags.chain20],
     ['night', '🦉', 'Night owl', 'Finish a game between midnight and 5 am.', () => !!P.flags.night],
     ['bowl67', '🙌', 'Six Seven', 'Leave only pins 6 and 7 standing in Jurtu Bowling.', () => !!P.flags.bowl67, true],
-    ['sleigh67', '🤷', 'How Did You Find This?', 'Get exactly 67 in Sleigh Ride.', () => !!P.flags.sleigh67, true],
+    ['sleigh67', '🤷', 'How Did You Find This?', 'Get exactly 67 in Jurtu Run.', () => !!P.flags.sleigh67, true],
   ];
   // Checks every badge and returns the ones that were just earned. changed: false when nothing was added to what is saved.
   function check(changed = true) {
@@ -194,7 +194,7 @@
     if (new Date().getHours() < 5) P.flags.night = true;
     if (d.id === 'snake' && d.score >= 25) P.flags.snake = true;
     if (d.id === 'stack' && d.score >= 25) P.flags.stack = true;
-    if (d.id === 'flappy' && d.score === 67) P.flags.sleigh67 = true; // Sleigh Ride. 68 is too many.
+    if (d.id === 'flappy' && d.score === 67) P.flags.sleigh67 = true; // Jurtu Run (it was Sleigh Ride when the badge was made). 68 is too many.
 
     // A friend's challenge: did this game beat it?
     const line = $('#ovp');

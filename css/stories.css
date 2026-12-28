@@ -1,0 +1,111 @@
+/* The stories (stories/): boxes to play with, on top of page.css. */
+.toy { display: grid; gap: 14px; padding: 16px; background: rgba(11, 16, 38, .72); border: 1px solid var(--edge); border-radius: 12px; }
+.toy > * { min-width: 0; }
+.toy canvas { display: block; width: 100%; border-radius: 10px; background: #070b1b; }
+.toy .go { justify-self: start; min-height: 44px; padding: 12px 18px; border: 0; border-radius: 8px; background: var(--ink); color: var(--on); font: 12px/1.3 var(--display); cursor: pointer; }
+.toy .go:hover { filter: brightness(1.08); }
+.toy.on .go { background: var(--gold); }
+.toy .soft { min-height: 44px; padding: 11px 16px; border: 1px solid var(--edge); border-radius: 8px; background: none; color: var(--ink); font: 11px/1.3 var(--display); cursor: pointer; }
+.toy .soft:hover { border-color: var(--cyan); }
+.btns { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+/* The line under a picture that says what just happened. Its height stays, so the page doesn't jump. */
+.say { min-height: 3.4em; color: var(--ice); }
+.say.long { min-height: 5.1em; }
+.say b { color: var(--gold); font-weight: 600; }
+.toy button:focus-visible, .toy input:focus-visible, .toy canvas:focus-visible, .snd:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+
+/* One of a few. */
+.picks { display: flex; flex-wrap: wrap; gap: 6px; }
+.picks button { flex: 1 1 auto; min-height: 44px; padding: 8px 12px; border: 1px solid var(--edge); border-radius: 8px; background: none; color: var(--muted); font: 600 13px/1.3 var(--body); cursor: pointer; }
+.picks button:hover { border-color: var(--cyan); color: var(--ink); }
+.picks button[aria-pressed="true"] { background: var(--cyan); border-color: var(--cyan); color: var(--on); }
+
+/* Sliders: the name on the left, the number on the right. */
+.dialrow { display: grid; gap: 10px 24px; }
+@media (min-width: 560px) { .dialrow { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.toy label { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; font-size: 14px; }
+.toy label output { color: var(--gold); font-weight: 600; font-variant-numeric: tabular-nums; }
+.toy input[type="range"] { grid-column: 1 / -1; width: 100%; height: 32px; margin: 0; accent-color: var(--ink); cursor: pointer; }
+.dials { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0; }
+.dials div { display: grid; gap: 4px; align-content: start; }
+.dials dt { color: var(--muted); font-size: 13px; line-height: 1.35; }
+.dials dd { margin: 0; color: var(--gold); font: 15px/1.3 var(--display); font-variant-numeric: tabular-nums; }
+.codeline { overflow-x: auto; max-width: none; margin: 0; padding: 12px 14px; border: 1px solid var(--edge); border-radius: 10px; background: rgba(5, 6, 14, .6); color: var(--ice); font: 13px/1.6 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 420px) { .toy { padding: 14px 12px; } .say.long { min-height: 8.5em; } }
+
+/* How a word ladder is checked: the two words, and the ladder between them. */
+.words { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 10px; align-items: end; }
+.words label { grid-template-columns: 1fr; }
+.words input { width: 100%; min-height: 48px; padding: 6px 10px; border: 1px solid var(--edge); border-radius: 8px; background: rgba(5, 6, 14, .6); color: var(--ink); font: 18px/1.2 var(--display); letter-spacing: 2px; text-transform: uppercase; }
+.words input:focus { outline: none; border-color: var(--cyan); box-shadow: 0 0 0 3px rgba(127, 178, 255, .25); }
+.words span { padding-bottom: 13px; color: var(--muted); }
+.steps { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-content: start; gap: 8px; min-height: 104px; }
+.steps li { padding: 9px 11px 8px; border: 1px solid var(--edge); border-radius: 8px; font: 13px/1.2 var(--display); letter-spacing: 1.5px; }
+.steps b { font-weight: inherit; color: var(--gold); }
+
+/* What makes a pool ball curve: the white ball to tap, beside its sliders. */
+.cue { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 18px; align-items: center; }
+.cue canvas { width: 104px; background: none; border-radius: 50%; }
+.dialrow.one { grid-template-columns: minmax(0, 1fr); }
+
+/* How race cars know when to brake: a button big enough for a quick thumb, and three sliders in a row. */
+.toy .go.big { min-width: min(100%, 260px); min-height: 60px; font-size: 16px; touch-action: manipulation; }
+.toy.on .go.big { background: var(--red, #ff7b8b); }
+@media (min-width: 560px) { .dialrow.three { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/* How a whole city fits in a browser: the corner that the dot is at. */
+.codeline.few { min-height: 6.6em; }
+.codeline span { display: inline-block; margin-right: .8em; }
+.codeline .now { color: var(--gold); font-weight: 600; }
+@media (max-width: 620px) { .codeline.few { min-height: 13em; } }
+
+/* A robot plays every level first: the 16 places of a bar, and the things to put there. */
+.tools { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.tools button { min-height: 44px; padding: 6px 4px; border: 1px solid var(--edge); border-radius: 8px; background: none; color: var(--muted); font: 600 12px/1.25 var(--body); cursor: pointer; }
+.tools button b { display: block; color: var(--ink); font: 13px/1.3 var(--display); }
+.tools button[aria-pressed="true"] { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); color: var(--ink); }
+.slots { display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); gap: 4px; }
+.slots button { min-height: 44px; padding: 0; border: 1px solid rgba(126, 170, 255, .2); border-radius: 6px; background: rgba(126, 170, 255, .07); color: var(--ink); font: 14px/1 var(--display); cursor: pointer; }
+.slots button:nth-child(4n+1) { background: rgba(126, 170, 255, .18); }
+.slots button:hover { border-color: var(--cyan); }
+.slots button.full { background: var(--cyan); color: var(--on); }
+@media (max-width: 560px) { .slots { grid-template-columns: repeat(8, minmax(0, 1fr)); } }
+@media (min-width: 680px) { .tools { grid-template-columns: repeat(8, minmax(0, 1fr)); } }
+
+/* How a game makes its own sounds: buttons with a picture of the sound, an engine and a song. */
+.snds { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.snd {
+  display: grid; align-content: start; gap: 2px; min-width: 0; padding: 10px 12px 12px; text-align: left; color: var(--muted); font: 13px/1.45 var(--body); cursor: pointer;
+  background: rgba(11, 16, 38, .72); border: 1px solid var(--edge); border-radius: 12px; transition: border-color .15s, transform .15s, box-shadow .15s;
+}
+.snd:hover { border-color: var(--cyan); }
+.snd:active { transform: scale(.98); }
+.snd b { font: 11px/1.4 var(--display); color: var(--ink); }
+.snd svg { display: block; width: 100%; height: auto; margin: 0 0 6px; border-radius: 8px; background: rgba(5, 6, 14, .6); overflow: hidden; }
+.snd .grid { stroke: rgba(126, 170, 255, .13); fill: none; }
+.snd .line { stroke: var(--cyan); stroke-width: 5; stroke-linecap: round; fill: none; }
+.snd .dot { fill: var(--gold); }
+.snd .len { fill: var(--muted); font: 9px/1 var(--body); }
+.snds.four .len { font-size: 13px; }
+.snds.five .snd:last-child { grid-column: span 2; grid-template: auto 1fr / 1fr 1fr; column-gap: 14px; }
+.snds.five .snd:last-child svg { grid-row: span 2; }
+.snd.on { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(243, 207, 124, .22); }
+.snd.on .line { stroke: #fff; }
+.snd[data-snd="squirt"] { touch-action: none; }
+@media (min-width: 620px) { .snds { grid-template-columns: repeat(3, minmax(0, 1fr)); } .snds.four { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.revs { height: 10px; border-radius: 99px; background: rgba(126, 170, 255, .14); overflow: hidden; }
+.revs::before { content: ""; display: block; height: 100%; width: calc(8% + var(--rev, 0) * 92%); border-radius: 99px; background: linear-gradient(90deg, var(--cyan), var(--gold)); }
+.row { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 10px; align-items: center; }
+.row button { min-height: 40px; padding: 6px 4px; border: 1px solid var(--edge); border-radius: 8px; background: none; color: var(--muted); font: 10px/1.2 var(--display); cursor: pointer; text-decoration: line-through; }
+.row button[aria-pressed="true"] { color: var(--on); background: var(--cyan); border-color: var(--cyan); text-decoration: none; }
+.cells { display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); gap: 3px; }
+.cells i { height: 26px; border-radius: 4px; background: rgba(126, 170, 255, .1); }
+.cells i:nth-child(4n+1) { background: rgba(126, 170, 255, .18); }
+.cells i.x { background: rgba(127, 178, 255, .62); }
+.cells i.now { box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .55); }
+.cells i.x.now { background: var(--gold); }
+.row[data-part="chords"] .cells { gap: 0; border-radius: 4px; overflow: hidden; } /* A chord is one long note, so its squares hang together. */
+.row[data-part="chords"] .cells i { border-radius: 0; }
+.row button[aria-pressed="false"] + .cells { opacity: .35; }
+.rows { display: grid; gap: 6px; }
+@media (max-width: 420px) { .row { grid-template-columns: 74px minmax(0, 1fr); gap: 8px; } .row:not([data-part="chords"]) .cells { gap: 2px; } }

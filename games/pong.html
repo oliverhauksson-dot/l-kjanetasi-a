@@ -6,11 +6,11 @@
 {% include head-top.html %}
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pong: Play the Classic Pong Game Free Online | jurtu.com</title>
-<meta name="description" content="Play Pong free online, the classic paddle game. Score as many points as you can before the computer gets 5. Works on phone and computer, no download.">
+<meta name="description" content="Play Pong free online, the classic paddle game against the computer. With a guide from 243,000 test shots: where to hit the ball and when it gets past.">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <meta property="og:site_name" content="jurtu.com">
 <meta property="og:title" content="Pong: Play the Classic Pong Game Free Online | jurtu.com">
-<meta property="og:description" content="Play Pong free online, the classic paddle game. Score as many points as you can before the computer gets 5. Works on phone and computer, no download.">
+<meta property="og:description" content="Play Pong free online, the classic paddle game against the computer. With a guide from 243,000 test shots: where to hit the ball and when it gets past.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://jurtu.com/games/pong.html">
 <meta property="og:image" content="https://jurtu.com/images/games/pong.jpg">
@@ -111,7 +111,7 @@
         "name": "How do I win in Pong?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "There is no win, only a high score. Score as many points as you can before the computer gets 5."
+          "text": "There is no win, only a high score. The game ends when the computer has 5 points, and your score is the number of points you got until then."
         }
       },
       {
@@ -119,7 +119,15 @@
         "name": "How do I beat the computer?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "Hit the ball near the end of your paddle to change its angle and aim for the corners. The computer is fast but not perfect."
+          "text": "Keep the rally going with the middle of your paddle until about the seventh hit. Then hit the ball with the outer part, so that it flies off at a steep angle and bounces off the top or bottom wall."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Who gets the ball first?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "At the start, and every time the computer scores, the ball goes to the computer first, so you have a moment to get ready. After a point for you, the ball comes to you."
         }
       },
       {
@@ -139,55 +147,58 @@
 <main>
 {% include nav.html root="../" back="◀ ALL GAMES" %}
 <h1>Pong</h1>
-<p>The classic paddle duel against the computer. The match ends when it reaches 5. Free to play in your browser, with no download and no account.</p>
+<p>You are the left paddle and the computer is the right one. Score as many points as you can before the computer gets 5.</p>
 <button class="play" type="button" data-game="pong">▶ PLAY PONG</button>
 <button class="shot" type="button" data-game="pong" aria-label="Play Pong"><img src="../images/games/pong.jpg" alt="Pong game screen on jurtu.com" width="1200" height="630" decoding="async"></button>
-<h2>About Pong</h2>
-<p>Pong is the classic paddle game. You are the left paddle and play against the computer. Score as many points as you can before the computer reaches 5.</p>
-<ul>
-  <li>Free to play, with no download and no account.</li>
-  <li>Works on phones, tablets and computers.</li>
-  <li>Your best score is saved in your browser.</li>
-</ul>
-<h2>Tips</h2>
-<ul>
-  <li>Hit the ball near the end of your paddle to change its angle.</li>
-  <li>Move back to the middle after every hit.</li>
-  <li>The computer is fast but not perfect, so aim for the corners.</li>
-  <li>Press P to pause.</li>
-</ul>
-<h2>How to play</h2>
-<ul>
-  <li>Move your paddle to hit the ball back past the computer.</li>
-  <li>You are the left paddle. You get a point when the computer misses.</li>
-  <li>Score as many points as you can before the computer gets 5.</li>
-</ul>
-<h2>Controls</h2>
-<p>Arrow keys or mouse on a computer, drag on a phone.</p>
+<h2>The computer follows, but it never guesses</h2>
+<p>The computer in our Pong has one simple habit. While the ball flies towards it, it moves its paddle to the height where the ball is right now. It doesn't work out where the ball will end up. When the ball flies back to you, it goes to the middle and waits.</p>
+<p>That helps you in two ways. Each time you hit the ball, the computer has to start from the middle, so the top corner and the bottom corner are equally good. And when a ball bounces off the top or the bottom wall, the computer has run the wrong way first.</p>
+<p>It also has a speed limit. This is how long each paddle needs from the top of the field to the bottom:</p>
+<div class="tablewrap"><table class="facts">
+<thead><tr><th>Who</th><th class="n">Top to bottom</th></tr></thead>
+<tbody>
+<tr><td>The computer, while you have 0 points</td><td class="n">1.2 seconds</td></tr>
+<tr><td>The computer, when you have 10 points</td><td class="n">0.8 seconds</td></tr>
+<tr><td>The computer, when you have 20 points or more</td><td class="n">0.6 seconds</td></tr>
+<tr><td>You, with the arrow keys or W and S</td><td class="n">0.7 seconds</td></tr>
+<tr><td>You, with a mouse or a finger</td><td class="n">0.5 seconds</td></tr>
+</tbody></table></div>
+<p>It gets a little faster with every point you score. When you have 15 points it is faster than the arrow keys, so for a long game the mouse is the better choice.</p>
+<h2>Where the ball meets your paddle</h2>
+<p>A ball that hits the middle of the paddle goes back straight. The further out it hits, the steeper it flies: 29 degrees when it is halfway to the end, 57 degrees at the very end. Every hit also makes the ball 6% faster. After 15 hits it is at full speed and crosses the field in 0.7 seconds, instead of 1.5 at the start.</p>
+<div class="figs">
+<figure><img src="../images/guides/pong/angles.jpg" alt="Three dotted lines from the left paddle: straight from the middle, 29 degrees from halfway out and 57 degrees from the very end" width="900" height="578" loading="lazy" decoding="async"><figcaption>Three hits with three parts of the paddle. The steepest ball touches both walls before it gets to the computer.</figcaption></figure>
+<figure><img src="../images/guides/pong/past.jpg" alt="The trail of a ball that bounces twice and passes just under the computer's paddle" width="900" height="578" loading="lazy" decoding="async"><figcaption>A steep, fast ball on its way past the computer. The paddle followed it up and came back down too late.</figcaption></figure>
+</div>
+<h2>When does a ball get past?</h2>
+<p>We wanted to know exactly, so we fired 243,000 balls at the computer: with every part of the paddle, early and late in a rally, and with 0, 10 and 20 points on the board. The table says how many out of 100 got past. The numbers at the top count the hits of both paddles.</p>
+<div class="tablewrap"><table class="facts many">
+<thead><tr><th>Hit number</th><th class="n">3</th><th class="n">5</th><th class="n">7</th><th class="n">9</th><th class="n">11</th><th class="n">13</th><th class="n">15</th></tr></thead>
+<tbody>
+<tr><td>0 points, three quarters out</td><td class="n">0</td><td class="n">0</td><td class="n">44</td><td class="n">65</td><td class="n">73</td><td class="n">79</td><td class="n">82</td></tr>
+<tr><td>0 points, the very end</td><td class="n">32</td><td class="n">55</td><td class="n">68</td><td class="n">73</td><td class="n">75</td><td class="n">78</td><td class="n">80</td></tr>
+<tr><td>10 points, three quarters out</td><td class="n">0</td><td class="n">0</td><td class="n">0</td><td class="n">0</td><td class="n">0</td><td class="n">32</td><td class="n">64</td></tr>
+<tr><td>10 points, the very end</td><td class="n">0</td><td class="n">0</td><td class="n">0</td><td class="n">14</td><td class="n">50</td><td class="n">66</td><td class="n">74</td></tr>
+<tr><td>20 points, three quarters out</td><td class="n">0</td><td class="n">0</td><td class="n">0</td><td class="n">0</td><td class="n">0</td><td class="n">0</td><td class="n">0</td></tr>
+<tr><td>20 points, the very end</td><td class="n">0</td><td class="n">0</td><td class="n">0</td><td class="n">0</td><td class="n">0</td><td class="n">0</td><td class="n">49</td></tr>
+</tbody></table></div>
+<p>And the middle of the paddle? Not one of those balls got past, however fast they were.</p>
+<h2>A plan for one point</h2>
+<p>Play the first hits safe, with the middle of the paddle. The ball gets faster all by itself, and you hardly take a risk. From about the seventh hit, start to use the outer part. While you have few points, three quarters of the way out is enough: from the 11th hit it wins as often as the very end, and you miss the ball less often.</p>
+<p>The better you do, the longer you have to wait and the further out you have to hit. With 10 points on the board the good moment comes around the 11th hit. With 20 points it comes around the 15th, and only the very end still works. So a high score in Pong is not about quick tricks. It is about staying calm in long rallies.</p>
 <h2>Questions</h2>
 <h3>How do I win in Pong?</h3>
-<p>There is no win, only a high score. Score as many points as you can before the computer gets 5.</p>
+<p>There is no win, only a high score. The game ends when the computer has 5 points, and your score is the number of points you got until then.</p>
 <h3>How do I beat the computer?</h3>
-<p>Hit the ball near the end of your paddle to change its angle and aim for the corners. The computer is fast but not perfect.</p>
+<p>Keep the rally going with the middle of your paddle until about the seventh hit. Then hit the ball with the outer part, so that it flies off at a steep angle and bounces off the top or bottom wall.</p>
+<h3>Who gets the ball first?</h3>
+<p>At the start, and every time the computer scores, the ball goes to the computer first, so you have a moment to get ready. After a point for you, the ball comes to you.</p>
 <h3>Can I play Pong with two players?</h3>
 <p>Not yet. On jurtu.com you play the left paddle against the computer.</p>
-<h2>Pong strategy guide</h2>
-<p>In our Pong there is no winning, only a high score. The computer scores a point when you miss, and the game ends when it reaches 5. So the trick is to keep the rally going and look for the moment to beat the computer.</p>
-<h3>Use the angle</h3>
-<p>Where the ball hits your paddle decides where it goes. The ends of the paddle send it away at a steep angle, the middle sends it straight. Steep balls that bounce off the top or bottom wall are the hardest for the computer.</p>
-<h3>Make it fast</h3>
-<p>The ball gets 6% faster with every hit. The longer a rally lasts, the harder it is for both of you. A long rally full of steep hits is your best chance to sneak a ball past the computer.</p>
-<h3>Go back to the middle</h3>
-<p>After every hit, move back towards the middle. From there you can reach any ball.</p>
-<h2>Good to know</h2>
-<ul>
-  <li>The computer gets a little faster for every point you score, up to 20 points, so later points are harder.</li>
-  <li>While the ball is moving away from it, the computer goes back to the middle. It only follows the ball when the ball comes towards it.</li>
-  <li>After the computer scores, the ball is served towards the computer, so you get a moment to get ready.</li>
-</ul>
-<h2>A short history of Pong</h2>
-<p>Pong came out in 1972 and was one of the first video games ever to become a hit. It is based on table tennis. Our version is for one player against the computer, with mouse, keyboard and touch controls.</p>
-<p class="muted">Guide checked against the game on 22 December 2026.</p>
+<h2>A training exercise that went too well</h2>
+<p>Pong came out in 1972. Allan Alcorn was new at Atari, and his boss Nolan Bushnell gave him a simple table tennis game to build, just to practise. The result was so much fun that Atari decided to sell it, and it became the first video game that made real money. The angles are Alcorn's idea too: he divided the paddle into eight parts, and the outer parts sent the ball away at a sharper angle. The arcade machine was made for two people. Ours is for the times when nobody else is around.</p>
+<p class="muted">Guide checked against the game on 27 December 2026.</p>
+{% include story-links.html game="pong" %}
 <h2>More games</h2>
 <p>{% include game-links.html skip="pong" %}</p>
 <p class="muted"><a href="../about.html">About</a> · <a href="../whats-new.html">What's new</a> · <a href="../quiz/">Quiz archive</a> · <a href="../contact.html">Contact</a> · <a href="../terms.html">Terms</a> · <a href="../privacy.html">Privacy policy</a></p>

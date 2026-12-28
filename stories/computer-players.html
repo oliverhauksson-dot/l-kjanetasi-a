@@ -1,0 +1,144 @@
+---
+---
+<!doctype html>
+<html lang="en">
+<head>
+{% include head-top.html %}
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Why the Computer Lets You Win at Pong and Pool | jurtu.com</title>
+<meta name="description" content="A computer could win every game of Pong. See how our games make it slower, later and shakier, with the real numbers and a hundred balls to fire yourself.">
+<meta name="robots" content="index, follow, max-image-preview:large">
+{% include head-end.html root="../" %}
+<link rel="stylesheet" href="../page.css?v={{ site.time | date: '%s' }}">
+<link rel="stylesheet" href="../css/stories.css?v={{ site.time | date: '%s' }}">
+<script src="../js/stories/kit.js?v={{ site.time | date: '%s' }}" defer></script>
+<script src="../js/stories/computer-players.js?v={{ site.time | date: '%s' }}" defer></script>
+<meta property="og:site_name" content="jurtu.com">
+<meta property="og:title" content="Why the Computer Lets You Win at Pong and Pool">
+<meta property="og:description" content="A computer could win every game of Pong. See how our games make it slower, later and shakier, with the real numbers and a hundred balls to fire yourself.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://jurtu.com/stories/computer-players.html">
+<meta property="og:image" content="https://jurtu.com/images/stories/computer-players.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A hundred shots at the same red pool ball, drawn as lines that spread out in front of the pocket">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://jurtu.com/stories/computer-players.html">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    {
+      "@type": "ListItem",
+      "position": 1,
+      "name": "jurtu.com",
+      "item": "https://jurtu.com/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 2,
+      "name": "How the games work",
+      "item": "https://jurtu.com/stories/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 3,
+      "name": "Why the computer lets you win",
+      "item": "https://jurtu.com/stories/computer-players.html"
+    }
+  ]
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Article",
+  "headline": "Why the computer lets you win",
+  "description": "A computer could win every game of Pong. See how our games make it slower, later and shakier, with the real numbers and a hundred balls to fire yourself.",
+  "image": "https://jurtu.com/images/stories/computer-players.jpg",
+  "datePublished": "2026-12-28",
+  "dateModified": "2026-12-28",
+  "inLanguage": "en",
+  "mainEntityOfPage": "https://jurtu.com/stories/computer-players.html",
+  "author": {
+    "@type": "Organization",
+    "name": "jurtu.com",
+    "url": "https://jurtu.com/about.html"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "name": "jurtu.com",
+    "url": "https://jurtu.com/",
+    "logo": "https://jurtu.com/icons/icon-192.png"
+  }
+}
+</script>
+</head>
+<body>
+<main data-story="computer-players">
+{% include nav.html root="../" to="stories/" back="◀ ALL STORIES" %}
+<h1>Why the computer lets you win</h1>
+<p>A computer can be perfect at Pong. The moment you hit the ball, it can work out where the ball will land, walk there and wait. You would never score a point. So every computer player on jurtu.com is made worse on purpose. Here is how that is done, with the real numbers from the games.</p>
+
+<h2>Two ways to play Pong</h2>
+<p>This machine fires balls at the computer's paddle. Pick how the paddle thinks, and then fire a hundred balls at it.</p>
+<div class="toy">
+  <div class="picks" data-el="brain" role="group" aria-label="How the paddle thinks">
+    <button type="button" data-v="follow" aria-pressed="true">Follows the ball</button>
+    <button type="button" data-v="works" aria-pressed="false">Works it out</button>
+  </div>
+  <canvas data-el="pong" role="img" aria-label="A ball flies at the paddle on the right again and again."></canvas>
+  <div class="dialrow">
+    <label>Speed of the ball <output></output><input data-el="ball" type="range" min="300" max="720" step="10" value="560"></label>
+    <label>Speed of the paddle <output></output><input data-el="paddle" type="range" min="60" max="480" step="10" value="250"></label>
+  </div>
+  <div class="btns"><button class="go" type="button" data-el="hundred">Fire 100 balls</button></div>
+  <p class="say" data-el="score" aria-live="polite">Slide the ball up to 720, its top speed in the game.</p>
+</div>
+<p>The first one is the computer in our Pong. It only looks at where the ball is right now, like a person who keeps an eye on it. The second one does the sum first, with every bounce in it, and then has all the time in the world.</p>
+<p>We fired 20,000 balls at top speed at both of them, and gave both the same slow paddle. The one that follows caught 63 out of 100. The one that works it out caught every single ball. So we could have made a Pong that nobody can win. It would even be shorter to write down than this page.</p>
+
+<h2>Slow, late, shaky and unlucky</h2>
+<p>There are four good ways to make a computer worse. You can slow down its hands, like in Pong. You can make it wait before it moves, because people need a moment too. You can make its hand shake when it aims. And you can let it have bad luck.</p>
+<div class="tablewrap"><table class="facts">
+<tr><th>What goes wrong</th><th class="n">Easiest</th><th class="n">Middle</th><th class="n">Hardest</th></tr>
+<tr><td>Ping Pong: waits before it runs</td><td class="n">0.24 s</td><td class="n">0.16 s</td><td class="n">0.10 s</td></tr>
+<tr><td>Dunk Duel: waits before it jumps</td><td class="n">0.36 s</td><td class="n">0.21 s</td><td class="n">0.13 s</td></tr>
+<tr><td>Dunk Duel: falls for your fake</td><td class="n">90 in 100</td><td class="n">55 in 100</td><td class="n">28 in 100</td></tr>
+<tr><td>Ping Pong: spoils a shot</td><td class="n">13 in 100</td><td class="n">10 in 100</td><td class="n">5 in 100</td></tr>
+<tr><td>Pool: aims wrong by up to</td><td class="n">2.6°</td><td class="n">0.63°</td><td class="n">0.2°</td></tr>
+</table></div>
+<p>So even the best Ping Pong player on jurtu puts 1 ball in 20 in the wrong place, just because we told it to. And your bat reaches further than the computer's: 1.7 times as far on the easiest level, and still 1.1 times on the hardest.</p>
+
+<h2>The same shot, a hundred times</h2>
+<p>Pool shows best what a shaky hand does. The white ball is 70 centimetres from the red one, and the pocket is 60 centimetres further on, in one straight line. Let each level try it a hundred times.</p>
+<div class="toy">
+  <div class="picks" data-el="level" role="group" aria-label="Level of the computer">
+    <button type="button" data-v="0" aria-pressed="true">Easy</button>
+    <button type="button" data-v="1" aria-pressed="false">Medium</button>
+    <button type="button" data-v="2" aria-pressed="false">Hard</button>
+  </div>
+  <canvas data-el="pool" role="img" aria-label="A hundred shots with the white ball at a red ball in front of a corner pocket."></canvas>
+  <p class="say" data-el="pots" aria-live="polite"></p>
+</div>
+<p>The white lines stay close together, but the red ones go everywhere. A round ball makes every mistake bigger. When the aim is 1 degree off, the white hits the red ball 1.2 centimetres beside the right spot, and the red ball leaves 11 degrees wrong. With this shot, the pocket only forgives a third of a degree.</p>
+
+<h2>It plays the shot in its head first</h2>
+<p>Picking the shot is the clever part. Before the computer in Pool shoots, it plays the shot in its head, with the same rules that move the balls on your screen. On a normal turn it tries up to 2 shots on Easy, 16 on Medium and 54 on Hard. Then it takes the one that ended best.</p>
+<p>The bots in Minigolf go further. Each of them tries about a hundred putts in its head before it hits the ball. It keeps the six best and plays every one of those four more times: a little to the left, a little to the right, harder and softer. That way it doesn't choose a lucky putt that only works when it is hit perfectly.</p>
+<p>And then it doesn't hit it perfectly, on purpose. One of the three bots is good, one is okay and one is sloppy, and the game mixes who is who for every round.</p>
+
+<h2>Seven drivers, and none of them perfect</h2>
+<p>In Apex GP your rivals drive the same car as you, with the same brakes and the same engine. The game knows how fast the car can go at every spot of the track. The best rival uses 97.5 percent of that and the last one 94.5 percent. Now and then one of them makes a real mistake: its wheels lock before a slow corner, it runs wide, and for more than a second it crawls.</p>
+<p>You can use all 100 percent. That is the point of all this. The computer isn't there to win. It is there to make it close.</p>
+
+<h2>Try to beat them</h2>
+<p><a href="../games/pong.html">Pong</a> · <a href="../games/pool.html">Pool</a> · <a href="../games/pingpong.html">Ping Pong</a> · <a href="../games/dunkduel.html">Dunk Duel</a> · <a href="../games/minigolf.html">Minigolf</a> · <a href="../games/gp.html">Apex GP</a></p>
+<p class="muted">Every number on this page was read from the code of the games, or measured with it, on 28 December 2026.</p>
+<h2>More stories</h2>
+<p>{% include story-links.html skip="computer-players" %}</p>
+<p class="muted"><a href="../about.html">About</a> · <a href="../whats-new.html">What's new</a> · <a href="../quiz/">Quiz archive</a> · <a href="../contact.html">Contact</a> · <a href="../terms.html">Terms</a> · <a href="../privacy.html">Privacy policy</a></p>
+</main>
+</body>
+</html>

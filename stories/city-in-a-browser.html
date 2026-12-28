@@ -1,0 +1,144 @@
+---
+---
+<!doctype html>
+<html lang="en">
+<head>
+{% include head-top.html %}
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How All of Manhattan Fits in a 7 MB File | jurtu.com</title>
+<meta name="description" content="56,211 pieces of building, 131,997 trees and millions of windows in one file, as big as two photos from a phone. Turn a real corner of New York and see how.">
+<meta name="robots" content="index, follow, max-image-preview:large">
+{% include head-end.html root="../" %}
+<link rel="stylesheet" href="../page.css?v={{ site.time | date: '%s' }}">
+<link rel="stylesheet" href="../css/stories.css?v={{ site.time | date: '%s' }}">
+<script src="../js/stories/kit.js?v={{ site.time | date: '%s' }}" defer></script>
+<script src="../js/stories/city-in-a-browser-data.js?v={{ site.time | date: '%s' }}" defer></script>
+<script src="../js/stories/city-in-a-browser.js?v={{ site.time | date: '%s' }}" defer></script>
+<meta property="og:site_name" content="jurtu.com">
+<meta property="og:title" content="How All of Manhattan Fits in a 7 MB File">
+<meta property="og:description" content="56,211 pieces of building, 131,997 trees and millions of windows in one file, as big as two photos from a phone. Turn a real corner of New York and see how.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://jurtu.com/stories/city-in-a-browser.html">
+<meta property="og:image" content="https://jurtu.com/images/stories/city-in-a-browser.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The houses around the Flatiron Building in the evening, with lit windows">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://jurtu.com/stories/city-in-a-browser.html">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    {
+      "@type": "ListItem",
+      "position": 1,
+      "name": "jurtu.com",
+      "item": "https://jurtu.com/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 2,
+      "name": "How the games work",
+      "item": "https://jurtu.com/stories/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 3,
+      "name": "How a whole city fits in a browser",
+      "item": "https://jurtu.com/stories/city-in-a-browser.html"
+    }
+  ]
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Article",
+  "headline": "How a whole city fits in a browser",
+  "description": "56,211 pieces of building, 131,997 trees and millions of windows in one file, as big as two photos from a phone. Turn a real corner of New York and see how.",
+  "image": "https://jurtu.com/images/stories/city-in-a-browser.jpg",
+  "datePublished": "2026-12-28",
+  "dateModified": "2026-12-28",
+  "inLanguage": "en",
+  "mainEntityOfPage": "https://jurtu.com/stories/city-in-a-browser.html",
+  "author": {
+    "@type": "Organization",
+    "name": "jurtu.com",
+    "url": "https://jurtu.com/about.html"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "name": "jurtu.com",
+    "url": "https://jurtu.com/",
+    "logo": "https://jurtu.com/icons/icon-192.png"
+  }
+}
+</script>
+</head>
+<body>
+<main data-story="city-in-a-browser">
+{% include nav.html root="../" to="stories/" back="◀ ALL STORIES" %}
+<h1>How a whole city fits in a browser</h1>
+<p>In <a href="../games/manhattan.html">Manhattan Landscape</a> every building of Manhattan stands where it really stands. You can fly over all of them, from one end of the island to the other, without installing anything. The map for that is one file of 7 MB, about as big as two photos from a phone. How do you get 56,211 pieces of building in there? By leaving out almost everything.</p>
+
+<h2>Build a corner of New York</h2>
+<p>This is a real piece of the game's map. The thin house with the round tip is the Flatiron Building. Press the buttons from left to right, and turn the city with your finger or the mouse.</p>
+<div class="toy">
+  <canvas data-el="city" tabindex="0" role="img" aria-label="The houses around the Flatiron Building in New York, in 3D. The left and right arrow keys turn them."></canvas>
+  <div class="picks" data-el="steps" role="group" aria-label="What to show">
+    <button type="button" data-v="1" aria-pressed="true">Corners</button>
+    <button type="button" data-v="2" aria-pressed="false">Heights</button>
+    <button type="button" data-v="3" aria-pressed="false">Colours</button>
+    <button type="button" data-v="4" aria-pressed="false">Windows</button>
+    <button type="button" data-v="5" aria-pressed="false">Night</button>
+  </div>
+  <p class="say long" data-el="told" aria-live="polite"></p>
+</div>
+<p>Tap a house to see everything that the file knows about it. On average a piece of building takes 61 bytes, which is shorter than this sentence.</p>
+
+<h2>The windows are not in the file</h2>
+<p>Windows are arithmetic. A brick house gets one about every three metres, and a new floor about every three and a half. So the computer divides the length of the wall and the height of the house, rounds the results and knows where all the windows go. Your graphics chip does this again for every single dot of the picture, many times a second, while you fly.</p>
+<p>The real Flatiron Building has 22 floors. Nobody told the game. It takes 86 metres, divides them and gets 24. That is wrong, but you have to count to notice.</p>
+<p>For all of Manhattan it makes about 9.6 million windows. If each of them took only four bytes, they alone would be more than five times as big as the whole file.</p>
+
+<h2>The same luck every time</h2>
+<p>A street looks fake when all the houses are alike. So the game needs some luck: are the windows a bit wider here, is this roof darker, who is still awake at midnight? But it has to be the same luck every time, or the houses would change whenever you look away.</p>
+<p>The trick is to start with the number of the house. The computer multiplies it by huge odd numbers and mixes the digits, until nobody can see any order in them. What comes out looks like a roll of dice, but it is the same roll on every visit. Nobody ever picked those rooms with the light on, and still they are always the same ones.</p>
+
+<h2>Say how far, not where</h2>
+<p>All the houses together have 445,210 corners. That is the biggest thing in the file, so it pays to write them short. Here is the Flatiron Building in three ways. The gold dot goes from corner to corner.</p>
+<div class="toy">
+  <div class="picks" data-el="ways" role="group" aria-label="How to write the corners">
+    <button type="button" data-v="map" aria-pressed="true">Like most maps</button>
+    <button type="button" data-v="whole" aria-pressed="false">Whole numbers</button>
+    <button type="button" data-v="steps" aria-pressed="false">Step by step</button>
+  </div>
+  <canvas data-el="plan" role="img" aria-label="The outline of the Flatiron Building from above, with twelve corners."></canvas>
+  <p class="codeline few" data-el="numbers"></p>
+  <p class="say" data-el="size" aria-live="polite"></p>
+</div>
+<p>The game's file goes step by step. The next corner of a house is never far away, so the numbers stay small, and small numbers are quick to write. They also look alike, and that helps with the last trick. Before the file goes on its way it is zipped: whatever comes twice is written only once.</p>
+<div class="tablewrap"><table class="facts">
+<tr><th>All 445,210 corners</th><th class="n">Written out</th><th class="n">Zipped</th></tr>
+<tr><td>Like most maps</td><td class="n">10.2 MB</td><td class="n">2.1 MB</td></tr>
+<tr><td>Whole numbers</td><td class="n">3.6 MB</td><td class="n">1.9 MB</td></tr>
+<tr><td>Step by step</td><td class="n">2.2 MB</td><td class="n">1.2 MB</td></tr>
+</table></div>
+
+<h2>One tree, 131,997 times</h2>
+<p>New York keeps a list of its trees, with the thickness of every trunk. The game's file has the place of 131,997 trees, how thick they are and what kind they are. It has no leaves and no branches. There is just one tree, made of a few lumps, in three versions: a good one for close up, a simple one for the end of the street, and for far away one that is hardly more than a ball on a stick. The game makes it bigger for a thick trunk, turns it a little and gives it its own green. Then it plants it again.</p>
+
+<h2>Don't build what nobody can see</h2>
+<p>In New York the houses stand wall to wall. For 70,423 walls the file says "there is a neighbour right behind this one", and the game doesn't build them at all. You would never have seen them.</p>
+<p>The rest is cut into 258 squares, each 512 metres wide. When you walk down Broadway, only the squares near you are drawn, and only those in front of you. The other end of the city is still there. It just has the evening off.</p>
+
+<h2>Go and look</h2>
+<p><a href="../games/manhattan.html">Manhattan Landscape</a> · <a href="../games/manhattan-guide.html">What is real in it, and what is made up</a> · <a href="../games/chase.html">Police Chase</a></p>
+<p class="muted">Every number on this page was worked out from the map file and the code of the game on 28 December 2026. Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, <a href="https://overturemaps.org">Overture Maps Foundation</a> and <a href="https://opendata.cityofnewyork.us">NYC Open Data</a>. The piece on this page may be used under the same <a href="https://opendatacommons.org/licenses/odbl/1-0/">open licence</a>.</p>
+<h2>More stories</h2>
+<p>{% include story-links.html skip="city-in-a-browser" %}</p>
+<p class="muted"><a href="../about.html">About</a> · <a href="../whats-new.html">What's new</a> · <a href="../quiz/">Quiz archive</a> · <a href="../contact.html">Contact</a> · <a href="../terms.html">Terms</a> · <a href="../privacy.html">Privacy policy</a></p>
+</main>
+</body>
+</html>
