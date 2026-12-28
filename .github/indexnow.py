@@ -48,7 +48,7 @@ def pages(path):
         return ["games/" + game[1] + ".html", "es/games/" + game[1] + ".html"]
     game = re.fullmatch(r"js/es/([\w-]+)\.js", path)  # The Spanish words of a game.
     if game:
-        return ["es/games/" + game[1] + ".html"]
+        return ["es/games/" + game[1] + ".html", "es/" + game[1] + "/"]  # es/rivals/ has its words in js/es/ too.
     if path.startswith("utlendingaleikurinn/"):
         return ["utlendingaleikurinn/"]
     if path.endswith("index.html"):

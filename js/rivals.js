@@ -13,7 +13,7 @@
 (() => {
   const A = window.Arcade, root = document.getElementById('rv'), chip = document.getElementById('rvchip');
   if (!A || !A.openTry || !root) return;
-  const DAY = 864e5, MINUTE = 60 * 1000;
+  const DAY = 864e5, MINUTE = 60 * 1000, LANG = document.documentElement.lang === 'en' ? 'en-GB' : document.documentElement.lang; // Dates like 7 Dec.
   // The free profile pics. The drawings are in icons/pics/, and leaderboard/worker.js has the same list (RIVAL_PICS).
   const PICS = { snake: 'Snake', jurtu: 'Jurtu', alien: 'Alien', shark: 'Shark', skier: 'Skier', ninja: 'Ninja', fish: 'Fish', melon: 'Melon', helmet: 'Racing driver', cube: 'Cube', eight: 'Eight ball', golf: 'Golf ball' };
   const some = (list) => list[Math.floor(Math.random() * list.length)];
@@ -160,7 +160,7 @@
     return o ? o.g : '';
   }
   const ago = (w) => Math.round((Date.parse(see.week) - Date.parse(w)) / (7 * DAY)); // How many weeks ago that was.
-  const weekName = (w) => { const n = ago(w); return n < 1 ? 'this week' : n === 1 ? 'last week' : n < 5 ? n + ' weeks ago' : new Date(w).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }); };
+  const weekName = (w) => { const n = ago(w); return n < 1 ? 'this week' : n === 1 ? 'last week' : n < 5 ? n + ' weeks ago' : new Date(w).toLocaleDateString(LANG, { day: 'numeric', month: 'short', timeZone: 'UTC' }); };
   // The newest result of every rival, if this device hasn't shown it yet. A game that began just before midnight can still change
   // a result for an hour. Then it is shown again.
   const mark = (p) => p.week + ' ' + p.me + '-' + p.them;
@@ -191,7 +191,7 @@
   const PEN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 1-4L16.5 4.5l3 3L8 19Z"/></svg>';
   function side(name, pic, cls, words, edit) {
     const ring = el('span', { class: 'rvring ' + cls }, cls === 'none' ? '?' : A.pic(name || '?', pic));
-    if (!edit) return el('div', { class: 'rvside' }, ring, el('b', null, words));
+    if (!edit) return el('div', { class: 'rvside' }, ring, el('b', words === name ? { class: 'rvname' } : null, words)); // rvname: a name, which js/translate.js leaves alone.
     const pen = el('em', null); pen.innerHTML = PEN;
     ring.append(pen);
     return button('rvside', [ring, el('b', null, words)], () => { picking = true; note = ''; paint(true); }, { 'aria-label': 'You. Change your profile pic', 'data-k': 'me' });
@@ -222,18 +222,19 @@
   const lead = (head, text) => el('p', { class: 'rvlead' }, head ? el('b', null, head) : '', text);
   // A button that asks once more before it does something that can't be taken back.
   function sure(words, again, act) {
+    const ask = A.say(again); // In the language of the page, because that is what the button says then.
     const b = button('rvalso', words, () => {
-      if (b.textContent === again) { act(b); return; }
-      b.textContent = again; setTimeout(() => { if (b.textContent === again) b.textContent = words; }, 5000);
+      if (b.textContent === ask) { act(b); return; }
+      b.textContent = ask; setTimeout(() => { if (b.textContent === ask) b.textContent = words; }, 5000);
     });
     return b;
   }
 
   /* ---------- The link ---------- */
-  const link = () => A.root + 'rivals/?with=' + see.code;
+  const link = () => new URL('./?with=' + see.code, location.href).href; // This same page, so a friend gets it in the same language.
   // Opens the phone's share sheet, or copies the words on a computer.
   async function share(words, b, was) {
-    shared = Date.now();
+    shared = Date.now(); words = A.say(words);
     if (navigator.share && matchMedia('(pointer: coarse)').matches) {
       try { await navigator.share({ title: 'Jurtu Rivals', text: words, url: link() }); return; } catch (e) { if (e.name === 'AbortError') return; }
     }
@@ -364,7 +365,7 @@
   const SCREENS = {
     loading: () => [lead('', 'One moment...')],
     offline: () => [lead('Rivals is not here right now', 'Check your internet, or try again in a few minutes.'),
-      button('rvgo', 'TRY AGAIN', () => { offline = false; paint(); refresh(); }), el('a', { class: 'rvgo alt', href: A.root }, 'PLAY OTHER GAMES')],
+      button('rvgo', 'TRY AGAIN', () => { offline = false; paint(); refresh(); }), el('a', { class: 'rvgo alt', href: '../' }, 'PLAY OTHER GAMES')],
 
     start: () => [vs(side('?', face, 'me', 'YOU'), word('VS'), side('', '', 'none', 'YOUR FRIEND')),
       lead('Challenge a friend!', 'Five games, three tries in each. Who wins the most games wins the week.'), five(), form('MAKE MY LINK')],

@@ -101,7 +101,7 @@
 
   /* ---------- On the page ---------- */
   // What people wrote, and what they are called, stays as it is.
-  const THEIRS = '.lb ol, #who b, .tk-item b, .tvwho b, .cname, .gnone b, .talk-b p, .talk-rt b';
+  const THEIRS = '.lb ol, #who b, .tk-item b, .tvwho b, .cname, .gnone b, .talk-b p, .talk-rt b, .rvname';
   const WORDS = ['aria-label', 'title', 'placeholder'];
   const text = (node) => {
     if (!/[A-Za-z]{2}/.test(node.data) || !node.parentElement || node.parentElement.closest(THEIRS + ', script, style')) return;

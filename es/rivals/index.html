@@ -1,0 +1,71 @@
+---
+updated: 2026-12-28
+---
+{% capture html %}<!doctype html>
+<html lang="es">
+<head>
+{% include head-top.html %}
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Jurtu Rivals: reta a un amigo toda la semana | jurtu.com</title>
+<meta name="description" content="Reta a un amigo a una semana de juegos. Cinco juegos, tres intentos en cada uno, de lunes a domingo. Quien gana más juegos gana la semana. Gratis.">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta property="og:site_name" content="jurtu.com">
+<meta property="og:title" content="Jurtu Rivals: tú contra un amigo">
+<meta property="og:description" content="Cinco juegos, tres intentos en cada uno, una semana. Quien gana más juegos gana la semana. ¡Toca para jugar!">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://jurtu.com/es/rivals/">
+<meta property="og:image" content="https://jurtu.com/images/es/rivals.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Un duelo en Jurtu Rivals: dos jugadores y los cinco juegos de la semana">
+<meta name="twitter:card" content="summary_large_image">
+{% include head-end.html root="../../" ads="off" %}
+<!-- The Spanish copy of rivals/index.html, with the same scripts. js/es/rivals.js has the words that js/rivals.js shows. -->
+<link rel="stylesheet" href="../../css/arcade.css?v={{ site.time | date: '%s' }}">
+<link rel="stylesheet" href="../../page.css?v={{ site.time | date: '%s' }}">
+<link rel="stylesheet" href="../../css/rivals.css?v={{ site.time | date: '%s' }}">
+<script src="../../js/es/rivals.js?v={{ site.time | date: '%s' }}" defer></script>
+<script src="../../js/vendor/tween.umd.min.js" defer></script>
+<script src="../../js/arcade.js?v={{ site.time | date: '%s' }}" defer></script>
+<script src="../../js/progress.js?v={{ site.time | date: '%s' }}" defer></script>
+<script src="../../js/crown.js?v={{ site.time | date: '%s' }}" defer></script>
+<script src="../../js/rivals.js?v={{ site.time | date: '%s' }}" defer></script>
+<link rel="canonical" href="https://jurtu.com/es/rivals/">
+</head>
+<body class="rvbody">
+<main class="rvpage">
+{% include nav.html root="../../" back="◀ PLAY GAMES" %}
+<header class="rvbar">
+  <img src="../../icons/favicon.svg" alt="" width="34" height="34">
+  <h1>Jurtu Rivals</h1>
+  <span class="rvchip" id="rvchip" hidden></span>
+</header>
+<!-- js/rivals.js shows the match here. Before that, and without JavaScript, there is only this line. -->
+<div class="rv" id="rv">
+  <p class="rvlead">Reta a un amigo a una semana de juegos.</p>
+</div>
+<section class="rvhow">
+  <h2>Cómo funciona</h2>
+  <ol>
+    <li><b>Manda tu enlace a un amigo.</b> Cuando lo abra, serán rivales toda la semana.</li>
+    <li><b>Jueguen los cinco juegos.</b> Cada uno tiene tres intentos en cada juego, y cuenta el mejor.</li>
+    <li><b>Gana más juegos.</b> La semana termina el domingo a medianoche, hora de Islandia. Después puedes pedir la revancha.</li>
+  </ol>
+  <h2>Preguntas</h2>
+  <h3>¿Qué juegos nos tocan?</h3>
+  <p>Jurtu elige cinco cada lunes, los mismos cinco para todos. Siempre son juegos con puntuación, como Snake o Minigolf.</p>
+  <h3>¿Cuándo se gasta un intento?</h3>
+  <p>Cuando empieza el juego. Si sales a la mitad, cuentan los puntos que llevas.</p>
+  <h3>¿Y si sacamos la misma puntuación?</h3>
+  <p>Entonces nadie gana ese juego. Si los dos ganan la misma cantidad de juegos, la semana queda en empate.</p>
+  <h3>¿Puedo tener más de un rival?</h3>
+  <p>Sí. Manda el mismo enlace a más amigos. Tus intentos cuentan contra todos.</p>
+  <h3>¿Quién puede verme?</h3>
+  <p>Solo los amigos que abrieron tu enlace pueden jugar contra ti. No hay chat, y no se puede subir nada.</p>
+</section>
+<p class="muted"><a href="../../about.html">Acerca de</a> · <a href="../../whats-new.html">Novedades</a> · <a href="../../contact.html">Contacto</a> · <a href="../../terms.html">Términos</a> · <a href="../../privacy.html">Política de privacidad</a></p>
+</main>
+{% include game-screen.html %}
+</body>
+</html>
+{% endcapture %}{% include spanish.html root="../../" home="../" %}
