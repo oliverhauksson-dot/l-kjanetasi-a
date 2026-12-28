@@ -1,7 +1,8 @@
 /* Fishing (game id "fishing"). Loaded on demand by js/arcade.js the first time the game is opened.
    Two ways to play, picked on the start menu:
    - Adventure: no clock and no score. Six places with their own fish, weather and time of day, a fish book, special bait
-     from missions, treasure chests, an aquarium, a rumour a day and fish that only come in one season.
+     from missions, treasure chests, an aquarium, a rumour a day, fish that only come in one season, and giants (Mythic, Divine
+     and Cosmic) that come by the clock: every 25, 50 and 100 minutes, at the same moment for everyone (GIANTS).
    - 60 seconds: one round from morning to sunset for points. It has the leaderboard and the "Challenge a friend" link. Its
      fish and their numbers (ROUND) are exactly the ones from before the adventure, so old and new scores can be compared.
    Both are fished the same way. Hold to swing the rod back, let go to cast (longer hold = further). The hook sinks until you
@@ -59,9 +60,9 @@
     legendary: { name: 'Legendary', c: '#ee8d0c', w: 1.4, pull: 1.15, zone: 0.28, bite: 0.6, runs: 0.78, reel: 115, see: 140 },
     secret: { name: 'Secret', c: '#e23a7b', w: 0, pull: 0.9, zone: 0.34, bite: 0.9, runs: 0.6, reel: 130, see: 150 },
     // The giants. c2: their colour runs into a second one. reel: how much of the way to the dock in a second. More about them in GIANTS.
-    mythic: { name: 'Mythic', c: '#e0263a', c2: '#ff8a1f', w: 0, pull: 1.05, zone: 0.17, bite: 0.9, runs: 0.6, reel: 0.42, see: 200 },
-    divine: { name: 'Divine', c: '#e39a00', c2: '#ffe14a', w: 0, pull: 1.1, zone: 0.165, bite: 0.85, runs: 0.65, reel: 0.42, see: 200 },
-    cosmic: { name: 'Cosmic', c: '#5a2fff', c2: '#ff4fc0', w: 0, pull: 1.15, zone: 0.16, bite: 0.8, runs: 0.65, reel: 0.44, see: 200 },
+    mythic: { name: 'Mythic', c: '#e0263a', c2: '#ff8a1f', w: 0, pull: 1.05, zone: 0.165, bite: 0.9, runs: 0.78, reel: 0.37, see: 200 },
+    divine: { name: 'Divine', c: '#e39a00', c2: '#ffe14a', w: 0, pull: 1.1, zone: 0.16, bite: 0.85, runs: 0.68, reel: 0.42, see: 200 },
+    cosmic: { name: 'Cosmic', c: '#5a2fff', c2: '#ff4fc0', w: 0, pull: 1.15, zone: 0.157, bite: 0.8, runs: 0.7, reel: 0.44, see: 200 },
   };
   const TOP = ['epic', 'legendary', 'secret', 'mythic', 'divine', 'cosmic']; // They get a bigger show.
 
@@ -70,9 +71,9 @@
   // visit lasts. hearts: how often one has to be pulled to the dock before it gives up. sway: how fast the green part of the bar
   // moves around. warn: how long it shakes its head before it pulls. fish: who comes. The mythic one depends on the place, the others take turns and come to every place.
   const GIANTS = {
-    cosmic: { every: 100, from: 0, stay: 6, hearts: 4, sway: 0.36, warn: 0.38, fish: ['ufo', 'planet', 'blackhole'] },
-    divine: { every: 50, from: 25, stay: 5, hearts: 3, sway: 0.35, warn: 0.4, fish: ['unicorn', 'cloudwhale', 'sundragon'] },
-    mythic: { every: 25, from: 12.5, stay: 4, hearts: 2, sway: 0.36, warn: 0.42, fish: { pine: 'moose', frost: 'mammoth', marsh: 'turtle', coral: 'captain', ember: 'rex', deep: 'megalodon' } },
+    cosmic: { every: 100, from: 0, stay: 6, hearts: 4, sway: 0.37, warn: 0.37, fish: ['ufo', 'planet', 'blackhole'] },
+    divine: { every: 50, from: 25, stay: 5, hearts: 3, sway: 0.36, warn: 0.38, fish: ['unicorn', 'cloudwhale', 'sundragon'] },
+    mythic: { every: 25, from: 12.5, stay: 4, hearts: 2, sway: 0.4, warn: 0.385, fish: { pine: 'moose', frost: 'mammoth', marsh: 'turtle', coral: 'captain', ember: 'rex', deep: 'megalodon' } },
   };
   const TRIES = 3; // So often a giant bites in one visit. After that it has seen enough of you.
 
@@ -383,7 +384,7 @@
     open() { this.hiss(0.3, 0.05, 'bandpass', 400, 1600); this.tune([523, 784, 1047, 1319, 1568, 2093], 'triangle', 0.055, 0.07, 0.22, 0.12); },
     // The giants: a clock a minute before, then the ground shakes, then it is there. It growls before it pulls, and roars when it breaks free.
     bell() { this.tune([1319, 1047, 1319, 1047], 'triangle', 0.05, 0.16, 0.3); },
-    omen() { for (const [w, f] of [[0, 62], [0.9, 62], [1.8, 58], [2.6, 58], [3.2, 55]]) { this.note(f, 0.7, 'sine', 0.24, w, f * 0.6); this.hiss(0.7, 0.09, 'lowpass', 160, 50, w); } this.hiss(4.4, 0.05, 'lowpass', 120, 700, 0, 3.6); },
+    omen() { for (const [w, f] of [[0, 62], [0.9, 62], [1.8, 58], [2.6, 58], [3.2, 55]]) { this.note(f, 0.7, 'sine', 0.24, w, f * 0.6); this.note(f * 3, 0.3, 'triangle', 0.12, w, f); this.hiss(0.7, 0.09, 'lowpass', 160, 50, w); } this.hiss(4.4, 0.05, 'lowpass', 120, 700, 0, 3.6); },
     giant(tier) { this.hiss(1.1, 0.1, 'bandpass', 900, 200); const base = { mythic: 147, divine: 262, cosmic: 110 }[tier]; for (const k of tier === 'mythic' ? [1, 1.5, 2, 2.4, 3] : [1, 1.5, 2, 2.5, 3, 4]) this.note(base * k, 1.7, k > 2 ? 'triangle' : 'sawtooth', k > 2 ? 0.045 : 0.03, k * 0.05); if (tier !== 'mythic') this.tune([1047, 1319, 1568, 2093, 2637], tier === 'cosmic' ? 'sine' : 'triangle', 0.035, 0.12, 0.4, 0.3); },
     growl() { this.note(96, 0.3, 'sawtooth', 0.06, 0, 74); },
     roar() { this.note(120, 0.7, 'sawtooth', 0.085, 0, 52); this.note(181, 0.6, 'square', 0.035, 0.03, 70); this.hiss(0.7, 0.12, 'bandpass', 700, 160); },
@@ -1527,7 +1528,8 @@
     forTry() { this.linked = true; this.mode = 'round'; },
     get mayLeave() { return !(Arcade.trying && Arcade.trying()); },
     // The words above the score on the site's own bar: points in a round, the fish you know everywhere else.
-    labels() { const r = this.mode === 'round', a = $('#slabel'), b = $('#blabel'); if (a) a.textContent = r ? 'Points' : 'Fish found'; if (b) b.textContent = r ? 'Best' : '60 s best'; setScore(r ? this.score : found()); },
+    // In a match between two friends the bar already says whose score is the one to beat.
+    labels() { const r = this.mode === 'round', a = $('#slabel'), b = $('#blabel'); if (this.mayLeave) { if (a) a.textContent = r ? 'Points' : 'Fish found'; if (b) b.textContent = r ? 'Best' : '60 s best'; } setScore(r ? this.score : found()); },
     // The round has a shape of its own (400 x 560), so the canvas gets the new shape when the mode changes.
     shape() { const w = V.W, h = V.H; V.iw = 0; layout(); if (V.W !== w || V.H !== h) window.dispatchEvent(new Event('resize')); },
     repaint() { Arcade.dropLayers((k) => /^fish\/(kept|letter|back)/.test(k)); if (this.fish && !Arcade.playing()) try { this.draw(); } catch (e) {} },
@@ -1650,7 +1652,7 @@
       world.giant(h.over ? null : h.tier); if (h.over || h.f) return;
       // First the sky changes and a big shadow swims by, then it is there.
       if (menu) { if (!h.t) h.f = this.addGiant(h, rand(V.DOCK + 120, V.W - 40)); return; }
-      if (!h.t) { snd.omen(); this.shake = 0.5; if (!this.msg) this.say('Something is coming...', '', '#ffffff', 2.6); for (const f of this.fish) if (f !== this.eng && !f.rumour && Math.random() < 0.6) { f.leave = true; f.dir = 1; } }
+      if (!h.t) { snd.omen(); this.shake = 0.5; this.toast = null; if (!this.msg) this.say('Something is coming...', '', '#ffffff', 2.6); for (const f of this.fish) if (f !== this.eng && !f.rumour && Math.random() < 0.6) { f.leave = true; f.dir = 1; } }
       if (!['fight', 'lift', 'show'].includes(this.state) || h.t < 3) h.t += dt; if (h.t < 4.6) return;
       const T = TIERS[h.tier], left = Math.max(1, Math.round(v.left)); h.f = this.addGiant(h); snd.giant(h.tier); this.shake = 0.3;
       this.say(T.name.toUpperCase() + '!', FISH[h.id].name + ' is here', T.c2, 3); this.tell('It stays for ' + left + (left > 1 ? ' minutes. ' : ' minute. ') + (h.tries > 1 ? 'You have ' + h.tries + ' tries!' : 'One more try!'), 'clock', 5.5);
@@ -1791,7 +1793,8 @@
       this.splashAt(this.lure.bx, V.SURF, 10, false);
       this.shake = 0.15;
       snd.hook();
-      if (this.perfect && !JUNK[f.kind]) this.say('PERFECT HOOK!', '', '#b8f05c', 0.9);
+      if (f.giant && !me.m.giant) this.say('FOLLOW THE GREEN!', 'Let go when it shakes its head', '#b8f05c', 2.4);
+      else if (this.perfect && !JUNK[f.kind]) this.say('PERFECT HOOK!', '', '#b8f05c', 0.9);
     },
     // Zones of the tension bar for this fish: slack below lo, green up to hi, red above.
     lo() { return this.bt ? this.bt.c - this.bt.w / 2 : LO; },
