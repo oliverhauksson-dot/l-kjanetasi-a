@@ -29,9 +29,7 @@
    A score of null at game over is not saved anywhere (Apex GP: a race with no clean lap).
    noScore ([title, text] shown instead of the top 10 when a game ends with no score to save).
    A card's data-fmt="time" (lap times in hundredths: 1:12.34), "place" (P1) or "ms" (203 ms) changes how its scores are shown;
-   data-boards="gpharbour:Harbour City,..." lists a game's extra boards for the leaderboard page, and data-boardfmt their format.
-   data-modes="towerweek:Weekly map" names modes that have no leaderboard but can be in a "Challenge a friend" link. Their boardId
-   is that word and a number (towerweek2974: the map of one week). */
+   data-boards="gpharbour:Harbour City,..." lists a game's extra boards for the leaderboard page, and data-boardfmt their format. */
 (() => {
   const $ = (s) => document.querySelector(s);
   const $$ = (s) => document.querySelectorAll(s);
@@ -964,12 +962,11 @@
       const starts = Math.max(num(first.starts), num(second.starts));
       return num(s.starts) < starts ? { ...s, starts } : s;
     } },
-    // The most stars of every challenge from both, and the best game on the newest weekly map that was played.
+    // The most stars of every challenge from both.
     tower: { key: 'arcade:tower-save', ok: (s) => isObj(s.stars), both(first, second) {
       const stars = {};
       for (const [c, n] of [first, second].flatMap((s) => Object.entries(s.stars))) if (num(n) > 0) stars[c] = Math.max(num(stars[c]), num(n));
-      const { week, score, wave } = further(first, second, (s) => [num(s.week), num(s.score), num(s.wave)]);
-      return { stars, week, score, wave };
+      return { stars };
     } },
   };
   const SEEN = 'arcade:saves-seen'; // { by: name, at: { game: save as text } }

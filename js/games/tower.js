@@ -1,9 +1,9 @@
 /* Tower Defense. Loaded on demand by js/arcade.js the first time the game is opened.
    Monsters walk along a winding path to the castle. Build towers on the grass to stop them.
    10 monsters getting through ends the game. The waves never stop and get harder each time.
-   Five modes, picked before the game: Normal (the leaderboard game), Weekly (one map with one rule, the same for everyone
-   all week), Challenges (12 short games with limits, for stars), Grind (harder, with no end in sight) and Sandbox (everything
-   is free, to try things out). What a mode changes is in PLAIN, WEEKS and CHALS. */
+   Four modes, picked before the game: Normal (the leaderboard game), Challenges (12 short games with limits, for stars), Grind
+   (harder, with no end in sight) and Sandbox (everything is free, to try things out). Everything but the challenges is on the
+   map of the day. What a mode changes is in PLAIN and CHALS. */
 (() => {
   const { ctx, C, cached, clamp, sfx, store, setScore, over, font, tween, shake, calm, seeded, today } = Arcade;
 
@@ -19,30 +19,17 @@
   const GRIND = { coins: 100, maxFoes: 45, maxBoss: 5, lvDmg: 1.25, lvCost: 1.25, lvBase: 30, hp: 1.55, hpQ: 0.00307, hpE: 2.35 };
   let grind = false; // True while a Grind game is on.
 
-  // What a weekly rule, a challenge or a twist (a wave with something odd about it) can change. PLAIN is a Normal game.
+  // What a challenge or a twist (a wave with something odd about it) can change. PLAIN is a Normal game.
   // coins and lives: at the start. towers: the ones you may build. most: how many (0: no limit). pay: coins for a monster.
-  // bonus: coins for a wave and for calling the next one early. bossEvery: a boss every so many waves. twists: 'all' is one
-  // in every wave. combo: how much a combo counts. cd: how long the powers take to recharge. from: waves that are skipped.
-  // noUp: no upgrades. team: a tower without a combo doesn't shoot.
+  // bonus: coins for a wave and for calling the next one early. bossEvery: a boss every so many waves. from: waves that are
+  // skipped. noUp: no upgrades. team: a tower without a combo doesn't shoot.
   // The monsters: speed, hp, armor (more of it, growing with the waves), many (how many), size, bub (hits that only pop a
   // bubble), heal (part of its health a second). The towers: sight (how far they see), rate (seconds between shots).
   const PLAIN = {
-    coins: 120, lives: LIVES, towers: [0, 1, 2, 3], most: 0, pay: 1, bonus: 1, bossEvery: 10, twists: '', combo: 1, cd: 1, from: 0, noUp: false, team: false,
+    coins: 120, lives: LIVES, towers: [0, 1, 2, 3], most: 0, pay: 1, bonus: 1, bossEvery: 10, from: 0, noUp: false, team: false,
     speed: 1, hp: 1, armor: 0, many: 1, size: 1, bub: 0, heal: 0, sight: 1, rate: 1,
   };
   let RULE = PLAIN; // This game's.
-  // The weekly map's rule: the next one every Monday, so each comes round every 9 weeks (and with another world every time).
-  const WEEKS = [
-    { name: 'BOSS WEEK', tip: 'A BOSS EVERY 5 WAVES', bossEvery: 5, coins: 160 },
-    { name: 'RICH WEEK', tip: '800 COINS, BUT TOUGH MONSTERS', coins: 800, hp: 1.5 },
-    { name: 'TWIST WEEK', tip: 'A TWIST IN EVERY WAVE', twists: 'all' },
-    { name: 'GLASS CASTLE', tip: 'YOU HAVE ONLY 3 LIVES', lives: 3, coins: 200 },
-    { name: 'COMBO WEEK', tip: 'COMBOS COUNT DOUBLE', combo: 2, hp: 1.15 },
-    { name: 'FOG WEEK', tip: 'TOWERS SEE 15% LESS FAR', sight: 0.85, coins: 200 },
-    { name: 'POWER WEEK', tip: 'METEOR AND FREEZE 3x AS OFTEN', cd: 1 / 3, hp: 1.15 },
-    { name: 'NO ICE WEEK', tip: 'THE ICE TOWER IS ON HOLIDAY', towers: [0, 1, 3], coins: 160 },
-    { name: 'RUSH WEEK', tip: 'MONSTERS WALK 25% FASTER', speed: 1.25, pay: 1.2 },
-  ];
   // The challenges: survive that many waves. 3 stars when no life is lost, 2 for up to three, 1 for more.
   // id is what the stars are saved under, so it never changes. world: see THEMES.
   const CHALS = [
@@ -85,8 +72,6 @@
   // The special waves, the twists and the bosses are the same for everyone on the same map. WTYPE and WTWIST: the ones worked out so far.
   let WSEED = 1, WTYPE = [], WTWIST = [], BOSSROW = [];
   const dayNo = (day) => { const [y, m, d] = day.split('-').map(Number); return Math.floor(Date.UTC(y, m - 1, d) / 86400000); };
-  const weekOf = (day) => Math.floor((dayNo(day) + 3) / 7); // Weeks start on Monday, on the player's own clock.
-  const daysLeft = (day) => 7 - ((dayNo(day) + 3) % 7); // 7 on Monday, 1 on Sunday.
   const cellLen = (turns) => turns.slice(1).reduce((n, [c, r], i) => n + Math.abs(c - turns[i][0]) + Math.abs(r - turns[i][1]), 0);
   // A path laid out like a board game: it comes in at the top, then runs back and forth across the map on its way
   // down to the castle at the bottom. Between two runs there is always at least one row of grass for towers.
@@ -135,7 +120,7 @@
     return on;
   }
   // key: what the map is made from, so the same key is always the same map with the same waves. The date for the map of the
-  // day, 'week2973' for a weekly map, 'chal-one' for a challenge. world: a number that picks one of the 11 worlds.
+  // day, 'chal-one' for a challenge. world: a number that picks one of the 11 worlds.
   function useMap(key, world) {
     WTYPE = []; WTWIST = []; // These follow the rule of the game too, so they are worked out again for every game.
     if (key === MAPKEY) return;
@@ -291,14 +276,14 @@
       case 'charge': s.charge = 3; break;
       case 'fork': s.chain += t.br === 'overload' ? 2 : 3; s.jump *= 1.35; s.keep += 0.05; break;
     }
-    const by = (type) => !!t.near && t.near.includes(type), x = RULE.combo; // x: they count double in a Combo Week.
+    const by = (type) => !!t.near && t.near.includes(type);
     if (t.type < 2) { // Arrow and cannon.
-      if (by(1 - t.type)) s.rate /= 1 + 0.15 * x;
-      if (by(2)) s.cold = 0.4 * x;
-      if (by(3)) { if (t.type) s.splash *= 1 + 0.3 * x; else s.pierce = true; }
+      if (by(1 - t.type)) s.rate /= 1.15;
+      if (by(2)) s.cold = 0.4;
+      if (by(3)) { if (t.type) s.splash *= 1.3; else s.pierce = true; }
     } else if (t.type === 3) {
-      s.dmg *= 1 + 0.15 * x * (by(0) + by(1));
-      if (by(2)) s.chain += (t.br === 'overload' ? 1 : 2) * x;
+      s.dmg *= 1 + 0.15 * (by(0) + by(1));
+      if (by(2)) s.chain += t.br === 'overload' ? 1 : 2;
     }
     return s;
   };
@@ -376,7 +361,7 @@
     return (WTYPE[w] = type);
   }
   // Twists: a wave with something odd about it. Most are bad for you and pay more, some are good. One in every five waves
-  // from wave 8, two in five from wave 21 (in a Twist Week every wave has one). Shown while you build, like the special waves.
+  // from wave 8, two in five from wave 21. Shown while you build, like the special waves.
   // Which one comes is dice, but the same dice for everyone on the same map. Grind rolls its own for every game (this.dice).
   // The words are what it changes: see PLAIN.
   const TWISTS = {
@@ -391,7 +376,7 @@
     party: { name: 'TOWER PARTY', tip: 'TOWERS SHOOT 40% FASTER', rate: 1 / 1.4, good: true },
   };
   function twistOf(w, dice = WSEED) {
-    if (isBoss(w) || (RULE.twists === 'all' ? w < 3 : !(w >= 8 && w % 5 === 3) && !(w >= 21 && w % 5 === 1))) return null;
+    if (isBoss(w) || (!(w >= 8 && w % 5 === 3) && !(w >= 21 && w % 5 === 1))) return null;
     if (WTWIST[w] !== undefined) return WTWIST[w];
     let last = null; // Not the same one twice in a row.
     for (let v = w - 1; v > 0 && v > w - 6 && !last; v--) last = twistOf(v, dice);
@@ -423,7 +408,7 @@
   const hpGrind = (w) => GRIND.hp * (1 + (w - 1) * 0.22 + GRIND.hpQ * (w - 1) ** GRIND.hpE);
 
   // The list of monsters for a wave, with the wait before each one. many: from the rule or the twist, how many times as many.
-  // rnd: the dice. On a weekly map and in a challenge they are the same for everyone, so everybody gets the same monsters.
+  // rnd: the dice. In a challenge they are the same for everyone, so everybody gets the same monsters.
   function waveList(w, many = 1, rnd = Math.random) {
     const kind = waveType(w);
     if (kind && kind !== 'boss') return specialList(w, kind, many);
@@ -467,23 +452,16 @@
 
   /* ---------- What is saved ----------
      Normal's best is the leaderboard's, and Grind has two numbers of its own ('towergrind' and 'towergrindwave'). The rest is
-     one small save: { stars: { <challenge>: 1 to 3 }, week, score, wave }, the last three for the newest weekly map that was
-     played. With a leaderboard name it follows the player to every device (SAVES in js/arcade.js).
-     The shell knows a best by the name of its board, so this week's best is also kept as 'towerweek2974' (the number of the week). */
-  const SAVE = 'arcade:tower-save', FIRST_WEEK = 2974; // The week of 28 December 2026.
-  const ruleOf = (week) => WEEKS[(((week - FIRST_WEEK) % WEEKS.length) + WEEKS.length) % WEEKS.length];
-  let save = { stars: {}, week: 0, score: 0, wave: 0 };
+     one small save: { stars: { <challenge>: 1 to 3 } }. With a leaderboard name it follows the player to every device (SAVES
+     in js/arcade.js). */
+  const SAVE = 'arcade:tower-save';
+  let save = { stars: {} };
   function readSave() {
-    const whole = (v, most) => Math.min(most, Math.max(0, Math.floor(Number(v)) || 0));
     let s = null; try { s = JSON.parse(localStorage.getItem(SAVE)); } catch (e) {}
     if (!s || typeof s !== 'object') s = {};
     const stars = {}, had = s.stars && typeof s.stars === 'object' ? s.stars : {};
-    for (const c of CHALS) { const n = whole(had[c.id], 3); if (n) stars[c.id] = n; }
-    save = { stars, week: whole(s.week, 99999), score: whole(s.score, 1e9), wave: whole(s.wave, 1e6) };
-    // The copy for the shell: only this week's, and only this player's.
-    const now = weekOf(today());
-    try { Object.keys(localStorage).forEach((k) => { if (/^arcade:towerweek\d+$/.test(k)) localStorage.removeItem(k); }); } catch (e) {}
-    if (save.week === now && save.score) store.set('towerweek' + now, save.score);
+    for (const c of CHALS) { const n = Math.min(3, Math.max(0, Math.floor(Number(had[c.id])) || 0)); if (n) stars[c.id] = n; }
+    save = { stars };
   }
   function writeSave(change) { readSave(); change(save); try { localStorage.setItem(SAVE, JSON.stringify(save)); } catch (e) {} } // Read first: another tab can have won something.
   const starCount = () => Object.values(save.stars).reduce((a, n) => a + n, 0);
@@ -494,7 +472,7 @@
      MAP: where the map is, and how big (k). MID: the middle of it. MW, MH: how big it is in its own pixels, 40 for a square.
      B: where each button and list is. The rules of the game know nothing about how the phone is held, only layMap(), turn() and
      some of the drawings do. */
-  const MODES = [{ id: 'normal', n: 1 }, { id: 'week', n: 3 }, { id: 'chal', n: 4 }, { id: 'grind', n: 2 }, { id: 'box', n: 5 }]; // n: how the last mode is saved. (1 and 2 are from before there were five.)
+  const MODES = [{ id: 'normal', n: 1 }, { id: 'chal', n: 3 }, { id: 'grind', n: 2 }, { id: 'box', n: 4 }]; // n: how the last mode is saved. (1 and 2 are from before there were four.)
   // The sandbox's tools, over the bottom of the map: ten monsters to send, the wave, the twist, and three ways to start over.
   const SENDS = ['slime', 'bat', 'knight', 'ghost', 'shaman', 'ogre', 'queen', 'golem', 'witch', 'count'];
   const TOOLS = [{ id: '-10', wave: -10 }, { id: '-1', wave: -1 }, { id: '+1', wave: 1 }, { id: '+10', wave: 10 }, { id: '◀', twist: -1 }, { id: '▶', twist: 1 }, { id: 'NEW MAP' }, { id: 'NO MONSTERS' }, { id: 'NO TOWERS' }];
@@ -515,7 +493,7 @@
         towers: grid(4, 1, 6, y + 48, 0, 84, lw - 12, 78), go: right(46, 56), powers: grid(2, 2, x, y + 108, half + 6, 0, half, 60),
         up: right(212, 50), enh: right(268, 50), sell: right(324, 54), back: right(324, 54),
         tools: right(184, 48), stats: right(244, 42), auto: right(290, 42), quit: right(336, 42),
-        modes: [box(12, y + 40, nw, 320), ...grid(4, 2, nw + 24, y + 40, mw + 12, 166, mw, 154)],
+        modes: [box(12, y + 40, nw, 320), box(nw + 24, y + 40, mw * 2 + 12, 154), ...grid(2, 2, nw + 24, y + 206, mw + 12, 0, mw, 154)],
         chals: grid(12, 4, 12, y + 40, cw + 8, 102, cw, 94), chalsBack: box(W - 132, y + 344, 120, 36), goOn: box(12, y + 314, W - list - 36, 58),
         sends: grid(10, 10, MAP.x + 4, y + 216, 44, 0, 42, 46),
         kit: [56, 122, 264, 330].map((q) => box(MAP.x + q, y + 270, 62, 34)).concat([56, 330].map((q) => box(MAP.x + q, y + 307, 62, 34)), [[4, 122], [132, 154], [292, 152]].map(([q, n]) => box(MAP.x + q, y + 344, n, 34))),
@@ -533,7 +511,7 @@
         // Without one: STATS, AUTO and QUIT. (QUIT is where SELL goes, see swap().) In the sandbox TOOLS takes the place of the tips.
         tools: low(6, 178), stats: low(190, 72), auto: low(266, 104), quit: low(374, 100),
         // The menu before a game, and the list of challenges with the big button under it. The results of a game have a button in the same place.
-        modes: [box(20, 140, 440, 112), ...grid(4, 2, 20, 262, 225, 148, 215, 138)],
+        modes: [box(20, 140, 440, 150), box(20, 302, 440, 112), ...grid(2, 2, 20, 426, 225, 0, 215, 138)],
         chals: grid(12, 2, 14, 52, 230, 84, 222, 78), chalsBack: box(90, 604, 300, 54), goOn: box(90, 604, 300, 54),
         // The sandbox's tools, see SENDS and TOOLS.
         sends: grid(10, 10, 6, 392, 47, 0, 45, 46),
@@ -558,14 +536,13 @@
   const tower = {
     W, H, color: 'var(--amber)', title: 'Tower Defense', label: 'Score',
     quietScore: true, // Every monster gives points, so they get their own pop instead of a beep each.
-    mode: null, // 'normal', 'week', 'chal', 'grind' or 'box' (the sandbox), picked on the menu. Kept for Play again; the menu comes back when the game is closed.
+    mode: null, // 'normal', 'chal', 'grind' or 'box' (the sandbox), picked on the menu. Kept for Play again; the menu comes back when the game is closed.
     page: 'modes', // Which page of the menu: 'modes' or 'chals' (the list of challenges).
-    week: 0, sent: 0, chal: 0, // The week whose map is played, the week of a friend's link (0: none), and which challenge.
+    chal: 0, // Which challenge.
+    day: '', // The day of the map of the day.
     // Only Normal has the leaderboard. The others keep their bests on this device (see "What is saved").
-    get boardId() { return { week: 'towerweek' + this.week, chal: 'towerchal', grind: 'towergrind', box: 'towerbox' }[this.mode] || 'tower'; },
+    get boardId() { return { chal: 'towerchal', grind: 'towergrind', box: 'towerbox' }[this.mode] || 'tower'; },
     get noBoard() { return !!this.mode && this.mode !== 'normal'; },
-    // Challenge a friend on a weekly map: the link has the week in it (board=towerweek2974), so the friend gets the same map, also later.
-    shareText: (s) => (s.board === 'tower' ? null : 'I got ' + s.score + ' points on this weekly Tower Defense map on jurtu.com. You get the same map and the same monsters. Can you beat me?'),
     hint: '<kbd>1</kbd>-<kbd>4</kbd> pick a tower, click the grass to build, click a tower to upgrade or sell. <kbd>Space</kbd> next wave, <kbd>A</kbd> auto mode, <kbd>S</kbd> damage stats, <kbd>M</kbd> meteor, <kbd>F</kbd> freeze (then click the road). On a phone: tap. <kbd>P</kbd> to pause',
     // A phone was turned on its side (r: how wide the room for the game is, see js/arcade.js) or upright again (0).
     wide(r) {
@@ -586,47 +563,42 @@
     },
     reset() {
       readSave();
-      // A friend's challenge link goes straight into its mode: Normal, the one with the leaderboard, or that week's map.
+      // A friend's challenge link goes straight into Normal, the one with the leaderboard.
       if (!this.mode && !this.linked) {
         this.linked = true;
         const q = new URLSearchParams(location.search);
-        if (q.get('play') === 'tower' && q.has('beat')) {
-          const w = Number((/^towerweek(\d{4})$/.exec(q.get('board') || '') || [])[1] || 0);
-          this.mode = w ? 'week' : 'normal';
-          if (w >= FIRST_WEEK - 1 && w <= weekOf(today()) + 1) this.sent = w;
-        }
+        if (q.get('play') === 'tower' && q.has('beat')) this.mode = 'normal';
       }
       if (this.won && this.mode === 'chal') { this.mode = null; this.page = 'chals'; } // Play again after a challenge is won: the list, to pick the next one.
       this.won = false;
-      const m = this.mode, day = today(); // A new day while the page stayed open: the next game gets the new map.
-      this.week = this.sent || weekOf(day);
+      const m = this.mode;
+      this.day = today(); // A new day while the page stayed open: the next game gets the new map. (The menu too, see update().)
       grind = m === 'grind'; this.free = m === 'box';
-      RULE = m === 'week' ? { ...PLAIN, ...ruleOf(this.week) } : m === 'chal' ? { ...PLAIN, ...CHALS[this.chal] } : grind ? { ...PLAIN, coins: GRIND.coins } : PLAIN;
-      if (m === 'week') useMap('week' + this.week, this.week - FIRST_WEEK + 5);
-      else if (m === 'chal') useMap('chal-' + RULE.id, RULE.world);
+      RULE = m === 'chal' ? { ...PLAIN, ...CHALS[this.chal] } : grind ? { ...PLAIN, coins: GRIND.coins } : PLAIN;
+      if (m === 'chal') useMap('chal-' + RULE.id, RULE.world);
       else if (this.free && this.boxMap) useMap(this.boxMap.key, this.boxMap.world);
-      else useMap(day, dayNo(day));
+      else useMap(this.day, dayNo(this.day));
       bought = 0;
       this.t = 0; this.score = 0; this.coins = RULE.coins; this.lives = RULE.lives; this.lost = 0; this.wave = RULE.from; this.ended = false; this.result = null;
       this.goal = m === 'chal' ? RULE.from + RULE.waves : 0; // The last wave of a challenge.
       this.towers = []; this.sold = []; this.links = []; this.powerDealt = 0; // powerDealt: the damage meteors did.
       this.foes = []; this.shots = []; this.bolts = []; this.bits = []; this.pops = [];
       this.pick = RULE.towers[0]; this.sel = null; this.choosing = null; this.panel = null; this.hover = null; this.spd = 1; this.hurt = 0;
-      this.state = m ? 'build' : 'menu'; this.timer = m === 'week' || m === 'chal' ? 40 : 20; this.queue = []; this.spawnIn = 0; this.quitT = 0; this.buildT = 0;
+      this.state = m ? 'build' : 'menu'; this.timer = m === 'chal' ? 40 : 20; this.queue = []; this.spawnIn = 0; this.quitT = 0; this.buildT = 0;
       this.dice = grind ? Math.floor(Math.random() * 1e9) : WSEED; // For the twists.
       this.twist = this.boxTwist = null; this.mod = RULE; // This wave's twist, and everything it and the rule change (modOf).
       this.pow = POWERS.map(() => ({ cd: 0 })); this.aim = null; this.aimAt = null; this.waveT = 0;
       this.bossT = 0; this.bossT0 = 1; this.bossAll = 0; this.bossN = 0; this.bossHp = 0; this.bossIs = '';
       this.known = {}; this.news = null; // The combos made in this game, and the sign for a new one.
-      this.banner = m === 'chal' ? RULE.name : m === 'week' ? 'WEEKLY MAP: ' + MAPNAME : m === 'box' ? 'SANDBOX: EVERYTHING IS FREE' : (grind ? 'GRIND MODE: ' : "TODAY'S MAP: ") + MAPNAME;
+      this.banner = m === 'chal' ? RULE.name : m === 'box' ? 'SANDBOX: EVERYTHING IS FREE' : (grind ? 'GRIND MODE: ' : "TODAY'S MAP: ") + MAPNAME;
       this.bannerT = m ? 4 : 0; this.bannerX = { x: 0 };
       this.last = (MODES.find((x) => x.n === store.get('tower-mode')) || MODES[0]).id; // The mode picked last time is lit up on the menu.
       setScore(0); Arcade.best(this.boardId);
     },
-    stop() { this.mode = null; this.page = 'modes'; this.sent = 0; this.won = false; grind = false; RULE = PLAIN; },
+    stop() { this.mode = null; this.page = 'modes'; this.won = false; grind = false; RULE = PLAIN; },
     pickMode(id) {
       if (id !== 'chal') { this.begin(id); return; }
-      this.page = 'chals'; this.last = 'chal'; store.set('tower-mode', 4); sfx.tone(660, 0.06, 'square', 0.03, 880);
+      this.page = 'chals'; this.last = 'chal'; store.set('tower-mode', MODES.find((x) => x.id === 'chal').n); sfx.tone(660, 0.06, 'square', 0.03, 880);
     },
     begin(mode, chal = 0) {
       this.mode = mode; this.chal = chal; this.page = 'modes'; store.set('tower-mode', MODES.find((x) => x.id === mode).n);
@@ -763,8 +735,6 @@
         if (won) r.text = n + (n === 1 ? ' star. ' : ' stars. ') + (n === 3 ? 'You lost no lives at all!' : 'For 3 stars, lose no lives.') + ' You have ' + starCount() + ' of ' + CHALS.length * 3 + ' stars.';
       } else {
         r.score = this.score; r.text += ' Score ' + this.score + '.';
-        // Only this week's best is kept, not that of an older week from a friend's link.
-        if (this.mode === 'week' && this.score > 0 && this.week === weekOf(today())) writeSave((s) => { if (s.week !== this.week || this.score > s.score) Object.assign(s, { week: this.week, score: this.score, wave: w }); });
       }
       const { all, sum } = this.ranking();
       if (all.length) r.text += ' Most damage: ' + nameOf(all[0]).toLowerCase() + ' (' + share(all[0].dealt, sum) + ').';
@@ -842,7 +812,7 @@
       const k = POWERS[i];
       this.aim = null; this.aimAt = null;
       if (this.pow[i].cd > 0) return;
-      this.pow[i].cd = this.free ? 1 : k.cd * RULE.cd; this.bannerT = 0;
+      this.pow[i].cd = this.free ? 1 : k.cd; this.bannerT = 0;
       if (k.id === 'meteor') {
         this.shots.push({ kind: 'meteor', x: p.x + 90, y: p.y - 260, sx: p.x + 90, sy: p.y - 260, tx: p.x, ty: p.y, t: 0, dur: 0.4 });
         sfx.tone(900, 0.4, 'sawtooth', 0.04, 120);
@@ -988,7 +958,7 @@
     startWave() {
       this.twist = this.nextTwist(); this.mod = modOf(this.twist);
       this.wave++; this.state = 'wave'; this.spawnIn = 0.4; this.waveT = 0;
-      this.queue = waveList(this.wave, this.mod.many, this.mode === 'week' || this.mode === 'chal' ? seeded(WSEED + this.wave * 7907) : Math.random);
+      this.queue = waveList(this.wave, this.mod.many, this.mode === 'chal' ? seeded(WSEED + this.wave * 7907) : Math.random);
       const bosses = this.queue.filter((q) => q.boss);
       this.bossN = bosses.length; this.bossAll = 0;
       if (this.bossN) { this.bossIs = bosses[0].boss; this.bossHp = this.foeHp(bosses[0]); this.bossAll = this.bossN * this.bossHp; }
@@ -1190,6 +1160,8 @@
 
     update(dt) {
       if (this.state === 'end') this.endT += dt;
+      // Midnight, and the menu is still open: here is the new map.
+      if (this.state === 'menu' && this.day !== today()) { this.day = today(); useMap(this.day, dayNo(this.day)); }
       if (this.state === 'menu' || this.state === 'end' || this.panel === 'stats') { this.t += dt; return; }
       // Above 2x the game takes 2 steps each frame (4 at 8x), so fast monsters and shots don't jump past things.
       const n = Math.ceil(this.spd / 2);
@@ -1312,7 +1284,8 @@
     /* ---------- Drawing ---------- */
     drawMap(g) {
       const T = THEME;
-      for (let r = 0; r < MH / CELL; r++) for (let c = 0; c < MW / CELL; c++) { g.fillStyle = T.grass[(r + c) % 2]; g.fillRect(c * CELL, r * CELL, CELL, CELL); }
+      g.fillStyle = T.grass[0]; g.fillRect(0, 0, MW, MH); g.fillStyle = T.grass[1];
+      for (let r = 0; r < MH / CELL; r++) for (let c = (r + 1) % 2; c < MW / CELL; c += 2) g.fillRect(c * CELL, r * CELL, CELL, CELL);
       // Grass tufts, stones and flowers, in the same places all day.
       const rnd = seeded(TURNS.length * 7919 + PLAN.end * 31 + THEME.id.length);
       const any = () => { const x = rnd() * COLS * CELL, y = rnd() * ROWS * CELL; return side ? [y, COLS * CELL - x] : [x, y]; }; // The same spot of the map both ways.
@@ -1917,33 +1890,38 @@
       ctx.fillStyle = C.line;
       if (side) { ctx.fillRect(MAP.x - 2, MAP.y, 2, MAP.h); ctx.fillRect(x, MAP.y, 2, MAP.h); } else ctx.fillRect(0, y, W, 2);
     },
-    // Before a game: which of the five modes, over today's map.
+    // Before a game: which of the four modes, over today's map.
     drawMenu() {
       ctx.fillStyle = 'rgba(13,10,21,.78)'; ctx.fillRect(MAP.x, MAP.y, MAP.w, MAP.h);
       this.around();
       if (this.page === 'chals') return this.drawChals();
       // Under the tip that shows at the start. On a phone held sideways there is no room for both, so it comes after the tip.
       ctx.globalAlpha = side ? clamp(this.t - 4.8, 0, 1) : 1; this.text('PICK A MODE', W / 2, side ? MAP.y + 22 : 122, 14, C.amber); ctx.globalAlpha = 1;
-      const week = weekOf(today()), rule = ruleOf(week), n = daysLeft(today()), best = store.get('tower'), bestW = store.get('towergrindwave'), stars = starCount();
+      const now = new Date(), left = Math.ceil((new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1) - now) / 60000), n = left < 60 ? left : Math.floor(left / 60); // left: minutes to midnight.
+      const best = store.get('tower'), bestW = store.get('towergrindwave'), stars = starCount();
       const info = {
-        normal: ['NORMAL', C.lime, ['THE LEADERBOARD GAME', 'TODAY: ' + MAPNAME], best === null ? 'NOT PLAYED YET' : 'YOUR BEST: ' + num(best)],
-        week: ['WEEKLY MAP', C.cyan, [rule.name].concat(this.lines(rule.tip, 24), 'NEW IN ' + n + (n === 1 ? ' DAY' : ' DAYS')), save.week === week && save.score ? 'BEST: ' + num(save.score) : 'NOT PLAYED YET'],
-        chal: ['CHALLENGES', '#ffd27a', [CHALS.length + ' SHORT GAMES', 'FEWER COINS OR TOWERS,', 'BOSS RUSH AND MORE'], stars + ' OF ' + CHALS.length * 3 + ' STARS'],
+        normal: ['NORMAL', C.lime, ['THE LEADERBOARD GAME', 'TODAY: ' + MAPNAME, 'NEW MAP IN ' + n + (left < 60 ? ' MINUTE' : ' HOUR') + (n === 1 ? '' : 'S')], best === null ? 'NOT PLAYED YET' : 'YOUR BEST: ' + num(best)],
+        chal: ['CHALLENGES', '#ffd27a', [CHALS.length + ' SHORT GAMES WITH A LIMIT,', 'LIKE ONLY 600 COINS OR NO UPGRADES'], stars + ' OF ' + CHALS.length * 3 + ' STARS'],
         grind: ['GRIND', C.pink, ['MUCH HARDER, BUT IT', 'NEVER ENDS. SPEED 8x'], bestW ? 'BEST: WAVE ' + num(bestW) : 'NOT PLAYED YET'],
         box: ['SANDBOX', '#d48bff', ['EVERYTHING IS FREE.', 'TRY ANY TOWER, SEND', 'ANY MONSTER'], 'JUST FOR FUN'],
       };
       MODES.forEach(({ id }, i) => {
-        const b = B.modes[i], [name, color, lines, last] = info[id], big = id === 'normal', cx = b.x + b.w / 2;
+        const b = B.modes[i], [name, color, lines, last] = info[id], big = id === 'normal', wide = id === 'chal';
+        // The big card has a small picture of today's map: next to the words, or under them when the phone is held sideways and the card is tall.
+        const k = !big ? 0 : side ? Math.min((b.w - 32) / MW, 182 / MH) : 126 / MH, pw = Math.round(MW * k), ph = Math.round(MH * k), cx = big && !side ? b.x + pw + 12 + (b.w - pw - 12) / 2 : b.x + b.w / 2;
         this.card(b, color, this.last === id);
+        if (big) {
+          const x = side ? Math.round(cx - pw / 2) : b.x + 12, y = b.y + (side ? 106 : 12);
+          ctx.fillStyle = color; ctx.fillRect(x - 2, y - 2, pw + 4, ph + 4);
+          ctx.drawImage(cached('tower-map-small-' + MAPKEY, pw, ph, (g) => { g.scale(k, k); this.drawMap(g); }), x, y, pw, ph);
+        }
         this.text(name, cx, b.y + (big ? 28 : 24), big ? 18 : 13, color);
-        lines.forEach((l, j) => this.text(l, cx, b.y + (big ? 58 : 48) + j * (big ? 17 : 15), 8, id === 'week' && !j ? '#ffd27a' : C.ink, 'center', b.w - 16));
+        lines.forEach((l, j) => this.text(l, cx, b.y + (big ? 54 : 48) + j * (big ? side ? 16 : 19 : 15), 8, big && j === 1 ? '#ffd27a' : C.ink, 'center', b.w - 16));
         this.text(last, cx, b.y + b.h - 15, 8, C.amber, 'center', big ? undefined : b.w - 88); // Between the two pictures.
-        this.text(String(i + 1), b.x + 8, b.y + 13, 8, '#5d5578', 'left');
-        if (big && side) { this.towerIcon({ type: 0 }, cx - 44, b.y + 190, 2.6); this.foeIcon('slime', '', cx + 48, b.y + 202, 2.6); } // A tall card.
-        else if (big) { this.towerIcon({ type: 0 }, b.x + 44, b.y + 62, 1.5); this.foeIcon('slime', '', b.x + b.w - 50, b.y + 66, 1.5); }
-        else [b.x + 26, b.x + b.w - 26].forEach((x, j) => { // Two small pictures in the corners.
-          const y = b.y + b.h - 18, who = { week: ['ogre', 'queen'], grind: ['knight', 'knight'], box: ['witch', 'golem'] }[id];
-          if (!who) this.star(x, y - 6, 10, '#ffd27a'); else this.foeIcon(BOSSES[who[j]] ? 'boss' : who[j], who[j], x, y, BOSSES[who[j]] ? 0.62 : 1);
+        this.text(String(i + 1), b.x + (big && !side ? pw + 22 : 8), b.y + 13, 8, '#5d5578', 'left');
+        if (!big) [b.x + 26, b.x + b.w - 26].forEach((x, j) => { // Two small pictures in the corners.
+          const y = b.y + b.h - 18, who = { grind: ['knight', 'knight'], box: ['witch', 'golem'] }[id];
+          if (wide) this.star(j ? x - 18 : x + 18, b.y + b.h / 2, 17, '#ffd27a'); else this.foeIcon(BOSSES[who[j]] ? 'boss' : who[j], who[j], x, y, BOSSES[who[j]] ? 0.62 : 1);
         });
       });
       this.text('TAP A MODE TO START', W / 2, side ? MAP.y + 374 : 610, 9, C.muted);
@@ -2279,7 +2257,7 @@
         }
         ctx.globalAlpha = 1;
         if (!ready) { // Recharging: the button fills back up, with the seconds left.
-          ctx.fillStyle = 'rgba(13,10,21,.6)'; ctx.fillRect(b.x + 2, b.y + 2, b.w - 4, (b.h - 4) * Math.min(1, cd / (this.free ? 1 : k.cd * RULE.cd)));
+          ctx.fillStyle = 'rgba(13,10,21,.6)'; ctx.fillRect(b.x + 2, b.y + 2, b.w - 4, (b.h - 4) * Math.min(1, cd / (this.free ? 1 : k.cd)));
           this.text(String(Math.ceil(cd)), cx, cy, 12, C.ink);
         }
         ctx.globalAlpha = glow; ctx.strokeStyle = on ? '#ffffff' : ready ? k.color : '#3a3052'; ctx.lineWidth = on ? 3 : 2; ctx.strokeRect(b.x + 1, b.y + 1, b.w - 2, b.h - 2); ctx.globalAlpha = 1;
