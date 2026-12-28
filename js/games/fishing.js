@@ -58,8 +58,23 @@
     epic: { name: 'Epic', c: '#9747e4', w: 3.2, pull: 1, zone: 0.32, bite: 0.65, runs: 0.65, reel: 135, see: 125 },
     legendary: { name: 'Legendary', c: '#ee8d0c', w: 1.4, pull: 1.15, zone: 0.28, bite: 0.6, runs: 0.78, reel: 115, see: 140 },
     secret: { name: 'Secret', c: '#e23a7b', w: 0, pull: 0.9, zone: 0.34, bite: 0.9, runs: 0.6, reel: 130, see: 150 },
+    // The giants. c2: their colour runs into a second one. reel: how much of the way to the dock in a second. More about them in GIANTS.
+    mythic: { name: 'Mythic', c: '#e0263a', c2: '#ff8a1f', w: 0, pull: 1.05, zone: 0.17, bite: 0.9, runs: 0.6, reel: 0.42, see: 200 },
+    divine: { name: 'Divine', c: '#e39a00', c2: '#ffe14a', w: 0, pull: 1.1, zone: 0.165, bite: 0.85, runs: 0.65, reel: 0.42, see: 200 },
+    cosmic: { name: 'Cosmic', c: '#5a2fff', c2: '#ff4fc0', w: 0, pull: 1.15, zone: 0.16, bite: 0.8, runs: 0.65, reel: 0.44, see: 200 },
   };
-  const TOP3 = ['epic', 'legendary', 'secret'];
+  const TOP = ['epic', 'legendary', 'secret', 'mythic', 'divine', 'cosmic']; // They get a bigger show.
+
+  // The giants come by the real clock, at the same moment for everyone, so nothing has to be asked from a server. every: minutes from
+  // one visit to the next, from: where in the clock they start, so that two of them never come at the same time. stay: minutes that a
+  // visit lasts. hearts: how often one has to be pulled to the dock before it gives up. sway: how fast the green part of the bar
+  // moves around. warn: how long it shakes its head before it pulls. fish: who comes. The mythic one depends on the place, the others take turns and come to every place.
+  const GIANTS = {
+    cosmic: { every: 100, from: 0, stay: 6, hearts: 4, sway: 0.36, warn: 0.38, fish: ['ufo', 'planet', 'blackhole'] },
+    divine: { every: 50, from: 25, stay: 5, hearts: 3, sway: 0.35, warn: 0.4, fish: ['unicorn', 'cloudwhale', 'sundragon'] },
+    mythic: { every: 25, from: 12.5, stay: 4, hearts: 2, sway: 0.36, warn: 0.42, fish: { pine: 'moose', frost: 'mammoth', marsh: 'turtle', coral: 'captain', ember: 'rex', deep: 'megalodon' } },
+  };
+  const TRIES = 3; // So often a giant bites in one visit. After that it has seen enough of you.
 
   // A day at the lake: from, to: hours. secs: how long that part takes. "Daytime" is everything but the night.
   const PARTS = [
@@ -80,22 +95,22 @@
   // The places. need: how many kinds of fish you have to know before it opens. sky: how often each weather comes, for every part
   // of the day. clue: the note about its secret fish, found in a treasure chest. prize: what a full page in the book brings.
   const PLACES = [
-    { id: 'pine', name: 'Pine Lake', need: 0, prize: 'cabin', about: 'Calm water and tall trees',
+    { id: 'pine', short: 'Pine', name: 'Pine Lake', need: 0, prize: 'cabin', about: 'Calm water and tall trees',
       sky: { dawn: { clear: 4, fog: 3, clouds: 2 }, day: { clear: 5, clouds: 3, rain: 3 }, eve: { clear: 5, clouds: 2, rain: 2 }, night: { clear: 5, clouds: 2, rain: 2 } },
       clue: 'Fish up the old boot at Pine Lake. Then use it as bait.' },
-    { id: 'frost', name: 'Frost Lake', need: 5, prize: 'igloo', about: 'Snow, ice and northern lights',
+    { id: 'frost', short: 'Frost', name: 'Frost Lake', need: 5, prize: 'igloo', about: 'Snow, ice and northern lights',
       sky: { dawn: { clear: 3, snow: 4 }, day: { clear: 3, snow: 5, clouds: 1 }, eve: { clear: 3, snow: 3 }, night: { clear: 3, snow: 3, aurora: 4 } },
       clue: 'At Frost Lake something fluffy wakes up at midnight.' },
-    { id: 'marsh', name: 'Misty Marsh', need: 11, prize: 'frog', about: 'Fog, frogs and fireflies',
+    { id: 'marsh', short: 'Marsh', name: 'Misty Marsh', need: 11, prize: 'frog', about: 'Fog, frogs and fireflies',
       sky: { dawn: { fog: 5, clouds: 2 }, day: { clouds: 3, rain: 4, fog: 3, clear: 2 }, eve: { fog: 4, rain: 2, storm: 3 }, night: { fog: 5, clear: 2, storm: 4 } },
       clue: 'A foggy night at Misty Marsh? Follow the bubbles that have no fish.' },
-    { id: 'coral', name: 'Coral Bay', need: 18, prize: 'palm', about: 'Warm sea and bright coral',
+    { id: 'coral', short: 'Coral', name: 'Coral Bay', need: 18, prize: 'palm', about: 'Warm sea and bright coral',
       sky: { dawn: { clear: 4, clouds: 2 }, day: { clear: 5, rain: 2, rainbow: 3 }, eve: { clear: 5, clouds: 1 }, night: { clear: 4, storm: 1, rain: 1 } },
       clue: 'It can\'t dive. At Coral Bay, stop your hook at the very top.' },
-    { id: 'ember', name: 'Ember Lake', need: 26, prize: 'volcano', about: 'A lake next to a volcano',
+    { id: 'ember', short: 'Ember', name: 'Ember Lake', need: 26, prize: 'volcano', about: 'A lake next to a volcano',
       sky: { dawn: { clear: 3, ash: 3 }, day: { clear: 4, ash: 4, lava: 2 }, eve: { clear: 3, ash: 2, lava: 3 }, night: { clear: 3, ash: 2, lava: 3 } },
       clue: 'At Ember Lake, three perfect hooks in a row wake it up.' },
-    { id: 'deep', name: 'The Deep', need: 35, prize: 'lighthouse', about: 'Dark water where fish glow',
+    { id: 'deep', short: 'Deep', name: 'The Deep', need: 35, prize: 'lighthouse', about: 'Dark water where fish glow',
       sky: { dawn: { clear: 3, fog: 3 }, day: { clear: 4, clouds: 3, storm: 2 }, eve: { clear: 4, storm: 3 }, night: { clear: 2, stars: 4, storm: 4 } },
       clue: 'It comes when you have met everyone else in The Deep.' },
   ];
@@ -123,7 +138,7 @@
   // What stands in the aquarium. The first ones come out of treasure chests, the ones after them are prizes.
   const CHEST_DECOR = ['castle', 'ship', 'anchor', 'chest', 'diver', 'skull', 'stone', 'shell', 'sub', 'disco'];
   const DECOR = { castle: 'Castle', ship: 'Sunken Ship', anchor: 'Old Anchor', chest: 'Bubble Chest', diver: 'Diver', skull: 'Skull Rock', stone: 'Stone Head', shell: 'Pearl Shell', sub: 'Submarine', disco: 'Disco Ball',
-    cabin: 'Pine Cabin', igloo: 'Igloo', frog: 'Frog King', palm: 'Palm Island', volcano: 'Little Volcano', lighthouse: 'Lighthouse', gold: 'Golden Fish Statue' };
+    cabin: 'Pine Cabin', igloo: 'Igloo', frog: 'Frog King', palm: 'Palm Island', volcano: 'Little Volcano', lighthouse: 'Lighthouse', gold: 'Golden Fish Statue', egg: 'Dino Egg', rainbow: 'Rainbow', rocket: 'Rocket' };
 
   /* The fish. at: the place it lives (a PLACES id, or a season), tier: how rare it is, when: day, eve, night or midnight, sky: the
      weather it comes in, y: how deep it swims (0 the surface, 1 the bottom), len: how long on the screen, v: how fast, cm: the
@@ -209,6 +224,19 @@
     melon: { at: 'summer', name: 'Melon Fish', tier: 'uncommon', y: [0.2, 0.8], len: 36, v: 38, cm: [20, 40], like: 'corn', say: 'It is mostly water, like the lake.', art: ['fish', { c: ['#58b84a', '#2f8a38', '#d9f0a0'], f: '#ff5c6e', f2: '#ff9aa4', h: 27, p: 2, n: 0.9, tail: 'fan', ts: 18, skin: [['zig', '#246b2e', 6]] }] },
     pumpkin: { at: 'autumn', name: 'Pumpkin Puffer', tier: 'rare', y: [0.3, 0.85], len: 42, v: 26, cm: [20, 50], like: 'corn', say: 'Not for soup.', art: ['puff', { c: ['#ff9a2e', '#e06a14', '#ffc06a'], f: '#7cc04a', skin: [['ribs', 'rgba(150,60,0,.55)']], pale: false, face: 'lantern', more: ['stalk'], tail: true }] },
     maple: { at: 'autumn', name: 'Maple Fish', tier: 'uncommon', y: [0.05, 0.6], len: 36, v: 44, cm: [15, 35], like: 'fly', say: 'Turns red when you look at it.', art: ['fish', { c: ['#f0683a', '#b8322a', '#ffd9a0'], f: '#ff8a2e', f2: '#d8342a', h: 18, tail: 'leaf', ts: 25, top: 'spiky', skin: [['patch', '#ffb34a', [[-20, -0.2, 9, 5], [6, 0.1, 8, 4]]]] }] },
+    // The giants, one for every place, and the ones that come to all of them (see GIANTS). home: the place a mythic one lives in.
+    moose: { at: 'giants', home: 'pine', name: 'Moose Fish', tier: 'mythic', y: [0.34, 0.74], len: 110, v: 44, cm: [280, 460], like: 'corn', say: 'Its antlers get stuck in every net.', art: ['moose', {}] },
+    mammoth: { at: 'giants', home: 'frost', name: 'Mammoth Fish', tier: 'mythic', y: [0.36, 0.76], len: 100, v: 40, cm: [450, 780], like: 'shrimp', say: 'Nobody told it that the ice age is over.', art: ['mammoth', {}] },
+    turtle: { at: 'giants', home: 'marsh', name: 'Island Turtle', tier: 'mythic', y: [0.36, 0.72], len: 115, v: 34, cm: [900, 1500], like: 'fly', say: 'Somebody lives up there. They never noticed.', art: ['turtle', {}] },
+    captain: { at: 'giants', home: 'coral', name: 'Captain Octo', tier: 'mythic', y: [0.34, 0.7], len: 106, v: 46, cm: [380, 720], like: 'spoon', say: 'It counts its gold with eight arms.', art: ['captain', {}] },
+    rex: { at: 'giants', home: 'ember', name: 'Lava Rex', tier: 'mythic', y: [0.34, 0.74], len: 98, v: 52, cm: [700, 1200], like: 'lamp', say: 'It can bite. It just can\'t clap.', art: ['rex', {}] },
+    megalodon: { at: 'giants', home: 'deep', name: 'Megalodon', tier: 'mythic', y: [0.34, 0.76], len: 126, v: 56, cm: [1200, 1900], like: 'spoon', say: 'Books say it is gone. Books don\'t go fishing.', art: ['megalodon', {}] },
+    unicorn: { at: 'giants', name: 'Unicorn Fish', tier: 'divine', y: [0.32, 0.66], len: 115, v: 56, cm: [500, 900], like: 'glow', say: 'It makes a wish when it sees you.', art: ['unicorn', {}], shiny: 1 },
+    cloudwhale: { at: 'giants', name: 'Cloud Whale', tier: 'divine', y: [0.36, 0.68], len: 130, v: 38, cm: [2600, 4200], like: 'fly', say: 'When it is sad, it rains a little.', art: ['cloudwhale', {}], shiny: 1 },
+    sundragon: { at: 'giants', name: 'Sun Dragon', tier: 'divine', y: [0.32, 0.66], len: 92, v: 60, cm: [2000, 3600], like: 'lure', say: 'It gets dark when this one goes to bed.', art: ['sundragon', {}], shiny: 1 },
+    ufo: { at: 'giants', name: 'UFO Fish', tier: 'cosmic', y: [0.32, 0.62], len: 130, v: 60, cm: [1800, 2600], like: 'magnet', say: 'It only wanted to ask for the way home.', art: ['ufo', {}], shiny: 1 },
+    planet: { at: 'giants', name: 'Planet Fish', tier: 'cosmic', y: [0.36, 0.66], len: 134, v: 36, cm: [5000, 9000], like: 'lure', say: 'It has its own moon. You don\'t.', art: ['planet', {}], shiny: 1 },
+    blackhole: { at: 'giants', name: 'Black Hole Fish', tier: 'cosmic', y: [0.36, 0.66], len: 138, v: 44, cm: [6000, 9900], like: 'boot', say: 'It eats everything. Even the end of this sent', art: ['blackhole', {}], shiny: 1 },
   };
 
   /* ---------- 2. What is saved ----------
@@ -222,7 +250,7 @@
   const isObj = (o) => !!o && typeof o === 'object' && !Array.isArray(o), num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0), list = (v) => (Array.isArray(v) ? v : []);
   const readJSON = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
   const writeJSON = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
-  const COUNTS = ['fish', 'wet', 'night', 'snow', 'big', 'deep', 'chest', 'perfect', 'boot', 'days'];
+  const COUNTS = ['fish', 'wet', 'night', 'snow', 'big', 'deep', 'chest', 'perfect', 'boot', 'days', 'giant', 'visit']; // visit: when the giant came that was caught last.
   let me = null; // The save of whoever plays now.
   function load() {
     const s = readJSON(SAVE), o = isObj(s) ? s : {}, a = isObj(o.a) ? o.a : {};
@@ -247,7 +275,7 @@
   // Everything the rest of the game asks about the save.
   const IDS = Object.keys(FISH), has = (id) => !!me.f[id], found = () => IDS.reduce((n, id) => n + (has(id) ? 1 : 0), 0);
   const placeOf = (id) => PLACES.find((p) => p.id === id), openPlace = (id) => found() >= placeOf(id).need;
-  const pageOf = (at) => IDS.filter((id) => FISH[id].at === at), SEASONAL = SEASONS.flatMap((s) => pageOf(s.id));
+  const pageOf = (at) => IDS.filter((id) => FISH[id].at === at), SEASONAL = SEASONS.flatMap((s) => pageOf(s.id)), LAKE = IDS.filter((id) => PLACES.some((p) => p.id === FISH[id].at)); // LAKE: what "every fish" means, without the seasons and the giants.
   const full = (at) => pageOf(at).every((id) => has(id) || FISH[id].tier === 'secret');
   const hasBait = (id) => { const b = BAITS[id]; return !b.goal || me.m[b.count] >= b.goal; };
   const season = () => SEASONS.find((s) => s.months.includes(new Date().getMonth() + 1));
@@ -260,7 +288,7 @@
   // they give a little more time, and everything is bigger: it is about looking at the fish.
   const FREE = Object.fromEntries(IDS.map((id) => {
     const f = FISH[id], r = RACE[id], t = TIERS[f.tier], len = f.len || r.len;
-    return [id, { pull: r ? r.pull : t.pull, zone: (r ? r.zone : t.zone) + 0.03, bite: (r ? r.bite : t.bite) + 0.15, runs: r ? r.runs : t.runs, reel: r ? r.reel : t.reel, see: t.see, speed: f.v || r.speed, cm: f.cm || r.cm,
+    return [id, { pull: r ? r.pull : t.pull, zone: (r ? r.zone : t.zone) + (GIANTS[f.tier] ? 0 : 0.03), bite: (r ? r.bite : t.bite) + 0.15, runs: r ? r.runs : t.runs, reel: r ? r.reel : t.reel, see: t.see, speed: f.v || r.speed, cm: f.cm || r.cm,
       len: len * 1.05 + 14, ht: len * 0.4, y: f.y || r.depth.map((d) => (d - FIELD.SURF) / (FIELD.BOTTOM - FIELD.SURF)), w: f.w || t.w }];
   }));
   const stats = (id, free) => (free ? FREE[id] : JUNK[id] || (game.mode === 'round' ? RACE[id] : FREE[id]));
@@ -276,6 +304,19 @@
     }
     return { id: me.rt[1], at: FISH[me.rt[1]].at, done: me.rd === day };
   }
+
+  /* The clock of the giants. Everything in minutes since 1970, so it is the same moment on every device. */
+  const minutes = () => Date.now() / 60000;
+  // The visit of a tier that started last. on: it still lasts. left: until it ends, next: until the one after it starts.
+  const visitOf = (tier) => { const k = GIANTS[tier], now = minutes(), n = Math.floor((now - k.from) / k.every), start = n * k.every + k.from; return { tier, n, start, on: now < start + k.stay, left: start + k.stay - now, next: start + k.every - now }; };
+  const ready = () => me.m.fish > 2; // They only come for somebody who knows how to fish.
+  const visits = () => Object.keys(GIANTS).map(visitOf);
+  const visit = () => visits().find(isHere) || null; // The one that is on now, unless its giant was caught.
+  const comes = (tier, n, place) => { const l = GIANTS[tier].fish; return Array.isArray(l) ? l[n % l.length] : l[place]; };
+  // How long it takes until this giant is there. 0: now.
+  const isHere = (v) => v.on && v.start !== me.m.visit;
+  const waitFor = (id) => { const v = visitOf(FISH[id].tier); if (isHere(v) && comes(v.tier, v.n, FISH[id].home) === id) return 0; let k = 1; while (comes(v.tier, v.n + k, FISH[id].home) !== id) k++; return v.next + (k - 1) * GIANTS[v.tier].every; };
+  const timeText = (min) => { const s = Math.max(0, Math.ceil(min * 60)), h = Math.floor(s / 3600), pad = (v) => String(v).padStart(2, '0'); return (h ? h + ':' + pad(Math.floor(s / 60) % 60) : Math.floor(s / 60)) + ':' + pad(s % 60); };
 
   /* ---------- 3. Sound, made on the fly ---------- */
   const snd = {
@@ -333,12 +374,19 @@
     landed(tier, fresh) {
       this.hiss(0.3, 0.08, 'bandpass', 1600, 300);
       if (tier === 'junk') return this.tune([392, 330, 262], 'triangle', 0.05, 0.09, 0.13, 0.1);
-      const up = { common: [659, 784, 1047], uncommon: [659, 784, 988, 1319], rare: [659, 784, 1047, 1319, 1568], epic: [523, 659, 784, 1047, 1319, 1568], legendary: [523, 659, 784, 1047, 784, 1047, 1319, 1568, 2093], secret: [440, 523, 659, 880, 1047, 1319, 1760, 2093] }[tier];
-      this.tune(up, 'square', 0.036, 0.09, 0.15, 0.1); if (fresh || TOP3.includes(tier)) this.tune(up.map((f) => f / 2), 'triangle', 0.05, 0.09, 0.2, 0.1);
+      const up = { common: [659, 784, 1047], uncommon: [659, 784, 988, 1319], rare: [659, 784, 1047, 1319, 1568], epic: [523, 659, 784, 1047, 1319, 1568], legendary: [523, 659, 784, 1047, 784, 1047, 1319, 1568, 2093], secret: [440, 523, 659, 880, 1047, 1319, 1760, 2093],
+        mythic: [392, 523, 659, 784, 659, 784, 1047, 1319, 1568, 2093], divine: [523, 659, 784, 1047, 1319, 1047, 1319, 1568, 2093, 2637], cosmic: [262, 392, 523, 784, 1047, 784, 1047, 1568, 2093, 1568, 2093, 3136] }[tier];
+      this.tune(up, 'square', 0.036, 0.09, 0.15, 0.1); if (fresh || TOP.includes(tier)) this.tune(up.map((f) => f / 2), 'triangle', 0.05, 0.09, 0.2, 0.1);
     },
     news() { this.tune([784, 988, 1175, 1568], 'triangle', 0.06, 0.1, 0.24); this.tune([1568, 1976, 2349], 'sine', 0.025, 0.1, 0.3, 0.36); },
     rattle() { for (let i = 0; i < 5; i++) { this.hiss(0.05, 0.05, 'bandpass', 900 + i * 90, 0, i * 0.07); } },
     open() { this.hiss(0.3, 0.05, 'bandpass', 400, 1600); this.tune([523, 784, 1047, 1319, 1568, 2093], 'triangle', 0.055, 0.07, 0.22, 0.12); },
+    // The giants: a clock a minute before, then the ground shakes, then it is there. It growls before it pulls, and roars when it breaks free.
+    bell() { this.tune([1319, 1047, 1319, 1047], 'triangle', 0.05, 0.16, 0.3); },
+    omen() { for (const [w, f] of [[0, 62], [0.9, 62], [1.8, 58], [2.6, 58], [3.2, 55]]) { this.note(f, 0.7, 'sine', 0.24, w, f * 0.6); this.hiss(0.7, 0.09, 'lowpass', 160, 50, w); } this.hiss(4.4, 0.05, 'lowpass', 120, 700, 0, 3.6); },
+    giant(tier) { this.hiss(1.1, 0.1, 'bandpass', 900, 200); const base = { mythic: 147, divine: 262, cosmic: 110 }[tier]; for (const k of tier === 'mythic' ? [1, 1.5, 2, 2.4, 3] : [1, 1.5, 2, 2.5, 3, 4]) this.note(base * k, 1.7, k > 2 ? 'triangle' : 'sawtooth', k > 2 ? 0.045 : 0.03, k * 0.05); if (tier !== 'mythic') this.tune([1047, 1319, 1568, 2093, 2637], tier === 'cosmic' ? 'sine' : 'triangle', 0.035, 0.12, 0.4, 0.3); },
+    growl() { this.note(96, 0.3, 'sawtooth', 0.06, 0, 74); },
+    roar() { this.note(120, 0.7, 'sawtooth', 0.085, 0, 52); this.note(181, 0.6, 'square', 0.035, 0.03, 70); this.hiss(0.7, 0.12, 'bandpass', 700, 160); },
     munch() { this.note(500, 0.05, 'sine', 0.05, 0, 760); },
     thunder() { this.hiss(1.9, 0.11, 'lowpass', 420, 60, 0.35, 0.12); this.hiss(0.5, 0.06, 'lowpass', 900, 120, 0.3); },
     // Quiet sounds of the place: rain, wind, crickets, birds, waves.
@@ -810,6 +858,226 @@
     },
   };
 
+  /* The giants, the fish of the three tiers above legendary. They are painted bigger than the others, so they have more to look at. */
+  const RAINBOW = ['#ff5c6e', '#ff9f2e', '#ffe14a', '#5fd66a', '#4fb4ff', '#a56bf0'];
+  Object.assign(ART, {
+    // Pine Lake: a fish with the head of a moose.
+    moose(a, t) {
+      const e = '#33200f', nod = Math.sin(t * 2.2) * 0.04, antler = (x, y, s) => {
+        g.save(); g.translate(x, y); g.scale(s, 1); g.rotate(0.06);
+        const p = [-4, 3, 0, -9, 4, -17, 1, -30, 6, -41, 11, -31, 15, -32, 19, -46, 24, -33, 28, -32, 34, -42, 36, -28, 45, -32, 40, -19, 47, -15, 36, -10, 24, -8, 12, -7, 6, 4];
+        path(p); fill(mono || shade(0, -44, 0, 2, '#ffeec4', '#e2bd7c')); stroke(e, 2.8); if (!mono) { g.beginPath(); for (const [x1, y1, x2, y2] of [[10, -15, 7, -32], [15, -16, 19, -36], [21, -15, 32, -34], [24, -13, 40, -22]]) { g.moveTo(x1, y1); g.lineTo(x2, y2); } stroke('rgba(120,78,30,.38)', 1.8); }
+        g.restore();
+      };
+      tail('fan', 25, 7, '#d99a52', '#8f5a2c', e, 2.8, t);
+      for (const [x, s] of [[-22, 1], [4, 1.1]]) { curve([x - 8, 14, x - 14, 24 + 6 * s, x - 9, 24 + 10 * s, x + 6, 24 + 8 * s, x + 12, 14]); fill('#d99a52'); stroke(e, 2.8); }
+      body(25, 1, 4, 0.7, 7); fill(mono || shade(0, -25, 0, 25, '#5b3820', [0.4, '#8f5f36'], [0.68, '#8f5f36'], [0.95, '#e2c391'])); stroke(e, 2.8);
+      soft([-42, -5, -37, -16, -28, -23, -20, -34, -10, -31, -2, -38, 8, -31, 14, -22, 4, -13, -8, -19, -20, -13, -32, -9]); fill('#46290f'); stroke(e, 2.6);
+      g.save(); g.translate(20, -8); g.rotate(nod); g.translate(-20, 8);
+      antler(13, -21, -0.92); antler(27, -23, 0.92);
+      for (const [x, s] of [[9, -1], [33, 1]]) { g.save(); g.translate(x, -20); g.rotate(s * (0.9 + Math.sin(t * 5 + s) * 0.08)); el(0, -7, 4.6, 9); fill('#8f5f36'); stroke(e, 2.4); g.restore(); }
+      curve([27, 13, 24, 24, 29 + nod * 30, 32, 36, 26, 38, 13]); g.closePath(); fill('#5b3820'); stroke(e, 2.4); // The skin that hangs from its chin.
+      const head = () => { g.beginPath(); g.moveTo(6, -14); g.bezierCurveTo(8, -30, 30, -31, 38, -19); g.bezierCurveTo(46, -12, 64, -14, 70, -3); g.bezierCurveTo(75, 8, 68, 18, 57, 16); g.bezierCurveTo(48, 14, 44, 18, 34, 18); g.bezierCurveTo(18, 19, 5, 8, 6, -14); g.closePath(); };
+      head(); fill(mono || shade(0, -28, 0, 18, '#7a4c28', '#a8733f')); if (!mono) { g.save(); head(); g.clip(); el(64, 4, 17, 15); fill('#c49260'); el(66, -8, 9, 3.4, 0.3); fill('rgba(255,255,255,.28)'); g.restore(); head(); } stroke(e, 2.8);
+      if (!mono) { eye(29, -9, 6.6, { edge: e }); el(63, -1, 2.4, 3.6, 0.3); fill(e); el(70, 1, 1.6, 2.8, 0.2); fill(e); g.beginPath(); g.moveTo(68, 11); g.quadraticCurveTo(56, 14, 47, 8); stroke(e, 2.4); cheek(37, 4, 4.6); }
+      g.restore();
+      g.save(); g.translate(-3, 7); g.rotate(0.3 + Math.sin(t * 5) * 0.22); curve([5, -5, -10, -9, -22, 2, -16, 13, -3, 9]); g.closePath(); fill('#d99a52'); stroke(e, 2.6); g.restore();
+    },
+    // Frost Lake: a woolly one with tusks.
+    mammoth(a, t) {
+      const e = '#33180e', v = Math.sin(t * 2.4), fur = (x, y, rx, ry, n, d, k = 0) => { g.beginPath(); for (let i = 0; i <= n * 2; i++) { const an = i / n * Math.PI + k, q = i % 2 ? 1 : 1 + d; g[i ? 'lineTo' : 'moveTo'](x + Math.cos(an) * rx * q, y + Math.sin(an) * ry * q); } g.closePath(); };
+      const tusk = (dy, c) => { tube([[32, 12 + dy, 5], [44, 26 + dy, 4.8], [60, 32 + dy, 4], [75, 26 + dy, 2.8], [83, 13 + dy, 0.8]]); fill(c); stroke(e, 2.6); };
+      g.save(); g.translate(2, 0); tail('fan', 27, 10, '#c9743a', '#8a4424', e, 2.8, t); g.restore();
+      for (const x of [-22, 6]) { g.save(); g.translate(x, 24); g.rotate(0.35 + Math.sin(t * 4 + x) * 0.2); curve([10, -6, 6, 14, -4, 20, -18, 20, -16, 8, -12, -4, -8, -8]); g.closePath(); fill('#8a4424'); stroke(e, 2.6); if (!mono) for (const q of [-15, -10, -5]) { el(q, 14.6, 2.4, 3); fill('#fff3d2'); } g.restore(); }
+      g.save(); g.translate(8, -5); tusk(0, '#e8d3a0'); g.restore();
+      fur(-6, 0, 43, 31, 17, 0.12); fill(mono || shade(0, -34, 0, 34, '#7a3a1e', '#b0643a', '#8a4424')); stroke(e, 2.8);
+      if (!mono) { g.beginPath(); for (const [x, y] of [[-34, -8], [-24, 4], [-12, -14], [-16, 14], [-32, 12], [-2, 20], [-22, -20]]) { g.moveTo(x, y); g.quadraticCurveTo(x - 1, y + 5, x - 5, y + 8); g.moveTo(x + 5, y - 1); g.quadraticCurveTo(x + 4, y + 4, x, y + 7); } stroke('rgba(60,24,10,.35)', 2); }
+      soft([-40, -17, -34, -33, -20, -38, -8, -35, 0, -30, -8, -25, -16, -28, -26, -23, -34, -20]); fill('#ffffff'); stroke('#7fa6cc', 2.2); // Snow on its back.
+      // The trunk swings.
+      tube([[38, 0, 11], [54, 5, 8.6], [67, 3, 7.2], [76 + v, -8, 6.2], [79 + v * 2, -20, 5.4], [74 + v * 3, -30, 5], [65 + v * 3, -33, 4.4]]); fill('#b0643a'); stroke(e, 2.8); if (!mono) { g.beginPath(); for (const [x, y, x2, y2] of [[53, 12, 55, -2], [62, 10, 62, -3], [72, 2, 65, -6], [81 + v, -8, 71 + v, -11]]) { g.moveTo(x, y); g.lineTo(x2, y2); } stroke('rgba(60,24,10,.4)', 2); }
+      fur(24, -12, 25, 27, 15, 0.1, 0.1); fill(mono || shade(0, -40, 0, 14, '#8a4424', '#c47844')); stroke(e, 2.8);
+      soft([6, -31, 4, -45, 14, -50, 22, -47, 30, -52, 42, -46, 47, -36, 42, -25, 37, -34, 31, -26, 25, -35, 18, -27, 13, -34]); fill('#7a3a1e'); stroke(e, 2.6); // Its hair.
+      g.save(); g.translate(8, -14); g.rotate(0.12 + v * 0.08); soft([4, -12, -12, -13, -20, 2, -13, 19, -2, 14, 5, 4]); fill('#9a4e2a'); stroke(e, 2.6); if (!mono) { soft([0, -6, -9, -6, -13, 3, -9, 12, -2, 8]); fill('#e8a07c'); } g.restore();
+      tusk(1, '#fff6dc');
+      if (!mono) { eye(33, -13, 6.4, { edge: e }); cheek(26, 0, 4.6); g.beginPath(); g.moveTo(24, -24); g.quadraticCurveTo(31, -28, 38, -24); stroke(e, 3); }
+    },
+    // Misty Marsh: a turtle that carries an island.
+    turtle(a, t) {
+      const e = '#1f3a1c', v = Math.sin(t * 2.6), flip = (x, y, s, k) => { g.save(); g.translate(x, y); g.rotate(k); g.scale(s, s); curve([8, -6, -2, 14, -22, 30, -34, 30, -28, 18, -22, 4, -10, -8]); g.closePath(); fill(mono || shade(0, 0, -20, 30, '#9ac85a', '#5f9440')); stroke(e, 2.8); if (!mono) for (const [px, py, r] of [[-14, 8, 3], [-20, 16, 2.6], [-8, 2, 2.4]]) { el(px, py, r); fill('rgba(46,92,34,.4)'); } g.restore(); };
+      path([-46, 10, -64, 4 + v * 2, -48, 17]); fill('#7fb04c'); stroke(e, 2.6);
+      flip(-24, 14, 0.72, 0.1 - v * 0.22); g.save(); g.globalAlpha *= 1; flip(26, 12, 0.9, -0.35 + v * 0.3); g.restore();
+      // The neck and the head.
+      tube([[30, 8, 9], [46, 4, 8.6], [57, -5, 9]]); fill(mono || '#8fbf52'); stroke(e, 2.8);
+      soft([50, 2, 60, 6, 72, 4, 73, 12, 65, 22, 60, 13, 55, 18, 50, 10]); fill('#5aa843'); stroke(e, 2.4); // A beard of moss.
+      const head = () => soft([46, -8, 48, -20, 60, -23, 72, -17, 80, -6, 74, 4, 60, 6, 49, 3]);
+      head(); fill(mono || shade(0, -22, 0, 6, '#a8d468', '#7fb04c')); stroke(e, 2.8);
+      if (!mono) { eye(62, -9, 6, { edge: e, lid: 0.36, skin: '#a8d468' }); g.beginPath(); g.moveTo(79, -3); g.quadraticCurveTo(70, 2, 62, 0); stroke(e, 2.2); el(76, -9, 1.3); fill(e); cheek(55, -1, 3.8); g.beginPath(); g.moveTo(55, -18); g.quadraticCurveTo(62, -22, 69, -17); stroke('#e9f2da', 4); }
+      // The shell, with the island on top of it.
+      el(-6, 13, 45, 12); fill('#e6d59a'); stroke(e, 2.8);
+      const shell = () => { g.beginPath(); g.moveTo(-52, 11); g.bezierCurveTo(-50, -34, 38, -34, 40, 11); g.quadraticCurveTo(-6, 21, -52, 11); g.closePath(); };
+      shell(); fill(mono || shade(0, -24, 0, 16, '#7a8a3c', '#54632a')); if (!mono) { g.save(); shell(); g.clip(); for (const [x, y] of [[-34, 2], [-6, 2], [22, 2], [-20, 14], [8, 14], [-48, 14], [36, 14]]) { path([x - 13, y, x - 7, y - 10, x + 7, y - 10, x + 13, y, x + 7, y + 10, x - 7, y + 10]); fill('rgba(190,196,90,.3)'); stroke('rgba(38,54,20,.55)', 2.2); } g.restore(); shell(); } stroke(e, 2.8);
+      soft([-46, -8, -48, -16, -38, -26, -24, -31, -6, -33, 12, -31, 26, -25, 36, -14, 33, -7, 26, -13, 16, -9, 6, -16, -6, -10, -18, -16, -28, -9, -38, -12]); fill(mono || shade(0, -34, 0, -6, '#86d85a', '#4f9e3e')); stroke(e, 2.6);
+      const pine = (x, y, h) => { path([x - 2, y, x - 2, y - h * 0.3, x + 2, y - h * 0.3, x + 2, y]); fill('#6b4526'); stroke(e, 2); for (let i = 0; i < 3; i++) { const b = y - h * (0.2 + i * 0.24), q = h * (0.3 - i * 0.06); path([x - q, b, x, b - h * 0.4, x + q, b]); fill(i % 2 ? '#3f9a58' : '#2f8048'); stroke(e, 2.2); } };
+      pine(-28, -27, 32); pine(20, -27, 25);
+      path([-15, -29, -15, -43, 5, -43, 5, -29]); fill('#c98a52'); stroke(e, 2.4); path([-20, -42, -5, -56, 10, -42]); fill('#d8483e'); stroke(e, 2.4); path([-8, -29, -8, -38, -2, -38, -2, -29]); fill('#4a2a1a'); if (!mono) { g.fillStyle = '#ffe58a'; g.fillRect(-13, -39.4, 4, 4.6); g.fillRect(-0.4, -39.4, 4, 4.6); for (let i = 0; i < 3; i++) { const k = (t * 0.4 + i / 3) % 1; el(2 + Math.sin(k * 5 + i) * 3 - k * 8, -54 - k * 22, 2.4 + k * 4); fill('rgba(255,255,255,' + (0.75 * (1 - k)).toFixed(2) + ')'); } }
+      flip(10, 17, 1, -0.25 - v * 0.3);
+    },
+    // Coral Bay: a pirate with eight arms.
+    captain(a, t) {
+      const side = '#9a62e8', back = '#6a37b8', e = '#2a1250', arm = (p, c) => { tube(p); fill(mono || c); stroke(e, 2.8); }, w = (i, k = 1) => Math.sin(t * 2.6 + i) * 4 * k;
+      // The arms behind, then the ones in front. One has a hook, one holds a sword.
+      arm([[-10, 12, 9], [-32, 16, 7.4], [-50, 8 + w(0), 5.8], [-64, -6 + w(0), 4.6], [-60, -20 + w(0), 3.6]], back);
+      if (!mono) stroke(e, 2.8); g.save(); g.translate(-59, -23 + w(0)); g.beginPath(); g.arc(1, -10, 8, 1.2, 4.9); stroke(e, 7); stroke('#ffd23f', 3.4); path([-6, 0, 6, 0, 5, 7, -5, 7]); fill('#8a5a34'); stroke(e, 2.2); g.restore();
+      arm([[-14, 14, 9], [-30, 28, 7.4], [-48, 32 + w(1), 5.6], [-64, 26 + w(2), 3.6], [-70, 17 + w(2), 1.8]], back); arm([[24, 14, 9], [38, 28, 7], [54, 34 + w(3), 5], [68, 27 + w(3), 2.6]], back);
+      g.save(); g.translate(62, -4 + w(4, 0.7)); g.rotate(0.12 + Math.sin(t * 2.6 + 4) * 0.12); curve([-2, -4, 20, -22, 24, -50, 34, -26, 8, 4]); g.closePath(); fill(mono || shade(0, 0, 26, -40, '#aebfd6', '#ffffff')); stroke(e, 2.6); path([-8, -7, -3, -12, 13, 5, 7, 9]); fill('#ffd23f'); stroke(e, 2.4); g.restore();
+      arm([[24, 8, 9], [42, 15, 7.4], [57, 12 + w(4, 0.5), 6], [62, 0 + w(4, 0.7), 5.4]], side);
+      arm([[-8, 18, 9], [-16, 36, 7.2], [-32, 46 + w(5), 5], [-46, 42 + w(5), 2.6]], side); arm([[6, 20, 9], [6, 38, 7.2], [16, 50 + w(6), 5], [30, 48 + w(6), 2.6]], side); arm([[16, 18, 8], [26, 34, 6.4], [40, 44 + w(7), 4.4], [50, 40 + w(7), 2.2]], side);
+      if (!mono) for (const [x, y, r] of [[-17, 38, 2.2], [-26, 44, 1.9], [8, 41, 2.2], [15, 49, 1.9], [27, 37, 2], [35, 42, 1.7]]) { el(x, y, r); fill('#e3caff'); }
+      const head = () => { g.beginPath(); g.moveTo(-24, 16); g.bezierCurveTo(-46, -6, -36, -48, 4, -48); g.bezierCurveTo(44, -48, 50, -6, 33, 14); g.quadraticCurveTo(4, 30, -24, 16); g.closePath(); };
+      head(); fill(mono || shade(0, -48, 0, 24, '#b98aff', side, back)); if (!mono) { g.save(); head(); g.clip(); for (const [x, y, r] of [[-26, -14, 4], [-20, -4, 3], [-28, 0, 2.4]]) { el(x, y, r); fill('rgba(74,32,140,.4)'); } g.restore(); head(); } stroke(e, 2.8);
+      // The hat.
+      soft([-34, -26, -42, -36, -30, -44, -18, -58, 6, -68, 30, -60, 40, -46, 52, -42, 46, -29, 26, -33, 4, -37, -18, -32]); fill('#2a2438'); stroke(e, 2.8); if (!mono) { curve([-35, -30, -16, -38, 4, -42, 28, -38, 47, -34]); stroke('#ffd23f', 3.4); el(6, -52, 7.4, 6.6); fill('#fff'); rr(1.6, -48, 8.8, 5.6, 1.6); fill('#fff'); for (const x of [3, 9]) { el(x, -52, 1.9, 2.3); fill('#2a2438'); } g.beginPath(); g.moveTo(-6, -43.6); g.lineTo(18, -57); g.moveTo(-6, -57); g.lineTo(18, -43.6); g.globalCompositeOperation = 'destination-over'; g.globalCompositeOperation = 'source-over'; }
+      if (mono) return;
+      eye(24, -13, 8, { edge: e, brow: 1 }); g.beginPath(); g.moveTo(-30, -25); g.lineTo(-4, -14); g.lineTo(12, -28); stroke('#1c1433', 3); soft([-11, -21, 6, -21, 6, -10, -3, -3, -11, -10]); fill('#1c1433'); stroke(e, 2);
+      g.beginPath(); g.moveTo(-6, 5); g.quadraticCurveTo(12, 19, 31, 2); g.quadraticCurveTo(12, 11, -6, 5); g.closePath(); fill('#fff'); stroke(e, 2.4); path([12, 9.6, 17, 9, 17, 14, 12.6, 14.6]); fill('#ffd23f'); stroke(e, 1.4); cheek(-14, 2, 4.4); cheek(36, -2, 3.4);
+    },
+    // Ember Lake: a dinosaur with a tail of fire.
+    rex(a, t) {
+      const side = '#5f3d50', back = '#38212f', e = '#1a0c16', bite = 0.1 + 0.1 * Math.sin(t * 3);
+      tail('fire', 26, 9, '#ff5a1f', '#ffe14a', e, 2.8, t);
+      for (const [x, y, s, k] of [[-38, -9, 0.7, -0.5], [-26, -14, 0.9, -0.4], [-13, -18, 1.1, -0.3], [1, -24, 1.15, -0.2], [14, -32, 1, -0.12]]) { g.save(); g.translate(x, y); g.rotate(k + Math.sin(t * 6 + x) * 0.08); g.scale(s, s); curve([-7, 6, -12, -8, -3, -22, 8, -10, 7, 6]); g.closePath(); fill(mono || shade(0, -20, 0, 6, '#ffe14a', '#ff5a1f')); stroke(e, 2.6); g.restore(); }
+      for (const [x, k] of [[-20, 0.2], [2, 0.35]]) { g.save(); g.translate(x, 14); g.rotate(k + Math.sin(t * 5 + x) * 0.2); curve([9, -4, 7, 15, -4, 24, -19, 26, -16, 12, -10, -2, -6, -6]); g.closePath(); fill(back); stroke(e, 2.6); if (!mono) for (const q of [-16, -10, -4]) { path([q - 2.4, 20, q + 2.4, 20, q - 1, 27]); fill('#fff3d2'); } g.restore(); }
+      const trunk = () => { g.beginPath(); g.moveTo(34, 8); g.bezierCurveTo(24, 24, -6, 26, -50, 8); g.lineTo(-50, -7); g.bezierCurveTo(-26, -14, -8, -28, 16, -32); g.lineTo(34, 8); g.closePath(); };
+      trunk(); fill(mono || shade(0, -28, 0, 22, back, side, '#b8705a')); if (!mono) { g.save(); trunk(); g.clip(); SKIN.cracks(24, '#ff8a2a'); g.restore(); trunk(); } stroke(e, 2.8);
+      // The lower jaw opens and shuts.
+      path([20, 0, 62, -10, 57, 8 + bite * 40, 30, 12]); fill('#5b1230'); if (!mono) { el(44, 6 + bite * 26, 13, 4, bite); fill('#e0607c'); }
+      g.save(); g.translate(22, 0); g.rotate(bite); g.translate(-22, 0); curve([16, 0, 30, 3, 58, 3, 68, 4, 62, 13, 44, 20, 22, 15]); g.closePath(); fill(mono || shade(0, 0, 0, 18, side, '#b8705a')); stroke(e, 2.8); if (!mono) for (const x of [38, 46, 54, 61]) { path([x - 2.8, 3.4, x + 2.8, 3.4, x + 0.4, -4]); fill('#fff'); stroke(e, 1.2); } g.restore();
+      const top = () => { g.beginPath(); g.moveTo(6, -14); g.bezierCurveTo(8, -38, 26, -44, 40, -40); g.bezierCurveTo(48, -38, 52, -32, 60, -30); g.bezierCurveTo(74, -28, 78, -18, 75, -8); g.quadraticCurveTo(52, -3, 32, 2); g.quadraticCurveTo(22, 6, 14, 3); g.quadraticCurveTo(6, -2, 6, -14); g.closePath(); };
+      if (!mono) for (const [x, y, d] of [[70, -7, 9], [62, -5.4, 7], [54, -4, 8], [46, -2, 6.4], [39, -0.6, 5.4]]) { path([x - 3, y - 2, x + 3, y - 2.4, x, y + d]); fill('#fff'); stroke(e, 1.2); }
+      top(); fill(mono || shade(0, -40, 0, 4, back, side)); if (!mono) { g.save(); top(); g.clip(); g.beginPath(); for (const p of [[16, -34, 22, -27, 18, -20, 24, -12], [66, -28, 62, -21, 67, -14]]) { g.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); } stroke('rgba(255,138,42,.4)', 5); stroke('#ff9a2a', 1.8); g.restore(); top(); } stroke(e, 2.8);
+      if (!mono) { eye(39, -26, 6.8, { edge: e, brow: 1, white: '#ffe13a' }); el(69, -23, 1.9, 2.6, 0.4); fill('#ff9a2a'); }
+      // Such small arms.
+      for (const [x, y, s] of [[22, 13, 0.9], [14, 16, 1]]) { g.save(); g.translate(x, y); g.rotate(Math.sin(t * 9 + x) * 0.3); g.scale(s, s); tube([[-3, -3, 4.4], [3, 6, 3.6], [11, 6, 3]]); fill(side); stroke(e, 2.4); for (const q of [-0.5, 0.4]) { path([12, 6 + q * 5 - 1.4, 12, 6 + q * 5 + 1.6, 17, 6 + q * 7]); fill('#fff3d2'); stroke(e, 1); } g.restore(); }
+    },
+    // The Deep: the biggest shark there ever was.
+    megalodon(a, t) {
+      const side = '#56749a', back = '#26395c', belly = '#f1f6fb', e = '#0f1a30', h = 27, open = 0.5 + 0.5 * Math.sin(t * 2.4);
+      g.save(); g.translate(0, -2); tail('shark', 27, 6, '#3f5a80', '#26395c', e, 2.8, t); g.restore();
+      curve([-16, -20, -12, -44, -14, -52, 8, -46, 18, -22]); g.closePath(); fill(mono || shade(0, -50, 0, -20, back, side)); stroke(e, 2.8); curve([-42, -9, -44, -18, -46, -21, -36, -18, -30, -11]); g.closePath(); fill(back); stroke(e, 2.6);
+      curve([-34, 9, -40, 20, -42, 23, -30, 20, -24, 12]); g.closePath(); fill('#3f5a80'); stroke(e, 2.6);
+      const jaw = 17 + open * 6, skin = () => { g.beginPath(); g.moveTo(-50, -6); g.bezierCurveTo(-30, -12, -20, -h, 8, -h - 1); g.bezierCurveTo(36, -h - 1, 56, -22, 64, -9); g.quadraticCurveTo(66, -5, 58, -4); g.quadraticCurveTo(38, -3, 26, 4); g.quadraticCurveTo(36, jaw - 6, 53, jaw - 2); g.quadraticCurveTo(56, jaw + 4, 46, jaw + 7); g.bezierCurveTo(26, 33, -10, 30, -50, 6); g.closePath(); };
+      if (!mono) { path([60, -5, 26, 4, 34, jaw, 54, jaw - 1, 56, 6]); fill('#5b1230'); el(40, jaw - 4, 11, 4, 0.2); fill('#e0607c'); }
+      skin(); fill(mono || shade(0, -h, 0, 30, back, [0.34, side], [0.5, side], [0.6, belly])); if (!mono) { g.save(); skin(); g.clip(); for (const [x, y, l] of [[-22, -12, 9], [-17, -10, 7], [16, -20, 8]]) { g.beginPath(); g.moveTo(x, y); g.lineTo(x + 5, y + l); stroke('rgba(214,228,244,.55)', 2); } el(0, -20, 34, 4, 0.05); fill('rgba(255,255,255,.24)'); g.restore(); skin(); } stroke(e, 2.8);
+      if (!mono) {
+        for (const [x, y, d] of [[57, -4, 9], [50, -3.4, 8], [43, -1.8, 7.4], [36, 0.6, 6.4], [30, 3, 5]]) { path([x - 3.2, y - 1, x + 3.2, y - 1.4, x - 0.4, y + d]); fill('#fff'); stroke(e, 1.1); }
+        for (const [x, y, d] of [[51, jaw - 1.6, 8], [44, jaw - 2.6, 7.4], [37, jaw - 4.8, 6.4]]) { path([x - 3, y + 1, x + 3, y + 1.4, x + 0.4, y - d]); fill('#fff'); stroke(e, 1.1); }
+        g.beginPath(); for (const x of [14, 8, 2, -4]) { g.moveTo(x + 2, -9); g.quadraticCurveTo(x - 4, 1, x + 1, 11); } stroke('rgba(15,26,48,.6)', 2.4); eye(40, -14, 5.4, { edge: e, brow: 1 }); el(57, -13, 1.6, 1.2, 0.5); fill(e);
+      }
+      g.save(); g.translate(-2, 15); g.rotate(0.12 + Math.sin(t * 2.4) * 0.14); curve([12, -6, 0, 14, -18, 32, -20, 18, -10, -2]); g.closePath(); fill(mono || shade(0, -4, -10, 28, side, back)); stroke(e, 2.8); g.restore();
+      // A small friend, to show how big it is.
+      const fx = 26 + Math.sin(t * 1.2) * 5, fy = 40 + Math.sin(t * 3) * 2; path([fx - 6, fy, fx - 13, fy - 5, fx - 11, fy, fx - 13, fy + 5]); fill('#ffb02e'); stroke(e, 1.8); el(fx, fy, 7.4, 4.6); fill('#ffd23f'); stroke(e, 1.8); if (!mono) { g.beginPath(); g.moveTo(fx - 1, fy - 4); g.lineTo(fx - 1, fy + 4); stroke('#3a4a6a', 2); el(fx + 4, fy - 1, 1.2); fill(INK); }
+    },
+    // Divine: the sun itself, as a dragon.
+    sundragon(a, t) {
+      const hx = 44, hy = -Math.sin(t * 4.4) * 1.5; if (!mono) glow(hx - 4, hy, 78, '#ffe27a', 0.6);
+      g.save(); g.translate(hx - 6, hy); g.rotate(t * 0.25); for (let i = 0; i < 12; i++) { g.rotate(TAU / 12); path([-5, -30, 5, -30, 0, i % 2 ? -41 : -47]); fill(i % 2 ? '#ffb52e' : '#ffd84a'); stroke('#a85a08', 2); } el(0, 0, 31); fill(mono || shade(0, -30, 0, 30, '#fff3b0', '#ffc93c')); stroke('#a85a08', 2.4); g.restore();
+      const e = '#7a3206', N = 13, p = [], flame = (x, y, k, s, c) => { g.save(); g.translate(x, y); g.rotate(k); g.scale(s, s); curve([-7, 5, -16, -8, -8, -24, 6, -14, 8, 5]); g.closePath(); fill(c); stroke(e, 2.6); g.restore(); };
+      for (let i = 0; i <= N; i++) { const u = i / N; p.push([hx - u * 150, Math.sin(u * 7.6 - t * 4.4) * (1.5 + u * 16), 11.5 * (1 - u * u * 0.8)]); }
+      const turn = (i) => Math.atan2(p[i - 1][1] - p[Math.min(N, i + 1)][1], p[i - 1][0] - p[Math.min(N, i + 1)][0]), v = Math.sin(t * 6) * 0.12;
+      for (const [k, s, c] of [[-2.5, 1.15, '#ff5a2a'], [-0.75, 1.15, '#ff5a2a'], [-1.62, 1.5, '#ffb02e']]) flame(p[N][0], p[N][1], k + v + turn(N), s, c);
+      for (let i = N - 1; i > 1; i--) { const [x, y, r] = p[i], k = turn(i); flame(x + Math.sin(k) * r * 0.7, y - Math.cos(k) * r * 0.7, k - 0.25 + v, 0.5 + r / 22, i % 2 ? '#ff5a2a' : '#ff8a2a'); }
+      for (const i of [3, 8]) { const [x, y, r] = p[i], q = Math.sin(t * 4.4 + i) * 3; tube([[x, y + r * 0.6, 4.6], [x - 5 + q, y + r + 8, 3.8], [x + 3 + q, y + r + 14, 3.4]]); fill('#ffb52e'); stroke(e, 2.4); if (!mono) for (const d of [-0.2, 0.5, 1.2]) { path([x + 3 + q, y + r + 12, x + 3 + q + Math.cos(d) * 9, y + r + 14 + Math.sin(d) * 7, x + 2 + q, y + r + 17]); fill('#fff3d2'); stroke(e, 1.2); } }
+      tube(p); fill(mono || shade(hx, 0, -110, 0, '#ffd23f', '#ff9a1f')); stroke(e, 2.8);
+      if (!mono) { tube(p.map(([x, y, r]) => [x, y + r * 0.52, Math.max(0.4, r * 0.36)])); fill('#fff6c8'); g.beginPath(); for (let i = 2; i < N; i += 0.5) { const j = Math.floor(i), f = i - j, x = p[j][0] + (p[j + 1][0] - p[j][0]) * f, y = p[j][1] + (p[j + 1][1] - p[j][1]) * f, r = p[j][2]; g.moveTo(x + 2, y - r * 0.55); g.quadraticCurveTo(x - 3, y - r * 0.2, x + 1, y + r * 0.12); } stroke('rgba(160,80,0,.42)', 2); }
+      g.save(); g.translate(hx, hy); EXTRA.sunhead(a, t); g.restore();
+    },
+    // Divine: a whale made of clouds, with a rainbow where others have a fountain.
+    cloudwhale(a, t) {
+      const e = '#5f86bd', v = Math.sin(t * 2.2), puffs = [[-44, -2, 11], [-32, -12, 14], [-15, -20, 17], [5, -23, 18], [25, -17, 17], [39, -4, 15], [36, 9, 12], [-26, 6, 14], [-6, 10, 17], [16, 12, 17], [4, -4, 18], [-20, -6, 13]], cloud = (d) => { g.beginPath(); for (const [x, y, r] of puffs) { g.moveTo(x + r + d, y); g.arc(x, y, r + d, 0, TAU); } };
+      if (!mono) glow(0, -4, 78, '#fff6cf', 0.5);
+      // The rainbow goes up and comes down again.
+      const n = RAINBOW.length; RAINBOW.forEach((c, i) => { for (const s of [-1, 1]) { g.beginPath(); g.moveTo(8 + s * 1.5, -36); g.bezierCurveTo(8 + s * 2, -66 + i * 2.6, 8 + s * (30 - i * 2.8), -68 + i * 2.6, 8 + s * (31 - i * 3), -44 + v); if (i === 0) stroke(e, 7); g.strokeStyle = mono || c; g.lineWidth = 3.4; g.stroke(); } });
+      // The tail: two small clouds.
+      g.save(); g.translate(-52, -4 + v * 2); g.rotate(v * 0.08); for (const d of [2.6, 0]) { g.beginPath(); for (const [x, y, r] of [[2, 2, 8], [-9, -3, 7], [-19, -13, 9], [-28, -20, 6], [-19, 9, 9], [-28, 15, 6]]) { g.moveTo(x + r + d, y); g.arc(x, y, r + d, 0, TAU); } fill(d ? e : mono || '#eaf4ff'); } g.restore();
+      cloud(2.6); fill(e); cloud(0); fill(mono || shade(0, -40, 0, 28, '#ffffff', [0.55, '#ffffff'], '#bfdcff'));
+      if (!mono) { g.save(); cloud(0); g.clip(); el(26, 24, 40, 15, -0.12); fill('#fff3c4'); g.beginPath(); for (let i = 0; i < 4; i++) { g.moveTo(54 - i * 3, 13 + i * 3.4); g.quadraticCurveTo(26, 14 + i * 4, 0 + i * 4, 28); } stroke('rgba(160,130,70,.3)', 1.6); for (const [x, y, r] of [[-20, -16, 9], [4, -26, 10], [-34, 0, 7]]) { g.beginPath(); g.arc(x, y, r, 2.6, 5.2); stroke('rgba(130,170,220,.4)', 2.4); } g.restore(); }
+      g.save(); g.translate(2, 16); g.rotate(0.4 + v * 0.16); for (const d of [2.6, 0]) { g.beginPath(); for (const [x, y, r] of [[-2, 2, 8], [-11, 9, 7.4], [-18, 17, 5.4]]) { g.moveTo(x + r + d, y); g.arc(x, y, r + d, 0, TAU); } fill(d ? e : mono || '#eaf4ff'); } g.restore();
+      // A ring of light over its head.
+      g.beginPath(); g.ellipse(36, -38 + v, 15, 4.6, -0.12, 0, TAU); stroke('#a87a10', 6); stroke('#ffe14a', 3.2);
+      if (mono) return; g.beginPath(); g.arc(34, -5, 6, 3.5, 5.9); stroke(INK, 3); cheek(25, 4, 5); smile(45, 4, 12, INK, 0.5);
+    },
+    // Divine: a unicorn of the sea.
+    unicorn(a, t) {
+      const e = '#8a4f9c', v = Math.sin(t * 4) * 2.4; if (!mono) glow(4, -4, 74, '#ffd6f4', 0.55);
+      // A tail and a mane in all the colours.
+      const strand = (p, c, w) => { curve(p); stroke(e, w + 3.4); stroke(c, w); };
+      RAINBOW.forEach((c, i) => { const s = (i - 2.5) * 7; strand([-44, s * 0.24, -62, s * 0.5 + v, -72, s * 0.9 - v, -80, s * 1.2 - v * 1.6, -94 + Math.abs(s) * 0.4, s * 1.5 + v], c, 5.6); });
+      for (const [x, s] of [[-20, 0.9], [8, 1]]) { curve([x - 8, 12, x - 12, 20 + 8 * s, x - 8, 20 + 12 * s, x + 6, 20 + 8 * s, x + 12, 12]); fill('#ffc3ea'); stroke(e, 2.6); }
+      const p = [[45, -9], [33, -24], [38, -37]]; // The horn grows out of its forehead.
+      body(21, 1.02, 8, 0.75, 6); fill(mono || shade(0, -21, 0, 21, '#ffd9f2', [0.36, '#ffffff'], [0.7, '#ffffff'], '#ffe3c4')); if (!mono) { g.save(); body(21, 1.02, 8, 0.75, 6); g.clip(); SKIN.stars(20, '#ffd84a', 9); SKIN.shine(21); g.restore(); body(21, 1.02, 8, 0.75, 6); } stroke(e, 2.6);
+      const horn = () => path([26, -16, 37, -14, 57, -56]); horn(); fill(mono || shade(28, -14, 57, -56, '#ffb52e', '#fff3a8')); if (!mono) { g.save(); horn(); g.clip(); g.beginPath(); for (let i = 0; i < 7; i++) { const q = -16 - i * 6.4; g.moveTo(22 + i * 3.6, q - 3); g.lineTo(44 + i * 3, q + 5); } stroke('rgba(190,110,10,.6)', 2.2); g.restore(); horn(); } stroke('#a85a08', 2.4);
+      RAINBOW.forEach((c, i) => { const x = 27 - i * 8.4, y = -17 - Math.sin((i + 1) / 7 * Math.PI) * 5; strand([x, y + 3, x - 5, y - 12, x - 15, y - 13 + v * 0.4, x - 24, y - 12 + v * 0.6, x - 28, y - 3 + v], c, 6); });
+      g.save(); g.translate(25, -17); g.rotate(-0.4 + v * 0.02); el(0, -6, 4, 8); fill('#ffffff'); stroke(e, 2.4); if (!mono) { el(0, -5, 1.8, 4.6); fill('#ffb3d9'); } g.restore();
+      if (!mono) { eye(33, -4, 7, { edge: e, c: '#5a2fa8' }); g.beginPath(); for (const [x, y] of [[-6, -8], [-9, -4]]) { g.moveTo(33 + x * 0.75, -4 + y * 0.75); g.lineTo(33 + x * 1.2, -4 + y * 1.3); } stroke(e, 2); cheek(28, 6, 4.4); smile(44, 5, 9, e); }
+      g.save(); g.translate(2, 6); g.rotate(0.25 + Math.sin(t * 6) * 0.25); curve([4, -5, -10, -9, -20, 1, -14, 11, -3, 8]); g.closePath(); fill('#ffc3ea'); stroke(e, 2.4); g.restore();
+      if (!mono) for (let i = 0; i < 4; i++) { const k = (t * 0.5 + i / 4) % 1; spark([-30, 60, 14, -62][i], [30, 14, 38, -28][i] - k * 6, 6 * Math.sin(k * Math.PI)); fill('#fff'); }
+    },
+    // Cosmic: somebody from very far away.
+    ufo(a, t) {
+      const e = '#26304a', bob = Math.sin(t * 3) * 0.04, lights = ['#ff5c8f', '#ffd23f', '#5cffb0', '#4fd8ff'];
+      if (!mono) { g.save(); g.globalAlpha *= 0.4 + 0.1 * Math.sin(t * 5); path([-14, 20, 26, 20, 50, 66, -38, 66]); g.fillStyle = shade(0, 18, 0, 66, 'rgba(150,255,190,.95)', 'rgba(150,255,190,0)'); g.fill(); g.restore(); }
+      g.save(); g.rotate(bob);
+      g.save(); g.translate(1, 7); tail('fork', 26, 8, '#5fe07c', '#1f9a6a', e, 2.8, t); g.restore();
+      // The one who drives it, under a dome of glass.
+      for (const s of [-1, 1]) { const x = 8 + s * 7, tipx = 8 + s * (15 + Math.sin(t * 4 + s) * 2); curve([x, -28, x + s, -40, tipx, -46]); stroke(e, 5); stroke('#5fe07c', 2.2); el(tipx, -47, 3.6); fill(s < 0 ? '#ff5c8f' : '#ffd23f'); stroke(e, 2); }
+      const dome = () => { g.beginPath(); g.moveTo(-24, 0); g.bezierCurveTo(-24, -44, 40, -44, 40, 0); g.closePath(); };
+      dome(); fill(mono || shade(0, -34, 0, 0, 'rgba(190,240,255,.55)', 'rgba(120,200,255,.35)'));
+      if (!mono) { soft([-12, 4, -14, -12, -4, -28, 12, -30, 26, -24, 31, -8, 28, 4]); fill(shade(0, -30, 0, 4, '#8ff09a', '#3fc46a')); stroke(e, 2.6); for (const [x, k] of [[3, 0.35], [21, -0.35]]) { el(x, -13, 6, 8.6, k); fill('#14102a'); el(x + 1.6, -17, 1.9, 2.6); fill('#fff'); } g.beginPath(); g.moveTo(7, -2); g.quadraticCurveTo(13, 3, 19, -2.4); stroke(e, 2.2); }
+      dome(); stroke(e, 2.8); if (!mono) { g.beginPath(); g.moveTo(-17, -9); g.quadraticCurveTo(-15, -25, -3, -30); stroke('rgba(255,255,255,.8)', 3.4); }
+      const plate = () => { g.beginPath(); g.moveTo(62, 8); g.bezierCurveTo(56, -6, -42, -6, -50, 8); g.bezierCurveTo(-34, 27, 46, 27, 62, 8); g.closePath(); };
+      plate(); fill(mono || shade(0, -4, 0, 24, '#f4f8ff', '#aebcd6', '#6f7fa4')); stroke(e, 2.8); if (!mono) { curve([-46, 7, -30, 14, 6, 14, 44, 14, 58, 7]); stroke('rgba(38,48,74,.35)', 2.4); for (let i = 0; i < 6; i++) { const x = -31 + i * 15, y = 12 + Math.sin((i + 0.5) / 6 * Math.PI) * 4, on = (Math.floor(t * 5) + i) % 3 === 0; if (on) glow(x, y, 12, lights[i % 4], 0.8); el(x, y, 4); fill(on ? '#fff' : lights[i % 4]); stroke(e, 2); } }
+      g.restore();
+    },
+    // Cosmic: a whole planet, with its ring and its moon.
+    planet(a, t) {
+      const e = '#43215c', r = 32, tilt = -0.24, ring = (from, to) => { for (const [k, c, w] of [[1, e, 15], [1, '#ffd98a', 9.6], [1.05, '#ff9ac0', 3.4]]) { g.beginPath(); g.ellipse(0, 0, 61 * k, 17 * k, 0, from, to); g.strokeStyle = mono || c; g.lineWidth = w; g.lineCap = 'butt'; g.stroke(); } };
+      const m = t * 0.9, mx = Math.cos(m) * 60, my = Math.sin(m) * 26 - 12, moon = () => { el(mx, my, 8); fill('#e6ecf6'); stroke(e, 2.4); if (!mono) for (const [x, y, q] of [[-2, -2, 2.2], [3, 2, 1.6]]) { el(mx + x, my + y, q); fill('#b4c0d6'); } };
+      if (!mono) glow(0, 0, 76, '#b98aff', 0.5); if (Math.sin(m) < 0) moon();
+      // A tail like the one of a comet.
+      const v = Math.sin(t * 5) * 4; for (const [y, l, c] of [[-13, 62, '#7f6bff'], [13, 66, '#4fd8ff'], [0, 78, '#ff8ad8']]) { curve([-18, y - 9, -40, y * 1.3 - 8, -l, y * 1.6 + v, -40, y * 1.2 + 8, -18, y + 9]); g.closePath(); fill(c); stroke(e, 2.6); }
+      g.save(); g.rotate(tilt); ring(Math.PI - 0.03, TAU + 0.03); g.restore();
+      const ball = () => el(0, 0, r); ball(); fill(mono || '#ffb35c'); if (!mono) { g.save(); ball(); g.clip(); g.rotate(tilt); for (const [y, h, c] of [[-26, 8, '#ff8a5a'], [-13, 7, '#ffd79a'], [0, 9, '#ff9a52'], [13, 7, '#ffe3b0'], [25, 10, '#e06a6a']]) { g.beginPath(); g.moveTo(-40, y); g.quadraticCurveTo(0, y + 7, 40, y); g.lineTo(40, y + h); g.quadraticCurveTo(0, y + h + 7, -40, y + h); g.closePath(); fill(c); } el(-15, 17, 7, 4); fill('#e2554f'); g.rotate(-tilt); el(-12, -16, 34, 34); g.strokeStyle = 'rgba(0,0,0,0)'; const q = g.createRadialGradient(-10, -14, 8, 0, 0, r + 3); q.addColorStop(0, 'rgba(255,255,255,.4)'); q.addColorStop(0.45, 'rgba(255,255,255,0)'); q.addColorStop(1, 'rgba(70,20,90,.5)'); g.fillStyle = q; g.fillRect(-r, -r, r * 2, r * 2); g.restore(); } ball(); stroke(e, 2.8);
+      g.save(); g.rotate(tilt); ring(0, Math.PI); g.restore();
+      if (!mono) { eye(5, -10, 6.8, { edge: e }); eye(21, -11, 6, { edge: e }); smile(15, 0, 10, e, 0.6); cheek(-4, -2, 4); cheek(27, -4, 3); }
+      if (Math.sin(m) >= 0) moon();
+    },
+    // Cosmic: a hole in space. The hardest fish there is.
+    blackhole(a, t) {
+      const r = 25, tilt = -0.3, spin = t * 1.4, hot = ['#5a2fff', '#ff4fc0', '#ff8a2a', '#ffe14a', '#ffffff'];
+      if (!mono) { glow(0, 0, 84, '#ff5ab4', 0.5); glow(0, 0, 52, '#ffb02e', 0.6); }
+      // Two long arms of light turn into it, and stars fall in with them.
+      for (const s of [0, 1]) { const arm = (w) => tube(Array.from({ length: 9 }, (_, i) => { const u = i / 8, k = 24 + u * 46; return [Math.cos(u * 2.7) * k, Math.sin(u * 2.7) * k * 0.74, w * (1 - u) + 0.5]; })); g.save(); g.rotate(spin * 0.45 + s * Math.PI); arm(10); fill('#7a3fff'); arm(6.4); fill('#ff4fc0'); arm(2.6); fill('#ffe9b0'); g.restore(); }
+      if (!mono) for (let i = 0; i < 9; i++) { const k = (t * 0.3 + i / 9) % 1, u = i * 2.4 + k * 5, q = 78 - k * 50; spark(Math.cos(u) * q, Math.sin(u) * q * 0.7, 5.4 * Math.sin(k * Math.PI)); fill(i % 3 ? '#fff' : '#ffe14a'); }
+      const disc = (from, to) => hot.forEach((c, i) => { g.beginPath(); g.ellipse(0, 0, 63 - i * 6, 18 - i * 2.4, 0, from, to); g.strokeStyle = mono || c; g.lineWidth = 9 - i * 1.4; g.lineCap = 'butt'; g.stroke(); });
+      g.save(); g.rotate(tilt); disc(Math.PI - 0.03, TAU + 0.03); g.restore();
+      el(0, 0, r + 6.4); fill('#ff8a2a'); el(0, 0, r + 4.6); fill('#fff3c4'); el(0, 0, r + 1.4); fill('#1a0a2e'); el(0, 0, r); fill(mono || '#05020c');
+      g.save(); g.rotate(tilt); disc(0, Math.PI); g.restore();
+      if (mono) return; const blink = t % 4 < 0.14 ? 0.1 : 1; for (const x of [2, 17]) { glow(x, -9, 13, '#8ff0ff', 0.7); el(x, -9, 4.6, 6.6 * blink); fill('#ffffff'); el(x + 1.2, -8, 2.2, 3.4 * blink); fill('#2a1a6a'); }
+    },
+  });
+  Object.assign(EXTRA, {
+    // The head of the sun dragon, at the front end of its long body (ART.eel).
+    sunhead(a, t) {
+      const e = '#7a3206', v = Math.sin(t * 3);
+      for (const [k, l, c] of [[2.05, 27, '#ff8a2a'], [2.5, 32, '#ff5a2a'], [2.95, 34, '#ff8a2a'], [3.4, 33, '#ff5a2a'], [3.85, 30, '#ff8a2a'], [4.3, 25, '#ff5a2a']]) { g.save(); g.rotate(k + v * 0.06); curve([4, -9, 18, -13, l, -3, 20, 1, 4, 9]); g.closePath(); fill(c); stroke(e, 2.4); g.restore(); }
+      for (const x of [-7, 5]) { curve([x, -12, x - 3, -26, x - 13, -35]); stroke(e, 7); stroke('#fff3d2', 3.4); curve([x - 4, -25, x + 1, -30, x + 1, -37]); stroke(e, 6); stroke('#fff3d2', 2.6); }
+      curve([-17, -8, -10, -21, 6, -19, 15, -18, 20, -11, 33, -12, 38, -4, 39, 4, 30, 8, 14, 18, -10, 15]); g.closePath(); fill(mono || shade(0, -20, 0, 16, '#ffe27a', '#ffb52e')); stroke(e, 2.8);
+      curve([10, 14, 26, 14, 36, 6, 22, 10, 4, 9]); g.closePath(); fill('#fff6c8'); stroke(e, 2.2);
+      curve([32, 4, 48, 6 + v * 2, 58, 16 + v * 4]); stroke(e, 4.6); stroke('#ff5a2a', 2); curve([30, -8, 48, -16 - v * 2, 62, -10 - v * 4]); stroke(e, 4.6); stroke('#ff5a2a', 2);
+      if (mono) return; eye(8, -6, 6.4, { edge: e }); g.beginPath(); g.moveTo(1, -16); g.quadraticCurveTo(9, -20, 16, -14); stroke('#ff5a2a', 4.4); el(33, -6, 1.9, 1.5); fill(e); smile(25, 6, 16, e, 0.3); cheek(3, 5, 4); fang(31, 6, 4, 5);
+    },
+  });
+
   /* ---------- 5. Small things: bait, treasure, signs, the fisher ----------
      Each is painted around 0, 0 and about 40 high, unless it says something else. */
   const LURES = {
@@ -852,6 +1120,13 @@
     palm() { el(0, -4, 44, 11); fill('#ffe0a0'); stroke('#b98a3c', 2.6); palmTree(-4, -8, 70, 0.2); el(24, -11, 7, 5); fill('#8a5a34'); stroke('#4a2c14', 2); },
     volcano(t) { const e = '#2f1a26'; path([-46, 0, -16, -56, 14, -56, 44, 0]); fill('#6a4650'); stroke(e, 3); path([-9, -55, -14, -26, -6, -30, -2, -10, 4, -34, 10, -24, 9, -55]); fill('#ff7a2a'); path([-5, -55, -6, -36, 0, -40, 4, -55]); fill('#ffd23f'); el(-1, -56, 15, 4.4); fill('#ffb02e'); stroke(e, 2.6); for (let i = 0; i < 4; i++) { const k = (t * 0.35 + i / 4) % 1; el(Math.sin(k * 7 + i) * 9, -60 - k * 46, 2.4 + k * 4); fill('rgba(255,' + Math.round(200 - 90 * k) + ',120,' + (0.75 * (1 - k)).toFixed(2) + ')'); } },
     lighthouse(t) { const a = Math.sin(t * 0.9); g.save(); g.globalAlpha *= 0.4; g.beginPath(); g.moveTo(0, -84); g.lineTo(a * 110, -102); g.lineTo(a * 110, -62); g.closePath(); fill(mono || shade(0, 0, a * 110, 0, 'rgba(255,240,170,.95)', 'rgba(255,240,170,0)')); g.restore(); soft([-34, 2, -30, -10, 0, -16, 28, -11, 34, 2]); fill('#6f7a90'); stroke(INK, 2.6); path([-13, -10, -9, -74, 9, -74, 13, -10]); fill('#f7f3ea'); stroke(INK, 2.8); for (const [y, q] of [[-26, -38], [-52, -64]]) { const w = (v) => 13 + (v + 10) * 4 / 64; path([-w(y), y, -w(q), q, w(q), q, w(y), y]); fill('#e0453f'); } g.fillStyle = INK; g.fillRect(-13, -78, 26, 4.6); g.fillStyle = '#ffe58a'; g.fillRect(-7, -91, 14, 13); path([-11, -91, 0, -103, 11, -91]); fill('#e0453f'); stroke(INK, 2.4); },
+    egg(t) { const e = '#4a3524', up = Math.max(0, Math.sin(t * 1.1)) * 9, wob = Math.sin(t * 9) * 0.03 * (up > 0 ? 0 : 1); el(0, -3, 40, 8); fill('#8a6a3c'); stroke(e, 2.6); g.beginPath(); for (let i = 0; i < 9; i++) { const x = -34 + i * 8.4; g.moveTo(x, -1); g.lineTo(x + 7, -9 - (i % 3) * 2); } stroke('#c79a58', 3); g.save(); g.rotate(wob);
+      const cup = (k) => { g.beginPath(); g.moveTo(-25, -30); if (k) { for (const [x, y] of [[-17, -23], [-9, -31], [0, -22], [9, -31], [17, -23], [25, -30]]) g.lineTo(x, y); g.bezierCurveTo(29, 4, -29, 4, -25, -30); } else { for (const [x, y] of [[-17, -23], [-9, -31], [0, -22], [9, -31], [17, -23], [25, -30]]) g.lineTo(x, y); g.bezierCurveTo(22, -76, -22, -76, -25, -30); } g.closePath(); };
+      if (up > 0) { el(0, -26, 21, 7); fill('#2a1a2e'); g.save(); g.translate(0, up - 9); soft([-15, -14, -17, -34, -8, -46, 8, -46, 17, -34, 15, -14]); fill('#7fc850'); stroke('#2f5a22', 2.4); g.restore(); g.save(); g.translate(0, up - 9); for (const x of [-6, 6]) eye(x, -36, 4.8, { edge: '#2f5a22', look: 0 }); g.restore(); }
+      cup(1); fill(shade(-24, 0, 24, 0, '#fff6dc', '#e2cfa2')); stroke(e, 2.8); for (const [x, y, r] of [[-12, -12, 4], [8, -14, 5], [-2, -5, 3], [15, -22, 3]]) { el(x, y, r, r * 0.8); fill('#d97b4a'); } g.save(); g.translate(0, -up * 1.5); g.rotate(up * 0.012); cup(0); fill(shade(-24, 0, 24, 0, '#fff6dc', '#e2cfa2')); stroke(e, 2.8); for (const [x, y, r] of [[-8, -46, 4.4], [9, -42, 3.6], [2, -56, 3]]) { el(x, y, r, r * 0.8); fill('#d97b4a'); } g.restore(); g.restore(); },
+    rainbow(t) { RAINBOW.forEach((c, i) => { g.beginPath(); g.arc(0, -8, 46 - i * 5.4, Math.PI, TAU); if (!i) { stroke(INK, 11); } g.strokeStyle = c; g.lineWidth = 6; g.lineCap = 'butt'; g.stroke(); }); g.beginPath(); g.arc(0, -8, 16, Math.PI, TAU); stroke(INK, 2.4); for (const s of [-1, 1]) for (const d of [2.4, 0]) { g.beginPath(); for (const [x, y, r] of [[0, -8, 11], [-11, -6, 8], [11, -6, 8], [-2, -13, 9]]) { g.moveTo(s * 33 + x + r + d, y); g.arc(s * 33 + x, y, r + d, 0, TAU); } fill(d ? INK : '#ffffff'); } const k = (t * 0.6) % 1; spark(-20 + 40 * ((t * 0.37) % 1), -64 + Math.sin(t * 2) * 6, 8 * Math.sin(k * Math.PI)); fill('#fff'); },
+    rocket(t) { const e = '#33203f', y = -6 + Math.sin(t * 2.2) * 2; for (let i = 0; i < 3; i++) { const k = (t * 1.6 + i / 3) % 1; el(Math.sin(k * 9 + i) * 3, y - 2 + k * 10, 6 * (1 - k) + 2); fill(i % 2 ? 'rgba(255,225,74,.9)' : 'rgba(255,122,42,.9)'); } g.save(); g.translate(0, y);
+      for (const s of [-1, 1]) { curve([15 * s, -34, 32 * s, -22, 29 * s, -2, 21 * s, -9, 13 * s, -10]); g.closePath(); fill('#ff5c6e'); stroke(e, 2.8); } const hull = () => { g.beginPath(); g.moveTo(0, -94); g.bezierCurveTo(24, -72, 23, -30, 13, -6); g.lineTo(-13, -6); g.bezierCurveTo(-23, -30, -24, -72, 0, -94); g.closePath(); }; hull(); fill(shade(-18, 0, 18, 0, '#ffffff', '#c3d2e8')); g.save(); hull(); g.clip(); g.fillStyle = '#ff5c6e'; g.fillRect(-26, -96, 52, 24); g.fillRect(-26, -15, 52, 6); g.restore(); hull(); stroke(e, 3); el(0, -50, 9.6); fill('#4fd8ff'); stroke(e, 3); el(-3, -53, 2.8); fill('#fff'); path([-4, -30, 4, -30, 5, -4, -5, -4]); fill('#ff5c6e'); stroke(e, 2.6); g.restore(); },
     gold(t) { rr(-22, -12, 44, 12, 3); fill('#7a5230'); stroke(INK, 2.6); rr(-16, -20, 32, 9, 2); fill('#9a6a40'); stroke(INK, 2.4); g.save(); g.translate(2, -44); g.rotate(-0.5); g.scale(0.62, 0.62); ART.fish({ c: ['#ffd23f', '#d98f0c', '#fff3b0'], f: '#ffb81f', h: 24, tail: 'flow', ts: 22, top: 'flow', cheek: false, under: [[6, 0.9]] }, 0); g.restore(); spark(20, -66, 6 + 2 * Math.sin(t * 4)); fill('#fff'); },
   };
 
@@ -885,6 +1160,7 @@
     home() { path([-11, 0, 0, -10, 11, 0, 8, 0, 8, 10, -8, 10, -8, 0]); fill('#ffffff'); stroke(INK, 2.4); g.fillStyle = INK; g.fillRect(-2.6, 3, 5.2, 7); },
     lock(c = '#5a4a72') { g.beginPath(); g.arc(0, -4, 6, Math.PI, TAU); g.lineTo(6, 1); g.moveTo(-6, -4); g.lineTo(-6, 1); stroke(c, 3.4); rr(-10, -1, 20, 15, 4); fill(c); el(0, 5, 2.4); fill('#fff'); g.fillStyle = '#fff'; g.fillRect(-1.1, 5, 2.2, 5); },
     cup(c = '#ffc21a') { path([-9, -11, 9, -11, 7, 1, 2, 5, 2, 8, 7, 11, -7, 11, -2, 8, -2, 5, -7, 1]); fill(c); stroke(INK, 2.2); g.beginPath(); g.arc(-9, -6, 4, 1, 4.6); g.moveTo(11, -9.6); g.arc(9, -6, 4, -1.4, 2); stroke(INK, 2); },
+    heart(on = true, c = '#ff3b5c') { const p = () => { g.beginPath(); g.moveTo(0, 9); g.bezierCurveTo(-15, -1, -10, -11, -4.6, -9.6); g.quadraticCurveTo(-1, -9, 0, -5.4); g.quadraticCurveTo(1, -9, 4.6, -9.6); g.bezierCurveTo(10, -11, 15, -1, 0, 9); g.closePath(); }; p(); fill(on ? c : '#5a4a72'); stroke(INK, 2.6); if (on) { el(-5, -5, 2.4, 1.8, -0.5); fill('rgba(255,255,255,.8)'); } },
     clock() { el(0, 1, 11); fill('#fff'); stroke(INK, 2.6); g.beginPath(); g.moveTo(0, 1); g.lineTo(0, -6); g.moveTo(0, 1); g.lineTo(5, 4); stroke(INK, 2.4); rr(-3, -14, 6, 4, 1.4); fill('#ee3f4a'); stroke(INK, 2); },
     back() { g.beginPath(); g.moveTo(4, -8); g.lineTo(-5, 0); g.lineTo(4, 8); stroke(INK, 5); }, next() { g.beginPath(); g.moveTo(-4, -8); g.lineTo(5, 0); g.lineTo(-4, 8); stroke(INK, 5); }, shut() { g.beginPath(); g.moveTo(-7, -7); g.lineTo(7, 7); g.moveTo(7, -7); g.lineTo(-7, 7); stroke(INK, 5); }, tick(c = '#fff') { g.beginPath(); g.moveTo(-6, 0); g.lineTo(-1.6, 5); g.lineTo(7, -6); stroke(c, 4); },
   };
@@ -1075,15 +1351,24 @@
   const GLOOM = { clouds: 0.22, rain: 0.42, storm: 0.6, fog: 0.3, snow: 0.2, ash: 0.34, rainbow: 0.06, lava: 0.12 };
   const COVER = { clear: 0.22, clouds: 0.85, rain: 0.95, storm: 1, fog: 0.4, snow: 0.7, ash: 0.7, rainbow: 0.4, lava: 0.35, aurora: 0, stars: 0 };
 
+  // What a giant does to the light. sky and sea: the colours from the top to the bottom. n and d: as dark or as red as that.
+  const OMEN = {
+    mythic: { sky: ['#260a1e', '#e0482c'], sea: ['#8a3446', '#1c0a1e'], n: 0.42, d: 0.7 },
+    divine: { sky: ['#5fb0ff', '#fff2b8'], sea: ['#7fd6f0', '#2f77b8'], n: 0, d: 0.12 },
+    cosmic: { sky: ['#0a0430', '#6a35b0'], sea: ['#4a34b4', '#0b0530'], n: 0.8, d: 0 },
+  };
+
   /* The world around the lake: the place, the hour and the weather, and everything in the picture that moves by itself.
      mood: how much there is of every weather (0 to 1), so that one fades into the next. */
   const world = {
-    place: 'pine', hour: 9, sky: 'clear', mood: { clear: 1 }, t: 0, clouds: [], flash: 0, bolt: null, bang: 3, fall: [], embers: [], streak: null, wind: 0, shape: '',
+    place: 'pine', hour: 9, sky: 'clear', mood: { clear: 1 }, t: 0, clouds: [], flash: 0, bolt: null, bang: 3, omen: null, fall: [], embers: [], streak: null, wind: 0, shape: '',
     // Straight to this weather, without a change that can be seen.
     set(place, hour, sky) { if (place !== this.place) Arcade.dropLayers((k) => /^fish\/(far|under|sky|swim)/.test(k)); this.place = place; this.hour = hour; this.sky = sky; this.mood = { [sky]: 1 }; this.embers = []; this.streak = null; this.bolt = null; this.flash = 0; },
+    // The sky of a giant: it comes and goes slowly. now: at once.
+    giant(tier, now) { if (tier) { if (!this.omen || this.omen.tier !== tier) this.omen = { tier, k: 0 }; this.omen.on = true; } else if (this.omen) { this.omen.on = false; if (now) this.omen = null; } },
     of(...ids) { return ids.reduce((s, k) => s + (this.mood[k] || 0), 0); },
     sum(table) { let s = 0; for (const k in this.mood) s += (table[k] || 0) * this.mood[k]; return s; },
-    light() { return lightAt(this.hour); },
+    light() { const L = lightAt(this.hour), o = this.omen; if (!o) return L; const w = OMEN[o.tier]; return { n: L.n + (w.n - L.n) * o.k, d: L.d + (w.d - L.d) * o.k }; },
     fit() { // The things that float around fill the new shape of the screen.
       const key = V.W + 'x' + V.H; if (key === this.shape) return; this.shape = key; const n = Math.round(6 + V.W / 120);
       this.clouds = Array.from({ length: n }, (_, i) => ({ x: (i + rand(0, 0.8)) / n * (V.W + 160) - 80, y: rand(0.08, 0.5) * V.SURF, s: rand(0.55, 1.15), v: rand(4, 10), at: (i * 7 % n + 0.5) / n }));
@@ -1091,6 +1376,7 @@
     },
     update(dt) {
       this.fit(); this.t += dt;
+      if (this.omen) { const o = this.omen; o.k = clamp(o.k + (o.on ? dt : -dt) / 2.4, 0, 1); if (!o.on && !o.k) this.omen = null; }
       if (!this.mood[this.sky]) this.mood[this.sky] = 0; for (const k in this.mood) { const m = this.mood[k] + (k === this.sky ? dt : -dt) / 2.6; if (m <= 0 && k !== this.sky) delete this.mood[k]; else this.mood[k] = clamp(m, 0, 1); }
       const storm = this.of('storm'); for (const c of this.clouds) { c.x += c.v * (1 + storm * 2) * dt; if (c.x > V.W + 90) { c.x = -110; c.y = rand(0.08, 0.5) * V.SURF; } }
       this.flash = Math.max(0, this.flash - dt * 2.4); if (this.bolt && (this.bolt.life -= dt) <= 0) this.bolt = null;
@@ -1100,31 +1386,31 @@
       const hot = SCENE[this.place].vents ? 0.5 + this.of('lava') * 14 : 0;
       if (hot && Math.random() < dt * hot) { const x = V.W * 0.66, y = V.SURF * 0.26; this.embers.push({ x: x + rand(-8, 8), y, vx: rand(-34, 34), vy: rand(-90, -30) * (0.5 + this.of('lava') * 0.6), life: rand(1, 2.2) }); }
       for (const e of this.embers) { e.x += e.vx * dt; e.y += e.vy * dt; e.vy += 62 * dt; e.life -= dt; } this.embers = this.embers.filter((e) => e.life > 0 && e.y < V.SURF);
-      if (this.of('stars') > 0.6 && !this.streak && Math.random() < dt * 1.3) this.streak = { x: rand(V.W * 0.2, V.W), y: rand(4, V.SURF * 0.35), k: 0 };
+      if ((this.of('stars') > 0.6 || (this.omen && this.omen.tier === 'cosmic' && this.omen.k > 0.6)) && !this.streak && Math.random() < dt * 1.3) this.streak = { x: rand(V.W * 0.2, V.W), y: rand(4, V.SURF * 0.35), k: 0 };
       if (this.streak && (this.streak.k += dt * 1.6) > 1) this.streak = null;
     },
 
     /* ---- The picture ---- */
     colours() {
-      const S = SCENE[this.place], L = this.light(), grey = this.sum(GLOOM) * (1 - L.n * 0.35), wet = grey * 0.5;
-      return { S, L, grey, top: three(S.sky, 0, L, grey), low: three(S.sky, 1, L, grey), sea: three(S.sea, 0, L, wet), deep: three(S.sea, 1, L, wet) };
+      const S = SCENE[this.place], L = this.light(), o = this.omen, k = o ? o.k : 0, grey = this.sum(GLOOM) * (1 - L.n * 0.35) * (1 - k * 0.7), wet = grey * 0.5, to = (c, q, i) => (k ? mix(c, OMEN[o.tier][q][i], k * (q === 'sea' ? 0.62 : 1)) : c);
+      return { S, L, grey, top: to(three(S.sky, 0, L, grey), 'sky', 0), low: to(three(S.sky, 1, L, grey), 'sky', 1), sea: to(three(S.sea, 0, L, wet), 'sea', 0), deep: to(three(S.sea, 1, L, wet), 'sea', 1) };
     },
     // Changes a few times a second, and faster while the light or the weather changes: then the slow pictures are painted again.
-    stamp() { return this.place + Math.floor(this.t * (game.nap || Object.keys(this.mood).length > 1 ? 20 : 4)); },
+    stamp() { const o = this.omen; return this.place + Math.floor(this.t * (game.nap || Object.keys(this.mood).length > 1 || (o && (o.k < 1 || !o.on)) ? 20 : 4)) + (o ? o.tier : ''); },
     drawSky(c) {
-      const { W, SURF } = V, { S, L, grey } = c, t = calm() ? 0 : this.t, dark = L.n * (1 - Math.min(1, grey * 1.5));
+      const { W, SURF } = V, { S, L, grey } = c, t = calm() ? 0 : this.t, far = this.omen ? this.omen.k : 0, dark = L.n * (1 - Math.min(1, grey * 1.5)) * (1 - far); // far: the sky of a giant hides the sun, the moon and the stars.
       put(slowly('skyback', W + 1, SURF + 1, this.stamp(), () => { // One pixel bigger than it has to be, so that no edge ever shows.
         g.fillStyle = shade(0, 0, 0, SURF, c.top, c.low); g.fillRect(0, 0, W + 1, SURF + 1);
         if (dark > 0.03) { g.globalAlpha = dark; put(painted('skystars', W, SURF, () => { dice = 11; for (let i = 0; i < W * SURF / 760; i++) { const r = rnd(0.5, 1.3); el(rnd(0, W), rnd(0, SURF * 0.86), r); fill(fade('#ffffff', rnd(0.35, 0.95))); } }), 0, 0, W, SURF); g.globalAlpha = 1; }
         // The sun goes over the lake from morning to evening, the moon follows it at night.
         const h = this.hour, up = (from, to) => (h - from + (h < from ? 24 : 0)) / (to - from), sun = up(5, 21), moon = up(20.5, 30);
-        if (sun < 1) { const x = W * (0.2 + sun * 0.7), y = SURF * (0.98 - Math.sin(sun * Math.PI) * 0.72); g.globalAlpha = 1 - grey * 0.75; glow(x, y, 74, L.d > 0.5 ? '#ffb46a' : '#fff3b0', 0.75); el(x, y, 18); fill(mix('#fff6c4', '#ffa24a', L.d)); g.globalAlpha = 1; }
-        if (moon < 1) { const x = W * (0.24 + moon * 0.6), y = SURF * (0.92 - Math.sin(clamp(moon, 0, 1) * Math.PI) * 0.7); g.globalAlpha = L.n * (1 - grey * 0.8); glow(x, y, 60, '#cfe0ff', 0.5); el(x, y, 15); fill('#f6f3df'); for (const [a, b, r] of [[-5, -4, 3.4], [4, 3, 2.6], [-2, 6, 2]]) { el(x + a, y + b, r); fill('#dcd8bd'); } g.globalAlpha = 1; }
+        if (sun < 1) { const x = W * (0.2 + sun * 0.7), y = SURF * (0.98 - Math.sin(sun * Math.PI) * 0.72); g.globalAlpha = (1 - grey * 0.75) * (1 - far); glow(x, y, 74, L.d > 0.5 ? '#ffb46a' : '#fff3b0', 0.75); el(x, y, 18); fill(mix('#fff6c4', '#ffa24a', L.d)); g.globalAlpha = 1; }
+        if (moon < 1) { const x = W * (0.24 + moon * 0.6), y = SURF * (0.92 - Math.sin(clamp(moon, 0, 1) * Math.PI) * 0.7); g.globalAlpha = lightAt(h).n * (1 - grey * 0.8) * (1 - far); glow(x, y, 60, '#cfe0ff', 0.5); el(x, y, 15); fill('#f6f3df'); for (const [a, b, r] of [[-5, -4, 3.4], [4, 3, 2.6], [-2, 6, 2]]) { el(x + a, y + b, r); fill('#dcd8bd'); } g.globalAlpha = 1; }
       }), 0, 0, W + 1, SURF + 1);
       if (dark > 0.03) { g.fillStyle = '#fff'; for (let i = 0; i < 7; i++) { g.globalAlpha = dark * (0.35 + 0.65 * Math.abs(Math.sin(t * 1.3 + i * 1.9))); spark((i * 0.137 + 0.06) % 1 * W, (0.08 + (i * 0.31) % 0.5) * SURF, 4.4); g.fill(); } g.globalAlpha = 1; }
       if (this.streak) { const s = this.streak, k = s.k, x = s.x - k * 190, y = s.y + k * 80; g.globalAlpha = Math.sin(k * Math.PI); g.beginPath(); g.moveTo(x, y); g.lineTo(x + 60, y - 25); g.strokeStyle = shade(x, y, x + 60, y - 25, 'rgba(255,255,255,.95)', 'rgba(160,200,255,0)'); g.lineWidth = 2.6; g.lineCap = 'round'; g.stroke(); spark(x, y, 6); fill('#fff'); g.globalAlpha = 1; }
-      this.drawAurora(L); this.drawRainbow();
-      const cover = this.sum(COVER), look = L.n > 0.5 ? 3 : L.d > 0.5 ? 2 : grey > 0.3 ? 1 : 0, cloudy = painted('skycloud' + look, 170, 74, () => {
+      if (far) this.drawOmen(far, t); this.drawAurora(L); this.drawRainbow();
+      const cover = this.sum(COVER) * (far && this.omen.tier !== 'mythic' ? 1 - far * 0.75 : 1), look = L.n > 0.5 ? 3 : L.d > 0.5 ? 2 : grey > 0.3 ? 1 : 0, cloudy = painted('skycloud' + look, 170, 74, () => {
         for (const [x, y, r] of [[40, 48, 22], [70, 34, 28], [106, 38, 25], [134, 50, 18], [84, 52, 22], [58, 54, 18]]) { el(x, y, r * 1.12, r * 0.78); fill('#ffffff'); }
         g.globalCompositeOperation = 'source-atop'; g.fillStyle = shade(0, 14, 0, 74, ...[['rgba(255,255,255,0)', 'rgba(176,212,240,.7)'], ['rgba(160,172,188,.85)', 'rgba(104,116,138,.95)'], ['rgba(255,206,176,.75)', 'rgba(214,120,140,.8)'], ['rgba(52,66,112,.9)', 'rgba(28,36,74,.95)']][look]); g.fillRect(0, 0, 170, 74);
       });
@@ -1139,6 +1425,26 @@
       if (this.place === 'deep' && L.n > 0.2) { const s = SURF / 190, x = W * 0.76, y = SURF - 116 * s, a = Math.sin(t * 0.6); g.globalAlpha = L.n * 0.3 * Math.abs(a); g.beginPath(); g.moveTo(x, y); g.lineTo(x + a * W * 0.7, y - 34 * s); g.lineTo(x + a * W * 0.7, y + 40 * s); g.closePath(); g.fillStyle = shade(x, 0, x + a * W * 0.7, 0, 'rgba(255,240,180,.95)', 'rgba(255,240,180,0)'); g.fill(); g.globalAlpha = 1; }
       if (this.place === 'ember') { for (let i = 0; i < 4; i++) { const k = (t * 0.08 + i / 4) % 1; el(W * 0.66 + Math.sin(k * 5 + i) * 10 + k * 30, SURF * (0.22 - k * 0.3), 8 + k * 22, 6 + k * 14); fill('rgba(70,52,66,' + (0.42 * (1 - k)).toFixed(2) + ')'); } for (const e of this.embers) { g.globalAlpha = clamp(e.life, 0, 1); el(e.x, e.y, 2.1); fill('#ffd257'); } g.globalAlpha = 1; }
       if (this.place === 'marsh' && L.n > 0.2) for (let i = 0; i < 12; i++) { const x = (i * 0.0831 + 0.12) % 1 * W + Math.sin(t * 0.5 + i * 2) * 16, y = SURF * (0.52 + 0.4 * ((i * 0.37) % 1)) + Math.cos(t * 0.7 + i) * 8, a = L.n * (0.3 + 0.7 * Math.max(0, Math.sin(t * 1.6 + i * 1.7))); g.globalAlpha = a; glow(x, y, 9, '#e8ff7a', 0.9); el(x, y, 1.5); fill('#fbffd0'); g.globalAlpha = 1; }
+    },
+    // The sky of a giant. a: how much of it there is.
+    drawOmen(a, t) {
+      const { W, SURF } = V, tier = this.omen.tier; g.save(); g.globalAlpha = a;
+      if (tier === 'cosmic') { // Clouds of light, a lot of stars, and a planet that is far too near.
+        put(painted('skycosmic', W + 1, SURF + 1, () => {
+          for (const [x, y, r, c, q] of [[0.3, 0.35, 0.34, '#ff4fc0', 0.42], [0.62, 0.2, 0.36, '#6a5bff', 0.5], [0.84, 0.62, 0.3, '#2fc8ff', 0.36], [0.5, 0.7, 0.3, '#c04fff', 0.36], [0.1, 0.7, 0.26, '#3a7bff', 0.34]]) { g.save(); g.translate(x * W, y * SURF); g.scale(1, Math.min(1, SURF / W * 1.6)); glow(0, 0, r * W, c, q); g.restore(); }
+          dice = 19; for (let i = 0; i < W * SURF / 420; i++) { el(rnd(0, W), rnd(0, SURF), rnd(0.5, 1.5)); fill(fade(['#ffffff', '#ffe9b0', '#b8e4ff'][i % 3], rnd(0.4, 1))); }
+          const r = Math.min(34, SURF * 0.17), x = W * 0.76, y = SURF * 0.36; g.save(); g.translate(x, y); g.rotate(-0.35); const ring = (from, to) => { g.beginPath(); g.ellipse(0, 0, r * 1.9, r * 0.46, 0, from, to); g.strokeStyle = '#ffc8f0'; g.lineWidth = r * 0.2; g.stroke(); }; ring(Math.PI, TAU); el(0, 0, r); fill(shade(-r, -r, r, r, '#8ff0e0', '#3f6be0', '#241a70')); g.save(); el(0, 0, r); g.clip(); for (const [q, l] of [[-0.5, 0.16], [0, 0.22], [0.5, 0.14]]) { g.fillStyle = 'rgba(255,255,255,.2)'; g.fillRect(-r, q * r, r * 2, l * r); } g.restore(); ring(0, Math.PI); g.restore();
+          el(W * 0.42, SURF * 0.2, 9); fill(shade(0, SURF * 0.2 - 9, 0, SURF * 0.2 + 9, '#ffd9a0', '#c0603f'));
+        }), 0, 0, W + 1, SURF + 1);
+        for (let i = 0; i < 8; i++) { g.globalAlpha = a * (0.3 + 0.7 * Math.abs(Math.sin(t * 1.5 + i * 1.7))); spark((i * 0.131 + 0.05) % 1 * W, (0.08 + (i * 0.37) % 0.7) * SURF, 6); fill('#fff'); }
+      } else if (tier === 'divine') { // Beams of light out of the middle of the sky.
+        const x = W * 0.6, y = SURF * 0.12; glow(x, y, Math.max(W * 0.4, SURF), '#fff6cf', 0.95); g.save(); g.translate(x, y); g.rotate(t * 0.05); for (let i = 0; i < 14; i++) { g.rotate(TAU / 14); path([0, 0, W, -W * 0.055, W, W * 0.055]); g.fillStyle = 'rgba(255,250,214,.34)'; g.fill(); } g.restore();
+        for (let i = 0; i < 12; i++) { const k = (t * 0.07 + i * 0.29) % 1; g.globalAlpha = a * Math.sin(k * Math.PI); spark((i * 0.0871 + 0.1) % 1 * W + Math.sin(t + i) * 8, k * SURF, 5.4); fill(i % 2 ? '#fff' : '#ffd84a'); }
+      } else { // Dark clouds, with a fire behind them that flickers.
+        const k = 0.75 + 0.25 * Math.sin(t * 2.3) * Math.sin(t * 1.1); g.globalAlpha = a * k; g.save(); g.translate(W * 0.56, SURF); g.scale(1, Math.min(1, SURF / W * 1.5)); glow(0, 0, W * 0.6, '#ffb02e', 0.8); g.restore(); g.globalAlpha = a;
+        put(painted('skymythic', W + 60, SURF + 1, (w) => { dice = 23; for (const [y, c] of [[0.02, 'rgba(24,6,20,.95)'], [0.2, 'rgba(52,12,30,.7)'], [0.36, 'rgba(96,22,34,.45)']]) for (let i = 0; i < w / 34; i++) { el(rnd(0, w), y * SURF + rnd(-10, 12), rnd(36, 70), rnd(9, 20)); fill(c); } }), -30 + Math.sin(t * 0.22) * 28, 0, W + 60, SURF + 1);
+      }
+      g.restore();
     },
     drawAurora(L) {
       const a = this.of('aurora') * Math.max(L.n, 0.25); if (a < 0.02) return; const t = calm() ? 1 : this.t, { W, SURF } = V;
@@ -1173,6 +1479,7 @@
     drawSurface(c) {
       const { W, SURF } = V, { L } = c; g.beginPath(); g.moveTo(0, SURF + 3 + this.wave(0)); for (let x = 0; x <= W + 6; x += 6) g.lineTo(x, SURF + this.wave(x) - 1.6); for (let x = W + 6; x >= 0; x -= 12) g.lineTo(x, SURF + this.wave(x) + 2.4); g.closePath(); fill('rgba(255,255,255,' + (0.42 - L.n * 0.18).toFixed(2) + ')');
       const h = this.hour, sun = h > 5 && h < 21, k = sun ? (h - 5) / 16 : (h - 20.5 + (h < 20.5 ? 24 : 0)) / 9.5, sx = W * (sun ? 0.2 + k * 0.7 : 0.24 + k * 0.6); g.globalAlpha = (1 - c.grey) * 0.62; g.fillStyle = sun ? '#fff4c0' : '#dfe9ff'; for (let i = 0; i < 7; i++) { const w = 30 - i * 3.4; g.fillRect(sx - w / 2 + Math.sin(this.t * 2 + i) * 5, SURF + 6 + i * 5, w, 2); } g.globalAlpha = 1;
+      if (this.omen) { g.globalAlpha = this.omen.k * 0.5; g.fillStyle = shade(0, SURF, 0, SURF + 80, { mythic: 'rgba(255,96,40,.75)', divine: 'rgba(255,250,200,.95)', cosmic: 'rgba(214,110,255,.8)' }[this.omen.tier], 'rgba(255,255,255,0)'); g.fillRect(0, SURF, W, 80); g.globalAlpha = 1; }
       const fire = this.of('lava'), a = this.of('aurora') * L.n; if (fire > 0.02 || a > 0.02) { g.globalAlpha = Math.max(fire * 0.5, a * 0.4); g.fillStyle = shade(0, SURF, 0, SURF + 60, fire > a ? 'rgba(255,120,40,.8)' : 'rgba(92,255,176,.7)', 'rgba(255,255,255,0)'); g.fillRect(0, SURF, W, 60); g.globalAlpha = 1; }
       if (this.place === 'marsh') for (const [x, s, f] of [[0.36, 1, 1], [0.41, 0.7, 0], [0.62, 0.9, 0], [0.8, 1.1, 1], [0.85, 0.75, 0]]) { const px = x * W, y = SURF + this.wave(px) - 1; el(px, y, 17 * s, 4.4 * s); fill(L.n > 0.5 ? '#27573a' : '#4f9a3c'); stroke(L.n > 0.5 ? '#173a28' : '#2f6a28', 1.6); if (f) { for (const q of [-0.9, -0.3, 0.3, 0.9]) { el(px + 3 + Math.sin(q) * 5, y - 6 - Math.cos(q) * 3, 2.6, 5, q); fill(L.n > 0.5 ? '#c79ab8' : '#ffb3d9'); } el(px + 3, y - 5, 2.2); fill('#ffd257'); } }
       if (this.place === 'frost') for (const [x, w] of [[0.44, 34], [0.62, 24], [0.79, 44], [0.95, 28]]) { const px = x * W + Math.sin(this.t * 0.2 + x * 9) * 5, y = SURF + this.wave(px); path([px - w / 2, y - 5, px + w / 2, y - 6, px + w / 2 - 4, y + 4, px + w * 0.1, y + 9, px - w / 2 + 6, y + 5]); fill(L.n > 0.5 ? '#6f96c4' : '#bfe6fb'); rr(px - w / 2 - 1, y - 8, w + 2, 5, 2.4); fill(L.n > 0.5 ? '#b4c9ea' : '#ffffff'); }
@@ -1236,6 +1543,8 @@
       this.msg = null;         // Big message in the middle: { a, b, color, life }.
       this.toast = null; this.shake = 0; this.flash = 0; this.clicks = 0; this.landed = null; this.card = null; this.nap = 0; this.glee = 0;
       this.secretT = 0; this.rumourT = 0; this.topT = 0;
+      this.bt = null;          // The fight with a giant, see battle().
+      if (this.hunt) { this.hunt.f = null; this.hunt.place = ''; } // It swims in again.
     },
     toMenu() {
       this.mode = 'menu'; this.panel = null; this.news = []; this.lake(); this.shape(); this.sel = ''; this.keys = false;
@@ -1255,7 +1564,7 @@
       this.best = null;        // Biggest catch by points.
       this.ticked = 0; this.firstCast = true; this.fresh = 0;
       this.thing = { kind: 'boot', x: rand(170, 360), y: V.BOTTOM - 6 };
-      world.set('pine', 8, 'clear');
+      world.set('pine', 8, 'clear'); world.giant(null, true);
       for (let i = 0; i < 9; i++) this.spawn(rand(V.DOCK + 40, V.W - 20));
       this.labels();
     },
@@ -1277,7 +1586,7 @@
       this.part = (this.part + 1) % 4; this.partT = 0; const was = world.sky; world.sky = this.next; this.next = this.roll(world.place, (this.part + 1) % 4);
       if (!this.part) { me.m.days++; save(); this.dayDone(); }
       // Fish that do not like it now swim away, the ones that were waiting for it come.
-      for (const f of this.fish) if (!f.rumour && f !== this.eng && !this.fits(f.kind)) f.leave = true;
+      for (const f of this.fish) if (!f.rumour && !f.giant && f !== this.eng && !this.fits(f.kind)) f.leave = true;
       const p = PARTS[this.part], w = WEATHER[world.sky].name, fresh = this.mode === 'adv' && pageOf(world.place).find((id) => !has(id) && FISH[id].tier !== 'secret' && (FISH[id].sky || FISH[id].when) && this.fits(id));
       if (this.mode === 'adv') this.tell((was === world.sky ? p.name : p.name + ': ' + w) + (fresh ? '. Something new is here!' : ''), signOf(world.sky, p.id), fresh ? 4 : 2.4);
     },
@@ -1292,11 +1601,11 @@
     },
 
     /* ---------- Fish coming and going ---------- */
-    crowd() { return this.adv ? clamp(Math.round((V.W - V.DOCK) / 46), 8, 15) : 9; },
+    crowd() { return !this.adv ? 9 : this.hunt && this.hunt.f ? 5 : clamp(Math.round((V.W - V.DOCK) / 46), 8, 15); }, // The others keep away from a giant.
     spawn(x) {
       let kind, size = rand(0.85, 1.2);
       if (this.adv) {
-        const bait = me.g, ask = IDS.filter((id) => FREE[id].w && this.fits(id) && !(TOP3.includes(FISH[id].tier) && this.fish.some((f) => f.kind === id)));
+        const bait = me.g, ask = IDS.filter((id) => FREE[id].w && this.fits(id) && !(TOP.includes(FISH[id].tier) && this.fish.some((f) => f.kind === id)));
         const like = (id) => FREE[id].w * (FISH[id].sky ? 2 : 1) * (FISH[id].like === bait ? 2.3 : 1) * (bait === 'lure' && !['common', 'uncommon'].includes(FISH[id].tier) ? 2.2 : 1) * (has(id) ? 1 : 1.35);
         let r = rand(0, ask.reduce((s, id) => s + like(id), 0)); kind = ask[0]; for (const id of ask) { r -= like(id); if (r <= 0) { kind = id; break; } }
         size = 0.85 + 0.35 * (Math.random() < 0.05 ? rand(0.88, 1) : (Math.random() + Math.random() + Math.random()) / 3); // Most are of a middle size, a very big one is rare.
@@ -1321,6 +1630,85 @@
       f.ty = f.y; this.fish.push(f); return f;
     },
     mouth(f) { const k = stats(f.kind); return { x: f.x + f.dir * k.len * f.size / 2, y: f.y + k.ht * f.size * 0.08 }; },
+
+    /* ---------- The giants ----------
+       hunt: the visit that is going on. { start: which visit, tier, id: who comes here, place, f: the giant when it is in the lake,
+       t: seconds since its shadow showed up, tries: how often it will still bite, over: it is gone again. } */
+    giants(dt) {
+      const v = visit(), menu = this.mode === 'menu'; let h = this.hunt;
+      if (!menu && ready()) { // A minute before, everybody hears about it.
+        const soon = visits().sort((a, b) => a.next - b.next)[0], at = soon.start + GIANTS[soon.tier].every;
+        if (soon.next < 1 && this.told !== at) { this.told = at; this.tell('A ' + TIERS[soon.tier].name + ' fish comes in ' + (soon.next > 0.8 ? '1 minute' : Math.ceil(soon.next * 60) + ' seconds') + '!', 'clock', 5); snd.bell(); }
+      }
+      if (v && ready() && !(h && h.start === v.start) && !(h && h.f && h.f === this.eng)) h = this.hunt = { start: v.start, tier: v.tier, n: v.n, tries: TRIES, over: false, place: '' };
+      if (!h) { world.giant(null); return; }
+      if (!h.over && h.place !== world.place) { h.place = world.place; h.id = comes(h.tier, h.n, h.place); h.f = null; h.t = 0; }
+      const late = !v || v.start !== h.start, busy = h.f && (h.f === this.eng || this.bt);
+      if (!h.over && (late || h.tries < 1) && !busy) {
+        h.over = true; if (h.f) { h.f.leave = true; h.f.state = 'swim'; h.f.dir = 1; if (!menu && late) this.tell(FISH[h.id].name + ' swims away. It will be back!', 'clock', 4.5); } h.f = null;
+      }
+      world.giant(h.over ? null : h.tier); if (h.over || h.f) return;
+      // First the sky changes and a big shadow swims by, then it is there.
+      if (menu) { if (!h.t) h.f = this.addGiant(h, rand(V.DOCK + 120, V.W - 40)); return; }
+      if (!h.t) { snd.omen(); this.shake = 0.5; if (!this.msg) this.say('Something is coming...', '', '#ffffff', 2.6); for (const f of this.fish) if (f !== this.eng && !f.rumour && Math.random() < 0.6) { f.leave = true; f.dir = 1; } }
+      if (!['fight', 'lift', 'show'].includes(this.state) || h.t < 3) h.t += dt; if (h.t < 4.6) return;
+      const T = TIERS[h.tier], left = Math.max(1, Math.round(v.left)); h.f = this.addGiant(h); snd.giant(h.tier); this.shake = 0.3;
+      this.say(T.name.toUpperCase() + '!', FISH[h.id].name + ' is here', T.c2, 3); this.tell('It stays for ' + left + (left > 1 ? ' minutes. ' : ' minute. ') + (h.tries > 1 ? 'You have ' + h.tries + ' tries!' : 'One more try!'), 'clock', 5.5);
+    },
+    // How big a giant is painted. The lake of a phone is narrow, the one of a phone on its side is not deep.
+    giantSize: () => clamp(Math.min(V.W / 420, (V.BOTTOM - V.SURF) / 285), 0.8, 1.35),
+    addGiant(h, x) { const f = this.add(h.id, this.giantSize(), x); f.giant = true; f.cm = 0.85 + 0.35 * (Math.random() + Math.random() + Math.random()) / 3; if (x === undefined) f.x = V.W + stats(h.id).len * 0.8; f.dir = -1; return f; },
+    // A giant fights in its own way. How far out it is goes from 1 to 0, so that it takes as long on a phone as on a big screen. At
+    // the dock it loses a heart, breaks free and races out again, and every time it is angrier. The green part of the bar moves around.
+    // hearts, far, c and w: the middle and the width of the green part, v: how fast it moves, to: where it goes, turn: for how long,
+    // warn: seconds until it pulls, dash: seconds that it still races out.
+    battleFor(f) {
+      const T = TIERS[FISH[f.kind].tier], k = GIANTS[FISH[f.kind].tier], calm = FISH[f.kind].like === me.g ? 1 : 0, w = T.zone + calm * 0.03, [a, b] = this.path(f); // It is calmer with the bait it loves.
+      return { T, k, runs: T.runs * (1 - calm * 0.17), shake: k.warn + calm * 0.13, hearts: k.hearts, all: k.hearts, far: clamp((f.x - a.x) / (b.x - a.x), 0.45, 1), c: 0.45, w, w0: w, v: 0, to: 0.5, turn: 1, warn: 0, dash: 0 };
+    },
+    path(f) { const l = stats(f.kind).len * f.size; return [{ x: V.DOCK + 10 + l * 0.5, y: V.SURF + 20 + l * 0.22 }, { x: V.W - l * 0.42, y: V.SURF + (V.BOTTOM - V.SURF) * 0.6 }]; },
+    battle(dt) {
+      const f = this.eng, b = this.bt, T = b.T, rage = b.all - b.hearts, [near, out] = this.path(f); this.fightT += dt;
+      if (b.dash > 0) { // It is loose, and nothing can go wrong until it is far out.
+        b.dash -= dt; const k = clamp(1 - b.dash / 1.4, 0, 1); b.far = k * k * (3 - 2 * k); this.tension += (b.c - this.tension) * Math.min(1, dt * 6); this.redT = 0; this.slackT = 0; f.dir = 1;
+        if (Math.random() < dt * 22) this.bubbles.push({ x: f.x - 30, y: f.y + rand(-20, 20), r: rand(1.5, 4), life: 2 });
+      } else {
+        // It pulls every now and then. Before that it shakes its head, so you can be quicker than it.
+        if (this.run > 0) this.run -= dt; else if (b.warn > 0) { b.warn -= dt; if (b.warn <= 0) { this.run = rand(0.55, 1.05) * (1 + rage * 0.08); snd.splash(); if (f.y < V.SURF + 90) this.splashAt(f.x, V.SURF, 8, true); } }
+        else if (this.fightT > 1 && Math.random() < b.runs * (1 + rage * 0.15) * dt) { b.warn = b.shake; snd.growl(); }
+        const running = this.run > 0 ? 1 : 0, pull = T.pull * (1 + rage * 0.05);
+        this.tension = clamp(this.tension + ((this.held ? 0.75 + running * pull * 1.2 : -0.8 + running * pull * 0.5) + Math.sin(this.t * 7.3 + f.wob) * 0.1) * dt, 0, 1);
+        if (!running) { // While it pulls, the green part stands still.
+          b.turn -= dt; if (b.turn <= 0) { b.to = rand(b.w / 2 + 0.17, 0.9 - b.w / 2); b.turn = rand(0.9, 2.2); }
+          const most = b.k.sway * (1 + rage * 0.16); b.v += (clamp((b.to - b.c) * 4, -most, most) - b.v) * Math.min(1, dt * 6); b.c += b.v * dt;
+        }
+        const lo = this.lo(), hi = this.hi();
+        if (this.tension > hi) { this.redT += dt * (1 + (this.tension - hi) * 4) * (this.tension >= 1 ? 2 : 1); this.slackT = Math.max(0, this.slackT - dt); }
+        else if (this.tension < lo) { if (!running) this.slackT += dt; this.redT = Math.max(0, this.redT - dt); } // While it pulls, the line can't be slack.
+        else { this.redT = Math.max(0, this.redT - dt * 0.7); this.slackT = Math.max(0, this.slackT - dt * 0.7); }
+        if (this.redT > 0.9) return this.lose('snap'); if (this.slackT > 2) return this.lose('slack');
+        b.far = clamp(b.far + (this.held && this.tension >= lo ? -T.reel * (this.tension > hi ? 0.8 : 1) : running ? 0 : 0.02) * dt + (running ? (this.held ? 0.04 : 0.1) * dt : 0), 0, 1); f.dir = running ? 1 : -1;
+        if (this.held && this.tension >= lo) { this.clicks += dt * 16; if (this.clicks >= 1) { this.clicks -= 1; snd.click(); } }
+        if (Math.random() < dt * (3 + running * 10)) this.bubbles.push({ x: f.x, y: f.y, r: rand(1, 3), life: 2 });
+        if (b.far <= 0) {
+          b.hearts--; this.splashAt(f.x, V.SURF, 22, true); this.shake = 0.35;
+          if (b.hearts < 1) { this.bt = null; return this.land(); }
+          b.dash = 1.4; b.c = 0.5; b.v = 0; b.turn = 1.2; b.to = 0.5; b.w = b.w0 * (1 - 0.08 * (b.all - b.hearts)); this.run = 0; b.warn = 0; this.stam = 1; snd.roar();
+          this.say('IT BREAKS FREE!', b.hearts > 1 ? b.hearts + ' hearts left' : 'One heart left!', b.hearts > 1 ? '#ffffff' : '#ffe14a', 1.5);
+        }
+      }
+      const k = Math.min(1, dt * 5), x = near.x + (out.x - near.x) * b.far, y = near.y + (out.y - near.y) * b.far; f.x += (x - f.x) * k + Math.sin(this.t * 3 + f.wob) * 16 * dt; f.y += (y - f.y) * k + Math.cos(this.t * 2.3 + f.wob) * 14 * dt;
+      f.y = clamp(f.y, V.SURF + 14, V.BOTTOM - 10);
+    },
+    loseGiant(f, why) {
+      const h = this.hunt, left = --h.tries; this.bt = null; this.streak = 0; this.eng = null; this.lure = null; this.state = 'lost'; this.lostT = 1.9;
+      if (why === 'snap') { snd.snap(); this.shake = 0.3; } else snd.lost(); f.state = 'flee'; f.dir = 1; f.fleeT = 1.6; f.cool = 3;
+      this.say(why === 'snap' ? 'SNAP!' : 'It got away!', left > 1 ? left + ' tries left' : left ? 'One try left!' : 'It has seen enough and swims away', why === 'snap' ? '#ff6b9a' : '#ffc21a', 1.9);
+    },
+    wonGiant(f) {
+      const h = this.hunt, d = { mythic: 'egg', divine: 'rainbow', cosmic: 'rocket' }[h.tier]; h.over = true; h.f = null; me.m.giant++; me.m.visit = Math.max(me.m.visit, h.start);
+      if (!me.d.includes(d)) { me.d.push(d); this.news.unshift({ k: 'giant', id: f.kind, prize: d }); } save();
+    },
 
     /* ---------- Input ---------- */
     key(e, down) {
@@ -1399,14 +1787,17 @@
       this.state = 'fight';
       this.tension = 0.45; this.redT = 0; this.slackT = 0;
       this.stam = 1; this.run = 0; this.fightT = 0;
+      this.bt = f.giant ? this.battleFor(f) : null;
       this.splashAt(this.lure.bx, V.SURF, 10, false);
       this.shake = 0.15;
       snd.hook();
       if (this.perfect && !JUNK[f.kind]) this.say('PERFECT HOOK!', '', '#b8f05c', 0.9);
     },
-    // Zones of the tension bar for this fish: slack below LO, green up to hi, red above.
-    hi() { return LO + stats(this.eng.kind).zone; },
+    // Zones of the tension bar for this fish: slack below lo, green up to hi, red above.
+    lo() { return this.bt ? this.bt.c - this.bt.w / 2 : LO; },
+    hi() { return this.bt ? this.bt.c + this.bt.w / 2 : LO + stats(this.eng.kind).zone; },
     fight(dt) {
+      if (this.bt) return this.battle(dt);
       const f = this.eng, k = stats(f.kind), end = shore();
       this.fightT += dt;
       // The fish makes runs for it, less often as it tires.
@@ -1456,7 +1847,7 @@
       if (Math.hypot(f.x - end.x, f.y - end.y) < 16) this.land();
     },
     lose(why) {
-      const f = this.eng;
+      const f = this.eng; if (f.giant) return this.loseGiant(f, why);
       if (why === 'snap') { this.say('SNAP!', 'The line was too tight', '#ff6b9a', 1.4); snd.snap(); this.shake = 0.3; }
       else { this.say('It got away!', 'Don\'t let the line go slack', '#ffc21a', 1.4); snd.lost(); }
       if (f.junk) { if (f.kind === 'chest') this.thing = { kind: 'chest', x: this.bed(clamp(f.x, V.DOCK + 60, V.W - 34)), y: V.BOTTOM - 6 }; } // A chest sinks back to the bottom.
@@ -1480,13 +1871,13 @@
         }
       }
       this.splashAt(f.x, V.SURF, 16, true);
-      if (this.landed.kind === 'gold' || this.landed.kind === 'shark' || (this.adv && TOP3.includes(this.landed.tier))) this.flash = 0.35;
+      if (this.landed.kind === 'gold' || this.landed.kind === 'shark' || (this.adv && TOP.includes(this.landed.tier))) this.flash = 0.35;
       snd.landed(f.junk ? 'junk' : FISH[f.kind].tier, this.landed.fresh);
       this.glee = 1.6; this.eng = null; this.lure = null; this.thingT = 0;
       this.state = 'lift'; this.liftT = 0;
     },
     // What is there now, to see afterwards what a catch brought.
-    status() { return { bait: BAIT.filter((b) => hasBait(b.id)).map((b) => b.id), place: PLACES.filter((p) => openPlace(p.id)).map((p) => p.id), page: PLACES.filter((p) => full(p.id)).map((p) => p.id), all: IDS.every((id) => has(id) || SEASONAL.includes(id)) }; },
+    status() { return { bait: BAIT.filter((b) => hasBait(b.id)).map((b) => b.id), place: PLACES.filter((p) => openPlace(p.id)).map((p) => p.id), page: PLACES.filter((p) => full(p.id)).map((p) => p.id), all: LAKE.every(has) }; },
     // Writes a fish down in the book. Says if it is new, and if it is the longest one so far.
     write(id, cm) {
       const old = me.f[id], was = this.status(), known = old || [0, 0, 0], tier = FISH[id].tier; me.f[id] = [known[0] + 1, Math.max(known[1], cm), known[2] || yymmdd()];
@@ -1502,16 +1893,17 @@
       for (const id of is('place')) this.news.push({ k: 'place', id }); for (const id of is('bait')) this.news.push({ k: 'bait', id });
       if (now.all && !was.all) this.news.push({ k: 'all' });
     },
-    badges(tier) { const n = found(); if (n >= 10) Arcade.stat('fish10'); if (n >= 40) Arcade.stat('fish40'); if (tier === 'legendary') Arcade.stat('legendfish'); if (tier === 'secret') Arcade.stat('secretfish'); if (IDS.every((id) => has(id) || SEASONAL.includes(id))) Arcade.stat('fishall'); },
+    badges(tier) { const n = found(); if (n >= 10) Arcade.stat('fish10'); if (n >= 40) Arcade.stat('fish40'); if (tier === 'legendary') Arcade.stat('legendfish'); if (tier === 'secret') Arcade.stat('secretfish'); if (GIANTS[tier]) Arcade.stat(tier + 'fish'); if (LAKE.every(has)) Arcade.stat('fishall'); },
     // A catch in the adventure.
     keep(f) {
       const id = f.kind, k = stats(id), at = { x: f.x, y: f.y, size: f.size, kind: id };
       if (id === 'boot') { const was = this.status(); me.m.boot++; this.brought(was); save(); this.streak = 0; this.landed = { ...at, cm: cmOf(k.cm, f.size), tier: 'junk' }; return; }
       if (id === 'chest') { this.landed = { ...at, tier: 'junk', cm: 0 }; return; }
-      const cm = f.rumour ? cmOf(k.cm, rand(1.2, 1.24)) : cmOf(k.cm, f.size), got = this.write(id, cm);
-      this.landed = { ...at, cm, perfect: this.perfect, ...got, rumour: !!f.rumour };
+      const cm = f.rumour ? cmOf(k.cm, rand(1.2, 1.24)) : cmOf(k.cm, f.cm || f.size), got = this.write(id, cm);
+      this.landed = { ...at, cm, perfect: this.perfect && !f.giant, ...got, rumour: !!f.rumour };
       if (got.fresh) this.newInBook = true; this.streak = this.perfect ? this.streak + 1 : 0; if (id === 'dragon') this.streak = 0;
       if (f.rumour) { const prize = !me.d.includes('gold') ? 'gold' : this.pick(CHEST_DECOR.filter((d) => !me.d.includes(d))); me.r++; me.rd = today(); if (prize) me.d.push(prize); save(); this.news.unshift({ k: 'rumour', id, prize }); Arcade.stat('rumourfish'); }
+      if (f.giant) this.wonGiant(f);
       if (!me.m.chest && me.m.fish >= 4 && !this.thing) this.drop('chest'); // The first chest comes early, so everybody meets one.
       setScore(found());
     },
@@ -1566,6 +1958,7 @@
       this.t += dt; this.glee = Math.max(0, this.glee - dt);
       if (this.held) this.heldT += dt;
       world.update(dt); snd.around(dt);
+      if (this.adv && !this.panel && !this.nap) this.giants(dt);
       if (this.mode === 'round') {
         const busy = ['fight', 'lift', 'show', 'lost'].includes(this.state);
         if (this.left > 0) {
@@ -1594,7 +1987,7 @@
       if (this.msg) { this.msg.life -= dt; if (this.msg.life <= 0) this.msg = null; }
       if (this.toast && !this.panel) { this.toast.life -= dt; if (this.toast.life <= 0) this.toast = null; }
       this.shake = Math.max(0, this.shake - dt); this.flash = Math.max(0, this.flash - dt);
-      for (const f of this.fish) if ((f.kind === 'gold' || (this.adv && (f.rumour || FISH[f.kind].shiny))) && Math.random() < dt * (f.rumour ? 9 : 4)) this.parts.push({ x: f.x + rand(-0.4, 0.4) * stats(f.kind).len, y: f.y + rand(-8, 8), vx: 0, vy: -10, life: 0.6, c: f.rumour ? '#ffd23f' : '#fff4b0', s: 2, star: true });
+      for (const f of this.fish) if ((f.kind === 'gold' || (this.adv && (f.rumour || FISH[f.kind].shiny))) && Math.random() < dt * (f.rumour ? 9 : f.giant ? 12 : 4)) this.parts.push({ x: f.x + rand(-0.4, 0.4) * stats(f.kind).len, y: f.y + rand(-8, 8) * (f.giant ? 5 : 1), vx: 0, vy: -10, life: 0.6, c: f.rumour ? '#ffd23f' : '#fff4b0', s: 2, star: true });
 
       const s = this.state, L = this.lure;
       if (this.mode === 'menu' || this.panel) { this.swim(dt); return; }
@@ -1625,7 +2018,7 @@
         this.snag(dt); if (this.adv && this.lure) this.lateGuests(dt); // No line any more when it was just wound in all the way.
       } else if (s === 'fight') this.fight(dt);
       else if (s === 'lift') { this.liftT += dt; if (this.liftT > 0.5) { this.state = 'show'; this.showT = 0; this.cardIn(); if (this.landed.kind === 'chest') { this.state = 'aim'; this.landed = null; this.show('chest'); } } }
-      else if (s === 'show') { this.showT += dt; const l = this.landed, stay = this.adv && (l.fresh || l.record || TOP3.includes(l.tier)); if (this.showT > (stay ? 9 : this.adv ? 2.3 : 1.9)) this.go(); }
+      else if (s === 'show') { this.showT += dt; const l = this.landed, stay = this.adv && (l.fresh || l.record || TOP.includes(l.tier)); if (this.showT > (stay ? 9 : this.adv ? 2.3 : 1.9)) this.go(); }
       else if (s === 'lost') { this.lostT -= dt; if (this.lostT <= 0) this.go(); }
       if (this.lure && this.lure.dip !== undefined) this.lure.dip = Math.max(0, this.lure.dip - dt * 30);
 
@@ -1645,6 +2038,7 @@
     },
     // The ones that only come when something special happens: today's rumour and the secret fish.
     lateGuests(dt) {
+      if (this.hunt && this.hunt.f) return; // One special guest at a time.
       const L = this.lure, r = rumour(), p = world.place, there = (id) => this.fish.some((f) => f.kind === id), side = () => (L.hx > (V.W + V.DOCK) / 2 ? L.hx - 190 : L.hx + 190);
       if (r.at === p && !r.done && !this.fish.some((f) => f.rumour)) {
         this.rumourT += dt; if (this.rumourT > 14) { this.rumourT = 0; const f = this.add(r.id, 1.3); f.rumour = true; f.y = f.ty = clamp(L.hy + rand(-30, 30), V.SURF + 30, V.BOTTOM - 16); this.tell('Look! ' + FISH[r.id].name + '!', 'rumour'); snd.tune([523, 659, 784, 1047], 'triangle', 0.05, 0.12, 0.3); }
@@ -1660,11 +2054,11 @@
     },
     // How much a fish wants what hangs on the hook, 0 to 1.
     taste(f) {
-      if (!this.adv) return 0.45;
+      if (!this.adv) return 0.45; if (f.giant) return 1;
       if (me.g === 'boot') return f.kind === 'bootfish' ? 1 : f.rumour ? 0.6 : 0;
       if (f.kind === 'duck') return this.lure.hy < V.SURF + 40 ? 1 : 0; // It can't dive.
       if (f.rumour || f.secret) return 1;
-      const t = FISH[f.kind], more = me.m.fish < 3 ? 0.3 : 0; return ((t.like === me.g ? 0.82 : me.g === 'lure' && !['common', 'uncommon'].includes(t.tier) ? 0.8 : 0.4) + more) * (this.fish.some((o) => o.rumour || o.secret) ? 0.35 : 1); // They make room for a special guest.
+      const t = FISH[f.kind], more = me.m.fish < 3 ? 0.3 : 0; return ((t.like === me.g ? 0.82 : me.g === 'lure' && !['common', 'uncommon'].includes(t.tier) ? 0.8 : 0.4) + more) * (this.fish.some((o) => o.rumour || o.secret || o.giant) ? 0.35 : 1); // They make room for a special guest.
     },
     swim(dt) {
       const L = this.lure, fishable = this.state === 'wait' && L, W = V.W;
@@ -1677,11 +2071,11 @@
           if (f.retarget <= 0) { const [a, b] = this.band(f.kind); f.ty = rand(a, b); f.retarget = rand(2, 5); }
           if (f.kind === 'duck') f.y = V.SURF - 4 + world.wave(f.x); else f.y += (f.ty - f.y) * dt * 0.5 + Math.sin(this.t * 2 + f.wob) * 6 * dt;
           if (f.leave) { f.dir = 1; continue; }
-          if (f.x < V.DOCK + 30 && f.dir < 0) f.dir = 1; if ((f.rumour || f.secret) && f.x > W - 24) f.dir = -1; // A special guest stays until it is caught.
+          if (f.x < V.DOCK + 30 && f.dir < 0) f.dir = 1; if ((f.rumour || f.secret || f.giant) && f.x > W - 24) f.dir = -1; // A special guest stays until it is caught.
           if (Math.random() < dt * 0.08) f.dir = -f.dir;
           // Notice the hook?
           if (fishable && !this.eng && !f.cool && !this.held) {
-            const m = this.mouth(f), d = Math.hypot(L.hx - m.x, L.hy - m.y), see = k.see * (f.rumour || f.secret ? 3 : this.adv && FISH[f.kind].like === me.g ? 1.25 : 1);
+            const m = this.mouth(f), d = Math.hypot(L.hx - m.x, L.hy - m.y), see = k.see * (f.rumour || f.secret || f.giant ? 3 : this.adv && FISH[f.kind].like === me.g ? 1.25 : 1);
             // Close enough: it either comes for the worm, or isn't hungry and looks again in a moment.
             // The longer the worm hangs there, the further away fish notice it.
             if (d < see * (1 + this.waitT / 3)) { if (Math.random() < this.taste(f)) { f.state = 'come'; this.eng = f; } else f.cool = rand(0.6, 1.4); }
@@ -1721,7 +2115,7 @@
       }
       // Fish that swim off the side are replaced by new ones.
       const before = this.fish.length, n = this.crowd();
-      this.fish = this.fish.filter((f) => f === this.eng || f.rumour || !(f.x > W + 40 + stats(f.kind).len && f.dir > 0) && !(f.x < -60));
+      this.fish = this.fish.filter((f) => f === this.eng || f.rumour || (f.giant && !f.leave) || !(f.x > W + 40 + stats(f.kind).len && f.dir > 0) && !(f.x < -60));
       for (let i = this.fish.length; i < n; i++) if (Math.random() < (before > this.fish.length ? 1 : dt * 0.6)) this.spawn();
       if (!this.thing && this.state !== 'fight' && !(this.eng && this.eng.junk) && this.mode !== 'menu' && !this.panel && Math.random() < dt * 0.05) {
         if (!this.adv) this.thing = { kind: 'boot', x: rand(170, 360), y: V.BOTTOM - 6 };
@@ -1754,6 +2148,10 @@
   const icon = (k, x, y, s = 1, ...o) => { g.save(); g.translate(x, y); g.scale(s, s); (ICONS[k] || SIGNS[k])(...o); g.restore(); };
   const lure = (k, x, y, s, t = 0, shadow) => { g.save(); g.translate(x, y); g.scale(s, s); if (shadow) mono = shadow; try { LURES[k](t); } finally { mono = null; g.restore(); } };
   const thing = (k, x, y, s, t = 0) => { g.save(); g.translate(x, y); g.scale(s, s); THINGS[k](t); g.restore(); };
+  // The colour of a tier between two places. The giants have two colours.
+  const tone = (T, x0, x1) => (T.c2 ? shade(x0, 0, x1, 0, T.c, T.c2) : T.c);
+  // The hearts of a giant, in a row around x.
+  const hearts = (n, all, x, y, s) => { for (let i = 0; i < all; i++) icon('heart', x + (i - (all - 1) / 2) * 27 * s, y, s, i < n); };
   // The star of the rumour.
   const star = (x, y, r, t = 0) => { g.save(); g.translate(x, y); g.rotate(Math.sin(t * 2) * 0.12); spark5(0, 0, r); fill(YELLOW); stroke(INK, 2.2); g.restore(); };
 
@@ -1841,16 +2239,20 @@
       const { SURF, BOTTOM } = V, mid = mix(c.sea, c.deep, 0.55), [r, q, b] = hex(mid), dark = r * 0.3 + q * 0.59 + b * 0.11 < 62;
       this.shadow = dark ? mix(mid, '#9fc4f0', 0.36) : mix(mid, '#050d22', 0.64); // A fish that isn't found yet: darker than the water, or lighter where the water is dark.
       const o = this.thing; if (o) { g.save(); g.translate(o.x, o.y - (o.kind === 'chest' ? 10 : 4)); g.rotate(o.kind === 'chest' ? 0.08 : -0.15); if (o.kind === 'chest') { glow(0, 0, 34, '#ffe14a', 0.35 + 0.2 * Math.sin(this.t * 3)); g.scale(0.62, 0.62); chestArt(0); } else { g.globalAlpha = 0.85; paintFish('boot', 26, 0); } g.restore(); }
-      const n = {}; for (const f of this.fish) this.drawOne(f, (n[f.kind] = (n[f.kind] || 0) + 1));
+      const a = this.hunt; if (a && !a.f && !a.over && this.mode === 'adv' && a.t > 0.5) { // The big shadow that swims by before a giant comes.
+        const k = clamp((a.t - 0.5) / 4, 0, 1), l = Math.min(V.W * 0.85, 540, (BOTTOM - SURF) * 90 / boxOf(a.id).h), show = Math.sin(k * Math.PI) ** 0.5; g.save(); g.beginPath(); g.rect(0, SURF, V.W, V.H - SURF); g.clip(); g.translate(V.W + l * 0.6 - k * (V.W + l * 1.2), SURF + (BOTTOM - SURF) * 0.5);
+        g.globalAlpha = show; glow(0, 0, l * 0.75, TIERS[a.tier].c2, 0.3); g.globalAlpha = show * 0.62; g.scale(-2, 2); swimmer(a.id, l / 2, this.t * 0.7, '#0a0c24', 'omen'); g.restore();
+      }
+      const n = {}, big = a && a.f; for (const f of this.fish) if (f !== big) this.drawOne(f, (n[f.kind] = (n[f.kind] || 0) + 1)); if (big) this.drawOne(big, 1);
       if (this.eng && this.eng.junk && this.state === 'fight') { const e = this.eng; g.save(); g.translate(e.x, e.y); g.rotate(Math.sin(this.t * 5) * 0.2); paintFish(e.kind, e.kind === 'boot' ? 26 : 32, 0); g.restore(); }
       for (const a of this.bubbles) { el(a.x, a.y, a.r * 0.9 + 0.4); g.fillStyle = 'rgba(220,242,255,.3)'; g.fill(); g.strokeStyle = 'rgba(235,248,255,.6)'; g.lineWidth = 0.8; g.stroke(); }
     },
     drawOne(f, slot) {
-      const k = stats(f.kind), deep = clamp((f.y - V.SURF) / (V.BOTTOM - V.SURF), 0, 1), hooked = f.state === 'hooked', hidden = this.adv && !has(f.kind), fast = hooked && this.run > 0;
+      const k = stats(f.kind), deep = clamp((f.y - V.SURF) / (V.BOTTOM - V.SURF), 0, 1), hooked = f.state === 'hooked', hidden = this.adv && !has(f.kind) && !f.giant, fast = hooked && this.run > 0, b = f.giant && hooked && this.bt, warn = b && b.warn > 0;
       g.save(); g.translate(f.x, f.y);
-      if (f.rumour) glow(0, 0, k.len * 0.95, '#ffd23f', 0.42 + 0.12 * Math.sin(this.t * 4)); else if (this.adv && FISH[f.kind].shiny) glow(0, 0, k.len * 0.75, '#fff2b0', 0.3);
-      g.globalAlpha = hidden && f.kind === 'ghost' ? 0.14 : 1 - deep * (this.adv ? 0.16 : 0.3);
-      if (hooked) g.rotate(Math.sin(this.t * (fast ? 30 : 12)) * (fast ? 0.3 : 0.12));
+      if (f.giant) glow(0, 0, k.len * f.size * 0.95, TIERS[FISH[f.kind].tier].c2, 0.36 + 0.08 * Math.sin(this.t * 2.4)); else if (f.rumour) glow(0, 0, k.len * 0.95, '#ffd23f', 0.42 + 0.12 * Math.sin(this.t * 4)); else if (this.adv && FISH[f.kind].shiny) glow(0, 0, k.len * 0.75, '#fff2b0', 0.3);
+      g.globalAlpha = hidden && f.kind === 'ghost' ? 0.14 : f.giant ? 1 : 1 - deep * (this.adv ? 0.16 : 0.3);
+      if (f.giant) { if (hooked) g.rotate(warn ? Math.sin(this.t * 40) * 0.09 : fast ? Math.sin(this.t * 18) * 0.12 - 0.08 : Math.sin(this.t * 5) * 0.06); } else if (hooked) g.rotate(Math.sin(this.t * (fast ? 30 : 12)) * (fast ? 0.3 : 0.12));
       g.scale(f.dir * f.size, f.size); if (hooked) paintFish(f.kind, k.len, this.t * 2 + f.wob, hidden ? this.shadow : null); else swimmer(f.kind, k.len, this.t + f.wob, hidden ? this.shadow : null, slot); g.restore();
     },
     drawRipples() { for (const r of this.ripples) { g.globalAlpha = clamp(r.life, 0, 1) * 0.8; el(r.x, V.SURF + 1, r.r, r.r * 0.22); stroke('#ffffff', 1.5); } g.globalAlpha = 1; },
@@ -1884,7 +2286,7 @@
       } else if (s === 'lift' && this.landed) {
         // The fish flies out of the water to the fisher.
         const c = this.landed, p = Math.min(1, this.liftT / 0.5), x = c.x + (V.DOCK - 42 - c.x) * p, y = c.y + (V.DECK - 104 - c.y) * p - Math.sin(p * Math.PI) * 60, len = c.kind === 'boot' ? 26 : c.kind === 'chest' ? 32 : stats(c.kind).len * c.size;
-        g.beginPath(); g.moveTo(tip.x, tip.y); g.lineTo(x, y); thin('rgba(255,255,255,.8)'); g.save(); g.translate(x, y); g.rotate(-p * 0.6); g.scale(-1, 1); const small = 1 - p * (1 - Math.min(1, 44 / len)); paintFish(c.kind, len * small, this.t * 3, this.adv && c.fresh ? '#2f3f66' : null); g.restore();
+        g.beginPath(); g.moveTo(tip.x, tip.y); g.lineTo(x, y); thin('rgba(255,255,255,.8)'); g.save(); g.translate(x, y); g.rotate(-p * 0.6); g.scale(-1, 1); const small = 1 - p * (1 - Math.min(1, 44 / len)); paintFish(c.kind, len * small, this.t * 3, this.adv && c.fresh && !GIANTS[c.tier] ? '#2f3f66' : null); g.restore();
       } else if (s === 'aim' || s === 'charge' || s === 'lost') { g.beginPath(); g.moveTo(tip.x, tip.y); g.lineTo(tip.x, tip.y + 12); thin('rgba(255,255,255,.8)'); if (s !== 'lost') this.drawFloat(tip.x, tip.y + 18); }
       if (s === 'charge') { // Where the float will land.
         const x = this.castTo(this.charge), n = 9; for (let i = 1; i < n; i++) { const k = i / n; el(tip.x + (x - tip.x) * k, tip.y + (SURF - tip.y) * k - Math.sin(k * Math.PI) * Math.min(SURF * 0.6, 40 + (x - tip.x) * 0.22), 2.8); fill('#ffffff'); stroke(INK, 1.5); }
@@ -1900,7 +2302,7 @@
         sheet(W - 90, 10, 80, 36, 10, red ? '#ff6f87' : PAPER); icon('clock', W - 72, 28, 0.8); text(secs > 59 ? '1:00' : '0:' + String(secs).padStart(2, '0'), W - 35, 28, 20, { max: 46 });
         if (this.firstCast && this.mayLeave) button('home', 10, 10, 40, 36, { icon: 'home' }, () => { snd.page(); this.toMenu(); });
         else { sheet(10, 10, 70, 36, 10); fishIn('perch', 30, 28, 28, 22, 0); text('x' + this.count, 60, 28, 17, { max: 32 }); }
-      } else { const free = s === 'aim', p = PARTS[this.part], h = world.hour, late = h >= 23 || h < 1.6; kept('top', 0, 0, W, 60, [world.place, found(), free, p.id, late, world.sky, this.next, Math.round(this.partT / p.secs * 130)].join(), () => { this.drawPlace(free); this.drawChip(late ? 'Midnight' : p.name); }); }
+      } else { const free = s === 'aim', p = PARTS[this.part], h = world.hour, late = h >= 23 || h < 1.6; kept('top', 0, 0, W, 60, [world.place, found(), free, p.id, late, world.sky, this.next, Math.round(this.partT / p.secs * 130)].join(), () => { this.drawPlace(free); this.drawChip(late ? 'Midnight' : p.name); }); if (ready()) this.drawClock(free); }
       if (this.toast) this.drawToast();
       if (s === 'aim' && !round && !this.nap) this.drawBar();
       if (s === 'charge') this.gauge('LET GO TO CAST', '', this.charge);
@@ -1926,12 +2328,21 @@
       g.beginPath(); g.moveTo(x + 116, 16); g.lineTo(x + 116, 42); stroke('#dcc9a4', 2); path([x + 114, 24, x + 120, 29, x + 114, 34]); fill('#b9a27a'); icon(signOf(this.next, next.id), x + 133, 29, 0.74);
       rr(x + 6, 45, w - 12, 3, 1.5); fill('#dcc9a4'); rr(x + 6, 45, (w - 12) * clamp(this.partT / p.secs, 0.02, 1), 3, 1.5); fill(ORANGE);
     },
+    // Under it the clock of the giants: which one comes next, or how long the one that is here still stays, and how often it will bite.
+    drawClock(free) {
+      const v = visit(), h = this.hunt, here = v && !(h && h.start === v.start && h.over), n = here ? v : visits().sort((a, b) => a.next - b.next)[0], T = TIERS[n.tier], w = 148, x = V.W - w - 10, y = 58, tries = here && h && h.start === v.start && h.f ? h.tries : 0, s = timeText(here ? v.left : n.next);
+      kept('clock', x - 6, y - 7, w + 12, 40, [s, n.tier, here, tries, free].join(), () => {
+        const draw = () => { if (here) { rr(x, y, w, 23, 8); fill(tone(T, x, x + w)); } else { rr(x + 4, y + 3, 68, 17, 6); fill(tone(T, x + 4, x + 72)); } text(T.name, here ? x + 9 : x + 38, y + 12, 14, { c: '#fff', line: INK, lw: 3, align: here ? 'left' : 'center', max: 60 }); text(s, here ? x + 93 : x + 109, y + 12, 15, here ? { c: '#fff', line: INK, lw: 3, align: 'right' } : {}); for (let i = 0; i < TRIES && here && tries; i++) { el(x + 106 + i * 15, y + 11.5, 5); fill(i < tries ? '#fff' : fade(INK, 0.4)); stroke(INK, 2); } };
+        if (free) button('clock', x, y, w, 23, { r: 8, flat: true, draw }, () => this.show('book', { tab: 'giants' })); else { sheet(x, y, w, 23, 8); draw(); }
+      });
+    },
     drawToast() {
-      const t = this.toast, a = clamp(Math.min(t.life * 3, (t.max - t.life) * 5), 0, 1), size = 16, w = Math.min(V.W - 24, widthOf(t.a, size) + (t.icon ? 58 : 30)), x = (V.W - w) / 2, y = 60 - (1 - a) * 12;
+      const t = this.toast, a = clamp(Math.min(t.life * 3, (t.max - t.life) * 5), 0, 1), size = 16, w = Math.min(V.W - 24, widthOf(t.a, size) + (t.icon ? 58 : 30)), x = (V.W - w) / 2, y = (this.mode === 'adv' ? 94 : 60) - (1 - a) * 12;
       g.save(); g.globalAlpha = a; sheet(x, y, w, 32, 16, '#ffffff'); if (t.icon) { if (t.icon === 'rumour') star(x + 21, y + 16, 11, this.t); else if (t.icon === 'chest') { g.translate(x + 21, y + 25); g.scale(0.5, 0.5); chestArt(0); g.scale(2, 2); g.translate(-x - 21, -y - 25); } else icon(t.icon, x + 21, y + 16, 0.95); } text(t.a, x + (t.icon ? 38 : 15), y + 16, size, { align: 'left', max: w - (t.icon ? 52 : 28) }); g.restore();
     },
     // What there is to do next, in one line.
     goal() {
+      if (this.hunt && this.hunt.f) return 'CAST! ' + FISH[this.hunt.id].name + ' is here!';
       const next = PLACES.find((p) => !openPlace(p.id)), left = IDS.length - found(); if (me.m.fish < 2) return 'HOLD ANYWHERE TO CAST'; if (this.thing && this.thing.kind === 'chest') return 'There is treasure down there!';
       if (next) { const n = next.need - found(); return n + ' more new fish and ' + next.name + ' opens'; }
       return left ? left + ' fish are still hiding' : 'You found every fish!';
@@ -1945,30 +2356,39 @@
     fresh1(k, all) { return all.some((o) => !me.seen.includes(k + o.id)); },
     looked(k, all) { const more = all.map((o) => k + o.id).filter((s) => !me.seen.includes(s)); if (more.length) { me.seen.push(...more); save(); } },
     // The bar at the bottom: how far you cast, or how tight the line is.
-    gauge(a, b, v, zone, colour) {
+    gauge(a, b, v, zone, colour, lo = LO) {
       const w = Math.min(V.W - 32, 460), x = (V.W - w) / 2, y = V.H - (V.small ? 58 : 64), bx = x + 12, bw = w - 24, by = y + 26;
       rr(x, y, w, 50, 12); fill(PAPER); stroke(INK, 2.8); text(a, x + 13, y + 14, 15, { align: 'left', max: w * 0.5 - 14, c: zone ? INK : INK }); if (b) text(b, x + w - 13, y + 14, 15, { align: 'right', c: colour, max: w * 0.5 - 14 });
       rr(bx, by, bw, 15, 7); fill('#cfc3dc'); g.save(); rr(bx, by, bw, 15, 7); g.clip();
-      if (zone) { g.fillStyle = '#9fb0cc'; g.fillRect(bx, by, bw * LO, 15); g.fillStyle = GREEN; g.fillRect(bx + bw * LO, by, bw * (zone - LO), 15); g.fillStyle = '#ee3f5a'; g.fillRect(bx + bw * zone, by, bw * (1 - zone), 15); } else { g.fillStyle = mix('#7fd34a', '#ff5c7a', v); g.fillRect(bx, by, bw * v, 15); }
+      if (zone) { g.fillStyle = '#9fb0cc'; g.fillRect(bx, by, bw * lo, 15); g.fillStyle = GREEN; g.fillRect(bx + bw * lo, by, bw * (zone - lo), 15); g.fillStyle = '#ee3f5a'; g.fillRect(bx + bw * zone, by, bw * (1 - zone), 15); } else { g.fillStyle = mix('#7fd34a', '#ff5c7a', v); g.fillRect(bx, by, bw * v, 15); }
       g.fillStyle = 'rgba(255,255,255,.3)'; g.fillRect(bx, by, bw, 5); g.restore(); rr(bx, by, bw, 15, 7); stroke(INK, 2.4);
       if (zone) { const m = bx + bw * v; rr(m - 4, by - 5, 8, 25, 4); fill('#fff'); stroke(INK, 2.4); }
     },
     drawTension() {
-      const e = this.eng, hi = this.hi(), len = stats(e.kind).len * e.size * (this.adv ? 0.72 : 1), what = e.junk ? 'Something odd...' : e.rumour ? 'The one from the rumour!' : (this.adv ? FISH[e.kind].shiny : e.kind === 'gold') ? 'Something shiny!' : len > 70 ? 'Something HUGE!!' : len > 40 ? 'Something big!' : len > 22 ? 'A good one!' : 'A little one', tight = this.tension > hi, slack = this.tension < LO;
+      const e = this.eng, hi = this.hi(), len = stats(e.kind).len * e.size * (this.adv ? 0.72 : 1), what = e.junk ? 'Something odd...' : e.rumour ? 'The one from the rumour!' : (this.adv ? FISH[e.kind].shiny : e.kind === 'gold') ? 'Something shiny!' : len > 70 ? 'Something HUGE!!' : len > 40 ? 'Something big!' : len > 22 ? 'A good one!' : 'A little one', tight = this.tension > hi, slack = this.tension < this.lo(), bt = this.bt;
+      if (bt) return this.drawBattle(e, bt, hi, tight, slack);
       this.gauge(what, this.run > 0 ? 'IT PULLS! LET GO' : tight ? 'TOO TIGHT' : slack ? 'REEL IN' : 'HOLD TO REEL', this.tension, hi, this.run > 0 || tight ? '#d8264a' : slack ? '#c4740a' : '#2c8a3e');
       if ((this.redT > 0.35 || this.slackT > 1.2) && Math.floor(this.t * 8) % 2) { const w = Math.min(V.W - 32, 460); rr((V.W - w) / 2, V.H - (V.small ? 58 : 64), w, 50, 12); stroke(this.redT > 0.35 ? '#ff3b5c' : ORANGE, 4.4); }
+    },
+    // The same for a giant: its hearts stand over the bar, and there is a warning before it pulls.
+    drawBattle(e, b, hi, tight, slack) {
+      const loose = b.dash > 0, pull = this.run > 0, warn = b.warn > 0, w = Math.min(V.W - 32, 460), y = V.H - (V.small ? 58 : 64), hw = b.all * 24 + 22, danger = this.redT > 0.35 || this.slackT > 1.1;
+      sheet(V.W / 2 - hw / 2, y - 31, hw, 26, 13, '#fff'); hearts(b.hearts, b.all, V.W / 2, y - 17.5, 0.88);
+      this.gauge(FISH[e.kind].name, loose ? 'HOLD ON!' : pull ? 'IT PULLS! LET GO' : warn ? 'WATCH OUT!' : tight ? 'TOO TIGHT' : slack ? 'REEL IN' : 'STAY IN THE GREEN', this.tension, hi, pull || warn || tight ? '#d8264a' : slack ? '#c4740a' : '#2c8a3e', this.lo());
+      if (warn) { const l = stats(e.kind).len * e.size, s = 1.15 + Math.sin(this.t * 40) * 0.08; g.save(); g.translate(clamp(e.x + e.dir * l * 0.3, 24, V.W - 24), Math.max(V.SURF + 6, e.y - l * 0.5)); g.scale(s, s); path([0, -17, 18, 13, -18, 13]); g.lineJoin = 'round'; fill(YELLOW); stroke(INK, 3); text('!', 0, 3, 23); g.restore(); }
+      if (warn || (danger && Math.floor(this.t * 8) % 2)) { rr((V.W - w) / 2, y, w, 50, 12); stroke(warn ? YELLOW : this.redT > 0.35 ? '#ff3b5c' : ORANGE, 4.4); }
     },
     // Light that turns slowly behind something special.
     rays(x, y, r, c) { g.save(); g.translate(x, y); g.rotate(calm() ? 0.2 : this.t * 0.35); const q = g.createRadialGradient(0, 0, 0, 0, 0, r); q.addColorStop(0, fade(c, 0.6)); q.addColorStop(0.55, fade(c, 0.4)); q.addColorStop(1, fade(c, 0)); g.fillStyle = q; for (let i = 0; i < 12; i++) { g.rotate(TAU / 12); path([0, 0, r, -r * 0.13, r, r * 0.13]); g.fill(); } g.restore(); },
     // The card with the catch.
     drawCard() {
-      const c = this.landed, round = this.mode === 'round', boot = c.kind === 'boot', tier = boot ? { name: 'Oh no...', c: '#857b92' } : TIERS[FISH[c.kind].tier], special = !boot && (c.fresh || (this.adv ? TOP3 : ['legendary']).includes(FISH[c.kind].tier)), a = this.card || { s: 1, fish: 1, pts: 1, stamp: 1, sa: 1 };
+      const c = this.landed, round = this.mode === 'round', boot = c.kind === 'boot', tier = boot ? { name: 'Oh no...', c: '#857b92' } : TIERS[FISH[c.kind].tier], special = !boot && (c.fresh || (this.adv ? TOP : ['legendary']).includes(FISH[c.kind].tier)), a = this.card || { s: 1, fish: 1, pts: 1, stamp: 1, sa: 1 };
       const w = 292, h = 212, x = (V.W - w) / 2, y = Math.round(V.tall ? V.SURF + Math.min(80, (V.H - V.SURF - h) * 0.3) : (V.H - h) / 2 + 10), mx = V.W / 2, my = y + h / 2;
       g.save(); g.globalAlpha = clamp(this.showT * 5, 0, 1); if (special) this.rays(mx, my, 330, tier.c);
       g.translate(mx, my); g.scale(a.s, a.s); g.translate(-mx, -my); sheet(x, y, w, h, 18, PAPER, 5); rr(x + 4, y + 4, w - 8, h - 8, 15); stroke(tier.c, 4);
-      const wy = y + 22; g.save(); rr(x + 14, wy, w - 28, 96, 11); g.clip(); g.fillStyle = shade(0, wy, 0, wy + 96, '#8fe0f7', '#2f86c4'); g.fillRect(x, wy, w, 96); for (let i = 0; i < 6; i++) { const k = (this.t * 0.25 + i / 6) % 1; el(x + 34 + i * 45, wy + 96 - k * 110, 2 + i % 3); g.fillStyle = 'rgba(255,255,255,' + (0.5 * (1 - k)).toFixed(2) + ')'; g.fill(); } g.restore();
+      const wy = y + 22; g.save(); rr(x + 14, wy, w - 28, 96, 11); g.clip(); g.fillStyle = shade(0, wy, 0, wy + 96, ...(tier.c2 ? OMEN[FISH[c.kind].tier].sky : ['#8fe0f7', '#2f86c4'])); g.fillRect(x, wy, w, 96); for (let i = 0; i < 6; i++) { const k = (this.t * 0.25 + i / 6) % 1; el(x + 34 + i * 45, wy + 96 - k * 110, 2 + i % 3); g.fillStyle = 'rgba(255,255,255,' + (0.5 * (1 - k)).toFixed(2) + ')'; g.fill(); } g.restore();
       g.save(); g.translate(mx, wy + 49); g.scale(a.fish, a.fish); const s = boot ? 90 : Math.min(220, 86 + stats(c.kind).len * 1.1); fishIn(c.kind, 0, 0, s, 82, this.t * 1.4); g.restore(); rr(x + 14, wy, w - 28, 96, 11); stroke(INK, 2.4);
-      const tw = widthOf(tier.name, 17) + 34; rr(mx - tw / 2, y - 12, tw, 27, 9); fill(tier.c); stroke(INK, 2.6); text(tier.name, mx, y + 1.6, 17, { c: '#fff', line: INK, lw: 3 });
+      const tw = widthOf(tier.name, 17) + 34; rr(mx - tw / 2, y - 12, tw, 27, 9); fill(tone(tier, mx - tw / 2, mx + tw / 2)); stroke(INK, 2.6); text(tier.name, mx, y + 1.6, 17, { c: '#fff', line: INK, lw: 3 });
       text(nameOf(c.kind), mx, y + 137, 27, { max: w - 30 });
       if (round) {
         text(c.cm + ' cm', x + 18, y + 170, 18, { align: 'left', c: SOFT }); if (c.perfect) text('PERFECT x1.25', mx, y + 194, 15, { c: '#2c8a3e' });
@@ -2025,7 +2445,7 @@
       const p = this.panel, k = calm() ? 1 : Math.min(1, p.t * 6), s = 0.94 + 0.06 * (1 - (1 - k) ** 3);
       g.save(); g.globalAlpha = k; g.translate(V.W / 2, V.H / 2); g.scale(s, s); g.translate(-V.W / 2, -V.H / 2); const draw = { book: this.drawBook, map: this.drawMap, bait: this.drawBait, news: this.drawNews, chest: this.drawChest }[p.id].bind(this, p);
       // A page of the book only changes when something is pressed. The map and the bait box move a little, the rest all the time.
-      if (p.fish || p.id === 'news' || p.id === 'chest') draw(); else kept('page', 0, 0, V.W, V.H, [p.key, p.tab, me.a.f.length, me.u, p.id === 'book' ? '' : Math.floor(this.t * 8)].join(), draw); g.restore();
+      if (p.fish || p.id === 'news' || p.id === 'chest') draw(); else kept('page', 0, 0, V.W, V.H, [p.key, p.tab, me.a.f.length, me.u, p.id !== 'book' ? Math.floor(this.t * 8) : p.tab === 'giants' ? Math.floor(minutes() * 60) : ''].join(), draw); g.restore();
     },
     panelTick(dt) {
       const p = this.panel, was = p.t; p.t += dt; const at = (s) => was < s && p.t >= s;
@@ -2062,6 +2482,18 @@
       if (tall) { const k = clamp((H - 560) / 240, 0, 1), gap = 12 + k * 8, w = 320, q = (W - w) / 2, z = SURF + 20 + k * 26, h1 = 86 + k * 12, h2 = 60 + k * 6, h3 = 50 + k * 6; adventure(q, z, w, h1); quick(q, z + h1 + gap, w, h2); book(q, z + h1 + h2 + gap * 2, 154, h3); tank(q + 166, z + h1 + h2 + gap * 2, 154, h3); news(q - 10, z + h1 + h2 + h3 + gap * 3, w + 20, 88); }
       else { const w = Math.min(304, (W - DOCK - 44) / 2), q = cx - w - 9, m = cx + 9, z = SURF + (small ? 18 : 62), h1 = 112, h2 = 96, a = 80; adventure(q, z, w, h1); news(q, z + h1 + 16, w, h2); quick(m, z, w, a); const h3 = (h1 + h2 + 16 - a - 32) / 2; book(m, z + a + 16, w, h3); tank(m, z + a + h3 + 32, w, h3); }
       });
+      if (ready()) { const w = Math.min(304, (W - DOCK - 44) / 2); if (tall) this.drawClocks(140, y + 40 + (SURF - y - 40 - 50) * 0.42, W - 152, 46); else this.drawClocks(cx - w - 9, small ? SURF - 43 : SURF + 9, w * 2 + 18, small ? 34 : 38); }
+    },
+    // When the next giants come. One that is here now has its own colours, and one press brings you to it.
+    drawClocks(x, y, w, h) {
+      const all = visits().sort((a, b) => GIANTS[a.tier].every - GIANTS[b.tier].every), now = all.find(isHere), gap = 9, cw = (w - 2 * gap) / 3, row = cw > 130, white = { c: '#fff', line: INK, lw: 3.4 };
+      kept('clocks', x - 8, y - 8, w + 16, h + 22, [Math.floor(minutes() * 60), now ? Math.floor(this.t * 10) : ''].join(), () => all.forEach((v, i) => {
+        const T = TIERS[v.tier], here = v === now, q = x + i * (cw + gap), s = timeText(here ? v.left : v.next), beat = here ? 1 + Math.sin(this.t * 7) * 0.05 : 1, tw = row ? 78 : cw - 8;
+        button('clock' + v.tier, q, y, cw, h, { r: 11, flat: true, draw: () => {
+          if (here) { rr(q, y, cw, h, 11); fill(tone(T, q, q + cw)); } else { rr(q + 4, y + 4, tw, row ? h - 8 : h / 2 - 4, 7.5); fill(tone(T, q + 4, q + 4 + tw)); }
+          text(T.name, q + 4 + tw / 2, y + (row ? h / 2 : h * 0.29), row ? 16 : 14.5, { ...white, max: tw - 8 }); const l = row ? cw - tw - 12 : cw - 12; text(here ? (row ? 'HERE! ' + s : 'HERE!') : s, q + cw - 6 - l / 2, y + (row ? h / 2 : h * 0.73), (row ? 18 : 17) * beat, here ? { ...white, max: l } : { max: l });
+        } }, () => { if (here) { this.startAdventure(); snd.cast(); } else this.show('book', { tab: 'giants' }); });
+      }));
     },
     // The fish on the ADVENTURE button: one of yours, or somebody you still have to meet.
     showOff() { const mine = Object.keys(me.f).filter((id) => FISH[id]); const from = mine.length ? mine : ['rainbow', 'carp', 'eel', 'aurora']; return from[Math.floor(this.t / 3.2) % from.length]; },
@@ -2069,50 +2501,61 @@
     /* ---------- The fish book ---------- */
     drawBook(p) {
       const b = this.box(p.pick ? 'Fish for your aquarium: ' + me.a.f.length + '/' + room() : 'Fish book: ' + found() + ' of ' + IDS.length, BLUE); if (p.fish) return this.drawFishPage(b, p);
-      const { tall, small } = V, tabs = [...PLACES.map((q) => [q.id, q.name]), ['seasons', 'Seasons'], ...(p.pick ? [] : [['records', 'Records']])], n = tall ? 4 : tabs.length, tw = (b.w - (n - 1) * 6) / n, th = small ? 24 : 28;
+      const { tall, small } = V, tabs = [...PLACES.map((q) => [q.id, q.short]), ['seasons', 'Seasons'], ['giants', 'Giants'], ...(p.pick ? [] : [['records', 'Records']])], n = tall ? 5 : tabs.length, tw = (b.w - (n - 1) * 6) / n, th = small ? 24 : 28;
       tabs.forEach(([id, name], i) => { const on = p.tab === id; button('tab' + id, b.x + (i % n) * (tw + 6), b.y + Math.floor(i / n) * (th + 10), tw, th, { label: name, size: 14, flat: true, ink: true, c: on ? YELLOW : '#eadcc0', r: 8 }, () => { p.tab = id; snd.page(); }); });
-      const top = b.y + Math.ceil(tabs.length / n) * (th + 10) + 2; if (p.tab === 'records') return this.drawRecords({ x: b.x, y: top, w: b.w, h: b.y + b.h - top });
+      const top = b.y + Math.ceil(tabs.length / n) * (th + 10) + 2; if (p.tab === 'records' || p.tab === 'giants') return this[p.tab === 'giants' ? 'drawGiants' : 'drawRecords']({ x: b.x, y: top, w: b.w, h: b.y + b.h - top }, p);
       // One line about the page, then the fish.
       const ids = p.tab === 'seasons' ? SEASONAL : pageOf(p.tab), have = ids.filter(has).length, place = PLACES.find((q) => q.id === p.tab), hl = small ? 22 : 30, my = top + hl / 2 - 1; let x = b.x + 4;
       if (place && !openPlace(place.id)) { icon('lock', x + 8, my - 4, 0.68); x += 24; text('Opens when you know ' + place.need + ' kinds of fish', x, my, 16, { align: 'left', c: SOFT, max: b.w - 90 }); }
-      else text(place ? place.about : 'They come to every place, but only in their season', x, my, 16, { align: 'left', c: SOFT, max: b.w - (place ? 170 : 90) });
+      else text(place ? place.name + ': ' + place.about.toLowerCase() : 'They come to every place, but only in their season', x, my, 16, { align: 'left', c: SOFT, max: b.w - (place ? 170 : 90) });
       text(have + '/' + ids.length, b.x + b.w - 4, my, 19, { align: 'right' }); if (place && openPlace(place.id) && !tall || (place && b.w > 340 && openPlace(place.id))) { const done = full(place.id); g.save(); if (!done) g.globalAlpha = 0.45; thing(place.prize, b.x + b.w - 74, my + 12, 0.26, 0); g.restore(); if (done) icon('tick', b.x + b.w - 98, my, 0.7, GREEN); }
       const season4 = SEASONS.map((s) => pageOf(s.id)), cells = p.tab !== 'seasons' ? ids : !tall && !small ? [...SEASONS, ...season4.map((l) => l[0]), ...season4.map((l) => l[1])] : SEASONS.flatMap((s, i) => [s, ...season4[i]]), cols = tall ? 3 : small ? 6 : 4, rows = Math.ceil(cells.length / cols), y0 = top + hl + 2, gap = small ? 8 : 9, w = (b.w - (cols - 1) * gap) / cols, h = Math.min(tall ? 126 : 150, (b.y + b.h - y0 - (rows - 1) * (gap + 3) - 4) / rows);
       cells.forEach((c, i) => { const q = b.x + (i % cols) * (w + gap), z = y0 + Math.floor(i / cols) * (h + gap + 3); if (typeof c === 'string') this.cell(c, q, z, w, h, p); else { const now = c === season(), mid = z + h / 2; text(c.name, q + w / 2, mid - 12, 22, { c: { winter: '#2f8fd0', spring: '#d8588f', summer: '#e08a0c', autumn: '#b8521c' }[c.id], max: w - 6 }); lines(now ? 'Here now!' : c.span, q + w / 2, mid + 11, 13.5, w - 8, { c: now ? '#2c8a3e' : SOFT }); } });
     },
+    // The giants: a line for each tier that says when the next one comes, and under it its fish.
+    drawGiants(b, p) {
+      const { tall, small } = V, cols = tall ? 3 : 6, rows = tall ? 4 : 2, hh = small ? 25 : 29, gap = small ? 8 : 9, w = (b.w - (cols - 1) * gap) / cols, h = Math.min(tall ? 126 : 150, (b.h - (tall ? 3 : 2) * hh - rows * (gap + 3)) / rows);
+      const part = (tier, x, y, n) => {
+        const T = TIERS[tier], k = GIANTS[tier], v = visitOf(tier), here = isHere(v), ww = n * w + (n - 1) * gap, tw = widthOf(T.name, 15) + 20, my = y + hh / 2 - 2, s = !ready() ? 'First catch 3 fish' : here ? 'HERE! ' + timeText(v.left) : 'in ' + timeText(v.next), sw = widthOf(s, 16);
+        rr(x + 1, my - 10.5, tw, 21, 8); fill(tone(T, x, x + tw)); stroke(INK, 2.2); text(T.name, x + 1 + tw / 2, my, 15, { c: '#fff', line: INK, lw: 3 }); text('every ' + k.every + ' minutes', x + tw + 9, my, 14, { align: 'left', c: SOFT, max: ww - tw - sw - 18 }); text(s, x + ww - 2, my, 16, { align: 'right', c: here ? '#2c8a3e' : INK });
+        pageOf('giants').filter((id) => FISH[id].tier === tier).forEach((id, i) => this.cell(id, x + (i % n) * (w + gap), y + hh + Math.floor(i / n) * (h + gap + 3), w, h, p));
+      };
+      const one = hh + h + gap + 3; part('mythic', b.x, b.y, cols); const y = b.y + one + (tall ? h + gap + 3 : 0); part('divine', b.x, y, 3); if (tall) part('cosmic', b.x, y + one, 3); else part('cosmic', b.x + 3 * (w + gap), y, 3);
+    },
     // One fish on a page. Before it is found it is only a dark shape, with the signs of when it comes.
     cell(id, x, y, w, h, p) {
-      const f = FISH[id], k = has(id), secret = f.tier === 'secret' && !k, tier = TIERS[f.tier], hint = !secret || me.n.includes(f.at), inTank = me.a.f.includes(id), dim = p.pick && !k;
+      const f = FISH[id], k = has(id), secret = f.tier === 'secret' && !k, tier = TIERS[f.tier], hint = !secret || me.n.includes(f.at), inTank = me.a.f.includes(id), dim = p.pick && !k, wet = tier.c2 ? OMEN[f.tier].sky : (SCENE[f.at] || SCENE.coral).sea[0], grey = tier.c2 ? [mix(tier.c, '#8b83a3', 0.55), mix(tier.c2, '#a79fbb', 0.5)] : ['#a79fbb', '#8b83a3'];
       button('f' + id, x, y, w, h, { r: 10, flat: true, c: k ? '#fffaf0' : '#d9d0e2', draw: () => {
-        const ih = h - 25, S = SCENE[f.at] || SCENE.coral; g.save(); if (dim) g.globalAlpha *= 0.5; rr(x + 4, y + 4, w - 8, ih, 7); g.clip(); g.fillStyle = k ? shade(0, y, 0, y + ih, mix(S.sea[0][0], '#ffffff', 0.34), mix(S.sea[0][0], S.sea[0][1], 0.3)) : shade(0, y, 0, y + ih, '#a79fbb', '#8b83a3'); g.fillRect(x, y, w, h);
+        const ih = h - 25; g.save(); if (dim) g.globalAlpha *= 0.5; rr(x + 4, y + 4, w - 8, ih, 7); g.clip(); g.fillStyle = k ? shade(0, y, 0, y + ih, ...(tier.c2 ? wet : [mix(wet[0], '#ffffff', 0.34), mix(wet[0], wet[1], 0.3)])) : shade(0, y, 0, y + ih, ...grey); g.fillRect(x, y, w, h);
         if (hint) pic(id, x + w / 2, y + 4 + ih / 2, w - 22, ih - 12, k ? null : DARK); else text('?', x + w / 2, y + 6 + ih / 2, Math.min(50, ih * 0.8), { c: DARK }); g.restore();
         const signs = secret ? [] : [f.sky && signOf(f.sky, f.when === 'night' ? 'night' : 'day'), f.when && HOURSIGN[f.when]].filter((s, i, l) => s && l.indexOf(s) === i); signs.forEach((s, i) => { el(x + 15 + i * 20, y + 15, 9.4); fill('rgba(255,255,255,.88)'); icon(s, x + 15 + i * 20, y + 15, 0.6); });
+        if (f.home) { const s = placeOf(f.home).short, tw = widthOf(s, 12) + 11; rr(x + 8, y + 8, tw, 16, 6); fill('rgba(255,255,255,.9)'); text(s, x + 8 + tw / 2, y + 16, 12); }
         if (k && me.f[id][1] >= trophy(id)) icon('cup', x + w - 15, y + 16, 0.72);
-        text(k ? f.name : '???', x + w / 2, y + h - 11.5, 13.5, { max: w - 10, c: k ? INK : SOFT }); g.fillStyle = tier.c; rr(x + 4, y + 1 + ih, w - 8, 4, 2); g.fill();
+        text(k ? f.name : '???', x + w / 2, y + h - 11.5, 13.5, { max: w - 10, c: k ? INK : SOFT }); g.fillStyle = tone(tier, x + 4, x + w - 4); rr(x + 4, y + 1 + ih, w - 8, 4, 2); g.fill();
         if (p.pick && inTank) { el(x + w - 14, y + 14, 11); fill(GREEN); stroke(INK, 2); icon('tick', x + w - 14, y + 14, 0.72); }
       } }, () => { if (p.pick) { if (k) this.tankFish(id); } else { p.fish = id; snd.page(); } });
     },
     drawFishPage(b, p) {
       const id = p.fish, f = FISH[id], k = has(id), m = me.f[id] || [0, 0, 0], tier = TIERS[f.tier], secret = f.tier === 'secret' && !k, note = secret && me.n.includes(f.at), { tall, small } = V, ids = p.tab === 'seasons' ? SEASONAL : pageOf(f.at) , at = ids.indexOf(id), place = PLACES.find((q) => q.id === f.at), s = SEASONS.find((q) => q.id === f.at);
-      const pw = tall ? b.w : Math.round(b.w * 0.46), ph = tall ? Math.min(290, b.h * 0.4) : b.h - (small ? 46 : 58), S = SCENE[f.at] || SCENE[me.w];
+      const pw = tall ? b.w : Math.round(b.w * 0.46), ph = tall ? Math.min(290, b.h * 0.4) : b.h - (small ? 46 : 58), wet = tier.c2 ? OMEN[f.tier].sky : (SCENE[f.at] || SCENE[me.w]).sea[0], home = f.home && placeOf(f.home), wait = tier.c2 && waitFor(id);
       // The fish in its own water.
-      g.save(); rr(b.x, b.y, pw, ph, 14); g.clip(); g.fillStyle = shade(0, b.y, 0, b.y + ph, ...(k ? S.sea[0] : ['#9a92b2', '#5f5878'])); g.fillRect(b.x, b.y, pw, ph); if (k && TOP3.includes(f.tier)) this.rays(b.x + pw / 2, b.y + ph / 2, pw, tier.c);
+      g.save(); rr(b.x, b.y, pw, ph, 14); g.clip(); g.fillStyle = shade(0, b.y, 0, b.y + ph, ...(k ? wet : tier.c2 ? [mix(tier.c, '#8b83a3', 0.5), mix(tier.c2, '#9a92b2', 0.45)] : ['#9a92b2', '#5f5878'])); g.fillRect(b.x, b.y, pw, ph); if (k && TOP.includes(f.tier)) this.rays(b.x + pw / 2, b.y + ph / 2, pw, tier.c);
       for (let i = 0; i < 9; i++) { const q = (this.t * 0.16 + i / 9) % 1; el(b.x + ((i * 0.37 + 0.08) % 1) * pw, b.y + ph - q * (ph + 20), 2 + i % 3 * 1.4); g.fillStyle = 'rgba(255,255,255,' + (0.4 * (1 - q)).toFixed(2) + ')'; g.fill(); }
       if (secret && !note) text('?', b.x + pw / 2, b.y + ph / 2, ph * 0.6, { c: DARK }); else fishIn(id, b.x + pw / 2, b.y + ph / 2 + Math.sin(this.t * 1.6) * 3, pw * 0.72, ph * 0.66, this.t, k ? null : DARK); g.restore(); rr(b.x, b.y, pw, ph, 14); stroke(INK, 2.6);
       if (k && m[1] >= trophy(id)) icon('cup', b.x + pw - 26, b.y + 26, 1.5);
       const go = (d) => () => { p.fish = ids[(at + d + ids.length) % ids.length]; snd.page(); }; button('prev', b.x + 8, b.y + ph / 2 - 20, 34, 38, { icon: 'back', s: 0.8 }, go(-1)); button('next', b.x + pw - 42, b.y + ph / 2 - 20, 34, 38, { icon: 'next', s: 0.8 }, go(1));
       // What is known about it.
-      const x = tall ? b.x + 4 : b.x + pw + 18, w = b.x + b.w - x - 4; let y = tall ? b.y + ph + 26 : b.y + 16; text(k ? f.name : '???', x, y, small ? 25 : 28, { align: 'left', max: w - 100 }); const tw = widthOf(tier.name, 15) + 22; rr(x + w - tw, y - 13, tw, 26, 9); fill(tier.c); stroke(INK, 2.2); text(tier.name, x + w - tw / 2, y, 15, { c: '#fff' });
+      const x = tall ? b.x + 4 : b.x + pw + 18, w = b.x + b.w - x - 4; let y = tall ? b.y + ph + 26 : b.y + 16; text(k ? f.name : '???', x, y, small ? 25 : 28, { align: 'left', max: w - 100 }); const tw = widthOf(tier.name, 15) + 22; rr(x + w - tw, y - 13, tw, 26, 9); fill(tone(tier, x + w - tw, x + w)); stroke(INK, 2.2); text(tier.name, x + w - tw / 2, y, 15, { c: '#fff' });
       y += small ? 24 : 30; const row = small ? 25 : tall ? clamp((b.y + b.h - y - 128) / 6, 23, 30) : 33, when = [HOURS[f.when], f.sky && WEATHER[f.sky].fish].filter(Boolean).join(', ') || 'Any time', bait = BAITS[f.like];
-      const facts = [['Where', place ? place.name : 'Every place'], ['When', secret ? 'Unknown' : s ? s.span : when, !secret && !s && (f.sky ? signOf(f.sky, f.when === 'night' ? 'night' : 'day') : HOURSIGN[f.when])], ['Loves', secret ? 'Unknown' : bait.name, null, !secret && f.like], ['Caught', m[0] ? m[0] + (m[0] > 1 ? ' times' : ' time') : k ? 'In a 60 second round' : 'Not yet'], ['Longest', m[1] ? sizeText(m[1]) + (m[1] >= trophy(id) ? '' : '  (cup from ' + sizeText(trophy(id)) + ')') : '-'], ['First day', m[2] ? dayText(m[2]) : '-']];
-      for (const [a, v, sign, l] of k ? facts : facts.slice(0, 3)) { text(a, x, y, 15.5, { align: 'left', c: SOFT }); let q = x + 78; if (sign) { icon(sign, q + 10, y, 0.8); q += 26; } if (l) { lure(l, q + 10, y, 0.56, 0); q += 28; } text(v, q, y, 17, { align: 'left', max: x + w - q }); y += row; }
-      const say = k ? f.say : note ? place.clue : secret ? 'Nobody knows how to meet it. Maybe there is a note in a treasure chest?' : s ? 'It only comes in ' + s.name.toLowerCase() + '.' : 'Not found yet. ' + (hasBait(f.like) ? 'You have the bait it loves!' : 'You don\'t have its bait yet, but it may bite anyway.'), by = b.y + b.h - (small ? 38 : 46);
+      const facts = tier.c2 ? [['Where', home ? home.name : 'Every place', home && !openPlace(home.id) && 'lock'], ['When', 'Every ' + GIANTS[f.tier].every + ' minutes' + (home ? '' : ', in turns')], ['Next time', !ready() ? 'First catch 3 fish' : wait ? 'In ' + timeText(wait) : 'It is here now!'], ['Loves', bait.name, null, f.like], ['Hearts', '', null, null, GIANTS[f.tier].hearts], ['Caught', m[0] + (m[0] > 1 ? ' times' : ' time') + ', longest ' + sizeText(m[1])]] : [['Where', place ? place.name : 'Every place'], ['When', secret ? 'Unknown' : s ? s.span : when, !secret && !s && (f.sky ? signOf(f.sky, f.when === 'night' ? 'night' : 'day') : HOURSIGN[f.when])], ['Loves', secret ? 'Unknown' : bait.name, null, !secret && f.like], ['Caught', m[0] ? m[0] + (m[0] > 1 ? ' times' : ' time') : k ? 'In a 60 second round' : 'Not yet'], ['Longest', m[1] ? sizeText(m[1]) + (m[1] >= trophy(id) ? '' : '  (cup from ' + sizeText(trophy(id)) + ')') : '-'], ['First day', m[2] ? dayText(m[2]) : '-']];
+      for (const [a, v, sign, l, n] of k ? facts : facts.slice(0, tier.c2 ? 5 : 3)) { text(a, x, y, 15.5, { align: 'left', c: SOFT }); let q = x + 78; if (sign) { icon(sign, q + 10, y, 0.8); q += 26; } if (l) { lure(l, q + 10, y, 0.56, 0); q += 28; } if (n) hearts(n, n, q + n * 11, y, 0.8); text(v, q, y, 17, { align: 'left', max: x + w - q }); y += row; }
+      const say = k ? f.say : tier.c2 ? 'Pull it in ' + GIANTS[f.tier].hearts + ' times to catch it. Each time it breaks free, it gets angrier!' : note ? place.clue : secret ? 'Nobody knows how to meet it. Maybe there is a note in a treasure chest?' : s ? 'It only comes in ' + s.name.toLowerCase() + '.' : 'Not found yet. ' + (hasBait(f.like) ? 'You have the bait it loves!' : 'You don\'t have its bait yet, but it may bite anyway.'), by = b.y + b.h - (small ? 38 : 46);
       lines('“' + say + '”', x, y + (tall ? 6 : 4), tall ? 17 : small ? 15.5 : 18, w, { align: 'left', c: note ? '#c4640a' : '#4a3a63' });
       const mw = tall ? (b.w - 12) / 2 : (pw - 12) / 2, bh = small ? 32 : 40; button('back', b.x, by, mw, bh, { label: 'BACK', size: 17 }, () => this.shut());
       if (k) { const on = me.a.f.includes(id), all = !on && me.a.f.length >= room(); button('tankit', b.x + mw + 12, by, mw, bh, { label: on ? 'TAKE OUT' : all ? 'AQUARIUM FULL' : 'TO AQUARIUM', size: 16, c: on ? '#c9bdd6' : all ? '#d8cfe0' : '#7fdcff', ink: true }, () => { if (all) this.show('book', { pick: true, tab: p.tab }); else this.tankFish(id); }); }
     },
     drawRecords(b) {
-      const { tall, small } = V, m = me.m, cups = IDS.filter((id) => has(id) && me.f[id][1] >= trophy(id)).length, tiles = [['Fish caught', m.fish], ['Cups for big ones', cups], ['Perfect hooks', m.perfect], ['Treasure chests', m.chest], ['Rumours solved', me.r], ['Days at the lake', m.days]];
+      const { tall, small } = V, m = me.m, cups = IDS.filter((id) => has(id) && me.f[id][1] >= trophy(id)).length, tiles = [['Fish caught', m.fish], ['Cups for big ones', cups], ['Perfect hooks', m.perfect], ['Treasure chests', m.chest], ['Rumours solved', me.r], ['Giants caught', m.giant]];
       const cols = tall ? 3 : 2, w = tall ? (b.w - 16) / 3 : (b.w * 0.4 - 8) / 2, h = tall ? 62 : Math.min(76, (b.h - 20) / 3); tiles.forEach(([a, n], i) => { const x = b.x + (i % cols) * (w + 8), y = b.y + 4 + Math.floor(i / cols) * (h + 8); rr(x, y, w, h, 10); fill('#ffe9b8'); stroke('#dcbf86', 2); text(n, x + w / 2, y + h * 0.38, 25, { max: w - 10 }); text(a, x + w / 2, y + h * 0.78, 13, { c: SOFT, max: w - 8 }); });
       const x = tall ? b.x : b.x + b.w * 0.4 + 14, w2 = b.x + b.w - x, y0 = tall ? b.y + 162 : b.y + 14, long = IDS.filter((id) => has(id) && me.f[id][1]).sort((p, q) => me.f[q][1] - me.f[p][1]); text('Your longest fish', x + 2, y0, 19, { align: 'left' });
       if (!long.length) { lines('Catch a fish in the adventure and it shows up here.', x + 2, y0 + 30, 16, w2 - 8, { align: 'left', c: SOFT }); return; }
@@ -2157,6 +2600,7 @@
       const n = this.news[0]; if (!n) { this.panel = null; return; } const t = this.t, say = (b, big, small, y) => { text(big, b.x, b.y + y, 25, { max: b.w - 34 }); lines(small, b.x, b.y + y + 27, 16, b.w - 44, { c: SOFT, gap: 19 }); };
       if (n.k === 'bait') { const b = this.small(296, ORANGE, 'NEW BAIT!'); el(b.x, b.y + 84, 50); fill('#aee6fa'); stroke(INK, 2.8); lure(n.id, b.x, b.y + 84, 1.9, t); say(b, BAITS[n.id].name, BAITS[n.id].text, 160); this.choice(b, b.y + 234, 'USE IT', () => { me.g = n.id; save(true); this.looked('b', [n]); this.shut(); }, 'LATER'); }
       else if (n.k === 'place') { const b = this.small(306, GREEN, 'A NEW PLACE!'); g.save(); rr(b.left + 20, b.y + 32, b.w - 40, 122, 12); g.clip(); view(n.id, b.left + 20, b.y + 32, b.w - 40, 122); g.restore(); rr(b.left + 20, b.y + 32, b.w - 40, 122, 12); stroke(INK, 2.6); say(b, placeOf(n.id).name, placeOf(n.id).about, 180); this.choice(b, b.y + 244, 'GO THERE', () => { this.news.shift(); this.looked('p', [n]); this.startAdventure(n.id); snd.cast(); }, 'LATER'); }
+      else if (n.k === 'giant') { const T = TIERS[FISH[n.id].tier], b = this.small(306, T.c, 'YOUR FIRST ' + T.name.toUpperCase() + '!'); glow(b.x, b.y + 90, 84, T.c2, 0.75); thing(n.prize, b.x, b.y + 146, 1.12, t); say(b, DECOR[n.prize], 'Only the best fishers have one. This is for your aquarium.', 176); this.choice(b, b.y + 246, 'WOW!'); }
       else if (n.k === 'page') { const b = this.small(304, BLUE, 'PAGE FULL!'), d = placeOf(n.id).prize; glow(b.x, b.y + 90, 80, '#ffe27a', 0.7); thing(d, b.x, b.y + 146, 1.12, t); say(b, DECOR[d], 'You found every fish of ' + placeOf(n.id).name + '. This is for your aquarium.', 174); this.choice(b, b.y + 244, 'THANK YOU!'); }
       else if (n.k === 'rumour') { const b = this.small(308, '#ee8d0c', 'THE RUMOUR IS TRUE!'); fishIn(n.id, b.x, b.y + 84, 180, 92, t); say(b, FISH[n.id].name, n.prize ? 'Everybody talks about it. You get a prize for your aquarium: ' + DECOR[n.prize] + '.' : 'Everybody talks about it. That was number ' + me.r + '!', 156); this.choice(b, b.y + 248, 'HOORAY!'); }
       else { const b = this.small(300, PINK, 'YOU DID IT!'); ['gold', 'aurora', 'phoenix', 'serpent'].forEach((id, i) => fishIn(id, b.x + (i % 2 ? 66 : -66), b.y + 62 + Math.floor(i / 2) * 58, 104, 50, t + i)); say(b, 'The whole fish book!', 'Every fish of every lake. You are the best fisher of Jurtu.', 172); this.choice(b, b.y + 240, 'HOORAY!'); }
@@ -2173,7 +2617,7 @@
 
     /* ---------- The aquarium ---------- */
     fillTank() { const p = this.panel; p.swim = me.a.f.map((id, i, l) => this.tankOne(id, (i * 5 % l.length + rand(0.2, 0.8)) / l.length)); p.food = []; p.hearts = []; p.tag = null; },
-    tankOne(id, at) { const cm = me.f[id] && me.f[id][1] || (FREE[id].cm[0] + FREE[id].cm[1]) / 2, len = 31 * (cm / 7) ** 0.29 * clamp((V.W / 400) ** 0.45, 1, 1.5) * (V.small ? 0.8 : 1), [a, b] = FREE[id].y, dir = Math.random() < 0.5 ? -1 : 1; return { id, len, at: 0.08 + at * 0.84, y: rand(a, b), ty: rand(a, b), dir, face: dir, v: rand(0.7, 1.1) * (14 + FREE[id].speed * 0.35), wob: rand(0, 6), next: rand(1, 4), spin: 0 }; },
+    tankOne(id, at) { const cm = me.f[id] && me.f[id][1] || (FREE[id].cm[0] + FREE[id].cm[1]) / 2, len = Math.min(31 * (cm / 7) ** 0.29 * clamp((V.W / 400) ** 0.45, 1, 1.5) * (V.small ? 0.8 : 1), 170, V.W * 0.4), [a, b] = FREE[id].y, dir = Math.random() < 0.5 ? -1 : 1; return { id, len, at: 0.08 + at * 0.84, y: rand(a, b), ty: rand(a, b), dir, face: dir, v: rand(0.7, 1.1) * (14 + FREE[id].speed * 0.35), wob: rand(0, 6), next: rand(1, 4), spin: 0 }; },
     tankFish(id) { // In or out.
       const i = me.a.f.indexOf(id); if (i >= 0) me.a.f.splice(i, 1); else if (me.a.f.length >= room()) { snd.tooSoon(); return; } else me.a.f.push(id); snd.plop(); save(true);
     },
