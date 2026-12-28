@@ -14,7 +14,8 @@ It also hands out the newest records for the strip of moving text along the bott
 strip" below).
 
 The site itself lives on **jurtu.com** (its DNS is on Cloudflare since 21 December 2026), while the Worker stays on `pocketarcade.net/api/*` (also on Cloudflare).
-On jurtu.com the games call `https://pocketarcade.net/api/...` directly; the Worker's CORS headers allow that. So:
+On jurtu.com the games call `https://pocketarcade.net/api/...` directly; the Worker's CORS headers allow that.
+Only what keeps players signed in is asked at `jurtu.com/api/me` (see "Keep players signed in" below). So:
 
 - Keep `pocketarcade.net` renewed, on Cloudflare, with its records orange-clouded. If that domain goes, the leaderboards,
   the scores on every device and the Apex GP friend races all stop.
@@ -47,6 +48,32 @@ put the new ID there: Cloudflare shows it under **Storage & Databases > D1 SQL D
 
 If a build fails, nothing changes: the Worker keeps running the code it had. The build's log says what was wrong
 (most often the name in step 1).
+
+## Keep players signed in (one time)
+
+A player's name and PIN are saved in their browser. Safari on iPhones, iPads and Macs throws that away when somebody has not been
+on the site for a week, and the jurtu icon on an iPhone's home screen starts without it. So the Worker puts the name and PIN in a
+locked cookie too, and a browser that forgot them gets them back from there ("Staying signed in" in `worker.js` and `js/arcade.js`).
+Browsers only keep that cookie when it comes from jurtu.com itself, so the Worker has to answer there too:
+
+1. In Cloudflare, open **Workers & Pages** and pick `spring-morning-a0d9`.
+2. Go to **Settings > Domains & Routes**, press **Add** and choose **Route**.
+3. Zone: `jurtu.com`. Route: `jurtu.com/api/*`. Press **Add route**.
+
+It also needs the `worker.js` that has "Staying signed in" in it. Which one comes first doesn't matter: until both are there,
+everything works as it did without the cookie. (With "Make it update by itself" switched on, the route comes by itself too.)
+
+**Test it:** open https://jurtu.com/api/me. `{"error":"Method not allowed"}` is right. `{"error":"Not found"}` means the
+Worker still has the old code, and a 404 page means the route is missing.
+
+Good to know:
+
+- Everything under `jurtu.com/api/` goes to the Worker, so the site can't have a folder called `api`.
+- **Switch player** takes the cookie away. Without internet it goes the next time a page is open with internet.
+- A private window still forgets, and a browser inside another app (like TikTok's) doesn't know who is signed in in Safari. Nothing
+  can be done about that.
+- To make every cookie worthless at once: `DELETE FROM secrets WHERE k = 'me';` in the D1 console, then **Deploy** the Worker again.
+  Nobody is signed out by that: a device that still has the name and PIN gets a new cookie the next day it is used.
 
 ## The admin page
 
@@ -123,7 +150,7 @@ Only needed if the Worker or the database is ever lost. All in the Cloudflare da
 3. **Make the Worker.** Go to **Workers & Pages > Create > Create Worker** (start from "Hello World") and click **Deploy**.
    Put the name it gets in `wrangler.toml` (`name`), and the new database's ID too (`database_id`).
 4. **Connect it to GitHub** as in "Make it update by itself" above. The build puts the code, the database and the
-   address (`pocketarcade.net/api/*`) in place.
+   addresses (`pocketarcade.net/api/*` and `jurtu.com/api/*`) in place.
 
 ## Someone forgot their PIN
 

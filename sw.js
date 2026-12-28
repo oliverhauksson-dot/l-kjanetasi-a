@@ -40,6 +40,8 @@ CORE.push('js/here.js');
 CORE.push('css/sidebar.css', 'js/sidebar.js');
 // The top 5 and the rows of games on the front page, and the game picker of the Leaderboard on phones.
 CORE.push('js/shelves.js', 'js/rows.js', 'js/boardpick.js');
+// Jurtu, the mascot: on the front page, at game over, and in the practice round that teaches a game.
+CORE.push('css/mascot.css', 'js/mascot-art.js', 'js/mascot.js', 'js/practice.js');
 // Talk to Jurtu, the private chat with the owner (the chats themselves always come from the internet).
 CORE.push('css/talk.css', 'js/talk.js', 'js/talk-box.js');
 const HOME = new URL('./', self.location).href;

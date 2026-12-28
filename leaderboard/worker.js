@@ -9,6 +9,7 @@
    only works with that PIN (on any device). Two players can have the same PIN, since it always goes with the name.
    A wrong PIN is always answered with "This name is taken", and never makes a new player (see login()).
    POST /api/name { name, pin[, was] }    -> { ok: true, name, created }   (claims a free name, or checks the PIN)
+   POST /api/me { name, pin }, {} or { out: true }   (keeps a player signed in: see "Staying signed in" further down)
    Scores also need the name's PIN, and a free name is claimed by its first score. Not with auto: 1, which a device adds to
    a score it sends by itself: then a free name is refused like a wrong PIN, and the device asks for the name and PIN again.
    A score that would be in the top 10 also has to come with the game it was made in: run and sum (see "Real games only"
@@ -66,6 +67,7 @@ const GAMES = {
   pingpong: { max: 1000 }, // Ping Pong: 1 a point won, 10 a game won, 40 for winning the match (best of 3).
   dunkduel: { max: 100000, noBoard: true }, // Dunk Duel: the number of cups won. It has no leaderboard (see noBoard in the next line); it is here so its plays and likes are counted.
   stickswing: { max: 40, noBoard: true }, // Stick Swing: how many of its 40 levels are cleared. No leaderboard, the same as Dunk Duel.
+  bowling: { max: 300, noBoard: true }, // Jurtu Bowling: the points in one game. No leaderboard, the same as Dunk Duel.
   hotdog: { max: 100000, noBoard: true }, // Hot Dog Rush: the most money made in one day, in dollars. No leaderboard either.
   reactionchain: { max: 10000, noBoard: true }, // Reaction Chain: the longest chain of words said back. No leaderboard, because anybody could write the words down.
   bottleflip: { max: 40, noBoard: true }, // Bottle Flip: how many of its 40 levels are cleared. No leaderboard, the same as Stick Swing.
@@ -314,7 +316,7 @@ async function loginOnly(db, name, pin, who) {
    The tables are made here the first time they are needed:
    - runs: the tickets that were used, and by which name. Kept as long as a ticket works.
    - held: the scores that wait. why: 'run' (no good ticket) or 'fast' (too many points for the time).
-   - secrets: the key, made here the first time. It never leaves the server. */
+   - secrets: the key, made here the first time, and the one of "Staying signed in" below. They never leave the server. */
 const RUN_KEPT = 30 * 864e5;
 const HELD_DAYS = 30;
 const RUN_OF = { __proto__: null, gpharbour: 'gp', gpvalley: 'gp', gpdunes: 'gp', slicerush: 'slice' }; // Boards of a game that has more than one.
@@ -345,16 +347,19 @@ async function makeRunTables(db) {
   ]);
   runTables = true;
 }
-async function getRunKey(db) {
-  if (runKey) return runKey;
+async function getSecret(db, k) {
   await makeRunTables(db);
-  const ask = () => db.prepare("SELECT v FROM secrets WHERE k = 'run'").first();
+  const ask = () => db.prepare('SELECT v FROM secrets WHERE k = ?').bind(k).first();
   let row = await ask();
   if (!row) {
-    await db.prepare("INSERT INTO secrets (k, v) VALUES ('run', ?) ON CONFLICT DO NOTHING").bind(b64url(crypto.getRandomValues(new Uint8Array(32)))).run();
+    await db.prepare('INSERT INTO secrets (k, v) VALUES (?, ?) ON CONFLICT DO NOTHING').bind(k, b64url(crypto.getRandomValues(new Uint8Array(32)))).run();
     row = await ask(); // Another copy of this Worker may have been first: then everybody uses that one.
   }
-  return (runKey = await crypto.subtle.importKey('raw', unb64url(row.v), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']));
+  return unb64url(row.v);
+}
+async function getRunKey(db) {
+  if (runKey) return runKey;
+  return (runKey = await crypto.subtle.importKey('raw', await getSecret(db, 'run'), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']));
 }
 const runText = (game, at, id) => new TextEncoder().encode(['run', game, at, id].join('|'));
 // The ticket of a game that started at ms. id: 16 letters nobody else has.
@@ -384,6 +389,53 @@ async function realRun(db, body, name, score, best, now) {
   const secs = Math.max(0, now - at) / 1000, pace = PACE[body.game];
   if ((pace && !pace(score, secs)) || (body.game === 'fliprider' && score > (best || 0) + LEVEL_MOST)) return { why: 'fast' };
   return { id };
+}
+
+/* ---------- Staying signed in ----------
+   The site keeps a player's name and PIN in the browser (localStorage, js/arcade.js). Safari on iPhones, iPads and Macs throws
+   that away when somebody has not been on the site for a week, and the jurtu icon on an iPhone's home screen starts without it.
+   A cookie that comes from the site's own server is not thrown away, and goes along to the home screen (since iOS 17.2). So the
+   name and PIN are in a cookie too, and a browser that has lost its own copy asks for them here:
+   POST /api/me { name, pin }   -> { ok: true, name }        (this player is signed in here: makes the cookie, or renews it)
+   POST /api/me { out: true }   -> { ok: true, name: null }  (nobody is: takes the cookie away)
+   POST /api/me {}              -> { ok: true, name, pin }   (who was it? Both null without a cookie)
+   - The site asks jurtu.com/api/me and not pocketarcade.net/api/me, because a browser doesn't keep another site's cookie. That
+     needs the route jurtu.com/api/* in Cloudflare (README.md, "Keep players signed in"). Without it everything works as it did
+     before there was a cookie.
+   - The cookie is locked with a key that only this server has, so nobody can read the PIN in it. Scripts can't see it
+     (HttpOnly), it only goes to /api/, and another website can't make a browser send it (SameSite).
+   - The PIN is not checked here. One that was reset in the meantime is found out right after, when the device asks for its
+     scores, just like one that is still saved in the browser. So this costs the database nothing. */
+const ME = 'jurtu_me'; // What the cookie is called.
+const ME_DAYS = 400; // As long as a browser will keep one. js/arcade.js renews it once a day when the player is here.
+let meKey = null;
+async function getMeKey(db) {
+  if (meKey) return meKey;
+  return (meKey = await crypto.subtle.importKey('raw', await getSecret(db, 'me'), 'AES-GCM', false, ['encrypt', 'decrypt']));
+}
+async function lockMe(db, me) {
+  const iv = crypto.getRandomValues(new Uint8Array(12)); // New every time: this lock is only safe that way.
+  const locked = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await getMeKey(db), new TextEncoder().encode(me.name + '|' + me.pin));
+  return b64url([...iv, ...new Uint8Array(locked)]);
+}
+async function openMe(db, text) {
+  try {
+    const all = unb64url(text), open = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.slice(0, 12) }, await getMeKey(db), all.slice(12));
+    const [name, pin] = new TextDecoder().decode(open).split('|');
+    return { name, pin };
+  } catch (e) { return null; } // Somebody changed it, or the key is a new one (the database was made again).
+}
+async function staySignedIn(db, body, cookies) {
+  const had = (new RegExp('(?:^|; *)' + ME + '=([^;]+)').exec(cookies || '') || [])[1], asks = body.name === undefined && !body.out;
+  let me = null;
+  if (asks) me = had ? await openMe(db, had) : null;
+  else if (!body.out) {
+    me = { name: cleanName(body.name), pin: String(body.pin ?? '') };
+    if (!me.name || !PIN.test(me.pin)) return json({ error: 'Bad request' }, 400);
+  }
+  const res = json({ ok: true, name: me && me.name, ...(asks && { pin: me && me.pin }) });
+  if (me || had) res.headers.set('set-cookie', `${ME}=${me ? await lockMe(db, me) : ''}; Max-Age=${me ? ME_DAYS * 86400 : 0}; Path=/api/; Secure; HttpOnly; SameSite=Strict`);
+  return res;
 }
 
 /* ---------- Plays ----------
@@ -929,12 +981,13 @@ async function handle(request, env) {
   const isTv = url.pathname === '/api/tv';
   const isNews = url.pathname === '/api/news';
   const isRun = url.pathname === '/api/run';
-  if (url.pathname !== '/api/scores' && !isName && !isPlays && !isProfile && !isLikes && !isTv && !isNews && !isRun) return json({ error: 'Not found' }, 404);
+  const isMe = url.pathname === '/api/me';
+  if (url.pathname !== '/api/scores' && !isName && !isPlays && !isProfile && !isLikes && !isTv && !isNews && !isRun && !isMe) return json({ error: 'Not found' }, 404);
   if (isPlays && request.method === 'GET') return getPlays(env.DB);
   if (isTv && request.method === 'GET') return getTape(env.DB, url);
   if (isNews) return request.method === 'GET' ? getNews(env.DB) : json({ error: 'Method not allowed' }, 405);
 
-  if (request.method === 'GET' && !isName && !isProfile && !isLikes && !isRun) {
+  if (request.method === 'GET' && !isName && !isProfile && !isLikes && !isRun && !isMe) {
     const game = url.searchParams.get('game');
     if (!GAMES[game]) return json({ error: 'Unknown game' }, 400);
     const asker = cleanName(url.searchParams.get('name'));
@@ -950,6 +1003,7 @@ async function handle(request, env) {
   if (!body || typeof body !== 'object') return json({ error: 'Bad request' }, 400);
   if (['game', 'name', 'was', 'mid', 'pin', 'score', 'dev'].some((k) => body[k] !== null && typeof body[k] === 'object')) return json({ error: 'Bad request' }, 400);
   if (isRun) return startRun(env.DB, body.game);
+  if (isMe) return staySignedIn(env.DB, body, request.headers.get('cookie'));
   const now = Date.now();
   const who = await visitor(request, env);
   if (isPlays) return addPlay(env.DB, body.game, who);
