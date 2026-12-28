@@ -176,6 +176,8 @@
   // Apex GP: its buttons for the thumbs.
   const pedal = (c, what) => { for (let i = 0; i < 12; i++) { const u = 'ui.' + i + '.'; if (c.see(u + 'hold') === what) return hold([c.see(u + 'x') + c.see(u + 'w') / 2, c.see(u + 'y') + c.see(u + 'h') / 2]); } return null; };
   const slower = (c, by) => { const v = c.see('me.v') || 0; if (c.most === undefined || v > c.most) c.most = v; return v < c.most - by; };
+  // Bottle Flip: a quick player's bottle is up already when the next move is asked for. Then it must not hang there until the next tap.
+  const flying = (c) => c.taps > 0 || c.see('run.mode') !== 'stand';
   // Higher or Lower: is it higher? And its buttons, which are on the page.
   const higher = (c) => c.see('right.value') >= c.see('left.value');
   const onPage = (b) => { const r = b.getBoundingClientRect(), s = stage.getBoundingClientRect(); return [r.left - s.left + r.width / 2, r.top - s.top + r.height * .4]; };
@@ -342,6 +344,16 @@
         { say: (c) => (c.see('phase') === 'roll' ? '' : !aiming(c) ? 'You get two balls in every round.' : c.see('pins.length') < 10 ? 'Now throw at the pins that still stand.' : 'Ten new pins. Throw again!'),
           flow: true, mark: (c) => (c.see('pins.length') < 10 ? pin(c) : null), when: (c) => c.see('phase') === 'look' && c.more('players.0.rolls.length') > 0, most: 60 },
         { say: 'A fast swipe is a fast ball. Get all ten!', flow: true, when: (c) => c.see('phase') === 'look' && c.more('players.0.rolls.length') > 0, most: 60 },
+      ],
+    },
+    bottleflip: { // Level 1. The game shows where the first flip lands, with a hand of its own. After that nobody says when to tap: finding that out is the game.
+      steps: [
+        { say: ['Tap to flip the bottle.', 'Press Space to flip the bottle.'], caps: 'Space', when: (c) => c.see('run.flips') > 0 && c.see('run.mode') === 'stand' },
+        { say: ['Tap once more in the air to fly further!', 'Press again in the air to fly further!'], caps: 'Space', go: flying, when: (c) => {
+          const m = c.see('run.mode'); if (m === 'air' && c.see('run.left') === 0) c.twice = true; if (m === 'down') c.twice = false; // It has to land, too.
+          return !!c.twice && (m === 'stand' || m === 'won');
+        }, most: 40 },
+        { say: 'Now get it to the winner\'s stand!', go: flying, when: (c) => c.see('run.mode') === 'won', most: 60 },
       ],
     },
     pool: {
