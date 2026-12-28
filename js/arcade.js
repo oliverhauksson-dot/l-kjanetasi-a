@@ -14,6 +14,7 @@
    shareText(s) (the "Challenge a friend" message, or null for the usual one),
    picture() (a picture of how the game ended, as an image File or a promise of one: the end box gets a "Share picture" button for it. Jurtu Bowling),
    square (a dom game whose board is square, so it shrinks to fit a short full screen),
+   fills (a dom game that takes all the room under the bar: the shell gives #mem its height, and the game's own look does the rest. Higher or Lower),
    Two fingers: the newest finger plays and older ones are ignored. twoThumbs: 'steer' (hold to steer: when a thumb lifts and
    the other is still down, that one takes over) or 'fire' (the finger that drags moves, the others only press) changes that.
    second({x, y}): another finger lands while one plays. Answer true and the first one goes on playing (Hot Dog Rush: it holds
@@ -1480,7 +1481,7 @@
     invaders: 'Drag anywhere to move, tap to fire', flappy: 'Tap anywhere to fly up', muncher: 'Swipe to move', rhythm: 'Tap anywhere, hold to keep jumping',
     chase: 'Drag anywhere to drive', tower: 'Tap the grass to build, tap a tower to upgrade',
     stack: 'Tap anywhere to drop the block', minigolf: 'Pull back and let go to putt', words: 'Tap the letters to make a word',
-    higherlower: 'Tap HIGHER or LOWER', pool: 'Drag on the table to aim, pull the power bar to shoot', gp: 'Steer with ◀ ▶, brake with BRAKE',
+    pool: 'Drag on the table to aim, pull the power bar to shoot', gp: 'Steer with ◀ ▶, brake with BRAKE',
     pingpong: 'Slide left and right, your bat swings by itself', lights: 'Tap the moment the lights change', slice: 'Swipe to slice the fruit, not the chillies',
     ladder: 'Tap the letters to make the next word', ski: 'Hold a side to steer, swipe up and let go to jump',
     fliprider: 'Left buttons lean, right buttons brake and gas', territory: 'Drag to steer, loop back to your land to capture it',
@@ -2167,7 +2168,15 @@
     // In full screen a canvas game grows as big as it can while keeping its shape.
     if (!game) return;
     shape();
+    screen.classList.toggle('fills', !!game.fills);
     if (game.dom) {
+      // A game that fills the screen (Higher or Lower) gets all the room under the bar.
+      const mem = $('#mem'); mem.style.height = '';
+      if (game.fills) {
+        const h = isFull() ? Math.max(200, Math.floor(room())) : 560;
+        mem.style.height = h + 'px'; stage.style.maxWidth = Math.round(h * 2.9) + 'px';
+        return;
+      }
       // A square board (Memory) shrinks to fit a short screen, so no row is cut off. On a phone held sideways it is 1.9 times as wide
       // as high (the same number as for .mem in css/arcade.css).
       // On a tablet (fingers, and at least 600 px each way) the board gets bigger.
