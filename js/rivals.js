@@ -13,11 +13,14 @@
 (function rivals(loaded) {
   const A = window.Arcade, root = document.getElementById('rv'), chip = document.getElementById('rvchip');
   if (!A || !A.openTry || !root) return;
-  if (!A.pics) { // A page without a tag for js/pics.js, such as an older copy that the browser kept: get it first.
+  const DAY = 864e5, MINUTE = 60 * 1000;
+  // The free profile pics. The drawings are in icons/pics/, and leaderboard/worker.js has the same list (RIVAL_PICS).
+  // They are in js/pics.js now, with those to win here. A page without a tag for that file (such as an older copy that the
+  // browser kept) gets it first.
+  if (!A.pics) {
     if (!loaded) { const s = document.createElement('script'); s.src = A.root + 'js/pics.js'; s.onload = () => rivals(true); document.head.append(s); }
     return;
   }
-  const DAY = 864e5, MINUTE = 60 * 1000;
   const { free: PICS, prizes: PRIZES, picker } = A.pics;
   const some = (list) => list[Math.floor(Math.random() * list.length)];
   const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
