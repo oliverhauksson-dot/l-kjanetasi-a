@@ -61,6 +61,8 @@
     get(k) { try { const v = Number(localStorage.getItem('arcade:' + k) ?? NaN); return Number.isFinite(v) ? v : null; } catch (e) { return null; } },
     set(k, v) { try { localStorage.setItem('arcade:' + k, String(v)); } catch (e) {} },
   };
+  let pretend = null; // The storage of a practice round, see pretendStart().
+  const truly = (fn) => (...a) => { const p = pretend; pretend = null; try { return fn(...a); } finally { pretend = p; } }; // fn always works with the real one.
 
   /* ---------- Sound ---------- */
   const sfx = {
@@ -186,6 +188,8 @@
   const ROOT = document.currentScript ? new URL('../', document.currentScript.src).href : new URL('./', location.href).href;
   const loading = {};
   let newer = false, lastCheck = Date.now(); // newer: a new version of the site is out (see checkVersion below).
+  // A link straight into a game must not be faster than the page's other files: js/practice.js has to know about it first. On a bad line it doesn't wait for long.
+  const pageReady = new Promise((ok) => { document.addEventListener('DOMContentLoaded', ok, { once: true }); setTimeout(ok, 3000); });
   function load(gid) {
     // Full-page games manage their own rendering loop and load only on navigation.
     if (cardOf(gid)?.hasAttribute('data-standalone')) return Promise.resolve(null);
@@ -203,7 +207,7 @@
         s.onload = () => { if (GAMES[gid]) { resolve(GAMES[gid]); return; } delete loading[gid]; s.remove(); reject(new Error('Game did not register: ' + gid)); };
         s.onerror = () => { delete loading[gid]; s.remove(); reject(new Error('Could not load ' + gid)); };
         document.head.appendChild(s);
-      }));
+      })).then((g) => pageReady.then(() => g));
     }
     return loading[gid];
   }
@@ -345,6 +349,7 @@
   /* ---------- Hooks ---------- */
   // js/progress.js (streaks, badges, challenges) listens here: 'open', 'over', 'saved', 'shared', 'stat', 'home'.
   // js/crown.js (the world champion's crown) listens to 'board': a fresh answer from a game's leaderboard.
+  // js/practice.js (Jurtu teaches a game) listens to 'opening': a game that is about to start.
   // Game files listen to 'own' (another player is on this device now) and 'saves' (this player's save came from another device): read the save again.
   const hooks = {};
   const on = (type, fn) => { (hooks[type] = hooks[type] || []).push(fn); };
@@ -939,12 +944,12 @@
     return low;
   }
   // This device's copy.
-  function collect() {
+  const collect = truly(() => {
     const best = {};
     scoreKeys().forEach((k) => { const v = store.get(k); if (v !== null) best[k] = v; });
     const fish = readJSON('arcade:fishbook', []);
     return { best, progress: readJSON('arcade:progress', {}), fish: Array.isArray(fish) ? fish : [] };
-  }
+  });
   function mergeBest(a, b, low) {
     const out = Object.assign({}, isObj(a) ? a : {});
     for (const [k, v] of Object.entries(isObj(b) ? b : {})) {
@@ -987,7 +992,7 @@
     fish: [...new Set([].concat(a.fish || [], b.fish || []).filter((f) => typeof f === 'string'))],
   });
   // Puts a copy on this device. swap: it's another player's, so scores this device has that the copy doesn't are removed.
-  function writeLocal(d, swap) {
+  const writeLocal = truly((d, swap) => {
     scoreKeys().forEach((k) => {
       if (d.best[k] !== undefined) store.set(k, d.best[k]);
       else if (swap) { try { localStorage.removeItem('arcade:' + k); } catch (e) {} }
@@ -995,7 +1000,7 @@
     writeJSON('arcade:progress', d.progress);
     writeJSON('arcade:fishbook', d.fish);
     if (swap) { try { localStorage.removeItem('wingsuit.highScore.v1'); } catch (e) {} } // Wingsuit's own copy of its best score.
-  }
+  });
   /* ----- How far you got inside a game -----
      In these games the player gets further and further (levels, coins, a shop), so the game's own save goes along with the name
      as well: `saves` in the copy on the server, one save per game.
@@ -1061,9 +1066,9 @@
   const SEEN = 'arcade:saves-seen'; // { by: name, at: { game: save as text } }
   // who: '' for the saves in use now, '@<name>' for the ones that wait for that player (see putAway()).
   const seenSaves = (who, name) => { const s = readJSON(SEEN + who, null); return isObj(s) && s.by === name && isObj(s.at) ? s.at : {}; };
-  const saveOf = (g, who = '') => { const s = readJSON(SAVES[g].key + who, null); return isObj(s) && SAVES[g].ok(s) ? s : null; };
+  const saveOf = truly((g, who = '') => { const s = readJSON(SAVES[g].key + who, null); return isObj(s) && SAVES[g].ok(s) ? s : null; });
   // Puts this device's saves and the server's together, here, and answers what the server should have.
-  function mergeSaves(server, who, name) {
+  const mergeSaves = truly((server, who, name) => {
     const out = isObj(server) ? { ...server } : {}, seen = { ...seenSaves(who, name) }, fresh = [];
     for (const [g, k] of Object.entries(SAVES)) {
       const here = saveOf(g, who), there = isObj(out[g]) && k.ok(out[g]) ? out[g] : null;
@@ -1075,9 +1080,9 @@
       if (there) seen[g] = t;
     }
     writeJSON(SEEN + who, { by: name, at: seen });
-    if (fresh.length && !who) emit('saves', fresh); // A game that is open reads it again.
+    if (fresh.length && !who && !coach) emit('saves', fresh); // A game that is open reads it again. In a practice round it does that at the end.
     return out;
-  }
+  });
   // The server has these saves now.
   function savesUp(saves, name) {
     const who = (player.get() || {}).name === name ? '' : '@' + name, at = { ...seenSaves(who, name) };
@@ -1383,9 +1388,10 @@
       raf = requestAnimationFrame(loop); return;
     }
     let dt = Math.max(0, Math.min((t - last) / 1000, 1 / 30)); last = t; // The first frame's time can be a hair before last.
+    const wait = coach ? dt : 0; if (coach) dt *= coach.speed; // A practice round that stands still: only its banners and other effects go on.
     // A recorded run notes how long every frame took, as a whole number of TICKs, and plays with exactly that.
     if (tape) { const q = Math.round(dt * TICK); tape.f.push(q); dt = q / TICK; }
-    clock += dt * 1000;
+    clock += (wait || dt) * 1000;
     try {
       inGame++;
       try {
@@ -1492,7 +1498,7 @@
   function hideTip() { clearTimeout(tipTimer); tipEl.hidden = true; tipEl.classList.remove('out'); }
   function showTip() {
     hideTip();
-    if (!touch || !game || phase !== 'play') return;
+    if (!touch || !game || coach || phase !== 'play') return; // In a practice round Jurtu says it.
     const phone = Math.min(innerWidth, innerHeight) < 600, wide = innerWidth > innerHeight;
     let turn = '';
     if (phone && !game.dom && game.W && game.H) {
@@ -1528,7 +1534,7 @@
   const readyEl = document.createElement('div'); readyEl.className = 'ready'; readyEl.hidden = true; readyEl.setAttribute('aria-hidden', 'true');
   stage.insertBefore(readyEl, ov);
   let waitTap = false;
-  function waitFor() { waitTap = !!READY[id] && !!game && !game.dom; readyEl.hidden = !waitTap; if (waitTap) readyEl.textContent = READY[id]; }
+  function waitFor() { waitTap = !coach && !!READY[id] && !!game && !game.dom; readyEl.hidden = !waitTap; if (waitTap) readyEl.textContent = READY[id]; }
   function endWait() { waitTap = false; readyEl.hidden = true; }
   function firstTap() { endWait(); if (trying) trying.began(); } // A try in Jurtu Rivals isn't used until then.
   // In games played with one tap (fly, jump, drop, cast), a tap anywhere on the game screen counts, not only on the
@@ -1632,6 +1638,7 @@
   // Every key, tap and drag goes to the game through here, so a recorded run can note it.
   // kind: 'key' (event, down), 'press' (down, event), 'point' ({ x, y }), 'swipe' (dx, dy) or 'tap'.
   function feed(kind, a, b) {
+    if (coach) coach.did(kind, a, b);
     if (waitTap && (kind === 'key' ? b && !a.repeat && READY_KEYS.includes(a.code) : kind !== 'press' || a)) firstTap();
     if (READY[id] && !waitTap) tipAway();
     const h = { lag: -1 };
@@ -1678,7 +1685,7 @@
     report(err, true);
     running = false; cancelAnimationFrame(raf);
     tape = null;
-    try { letGo(); } catch (e) {}
+    try { letGo(); practiceEnd(); } catch (e) {}
     phase = 'crashed'; paintBar(); endWait();
     showOverlay('Oops!', 'Something went wrong in this game. Your best scores are safe. Tap Restart, or go back and pick another game.', 'Restart', startGame);
   }
@@ -1689,7 +1696,7 @@
   window.addEventListener('unhandledrejection', (e) => { if (e.reason && ours(e.reason.stack)) report(e.reason, false); });
   function play() {
     sfx.unlock();
-    if (phase !== 'paused' && window.track) window.track('game_start', { game_name: id });
+    if (phase !== 'paused' && !coach && window.track) window.track('game_start', { game_name: id });
     if (phase === 'paused' && isFull()) askFull(); // Another tab ended full screen.
     ov.hidden = true; phase = 'play'; board.hide(); next.hidden = true;
     screen.scrollTop = 0; // Back up to the game, if the game over screen was scrolled down to the top 10.
@@ -1701,8 +1708,7 @@
   function fresh() { // A daily game starts the same way every time.
     clearPlayFx(); if (daily) seedRandom(daily); if (trying) tryDice(); setScore(0);
     waitFor(); if (trying && !waitTap) trying.began();
-    runStart();
-    tapeStart();
+    if (coach) practiceStart(); else { runStart(); tapeStart(); }
     inGame++; try { game.reset(); } finally { inGame--; }
   }
   function startGame() {
@@ -1717,6 +1723,7 @@
     paintBar();
   }
   function over(score, msg, title) {
+    if (coach) { practiceLost(score, !!title); return; }
     running = false; cancelAnimationFrame(raf); phase = 'over';
     overAt = performance.now(); paintBar(); endWait();
     const bid = game.boardId || id, none = score === null || score === undefined; // none: nothing to save (Apex GP with no clean lap)
@@ -1744,9 +1751,91 @@
     tapeEnd(none ? null : score);
   }
 
+  /* ---------- Practice ----------
+     The first time a game is opened, and from Jurtu's button on the game's own page, Jurtu teaches it by letting the player
+     play it: js/practice.js asks for one move after the other, in the real game. In a practice round nothing counts. No score
+     is saved or sent, there is no badge, streak, ticket or recording, and a round that is lost starts again by itself.
+     The game also gets a storage of its own (pretendStart()), empty as for a new player: so it begins at its first level, and
+     the player's own levels, coins and records stay as they are, also when the page is closed in the middle.
+     coach is what js/practice.js gave to Arcade.practice(), and null in a normal game:
+       saves            the localStorage keys of the game that don't start with arcade:<its id>
+       seed             the dice of the practice round, so that it goes the same way every time
+       speed            how fast the game runs: 1 is normal, and at 0 it stands still (but is drawn)
+       did(kind, a, b)  told about everything that happens: an input (see feed()), 'stat' (a badge) or 'ended' (a match)
+       lost(score)      the round is over. A second later it starts again
+       gone()           the practice is over: the player finished it, skipped it or left the game */
+  let coach = null;
+  const REAL = window.Storage ? { getItem: Storage.prototype.getItem, setItem: Storage.prototype.setItem, removeItem: Storage.prototype.removeItem } : null;
+  // more: the keys that don't start with arcade:<id>. The best score can still be read: the bar at the top shows it.
+  function pretendStart(more) {
+    if (!REAL) return;
+    const P = Storage.prototype, best = 'arcade:' + id, kept = pretend = new Map();
+    const its = (k) => pretend === kept && (String(k).startsWith(best) || more.includes(String(k)));
+    P.getItem = function (k) { return !its(k) || (k === best && !kept.has(k)) ? REAL.getItem.call(this, k) : kept.has(k) ? kept.get(k) : null; };
+    P.setItem = function (k, v) { if (its(k)) kept.set(String(k), String(v)); else REAL.setItem.call(this, k, v); };
+    P.removeItem = function (k) { if (its(k)) kept.set(String(k), null); else REAL.removeItem.call(this, k); };
+    emit('own', { practice: true }); // Games that keep their save in memory read it again.
+  }
+  function pretendEnd() {
+    if (!pretend) return;
+    pretend = null; Object.assign(Storage.prototype, REAL);
+    emit('own', { practice: true });
+  }
+  function practice(c) {
+    if (!game || screen.hidden) return null;
+    practiceEnd(); hideTip();
+    coach = c; c.day = daily; daily = null; // The practice for the Daily Word Ladder has a ladder of its own.
+    pretendStart(c.saves || []);
+    if (phase !== 'idle') startGame(); // A game that was going already starts again, as a practice round.
+    const mine = () => coach === c;
+    return {
+      // A look at the game: see('food.x'). It gives a number, a text or true or false, and never anything of the game itself.
+      see(path) {
+        if (!mine()) return undefined;
+        try { const v = path.split('.').reduce((o, k) => (o === null || o === undefined ? undefined : o[k]), game); return /^(number|string|boolean)$/.test(typeof v) ? v : undefined; } catch (e) { return undefined; }
+      },
+      // Asks the game something that it answers with yes, no or a number: ask('canBuild', column, row).
+      ask(what, ...a) { if (!mine() || typeof game[what] !== 'function') return undefined; inGame++; try { const v = game[what](...a); return /^(number|string|boolean)$/.test(typeof v) ? v : undefined; } catch (e) { return undefined; } finally { inGame--; } },
+      size: () => ({ w: game.W, h: game.H }),
+      score: () => lastScore,
+      // Presses a key for the player, to get through a game's menu. down: only down (true) or only up (false).
+      key(code, down) {
+        const e = { code, key: code.replace(/^(Key|Digit)/, '').toLowerCase(), repeat: false, timeStamp: performance.now(), preventDefault() {} };
+        if (!mine() || phase !== 'play' || !game.key) return;
+        inGame++; try { if (down !== false) game.key(e, true); if (down !== true) game.key(e, false); } finally { inGame--; }
+      },
+      // Everything was learned: the game stops, and a box has the button that starts the real one.
+      done(title, text, button) {
+        if (!mine()) return;
+        letGo(); running = false; cancelAnimationFrame(raf); phase = 'over'; overAt = performance.now(); paintBar(); endWait();
+        showOverlay(title, text, button, () => { practiceEnd(); startGame(); });
+      },
+      // The real game, right away.
+      stop() { if (mine()) { letGo(); practiceEnd(); startGame(); } },
+    };
+  }
+  function practiceStart() {
+    const dice = seeded(coach.seed || 1);
+    run = null; tape = null; Math.random = () => (inGame ? dice() : realRandom());
+  }
+  function practiceLost(score, won) {
+    const c = coach;
+    running = false; cancelAnimationFrame(raf); phase = 'over'; overAt = performance.now(); endWait();
+    if (won) sfx.win(); else { sfx.lose(); shake(5, 300); }
+    c.lost(score, won);
+    setTimeout(() => { if (coach === c && phase === 'over' && ov.hidden) startGame(); }, 1300);
+  }
+  function practiceEnd() {
+    const c = coach; if (!c) return;
+    coach = null; daily = c.day; Math.random = realRandom;
+    pretendEnd();
+    c.gone();
+  }
+
   // For a game that shows the end of a match itself and goes on from there (Dunk Duel: the next round of the cup, Stick Swing: the next level). The
   // match counts like any finished game (best score, streak, badges), but the game stays on the screen and keeps running.
   function ended(score) {
+    if (coach) { coach.did('ended', score); return; }
     const prev = store.get(id), better = score > 0 && (prev === null || score > prev);
     if (better) { store.set(id, score); showNum(bestEl, fmtBest(id)); }
     if (window.track) window.track('game_over', { game_name: id, score });
@@ -1922,6 +2011,7 @@
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       stage.style.maxWidth = game.W + 'px';
     }
+    emit('opening', { id: gid, daily });
     try { fresh(); fit(); if (!game.dom) game.draw(); } catch (e) { crashed(e); return; }
     window.scrollTo(0, 0);
     emit('open', { id: gid, daily, title: game.title, label: game.label, lowerWins: !!game.lowerWins });
@@ -1934,6 +2024,7 @@
     running = false; cancelAnimationFrame(raf); phase = 'idle';
     paintBar(); endWait(); hideTip();
     if (game && game.stop) game.stop();
+    practiceEnd();
     freeLayers();
     tape = null;
     daily = trying = null; Math.random = realRandom;
@@ -1950,6 +2041,7 @@
     openGame(gid);
   }
   function closeGame() {
+    if (coach) phase = 'idle'; // A practice round has no score to save.
     openAsk++;
     // The run is over and only the game's own last screen is still up (a podium, a crash): its score counts all the same.
     if ((phase === 'play' || phase === 'paused') && game && game.finishNow) { try { game.finishNow(); } catch (e) { console.error(e); } }
@@ -2096,7 +2188,7 @@
     if (turned) { cv.width = Math.round(game.W * dpr); cv.height = Math.round(game.H * dpr); }
     let scale = 1;
     if (isFull()) {
-      const w = Math.max(160, Math.floor(room() * game.W / game.H));
+      const w = Math.max(coach ? 130 : 160, Math.floor(room() * game.W / game.H)); // coach: Jurtu's strip takes some of the height.
       stage.style.maxWidth = w + 'px';
       scale = Math.max(1, cv.clientWidth / game.W);
     } else stage.style.maxWidth = game.W + 'px';
@@ -2325,7 +2417,8 @@
     // that was played stays in the phone's graphics memory until the page is closed.
     free3d(r) { try { r.dispose(); r.forceContextLoss(); r.domElement.width = r.domElement.height = 0; } catch (e) {} },
     // For badges: a game reports something that happened, like Arcade.stat('ace') for a hole in one.
-    stat: (kind, n = 1) => emit('stat', { id, kind, n }),
+    stat: (kind, n = 1) => { if (coach) coach.did('stat', kind, n); else emit('stat', { id, kind, n }); },
+    practice, // For js/practice.js: see "Practice" above.
     // For js/progress.js (streaks, badges, challenges).
     on, today, dailyGame, player,
     load, // Fetches a game's code without opening it (js/ladder-days.js reads the old ladders from it).

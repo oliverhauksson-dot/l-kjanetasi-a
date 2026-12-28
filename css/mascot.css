@@ -1,0 +1,291 @@
+/* Jurtu, the site's mascot: the small green creature from the icon, alive. js/mascot-art.js draws it, js/mascot.js decides
+   what it does and says, and this file puts it in its place and moves it.
+   Nothing that was on a page before is moved or resized: Jurtu and the speech bubble always lie on top of empty room.
+   Moves go in small steps, like in an old arcade game, so they fit the pixels and cost the device next to nothing. */
+
+/* ---------- The drawing: which face and arms go with what it does (data-do) ---------- */
+.jt { display: block; overflow: visible; }
+.jt-f, .jt-up, .jt-out, .jt-m2, .jt-sp2 { display: none; }
+.jt[data-do="idle"] .jt-calm, .jt[data-do="open"] .jt-open, .jt[data-do="wave"] .jt-open, .jt[data-do="talk"] .jt-talk, .jt[data-do="peek"] .jt-open,
+.jt[data-do="cheer"] .jt-happy, .jt[data-do="sleep"] .jt-sleep, .jt[data-do="wow"] .jt-wow,
+.jt[data-do="cheer"] .jt-up, .jt[data-do="wave"] .jt-up:not(.jt-left) { display: inline; }
+/* With both arms in the air there is no hand left for what it holds. */
+.jt[data-do="cheer"] .jt-hand, .jt[data-do="wave"] .jt-hand { display: none; }
+/* Sunglasses: no eyes behind them. */
+.jt[data-shades] .jt-eyes, .jt[data-shades] .jt-lid { display: none; }
+.jt-eyes { transform: translate(calc(var(--ex, 0) * 1px), calc(var(--ey, 0) * 1px)); } /* Where it looks: js/mascot.js. */
+
+/* ---------- Moves ---------- */
+.jt-top { animation: jt-breathe 1.6s steps(1) infinite; }
+@keyframes jt-breathe { 50% { transform: translateY(1px); } }
+.jt-lid { transform-box: fill-box; transform-origin: 50% 50%; animation: jt-blink 6s steps(1) infinite; }
+@keyframes jt-blink { 95% { transform: scaleY(.25); } 98% { transform: none; } }
+.jt[data-do="wave"] .jt-out, .jt[data-do="talk"] .jt-m2, .jt-sp2 { display: inline; }
+.jt[data-do="wave"] .jt-up, .jt[data-do="talk"] .jt-m1, .jt-sp1 { animation: jt-off .4s steps(1) infinite; }
+.jt[data-do="wave"] .jt-out, .jt[data-do="talk"] .jt-m2, .jt-sp2 { animation: jt-on .4s steps(1) infinite; }
+.jt[data-do="talk"] .jt-m1, .jt[data-do="talk"] .jt-m2 { animation-duration: .24s; }
+.jt-sp1, .jt-sp2 { animation-duration: .3s; }
+@keyframes jt-off { 50% { visibility: hidden; } }
+@keyframes jt-on { 0% { visibility: hidden; } 50% { visibility: visible; } }
+.jt[data-do="cheer"] .jt-all { animation: jt-jump .66s steps(1) infinite; }
+@keyframes jt-jump { 12% { transform: translateY(-2px); } 24% { transform: translateY(-4px); } 36% { transform: translateY(-5px); } 56% { transform: translateY(-4px); } 68% { transform: translateY(-2px); } 80% { transform: none; } }
+.jt[data-do="sleep"] .jt-top { animation-duration: 3.2s; }
+.jt-z { animation: jt-off 3.2s steps(1) infinite; }
+.jt-z2 { animation: jt-on 3.2s steps(1) infinite; }
+
+/* One Jurtu. --s is the size of one square of the drawing. The box is the body, so it stands where the box ends;
+   the hat, the arms and a jump go outside it. */
+.jurtu { --s: 3px; position: relative; display: block; flex: none; width: calc(24 * var(--s)); height: calc(18 * var(--s)); }
+.jurtu .jt { position: absolute; left: calc(-7 * var(--s)); top: calc(-14 * var(--s)); width: calc(38 * var(--s)); height: calc(32 * var(--s)); pointer-events: none; filter: drop-shadow(0 0 9px rgba(184, 230, 92, .22)); }
+.jurtu.fool .jt { transform: rotate(180deg); transform-origin: 50% 71.875%; } /* 1 April. Turned around the middle of the body. */
+
+/* ---------- The speech bubble ---------- */
+/* A border of squares, with the corners cut out: four shadows, each moved to one side. */
+.mascot-say, .mascot-note {
+  --lime: #b8e65c; --b: 3px; color: #f2f5ff; background: #0b1026; text-align: left; animation: mascot-pop .18s steps(3) both;
+  box-shadow: 0 calc(-1 * var(--b)) 0 var(--lime), 0 var(--b) 0 var(--lime), calc(-1 * var(--b)) 0 0 var(--lime), var(--b) 0 0 var(--lime), 0 16px 34px rgba(0, 0, 0, .6);
+}
+/* The big one, on the front page and the guides. The title is on top. Under it are the words and the button, side by side.
+   A game's picture is to the left of it all. */
+.mascot-say {
+  position: absolute; z-index: 1; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-content: center; align-items: center; gap: 0 12px;
+  padding: 9px 12px; font: 13px/1.35 var(--body);
+}
+/* The small one, in a game: to the right of Jurtu, with its tail to the left. */
+.mascot-note { position: relative; display: block; padding: 7px 11px; font: 12px/1.4 var(--body); }
+.mascot-note b { display: block; font: 11px/1.35 var(--display); color: var(--lime); margin-bottom: 2px; }
+.mascot-note .mascot-tail { left: -15px; bottom: 9px; transform: rotate(90deg); }
+.mascot-say[hidden] { display: none; }
+@keyframes mascot-pop { from { opacity: 0; transform: translateY(6px); } }
+.mascot-tail { position: absolute; width: 18px; height: 12px; }
+.mascot-pic { grid-area: 1 / 1 / 3 / 2; width: 52px; height: 52px; border-radius: 7px; overflow: hidden; background: #05060e; }
+.mascot-pic svg { display: block; width: 100%; height: 100%; }
+.mascot-text { display: contents; }
+.mascot-text b { grid-area: 1 / 2 / 2 / 4; font: 11px/1.35 var(--display); color: var(--lime); padding: 0 16px 2px 0; }
+.mascot-text > span { grid-area: 2 / 2 / 3 / 3; min-width: 0; }
+.mascot-pic[hidden] ~ .mascot-text b { grid-column-start: 1; }
+.mascot-pic[hidden] ~ .mascot-text > span { grid-column-start: 1; }
+.mascot-text .off { opacity: 0; }
+.mascot-go {
+  grid-area: 2 / 3 / 3 / 4; font: 11px/1 var(--display); color: #0b1026; background: var(--lime); border: 0; border-radius: 4px; padding: 0 13px; min-height: 38px;
+  cursor: pointer; white-space: nowrap; box-shadow: 0 3px 0 rgba(0, 0, 0, .45); -webkit-tap-highlight-color: transparent;
+}
+.mascot-go:hover { filter: brightness(1.08); }
+.mascot-go:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0, 0, 0, .45); }
+.mascot-x {
+  position: absolute; right: -3px; top: -3px; width: 28px; height: 26px; padding: 0; font: 13px/26px var(--body); color: var(--muted); background: none; border: 0; cursor: pointer;
+}
+.mascot-x::after { content: ""; position: absolute; inset: -8px; } /* Easier to hit with a finger. */
+.mascot-x:hover { color: #fff; }
+:is(.mascot-go, .mascot-x, .mascot-ask):focus-visible { outline: 3px solid var(--gold, #f3cf7c); outline-offset: 2px; }
+
+/* ---------- Front page: where it stands ---------- */
+#home { position: relative; } /* Only so that Jurtu can be put in its place inside it. */
+.mascot { position: absolute; z-index: 2; pointer-events: none; }
+.mascot > * { pointer-events: auto; }
+.mascot-me, .mascot-hide { display: block; padding: 0; margin: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.mascot-me { position: absolute; opacity: 0; }
+.mascot.in .mascot-me { opacity: 1; animation: mascot-in .55s cubic-bezier(.2, .9, .3, 1.25) both; }
+@keyframes mascot-in { from { transform: translateY(100%); clip-path: inset(-300% -100% 100%); } to { transform: none; clip-path: inset(-300% -100% -20%); } } /* Up from behind the edge it stands on. */
+.mascot-me.hop .jurtu { animation: mascot-hop .34s steps(5) both; }
+@keyframes mascot-hop { 45% { transform: translateY(calc(-5 * var(--s, 3px))); } }
+.mascot-me:focus { outline: none; }
+.mascot-me:focus-visible .jurtu, .mascot-hide:focus-visible .jurtu { outline: 3px solid var(--gold); outline-offset: 5px; }
+.mascot.away .jt *, .mascot-hide[hidden] .jt * { animation-play-state: paused; } /* Not on the screen: nothing moves. */
+
+/* Phones: right of the title, on the top edge of the bubble. The bubble lies exactly over the words under the title, and
+   its tail comes up between Jurtu's legs, where it covers nothing. */
+#home > .mascot { grid-area: 1 / 1 / 2 / 2; left: 0; right: 0; top: var(--py, 100px); height: var(--ph, 72px); } /* The first row of the page is the header. */
+.mascot .jurtu { --s: 2.5px; }
+.mascot .mascot-me { right: 16px; bottom: calc(100% + 8px); }
+.mascot .mascot-say { left: 3px; right: 3px; top: -5px; min-height: calc(100% + 10px); padding: 5px 12px; font-size: 12px; line-height: 1.25; column-gap: 10px; }
+.mascot .mascot-say .mascot-tail { right: 34px; bottom: 100%; transform: scaleY(-1); }
+.mascot .mascot-pic { width: 46px; height: 46px; }
+.mascot .mascot-go { padding: 0 11px; }
+@media (max-width: 480px) { .mascot .mascot-text > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; } }
+@media (max-width: 389px) { .mascot .mascot-say { column-gap: 8px; padding-inline: 10px; } .mascot .mascot-pic { width: 40px; height: 40px; } .mascot .mascot-go { padding: 0 9px; } }
+@media (max-width: 359px) { /* No room for a game's picture. */
+  .mascot .mascot-say .mascot-pic { display: none; }
+  .mascot .mascot-text b, .mascot .mascot-text > span { grid-column-start: 1; }
+}
+@media (max-width: 345px) {
+  .mascot .jurtu { --s: 2px; }
+  .mascot .mascot-me { right: 10px; }
+  .mascot .mascot-say .mascot-tail { right: 22px; }
+}
+
+/* Tablets, and phones held sideways: on the search box, at the right end. The bubble is in the room between the menu and the words. */
+@media (min-width: 760px) {
+  #home > .mascot { left: auto; right: 0; top: 0; bottom: -28px; height: auto; width: min(410px, calc(100% - 322px)); }
+  .mascot .jurtu { --s: 3.5px; }
+  .mascot .mascot-sign { --s: 3px; }
+  .mascot .mascot-me { right: 11px; bottom: 0; }
+  .mascot .mascot-say { top: -17px; min-height: 79px; }
+  .mascot .mascot-say .mascot-tail { right: 41px; top: 100%; bottom: auto; transform: none; }
+}
+@media (min-width: 860px) { .mascot .jurtu, .mascot .mascot-sign { --s: 4px; } }
+/* Big screens: on top of Jurtu TV, with the bubble over its head. */
+@media (min-width: 1180px) {
+  #home > .mascot { grid-area: 1 / 2 / 3 / 3; left: 0; right: 0; width: auto; bottom: -28px; }
+  .mascot .mascot-me { right: 34px; }
+  .mascot .mascot-say { top: auto; bottom: calc(33 * 4px + 10px); min-height: 0; padding: 11px 14px 12px; font-size: 13px; line-height: 1.35; column-gap: 12px; }
+  .mascot .mascot-pic { width: 52px; height: 52px; }
+  .mascot .mascot-text > span { grid-column-end: 4; }
+  .mascot .mascot-go { grid-area: 3 / 1 / 4 / 4; margin-top: 10px; }
+  .mascot .mascot-say .mascot-tail { right: 74px; }
+}
+
+/* ---------- Secret days: a sign in its place, and Jurtu somewhere on the page ---------- */
+.mascot-sign b {
+  position: absolute; left: calc(-3 * var(--s)); top: calc(-4 * var(--s)); width: calc(30 * var(--s)); height: calc(12 * var(--s));
+  display: grid; align-content: center; text-align: center; font: calc(3.7 * var(--s))/1.25 var(--display); color: #3a200c;
+}
+/* It stands on the top edge of a box (js/mascot.js picks which one), and what is under that edge is cut off. */
+.mascot-hide { position: absolute; z-index: 2; transform: translate(-50%, -100%); clip-path: inset(-80px -80px 0); }
+.mascot-hide .jurtu { --s: 2.5px; transform: translateY(44%); transition: transform .28s steps(6); }
+.mascot-hide:hover .jurtu { transform: translateY(33%); }
+.mascot-hide::before { content: ""; position: absolute; inset: 0 -8px; } /* Easier to hit with a finger. */
+.mascot-hide.up .jurtu { transform: none; }
+.mascot-hide.down .jurtu { transform: translateY(200%); }
+.mascot-tag {
+  position: absolute; z-index: 1; bottom: calc(100% + 34px); left: 50%; transform: translateX(-50%); padding: 7px 10px; white-space: nowrap;
+  font: 11px/1 var(--display); color: #0b1026; background: #b8e65c; border-radius: 4px; animation: mascot-show .18s steps(3) both;
+}
+@keyframes mascot-show { from { opacity: 0; } } /* It doesn't move: js/mascot.js measures it. */
+.mascot-hide.down .mascot-tag { display: none; }
+@media (min-width: 760px) { .mascot-hide .jurtu { --s: 3px; } }
+
+/* Paper squares: up in a bow, then down. js/mascot.js gives each one its way (--x, --y) and its turns (--r). */
+.mascot-bits { position: absolute; z-index: 3; left: 50%; top: 30%; width: 0; height: 0; pointer-events: none; }
+.mascot-bits i { position: absolute; width: 6px; height: 6px; margin: -3px; opacity: 0; animation: mascot-bit 1.6s linear; }
+@keyframes mascot-bit {
+  0% { opacity: 1; transform: none; animation-timing-function: cubic-bezier(.1, .7, .4, 1); }
+  42% { opacity: 1; transform: translate(var(--x), var(--y)) rotate(var(--r)); animation-timing-function: cubic-bezier(.5, 0, .9, .6); }
+  85% { opacity: 1; }
+  100% { opacity: 0; transform: translate(calc(var(--x) * 1.2), calc(var(--y) + 150px)) rotate(calc(var(--r) * 2)); }
+}
+
+/* ---------- In a game ---------- */
+/* At game over: above the words "Game over", inside the title, so it takes no room of its own. --size comes from js/mascot.js.
+   It never catches a tap. */
+.ov h3 { position: relative; }
+.mascot-cheer {
+  position: absolute; left: 50%; bottom: calc(100% + 4px); transform: translateX(-50%); width: max-content; display: flex; align-items: flex-end; gap: calc(9 * var(--size));
+  padding-left: calc(7 * var(--size)); /* For the left arm. */ pointer-events: none;
+}
+.mascot-cheer .jurtu { --s: var(--size); }
+.mascot-cheer .mascot-note { font: 11px/1.35 var(--display); color: #b8e65c; margin-bottom: calc(3 * var(--size)); }
+.mascot-cheer.beside { padding: 0; left: auto; right: calc(100% + 22px); bottom: 0; transform: none; }
+
+/* ---------- In a practice round (js/practice.js, and games/wingsuit/teach.js) ---------- */
+/* A strip between the top bar and the game: Jurtu, and what it asks for in a bubble. It has room of its own, so the game gets a bit
+   smaller and nothing is covered. After the practice the strip is gone and the game has its full size. Always the same height, or
+   the game would change size with every line. On Wingsuit's page it lies over the game: see .coach in games/wingsuit.html. */
+.coach { --s: 2px; display: flex; align-items: flex-end; gap: calc(9 * var(--s)); width: 100%; max-width: 560px; margin: 0 auto; height: 62px; box-sizing: border-box; padding: 3px 3px 3px calc(7 * var(--s)); }
+.coach .jurtu { --s: 2px; }
+.coach.away { visibility: hidden; opacity: 0; } /* opacity too: the sparkler blinks, and that would show it again. */
+.coach-say {
+  --b: 3px; --back: #0b1026; position: relative; flex: 1; min-width: 0; align-self: stretch; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: center; align-items: center; gap: 1px 12px;
+  padding: 0 6px 0 12px; color: #f2f5ff; background: var(--back);
+  box-shadow: 0 calc(-1 * var(--b)) 0 #b8e65c, 0 var(--b) 0 #b8e65c, calc(-1 * var(--b)) 0 0 #b8e65c, var(--b) 0 0 #b8e65c;
+}
+.coach-say .mascot-tail { left: -15px; bottom: 9px; transform: rotate(90deg); }
+.coach-top { grid-area: 1 / 1 / 2 / 2; display: flex; align-items: center; gap: 8px; font: 9px/1.3 var(--display); color: #b8e65c; }
+.coach-dots { display: flex; gap: 4px; }
+.coach-dots i { width: 7px; height: 7px; box-shadow: inset 0 0 0 2px #5d7a3a; }
+.coach-dots i.on { box-shadow: inset 0 0 0 2px #b8e65c; }
+.coach-dots i.done { background: #b8e65c; box-shadow: none; }
+.coach-words { grid-area: 2 / 1 / 3 / 3; font: 600 15px/1.2 var(--body); min-height: 2.4em; display: flex; align-items: center; }
+.coach-caps { display: flex; gap: 5px; }
+.coach-caps:empty { display: none; }
+.coach-caps kbd {
+  min-width: 34px; height: 34px; box-sizing: border-box; padding: 0 8px; display: grid; place-items: center; font: 600 16px/1 var(--body); color: #0b1026; background: #f2f5ff; border-radius: 5px;
+  box-shadow: 0 4px 0 #9fb0d8; animation: coach-cap 1.6s steps(1) infinite;
+}
+.coach-caps kbd.wide { min-width: 84px; font-size: 13px; }
+.coach-caps kbd.on { animation: none; transform: translateY(3px); box-shadow: 0 1px 0 #9fb0d8; background: #b8e65c; }
+@keyframes coach-cap { 0% { transform: translateY(3px); box-shadow: 0 1px 0 #9fb0d8; background: #dcf7a0; } 18% { transform: none; } }
+.coach-skip {
+  grid-area: 1 / 2 / 2 / 3; position: relative; font: 9px/1 var(--display); color: #a9b8dc; background: none; border: 0; padding: 4px 4px 4px 10px;
+  cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.coach-skip::after { content: ""; position: absolute; inset: -14px -10px -8px -14px; } /* Small to look at, big enough for a thumb. */
+.coach-skip:hover { color: #fff; }
+.coach-skip:focus-visible { outline: 3px solid var(--gold, #f3cf7c); outline-offset: -2px; }
+/* Done: the bubble turns green for a moment. Lost: pink. */
+.coach.well .coach-say { --back: #b8e65c; color: #0b1026; }
+.coach.well .coach-top { color: #3f5a14; }
+.coach.well .coach-dots i { box-shadow: inset 0 0 0 2px #7fa33f; }
+.coach.well .coach-dots i.done { background: #0b1026; box-shadow: none; }
+.coach.well .coach-skip { visibility: hidden; }
+.coach.well .coach-words { font: 13px/1.2 var(--display); animation: mascot-pop .18s steps(3) both; }
+.coach.oops .coach-say { --back: #3a1730; }
+@media (min-width: 760px) and (min-height: 521px) {
+  .coach { --s: 2.5px; height: 78px; max-width: 640px; }
+  .coach .jurtu { --s: 2.5px; }
+  .coach-words { font-size: 17px; min-height: 0; }
+  .coach-top { font-size: 10px; }
+  .coach.well .coach-words { font-size: 15px; }
+  .coach-say { grid-template-columns: minmax(0, 1fr) auto auto; gap: 5px 16px; padding: 0 8px 0 16px; }
+  .coach-words { grid-area: 2 / 1 / 3 / 2; }
+  .coach-caps { grid-area: 1 / 2 / 3 / 3; }
+  .coach-skip { grid-area: 1 / 3 / 3 / 4; font-size: 10px; border-left: 2px solid rgba(169, 184, 220, .25); padding: 0 10px 0 14px; height: 44px; }
+}
+/* Small phones: two lines must be enough for every sentence. */
+@media (max-width: 374px) {
+  .coach { gap: 15px; padding-left: 9px; }
+  .coach-say { padding: 0 5px 0 9px; }
+  .coach-words { font-size: 14px; }
+}
+@media (max-width: 345px) { .coach-words { font-size: 13px; letter-spacing: -.01em; } }
+/* A phone held sideways: low and in one line, because there the height is what the game needs. */
+@media (max-height: 520px) and (orientation: landscape) {
+  .coach { --s: 1.25px; height: 38px; gap: 18px; }
+  .coach .jurtu { --s: 1.25px; }
+  .coach-say .mascot-tail { bottom: 3px; }
+  .coach-top { grid-area: 1 / 1 / 2 / 2; font-size: 0; }
+  .coach-say { grid-template-columns: auto minmax(0, 1fr) auto auto; }
+  .coach-words { grid-area: 1 / 2 / 2 / 3; font-size: 13px; line-height: 1.12; min-height: 0; }
+  .coach-caps { grid-area: 1 / 3 / 2 / 4; }
+  .coach-caps kbd { height: 26px; min-width: 26px; box-shadow: none; }
+  .coach-skip { grid-area: 1 / 4 / 2 / 5; font-size: 10px; border-left: 2px solid rgba(169, 184, 220, .25); padding: 0 10px 0 14px; height: 32px; }
+}
+/* On the game: the hand that shows a move, its way, and the arrow at the thing to go for. Taps go through all of it. */
+.coach-show { position: absolute; inset: 0; pointer-events: none; }
+.coach-show[hidden] { display: none; }
+.coach-hand, .coach-arrow, .coach-way { position: absolute; left: 0; top: 0; visibility: hidden; }
+.coach-hand.in, .coach-arrow.in, .coach-way.in { visibility: visible; }
+.coach-hand { --h: 3px; width: 0; height: 0; transition: opacity .2s; }
+.coach-hand-pic { position: absolute; left: calc(-5 * var(--h)); top: calc(-1 * var(--h)); width: calc(14 * var(--h)); height: calc(17 * var(--h)); overflow: visible; filter: drop-shadow(0 4px 0 rgba(0, 0, 0, .35)); }
+.coach-hand:not(.low) .coach-hand-pic { transform: translate(calc(2 * var(--h)), calc(3 * var(--h))); }
+.coach-ring { position: absolute; left: -26px; top: -26px; width: 52px; height: 52px; box-sizing: border-box; border: 5px solid #b8e65c; border-radius: 50%; opacity: 0; transform: scale(.4); }
+.coach-hand.low .coach-ring { opacity: 1; transform: none; transition: transform .22s steps(4), opacity .05s; }
+.coach-way { height: 4px; margin-top: -2px; transform-origin: 0 50%; background: repeating-linear-gradient(90deg, #b8e65c 0 8px, transparent 8px 16px); filter: drop-shadow(0 0 2px rgba(0, 0, 0, .7)); }
+.coach-way::after { content: ""; position: absolute; right: -4px; top: -8px; border: 10px solid transparent; border-left: 14px solid #b8e65c; border-right: 0; }
+.coach-arrow { width: 0; height: 0; }
+.coach-arrow-pic { position: absolute; left: -17px; top: -33px; width: 33px; height: 33px; filter: drop-shadow(0 0 3px rgba(0, 0, 0, .6)); }
+@media (min-width: 760px) and (min-height: 521px) { .coach-hand { --h: 4px; } .coach-arrow-pic { left: -22px; top: -44px; width: 44px; height: 44px; } }
+
+/* ---------- On a game's own page ---------- */
+/* It stands at the end of the line "How to play", on the list under it (js/practice.js measures where that is), with TEACH ME
+   beside it. On a page without that list (.line) it stands on the line under the picture. */
+.mascot-guide { position: absolute; z-index: 2; left: 0; right: 0; height: 0; }
+.mascot-guide .mascot-me { right: 14px; bottom: 9px; opacity: 1; }
+.mascot-guide .jurtu { --s: 2.5px; opacity: 0; }
+.mascot-guide.in .jurtu { opacity: 1; animation: mascot-in .55s cubic-bezier(.2, .9, .3, 1.25) both; }
+.mascot-guide.away .jt * { animation-play-state: paused; }
+.mascot-ask {
+  position: absolute; right: calc(100% + 16px); top: 50%; transform: translateY(-50%); padding: 8px 10px; white-space: nowrap;
+  font: 10px/1 var(--display); color: #0b1026; background: #b8e65c; border-radius: 4px; box-shadow: 0 3px 0 rgba(0, 0, 0, .45);
+}
+.mascot-ask::before { content: ""; position: absolute; inset: -10px; } /* Easier to hit with a finger. */
+.mascot-me:hover .mascot-ask { filter: brightness(1.08); }
+.mascot-guide.line .mascot-me { bottom: 0; }
+@media (max-width: 345px) { .mascot-guide .jurtu { --s: 2px; } }
+
+/* ---------- Players who asked for less motion: Jurtu stands still ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .jt *, .mascot-me, .mascot-me .jurtu, .mascot-say, .mascot-note, .mascot-tag { animation: none !important; }
+  .jt .jt-sp2, .jt[data-do="wave"] .jt-out, .jt[data-do="talk"] .jt-m2 { display: none; } /* The second picture of a move. */
+  .mascot-hide .jurtu { transition: none; }
+}

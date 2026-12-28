@@ -134,6 +134,7 @@
 </script>
 {% include head-end.html root=include.root ads=include.ads %}
 <link rel="stylesheet" href="{{ include.root }}css/arcade.css?v={{ site.time | date: '%s' }}">
+<link rel="stylesheet" href="{{ include.root }}css/mascot.css?v={{ site.time | date: '%s' }}">
 <script src="{{ include.root }}js/rows.js?v={{ site.time | date: '%s' }}"></script> <!-- Not deferred: it says which rows to keep room for, before the page shows. -->
 <noscript><style>.menu { display: grid !important; } .top5, .shelves, .daily, .chips { display: none !important; }</style></noscript> <!-- Without JavaScript: the list of every game. -->
 <script src="{{ include.root }}js/vendor/tween.umd.min.js" defer></script>
@@ -152,6 +153,9 @@
 <script src="{{ include.root }}js/neon-logo.js?v={{ site.time | date: '%s' }}" defer></script>
 <script src="{{ include.root }}js/glow.js?v={{ site.time | date: '%s' }}" defer></script>
 <script src="{{ include.root }}js/tv.js?v={{ site.time | date: '%s' }}" defer></script>
+<script src="{{ include.root }}js/mascot-art.js?v={{ site.time | date: '%s' }}" defer></script>
+<script src="{{ include.root }}js/mascot.js?v={{ site.time | date: '%s' }}" defer></script>
+<script src="{{ include.root }}js/practice.js?v={{ site.time | date: '%s' }}" defer></script>
 </head>
 <body>
 <!-- The spiral of light behind the page is switched off (oliver, December 2026). To bring it back, put this line here
