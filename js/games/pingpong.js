@@ -57,13 +57,10 @@
   // it hits. wide: how far it aims for the corners (0 = straight at you). miss: how often it makes a mistake. serves: which serves
   // it uses. reach: how forgiving your bat is. shot: how hard you hit. err: how often your own shots go wrong (see playerHit).
   // mult: leaderboard points times this.
-  // 100% is hard because of the computer's speed, spin and corners, not because of bad luck: with err 1.2 and miss 0.05 (until
-  // 2026-12-27) your bat made more mistakes by itself than the computer did, and a player who never missed a ball won 2 of 123
-  // matches at 90 and 100%. Now that player wins about 8 of 10 at 100%, and a good one about 4 of 10.
   const LEVELS = [
     { id: 'chill', name: 'CHILL', info: 'Slow balls, sent to your bat', color: '#1f7a55', speed: 2.4, react: 0.24, pace: 0.55, spin: 0.3, wide: 0.12, smash: false, miss: 0.13, serves: 0, reach: 1.7, shot: 5, err: 0.8, mult: 1 },
     { id: 'moderate', name: 'MODERATE', info: 'Some pace and some corners', color: '#2d52c9', speed: 3.2, react: 0.16, pace: 0.78, spin: 0.65, wide: 0.55, smash: true, miss: 0.1, serves: 0.65, reach: 1.3, shot: 6, err: 1.1, mult: 2 },
-    { id: 'pro', name: 'PROFESSIONAL', info: 'Fast spin, into the corners', color: '#c8452a', speed: 4.0, react: 0.1, pace: 0.92, spin: 1, wide: 1, smash: true, miss: 0.085, serves: 1, reach: 1.1, shot: 7, err: 0.85, mult: 3 },
+    { id: 'pro', name: 'PROFESSIONAL', info: 'Fast spin, into the corners', color: '#c8452a', speed: 4.0, react: 0.1, pace: 0.92, spin: 1, wide: 1, smash: true, miss: 0.05, serves: 1, reach: 1.1, shot: 7, err: 1.2, mult: 3 },
   ];
   // The difficulty for a dial number (0 to 100). It goes up in steps of 10, rounded to the nearest: 64 plays as 60, 65 as 70.
   // 0 plays like Chill, 50 like Moderate, 100 like Professional, and each step in between is part way between the two either side.
