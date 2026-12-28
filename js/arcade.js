@@ -7,6 +7,8 @@
    something (a pulled-back putter, a puzzle piece). Drop it without acting on it. The usual press(false) comes right after.
    finishNow(): the player leaves. A game that shows its own end (a podium, the last crash) before it calls over() does so
    here, if the run is over already, so the score is saved. In the middle of a run it does nothing.
+   forTry(): the game is opened for a try in Jurtu Rivals (see "A try in Jurtu Rivals" below). A game with a menu of modes picks
+   the one that counts there, so that reset() starts it straight away. Arcade.trying() is true then: no way back to that menu.
    Optional flags: lowerWins (fewer is better), quietScore (no sound when the score goes up), typing (P doesn't pause),
    noBoard (no leaderboard: Word Ladder, Territory.io; a card with data-noboard gets no tab on the Leaderboard page),
    shareText(s) (the "Challenge a friend" message, or null for the usual one),
@@ -370,9 +372,18 @@
   function refreshMenu() { $$('[data-best]').forEach((el) => { el.textContent = fmtBest(el.dataset.best); }); paintDaily(); paintWho(); emit('home'); }
   // Long numbers get smaller letters next to the game on a phone held sideways (css/arcade.css).
   function showNum(el, v) { el.textContent = v; el.classList.toggle('long', el.textContent.length > 5); }
+  // The number at the top right: this player's best on that board, or in a try in Jurtu Rivals the friend's score to beat.
+  const paintBest = (bid) => showNum(bestEl, trying && trying.goal ? fmt(bid, trying.goal.score) : fmtBest(bid));
+  // The words at the top of the game screen. In a try: which one it is, and whose score is the one to beat.
+  function paintNames() {
+    $('#gtitle').textContent = trying ? trying.name + ' · ' + game.title : game.title + (daily ? ' · Daily' : ''); $('#slabel').textContent = game.label; // On a phone the end can be cut off.
+    $('#blabel').textContent = trying && trying.goal ? trying.goal.name : game.bestLabel || (game.lowerWins ? 'Fewest' : 'Best');
+    paintBest(game.boardId || id);
+  }
   function setScore(v) {
     if (phase === 'play' && v > lastScore && !game.quietScore) { sfx.point(); popScore(); }
     lastScore = v; showNum(scoreEl, v);
+    if (trying && phase === 'play') trying.so(...soFar());
   }
   // The score number jumps up a little and settles back each time it goes up.
   let scoreTw = null;
@@ -387,8 +398,14 @@
   $$('.sound').forEach((b) => b.addEventListener('click', () => { sfx.on = !sfx.on; store.set('sound', sfx.on ? 1 : 0); sfx.unlock(); paintSound(); b.blur(); }));
   paintSound();
 
+  // Only for a try in Jurtu Rivals: how the match stands (under the words), and a second button.
+  const tryBox = document.createElement('div'), tryBtn = document.createElement('button');
+  tryBox.className = 'ovtry'; tryBtn.className = 'alt'; tryBtn.type = 'button'; tryBox.hidden = tryBtn.hidden = true;
+  $('#ovp').after(tryBox); $('#ovb').after(tryBtn);
+  tryBtn.addEventListener('click', () => { if (!justOver()) closeGame(); });
   function showOverlay(title, text, btn, action, share) {
     $('#ovt').textContent = title; $('#ovp').textContent = text; $('#ovb').textContent = btn; $('#ovb').hidden = !btn;
+    tryBox.hidden = tryBtn.hidden = true;
     shareInfo = share || null; shareBtn.hidden = !share; shareBtn.textContent = SHARE;
     ovAction = action; ov.hidden = false; board.hide(); next.hidden = true;
     hideTip();
@@ -481,19 +498,19 @@
       } catch (e) { return null; }
     },
     lastName() { try { return localStorage.getItem('arcade:name') || ''; } catch (e) { return ''; } },
-    set(name, pin) { try { localStorage.setItem('arcade:name', name); localStorage.setItem('arcade:pin', pin); localStorage.removeItem('arcade:pin-wrong'); } catch (e) {} },
-    forget() { try { localStorage.removeItem('arcade:pin'); } catch (e) {} }, // The name stays filled in for next time.
+    set(name, pin) { try { localStorage.setItem('arcade:name', name); localStorage.setItem('arcade:pin', pin); localStorage.removeItem('arcade:pin-wrong'); } catch (e) {} keepCookie(); },
+    forget() { try { localStorage.removeItem('arcade:pin'); } catch (e) {} keepCookie(); }, // The name stays filled in for next time.
   };
   // The leaderboard server lives on pocketarcade.net (its DNS is on Cloudflare, jurtu.com's is on Wix),
   // so jurtu.com asks it there. Anywhere else (pocketarcade.net itself, or a local test copy) uses /api/ directly.
   const API = /(^|\.)jurtu\.com$/.test(location.hostname) ? 'https://pocketarcade.net' : '';
-  // Sends something to the leaderboard. Resolves to { data } or { error, taken }.
+  // Sends something to the leaderboard. Resolves to { data } or { error, taken, info }. info: the whole answer, if there was one.
   async function api(path, body) {
     try {
       const r = await fetch(API + path, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : undefined);
       const data = await r.json().catch(() => null);
       if (!data) return { error: OFFLINE };
-      if (!r.ok) return { error: data.error || 'Could not save. Try again.', taken: !!data.taken };
+      if (!r.ok) return { error: data.error || 'Could not save. Try again.', taken: !!data.taken, info: data };
       return { data };
     } catch (e) { return { error: OFFLINE }; }
   }
@@ -513,6 +530,7 @@
   function runStart() {
     run = null;
     if (daily || cardOf(id)?.hasAttribute('data-noboard')) return;
+    if (trying) { run = { game: id, id: trying.run, ready: Promise.resolve() }; return; } // It came with the try.
     const mine = run = { game: id, id: '', ready: null };
     // The internet can be slow or gone for a moment: it is asked for again while the game goes on.
     mine.ready = (async () => {
@@ -574,6 +592,14 @@
     [name, pin].forEach((el) => el.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); go(); } }));
     return wrap;
   }
+  // A player's profile pic, picked in Jurtu Rivals (icons/pics/). Without one: the first letter of the name.
+  function picOf(name, pic) {
+    if (/^[a-z]+$/.test(pic || '')) { const i = new Image(); i.className = 'pic'; i.alt = ''; i.decoding = 'async'; i.src = ROOT + 'icons/pics/' + pic + '.svg'; return i; }
+    const s = document.createElement('span'); s.className = 'pic'; s.textContent = name.slice(0, 1); s.setAttribute('aria-hidden', 'true'); return s;
+  }
+  // The pic of the player on this device, as the server or the Rivals page last said. arcade:pic holds it with the name: "OLIVER/snake".
+  const myPic = () => { const me = player.get(), [name, pic] = (readText('arcade:pic') || '').split('/'); return me && me.name === name ? pic : ''; };
+  const keepPic = (name, pic) => { try { if (pic) localStorage.setItem('arcade:pic', name + '/' + pic); else localStorage.removeItem('arcade:pic'); } catch (e) {} };
   // Paints a top 10 list into a .lb box.
   function paintBoard(el, title, { scores, total, me }, gid) {
     el.textContent = ''; el.hidden = false;
@@ -584,12 +610,13 @@
       el.appendChild(p);
     }
     if (!scores.length) { const p = document.createElement('p'); p.textContent = 'No scores yet. Be the first!'; el.appendChild(p); }
-    const ol = document.createElement('ol');
+    const ol = document.createElement('ol'), faces = scores.some((s) => s.pic); // If one of them has a pic, all get one, so the names stay in line.
     let mine = null;
     scores.forEach((s, i) => {
       const li = document.createElement('li');
       if (me && i + 1 === me.rank) { li.className = 'me'; mine = li; }
       [String(i + 1), s.name, fmt(gid, s.score)].forEach((t) => { const b = document.createElement('span'); b.textContent = t; li.appendChild(b); });
+      if (faces) { li.children[1].className = 'lbpic'; li.children[1].prepend(picOf(s.name, s.pic)); }
       ol.appendChild(li);
     });
     el.appendChild(ol);
@@ -734,6 +761,7 @@
     if (whoNote) { const n = document.createElement('p'); n.className = 'lbmsg'; n.textContent = whoNote; who.append(n); }
     who.append(form, help);
   }
+  const welcomeBack = (name) => 'Welcome back, ' + name + '! Your scores, badges and levels from your other devices are on their way.';
   // Signs in with a leaderboard name and PIN: a new name is claimed, a taken one needs its PIN (POST /api/name).
   // Used by the box under the Daily Challenge and by the "Don't forget to sign in" popup.
   async function signIn(name, pin, was) {
@@ -741,9 +769,33 @@
     if (error) return { error };
     signedIn(data.name, pin); whoLeft = '';
     if (!player.get()) return { error: 'Your name could not be kept in this browser: its storage is full or blocked.' };
-    whoNote = data.created ? 'Name saved! Remember your PIN for your other devices.' : 'Welcome back, ' + data.name + '! Your scores, badges and levels from your other devices are on their way.';
+    whoNote = data.created ? 'Name saved! Remember your PIN for your other devices.' : welcomeBack(data.name);
     paintWho(); sync();
     return { data };
+  }
+
+  /* ---------- Staying signed in ----------
+     The name and PIN are kept in this browser (player, above). Safari on iPhones, iPads and Macs throws that away when somebody
+     has not been here for a week, and the jurtu icon on an iPhone's home screen starts without it. A cookie from our own server
+     is not thrown away. So the name and PIN are in one of those too, locked ("Staying signed in" in leaderboard/worker.js), and a
+     browser that has nobody's name any more gets them back from there. games/wingsuit/board.js does the same on its own page.
+     "arcade:cookie-of" says whose that cookie is: NAME@when. @when is nobody's, ?@when is when the server couldn't say.
+     If anything goes wrong here, it is as if there was no cookie. It never signs anybody out. */
+  const COOKIE_OF = 'arcade:cookie-of';
+  let cookieWork = Promise.resolve(); // One at a time, so the last change wins.
+  // Makes the cookie say the same as this browser: after every change, and at the start of every page (start: true).
+  function keepCookie(start) { cookieWork = cookieWork.then(() => checkCookie(start)).catch(() => {}); }
+  async function checkCookie(start) {
+    const me = player.get(), [whose, when] = (readText(COOKIE_OF) || '?@0').split('@'), ago = Math.abs(Date.now() - when);
+    if (whose === (me ? me.name : '') && (!me || ago < 864e5)) return; // It does. A player's cookie is renewed once a day, so it lasts.
+    if (whose === '?' && start && ago < 36e5) return; // The server isn't there: not again at every page.
+    const lost = !me && !player.lastName(); // Nobody has signed in here yet, or the browser forgot who did: the cookie knows.
+    // From this site itself, not from API: a browser doesn't keep another site's cookie.
+    const r = await fetch('/api/me', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(me || (lost ? {} : { out: true })), keepalive: true });
+    const data = await r.json().catch(() => null), ok = !!data && data.ok === true;
+    try { localStorage.setItem(COOKIE_OF, (ok ? data.name || '' : '?') + '@' + Date.now()); } catch (e) {}
+    if (!ok || !lost || !data.name || player.lastName()) return; // The last one: they typed a name while this was on its way.
+    signedIn(data.name, data.pin); whoNote = welcomeBack(data.name); paintWho(); emit('back'); sync();
   }
 
   /* ---------- "Don't forget to sign in" popup ---------- */
@@ -834,7 +886,7 @@
   // Best scores (localStorage "arcade:<board>"), the streak and badges ("arcade:progress", js/progress.js) and the Fishing
   // book ("arcade:fishbook") are kept on each device. With a leaderboard name they are also kept with the name on the server
   // (POST /api/profile in leaderboard/worker.js), so they follow the player to every phone and computer.
-  // How far the player got inside Flip Rider, Stick Swing and Hot Dog Rush goes along too (see SAVES).
+  // How far the player got inside Flip Rider, Stick Swing, Hot Dog Rush and Tower Defense goes along too (see SAVES).
   // sync() gets the server's copy, merges it with this device's (the better best score, the longer streak, every badge),
   // and saves the result on both sides. It runs on page load, after typing a name and PIN, and a few seconds after a game.
   // "arcade:synced-as" remembers whose scores this device holds. "Switch player" puts them away under that name and empties
@@ -967,6 +1019,12 @@
       const starts = Math.max(num(first.starts), num(second.starts));
       return num(s.starts) < starts ? { ...s, starts } : s;
     } },
+    // The most stars of every challenge from both.
+    tower: { key: 'arcade:tower-save', ok: (s) => isObj(s.stars), both(first, second) {
+      const stars = {};
+      for (const [c, n] of [first, second].flatMap((s) => Object.entries(s.stars))) if (num(n) > 0) stars[c] = Math.max(num(stars[c]), num(n));
+      return { stars };
+    } },
   };
   const SEEN = 'arcade:saves-seen'; // { by: name, at: { game: save as text } }
   // who: '' for the saves in use now, '@<name>' for the ones that wait for that player (see putAway()).
@@ -1048,7 +1106,7 @@
   // other devices, the rest stays here), today's ladder, Wingsuit's records and the bests that have no leaderboard. While a
   // player is away theirs wait under <key>@<name> (empty: that player had none).
   const OWN_SAVES = ['arcade:fliprider-levels', 'arcade:ladder-days', 'arcade:ladder', 'wingsuit.flightRecords.v1', 'arcade:rhythm-save', 'territory:save',
-    'arcade:towergrind', 'arcade:towergrindwave', 'arcade:slicerelax', 'arcade:lights-fast', 'arcade:ski-outfit', 'dunkduel-save', 'arcade:stickswing-levels', 'arcade:hotdog:save', SEEN,
+    'arcade:towergrind', 'arcade:towergrindwave', 'arcade:slicerelax', 'arcade:lights-fast', 'arcade:ski-outfit', 'dunkduel-save', 'arcade:stickswing-levels', 'arcade:hotdog:save', 'arcade:tower-save', SEEN,
     'arcade:talk']; // The last one is the key to this player's private chats with the owner (js/talk.js): the next player on a shared computer must not see them.
   // Flip Rider's ghosts (your best run of a level, one key per level) go along with its levels. who: '' for the ones in use now,
   // '@<name>' for the ones that wait for that player.
@@ -1136,7 +1194,7 @@
   }
   function paintBests() {
     $$('[data-best]').forEach((el) => { el.textContent = fmtBest(el.dataset.best); });
-    if (game && !screen.hidden) showNum(bestEl, fmtBest(game.boardId || id));
+    if (game && !screen.hidden) paintBest(game.boardId || id);
   }
   // The boards that take scores: every game card's, or its tracks'.
   const boardIds = () => new Set([...$c('.menu [data-game]:not([data-noboard])')].flatMap((c) => (c.dataset.boards ? c.dataset.boards.split(',').map((b) => b.split(':')[0]) : [c.dataset.game])));
@@ -1148,6 +1206,7 @@
     const { data, error, taken } = await api('/api/profile', { name: me.name, pin: me.pin });
     if (taken) wrongPin(me);
     if (error || !data || !data.ok) return false; // Offline, or the wrong PIN.
+    if (data.pic !== undefined && (player.get() || {}).name === me.name) keepPic(me.name, data.pic);
     const low = lowerSet(data.lower), saved = isObj(data.data) ? data.data : {};
     const server = { best: mergeBest(saved.best, data.best, low), progress: saved.progress, fish: Array.isArray(saved.fish) ? saved.fish : [] };
     const owner = readText('arcade:synced-as'), swap = !!owner && owner !== me.name;
@@ -1284,7 +1343,7 @@
   function loop(t) {
     watchSpeed(t - last);
     if (!running) return; // The "too slow here" box just stopped the game.
-    if (waitTap && keyStarts()) endWait();
+    if (waitTap && keyStarts()) firstTap();
     if (waitTap) {
       // Waiting for the first tap (see "Phones and tablets"): the game is drawn but doesn't move, and no frame is recorded.
       last = t;
@@ -1334,7 +1393,7 @@
     S.gap += (ms - S.gap) * (1 - Math.exp(-ms / 700)); S.watch += ms;
     S.slowFor = S.gap > 105 ? S.slowFor + ms : 0;
     const lightest = game.ownQuality ? !!game.lowest : S.level === SOFT.length - 1 || !!S.gaveUp[id];
-    if (S.slowFor > 5000 && lightest && !S.trial && !S.hinted[id]) { tooSlow(); return; }
+    if (S.slowFor > 5000 && lightest && !S.trial && !S.hinted[id] && !trying) { tooSlow(); return; }
     if (game.ownQuality) return;
     if (S.trial) {
       if (S.watch < 2500) return;
@@ -1440,6 +1499,7 @@
   let waitTap = false;
   function waitFor() { waitTap = !coach && !!READY[id] && !!game && !game.dom; readyEl.hidden = !waitTap; if (waitTap) readyEl.textContent = READY[id]; }
   function endWait() { waitTap = false; readyEl.hidden = true; }
+  function firstTap() { endWait(); if (trying) trying.began(); } // A try in Jurtu Rivals isn't used until then.
   // In games played with one tap (fly, jump, drop, cast), a tap anywhere on the game screen counts, not only on the
   // game itself: beside a small game, or on the side of a phone held sideways, where the thumbs are.
   // Snake and Maze Muncher take a swipe anywhere on the screen the same way: a swipe can then start high up, away
@@ -1502,7 +1562,7 @@
   // a new run before the player saw the score), Challenge a friend (opening the share sheet) or a game under Play next.
   // For a moment after the game ends those don't react.
   let overAt = -1e9;
-  const justOver = () => phase === 'over' && performance.now() - overAt < 700;
+  const justOver = () => phase === 'over' && performance.now() - overAt < (trying ? 1200 : 700); // In Jurtu Rivals such a tap would use up the next try.
   // The same after ◀: a second quick tap would land on the front page and open whatever game card is under the finger.
   let closedAt = -1e9;
   document.addEventListener('click', (e) => { if (touch && screen.hidden && performance.now() - closedAt < 450) { e.preventDefault(); e.stopPropagation(); } }, true);
@@ -1514,7 +1574,7 @@
      in a few kilobytes. For that to work, a recorded game may only depend on three things, and the shell hands it all
      three: Math.random (while the game's own code runs it comes from the run's own dice, so nothing else on the page
      can use up a number), the frame times (rounded to a TICK), and its input (everything goes through feed()).
-     Only games that say so are recorded (tape: 1 in the game's file), never the Daily Challenge.
+     Only games that say so are recorded (tape: 1 in the game's file), never the Daily Challenge or a try in Jurtu Rivals.
      When a run ends, js/tv.js checks it by playing it back, and sends it in if it is one of the day's best. */
   const TICK = 5000; // Frame times are kept in 5000ths of a second (0.2 ms).
   let tape = null; // The run being recorded, or null.
@@ -1523,7 +1583,7 @@
   let handling = null; // The key, tap or drag the game is handling right now.
   function tapeStart() {
     tape = null;
-    if (!game.tape || game.dom || daily || !TW) return;
+    if (!game.tape || game.dom || daily || trying || !TW) return;
     const seed = Math.floor(realRandom() * 4294967296) >>> 0, dice = seeded(seed);
     tape = { g: id, gv: game.tape, seed, coarse: touch, calm: calm(), f: [], e: [] };
     Math.random = () => (inGame ? dice() : realRandom());
@@ -1542,7 +1602,7 @@
   // kind: 'key' (event, down), 'press' (down, event), 'point' ({ x, y }), 'swipe' (dx, dy) or 'tap'.
   function feed(kind, a, b) {
     if (coach) coach.did(kind, a, b);
-    if (waitTap && (kind === 'key' ? b && !a.repeat && READY_KEYS.includes(a.code) : kind !== 'press' || a)) endWait();
+    if (waitTap && (kind === 'key' ? b && !a.repeat && READY_KEYS.includes(a.code) : kind !== 'press' || a)) firstTap();
     if (READY[id] && !waitTap) tipAway();
     const h = { lag: -1 };
     if (tape) {
@@ -1609,8 +1669,8 @@
     running = true; last = frameAt = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(loop);
   }
   function fresh() { // A daily game starts the same way every time.
-    clearPlayFx(); if (daily) seedRandom(daily); setScore(0);
-    waitFor();
+    clearPlayFx(); if (daily) seedRandom(daily); if (trying) tryDice(); setScore(0);
+    waitFor(); if (trying && !waitTap) trying.began();
     if (coach) practiceStart(); else { runStart(); tapeStart(); }
     inGame++; try { game.reset(); } finally { inGame--; }
   }
@@ -1634,19 +1694,21 @@
     const better = !none && (prev === null || (game.lowerWins ? score < prev : score > prev));
     if (better && (score > 0 || game.lowerWins)) store.set(bid, score);
     if (window.track) window.track('game_over', { game_name: id, score });
-    showNum(bestEl, fmtBest(bid));
+    paintBest(bid);
     if (!none && !game.noBoard) runEnd(bid, score);
     const line = msg || (game.label + ': ' + fmt(bid, score) + '.');
     if (title) sfx.win(); else sfx.lose();
     // The Daily Word Ladder is one try a day: its game over goes back to the front page instead of playing again.
-    showOverlay(title || 'Game over', line, daily ? 'Done for today' : 'Play again', daily ? closeGame : playAgain,
+    // A try in Jurtu Rivals has its own buttons (tryOver()), and no top 10 under the game.
+    if (trying) { showOverlay(title || 'Game over', line, '', null); tryOver(none ? null : score, bid, better); }
+    else showOverlay(title || 'Game over', line, daily ? 'Done for today' : 'Play again', daily ? closeGame : playAgain,
       none ? null : { id, board: bid, title: game.title, label: game.label, score, day: daily });
-    if (better && prev !== null) newBest();
+    if (better && prev !== null && !trying) newBest();
     else if (!title) shake(7, 380);
-    if (game.noBoard) board.hide();
+    if (game.noBoard || trying) board.hide();
     else if (none) { const why = game.noScore || ['No lap time to save', 'Drive a lap inside the track limits to get on the board.']; board.hide(); paintOffline(board.el, why[0]); board.el.querySelector('p').textContent = why[1]; }
     else board.show(bid, game, score);
-    showNext();
+    if (!trying) showNext();
     emit('over', { id, board: bid, score, prev, better: better && (score > 0 || !!game.lowerWins), lowerWins: !!game.lowerWins, daily, title: game.title, none });
     tapeEnd(none ? null : score);
   }
@@ -1742,6 +1804,70 @@
     emit('over', { id, board: id, score, prev, better, lowerWins: false, daily, title: game.title, none: false });
   }
 
+  /* ---------- A try in Jurtu Rivals ----------
+     On the Rivals page (js/rivals.js) a game is played as one of the three tries in a match with a friend. That page opens it with
+     Arcade.openTry(gid, t), and t says what happens:
+       name                 stands in front of the game's title, like "Try 2/3" (short: a phone has little room there)
+       goal                 { name, score }: the friend's score, shown at the top as the one to beat. Or null
+       start()              asks the server for a try. Only once the game is here, so a download that fails never costs one.
+                            Resolves to { run, seed }: the game's ticket ("Real games only" above) and its dice. Or { error }
+       began()              the game starts (after the first tap, if it waits for one): the try is used now
+       so(score, sum)       the score so far, every time it changes
+       over(end, show)      the game is over: { score, sum, title, text }. show({ title, text, box, next, back }) fills the Game over
+                            box, now and again when the server has answered. next: the button for another try ('' for none)
+       left(score, sum)     the player stopped in the middle, with this many points (null: nothing that counts). Not called before began()
+       failed(error)        it could not start
+     sum ties a score to the ticket, for the server. Both friends get the same dice in the same try, so the same course where the
+     game allows it. A try is not recorded for Jurtu TV, has no Play next and no ad, and leaving halfway is asked first. */
+  let trying = null; // The t of the try that is being played, or null in a normal game.
+  const sumOf = (score, bid = (game && game.boardId) || id) => runSum([trying.run, bid, score].join('|'));
+  // What leaving right now would be worth. Where fewer is better (Minigolf), a game that isn't finished has no score.
+  function soFar() { const v = !game.lowerWins && Number.isInteger(lastScore) && lastScore > 0 ? lastScore : null; return [v, v === null ? '' : sumOf(v)]; }
+  function tryDice() {
+    const dice = seeded(trying.seed);
+    // As for a recorded run, only the game's own code gets these numbers. A game made of buttons (Memory) uses them at its taps too.
+    Math.random = game.dom ? dice : () => (inGame ? dice() : realRandom());
+  }
+  // Asks for a try and gets everything ready for it. Answers false if the player has gone back in the meantime.
+  async function getTry(t, ask) {
+    const got = await t.start();
+    if (ask !== openAsk || (trying && trying !== t)) return false;
+    if (got.error) return got;
+    t.run = got.run; t.seed = got.seed;
+    return got;
+  }
+  function tryOver(score, bid, better) {
+    const t = trying, say = (o) => {
+      if (trying !== t || phase !== 'over') return;
+      $('#ovt').textContent = o.title; $('#ovp').textContent = o.text; tryBox.replaceChildren(o.box); tryBox.hidden = false;
+      $('#ovb').textContent = o.next || o.back; $('#ovb').hidden = false; ovAction = o.next ? nextTry : closeGame;
+      tryBtn.textContent = o.back; tryBtn.hidden = !o.next;
+    };
+    if (better) board.later(bid, game, score); // A new best goes on the leaderboard by itself, a moment later (sendOutbox()).
+    t.over({ score, sum: score === null ? '' : sumOf(score, bid), title: $('#ovt').textContent, text: $('#ovp').textContent }, say);
+  }
+  async function nextTry() {
+    const t = trying, b = $('#ovb');
+    if (!t || b.disabled) return;
+    b.disabled = true; b.textContent = 'Getting ready...';
+    const got = await getTry(t, openAsk); b.disabled = false;
+    if (!got || phase !== 'over') return;
+    if (got.error) { $('#ovp').textContent = got.error; b.hidden = true; return; }
+    paintNames();
+    startGame();
+  }
+  // ◀ BACK or Esc in the middle of a try. True: the player is asked first. Once more and the game closes. Before the first tap
+  // there is nothing to ask: the try is still there.
+  function askLeave() {
+    if (!trying || waitTap || !game || (phase !== 'play' && phase !== 'paused') || (!ov.hidden && !tryBtn.hidden)) return false;
+    letGo();
+    running = false; cancelAnimationFrame(raf); phase = 'paused';
+    showOverlay('Stop here?', 'This try is used up. ' + (soFar()[0] === null ? 'You get no score for it.' : 'Your score so far counts.'), 'Keep playing', play);
+    tryBtn.textContent = 'Stop'; tryBtn.hidden = false;
+    paintBar();
+    return true;
+  }
+
   // Google's game ads (AdSense H5 Games Ads): "Play again" may show one full-screen ad before the next game starts,
   // never during play. At most one every 3 games and 2 minutes here, and Google can show fewer.
   // Until Google approves jurtu.com for game ads (or with an ad blocker) no ad shows and the next game starts straight away.
@@ -1791,7 +1917,8 @@
   }
 
   let openAsk = 0; // Counts the games that were asked for. On a slow line one can arrive after another was picked, or after BACK.
-  async function openGame(gid, day) {
+  // t: for a try in Jurtu Rivals ("A try in Jurtu Rivals" above).
+  async function openGame(gid, day, t) {
     if (cardOf(gid)?.hasAttribute('data-standalone')) {
       if (screen.hidden) setFull(false); // iPhones keep this page for the Back button, and it must scroll then.
       location.assign(ROOT + 'games/' + gid + '.html');
@@ -1799,28 +1926,34 @@
     }
     const ask = ++openAsk;
     id = gid;
-    daily = day || null;
+    daily = day || null; trying = t || null;
     if (!daily) Math.random = realRandom;
     let g;
     // On a slow line nothing would show for seconds, on a page that is locked for full screen already. So the game screen comes first.
-    const late = GAMES[gid] ? 0 : setTimeout(() => {
+    const late = GAMES[gid] && !t ? 0 : setTimeout(() => {
       if (ask !== openAsk || !screen.hidden) return;
       $('#gtitle').textContent = $('#hint').textContent = ''; showOverlay('Loading...', '', '', null); showScreen(true); fit();
       if (!(history.state && history.state.arcadeGame)) { try { history.pushState({ arcadeGame: 1 }, ''); } catch (e) {} } // As below: Back closes it.
     }, 600);
-    try { g = await load(gid); clearTimeout(late); } catch (e) {
+    try { g = await load(gid); if (!t) clearTimeout(late); } catch (e) {
       clearTimeout(late);
       if (ask !== openAsk) return; // Another game was picked in the meantime.
       if (newer) { // This page is from before the last update: load it again, with the game that was picked.
-        if (PAGE === gid) { location.hash = 'play'; location.reload(); } else location.replace(ROOT + (day ? '?daily' : '?play=' + gid));
+        if (t) location.reload(); else if (PAGE === gid) { location.hash = 'play'; location.reload(); } else location.replace(ROOT + (day ? '?daily' : '?play=' + gid));
         return;
       }
-      game = null;
+      game = trying = null;
       if (screen.hidden) setFull(false); else closeGame(); // From Play next: the old Game Over box can't stay up without a game.
-      alert('Sorry, that game could not load. Check your connection and try again.');
+      const sorry = 'Sorry, that game could not load. Check your connection and try again.';
+      if (t) t.failed(sorry); else alert(sorry);
       return;
     }
     if (ask !== openAsk) return; // Another game was picked while this one was loading, or the player went back.
+    if (t) {
+      const got = await getTry(t, ask); clearTimeout(late);
+      if (!got) return;
+      if (got.error) { game = trying = null; if (screen.hidden) setFull(false); else closeGame(); t.failed(got.error); return; }
+    }
     game = g;
     if (!isFull()) { screen.classList.add('full'); paintFull(); } // Esc was pressed while the game was loading. The first click asks for real full screen again.
     showScreen(true);
@@ -1828,9 +1961,8 @@
     // and goes back to the games, instead of leaving the site.
     if (!(history.state && history.state.arcadeGame)) { try { history.pushState({ arcadeGame: 1 }, ''); } catch (e) {} }
     screen.style.setProperty('--c', game.color);
-    $('#gtitle').textContent = game.title + (daily ? ' · Daily' : ''); $('#slabel').textContent = game.label;
-    $('#blabel').textContent = game.bestLabel || (game.lowerWins ? 'Fewest' : 'Best');
-    showNum(bestEl, fmtBest(game.boardId || gid)); $('#hint').innerHTML = game.hint + (!PAGE && !daily && cardOf(gid) ? ' <a href="' + ROOT + 'games/' + gid + '.html">Tips and full guide</a>' : ''); // On the front page: the way to the game's own page.
+    if (t && game.forTry) game.forTry();
+    paintNames(); $('#hint').innerHTML = game.hint + (!PAGE && !daily && !t && cardOf(gid) ? ' <a href="' + ROOT + 'games/' + gid + '.html">Tips and full guide</a>' : ''); // On the front page: the way to the game's own page.
     $('#mem').hidden = !game.dom; cv.hidden = !!game.dom;
     watchStart();
     shape();
@@ -1856,7 +1988,7 @@
     practiceEnd();
     freeLayers();
     tape = null;
-    daily = null; Math.random = realRandom;
+    daily = trying = null; Math.random = realRandom;
     board.hide(); next.hidden = true;
     stopTween(shakeTw); cv.style.transform = ''; $('#mem').style.transform = ''; clearPlayFx();
   }
@@ -1874,6 +2006,7 @@
     openAsk++;
     // The run is over and only the game's own last screen is still up (a podium, a crash): its score counts all the same.
     if ((phase === 'play' || phase === 'paused') && game && game.finishNow) { try { game.finishNow(); } catch (e) { console.error(e); } }
+    if ((phase === 'play' || phase === 'paused') && game && trying && !waitTap) trying.left(...soFar());
     // Takes the game's history step away again. The browser does that a moment later, so it is counted until it has happened.
     if (history.state && history.state.arcadeGame && !closingFromBack && !ownBacks) { try { history.back(); ownBacks++; } catch (e) {} }
     stopGame();
@@ -1895,7 +2028,7 @@
     b.addEventListener('focus', warm, { once: true });
     b.addEventListener('touchstart', warm, { once: true, passive: true });
   });
-  $('#back').addEventListener('click', () => closeGame());
+  $('#back').addEventListener('click', () => { if (!askLeave()) closeGame(); });
   let closingFromBack = false;
   window.addEventListener('popstate', (e) => {
     const talk = window.JurtuTalk; if (talk && talk.box && talk.box.back(e)) return; // Only the chat window (js/talk-box.js) was closed.
@@ -1911,6 +2044,7 @@
       if (history.state && history.state.arcadeGame) { try { history.back(); ownBacks++; } catch (e) {} }
       return;
     }
+    if (askLeave()) { try { history.pushState({ arcadeGame: 1 }, ''); } catch (e) {} return; } // A try in Jurtu Rivals: the game stays open.
     if (touch && phase === 'play' && game && !game.dom) {
       // Phones and tablets: a back swipe in the middle of a run (easy to do by mistake from the left edge of an
       // iPhone, steering with a thumb) pauses the game and keeps it open. Going back again leaves.
@@ -2079,7 +2213,7 @@
     else if (isFull() && !screen.hidden && (away || !document.hasFocus())) { away = false; pause(); fit(); return; }
     // Esc with the sign-in box open over the game: that was meant for the box, not for the game.
     if (!fsEl() && isFull() && !screen.hidden && $('#signin-pop')) { const g = $('#signin-pop .sguest'); if (g) g.click(); fit(); return; }
-    if (!fsEl() && isFull()) { if (!screen.hidden) closeGame(); else { screen.classList.remove('full'); paintFull(); } } else fit();
+    if (!fsEl() && isFull()) { if (!screen.hidden) { if (askLeave()) fit(); else closeGame(); } else { screen.classList.remove('full'); paintFull(); } } else fit();
   };
   document.addEventListener('fullscreenchange', onFsChange);
   document.addEventListener('webkitfullscreenchange', onFsChange);
@@ -2105,13 +2239,15 @@
     if (screen.hidden || $('#signin-pop')) return; // With the sign-in box open, keys belong to the box (Esc closes it, not the game).
     const onButton = document.activeElement && document.activeElement.tagName === 'BUTTON' && !$('#mem').contains(document.activeElement); // A card or answer button of the finished game keeps the focus after a click.
     if (document.activeElement && document.activeElement.tagName === 'INPUT') return; // Typing a leaderboard name.
-    if (e.code === 'Escape') { if (phase === 'play' && game.esc && game.esc()) return; closeGame(); return; } // esc(): a game can use Esc to close a box of its own first.
+    if (e.code === 'Escape') { if (phase === 'play' && game.esc && game.esc()) return; if (!askLeave()) closeGame(); return; } // esc(): a game can use Esc to close a box of its own first.
     if (phase === 'play') {
       if (e.code === 'KeyP' && !game.typing) { if (!e.repeat) pause(); return; } // In a typing game (Word Guesser) P is a letter.
       if (GAME_KEYS.includes(e.code) && !game.dom) e.preventDefault();
       if (game.key) { held.set(e.code, e.key); feed('key', e, true); }
     } else if (!ov.hidden && !onButton && (e.code === 'Space' || e.code === 'Enter')) {
-      e.preventDefault(); if (!e.repeat && ovAction && !justOver()) ovAction();
+      e.preventDefault();
+      if (trying && phase === 'over' && e.code === 'Space') return; // Many games are played with Space: one tap too many must not use up the next try.
+      if (!e.repeat && ovAction && !justOver()) ovAction();
     } else if (e.code === 'KeyP' && phase === 'paused' && !e.repeat) play();
   });
   document.addEventListener('keyup', (e) => {
@@ -2234,6 +2370,7 @@
     tween, pop, shake, calm, banner: showBanner, // Smooth animation: see "Smooth animation" above.
     seeded, withRandom, lag, touch, gfx, room: roomFor,
     playing: () => phase === 'play',
+    trying: () => !!trying, // A try in Jurtu Rivals is being played.
     register(gid, g) { if (inFile()) GAMES[gid] = g; },
     // For 3D games: gives the graphics memory back when the game is closed. A game calls it from stop() with its three.js
     // renderer and forgets its scene, so the next time it is opened it builds a new one. Without this every 3D game
@@ -2255,8 +2392,12 @@
     scores: async (gid) => { const { data, error } = await api(boardUrl(gid)); if (error || !data || !Array.isArray(data.scores)) return null; told(gid, data); return data; },
     root: ROOT, // The site's top folder, for files a game reads (like the Higher or Lower questions).
     // For games with a board per track: show the best score for that board at the top of the game screen.
-    best: (bid) => { showNum(bestEl, fmtBest(bid)); },
+    best: paintBest,
     fmt,
+    // For js/rivals.js. openTry() has to be called right in the click, or the browser doesn't allow full screen.
+    openTry(gid, t) { setFull(true); openGame(gid, null, t); },
+    // again(error): is this an answer that means "try this again later"?
+    api, signIn, wrongPin, cleanName, oldName, pic: picOf, myPic, keepPic, again: (error) => AGAIN.test(error),
     // For js/ticker.js: opens the Leaderboard page on one board (a game, or an Apex GP track). Front page only.
     boards: (bid) => { if (boards) openBoards(bid); },
     // For js/progress.js: the My badges screen gets a step in the browser's history too.
@@ -2316,6 +2457,7 @@
 
   refreshMenu();
   if (player.get()) { swapSaves(player.get().name); sync(); }
+  keepCookie(true);
   // Old links and bookmarks open a game on the front page as ?play=<game>. ?daily opens today's Daily Challenge.
   const RETIRED = { cube: 'rhythm' }; // Old ?play= links of a game that was replaced open the game that took its place.
   const params = new URLSearchParams(location.search), startId = RETIRED[params.get('play')] || params.get('play');

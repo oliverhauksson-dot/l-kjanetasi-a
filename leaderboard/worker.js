@@ -9,6 +9,7 @@
    only works with that PIN (on any device). Two players can have the same PIN, since it always goes with the name.
    A wrong PIN is always answered with "This name is taken", and never makes a new player (see login()).
    POST /api/name { name, pin[, was] }    -> { ok: true, name, created }   (claims a free name, or checks the PIN)
+   POST /api/me { name, pin }, {} or { out: true }   (keeps a player signed in: see "Staying signed in" further down)
    Scores also need the name's PIN, and a free name is claimed by its first score. Not with auto: 1, which a device adds to
    a score it sends by itself: then a free name is refused like a wrong PIN, and the device asks for the name and PIN again.
    A score that would be in the top 10 also has to come with the game it was made in: run and sum (see "Real games only"
@@ -37,7 +38,9 @@
    GET  /api/tv?game=snake&crown=1                 -> { game, day: 'crown', name, score, at, tape }
    The crown (see "Crowns" further down): the number 1 of Snake is its world champion. The answers to /api/scores for
    Snake also carry lost: { at } when that name was number 1 and someone took the crown from them.
-   Private messages to the owner, without a name (see "Talk to Jurtu" at the end of this file): /api/talk. */
+   A match between two friends that lasts a week, and the players' profile pics (see "Jurtu Rivals" at the end of this
+   file): /api/rivals. The pic is also in the answers to /api/scores (each of the top 10) and /api/profile, as pic.
+   Private messages to the owner, without a name (see "Talk to Jurtu" further down): /api/talk. */
 
 // The best score a very good player can really reach in each game (for Memory, the fewest moves).
 // Anything outside is refused, so a faked "Snake: 400" can't take the top spot. Raise a number if real players hit it.
@@ -197,8 +200,9 @@ async function boardSize(db, game) {
 // 1 + everyone with a better score (or the same score, set earlier).
 async function board(db, game, name) {
   const low = GAMES[game].lowerWins;
+  await makePicTable(db);
   const [top, mine, n] = await Promise.all([
-    db.prepare(`SELECT name, score FROM best WHERE game = ? ORDER BY score ${low ? 'ASC' : 'DESC'}, at ASC LIMIT ?`).bind(game, TOP).all(),
+    db.prepare(`SELECT b.name, b.score, p.pic FROM best b LEFT JOIN pics p ON p.name = b.name WHERE b.game = ? ORDER BY b.score ${low ? 'ASC' : 'DESC'}, b.at ASC LIMIT ?`).bind(game, TOP).all(),
     name ? db.prepare('SELECT score, at FROM best WHERE game = ? AND name = ?').bind(game, name).first() : null,
     boardSize(db, game),
   ]);
@@ -209,7 +213,8 @@ async function board(db, game, name) {
       .bind(game, mine.score, mine.at).first();
     me = { rank: ahead.n + 1, score: mine.score };
   }
-  return { scores: top.results, total: Math.max(n, top.results.length, me ? me.rank : 0), me };
+  const scores = top.results.map((r) => (r.pic ? r : { name: r.name, score: r.score })); // pic only for who has one.
+  return { scores, total: Math.max(n, scores.length, me ? me.rank : 0), me };
 }
 
 // The newer, longer internet addresses (IPv6, with colons in them) are handed out in huge blocks: one home or phone can use
@@ -309,7 +314,7 @@ async function loginOnly(db, name, pin, who) {
    The tables are made here the first time they are needed:
    - runs: the tickets that were used, and by which name. Kept as long as a ticket works.
    - held: the scores that wait. why: 'run' (no good ticket) or 'fast' (too many points for the time).
-   - secrets: the key, made here the first time. It never leaves the server. */
+   - secrets: the key, made here the first time, and the one of "Staying signed in" below. They never leave the server. */
 const RUN_KEPT = 30 * 864e5;
 const HELD_DAYS = 30;
 const RUN_OF = { __proto__: null, gpharbour: 'gp', gpvalley: 'gp', gpdunes: 'gp', slicerush: 'slice' }; // Boards of a game that has more than one.
@@ -340,23 +345,29 @@ async function makeRunTables(db) {
   ]);
   runTables = true;
 }
-async function getRunKey(db) {
-  if (runKey) return runKey;
+async function getSecret(db, k) {
   await makeRunTables(db);
-  const ask = () => db.prepare("SELECT v FROM secrets WHERE k = 'run'").first();
+  const ask = () => db.prepare('SELECT v FROM secrets WHERE k = ?').bind(k).first();
   let row = await ask();
   if (!row) {
-    await db.prepare("INSERT INTO secrets (k, v) VALUES ('run', ?) ON CONFLICT DO NOTHING").bind(b64url(crypto.getRandomValues(new Uint8Array(32)))).run();
+    await db.prepare('INSERT INTO secrets (k, v) VALUES (?, ?) ON CONFLICT DO NOTHING').bind(k, b64url(crypto.getRandomValues(new Uint8Array(32)))).run();
     row = await ask(); // Another copy of this Worker may have been first: then everybody uses that one.
   }
-  return (runKey = await crypto.subtle.importKey('raw', unb64url(row.v), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']));
+  return unb64url(row.v);
+}
+async function getRunKey(db) {
+  if (runKey) return runKey;
+  return (runKey = await crypto.subtle.importKey('raw', await getSecret(db, 'run'), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']));
 }
 const runText = (game, at, id) => new TextEncoder().encode(['run', game, at, id].join('|'));
+// The ticket of a game that started at ms. id: 16 letters nobody else has.
+async function ticket(db, game, ms, id) {
+  const at = ms.toString(36), sign = await crypto.subtle.sign('HMAC', await getRunKey(db), runText(game, at, id));
+  return [at, id, b64url(new Uint8Array(sign))].join('.');
+}
 async function startRun(db, game) {
   if (!GAMES[game] || GAMES[game].noBoard) return json({ error: 'Unknown game' }, 400);
-  const at = Date.now().toString(36), id = b64url(crypto.getRandomValues(new Uint8Array(12)));
-  const sign = await crypto.subtle.sign('HMAC', await getRunKey(db), runText(game, at, id));
-  return json({ ok: true, run: [at, id, b64url(new Uint8Array(sign))].join('.') });
+  return json({ ok: true, run: await ticket(db, game, Date.now(), b64url(crypto.getRandomValues(new Uint8Array(12)))) });
 }
 // js/arcade.js and games/wingsuit/board.js do exactly the same.
 function runSum(text) {
@@ -376,6 +387,53 @@ async function realRun(db, body, name, score, best, now) {
   const secs = Math.max(0, now - at) / 1000, pace = PACE[body.game];
   if ((pace && !pace(score, secs)) || (body.game === 'fliprider' && score > (best || 0) + LEVEL_MOST)) return { why: 'fast' };
   return { id };
+}
+
+/* ---------- Staying signed in ----------
+   The site keeps a player's name and PIN in the browser (localStorage, js/arcade.js). Safari on iPhones, iPads and Macs throws
+   that away when somebody has not been on the site for a week, and the jurtu icon on an iPhone's home screen starts without it.
+   A cookie that comes from the site's own server is not thrown away, and goes along to the home screen (since iOS 17.2). So the
+   name and PIN are in a cookie too, and a browser that has lost its own copy asks for them here:
+   POST /api/me { name, pin }   -> { ok: true, name }        (this player is signed in here: makes the cookie, or renews it)
+   POST /api/me { out: true }   -> { ok: true, name: null }  (nobody is: takes the cookie away)
+   POST /api/me {}              -> { ok: true, name, pin }   (who was it? Both null without a cookie)
+   - The site asks jurtu.com/api/me and not pocketarcade.net/api/me, because a browser doesn't keep another site's cookie. That
+     needs the route jurtu.com/api/* in Cloudflare (README.md, "Keep players signed in"). Without it everything works as it did
+     before there was a cookie.
+   - The cookie is locked with a key that only this server has, so nobody can read the PIN in it. Scripts can't see it
+     (HttpOnly), it only goes to /api/, and another website can't make a browser send it (SameSite).
+   - The PIN is not checked here. One that was reset in the meantime is found out right after, when the device asks for its
+     scores, just like one that is still saved in the browser. So this costs the database nothing. */
+const ME = 'jurtu_me'; // What the cookie is called.
+const ME_DAYS = 400; // As long as a browser will keep one. js/arcade.js renews it once a day when the player is here.
+let meKey = null;
+async function getMeKey(db) {
+  if (meKey) return meKey;
+  return (meKey = await crypto.subtle.importKey('raw', await getSecret(db, 'me'), 'AES-GCM', false, ['encrypt', 'decrypt']));
+}
+async function lockMe(db, me) {
+  const iv = crypto.getRandomValues(new Uint8Array(12)); // New every time: this lock is only safe that way.
+  const locked = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await getMeKey(db), new TextEncoder().encode(me.name + '|' + me.pin));
+  return b64url([...iv, ...new Uint8Array(locked)]);
+}
+async function openMe(db, text) {
+  try {
+    const all = unb64url(text), open = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.slice(0, 12) }, await getMeKey(db), all.slice(12));
+    const [name, pin] = new TextDecoder().decode(open).split('|');
+    return { name, pin };
+  } catch (e) { return null; } // Somebody changed it, or the key is a new one (the database was made again).
+}
+async function staySignedIn(db, body, cookies) {
+  const had = (new RegExp('(?:^|; *)' + ME + '=([^;]+)').exec(cookies || '') || [])[1], asks = body.name === undefined && !body.out;
+  let me = null;
+  if (asks) me = had ? await openMe(db, had) : null;
+  else if (!body.out) {
+    me = { name: cleanName(body.name), pin: String(body.pin ?? '') };
+    if (!me.name || !PIN.test(me.pin)) return json({ error: 'Bad request' }, 400);
+  }
+  const res = json({ ok: true, name: me && me.name, ...(asks && { pin: me && me.pin }) });
+  if (me || had) res.headers.set('set-cookie', `${ME}=${me ? await lockMe(db, me) : ''}; Max-Age=${me ? ME_DAYS * 86400 : 0}; Path=/api/; Secure; HttpOnly; SameSite=Strict`);
+  return res;
 }
 
 /* ---------- Plays ----------
@@ -631,7 +689,7 @@ async function profile(db, body, who) {
   const { results } = await db.prepare(`SELECT game, score FROM best WHERE game IN (${ids.map(() => '?').join(',')}) AND name = ?`).bind(...ids, name).all();
   for (const r of results) if (GAMES[r.game]) best[r.game] = r.score;
   const lower = ids.filter((g) => GAMES[g].lowerWins);
-  return json({ ok: true, name, data, best, lower });
+  return json({ ok: true, name, data, best, lower, pic: await picOf(db, name) });
 }
 
 /* ---------- Jurtu TV ----------
@@ -872,13 +930,14 @@ export default {
       ? { 'access-control-allow-origin': origin, 'access-control-allow-methods': 'GET, POST', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '86400', vary: 'Origin' }
       : { vary: 'Origin' };
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
-    // Four addresses have their own part at the end of this file: POST /api/oops (a game crashed, see "Crashes"),
-    // POST /api/here (a page is open, see "On the site right now"), POST /api/admin (the owner's admin page, see "Admin") and
-    // /api/talk (private messages to the owner, see "Talk to Jurtu"). Everything else is in handle() below.
+    // Five addresses have their own part at the end of this file: POST /api/oops (a game crashed, see "Crashes"),
+    // POST /api/here (a page is open, see "On the site right now"), POST /api/admin (the owner's admin page, see "Admin"),
+    // /api/talk (private messages to the owner, see "Talk to Jurtu") and /api/rivals (a match between two friends, see
+    // "Jurtu Rivals"). Everything else is in handle() below.
     const path = new URL(request.url).pathname;
     let res;
     try {
-      res = tooFast(request) ? json({ error: 'Slow down! Try again in a few minutes.' }, 429) : await (path === '/api/admin' ? admin(request, env, ctx) : path === '/api/talk' ? talk(request, env) : path === '/api/oops' ? oops(request, env) : path === '/api/here' ? here(request, env) : handle(request, env));
+      res = tooFast(request) ? json({ error: 'Slow down! Try again in a few minutes.' }, 429) : await (path === '/api/admin' ? admin(request, env, ctx) : path === '/api/talk' ? talk(request, env) : path === '/api/rivals' ? rivals(request, env) : path === '/api/oops' ? oops(request, env) : path === '/api/here' ? here(request, env) : handle(request, env));
     } catch (e) {
       // Something went wrong that nothing further down expected. Without this the visitor gets Cloudflare's own
       // "Error 1101" page, which the website can't read. The error is in the Worker's log in Cloudflare.
@@ -920,12 +979,13 @@ async function handle(request, env) {
   const isTv = url.pathname === '/api/tv';
   const isNews = url.pathname === '/api/news';
   const isRun = url.pathname === '/api/run';
-  if (url.pathname !== '/api/scores' && !isName && !isPlays && !isProfile && !isLikes && !isTv && !isNews && !isRun) return json({ error: 'Not found' }, 404);
+  const isMe = url.pathname === '/api/me';
+  if (url.pathname !== '/api/scores' && !isName && !isPlays && !isProfile && !isLikes && !isTv && !isNews && !isRun && !isMe) return json({ error: 'Not found' }, 404);
   if (isPlays && request.method === 'GET') return getPlays(env.DB);
   if (isTv && request.method === 'GET') return getTape(env.DB, url);
   if (isNews) return request.method === 'GET' ? getNews(env.DB) : json({ error: 'Method not allowed' }, 405);
 
-  if (request.method === 'GET' && !isName && !isProfile && !isLikes && !isRun) {
+  if (request.method === 'GET' && !isName && !isProfile && !isLikes && !isRun && !isMe) {
     const game = url.searchParams.get('game');
     if (!GAMES[game]) return json({ error: 'Unknown game' }, 400);
     const asker = cleanName(url.searchParams.get('name'));
@@ -941,6 +1001,7 @@ async function handle(request, env) {
   if (!body || typeof body !== 'object') return json({ error: 'Bad request' }, 400);
   if (['game', 'name', 'was', 'mid', 'pin', 'score', 'dev'].some((k) => body[k] !== null && typeof body[k] === 'object')) return json({ error: 'Bad request' }, 400);
   if (isRun) return startRun(env.DB, body.game);
+  if (isMe) return staySignedIn(env.DB, body, request.headers.get('cookie'));
   const now = Date.now();
   const who = await visitor(request, env);
   if (isPlays) return addPlay(env.DB, body.game, who);
@@ -1153,14 +1214,14 @@ async function hereNow(db) {
      pin     { name }        forgets a name's PIN (someone forgot theirs). The scores stay. The next player to type the
                              name picks a new PIN, so tell the player to do it right away
      delete  { name }        deletes everything saved about a player, for good: the name and its PIN, every score (also the
-                             removed ones), the copy of their badges and streak, and their runs on Jurtu TV. The name is
-                             free again after that, but a banned name stays banned
+                             removed ones), the copy of their badges and streak, their runs on Jurtu TV, their profile pic
+                             and their matches in Jurtu Rivals. The name is free again after that, but a banned name stays banned
      clear                   empties the crash list
      visits  { range, from, to, filters }  visitor numbers from Plausible (see "Visitors" below), or why there are none
      live                    how many people are on the site right now, and in which games (see "On the site right now" above),
                              and how many private messages wait for an answer
      talks, talk, talkreply, talkset, talkblock, talkdelete, talkpause     the players' private messages (see "Talk to
-                             Jurtu: the owner's side" at the end of this file)
+                             Jurtu: the owner's side" further down)
    Tables bin, oops and oopsed are made here the first time they are needed. */
 const ADMIN_V = 4; // The admin page shows a note when this number is lower than the one it was written for.
 const ADMIN_MIN = 12; // The shortest password that is accepted as ADMIN_KEY.
@@ -1395,13 +1456,14 @@ async function admin(request, env, ctx) {
     return json({ ok: true, name, n: done[2].meta.changes });
   }
   if (act === 'unban') {
-    // The old player's badges, streak, runs and crown go too, or the next one to pick the name would get them. The scores the ban
+    // The old player's badges, streak, runs, crown and matches go too, or the next one to pick the name would get them. The scores the ban
     // took off the boards stay in the bin for BIN_DAYS: a ban by mistake is put right by lifting it and putting them back.
     await makeTvTable(db);
     await makeCrownTable(db);
+    await makeRivalTables(db);
     const done = await db.batch([
-      ...['profiles', 'tapes', 'crowntapes', 'crowns'].map((t) => `DELETE FROM ${t} WHERE name = ?1`)
-        .concat("UPDATE crowns SET was = '', was_score = 0 WHERE was = ?1", "UPDATE crowntapes SET was = '' WHERE was = ?1")
+      ...['profiles', 'tapes', 'crowntapes', 'crowns', ...RIVAL_TABLES].map((t) => `DELETE FROM ${t} WHERE name = ?1`)
+        .concat("UPDATE crowns SET was = '', was_score = 0 WHERE was = ?1", "UPDATE crowntapes SET was = '' WHERE was = ?1", 'DELETE FROM rivals WHERE (a = ?1 OR b = ?1)', 'DELETE FROM rivaloff WHERE other = ?1')
         .map((q) => db.prepare(q + ' AND EXISTS (SELECT 1 FROM players WHERE name = ?1 AND pin = ?2)').bind(name, BANNED)),
       db.prepare('DELETE FROM players WHERE name = ? AND pin = ?').bind(name, BANNED),
     ]);
@@ -1411,9 +1473,12 @@ async function admin(request, env, ctx) {
   if (act === 'delete') {
     await makeTvTable(db);
     await makeCrownTable(db);
+    await makeRivalTables(db);
     // Every table that has a player's name in it. A new one must be added here too (and to privacy.html).
     const done = await db.batch([
-      ...['best', 'bin', 'profiles', 'tapes', 'crowntapes', 'crowns', 'held', 'runs'].map((t) => db.prepare(`DELETE FROM ${t} WHERE name = ?`).bind(name)),
+      ...['best', 'bin', 'profiles', 'tapes', 'crowntapes', 'crowns', 'held', 'runs', ...RIVAL_TABLES].map((t) => db.prepare(`DELETE FROM ${t} WHERE name = ?`).bind(name)),
+      db.prepare('DELETE FROM rivals WHERE a = ?1 OR b = ?1').bind(name), // Also out of the old matches of the friends they played.
+      db.prepare('DELETE FROM rivaloff WHERE other = ?').bind(name),
       // "TEDDA took the crown from OLIVER": TEDDA's crown stays, without the name it was taken from.
       db.prepare("UPDATE crowns SET was = '', was_score = 0 WHERE was = ?").bind(name),
       db.prepare("UPDATE crowntapes SET was = '' WHERE was = ?").bind(name),
@@ -1952,4 +2017,307 @@ async function adminOne(db, id) {
     id: t.id, as: talkName(t.owner), kind: t.kind, state: t.state, at: t.at, chats: t.chats, blocked: !!t.blocked, told: !!t.told,
     msgs: list.map((m) => ({ me: !!m.me, text: m.text, at: m.at, read: !!m.me && m.id <= t.seen })),
   } });
+}
+
+/* ---------- Jurtu Rivals ----------
+   A match between two friends that lasts a week, from Monday to Sunday (the page is rivals/index.html, its code js/rivals.js).
+   Every week has five games, the same five for everyone. A player gets three tries in each and the best one counts. The better
+   score wins the game (nobody does if they are the same), and who wins the most games wins the week.
+   - A player has one link. A friend who opens it is in a match with them, and so is the next friend: the tries belong to the
+     player and not to the match, so they count against everyone they play that week.
+   - Without that link nobody can find a player or start a match with them. There is nothing to write or upload: the profile
+     pics are our own drawings (icons/pics/).
+   - A try is used the moment its game starts. The server then gives out the game's ticket ("Real games only" above) and its
+     dice (seed): the same dice for everyone in the same try of the same game, so both friends get the same course in the games
+     where that can be. A score only counts with the ticket of its own try.
+   - The week changes at midnight in Iceland (UTC). A game that began before that may still end: its score is taken for one more
+     hour (RIVAL_LATE). After that the result is written down in table rivals, when one of the two looks at it or else in the
+     week after, and then it can't change anymore. The tries themselves are deleted after RIVAL_KEEP weeks.
+   GET  /api/rivals                        -> { ok }   yes, this server has it. Until then the site keeps Rivals hidden (js/sidebar.js)
+   POST /api/rivals { act, name, pin, ... } where act is one of:
+     week    { code }                      -> { now, week, end, games, lower, from, gone }   needs no name and PIN. from: the
+                                              name and pic of the player whose link has this code, gone: nobody has it (anymore)
+     see                                   -> everything the page shows, see rivalSee(). Most of the others answer the same
+     join    { code }                      a match with the player whose link it is
+     rematch { rival }                     a match with somebody they have played before
+     try     { week, game, id }            -> { n, run, seed }   a try starts. id: 16 random letters, so that a try that is asked
+                                              for twice (the first answer got lost) is only used once
+     score   { week, game, n, score, run, sum }   how it ended. A try without a score is a try somebody left
+     pic     { pic }                       -> { pic }   the player's profile pic
+     link                                  a new link. The old one stops working
+     off     { rival }                     no more matches with this player. The one that is running goes on for the other player
+   The tables are made here the first time they are needed:
+   - rivalweeks: the five games of each week. They are picked when the week's first visitor comes and then they stay, also when this
+     file changes. To pick a coming week yourself, put it in by hand (week: its Monday, games: five ids with a space between).
+   - rivalcodes: the code in each player's link.
+   - rivals: one row for every two players and week. a and b are their names in the order of the alphabet, wa and wb how many games each
+     of them won (empty if one of the two never played, then the week does not count), back is 1 if the winner was behind on
+     the last day, games has the best scores of both, and done is when the result was written down (0: not yet).
+   - rivaltries: at is when the try started, got when its score came in.
+   - rivaloff: name wants no more matches with other.
+   - pics: the profile pics. They are also on the leaderboards. */
+const RIVAL_GAMES = { // Only games where two scores can be compared. The word is the kind of game: a week never has three of a kind.
+  __proto__: null,
+  snake: 'arcade', pong: 'arcade', breakout: 'arcade', invaders: 'arcade', muncher: 'arcade',
+  flappy: 'run', runner: 'run', ski: 'run', chase: 'run',
+  stack: 'aim', minigolf: 'aim', fishing: 'aim', slicerush: 'aim',
+  lights: 'mind', memory: 'mind', higherlower: 'mind',
+};
+const RIVAL_FIRST = ['snake', 'minigolf', 'lights', 'stack', 'fishing']; // The games of the very first week, picked by oliver.
+const RIVAL_TRIES = 3;
+const RIVAL_MOST = 20; // Matches one player can have in one week.
+const RIVAL_LATE = 60 * 60 * 1000;
+const RIVAL_KEEP = 4;
+const RIVAL_OLD = 150; // Old matches that are sent to the page at most.
+const RIVAL_LIMIT = 600; // What one visitor can save here in 10 minutes. A whole school counts as one visitor.
+const RIVAL_PICS = ['snake', 'jurtu', 'alien', 'shark', 'skier', 'ninja', 'fish', 'melon', 'helmet', 'cube', 'eight', 'golf']; // The same as PICS in js/rivals.js.
+const RIVAL_LETTERS = 'bcdfghjkmnpqrstvwxyz23456789'; // For the codes. No vowels, so a code is never a word.
+const RIVAL_TABLES = ['pics', 'rivalcodes', 'rivaltries', 'rivaloff']; // Those with a player's name in the column name, for the admin page's delete.
+const WEEK = 7 * 864e5, A_MONDAY = Date.parse('2026-12-21');
+const weekOf = (ms) => dayOf(ms - (ms - A_MONDAY) % WEEK); // The Monday of that week, like '2026-12-21'.
+const weekEnd = (week) => Date.parse(week) + WEEK;
+const weeksBack = (week, n) => dayOf(Date.parse(week) - n * WEEK);
+
+let picTable = false;
+async function makePicTable(db) {
+  if (picTable) return;
+  await db.prepare('CREATE TABLE IF NOT EXISTS pics (name TEXT PRIMARY KEY, pic TEXT NOT NULL, at INTEGER NOT NULL)').run();
+  picTable = true;
+}
+async function picOf(db, name) {
+  await makePicTable(db);
+  const row = await db.prepare('SELECT pic FROM pics WHERE name = ?').bind(name).first();
+  return row ? row.pic : null;
+}
+let rivalTables = false, rivalWeek = null;
+async function makeRivalTables(db) {
+  if (rivalTables) return;
+  await makePicTable(db);
+  await db.batch([
+    db.prepare('CREATE TABLE IF NOT EXISTS rivalweeks (week TEXT PRIMARY KEY, games TEXT NOT NULL)'),
+    db.prepare('CREATE TABLE IF NOT EXISTS rivalcodes (name TEXT PRIMARY KEY, code TEXT NOT NULL UNIQUE, at INTEGER NOT NULL)'),
+    db.prepare(`CREATE TABLE IF NOT EXISTS rivals (a TEXT NOT NULL, b TEXT NOT NULL, week TEXT NOT NULL, at INTEGER NOT NULL, done INTEGER NOT NULL DEFAULT 0,
+      wa INTEGER, wb INTEGER, back INTEGER NOT NULL DEFAULT 0, games TEXT, PRIMARY KEY (a, b, week)) WITHOUT ROWID`),
+    db.prepare('CREATE INDEX IF NOT EXISTS rivals_by_b ON rivals (b)'),
+    db.prepare(`CREATE TABLE IF NOT EXISTS rivaltries (week TEXT NOT NULL, name TEXT NOT NULL, game TEXT NOT NULL, n INTEGER NOT NULL, at INTEGER NOT NULL,
+      run TEXT NOT NULL, score INTEGER, got INTEGER, PRIMARY KEY (week, name, game, n)) WITHOUT ROWID`),
+    db.prepare('CREATE TABLE IF NOT EXISTS rivaloff (name TEXT NOT NULL, other TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (name, other)) WITHOUT ROWID'),
+  ]);
+  rivalTables = true;
+}
+
+// This week and its five games.
+async function thisWeek(db, now) {
+  const week = weekOf(now);
+  if (rivalWeek && rivalWeek.week === week) return rivalWeek;
+  const read = async () => (await db.prepare('SELECT week, games FROM rivalweeks WHERE week <= ? ORDER BY week DESC LIMIT 8').bind(week).all()).results.map((w) => ({ week: w.week, games: rivalGames(w.games) }));
+  let weeks = await read();
+  if (!weeks.length || weeks[0].week !== week) { // The first visitor of the week.
+    const { meta } = await db.prepare('INSERT INTO rivalweeks (week, games) VALUES (?, ?) ON CONFLICT DO NOTHING').bind(week, pickFive(weeks.map((w) => w.games)).join(' ')).run();
+    weeks = await read(); // Somebody else may have been first by a moment: then theirs count.
+    if (meta.changes) try { await tidyRivals(db, week, now); } catch (e) { console.error('tidy rivals', e && e.message); }
+  }
+  return (rivalWeek = weeks[0]);
+}
+const rivalGames = (text) => text.split(' ').filter((g) => RIVAL_GAMES[g]);
+// Five games for a new week. weeks: the games of the weeks before, the newest first. None of last week's come back, those that
+// have waited longest go first, and there are at most two of a kind.
+function pickFive(weeks) {
+  if (!weeks.length) return RIVAL_FIRST;
+  const waited = (g) => { const i = weeks.findIndex((games) => games.includes(g)); return i < 0 ? weeks.length : i; };
+  const dice = new Map(Object.keys(RIVAL_GAMES).map((g) => [g, Math.random()])), kinds = {};
+  return [...dice.keys()].filter((g) => waited(g) > 0).sort((x, y) => waited(y) - waited(x) || dice.get(x) - dice.get(y))
+    .filter((g) => { const k = RIVAL_GAMES[g]; kinds[k] = (kinds[k] || 0) + 1; return kinds[k] <= 2; }).slice(0, 5);
+}
+// Once a week: results that nobody came to see are written down, and then the old tries can go.
+async function tidyRivals(db, week, now) {
+  const { results } = await db.prepare('SELECT a, b, week FROM rivals WHERE done = 0 AND week < ? LIMIT 500').bind(weeksBack(week, 1)).all();
+  if (results.length) await judge(db, results, await triesOf(db, results.flatMap((r) => [[r.week, r.a], [r.week, r.b]])), now);
+  if (results.length === 500) return; // There are more, and those still need their tries.
+  await db.batch([
+    db.prepare('DELETE FROM rivaltries WHERE week < ?').bind(weeksBack(week, RIVAL_KEEP)),
+    db.prepare('DELETE FROM rivals WHERE done > 0 AND wa IS NULL AND week < ?').bind(weeksBack(week, RIVAL_KEEP)), // Weeks that did not count.
+  ]);
+}
+
+// Reads the tries for a list of [week, name] and answers with a function: of(week, name) is that player's tries in that week.
+async function triesOf(db, keys) {
+  const { results } = await db.prepare(`SELECT t.week, t.name, t.game, t.n, t.score, t.got FROM json_each(?) k CROSS JOIN rivaltries t
+    ON t.week = json_extract(k.value, '$[0]') AND t.name = json_extract(k.value, '$[1]') ORDER BY t.n`).bind(JSON.stringify([...new Map(keys.map((k) => [k.join(' '), k])).values()])).all();
+  const all = new Map();
+  for (const t of results) { const k = t.week + ' ' + t.name; if (!all.has(k)) all.set(k, []); all.get(k).push(t); }
+  return (week, name) => all.get(week + ' ' + name) || [];
+}
+// Who is ahead: how many of the games a and b win with their best tries, and those scores. a and b are lists of tries. before: only
+// the scores that had come in by then.
+function standing(games, a, b, before = Infinity) {
+  let wa = 0, wb = 0;
+  const rows = games.map((g) => {
+    const low = GAMES[g].lowerWins;
+    const best = (tries) => tries.reduce((s, t) => (t.game !== g || t.score === null || t.got >= before || (s !== null && (low ? s <= t.score : s >= t.score)) ? s : t.score), null);
+    const x = best(a), y = best(b);
+    if (x !== y) { if (y === null || (x !== null && (low ? x < y : x > y))) wa++; else wb++; } // Somebody who is the only one to play a game wins it.
+    return [g, x, y];
+  });
+  return { wa, wb, rows };
+}
+// Works out matches of weeks that are over (rows of table rivals, which get wa, wb, back and games), and writes down those that
+// can't change anymore.
+async function judge(db, rows, of, now) {
+  if (!rows.length) return;
+  const { results } = await db.prepare('SELECT week, games FROM rivalweeks WHERE week IN (SELECT value FROM json_each(?))').bind(JSON.stringify([...new Set(rows.map((r) => r.week))])).all();
+  const games = new Map(results.map((w) => [w.week, rivalGames(w.games)]));
+  for (const r of rows) {
+    const five = games.get(r.week) || [], a = of(r.week, r.a), b = of(r.week, r.b), end = standing(five, a, b);
+    const counts = [a, b].every((tries) => tries.some((t) => t.score !== null)); // Both of them have played.
+    // Behind at the start of the last day, or after any score that came in on it, and still the winner.
+    const sunday = weekEnd(r.week) - 864e5, ahead = Math.sign(end.wa - end.wb);
+    const back = ahead !== 0 && [sunday, ...[...a, ...b].filter((t) => t.got >= sunday).map((t) => t.got + 1)].some((ms) => { const s = standing(five, a, b, ms); return Math.sign(s.wa - s.wb) === -ahead; });
+    Object.assign(r, { wa: counts ? end.wa : null, wb: counts ? end.wb : null, back: counts && back ? 1 : 0, games: JSON.stringify(end.rows) });
+  }
+  const over = rows.filter((r) => now >= weekEnd(r.week) + RIVAL_LATE);
+  if (!over.length) return;
+  await db.prepare(`UPDATE rivals SET done = ?1, wa = v.wa, wb = v.wb, back = v.back, games = v.games FROM (SELECT json_extract(value, '$.a') AS a, json_extract(value, '$.b') AS b,
+    json_extract(value, '$.week') AS week, json_extract(value, '$.wa') AS wa, json_extract(value, '$.wb') AS wb, json_extract(value, '$.back') AS back, json_extract(value, '$.games') AS games FROM json_each(?2)) v
+    WHERE rivals.a = v.a AND rivals.b = v.b AND rivals.week = v.week AND rivals.done = 0`).bind(now, JSON.stringify(over)).run();
+  for (const r of over) r.done = now;
+}
+
+// The player whose link has this code: { name, pic }, or null.
+async function linkOwner(db, code) {
+  if (typeof code !== 'string' || !/^[a-z0-9]{8}$/.test(code)) return null;
+  return db.prepare('SELECT c.name, p.pic FROM rivalcodes c JOIN players o ON o.name = c.name AND o.pin != ? LEFT JOIN pics p ON p.name = c.name WHERE c.code = ?').bind(BANNED, code).first();
+}
+// Gives a player a code, or with again a new one.
+async function giveCode(db, name, again) {
+  const code = [...crypto.getRandomValues(new Uint8Array(8))].map((n) => RIVAL_LETTERS[n % RIVAL_LETTERS.length]).join('');
+  const [, row] = await db.batch([
+    db.prepare(`INSERT INTO rivalcodes (name, code, at) VALUES (?, ?, ?) ON CONFLICT (name) DO ${again ? 'UPDATE SET code = excluded.code, at = excluded.at' : 'NOTHING'}`).bind(name, code, Date.now()),
+    db.prepare('SELECT code FROM rivalcodes WHERE name = ?').bind(name),
+  ]);
+  return row.results[0].code;
+}
+// The dice for one try. Nobody can work them out before that try starts.
+async function rivalSeed(db, week, game, n) {
+  const sign = await crypto.subtle.sign('HMAC', await getRunKey(db), new TextEncoder().encode(['rivals', week, game, n].join('|')));
+  return new DataView(sign).getUint32(0);
+}
+const rivalLower = Object.keys(RIVAL_GAMES).filter((g) => GAMES[g].lowerWins);
+
+/* Everything the page shows:
+   now, week (its Monday), end (when it is over), games, tries (how many each player gets), lower (the games where fewer is better)
+   name, code (for the link), pics: { name: pic } of the player and everyone below
+   mine: { game: [score or null, ...] }, one for each try used. null: no score (left, or still playing)
+   rivals: this week's matches, [{ name, at, tries: the same as mine }], the oldest first
+   past: the weeks before, the newest first: [{ name, week, me, them, games: [[game, my best, their best], ...], final }]. me and them are
+         the games won, or null if the week did not count. final: the last scores are in */
+async function rivalSee(db, name, more) {
+  const now = Date.now(), { week, games } = await thisWeek(db, now), cols = 'SELECT a, b, week, at, done, wa, wb, games FROM rivals WHERE';
+  const [asA, asB, codes, off] = await db.batch([
+    db.prepare(`${cols} a = ? ORDER BY week DESC LIMIT ${RIVAL_OLD}`).bind(name),
+    db.prepare(`${cols} b = ? ORDER BY week DESC LIMIT ${RIVAL_OLD}`).bind(name),
+    db.prepare('SELECT code FROM rivalcodes WHERE name = ?').bind(name),
+    db.prepare('SELECT other FROM rivaloff WHERE name = ?').bind(name),
+  ]);
+  const gone = new Set(off.results.map((r) => r.other)), other = (r) => (r.a === name ? r.b : r.a);
+  const { results: faces } = await db.prepare(`SELECT n.value AS name, p.pic FROM json_each(?) n LEFT JOIN pics p ON p.name = n.value
+    WHERE NOT EXISTS (SELECT 1 FROM players WHERE name = n.value AND pin = ?)`).bind(JSON.stringify([...new Set([name, ...asA.results.map(other), ...asB.results.map(other)])]), BANNED).all();
+  const pics = Object.fromEntries(faces.filter((r) => !gone.has(r.name)).map((r) => [r.name, r.pic])); // Without those the player or the owner has shut out.
+  const list = [...asA.results, ...asB.results].filter((r) => other(r) in pics).sort((x, y) => (x.week < y.week ? 1 : x.week > y.week ? -1 : x.at - y.at));
+  const running = list.filter((r) => r.week === week), open = list.filter((r) => r.week < week && !r.done);
+  const of = await triesOf(db, [[week, name], ...running.map((r) => [week, other(r)]), ...open.flatMap((r) => [[r.week, r.a], [r.week, r.b]])]);
+  await judge(db, open, of, now);
+  const scores = (tries) => { const out = {}; for (const t of tries) (out[t.game] = out[t.game] || []).push(t.score); return out; };
+  return json(Object.assign({
+    ok: true, now, week, end: weekEnd(week), games, tries: RIVAL_TRIES, lower: rivalLower,
+    name, code: codes.results[0] ? codes.results[0].code : await giveCode(db, name), pics,
+    mine: scores(of(week, name)),
+    rivals: running.map((r) => ({ name: other(r), at: r.at, tries: scores(of(week, other(r))) })),
+    past: list.filter((r) => r.week < week).slice(0, RIVAL_OLD).map((r) => {
+      const flip = r.b === name, rows = JSON.parse(r.games || '[]');
+      return { name: other(r), week: r.week, me: flip ? r.wb : r.wa, them: flip ? r.wa : r.wb, games: flip ? rows.map(([g, x, y]) => [g, y, x]) : rows, final: r.done > 0 };
+    }),
+  }, more));
+}
+
+async function rivals(request, env) {
+  if (request.method === 'GET') return json({ ok: true });
+  if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
+  if (!SITES.includes(request.headers.get('origin'))) return json({ error: 'Forbidden' }, 403);
+  let body;
+  try { body = await request.json(); } catch (e) { return json({ error: 'Bad request' }, 400); }
+  if (!body || typeof body !== 'object' || Object.values(body).some((v) => v !== null && typeof v === 'object')) return json({ error: 'Bad request' }, 400);
+  const db = env.DB, now = Date.now(), act = body.act;
+  await makeRivalTables(db);
+  const { week, games } = await thisWeek(db, now);
+  if (act === 'week') {
+    const from = body.code ? await linkOwner(db, body.code) : null;
+    return json({ ok: true, now, week, end: weekEnd(week), games, tries: RIVAL_TRIES, lower: rivalLower, from, gone: !!body.code && !from });
+  }
+
+  const who = await visitor(request, env), name = cleanName(body.name);
+  if (!name) return json({ error: 'Type a name first (A-Z, 0-9).' }, 400);
+  const me = await loginOnly(db, name, body.pin, who);
+  if (me.error) return json({ error: me.error, taken: !!me.taken }, me.status);
+  if (act === 'see') return rivalSee(db, name);
+  if (!await maySave(db, 'rival ' + who, now, RIVAL_LIMIT)) return json({ error: 'Slow down! Try again in a few minutes.' }, 429);
+
+  if (act === 'pic') {
+    if (!RIVAL_PICS.includes(body.pic)) return json({ error: 'Bad request' }, 400);
+    await db.prepare('INSERT INTO pics (name, pic, at) VALUES (?, ?, ?) ON CONFLICT (name) DO UPDATE SET pic = excluded.pic, at = excluded.at').bind(name, body.pic, now).run();
+    return json({ ok: true, pic: body.pic });
+  }
+  if (act === 'link') {
+    await giveCode(db, name, true);
+    return rivalSee(db, name);
+  }
+  if (act === 'try') {
+    if (body.week !== week) return json({ error: 'A new week has started.', stale: true }, 409); // The page was still open from last week.
+    if (!games.includes(body.game) || typeof body.id !== 'string' || !/^[A-Za-z0-9_-]{16}$/.test(body.id)) return json({ error: 'Bad request' }, 400);
+    const key = [week, name, body.game];
+    const [, mine] = await db.batch([
+      db.prepare(`INSERT INTO rivaltries (week, name, game, n, at, run) SELECT ?1, ?2, ?3, u.n + 1, ?4, ?5
+        FROM (SELECT COUNT(*) AS n, COALESCE(SUM(run = ?5), 0) AS same FROM rivaltries WHERE week = ?1 AND name = ?2 AND game = ?3) u
+        WHERE u.n < ${RIVAL_TRIES} AND u.same = 0`).bind(...key, now, body.id),
+      db.prepare('SELECT n, at FROM rivaltries WHERE week = ?1 AND name = ?2 AND game = ?3 AND run = ?4').bind(...key, body.id),
+    ]);
+    const t = mine.results[0];
+    if (!t) return json({ error: 'You have used all your tries in this game.', used: true }, 409);
+    return json({ ok: true, n: t.n, run: await ticket(db, RUN_OF[body.game] || body.game, t.at, body.id), seed: await rivalSeed(db, week, body.game, t.n) });
+  }
+  if (act === 'score') {
+    const rules = RIVAL_GAMES[body.game] && GAMES[body.game], score = Number(body.score);
+    if (!rules || body.score === null || !Number.isInteger(score) || score < (rules.min ?? 0) || score > rules.max || !isDay(body.week)) return json({ error: 'Invalid score' }, 400);
+    if (now >= weekEnd(body.week) + RIVAL_LATE) return json({ error: 'That week is over.', late: true }, 409);
+    const real = await realRun(db, body, name, score, null, now);
+    if (real.why) return json({ error: 'Invalid score' }, 400);
+    // The first score of a try counts. If it is there already, it was sent twice.
+    await db.prepare('UPDATE rivaltries SET score = ?, got = ? WHERE week = ? AND name = ? AND game = ? AND n = ? AND run = ? AND score IS NULL')
+      .bind(score, now, body.week, name, body.game, Number(body.n) || 0, real.id).run();
+    return rivalSee(db, name);
+  }
+  if (act === 'join' || act === 'rematch') {
+    const old = act === 'rematch' && cleanName(body.rival);
+    const to = act === 'join' ? await linkOwner(db, body.code) : old && await db.prepare(`SELECT o.name FROM players o WHERE o.name = ?1 AND o.pin != ?3
+      AND EXISTS (SELECT 1 FROM rivals WHERE a = min(?1, ?2) AND b = max(?1, ?2))`).bind(old, name, BANNED).first();
+    const shut = act === 'join' ? { error: 'This link does not work anymore. Ask your friend for a new one.', gone: true } : { error: (old || 'Your friend') + ' can\'t play right now.' };
+    if (!to) return json(shut, 404);
+    if (to.name === name) return json({ error: 'This is your own link. Send it to a friend!', own: true }, 400);
+    if (await db.prepare('SELECT 1 AS yes FROM rivaloff WHERE name = ? AND other = ?').bind(to.name, name).first()) return json(shut, 404);
+    const [a, b] = [name, to.name].sort(), count = (n) => `(SELECT COUNT(*) FROM rivals WHERE week = ?3 AND (a = ?${n} OR b = ?${n}))`;
+    const [, , there] = await db.batch([
+      db.prepare('DELETE FROM rivaloff WHERE name = ? AND other = ?').bind(name, to.name), // They want to play again after all.
+      db.prepare(`INSERT INTO rivals (a, b, week, at) SELECT ?1, ?2, ?3, ?4 WHERE ${count(1)} < ${RIVAL_MOST} AND ${count(2)} < ${RIVAL_MOST} ON CONFLICT DO NOTHING`).bind(a, b, week, now),
+      db.prepare('SELECT 1 AS yes FROM rivals WHERE a = ? AND b = ? AND week = ?').bind(a, b, week),
+    ]);
+    if (!there.results[0]) return json({ error: 'One of you has no room for more matches this week.', full: true }, 409);
+    return rivalSee(db, name, { with: to.name });
+  }
+  if (act === 'off') {
+    const rival = cleanName(body.rival);
+    if (!rival || rival === name) return json({ error: 'Bad request' }, 400);
+    await db.prepare('INSERT INTO rivaloff (name, other, at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING').bind(name, rival, now).run();
+    return rivalSee(db, name);
+  }
+  return json({ error: 'Bad request' }, 400);
 }
