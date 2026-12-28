@@ -6,11 +6,11 @@
 {% include head-top.html %}
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Maze Muncher: Free Maze Game with Ghosts Online | jurtu.com</title>
-<meta name="description" content="Eat every dot while four ghosts chase you, then grab a big dot and chase them back. A free retro maze game, no download, works on phone and computer.">
+<meta name="description" content="Eat every dot while four ghosts chase you, then eat a big dot and chase them. A free retro maze game, with a guide to what each ghost does and why.">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <meta property="og:site_name" content="jurtu.com">
 <meta property="og:title" content="Maze Muncher: Free Maze Game with Ghosts Online | jurtu.com">
-<meta property="og:description" content="Eat every dot while four ghosts chase you, then grab a big dot and chase them back. A free retro maze game, no download, works on phone and computer.">
+<meta property="og:description" content="Eat every dot while four ghosts chase you, then eat a big dot and chase them. A free retro maze game, with a guide to what each ghost does and why.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://jurtu.com/games/muncher.html">
 <meta property="og:image" content="https://jurtu.com/images/games/muncher.jpg">
@@ -111,15 +111,15 @@
         "name": "What do the big dots do?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "Eating a big orange dot turns the ghosts blue for a few seconds. Catch blue ghosts for bonus points, and each one in a row doubles the bonus."
+          "text": "They turn the ghosts blue for a few seconds, so that you can catch them. Each ghost you catch on the same big dot is worth twice as much as the one before."
         }
       },
       {
         "@type": "Question",
-        "name": "How do I escape the ghosts?",
+        "name": "How many lives do I have?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "Use the tunnel at the sides of the maze. It takes you to the other side, and ghosts are slower in it."
+          "text": "You have 3 lives. When a ghost catches you, everybody goes back to the start, but the dots you have eaten stay eaten."
         }
       },
       {
@@ -127,7 +127,15 @@
         "name": "What happens when I eat all the dots?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "You clear the level and a new one starts, a bit faster than the last."
+          "text": "You get 500 extra points and the maze fills up again. The next level is a bit faster, up to level 6, and the ghosts stay blue for a shorter time."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How do I steer?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "With the arrow keys or W, A, S and D on a computer, and with a swipe on a phone. You can turn early: the game remembers the direction and takes it at the next opening."
         }
       }
     ]
@@ -139,57 +147,52 @@
 <main>
 {% include nav.html root="../" back="◀ ALL GAMES" %}
 <h1>Maze Muncher</h1>
-<p>Eat every dot in the maze while four ghosts chase you. Grab a big dot to turn them blue and chase them back. Free to play in your browser, with no download and no account.</p>
+<p>Eat every dot in the maze while four ghosts chase you. Then eat one of the big dots, and for a few seconds the ghosts turn blue and you chase them.</p>
 <button class="play" type="button" data-game="muncher">▶ PLAY MAZE MUNCHER</button>
 <button class="shot" type="button" data-game="muncher" aria-label="Play Maze Muncher"><img src="../images/games/muncher.jpg" alt="Maze Muncher game screen on jurtu.com" width="1200" height="630" decoding="async"></button>
-<h2>About Maze Muncher</h2>
-<p>Maze Muncher is a maze chase game. Eat every dot in the maze while four ghosts chase you. Big dots turn the ghosts blue for a few seconds so you can chase them back. You have 3 lives.</p>
+<h2>Four ghosts, four habits</h2>
+<p>The ghosts don't run around at random. At every crossing each of them picks the way that brings it closer to one special square. The trick is to know which square.</p>
 <ul>
-  <li>Free to play, with no download and no account.</li>
-  <li>Works on phones, tablets and computers.</li>
-  <li>Your best score is saved in your browser.</li>
+  <li><b>Pink</b> wants the square you are on. It is usually the one right behind you.</li>
+  <li><b>Orange</b> wants the square four steps in front of you. It is trying to cut you off.</li>
+  <li><b>Green</b> wants the opposite of where you are. When you are at the bottom left, it heads for the top right. You usually meet it by accident, near the middle.</li>
+  <li><b>Purple</b> chases you until it is less than six squares away. Then it gets scared and runs to the bottom left corner.</li>
 </ul>
-<h2>Tips</h2>
-<ul>
-  <li>Save the big dots until ghosts are close, then turn and chase them.</li>
-  <li>Catching several blue ghosts in a row doubles the bonus each time.</li>
-  <li>Use the tunnel at the sides to get away. Ghosts are slower in it.</li>
-  <li>Press P to pause.</li>
-</ul>
-<h2>How to play</h2>
-<ul>
-  <li>Move through the maze and eat all the dots to clear the level.</li>
-  <li>Ghosts chase you. Touch one and you lose a life. You have 3.</li>
-  <li>Eat a big orange dot and the ghosts turn blue for a few seconds. Catch them for bonus points.</li>
-  <li>Each new level is a bit faster. Use the tunnel at the sides to escape.</li>
-</ul>
-<h2>Controls</h2>
-<p>Arrow keys or WASD on a computer, swipe on a phone.</p>
+<div class="figs">
+<figure><img src="../images/guides/muncher/targets.jpg" alt="The maze with a dotted line from each ghost to the square it is heading for" width="900" height="995" loading="lazy" decoding="async"><figcaption>Where each ghost wants to go at this moment. You are the blue square on the left, on your way up.</figcaption></figure>
+<figure><img src="../images/guides/muncher/blue.jpg" alt="Three blue ghosts close to the player, and a fourth ghost waiting at home" width="900" height="995" loading="lazy" decoding="async"><figcaption>Blue time, with three ghosts close by. The purple one hasn't left home yet, so it is not blue.</figcaption></figure>
+</div>
+<p>In a corridor a ghost never turns round by itself. You can turn whenever you like, also halfway between two dots, and that is your best trick when one is right behind you and another one comes from the front.</p>
+<h2>Seven quiet seconds</h2>
+<p>The ghosts take breaks. Every 27 seconds they all stop chasing you for 7 seconds and go to their own corners: pink to the top right, orange to the top left, green to the bottom right and purple to the bottom left. The first break is right at the start of the game. Use it for the long rows in the middle, and stay away from the corners.</p>
+<h2>Blue time</h2>
+<p>The moment you eat a big dot, all the ghosts turn round and run the other way. They are blue, slow and confused now, and at every crossing they really do pick a way at random. On level 1 it lasts 7 seconds, from level 5 on only 3. In the last second and a half they blink white, and that is your sign to stop.</p>
+<p>The first blue ghost is worth 200 points, the second 400, the third 800 and the fourth 1,600. All four make 3,000. All the dots of a level together, small and big, are only 1,670. So the points are in the ghosts, not in the dots.</p>
+<p>So don't use a big dot only to save your life. Wait until two or three ghosts are close behind you, eat it, turn round and go. On level 1 you need a little more than a second to catch a ghost that is four squares away, even if it runs straight ahead. There is a bonus for the very quick: an eaten ghost runs home and comes out again after a second, and if the others are still blue, it is blue too. Your fifth ghost would be worth 3,200.</p>
+<h2>What changes from level to level</h2>
+<div class="tablewrap"><table class="facts">
+<thead><tr><th>Level</th><th class="n">You</th><th class="n">Ghosts</th><th class="n">Blue ghosts</th><th class="n">Blue time</th></tr></thead>
+<tbody>
+<tr><td>1</td><td class="n">6.0</td><td class="n">5.4</td><td class="n">3.0</td><td class="n">7 s</td></tr>
+<tr><td>2</td><td class="n">6.4</td><td class="n">5.8</td><td class="n">3.2</td><td class="n">6 s</td></tr>
+<tr><td>3</td><td class="n">6.8</td><td class="n">6.1</td><td class="n">3.4</td><td class="n">5 s</td></tr>
+<tr><td>4</td><td class="n">7.2</td><td class="n">6.5</td><td class="n">3.6</td><td class="n">4 s</td></tr>
+<tr><td>5</td><td class="n">7.6</td><td class="n">6.8</td><td class="n">3.8</td><td class="n">3 s</td></tr>
+<tr><td>6 and up</td><td class="n">8.0</td><td class="n">7.2</td><td class="n">4.0</td><td class="n">3 s</td></tr>
+</tbody></table></div>
+<p>The speeds are in squares a second. You are always a bit faster than a ghost, so one ghost alone can't catch you on a straight road. Two of them can, one from each side. When that happens, run for the tunnel at the sides of the maze. It takes you to the other side, and in there the ghosts are 40% slower while you keep your speed.</p>
 <h2>Questions</h2>
 <h3>What do the big dots do?</h3>
-<p>Eating a big orange dot turns the ghosts blue for a few seconds. Catch blue ghosts for bonus points, and each one in a row doubles the bonus.</p>
-<h3>How do I escape the ghosts?</h3>
-<p>Use the tunnel at the sides of the maze. It takes you to the other side, and ghosts are slower in it.</p>
+<p>They turn the ghosts blue for a few seconds, so that you can catch them. Each ghost you catch on the same big dot is worth twice as much as the one before.</p>
+<h3>How many lives do I have?</h3>
+<p>You have 3 lives. When a ghost catches you, everybody goes back to the start, but the dots you have eaten stay eaten.</p>
 <h3>What happens when I eat all the dots?</h3>
-<p>You clear the level and a new one starts, a bit faster than the last.</p>
-<h2>Maze Muncher strategy guide</h2>
-<p>You are a little faster than the ghosts, so you can always outrun one of them on a long straight path. The danger is getting caught between two of them.</p>
-<h3>Use the big dots as a trap</h3>
-<p>There are four big dots near the corners. Leave them until the ghosts are close behind you, then eat one, turn around and chase them. Catching the ghosts one after another is worth 200, then 400, then 800 and then 1,600 points.</p>
-<h3>Clear one area at a time</h3>
-<p>Don't leave single dots all over the maze. Walking back for them late in the level, when ghosts are everywhere, is the most common way to lose a life.</p>
-<h3>Escape through the tunnel</h3>
-<p>The tunnel at the sides takes you to the other side of the maze. Ghosts slow down a lot in it, so it is the safest way to shake them off.</p>
-<h2>Good to know</h2>
-<ul>
-  <li>Small dots are 10 points, big dots 50, and clearing a level gives 500 extra.</li>
-  <li>The ghosts leave their home one at a time, a few seconds apart.</li>
-  <li>Blue ghosts move at about half speed. They stay blue for less time on each level, down to 3 seconds.</li>
-  <li>You can turn around at any moment, even in the middle of a corridor.</li>
-</ul>
-<h2>A short history of maze games</h2>
-<p>Maze chase games became world famous in 1980 with Pac-Man. Maze Muncher is our own take on the idea, with its own maze, swipe controls for phones and an all-time top 10.</p>
-<p class="muted">Guide checked against the game on 22 December 2026.</p>
+<p>You get 500 extra points and the maze fills up again. The next level is a bit faster, up to level 6, and the ghosts stay blue for a shorter time.</p>
+<h3>How do I steer?</h3>
+<p>With the arrow keys or W, A, S and D on a computer, and with a swipe on a phone. You can turn early: the game remembers the direction and takes it at the next opening.</p>
+<h2>The family it comes from</h2>
+<p>All games like this one go back to Pac-Man, which Toru Iwatani made for the company Namco in 1980. The best idea in it was that every ghost has its own character, so that being chased feels different every time. Maze Muncher has its own maze and its own four ghosts, but we kept that idea, because it is what makes the game fun.</p>
+<p class="muted">Guide checked against the game on 27 December 2026.</p>
 <h2>More games</h2>
 <p>{% include game-links.html skip="muncher" %}</p>
 <p class="muted"><a href="../about.html">About</a> · <a href="../whats-new.html">What's new</a> · <a href="../quiz/">Quiz archive</a> · <a href="../contact.html">Contact</a> · <a href="../terms.html">Terms</a> · <a href="../privacy.html">Privacy policy</a></p>

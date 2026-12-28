@@ -8,12 +8,27 @@
    and then the lights go out. Nothing turns green and there is no beep: only the dark lights. Same top 10 as Solo.
    2 PLAYERS: the phone lies flat on the table with a button at each end. The first tap after green wins the start,
    a jump start gives the point to the other player, and the first to 5 points wins. That mode has no leaderboard.
+   On a phone held sideways the two sit next to each other: player 1 has the left half, player 2 the right.
    Timing: a tap counts from the moment the finger lands (pointerdown, with the browser's own time for that touch),
    measured from the frame in which the green lights (or the dark ones) were painted. */
 (() => {
   const { ctx, clamp, font, sfx, store, setScore, over, cached, calm } = Arcade;
 
-  const W = 360, H = 560;
+  // The picture, and where things are in it. LX: the middle of the lights and of the words under them, UP: how much higher than upright
+  // those words are, GY: the top of the gantry, CY: the row with the times. KX, KY: the big button. HZ: the horizon.
+  let W, H, LX, UP, GY, CY, KX, KY, HZ;
+  const MENU = { out: { x: 40, y: 280, w: 280, h: 58 }, solo: { x: 40, y: 347, w: 280, h: 58 }, duel: { x: 40, y: 414, w: 280, h: 58 } };
+  const PILL = { x: 10, y: 520, w: 92, h: 30 }; // "< MODES", only before the first start of a race.
+  function place(r) {
+    W = 360; H = 560; LX = KX = W / 2; UP = 0; GY = 40; CY = 336; KY = 470; HZ = 244; PILL.y = 520;
+    if (r) { // A phone held sideways, r times as wide as it is high: the lights and the words on the left, the button on the right.
+      H = Math.max(340, Math.round(690 / r)); W = Math.round(H * r);
+      const m = (W - 640) / 3;
+      LX = m + 180; KX = W - m - 140; UP = -52; GY = 14; CY = 264; KY = H / 2 + 6; HZ = 190; PILL.y = H - 38;
+    }
+    [MENU.out, MENU.solo, MENU.duel].forEach((b, i) => { b.x = KX - 140; b.y = (r ? H / 2 - 96 : 280) + i * 67; });
+  }
+  place(0);
   const STARTS = 5; // Starts in a solo race.
   const FIRST = 0.45, STEP = 0.65; // Seconds until the first red light, and between the lights.
   const HOLD_MIN = 0.5, HOLD_MAX = 3; // All five are red for a random time between these, in seconds.
@@ -46,21 +61,21 @@
     const sky = g.createLinearGradient(0, 0, 0, H);
     sky.addColorStop(0, '#070a12'); sky.addColorStop(0.45, '#0d1220'); sky.addColorStop(1, '#141a28');
     g.fillStyle = sky; g.fillRect(0, 0, W, H);
-    g.fillStyle = '#0a0e18'; g.fillRect(0, 214, W, 30);
-    g.fillStyle = 'rgba(255,255,255,.05)'; for (let x = 6; x < W; x += 9) g.fillRect(x, 220 + (x % 4), 4, 3);
-    g.fillStyle = '#1b2130'; g.beginPath(); g.moveTo(120, 244); g.lineTo(240, 244); g.lineTo(W + 140, H); g.lineTo(-140, H); g.fill();
+    g.fillStyle = '#0a0e18'; g.fillRect(0, HZ - 30, W, 30);
+    g.fillStyle = 'rgba(255,255,255,.05)'; for (let x = 6; x < W; x += 9) g.fillRect(x, HZ - 24 + (x % 4), 4, 3);
+    g.fillStyle = '#1b2130'; g.beginPath(); g.moveTo(LX - 60, HZ); g.lineTo(LX + 60, HZ); g.lineTo(LX + 320, H); g.lineTo(LX - 320, H); g.fill();
     g.strokeStyle = 'rgba(255,255,255,.13)'; g.lineWidth = 2;
-    g.beginPath(); g.moveTo(120, 244); g.lineTo(-140, H); g.moveTo(240, 244); g.lineTo(W + 140, H); g.stroke();
+    g.beginPath(); g.moveTo(LX - 60, HZ); g.lineTo(LX - 320, H); g.moveTo(LX + 60, HZ); g.lineTo(LX + 320, H); g.stroke();
     g.strokeStyle = 'rgba(255,255,255,.1)'; g.lineWidth = 1.5;
-    for (const [y, side] of [[262, -1], [292, 1], [334, -1], [392, 1]]) { // grid boxes
-      const k = (y - 244) / (H - 244), half = 60 + k * 270, w = half * 0.5, cx = W / 2 + side * half * 0.45, up = 6 + k * 10;
+    for (const [k, side] of [[0.057, -1], [0.152, 1], [0.285, -1], [0.468, 1]]) { // grid boxes
+      const y = HZ + k * (H - HZ), half = 60 + k * 270, w = half * 0.5, cx = LX + side * half * 0.45, up = 6 + k * 10;
       g.beginPath(); g.moveTo(cx - w / 2, y - up); g.lineTo(cx - w / 2, y); g.lineTo(cx + w / 2, y); g.lineTo(cx + w / 2, y - up); g.stroke();
     }
-    g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(0, 244, W, H - 244);
+    g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(0, HZ, W, H - HZ);
   });
   // A wash of the lights' colour over the night.
   const tint = (name) => cached('lights-tint-' + name, W, H, (g) => {
-    const t = g.createRadialGradient(W / 2, 120, 10, W / 2, 120, 330); t.addColorStop(0, TINT[name]); t.addColorStop(1, 'rgba(0,0,0,0)');
+    const t = g.createRadialGradient(LX, 120, 10, LX, 120, 330); t.addColorStop(0, TINT[name]); t.addColorStop(1, 'rgba(0,0,0,0)');
     g.fillStyle = t; g.fillRect(0, 0, W, H);
   });
   // One lamp: lit in a colour (with its glow), or switched off.
@@ -75,12 +90,12 @@
     g.beginPath(); g.arc(c - 6, c - 7, 4, 0, 7); g.fillStyle = col ? 'rgba(255,255,255,.55)' : 'rgba(255,255,255,.07)'; g.fill();
   });
   // The gantry: a beam with five pods. Solo has two lamps in each pod, 2 players one (there is less room).
-  const PW = 54, PGAP = 9, PX = (W - (PW * 5 + PGAP * 4)) / 2;
-  const gantry = (rows) => cached('lights-gantry-' + rows, W, 200, (g) => {
+  const GW = 360, PW = 54, PGAP = 9, PX = (GW - (PW * 5 + PGAP * 4)) / 2;
+  const gantry = (rows) => cached('lights-gantry-' + rows, GW, 200, (g) => {
     const ph = rows === 2 ? 132 : 74;
-    if (rows === 2) { g.fillStyle = '#20242e'; g.fillRect(8, 0, 10, 190); g.fillRect(W - 18, 0, 10, 190); }
-    rr(g, 0, 4, W, 16, 3); g.fillStyle = '#272c38'; g.fill();
-    g.fillStyle = 'rgba(255,255,255,.08)'; g.fillRect(0, 4, W, 2);
+    if (rows === 2) { g.fillStyle = '#20242e'; g.fillRect(8, 0, 10, 190); g.fillRect(GW - 18, 0, 10, 190); }
+    rr(g, 0, 4, GW, 16, 3); g.fillStyle = '#272c38'; g.fill();
+    g.fillStyle = 'rgba(255,255,255,.08)'; g.fillRect(0, 4, GW, 2);
     for (let i = 0; i < 5; i++) {
       const x = PX + i * (PW + PGAP);
       g.fillStyle = '#2b303c'; g.fillRect(x + PW / 2 - 4, 16, 8, 8);
@@ -101,8 +116,6 @@
     g.lineWidth = 4; g.strokeStyle = look === 'go' ? '#d9ffe3' : look === 'amber' ? '#ffe3a8' : '#5a6275'; g.stroke();
   });
 
-  const MENU = { out: { x: 40, y: 280, w: 280, h: 58 }, solo: { x: 40, y: 347, w: 280, h: 58 }, duel: { x: 40, y: 414, w: 280, h: 58 } };
-  const PILL = { x: 10, y: 520, w: 92, h: 30 }; // "< MODES", only before the first start of a race.
   const inside = (p, r) => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
 
   const game = {
@@ -113,6 +126,7 @@
     mode: null, // 'solo' or 'duel'. Kept for "Play again"; back to the menu when the game is closed.
     out: false, // Solo, but the start is the red lights going out (LIGHTS OUT on the menu).
 
+    wide(r) { place(r); this.W = W; this.H = H; },
     reset() {
       this.tick = performance.now(); this.clock = 0; this.fresh = false; this.squish = [0, 0];
       if (this.mode) { this.begin(this.mode, this.out); return; }
@@ -139,6 +153,7 @@
     press(down, e) { if (down) { this.downAt = stamp(e); this.fresh = true; } },
     // The shell calls point() right after press() for a finger that lands, and again whenever it moves.
     point(p) {
+      if (W > H && this.mode === 'duel' && !inside(p, PILL)) p = { x: p.x, y: p.x < W / 2 ? H : 0 }; // Sideways: the left half counts as player 1's end.
       if (!this.fresh) return;
       this.fresh = false;
       if (this.state === 'menu') { if (inside(p, MENU.solo)) this.begin('solo'); else if (inside(p, MENU.out)) this.begin('solo', true); else if (inside(p, MENU.duel)) this.begin('duel'); return; }
@@ -256,22 +271,23 @@
       if (s === 'jump' || s === 'out') return ['amber', this.t < 0.9 && Math.floor(this.t * 10) % 2 && !calm() ? 0 : 5];
       return ['red', 0];
     },
-    drawGantry(y, rows, col, lit) {
-      ctx.drawImage(gantry(rows), 0, y, W, 200);
+    drawGantry(x, y, rows, col, lit) { // x: its middle.
+      const left = x - GW / 2;
+      ctx.drawImage(gantry(rows), left, y, GW, 200);
       for (let i = 0; i < 5; i++) for (let j = 0; j < rows; j++) {
-        const cx = PX + i * (PW + PGAP) + PW / 2, cy = y + (rows === 2 ? 56 + j * 58 : 57);
+        const cx = left + PX + i * (PW + PGAP) + PW / 2, cy = y + (rows === 2 ? 56 + j * 58 : 57);
         ctx.drawImage(lamp(i < lit ? col : 'off'), cx - LS / 2, cy - LS / 2, LS, LS);
       }
     },
     words(text, y, px, col, glow) {
       ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.font = big(px);
       if (glow) { ctx.save(); ctx.shadowColor = col; ctx.shadowBlur = 16; }
-      ctx.fillStyle = col; ctx.fillText(text, W / 2, y);
+      ctx.fillStyle = col; ctx.fillText(text, LX, y);
       if (glow) ctx.restore();
     },
     small(lines, y, col = '#c9c2d9', px = 9) {
       ctx.font = font(px); ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = col;
-      lines.forEach((l, i) => ctx.fillText(l, W / 2, y + i * 15));
+      lines.forEach((l, i) => ctx.fillText(l, LX, y + i * 15));
     },
     knob(cx, cy, look, label, who, scale = 1) {
       const s = scale * (1 - 0.07 * this.squish[who]);
@@ -281,7 +297,7 @@
       ctx.fillText(label, cx, cy + 2);
     },
     chips(y, gold) {
-      const cw = 58, gap = 8, x0 = (W - (cw * 5 + gap * 4)) / 2, s = this.state, n = this.times.length;
+      const cw = 58, gap = 8, x0 = LX - (cw * 5 + gap * 4) / 2, s = this.state, n = this.times.length;
       const best = gold ? Math.min(...this.times) : -1;
       for (let i = 0; i < STARTS; i++) {
         const x = x0 + i * (cw + gap);
@@ -313,20 +329,20 @@
       if (s === 'go' && this.goAt === null) { this.goAt = performance.now(); if (!this.out) sfx.tone(880, 0.3, 'square', 0.06); }
     },
     drawMenu(col, lit) {
-      this.drawGantry(40, 2, col, lit);
-      this.words('START LIGHTS', 258, 38, INK.white, true);
+      this.drawGantry(LX, GY, 2, col, lit);
+      this.words('START LIGHTS', 258 + UP, 38, INK.white, true);
       const btn = (r, title, text, c) => {
         rr(ctx, r.x, r.y, r.w, r.h, 14); ctx.fillStyle = 'rgba(12,15,24,.85)'; ctx.fill(); ctx.strokeStyle = c; ctx.lineWidth = 2.5; ctx.stroke();
         ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
-        ctx.font = big(26); ctx.fillStyle = c; ctx.fillText(title, W / 2, r.y + 29);
-        ctx.font = font(8); ctx.fillStyle = '#c9c2d9'; ctx.fillText(text, W / 2, r.y + 47);
+        ctx.font = big(26); ctx.fillStyle = c; ctx.fillText(title, r.x + r.w / 2, r.y + 29);
+        ctx.font = font(8); ctx.fillStyle = '#c9c2d9'; ctx.fillText(text, r.x + r.w / 2, r.y + 47);
       };
       btn(MENU.solo, 'SOLO', 'TAP ON GREEN - TOP 10', INK.green);
       btn(MENU.out, 'LIGHTS OUT', 'LIKE AN F1 START - TOP 10', INK.red);
       btn(MENU.duel, '2 PLAYERS', TOUCH ? 'ONE PHONE - FIRST TO 5' : 'KEYS A AND L - FIRST TO 5', PLAYER[0]);
       const avg = store.get('lights'), fast = store.get('lights-fast');
-      this.small(['BEST AVERAGE  ' + (avg === null ? '-' : avg + ' MS'), 'FASTEST START ' + (fast === null ? '-' : fast + ' MS')], 498, '#a39abb', 8);
-      this.small([TOUCH ? 'EVERY RACE IS 5 STARTS' : 'PRESS 1, 2 OR 3'], 540, '#8d93a3', 8);
+      this.small(['BEST AVERAGE  ' + (avg === null ? '-' : avg + ' MS'), 'FASTEST START ' + (fast === null ? '-' : fast + ' MS')], UP ? 240 : 498, '#a39abb', 8);
+      this.small([TOUCH ? 'EVERY RACE IS 5 STARTS' : 'PRESS 1, 2 OR 3'], UP ? 286 : 540, '#8d93a3', 8);
     },
     drawSolo(col, lit) {
       const s = this.state, n = this.times.length, fast = store.get('lights-fast');
@@ -334,52 +350,55 @@
       ctx.textAlign = 'left'; ctx.fillText(s === 'done' ? 'FINISHED' : 'START ' + Math.min(n + 1, STARTS) + '/' + STARTS, 14, 16);
       ctx.textAlign = 'right'; ctx.fillText('FASTEST ' + (fast === null ? '-' : fast + ' MS'), W - 14, 16);
       if (s === 'done' && this.final !== null) { this.drawCard(); return; }
-      this.drawGantry(40, 2, col, lit);
+      this.drawGantry(LX, GY, 2, col, lit);
       const last = this.times[n - 1];
-      if (s === 'ready') { this.words('Tap to start', 262, 30, INK.white, false); this.small(['THEN TAP THE MOMENT', this.out ? 'THE RED LIGHTS GO OUT' : 'THE LIGHTS TURN GREEN'], 290); }
-      else if (s === 'lights' || s === 'hold') this.words(this.out ? 'Wait for lights out...' : 'Wait for green...', 262, 28, INK.red, true);
-      else if (s === 'go') { if (this.out) this.words('LIGHTS OUT!', 264, 42, INK.white, true); else this.words('GO!', 266, 52, INK.green, true); }
+      if (s === 'ready') { this.words('Tap to start', 262 + UP, 30, INK.white, false); this.small(['THEN TAP THE MOMENT', this.out ? 'THE RED LIGHTS GO OUT' : 'THE LIGHTS TURN GREEN'], 290 + UP); }
+      else if (s === 'lights' || s === 'hold') this.words(this.out ? 'Wait for lights out...' : 'Wait for green...', 262 + UP, 28, INK.red, true);
+      else if (s === 'go') { if (this.out) this.words('LIGHTS OUT!', 264 + UP, 42, INK.white, true); else this.words('GO!', 266 + UP, 52, INK.green, true); }
       else if (s === 'result') {
-        this.words(last + ' ms', 266, 46, last >= SLOW ? INK.amber : INK.white, true);
-        this.small([last >= SLOW ? 'TOO SLOW! WAKE UP!' : this.newFast ? 'YOUR FASTEST START EVER!' : rankOf(last)], 294, this.newFast ? '#ffd23f' : '#c9c2d9');
-      } else if (s === 'jump') { this.words('JUMP START!', 262, 36, INK.amber, true); this.small(['TOO EARLY. THIS START IS', 'DONE AGAIN. 1 MORE = OUT'], 290); }
-      else if (s === 'out' || s === 'done') { this.words('DISQUALIFIED', 262, 36, INK.red, true); this.small(['TWO JUMP STARTS'], 290); }
-      this.chips(336, false);
-      if (this.jumps === 1 && s !== 'jump') this.small(['1 JUMP START'], 388, '#ffcf70', 8);
+        this.words(last + ' ms', 266 + UP, 46, last >= SLOW ? INK.amber : INK.white, true);
+        this.small([last >= SLOW ? 'TOO SLOW! WAKE UP!' : this.newFast ? 'YOUR FASTEST START EVER!' : rankOf(last)], 294 + UP, this.newFast ? '#ffd23f' : '#c9c2d9');
+      } else if (s === 'jump') { this.words('JUMP START!', 262 + UP, 36, INK.amber, true); this.small(['TOO EARLY. THIS START IS', 'DONE AGAIN. 1 MORE = OUT'], 290 + UP); }
+      else if (s === 'out' || s === 'done') { this.words('DISQUALIFIED', 262 + UP, 36, INK.red, true); this.small(['TWO JUMP STARTS'], 290 + UP); }
+      this.chips(CY, false);
+      if (this.jumps === 1 && s !== 'jump') this.small(['1 JUMP START'], CY + 52, '#ffcf70', 8);
       const look = s === 'go' && !this.out ? 'go' : s === 'jump' || s === 'out' ? 'amber' : 'idle';
-      this.knob(W / 2, 470, look, s === 'go' ? 'TAP!' : look === 'amber' ? '!' : s === 'ready' ? 'START' : 'TAP', 0);
+      this.knob(KX, KY, look, s === 'go' ? 'TAP!' : look === 'amber' ? '!' : s === 'ready' ? 'START' : 'TAP', 0);
       if (s === 'ready') this.pill();
     },
     // The finished race: the average, the rank and the five times. The Game over box lies over the middle of it.
     drawCard() {
       const avg = this.final, fast = store.get('lights-fast');
-      rr(ctx, 22, 46, W - 44, 176, 16); ctx.fillStyle = 'rgba(12,15,24,.88)'; ctx.fill(); ctx.strokeStyle = 'rgba(167,139,250,.5)'; ctx.lineWidth = 2; ctx.stroke();
+      rr(ctx, LX - 158, 46, 316, 176, 16); ctx.fillStyle = 'rgba(12,15,24,.88)'; ctx.fill(); ctx.strokeStyle = 'rgba(167,139,250,.5)'; ctx.lineWidth = 2; ctx.stroke();
       this.small(['YOUR AVERAGE'], 80, '#a39abb', 9);
-      ctx.save(); ctx.shadowColor = INK.violet; ctx.shadowBlur = 18; ctx.font = big(64); ctx.textAlign = 'right'; ctx.fillStyle = INK.white; ctx.fillText(String(avg), W / 2 + 34, 146); ctx.restore();
-      ctx.font = big(26); ctx.textAlign = 'left'; ctx.fillStyle = '#a39abb'; ctx.fillText('ms', W / 2 + 42, 146);
-      rr(ctx, W / 2 - 78, 164, 156, 30, 15); ctx.fillStyle = '#6658D3'; ctx.fill();
+      ctx.save(); ctx.shadowColor = INK.violet; ctx.shadowBlur = 18; ctx.font = big(64); ctx.textAlign = 'right'; ctx.fillStyle = INK.white; ctx.fillText(String(avg), LX + 34, 146); ctx.restore();
+      ctx.font = big(26); ctx.textAlign = 'left'; ctx.fillStyle = '#a39abb'; ctx.fillText('ms', LX + 42, 146);
+      rr(ctx, LX - 78, 164, 156, 30, 15); ctx.fillStyle = '#6658D3'; ctx.fill();
       this.small([rankOf(avg)], 184, '#fff', 9);
       const record = this.fastBefore === null || Math.min(...this.times) < this.fastBefore;
       this.small([(record ? 'NEW FASTEST START: ' : 'FASTEST START: ') + (record ? Math.min(...this.times) : fast) + ' MS'], 212, record ? '#ffd23f' : '#a39abb', 8);
       this.chips(246, true);
       if (this.jumps) this.small(['1 JUMP START (DONE AGAIN)'], 298, '#8d93a3', 8);
       ctx.font = font(8); ctx.textAlign = 'left'; ctx.fillStyle = '#8d93a3';
-      ['UNDER 180 MS  LIGHTNING', '180-229 MS    PRO DRIVER', '230-289 MS    RACER', '290 MS +      LEARNER'].forEach((t, i) => ctx.fillText(t, 84, 468 + i * 17));
+      ['UNDER 180 MS  LIGHTNING', '180-229 MS    PRO DRIVER', '230-289 MS    RACER', '290 MS +      LEARNER'].forEach((t, i) => ctx.fillText(t, KX - 96, KY - 2 + i * 17));
     },
     drawDuel(col, lit) {
       const s = this.state;
-      this.drawGantry(222, 1, col, lit);
+      const beside = W > H, pw = beside ? W / 2 : W; // How wide a player's part is.
+      this.drawGantry(W / 2, beside ? 2 : 222, 1, col, lit);
       for (let who = 0; who < 2; who++) {
         ctx.save();
         // Each player gets one end of the phone. On a touch screen player 2's end is turned around to face them.
-        if (who === 0) ctx.translate(0, 338); else if (TOUCH) { ctx.translate(W, 222); ctx.rotate(Math.PI); }
+        // On a phone held sideways they sit next to each other, under the lights.
+        if (beside) ctx.translate(who * pw, 102 + (H - 340) / 2);
+        else if (who === 0) ctx.translate(0, 338); else if (TOUCH) { ctx.translate(W, 222); ctx.rotate(Math.PI); }
         const c = PLAYER[who], won = this.winner === who, lost = this.winner === 1 - who;
-        rr(ctx, 8, 8, W - 16, 206, 18);
+        rr(ctx, 8, 8, pw - 16, 206, 18);
         ctx.fillStyle = s === 'go' ? 'rgba(30,230,90,.16)' : won ? 'rgba(255,210,63,.16)' : 'rgba(12,15,24,.6)'; ctx.fill();
         ctx.strokeStyle = won ? '#ffd23f' : c; ctx.globalAlpha = lost ? 0.35 : 0.85; ctx.lineWidth = 2.5; ctx.stroke(); ctx.globalAlpha = 1;
         ctx.font = font(9); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = c; ctx.fillText('PLAYER ' + (who + 1), 22, 28);
         for (let i = 0; i < DUEL_TO; i++) { // points
-          ctx.beginPath(); ctx.arc(W - 26 - i * 18, 27, 6, 0, 7);
+          ctx.beginPath(); ctx.arc(pw - 26 - i * 18, 27, 6, 0, 7);
           if (i < this.score[who]) { ctx.fillStyle = c; ctx.fill(); } else { ctx.strokeStyle = 'rgba(255,255,255,.3)'; ctx.lineWidth = 1.5; ctx.stroke(); }
         }
         let text = 'Tap to start', ink = INK.white;
@@ -390,9 +409,9 @@
           else if (won) { text = this.jumper >= 0 ? 'Point!' : this.lastMs + ' ms'; ink = '#ffd23f'; }
           else { text = this.jumper === who ? 'Too soon!' : 'Too slow!'; ink = this.jumper === who ? INK.amber : '#8d93a3'; }
         } else if (s === 'end' || s === 'done') { text = won ? 'You win!' : 'You lose'; ink = won ? '#ffd23f' : '#8d93a3'; }
-        ctx.font = big(26); ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = ink; ctx.fillText(text, W / 2, 68);
+        ctx.font = big(26); ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = ink; ctx.fillText(text, pw / 2, 68);
         const look = s === 'go' ? 'go' : this.jumper === who && (s === 'point' || s === 'end') ? 'amber' : 'idle';
-        this.knob(W / 2, 140, look, TOUCH ? (s === 'go' ? 'TAP!' : 'TAP') : who === 0 ? 'A' : 'L', who, 0.78);
+        this.knob(pw / 2, 140, look, TOUCH ? (s === 'go' ? 'TAP!' : 'TAP') : who === 0 ? 'A' : 'L', who, 0.78);
         ctx.restore();
       }
       if (s === 'ready') this.pill();

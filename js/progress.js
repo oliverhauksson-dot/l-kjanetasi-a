@@ -108,7 +108,7 @@
     ['legendfish', '🌟', 'Living legend', 'Catch a legendary fish in Fishing.', () => !!P.flags.legendfish],
     ['rumourfish', '🗞️', 'It was true!', 'Catch the fish from the rumour of the day in Fishing.', () => !!P.flags.rumourfish],
     ['night', '🦉', 'Night owl', 'Finish a game between midnight and 5 am.', () => !!P.flags.night],
-    ['sleigh67', '🤷', 'How Did You Find This?', 'Get exactly 67 in Sleigh Ride.', () => !!P.flags.sleigh67, true],
+    ['sleigh67', '🤷', 'How Did You Find This?', 'Get exactly 67 in Jurtu Run.', () => !!P.flags.sleigh67, true],
     ['secretfish', '👻', 'Who Was That?', 'Catch a secret fish in Fishing.', () => !!P.flags.secretfish, true],
   ];
   // Checks every badge and returns the ones that were just earned. changed: false when nothing was added to what is saved.
@@ -196,7 +196,7 @@
     if (new Date().getHours() < 5) P.flags.night = true;
     if (d.id === 'snake' && d.score >= 25) P.flags.snake = true;
     if (d.id === 'stack' && d.score >= 25) P.flags.stack = true;
-    if (d.id === 'flappy' && d.score === 67) P.flags.sleigh67 = true; // Sleigh Ride. 68 is too many.
+    if (d.id === 'flappy' && d.score === 67) P.flags.sleigh67 = true; // Jurtu Run (it was Sleigh Ride when the badge was made). 68 is too many.
 
     // A friend's challenge: did this game beat it?
     const line = $('#ovp');
