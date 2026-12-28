@@ -38,7 +38,8 @@ if (window.Lang && Lang.add) Lang.add({
   'LEADERBOARD': 'RANKING',
   'You': 'Tú',
   'LV {n}': 'NV {n}',
-  'OF THE MAP': 'DEL MAPA',
+  'GOAL {n}% OF THE MAP': 'META: {n}% DEL MAPA',
+  'Hold {n}% of the map and you win': 'Domina el {n}% del mapa y ganas',
   '#{n} of {n}': '{n}.º de {n}',
   '#- of {n}': '- de {n}',
   '{n}% OF THE MAP!': '¡{n}% DEL MAPA!',
@@ -63,7 +64,7 @@ if (window.Lang && Lang.add) Lang.add({
   'Your trail was cut': 'Cortaron tu rastro',
   'ELIMINATED': 'QUEDASTE FUERA',
   // The end
-  'Map conquered!': '¡Mapa conquistado!',
+  'You win!': '¡Ganaste!',
   '{a}. Final rank: #{n} of {n}. Most land: {b} of the map. Captured {n} squares, {n} KO, +{n} coins.': '{a}. Puesto final: {n}.º de {n}. Máximo terreno: {b} del mapa. Capturaste {n} casillas, {n} KO, +{n} monedas.',
   '{a}. Final rank: #{n} of {n}. Most land: {b} of the map. Captured {n} squares, {n} KOs, +{n} coins.': '{a}. Puesto final: {n}.º de {n}. Máximo terreno: {b} del mapa. Capturaste {n} casillas, {n} KO, +{n} monedas.',
   'You held {c} of the map! Final rank: #{n} of {n}. Most land: {b} of the map. Captured {n} squares, {n} KO, +{n} coins.': '¡Dominaste el {c} del mapa! Puesto final: {n}.º de {n}. Máximo terreno: {b} del mapa. Capturaste {n} casillas, {n} KO, +{n} monedas.',

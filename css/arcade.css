@@ -24,6 +24,7 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html { background: var(--bg); }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; } /* An iPhone held sideways makes text bigger by itself, which breaks buttons and boxes. */
 body {
   position: relative;
   margin: 0;
@@ -1034,7 +1035,7 @@ html.touchui .game.full .hud .stat b { font-size: 14px; }
 }
 /* A phone turned sideways: the bar runs down the left side (clear of the notch), so the game gets the whole height. */
 @media (orientation: landscape) and (max-height: 520px) {
-  html.touchui .game.full { padding-inline: calc(max(10px, env(safe-area-inset-left)) + 62px) calc(max(10px, env(safe-area-inset-right)) + 62px); padding-block: max(8px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-bottom)); } /* The bottom edge is the iPhone's swipe-home line: the game keeps clear of it. */
+  html.touchui .game.full { padding-inline: calc(max(10px, env(safe-area-inset-left)) + 62px) max(12px, env(safe-area-inset-right)); padding-block: max(8px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-bottom)); } /* The bottom edge is the iPhone's swipe-home line: the game keeps clear of it. */
   html.touchui .game.full .hud {
     position: fixed; z-index: 2; left: max(10px, env(safe-area-inset-left)); top: max(8px, env(safe-area-inset-top)); bottom: max(8px, env(safe-area-inset-bottom));
     width: 52px; max-width: none; margin: 0; flex-direction: column; flex-wrap: nowrap; align-items: center; justify-content: flex-start; gap: 10px;
@@ -1045,12 +1046,16 @@ html.touchui .game.full .hud .stat b { font-size: 14px; }
   html.touchui .game.full .hud .stat span { font-size: 8px; max-width: 60px; overflow: hidden; text-overflow: ellipsis; }
   html.touchui .game.full .hud .stat b { font-size: 12px; white-space: nowrap; }
   html.touchui .game.full .hud .stat b.long { font-size: 8px; }
+  html.touchui .game.full .mem { aspect-ratio: 1.9; } /* Memory: wider cards, in the same 4 rows of 4. See fit() in js/arcade.js. */
 }
 /* The first-game messages (badges, streaks) come up from the bottom while a game is open, not over ◀ and the score. */
 html.touchui.lock .toasts { top: auto; bottom: max(14px, env(safe-area-inset-bottom)); }
 /* A phone held sideways: at the right edge, so Play again can be seen. */
 @media (orientation: landscape) and (max-height: 520px) {
-  html.touchui.lock .toasts { top: 8px; bottom: auto; left: auto; right: max(8px, env(safe-area-inset-right)); transform: none; width: min(200px, 26vw); }
+  html.touchui.lock .toast { gap: 8px; padding: 8px 10px; }
+  html.touchui.lock .toast span { display: block; font-size: 11px; line-height: 1.3; }
+  html.touchui.lock .toast .ticon { font-size: 20px; line-height: 1; }
+  html.touchui.lock .toasts { top: 8px; bottom: auto; left: auto; right: max(8px, env(safe-area-inset-right)); transform: none; width: min(200px, 31vw); }
 }
 /* The tip over the game, and the "tap to start" of Sleigh Ride and Ski Runner. They never catch a finger. */
 .tip, .ready { position: absolute; left: 50%; transform: translateX(-50%); pointer-events: none; text-align: center; }

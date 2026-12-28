@@ -133,6 +133,8 @@ if (window.Lang && Lang.add) Lang.add({
   'BACK TO ROOM': 'VOLVER A LA SALA',
   'PODIUM! P{n}': '¡PODIO! {n}.º',
   '{raw} time trial. {a}': '{raw}, contrarreloj. {a}',
+  'LAP SAVED': 'VUELTA GUARDADA',
+  '{raw}, left early. {a}': '{raw}, saliste antes del final. {a}',
   '{raw}: P{n} of {n}. {a}': '{raw}: {n}.º de {n}. {a}',
   '{raw}: P{n} of {n}. {a} (+{n} s jump start)': '{raw}: {n}.º de {n}. {a} (+{n} s por salida adelantada)',
   'Best lap {n}.': 'Mejor vuelta: {n}.',

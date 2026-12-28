@@ -2,8 +2,10 @@
 (() => {
   const { ctx, C, cached, sfx, setScore, over, font } = Arcade;
 
-  const N = 8, CS = 40, OX = 20, OY = 20; // 8x8 board, 40px cells, board's top left corner.
+  const N = 8, CS = 40, OY = 20; // 8x8 board, 40px cells. OX, OY: the board's top left corner.
   const TRAY_Y = OY + N * CS + 20, SLOT_W = 120, TRAY_H = 120; // The three pieces wait below the board.
+  const W = 360, H = TRAY_Y + TRAY_H + 10;
+  let OX = 20, side = null; // side: a phone held sideways (see wide()). The pieces wait to the right of the board then: where that column starts and how wide it is.
   const COLORS = ['#5ce1e6', '#ffd56b', '#a78bfa', '#b8e65c', '#ff6b9a', '#6b8cff', '#ffb347'];
   const parse = (s) => s.split('/').map((row) => [...row].map((ch) => ch === '#'));
   // Pieces never turn, so every way round a shape can appear is listed on its own.
@@ -18,9 +20,21 @@
   ].map(parse);
 
   const snapgrid = {
-    W: 360, H: TRAY_Y + TRAY_H + 10, color: 'var(--cyan)', title: 'Snap Grid', label: 'Score', quietScore: true,
+    W, H, color: 'var(--cyan)', title: 'Snap Grid', label: 'Score', quietScore: true,
     intro: 'Drag the pieces onto the grid. Fill a whole row or column to clear it. The game ends when none of your pieces fit.',
     hint: 'Drag a piece onto the grid with your mouse or finger. Keys: <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> pick, arrows move, <kbd>Space</kbd> place',
+    wide(r) {
+      this.H = r ? OY * 2 + N * CS : H; this.W = r ? Math.round(this.H * r) : W;
+      const w = Math.min(200, this.W - N * CS - 60);
+      OX = r ? Math.round((this.W - N * CS - 40 - w) / 2) : 20;
+      side = r ? { x: OX + N * CS + 40, w } : null;
+      if (this.tray) this.cancel();
+    },
+    // Where piece i waits.
+    slot(i) {
+      if (side) return { x: side.x, y: OY + i * N * CS / 3, w: side.w, h: N * CS / 3 };
+      return { x: (W - 3 * SLOT_W) / 2 + i * SLOT_W, y: TRAY_Y, w: SLOT_W, h: TRAY_H };
+    },
     reset() {
       this.board = Array.from({ length: N }, () => Array(N).fill(null));
       this.score = 0; this.combo = 0; this.miss = 0; this.end = 0;
@@ -82,8 +96,12 @@
       if (this.tray.every((t) => !t)) this.deal();
       if (!this.tray.some((t) => t && this.fitsAnywhere(t.m))) this.end = 0.8; // Short pause so you can see the last move.
     },
-    // Top left corner of a dragged piece: held above the finger so the finger doesn't hide it.
-    lifted(p, m) { return { x: p.x - m[0].length * CS / 2, y: p.y - m.length * CS - 28 }; },
+    // Top left corner of a dragged piece: held above the finger so the finger doesn't hide it. On a phone held sideways it is
+    // to the left of the finger: there is no room under the board to hold a finger for the lowest row.
+    lifted(p, m) {
+      if (side) return { x: p.x - m[0].length * CS - 24, y: p.y - m.length * CS / 2 - 14 };
+      return { x: p.x - m[0].length * CS / 2, y: p.y - m.length * CS - 28 };
+    },
     snap(m, at) { return { r: Math.round((at.y - OY) / CS), c: Math.round((at.x - OX) / CS) }; },
     target() {
       // Where the piece being dragged (or picked with the keyboard) would land, or null if it doesn't fit there.
@@ -95,8 +113,9 @@
       return null;
     },
     slotAt(p) {
-      if (p.y < TRAY_Y - 10) return -1;
-      const i = Math.floor((p.x - (this.W - 3 * SLOT_W) / 2) / SLOT_W);
+      const s = this.slot(0);
+      if (side ? p.x < side.x - 10 : p.y < TRAY_Y - 10) return -1;
+      const i = side ? Math.max(0, Math.min(2, Math.floor((p.y - s.y) / s.h))) : Math.floor((p.x - s.x) / s.w);
       return i >= 0 && i < 3 && this.tray[i] ? i : -1;
     },
     press(down) {
@@ -157,7 +176,8 @@
           g.moveTo(OX, OY + i * CS + 0.5); g.lineTo(OX + N * CS, OY + i * CS + 0.5);
         }
         g.stroke();
-        g.fillStyle = '#151024'; g.fillRect(OX, TRAY_Y, N * CS, TRAY_H);
+        g.fillStyle = '#151024';
+        if (side) g.fillRect(side.x, OY, side.w, N * CS); else g.fillRect(OX, TRAY_Y, N * CS, TRAY_H);
       }), 0, 0, this.W, this.H);
 
       const t = this.target();
@@ -182,12 +202,12 @@
         if (!p || (this.drag && this.drag.i === i)) return;
         const s = Math.min(22, Math.floor(100 / Math.max(p.m.length, p.m[0].length)));
         const w = p.m[0].length * s, h = p.m.length * s;
-        const cx = (this.W - 3 * SLOT_W) / 2 + i * SLOT_W + SLOT_W / 2, cy = TRAY_Y + TRAY_H / 2;
+        const q = this.slot(i), cx = q.x + q.w / 2, cy = q.y + q.h / 2;
         const stuck = !this.fitsAnywhere(p.m);
         if (stuck) ctx.globalAlpha = 0.3;
         this.piece(p.m, p.c, cx - w / 2, cy - h / 2, s);
         ctx.globalAlpha = 1;
-        if (this.sel && this.sel.i === i) { ctx.strokeStyle = C.ink; ctx.lineWidth = 2; ctx.strokeRect(cx - SLOT_W / 2 + 6, TRAY_Y + 4, SLOT_W - 12, TRAY_H - 8); }
+        if (this.sel && this.sel.i === i) { ctx.strokeStyle = C.ink; ctx.lineWidth = 2; ctx.strokeRect(q.x + 6, q.y + 4, q.w - 12, q.h - 8); }
       });
       if (this.drag && this.pos) {
         const p = this.tray[this.drag.i], at = this.lifted(this.pos, p.m);
