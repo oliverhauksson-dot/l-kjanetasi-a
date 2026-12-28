@@ -204,7 +204,7 @@
     paint(); if (T.box) T.box.own(true);
     peek(true);
   }
-  const own = () => { if (window.Arcade && window.Arcade.on) window.Arcade.on('own', swapped); };
+  const own = () => { if (window.Arcade && window.Arcade.on) window.Arcade.on('own', (d) => { if (!d) swapped(); }); }; // With d it is only a practice round of a game (js/arcade.js).
   if (document.readyState === 'complete') own(); else document.addEventListener('DOMContentLoaded', own);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) peek(); });
   setInterval(() => peek(), PEEK);

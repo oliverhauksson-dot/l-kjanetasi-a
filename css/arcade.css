@@ -290,9 +290,7 @@ span.pic { display: grid; place-items: center; line-height: 1; font-family: var(
 /* Higher or Lower (js/games/higherlower.js). Two cards side by side; the row slides left after a right guess. */
 .hl { --hlgap: 12px; display: flex; flex-direction: column; gap: 12px; padding: 16px; min-height: 440px; }
 .hltitle { margin: 0; text-align: center; color: var(--muted); font-size: 13px; }
-.hltag { margin: 0; text-align: center; font: 13px/1.4 var(--display); color: var(--c); letter-spacing: 1px; } /* The topic. It jumps to another one all the time, so it pops when it is new. */
-.hltag.new { animation: hltopic .45s ease-out; }
-@keyframes hltopic { 45% { transform: scale(1.2); } }
+.hltag { margin: 0; text-align: center; font: 11px/1.4 var(--display); color: var(--c); letter-spacing: 1px; }
 .hlview { overflow: hidden; transition: opacity .25s; }
 .hlview.out { opacity: 0; }
 .hlview.swap { animation: hlin .35s ease-out; }
@@ -319,14 +317,12 @@ span.pic { display: grid; place-items: center; line-height: 1; font-family: var(
 .hlc.large .hle, .hlc.wide .hle { display: grid; place-content: center; font-size: 56px; border-radius: 10px; background: linear-gradient(150deg, #3a3052, #1c1629); }
 /* PHOTOS: whole (things you can buy): the whole photo on white, like in a shop's catalogue, so no end of a game console is cut off. */
 .hlc.whole .hlimg { object-fit: contain; object-position: 50% 50%; padding: 5px; background: #fff; }
-/* PHOTOS: flag: the whole flag, as wide as the card, with nothing behind it (the flag of Nepal is not a rectangle). */
-.hlc.flag .hlimg { object-fit: contain; background: none; border-radius: 0; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, .6)); }
 @media (max-height: 640px) { .hlc.large .hlimg, .hlc.large .hle { width: 84px; } .hlc.large .hle { font-size: 40px; } }
 .hlcred { font-size: 9px; line-height: 1.3; color: var(--muted); text-decoration: none; opacity: .8; overflow-wrap: anywhere; }
 .hlcred:hover { text-decoration: underline; }
 .hln { font: 600 15px/1.3 var(--body); min-height: 2.6em; display: grid; place-content: center; overflow-wrap: anywhere; }
 .hln small { display: block; font-weight: 400; font-size: 11px; color: var(--muted); margin-top: 2px; }
-.hlv { display: grid; align-content: center; min-height: 24px; font: min(20px, calc(92cqw / var(--len, 6))) / 1.2 var(--display); color: var(--amber); font-variant-numeric: tabular-nums; }
+.hlv { font: min(20px, calc(92cqw / var(--len, 6))) / 1.2 var(--display); color: var(--amber); font-variant-numeric: tabular-nums; }
 /* A price (UNIT: $ in the questions file) is on a yellow price tag, with a point and a hole on the left.
    It is always as high as two lines, because million and billion get the second one.
    --len is how wide the number is, so a long price gets smaller letters and the tag never leaves the card. */
@@ -1055,7 +1051,7 @@ html.ticking body { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)
 html.touchui .game.full { gap: 10px; }
 html.touchui .game.full .hint { display: none; }
 html.touchui .game.full .hud { flex-wrap: nowrap; gap: 8px; min-width: 0; }
-/* The bar's min-width: 0 lets a long game name go on two or three lines on a narrow
+/* The bar's min-width: 0 lets a long game name go on two or three lines (Higher or Lower: Price Edition) on a narrow
    phone: they are no higher than the round buttons, so the bar stays the same. Without it the full name set the width
    of the whole game screen, so Tower Defense and other long names pushed the game and the sound button off the right
    edge of 320-360 px wide phones. */

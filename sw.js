@@ -6,8 +6,7 @@
    (a quick "no" when it hasn't). So a new version of the site shows up on the very next visit.
    A first visit should be light, so the big files are not saved for everyone, only for those who use them:
    - three.js (for the 3D games) is saved once one of those games has been played, and the 3D games' own code with it.
-   - The Higher or Lower cards (higher-or-lower-questions.txt) are saved once that game has been opened, and its files with more cards
-     (about 1 MB each) once a good run has needed them.
+   - The Higher or Lower cards (higher-or-lower-questions.txt, it can be over 1 MB) are saved once that game has been opened.
    Everything else (the front page and the other games) is saved at the first visit, as before.
    Change CACHE (v1 -> v2) only if you want every phone to throw away its saved copy.
    The two --- lines at the very top tell GitHub Pages to fill in the list of games from _data/games.json. */
@@ -41,6 +40,8 @@ CORE.push('js/here.js');
 CORE.push('css/sidebar.css', 'js/sidebar.js');
 // The top 5 and the rows of games on the front page, and the game picker of the Leaderboard on phones.
 CORE.push('js/shelves.js', 'js/rows.js', 'js/boardpick.js');
+// Jurtu, the mascot: on the front page, at game over, and in the practice round that teaches a game.
+CORE.push('css/mascot.css', 'js/mascot-art.js', 'js/mascot.js', 'js/practice.js');
 // Talk to Jurtu, the private chat with the owner (the chats themselves always come from the internet).
 CORE.push('css/talk.css', 'js/talk.js', 'js/talk-box.js');
 const HOME = new URL('./', self.location).href;
