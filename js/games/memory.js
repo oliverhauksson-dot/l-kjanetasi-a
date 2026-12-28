@@ -7,6 +7,8 @@
     dom: true, square: true, color: 'var(--violet)', title: 'Memory', label: 'Moves', lowerWins: true,
     intro: 'Flip two cards per move. Matching pairs stay up. Clear all 8 pairs in as few moves as you can.',
     hint: 'Click or tap a card, or use <kbd>Tab</kbd> and <kbd>Enter</kbd>',
+    // A phone held sideways: every card keeps its place in the 4 rows of 4, but is wider. See fit() in js/arcade.js, and .mem in css/arcade.css.
+    wide() {},
     reset() {
       clearTimeout(this.timer);
       const deck = shuffle([...SYMBOLS, ...SYMBOLS]);

@@ -6,11 +6,11 @@
 {% include head-top.html %}
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Word Guesser: Free 5-Letter Word Game, Unlimited | jurtu.com</title>
-<meta name="description" content="Guess the secret 5-letter word in 6 tries, then play the next one. No daily limit! A free word puzzle game for phone and computer, no download, no sign-up.">
+<meta name="description" content="Guess the secret 5-letter word in 6 tries, then the next one. No daily limit, free, no sign-up. With a guide that tested 5,084 words to find the best start.">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <meta property="og:site_name" content="jurtu.com">
 <meta property="og:title" content="Word Guesser: Free 5-Letter Word Game, Unlimited | jurtu.com">
-<meta property="og:description" content="Guess the secret 5-letter word in 6 tries, then play the next one. No daily limit! A free word puzzle game for phone and computer, no download, no sign-up.">
+<meta property="og:description" content="Guess the secret 5-letter word in 6 tries, then the next one. No daily limit, free, no sign-up. With a guide that tested 5,084 words to find the best start.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://jurtu.com/games/words.html">
 <meta property="og:image" content="https://jurtu.com/images/games/words.jpg">
@@ -107,10 +107,10 @@
     "mainEntity": [
       {
         "@type": "Question",
-        "name": "How is the score counted?",
+        "name": "Is there a limit per day?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "A word solved in 1 guess is 60 points, in 2 guesses 50, and so on down to 10 points in 6 guesses."
+          "text": "No. You can play as many words as you like, one after the other, for as long as you don't miss."
         }
       },
       {
@@ -118,7 +118,7 @@
         "name": "Which words can I guess?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "Any real 5-letter English word. The secret words are common everyday words."
+          "text": "The game knows 5,084 real English words with five letters. The 544 secret words are all everyday words."
         }
       },
       {
@@ -127,6 +127,14 @@
         "acceptedAnswer": {
           "@type": "Answer",
           "text": "The game shows you the word and the run is over. Your score is the points from all the words you solved."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Can a letter be in the word twice?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes. If you guess a letter once and it turns green or gold, it can still be there a second time."
         }
       }
     ]
@@ -138,58 +146,60 @@
 <main>
 {% include nav.html root="../" back="◀ ALL GAMES" %}
 <h1>Word Guesser</h1>
-<p>Guess the secret 5-letter word in 6 tries, then the next one. Fewer guesses give more points. Free to play in your browser, with no download and no account.</p>
+<p>Find the secret 5-letter word in 6 guesses. Then comes the next one, and the next one, until you miss. The fewer guesses you need, the more points you get.</p>
 <button class="play" type="button" data-game="words">▶ PLAY WORD GUESSER</button>
 <button class="shot" type="button" data-game="words" aria-label="Play Word Guesser"><img src="../images/games/words.jpg" alt="Word Guesser game screen on jurtu.com" width="1200" height="630" decoding="async"></button>
-<h2>About Word Guesser</h2>
-<p>Word Guesser is a word puzzle game. Type any 5-letter English word as a guess. The tiles then show how close you are: green means the right letter in the right place, gold means the letter is in the word but in another place, and dark means the letter is not in the word at all. Solve the word and a new one comes. See how many words you can solve in a row.</p>
+<h2>Green, gold and dark</h2>
+<p>Type any English word with five letters and press Enter, or tap the letters on the screen. A green letter is in the right place. A gold letter is in the word, but somewhere else. A dark letter is not in the word at all. The keyboard keeps the colours for you, so you can see at any time which letters are still open.</p>
+<h2>We tried every first word there is</h2>
+<p>The game has 544 secret words, and it accepts 5,084 words as a guess. So we tried all 5,084 as a first guess, each one against all 544 secret words, and counted how many words were still possible afterwards. The fewer, the better.</p>
+<div class="tablewrap"><table class="facts">
+<thead><tr><th>First word</th><th class="n">Words left on average</th></tr></thead>
+<tbody>
+<tr><td>TRACE</td><td class="n">13.3</td></tr>
+<tr><td>CRATE</td><td class="n">13.5</td></tr>
+<tr><td>AROSE</td><td class="n">13.8</td></tr>
+<tr><td>RAISE</td><td class="n">14.6</td></tr>
+<tr><td>SLATE</td><td class="n">16.1</td></tr>
+<tr><td>HOUSE</td><td class="n">26.2</td></tr>
+<tr><td>ADIEU</td><td class="n">33.1</td></tr>
+<tr><td>AUDIO</td><td class="n">47.0</td></tr>
+<tr><td>FUZZY</td><td class="n">243.5</td></tr>
+</tbody></table></div>
+<p>TRACE is the best start of them all. ADIEU and AUDIO are famous first words because they have four vowels, but here they are not even close: after ADIEU you have more than twice as many words left as after TRACE. You need the common consonants too. And FUZZY is the worst word you can start with.</p>
+<h2>Which letters to look for</h2>
+<p>E is in 46 of 100 secret words, A in 42, R in 38, O in 31 and T in 30. After them come S, L, I, C, H and N. A few more things about our list that are good to know:</p>
 <ul>
-  <li>Free to play, with no download and no account.</li>
-  <li>Works on phones, tablets and computers.</li>
-  <li>Your best score is saved in your browser, and there is an all-time top 10.</li>
+  <li><b>No plurals.</b> CARDS or TREES count as a guess, but they are never the answer. Only eleven secret words end in S, like FOCUS and GLASS.</li>
+  <li><b>Double letters are common.</b> 29 of 100 words use a letter twice, like APPLE and HAPPY. If you are stuck with one place left, try a letter that you already have.</li>
+  <li><b>The last letter</b> is an E in every fifth word. T and Y come next.</li>
+  <li><b>J, Q, X and Z</b> are in only 27 of the 544 words. Keep them for the end.</li>
 </ul>
-<h2>Tips</h2>
-<ul>
-  <li>Start with a word that has several different vowels.</li>
-  <li>Don&#x27;t use dark letters again: they are not in the word.</li>
-  <li>A gold letter is in the word, so try it in a new place.</li>
-  <li>The keyboard shows the colour of every letter you&#x27;ve tried.</li>
-</ul>
-<h2>How to play</h2>
-<ul>
-  <li>Type a 5-letter word and press Enter.</li>
-  <li>Green: right letter, right place. Gold: in the word, wrong place. Dark: not in the word.</li>
-  <li>Solve the word in 6 guesses to get the next one. Fewer guesses give more points.</li>
-  <li>Miss a word and the game is over.</li>
-</ul>
-<h2>Controls</h2>
-<p>Type on the keyboard and press Enter, or tap the letters on the screen.</p>
+<h2>Two words, ten letters</h2>
+<p>If you don't want to think about your second guess, always start with the same two words. RAISE and then CLOTH test ten different letters, and after that only two words are left on average. TRACE and SOLID are even a little better.</p>
+<div class="figs">
+<figure><img src="../images/guides/words/two-words.jpg" alt="The board after RAISE and CLOTH, with R, A, I and H in gold and C in green" width="900" height="1287" loading="lazy" decoding="async"><figcaption>After RAISE six words were possible: BRAIN, CHAIR, DIARY, GRAIN, TRAIL and TRAIN. After CLOTH there is only one.</figcaption></figure>
+<figure><img src="../images/guides/words/golden.jpg" alt="Word number 10, a golden word, after the guesses TRACE and SOLID" width="900" height="945" loading="lazy" decoding="async"><figcaption>Word 10 is golden. After TRACE and SOLID four words still fit: SHORT, SPORT, STORM and STORY.</figcaption></figure>
+</div>
+<p>Is that better than thinking? No, but almost. A program that always picks the best word needs 2.97 guesses on average when it starts with TRACE. With two fixed words it needs 3.3. So the fixed pair costs you one extra guess in every three words.</p>
+<h2>Points, streaks and golden words</h2>
+<p>A word is worth 60 points if you get it with the first guess, 50 with the second, and so on down to 10 with the sixth. From your second word on there is a bonus for the streak: 5 points, then 10, 15 and 20, and from the sixth word on always 25. Every fifth word is golden, and there everything counts double. A golden word number 10, solved in three guesses, gives you 130 points.</p>
+<p>That is why the first words hardly matter and the later ones matter a lot. The best plan is not to be brilliant. It is to never miss.</p>
+<h2>When is a hint worth it?</h2>
+<p>The HINT button shows you one right letter in its place, once for every word, and it costs 5 points. A guess that you save is worth 10 points, and 20 on a golden word. So a hint is a fair deal as soon as it saves you a guess every second time, and on a golden word every fourth time. On your last guess there is nothing to think about: take it. A missed word ends the whole run.</p>
 <h2>Questions</h2>
-<h3>How is the score counted?</h3>
-<p>A word solved in 1 guess is 60 points, in 2 guesses 50, and so on down to 10 points in 6 guesses.</p>
+<h3>Is there a limit per day?</h3>
+<p>No. You can play as many words as you like, one after the other, for as long as you don't miss.</p>
 <h3>Which words can I guess?</h3>
-<p>Any real 5-letter English word. The secret words are common everyday words.</p>
+<p>The game knows 5,084 real English words with five letters. The 544 secret words are all everyday words.</p>
 <h3>What happens when I miss a word?</h3>
 <p>The game shows you the word and the run is over. Your score is the points from all the words you solved.</p>
-<h2>Word Guesser strategy guide</h2>
-<p>You get 6 guesses for each word, and fewer guesses mean more points. A good first word and a calm second guess solve most words in 3 or 4 tries.</p>
-<h3>Start with common letters</h3>
-<p>The most common letters in five-letter English words are E, A, R, O, T, L, I and S. A first guess with five different common letters, like RAISE, STARE or LATER, tells you the most.</p>
-<h3>Use a second word to test new letters</h3>
-<p>If your first guess gave only one or two colours, don't try to solve it yet. Guess a word with five brand new letters, such as COUNT after RAISE. Then you have tested ten letters in two guesses.</p>
-<h3>Watch for double letters</h3>
-<p>Words like APPLE or GEESE use a letter twice. If you are stuck with only one or two spots left, try doubling a letter you already know is in the word.</p>
-<h2>Good to know</h2>
-<ul>
-  <li>Every fifth word is a golden word, worth double points.</li>
-  <li>Solving words in a row gives a streak bonus: 5 extra points for each word in a row, up to 25.</li>
-  <li>The HINT button shows one right letter in its place. You can use it once per word, and it costs 5 points.</li>
-  <li>There are 544 secret words, all common everyday words, and the game knows thousands more that you can guess.</li>
-</ul>
-<h2>A short history of word guessing games</h2>
-<p>Guessing a secret word from coloured hints is an old idea. A pen and paper game called Jotto did it in 1955, and Wordle made it hugely popular in 2022. Word Guesser turns it into an endless run: solve one word and the next one comes right away.</p>
-<p>For a calmer word game there is the <a href="ladder.html">Daily Word Ladder</a> puzzle: one ladder a day, the same for everyone.</p>
-<p class="muted">Guide checked against the game on 30 November 2026.</p>
+<h3>Can a letter be in the word twice?</h3>
+<p>Yes. If you guess a letter once and it turns green or gold, it can still be there a second time.</p>
+<h2>From Jotto to Wordle to here</h2>
+<p>In 1955 Morton M. Rosenfeld invented Jotto, a game for two people with pen and paper: each of them thinks of a five-letter word, and they take turns guessing the other one's. In October 2021 Josh Wardle put a guessing game with coloured tiles on the web. He called it Wordle. On 1 November it had 90 players, and by the middle of January more than 2 million. Wordle gives you one word a day. Word Guesser is for everybody who wants the next one right away.</p>
+<p>If you like one puzzle a day, there is the <a href="ladder.html">Daily Word Ladder</a>. It is the same for everyone and a new one comes every night.</p>
+<p class="muted">Guide checked against the game on 27 December 2026.</p>
 <h2>More games</h2>
 <p>{% include game-links.html skip="words" %}</p>
 <p class="muted"><a href="../about.html">About</a> · <a href="../whats-new.html">What's new</a> · <a href="../quiz/">Quiz archive</a> · <a href="../contact.html">Contact</a> · <a href="../terms.html">Terms</a> · <a href="../privacy.html">Privacy policy</a></p>

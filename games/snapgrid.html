@@ -6,11 +6,11 @@
 {% include head-top.html %}
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Snap Grid: Free Block Puzzle Game Online | jurtu.com</title>
-<meta name="description" content="Drag blocks onto an 8x8 grid and clear full rows and columns in this free block puzzle game. Relaxing, no timer, no download. Play on phone or computer.">
+<meta name="description" content="Drag blocks onto an 8x8 grid and clear full rows and columns in this free block puzzle game. No timer. With a guide from 2,000 test games on what works.">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <meta property="og:site_name" content="jurtu.com">
 <meta property="og:title" content="Snap Grid: Free Block Puzzle Game Online | jurtu.com">
-<meta property="og:description" content="Drag blocks onto an 8x8 grid and clear full rows and columns in this free block puzzle game. Relaxing, no timer, no download. Play on phone or computer.">
+<meta property="og:description" content="Drag blocks onto an 8x8 grid and clear full rows and columns in this free block puzzle game. No timer. With a guide from 2,000 test games on what works.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://jurtu.com/games/snapgrid.html">
 <meta property="og:image" content="https://jurtu.com/images/games/snapgrid.jpg">
@@ -108,26 +108,26 @@
     "mainEntity": [
       {
         "@type": "Question",
-        "name": "When does Snap Grid end?",
-        "acceptedAnswer": {
-          "@type": "Answer",
-          "text": "When none of your three pieces fit anywhere on the grid. There is no timer, so take your time with each piece."
-        }
-      },
-      {
-        "@type": "Question",
         "name": "Can I turn the pieces?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "No, pieces can't be turned. Leave room for the big 3x3 square and the long lines of 5."
+          "text": "No. A piece stays the way you get it. All the directions a shape can have are in the game as pieces of their own."
         }
       },
       {
         "@type": "Question",
-        "name": "How do I get a big score?",
+        "name": "When is a game of Snap Grid over?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "Clear several lines with one piece, and keep clearing at least once every 3 pieces to build a combo. Emptying the whole board gives 300 bonus points."
+          "text": "When none of the pieces you have left fits anywhere. Pieces without a place are shown faded, so you can see it coming. When you get three new pieces, the game tries to give you at least one that fits."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Can I play it with a keyboard?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes. Press 1, 2 or 3 to pick up a piece, move it with the arrow keys and press Space to put it down."
         }
       }
     ]
@@ -139,56 +139,54 @@
 <main>
 {% include nav.html root="../" back="◀ ALL GAMES" %}
 <h1>Snap Grid</h1>
-<p>Drag block pieces onto an 8x8 grid. Full rows and columns clear, and the game ends when none of your pieces fit. Free to play in your browser, with no download and no account.</p>
+<p>Drag the three pieces onto the 8x8 grid. A full row or a full column disappears. When none of your pieces fits any more, the game is over. There is no timer, so take all the time you want.</p>
 <button class="play" type="button" data-game="snapgrid">▶ PLAY SNAP GRID</button>
 <button class="shot" type="button" data-game="snapgrid" aria-label="Play Snap Grid"><img src="../images/games/snapgrid.jpg" alt="Snap Grid game screen on jurtu.com" width="1200" height="630" decoding="async"></button>
-<h2>About Snap Grid</h2>
-<p>Snap Grid is a block puzzle. You get three pieces at a time and place them anywhere on the grid. Fill a whole row or column to clear it and score points. There is no timer, so take your time.</p>
+<h2>The 37 pieces</h2>
+<p>There are 37 pieces, from a single square to the big 3x3, and every one of them comes up equally often. You can't turn them. A corner that opens to the left stays a corner that opens to the left.</p>
+<div class="figs">
+<figure><img src="../images/guides/snapgrid/pieces.jpg" alt="All 37 pieces of Snap Grid, sorted by size from one square to nine" width="1200" height="700" loading="lazy" decoding="async"><figcaption>All of them, sorted by size. The colours in the game are picked by chance and mean nothing.</figcaption></figure>
+</div>
+<p>An average piece has four squares, and a full line has eight. So one line for every two pieces is the balance: clear fewer lines than that, and the grid slowly fills up, however well you place them.</p>
+<h2>What ends a game</h2>
+<p>We let a small program play 2,000 games and wrote down which pieces were left when nothing fitted any more. With every way of playing, the same piece came first: the 3x3 square. Even with the best way of playing, 30 of 100 games ended with a 3x3 that had no place.</p>
+<p>So keep an empty 3x3 area somewhere, always. It is worth more than you think, because 33 of the 37 pieces fit into it. Only the four straight lines of four and five need more room.</p>
+<h2>Five ways to play it</h2>
+<p>The program played 400 games in each of five ways. The points in the table are from a typical game, not from the best one.</p>
+<div class="tablewrap"><table class="facts">
+<thead><tr><th>Where the piece goes</th><th class="n">Points</th><th class="n">Pieces placed</th></tr></thead>
+<tbody>
+<tr><td>Anywhere it fits</td><td class="n">56</td><td class="n">13</td></tr>
+<tr><td>Where it clears the most lines right now</td><td class="n">104</td><td class="n">16</td></tr>
+<tr><td>Where the big pieces still have room afterwards</td><td class="n">193</td><td class="n">24</td></tr>
+<tr><td>Where the grid stays tidy</td><td class="n">722</td><td class="n">51</td></tr>
+<tr><td>Tidy, and with room for the big pieces</td><td class="n">1,247</td><td class="n">69</td></tr>
+</tbody></table></div>
+<p>Look at the second line. Taking every clear you can get, which feels like the smart thing to do, is hardly better than putting the pieces anywhere. A tidy grid is what makes a long game.</p>
+<h2>What tidy means</h2>
+<p>Tidy means as few borders as possible between full and empty squares. Two grids can hold the same number of blocks and still be in completely different shape:</p>
+<div class="figs">
+<figure><img src="../images/guides/snapgrid/messy.jpg" alt="A grid with 27 blocks spread all over and many small holes" width="900" height="900" loading="lazy" decoding="async"><figcaption>Messy: 27 blocks with 51 borders between full and empty. The 3x3 has no place left.</figcaption></figure>
+<figure><img src="../images/guides/snapgrid/tidy.jpg" alt="A grid with 28 blocks pushed together at the sides and one large open space" width="900" height="900" loading="lazy" decoding="async"><figcaption>Tidy: 28 blocks with 24 borders. All 37 pieces still fit.</figcaption></figure>
+</div>
 <ul>
-  <li>Free to play, with no download and no account.</li>
-  <li>Works on phones, tablets and computers.</li>
-  <li>Your best score is saved in your browser.</li>
+  <li>Put a piece where it touches other blocks or the side of the grid with as many of its edges as possible.</li>
+  <li>Don't leave single holes. Only one piece of the 37 fits into a hole of one square.</li>
+  <li>You can place your three pieces in any order. Find a place for all three in your head before you move the first one.</li>
 </ul>
-<h2>Tips</h2>
-<ul>
-  <li>Clearing several lines with one piece gives far more points than one at a time.</li>
-  <li>Keep clearing at least once every 3 pieces to build a combo, which multiplies your bonus.</li>
-  <li>Leave room for the big 3x3 square and the long 5 block lines.</li>
-  <li>Empty the whole board for a 300 point bonus.</li>
-</ul>
-<h2>How to play</h2>
-<ul>
-  <li>Drag one of the three pieces under the grid onto an empty spot.</li>
-  <li>A full row or column clears and gives you points. Blocks that will clear light up while you hold a piece.</li>
-  <li>When all three pieces are placed you get three new ones. Pieces can't be turned.</li>
-  <li>The game ends when none of your pieces fit anywhere. Pieces that don't fit are shown faded.</li>
-</ul>
-<h2>Controls</h2>
-<p>Drag with your finger or mouse. On a keyboard, press 1, 2 or 3 to pick a piece, move it with the arrow keys and press Space to place it.</p>
+<h2>How the points add up</h2>
+<p>Every square you place is 1 point. One line is 10 points, two lines at once are 40 and three at once are 90. Then there is the combo: every time you clear something, the next clear counts for more. The second is worth double, the third three times as much, and so on. The combo lives as long as you clear something at least once in every three pieces. An empty grid is 300 points extra.</p>
+<div class="figs one">
+<figure><img src="../images/guides/snapgrid/two-lines.jpg" alt="A yellow piece held over the grid, and two full rows lit up in white" width="900" height="1225" loading="lazy" decoding="async"><figcaption>While you hold a piece, the lines it would clear light up. This small yellow piece finishes two rows at once, for 40 points instead of two times 10.</figcaption></figure>
+</div>
 <h2>Questions</h2>
-<h3>When does Snap Grid end?</h3>
-<p>When none of your three pieces fit anywhere on the grid. There is no timer, so take your time with each piece.</p>
 <h3>Can I turn the pieces?</h3>
-<p>No, pieces can't be turned. Leave room for the big 3x3 square and the long lines of 5.</p>
-<h3>How do I get a big score?</h3>
-<p>Clear several lines with one piece, and keep clearing at least once every 3 pieces to build a combo. Emptying the whole board gives 300 bonus points.</p>
-<h2>Snap Grid strategy guide</h2>
-<p>Snap Grid has no timer, so every move can be planned. Most games are lost because the board fills up with small gaps that no piece fits into.</p>
-<h3>Keep big spaces open</h3>
-<p>The 3 by 3 square and the long 5 block lines are the pieces that end most games. Try to always keep one 3 by 3 area and one full empty row or column, so they always fit.</p>
-<h3>Fill the edges and corners first</h3>
-<p>Pieces that sit against the walls leave the middle open. A board with a clean middle is much easier than one with holes everywhere.</p>
-<h3>Set up double clears</h3>
-<p>Points for clearing grow very fast with the number of lines. If you can see that one piece would finish two lines at once, wait and place your other pieces first.</p>
-<h2>Good to know</h2>
-<ul>
-  <li>Every square you place is 1 point.</li>
-  <li>Clearing lines gives 10 times the number of lines squared, times your combo: 1 line is 10, 2 lines are 40, 3 lines are 90.</li>
-  <li>The combo goes up every time you clear something, and stays as long as you clear at least once every 3 pieces.</li>
-  <li>Emptying the whole board gives 300 extra points.</li>
-  <li>There are 37 different piece shapes, and pieces can't be turned.</li>
-</ul>
-<p class="muted">Guide checked against the game on 30 November 2026.</p>
+<p>No. A piece stays the way you get it. All the directions a shape can have are in the game as pieces of their own.</p>
+<h3>When is a game of Snap Grid over?</h3>
+<p>When none of the pieces you have left fits anywhere. Pieces without a place are shown faded, so you can see it coming. When you get three new pieces, the game tries to give you at least one that fits.</p>
+<h3>Can I play it with a keyboard?</h3>
+<p>Yes. Press 1, 2 or 3 to pick up a piece, move it with the arrow keys and press Space to put it down.</p>
+<p class="muted">Guide checked against the game on 27 December 2026.</p>
 <h2>More games</h2>
 <p>{% include game-links.html skip="snapgrid" %}</p>
 <p class="muted"><a href="../about.html">About</a> · <a href="../whats-new.html">What's new</a> · <a href="../quiz/">Quiz archive</a> · <a href="../contact.html">Contact</a> · <a href="../terms.html">Terms</a> · <a href="../privacy.html">Privacy policy</a></p>
