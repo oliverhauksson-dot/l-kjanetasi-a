@@ -1,0 +1,10 @@
+[
+  {"id": "computer-players", "name": "Why the computer lets you win", "text": "It could be perfect at Pong. Fire a hundred balls at it and see how it is made worse.", "games": ["pong", "pool", "pingpong", "dunkduel", "minigolf", "gp"], "updated": "2026-12-28"},
+  {"id": "city-in-a-browser", "name": "How a whole city fits in a browser", "text": "Turn a real corner of New York and build it up, from bare corners to lit windows.", "games": ["manhattan"], "updated": "2026-12-28"},
+  {"id": "police-map", "name": "How the police always find you", "text": "They read numbers painted on the road. Try to get away on a map of the whole city.", "games": ["chase"], "updated": "2026-12-28"},
+  {"id": "game-sounds", "name": "How a game makes its own sounds", "text": "Lasers, pool balls, an engine and a whole song, all made from a few numbers.", "games": ["rhythm", "pool", "gp", "hotdog", "invaders", "wingsuit"], "updated": "2026-12-28"},
+  {"id": "pool-curve", "name": "What makes a pool ball curve", "text": "Choose where the cue hits the white ball and watch the cloth bend its path.", "games": ["pool"], "updated": "2026-12-28"},
+  {"id": "when-to-brake", "name": "How race cars know when to brake", "text": "Try to brake for a real corner, then see how the computer does it backwards.", "games": ["gp"], "updated": "2026-12-28"},
+  {"id": "word-ladder-map", "name": "You can turn lead into gold, but a lion never moves", "text": "Type two words and get the shortest ladder between them, from a map of 1,513 words.", "games": ["ladder"], "updated": "2026-12-28"},
+  {"id": "robot-tester", "name": "A robot plays every level first", "text": "Build a small level and a robot tries it at once.", "games": ["rhythm"], "updated": "2026-12-28"}
+]

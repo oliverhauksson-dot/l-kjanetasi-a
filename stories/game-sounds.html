@@ -1,0 +1,156 @@
+---
+---
+<!doctype html>
+<html lang="en">
+<head>
+{% include head-top.html %}
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How Games Make Their Own Sound Effects | jurtu.com</title>
+<meta name="description" content="Press a button and hear a laser, a pool ball, an engine or a seagull. None of them is a recording. See how your browser makes each sound from a few numbers.">
+<meta name="robots" content="index, follow, max-image-preview:large">
+{% include head-end.html root="../" %}
+<link rel="stylesheet" href="../page.css?v={{ site.time | date: '%s' }}">
+<link rel="stylesheet" href="../css/stories.css?v={{ site.time | date: '%s' }}">
+<script src="../js/stories/kit.js?v={{ site.time | date: '%s' }}" defer></script>
+<script src="../js/stories/game-sounds.js?v={{ site.time | date: '%s' }}" defer></script>
+<meta property="og:site_name" content="jurtu.com">
+<meta property="og:title" content="How Games Make Their Own Sound Effects">
+<meta property="og:description" content="Press a button and hear a laser, a pool ball, an engine or a seagull. None of them is a recording. See how your browser makes each sound from a few numbers.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://jurtu.com/stories/game-sounds.html">
+<meta property="og:image" content="https://jurtu.com/images/stories/game-sounds.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The parts of a song as rows of lit squares: tune, chords, bass, hi-hat, clap and kick">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://jurtu.com/stories/game-sounds.html">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    {
+      "@type": "ListItem",
+      "position": 1,
+      "name": "jurtu.com",
+      "item": "https://jurtu.com/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 2,
+      "name": "How the games work",
+      "item": "https://jurtu.com/stories/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 3,
+      "name": "How a game makes its own sounds",
+      "item": "https://jurtu.com/stories/game-sounds.html"
+    }
+  ]
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Article",
+  "headline": "How a game makes its own sounds",
+  "description": "Press a button and hear a laser, a pool ball, an engine or a seagull. None of them is a recording. See how your browser makes each sound from a few numbers.",
+  "image": "https://jurtu.com/images/stories/game-sounds.jpg",
+  "datePublished": "2026-12-28",
+  "dateModified": "2026-12-28",
+  "inLanguage": "en",
+  "mainEntityOfPage": "https://jurtu.com/stories/game-sounds.html",
+  "author": {
+    "@type": "Organization",
+    "name": "jurtu.com",
+    "url": "https://jurtu.com/about.html"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "name": "jurtu.com",
+    "url": "https://jurtu.com/",
+    "logo": "https://jurtu.com/icons/icon-192.png"
+  }
+}
+</script>
+</head>
+<body>
+<main data-story="game-sounds">
+{% include nav.html root="../" to="stories/" back="◀ ALL STORIES" %}
+<h1>How a game makes its own sounds</h1>
+<p>Press a button on this page and you hear a laser, a pool ball or a seagull. None of them is a recording. Your browser works out each sound at the moment you press, from a line of code that says which note, how long and what kind. Almost every game on jurtu.com does it like this.</p>
+<p class="muted">Turn your sound on. Nothing plays until you press something.</p>
+
+<h2>Five sounds that many games share</h2>
+<p>Sound is air that shakes. When it shakes 880 times a second you hear a high beep, and at 60 times a second you hear a low buzz. So a sound effect can be written down as a few numbers: where it starts, where it ends and how long it takes.</p>
+<div class="snds five" data-long="0.6">
+  <button class="snd" type="button" data-snd="point"><b>Point</b> 880 shakes a second, for 0.07 seconds. In most games it plays when your score goes up.</button>
+  <button class="snd" type="button" data-snd="hit"><b>Hit</b> 220 shakes, for 0.05 seconds. The ball in Pong and Breakout.</button>
+  <button class="snd" type="button" data-snd="shoot"><b>Laser</b> From 1,200 down to 300 in a tenth of a second. Your shot in Invaders.</button>
+  <button class="snd" type="button" data-snd="lose"><b>Game over</b> From 300 down to 60 in half a second. Stack Tower and Maze Muncher.</button>
+  <button class="snd" type="button" data-snd="win"><b>Win</b> Four notes, each higher than the last: 523, 659, 784 and 1,047. Word Guesser and Minigolf.</button>
+</div>
+<p>In the pictures, time goes to the right and high notes are at the top. A whole picture is 0.6 seconds long, so most of these sounds are over before you can blink. The trick is the direction. A sound that falls feels like losing, and one that climbs feels like winning. The laser is only a very fast fall.</p>
+
+<h2>A pool ball is made of random numbers</h2>
+<p>A beep never sounds like two balls hitting each other. For that, Pool uses noise: a long list of random numbers, which sounds like a radio between two stations. A filter then lets only a small part of the noise through, for a very short time.</p>
+<div class="snds four" data-long="0.25">
+  <button class="snd" type="button" data-snd="soft"><b>Soft touch</b> The part of the noise around 3,200 to 4,100, for 0.05 seconds.</button>
+  <button class="snd" type="button" data-snd="hard"><b>Hard hit</b> The same click with the volume turned up four times.</button>
+  <button class="snd" type="button" data-snd="rail"><b>Cushion</b> Only what is below 260, so it sounds soft.</button>
+  <button class="snd" type="button" data-snd="pot"><b>Pocket</b> A deep knock below 140, and then a small rattle.</button>
+</div>
+<p>The faster the balls meet, the louder the click. And the game picks a new spot between 3,200 and 4,100 every time, so no two clicks are quite the same. Press Soft touch a few times and listen.</p>
+
+<h2>An engine is two notes</h2>
+<p>The engine in Apex GP never stops while you drive. It is two notes at once, and one of them always shakes exactly half as fast as the other. The harder the engine turns, the higher they go. When you change gear, the engine gets a rest and the note drops. Drag the slider slowly and count the six gears.</p>
+<div class="toy" id="engine">
+  <dl class="dials"><div><dt>Speed</dt><dd><span id="kmh">0</span> km/h</dd></div><div><dt>Gear</dt><dd id="gear">1</dd></div><div><dt>Shakes a second</dt><dd id="hz">144 + 72</dd></div></dl>
+  <div class="revs"></div>
+  <label>Drag to drive<input id="speed" type="range" min="0" max="239" step="1" value="0"></label>
+  <button class="go" type="button" id="key">Start the engine</button>
+</div>
+
+<h2>Every thief has its own call</h2>
+<p>Each place in Hot Dog Rush has its own thief, and you hear it before it gets to your hot dogs. The seagull at the harbour is one rising note and one falling note, three times in a row. The mustard is noise again, through a filter that climbs for as long as you squeeze.</p>
+<div class="snds four" data-long="0.6">
+  <button class="snd" type="button" data-snd="gull"><b>Seagull</b> 1,250 up to 1,750 and down to 950, three times.</button>
+  <button class="snd" type="button" data-snd="crab"><b>Crab</b> Six tiny ticks of noise, for the quick feet of the thief at the beach.</button>
+  <button class="snd" type="button" data-snd="ufo"><b>UFO</b> Two big slides up and two small ones. It waits on the Moon.</button>
+  <button class="snd" type="button" data-snd="squirt"><b>Mustard</b> Hold it down.</button>
+</div>
+
+<h2>A whole song in one line</h2>
+<p>The first level of Rhythm Jumper is called First Beat. This is its song, as it stands in the game:</p>
+<p class="codeline">{ root: 45, scale: 'minor', prog: [0, 5, 3, 4], drums: 'house', bass: '1...1...1...1.8.', lead: 'square', arp: 0 }</p>
+<p>The line says which note the song stands on, which four chords it goes round, which drums play and what the bass does: a number is a note and a dot is a rest. The game does the rest while you jump. All 15 songs together take up 1,852 letters and signs.</p>
+<div class="toy" id="song">
+  <button class="go" type="button" id="play">Play the song</button>
+  <div class="rows">
+    <div class="row" data-part="tune"><button type="button" aria-pressed="true">Tune</button></div>
+    <div class="row" data-part="chords"><button type="button" aria-pressed="true">Chords</button></div>
+    <div class="row" data-part="bass"><button type="button" aria-pressed="true">Bass</button></div>
+    <div class="row" data-part="hat"><button type="button" aria-pressed="true">Hi-hat</button></div>
+    <div class="row" data-part="clap"><button type="button" aria-pressed="true">Clap</button></div>
+    <div class="row" data-part="kick"><button type="button" aria-pressed="true">Kick</button></div>
+  </div>
+  <p class="muted">Tap a name to switch that part off and on.</p>
+</div>
+<p>Look at the line again: the tune is not in it. The game puts one note of the tune on every jump of the level. First Beat has 34 jumps, so its tune has 34 notes. If you jump when you hear a note, you jump at the right moment.</p>
+
+<h2>The one game with sound clips</h2>
+<p>Wingsuit is the exception. The helicopter at the start and the wind are two ready-made clips, 13 seconds together. They weigh 2.25 MB. The code of 30 other jurtu games, without the parts they share, weighs 2.22 MB in all. So a game that makes its own sounds has much less to load, and that helps most on a slow phone.</p>
+
+<h2>Why it stays quiet until you tap</h2>
+<p>Browsers don't let a page make noise before you tap it or press a key, so that no website can shout at you in class. iPhones and iPads are the strictest: only the moment your finger lifts counts. So the first thing jurtu does when you tap is play one silent sound, far too short to hear. After that, the games may make noise.</p>
+
+<h2>Hear them in the games</h2>
+<p><a href="../games/rhythm.html">Rhythm Jumper</a> · <a href="../games/pool.html">Pool</a> · <a href="../games/gp.html">Apex GP</a> · <a href="../games/hotdog.html">Hot Dog Rush</a> · <a href="../games/invaders.html">Invaders</a> · <a href="../games/wingsuit-guide.html">Wingsuit</a></p>
+<p class="muted">Every number on this page was read from the code of the games on 28 December 2026.</p>
+<h2>More stories</h2>
+<p>{% include story-links.html skip="game-sounds" %}</p>
+<p class="muted"><a href="../about.html">About</a> · <a href="../whats-new.html">What's new</a> · <a href="../quiz/">Quiz archive</a> · <a href="../contact.html">Contact</a> · <a href="../terms.html">Terms</a> · <a href="../privacy.html">Privacy policy</a></p>
+</main>
+</body>
+</html>

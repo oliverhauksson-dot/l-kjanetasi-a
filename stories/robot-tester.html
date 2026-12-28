@@ -1,0 +1,138 @@
+---
+---
+<!doctype html>
+<html lang="en">
+<head>
+{% include head-top.html %}
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How a Robot Tests Every Level of a Game | jurtu.com</title>
+<meta name="description" content="Build a small level and a robot tries it at once. How Rhythm Jumper checks 15 levels and 928 jumps in less than a second, and an endless mode while you play.">
+<meta name="robots" content="index, follow, max-image-preview:large">
+{% include head-end.html root="../" %}
+<link rel="stylesheet" href="../page.css?v={{ site.time | date: '%s' }}">
+<link rel="stylesheet" href="../css/stories.css?v={{ site.time | date: '%s' }}">
+<script src="../js/stories/kit.js?v={{ site.time | date: '%s' }}" defer></script>
+<script src="../js/stories/robot-tester.js?v={{ site.time | date: '%s' }}" defer></script>
+<meta property="og:site_name" content="jurtu.com">
+<meta property="og:title" content="How a Robot Tests Every Level of a Game">
+<meta property="og:description" content="Build a small level and a robot tries it at once. How Rhythm Jumper checks 15 levels and 928 jumps in less than a second, and an endless mode while you play.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://jurtu.com/stories/robot-tester.html">
+<meta property="og:image" content="https://jurtu.com/images/stories/robot-tester.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A small robot jumps over two spikes, and a dotted line shows its way through the level">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://jurtu.com/stories/robot-tester.html">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    {
+      "@type": "ListItem",
+      "position": 1,
+      "name": "jurtu.com",
+      "item": "https://jurtu.com/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 2,
+      "name": "How the games work",
+      "item": "https://jurtu.com/stories/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 3,
+      "name": "A robot plays every level first",
+      "item": "https://jurtu.com/stories/robot-tester.html"
+    }
+  ]
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Article",
+  "headline": "A robot plays every level first",
+  "description": "Build a small level and a robot tries it at once. How Rhythm Jumper checks 15 levels and 928 jumps in less than a second, and an endless mode while you play.",
+  "image": "https://jurtu.com/images/stories/robot-tester.jpg",
+  "datePublished": "2026-12-28",
+  "dateModified": "2026-12-28",
+  "inLanguage": "en",
+  "mainEntityOfPage": "https://jurtu.com/stories/robot-tester.html",
+  "author": {
+    "@type": "Organization",
+    "name": "jurtu.com",
+    "url": "https://jurtu.com/about.html"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "name": "jurtu.com",
+    "url": "https://jurtu.com/",
+    "logo": "https://jurtu.com/icons/icon-192.png"
+  }
+}
+</script>
+</head>
+<body>
+<main data-story="robot-tester">
+{% include nav.html root="../" to="stories/" back="◀ ALL STORIES" %}
+<h1>A robot plays every level first</h1>
+<p>You open <a href="../games/rhythm.html">Rhythm Jumper</a> and see a loading bar for a moment. While you wait, a robot plays the game. It runs through all 15 levels, makes 928 jumps and hears more than 16 minutes of music. That takes it less than a second. If a level had a spot that nobody can get past, the robot would be the first to crash there.</p>
+
+<h2>Build something for the robot</h2>
+<p>Pick a piece and tap one of the 16 places. The robot tries your level at once. The gold circles show where it presses the button, and the letters in the floor are what you wrote.</p>
+<div class="toy">
+  <canvas data-el="level" role="img" aria-label="A small level with the way of the robot through it."></canvas>
+  <div class="slots" data-el="slots" role="group" aria-label="The 16 places of the bar"></div>
+  <div class="tools" data-el="tools" role="group" aria-label="Pieces to build with">
+    <button type="button" data-v="s" aria-pressed="true"><b>s</b>Spike</button>
+    <button type="button" data-v="d" aria-pressed="false"><b>d</b>Two spikes</button>
+    <button type="button" data-v="b" aria-pressed="false"><b>b</b>Block</button>
+    <button type="button" data-v="p" aria-pressed="false"><b>p</b>Gap</button>
+    <button type="button" data-v="u" aria-pressed="false"><b>u</b>Step up</button>
+    <button type="button" data-v="n" aria-pressed="false"><b>n</b>Step down</button>
+    <button type="button" data-v="^" aria-pressed="false"><b>^</b>Jump pad</button>
+    <button type="button" data-v="X" aria-pressed="false"><b>X</b>Saw</button>
+  </div>
+  <p class="say long" data-el="told" aria-live="polite"></p>
+  <label>The robot presses <output></output><input data-el="late" type="range" min="-160" max="160" step="5" value="0"></label>
+  <div class="btns"><button class="go" type="button" data-el="dice">Random bar</button><button class="soft" type="button" data-el="clear">Empty bar</button></div>
+</div>
+<p>This is really how the levels are made. A level is a piece of text, 16 letters for every bar of music. The first level begins like this:</p>
+<p class="codeline">.... .... .... ....<br>.... .... c... ....<br>s.c. .... .... ....<br>s... .... .... ....</p>
+
+<h2>The robot is blind</h2>
+<p>It never sees a spike, and it doesn't have to. Most letters mean two things at once: "build this" and "press the button now". A spike always stands two places behind its letter. A jump is four places long, so that is right under its highest point. The robot presses at every letter that needs a jump, and then we only have to look whether it is still alive.</p>
+<p>That is also why two spikes in a row don't work. When the second letter says "press", the robot is still in the air from the first one.</p>
+
+<h2>Faster music, stronger gravity</h2>
+<p>A jump always takes exactly one beat, in the slowest song and in the fastest. For that the game has to change the laws of nature a little. When the music gets faster, everything falls faster too. In the last level gravity is twice as strong as in the first one, and still every jump lands on the beat.</p>
+
+<h2>How late can you be?</h2>
+<p>The robot is always on time. You are not. So we made the robot sloppy: it pressed every button of a whole level a little too late, and then a little later still, until it crashed. Then we did the same with pressing too early. You can try it with the slider in the box.</p>
+<div class="tablewrap"><table class="facts">
+<tr><th>Level</th><th class="n">Beats a minute</th><th class="n">Too early</th><th class="n">Too late</th></tr>
+<tr><td>1. First Beat</td><td class="n">118</td><td class="n">101 ms</td><td class="n">110 ms</td></tr>
+<tr><td>9. Step Machine</td><td class="n">142</td><td class="n">82 ms</td><td class="n">71 ms</td></tr>
+<tr><td>15. Final Frequency</td><td class="n">170</td><td class="n">62 ms</td><td class="n">65 ms</td></tr>
+</table></div>
+<p>A blink of the eye usually takes longer than any of these numbers. But the game is a little kinder than it looks. If you press up to a tenth of a second before you land, it remembers that and jumps as soon as you touch the ground. And if you have just run off an edge, you can still jump for another 70 milliseconds, although there is nothing under your feet.</p>
+
+<h2>Endless needs the robot most</h2>
+<p>Nobody can write a level that never ends. In Endless the game rolls dice instead. It has 191 different bars to choose from and hangs one behind the other. But a bar that is fine after one neighbour can be impossible after another. So the robot runs through every new bar before it comes onto your screen. About one in ten is thrown away, and you never hear about it.</p>
+<p>Could the game just throw letters around? The button "Random bar" does that, on every second place, and the robot gets through about 44 of 100. With letters on every place it is fewer than 4 of 100, because there is never time to land. Good levels are rare, so it helps to have somebody who can try very many very fast.</p>
+
+<h2>What else it is good for</h2>
+<p>The game keeps the robot's path. The rings and most of the coins hang exactly where it flew. And when you practise, the green checkpoints stand where the robot had both feet on the ground and nothing to do for a moment.</p>
+
+<h2>Now you</h2>
+<p><a href="../games/rhythm.html">Rhythm Jumper</a> · <a href="../games/runner.html">Ski Runner</a> · <a href="../games/lights.html">Start Lights</a></p>
+<p class="muted">Every number on this page was read from the code of the game, or measured with it, on 28 December 2026.</p>
+<h2>More stories</h2>
+<p>{% include story-links.html skip="robot-tester" %}</p>
+<p class="muted"><a href="../about.html">About</a> · <a href="../whats-new.html">What's new</a> · <a href="../quiz/">Quiz archive</a> · <a href="../contact.html">Contact</a> · <a href="../terms.html">Terms</a> · <a href="../privacy.html">Privacy policy</a></p>
+</main>
+</body>
+</html>
