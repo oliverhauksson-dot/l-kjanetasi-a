@@ -65,6 +65,13 @@
     ['number1', '🥇', 'Number one', 'Be #1 on any leaderboard.', () => !!P.flags.number1],
     ['challenger', '📨', 'Challenger', 'Send a challenge to a friend.', () => P.sent >= 1],
     ['rival', '⚔️', 'Rival', 'Beat a friend\'s challenge.', () => P.beat >= 1],
+    // Jurtu Rivals. The leaderboard server works out who has these (prizes() in leaderboard/worker.js), and A.earn() below puts them here.
+    ['rivalfirst', '🤝', 'First rivalry', 'Finish a week against a friend in Jurtu Rivals.', () => !!P.flags.rivalfirst],
+    ['rivalwon', '🎖️', 'Rivalry won', 'Win a week in Jurtu Rivals.', () => !!P.flags.rivalwon],
+    ['rivalsweep', '🧹', 'Clean sweep', 'Win a week 5–0 in Jurtu Rivals.', () => !!P.flags.rivalsweep],
+    ['rivalback', '🪃', 'Comeback', 'Be behind on Sunday and still win the week in Jurtu Rivals.', () => !!P.flags.rivalback],
+    ['rivalhat', '🎩', 'Hat-trick', 'Win three weeks in a row in Jurtu Rivals.', () => !!P.flags.rivalhat],
+    ['rivalold', '🦕', 'Old rivals', 'Play ten weeks against the same friend in Jurtu Rivals.', () => !!P.flags.rivalold],
     ['snake', '🐍', 'Long snake', 'Eat 25 fruit in one game of Snake.', () => !!P.flags.snake],
     ['stack', '🏙️', 'Skyscraper', 'Stack 25 blocks in Stack Tower.', () => !!P.flags.stack],
     ['ace', '⛳', 'Hole in one', 'Get a hole in one in Minigolf.', () => !!P.flags.ace],
@@ -134,6 +141,14 @@
   const flush = () => { const w = waiting; waiting = []; w.forEach((m, i) => setTimeout(() => toast(...m), i * 350)); };
   A.toast = toast; // For js/tv.js: "You are on Jurtu TV!".
   const announce = (list) => list.forEach((bid) => { const b = badge(bid); toast(b[1], 'Badge unlocked: ' + b[2], b[3]); });
+  // For js/rivals.js: a badge's line in BADGES, and the badges that the server says this player has. quiet: those that the page tells about itself.
+  A.badge = badge;
+  A.earn = (ids, quiet) => {
+    reload();
+    if (ids.every((bid) => P.flags[bid])) return;
+    ids.forEach((bid) => { P.flags[bid] = true; });
+    announce(check().filter((bid) => !quiet.includes(bid)));
+  };
 
   /* ---------- A friend's challenge ---------- */
   // A link like ?play=stack&beat=40&from=OLIVER (or ?daily&on=2026-11-21&beat=...) from the "Challenge a friend" button.
@@ -270,7 +285,9 @@
     rbox.querySelector('.dtag').textContent = 'JURTU RIVALS';
     rbox.querySelector('h2').textContent = 'You against ' + (on.length > 1 ? on.length + ' friends' : name);
     $('#rbline').textContent = line; $('#rbplay').textContent = go;
-    $('#rbpics').replaceChildren(A.pic(me.name, see.pics[me.name]), A.pic(name, see.pics[name]));
+    const last = see.past.find((p) => p.name === name && p.me !== null); // Who lost it wears the fish, as on the Rivals page.
+    const face = (who, fish) => { const s = el('span', fish ? 'fish' : ''); s.append(A.pic(who, see.pics[who])); return s; };
+    $('#rbpics').replaceChildren(face(me.name, last && last.me < last.them), face(name, last && last.me > last.them));
   }
 
   /* ---------- My profile page ---------- */

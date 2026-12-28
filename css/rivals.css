@@ -19,11 +19,12 @@
 
 /* ---------- The two players ---------- */
 /* The light behind them is painted on a bigger box: it begins higher, under the top line, and is as wide as the phone. --out: how far
-   it goes out of the page on both sides, --up: how much higher it begins, --mid: where the middle of a pic is. */
+   it goes out of the page on both sides, --up: how much higher it begins, --down: how much lower it ends, --mid: where the middle of
+   a pic is. */
 .rvvs {
-  --out: 16px; --up: 74px; --mid: 52px;
+  --out: 16px; --up: 74px; --down: 38px; --mid: 52px;
   position: relative; display: grid; grid-template-columns: 112px 1fr 112px; align-items: start; justify-items: center; overflow: hidden;
-  margin: calc(var(--up) * -1) calc(var(--out) * -1) -26px; padding: calc(var(--up) + 8px) calc(var(--out) + 2px) 28px; pointer-events: none;
+  margin: calc(var(--up) * -1) calc(var(--out) * -1) calc(2px - var(--down)); padding: calc(var(--up) + 8px) calc(var(--out) + 2px) var(--down); pointer-events: none;
   background:
     radial-gradient(calc(var(--mid) * 2.9) calc(var(--mid) * 2.3) at calc(var(--out) + var(--mid) - 12px) calc(var(--up) + var(--mid)), rgba(47, 107, 255, .5), transparent),
     radial-gradient(calc(var(--mid) * 2.9) calc(var(--mid) * 2.3) at calc(100% - var(--out) - var(--mid) + 12px) calc(var(--up) + var(--mid)), rgba(224, 53, 110, .5), transparent);
@@ -40,8 +41,9 @@ button.rvside { cursor: pointer; }
 .rvring.gold { --c: var(--gold); }
 .rvring.none { --c: transparent; border: 2.5px dashed rgba(255, 107, 154, .75); display: grid; place-items: center; font: 44px/1 var(--display); color: var(--them); }
 .rvside em { position: absolute; right: -2px; bottom: 0; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--ink); color: var(--on); box-shadow: 0 0 0 3px var(--bg); }
-.rvside em svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-.rvside:focus-visible, .rvrow:focus-visible, .rvgo:focus-visible, .rvalso:focus-visible, .rvtile:focus-visible, .rvpics button:focus-visible, .rvwho button:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+.rvside em.new { background: var(--gold); }
+:is(.rvside, .rvlocked) em svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.rvside:focus-visible, .rvrow:focus-visible, .rvgo:focus-visible, .rvalso:focus-visible, .rvtile:focus-visible, .rvwear:focus-visible, .rvpics button:focus-visible, .rvwho button:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
 .rvbig { display: flex; align-items: center; gap: 9px; height: 104px; font: 41px/1 var(--display); letter-spacing: -1px; white-space: nowrap; color: var(--ink); }
 .rvbig i { font-style: normal; font-size: 22px; color: var(--muted); }
 .rvbig .w { color: var(--gold); }
@@ -121,6 +123,20 @@ button.rvrow { cursor: pointer; }
 .rvhead { margin: 4px 0 0; padding: 0; border: 0; text-align: center; text-wrap: balance; font: 21px/1.25 var(--display); letter-spacing: 0; color: var(--gold); text-shadow: 0 0 24px rgba(243, 207, 124, .5); overflow-wrap: anywhere; }
 .rvhead.lost { color: var(--them); text-shadow: 0 0 24px rgba(255, 107, 154, .5); }
 .rvhead.draw { color: var(--ice); text-shadow: none; }
+/* What the week has brought: a new pic over the whole width, and under it the badges, two beside each other. */
+.rvprizes { display: grid; gap: 8px; }
+.rvprizes > div:not(.rvprize) { display: flex; flex-wrap: wrap; gap: 8px; }
+.rvprize { flex: 1 1 140px; display: grid; justify-items: center; align-content: start; gap: 7px; padding: 13px 12px 14px; border: 1px solid rgba(243, 207, 124, .55); border-radius: 14px; background: var(--glass); text-align: center; }
+.rvprize small { font: 9px/1.3 var(--display); letter-spacing: .5px; color: var(--muted); }
+.rvprize i { font: 34px/1.1 var(--body); }
+.rvprize b { font: 13px/1.3 var(--display); color: var(--gold); }
+.rvprize span { font-size: 13px; line-height: 1.4; color: var(--ice); text-wrap: balance; }
+.rvprize.face { grid-template-columns: 68px 1fr auto; align-items: center; justify-items: start; gap: 14px; text-align: left; }
+.rvprize.face .pic { width: 68px; height: 68px; }
+.rvprize.face p { display: grid; gap: 6px; }
+.rvprize.face b { font-size: 16px; }
+.rvwear { min-height: 44px; padding: 0 14px; border: 0; border-radius: 10px; cursor: pointer; font: 11px/1.2 var(--display); color: #1c1300; background: var(--gold); }
+.rvwear:disabled { padding: 0; cursor: default; color: var(--gold); background: none; }
 .rvparty { position: absolute; z-index: 3; left: 0; right: 0; top: 0; height: 620px; overflow: hidden; pointer-events: none; }
 .rvparty i { position: absolute; top: -20px; width: 8px; height: 14px; border-radius: 2px; background: var(--c); animation: rvfall var(--t) var(--d) cubic-bezier(.3, .3, .6, 1) both; }
 @keyframes rvfall { from { transform: translate3d(0, 0, 0) rotate(0); opacity: 1; } 80% { opacity: 1; } to { transform: translate3d(var(--x), 640px, 0) rotate(var(--r)); opacity: 0; } }
@@ -139,10 +155,22 @@ button.rvrow { cursor: pointer; }
 .rvfields input::placeholder { color: #6f83b3; }
 .rvfields input:focus { outline: none; border-color: var(--cyan); box-shadow: 0 0 0 3px rgba(127, 178, 255, .25); }
 .rvpics { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 9px; }
-.rvpics button { padding: 3px; border: 0; border-radius: 50%; background: none; cursor: pointer; aspect-ratio: 1; box-shadow: 0 0 0 1px transparent; transition: transform .12s; }
+.rvpics button { position: relative; padding: 3px; border: 0; border-radius: 50%; background: none; cursor: pointer; aspect-ratio: 1; box-shadow: 0 0 0 1px transparent; transition: transform .12s; }
 .rvpics .pic { width: 100%; height: 100%; }
 .rvpics button[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--gold), 0 0 18px -3px var(--gold); }
 .rvpics.big { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+/* A word on the edge of a pic: one that is new, the next one to win, and what the golden snake takes. */
+.rvpics .new::after, .rvlocked small { content: "NEW"; position: absolute; left: 50%; bottom: -5px; transform: translateX(-50%); padding: 5px 8px 4px; border-radius: 99px; font: 9px/1 var(--display); white-space: nowrap; color: #1c1300; background: var(--gold); box-shadow: 0 0 0 3px var(--bg); }
+.rvlocked { display: grid; gap: 14px; padding: 16px 14px 20px; border: 1px solid var(--edge); border-radius: 14px; background: var(--glass); }
+.rvlocked h2 { margin: 0 0 -8px; padding: 0; border: 0; font-size: 13px; color: var(--ink); }
+.rvlocked p { font-size: 14px; line-height: 1.5; color: var(--ice); }
+.rvlocked ul { list-style: none; margin: 0; padding: 0; }
+.rvlocked li { position: relative; padding: 3px; aspect-ratio: 1; border-radius: 50%; }
+.rvlocked li .pic { filter: grayscale(1) brightness(.42); }
+.rvlocked .lit { box-shadow: 0 0 0 1.5px var(--gold); }
+.rvlocked .lit .pic { filter: brightness(.72) saturate(.8); }
+.rvlocked em { position: absolute; inset: 0; display: grid; place-items: center; color: var(--ice); }
+.rvlocked em svg { width: 26%; height: 26%; }
 @media (hover: hover) { .rvpics button:hover { transform: scale(1.06); } }
 
 /* Under the Game over box of a try: the game's own row, and how the match stands. */
@@ -167,6 +195,9 @@ button.rvrow { cursor: pointer; }
 .rv.in .rvvs > :last-child { animation: rvright .5s cubic-bezier(.2, .9, .3, 1.15) both; }
 .rv.in .rvvs > .rvbig { animation: rvpop .45s .18s cubic-bezier(.2, .9, .3, 1.3) both; }
 .rv.in .rvrows:not(.small) > * { animation: rvup .36s calc(.12s + var(--i, 0) * .05s) ease-out both; }
+.rv.in .rvprize { animation: rvpop .45s .75s cubic-bezier(.2, .9, .3, 1.3) both; }
+.rv.in .rvhead ~ .rvvs .fish::after { animation: rvfish .6s .5s cubic-bezier(.2, .9, .3, 1.3) both; } /* It lands on the head of who lost. */
+@keyframes rvfish { from { transform: translateY(-80px) rotate(-40deg); opacity: 0; } }
 @keyframes rvleft { from { transform: translateX(-60px); opacity: 0; } }
 @keyframes rvright { from { transform: translateX(60px); opacity: 0; } }
 @keyframes rvpop { from { transform: scale(.5); opacity: 0; } }
@@ -176,7 +207,7 @@ button.rvrow { cursor: pointer; }
   .rvpage { gap: 18px; }
   .rvbar h1 { font-size: 21px; }
   .rv { gap: 16px; }
-  .rvvs { --mid: 66px; --up: 96px; --out: 150px; grid-template-columns: 140px 1fr 140px; }
+  .rvvs { --mid: 66px; --up: 96px; --down: 64px; --out: 150px; grid-template-columns: 140px 1fr 140px; }
   .rvside { width: 140px; }
   .rvring { width: 132px; height: 132px; }
   .rvbig { height: 132px; font-size: 58px; gap: 14px; }
@@ -221,7 +252,7 @@ button.rvrow { cursor: pointer; }
   .rvrow b.long { font-size: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .rv.in .rvvs > *, .rv.in .rvrows:not(.small) > * { animation: none !important; }
+  .rv.in .rvvs > *, .rv.in .rvrows:not(.small) > *, .rv.in .rvprize, .rv.in .rvhead ~ .rvvs .fish::after { animation: none !important; }
   .rvparty { display: none; }
   .rvgo, .rvgo:hover, .rvpics button, .rvpics button:hover { transition: none; transform: none; }
 }
