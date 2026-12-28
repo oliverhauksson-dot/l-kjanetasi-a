@@ -69,8 +69,6 @@ const GAMES = {
   stickswing: { max: 40, noBoard: true }, // Stick Swing: how many of its 40 levels are cleared. No leaderboard, the same as Dunk Duel.
   hotdog: { max: 100000, noBoard: true }, // Hot Dog Rush: the most money made in one day, in dollars. No leaderboard either.
   reactionchain: { max: 10000, noBoard: true }, // Reaction Chain: the longest chain of words said back. No leaderboard, because anybody could write the words down.
-  bottleflip: { max: 40, noBoard: true }, // Bottle Flip: how many of its 40 levels are cleared. No leaderboard, the same as Stick Swing.
-  bowling: { max: 300, noBoard: true }, // Jurtu Bowling: the points in one game. No leaderboard, the same as Dunk Duel.
   manhattan: { max: 0, noBoard: true }, // Manhattan Landscape: a 3D city to look around in, without points. It is here so its plays and likes are counted.
   territory: { max: 1000000, noBoard: true }, // Territory.io: 1 a square of land captured and 100 a knock-out, x2 on Normal and x3 on Hard. Endless, so the cap is generous. noBoard: the site shows no leaderboard for it, so it is never in the news either.
   fliprider: { max: 40000 }, // Flip Rider: the total of the best points on its 20 levels, at most 2000 a level.
