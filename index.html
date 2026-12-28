@@ -86,7 +86,7 @@
           "name": "Where are my scores saved?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Your best scores are saved in your own browser on your device. With a leaderboard name and PIN they are also saved with your name, so they follow you to your other devices. So does how far you are in Flip Rider, Stick Swing, Hot Dog Rush and Fishing. Without a name, clearing your browser data resets them."
+            "text": "Your best scores are saved in your own browser on your device. With a leaderboard name and PIN they are also saved with your name, so they follow you to your other devices. So does how far you are in Flip Rider, Stick Swing, Hot Dog Rush, Tower Defense and Fishing. Without a name, clearing your browser data resets them."
           }
         },
         {
@@ -110,7 +110,7 @@
           "name": "Can I challenge a friend?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Yes, in most games. At game over, tap Challenge a friend and send the link. Your friend sees your score and plays the same game to beat it."
+            "text": "Yes, in most games. At game over, tap Challenge a friend and send the link. Your friend sees your score and plays the same game to beat it. Want a longer fight? In Jurtu Rivals you play a friend for a whole week."
           }
         },
         {
@@ -214,6 +214,18 @@
       </section>
     </div>
 
+    <!-- Jurtu Rivals has its own page (rivals/index.html). js/progress.js says here how much is left of the match you are in. data-rivals:
+         the box is hidden until the leaderboard server has Rivals (js/sidebar.js). -->
+    <section class="rivalbox" id="rivals" data-cats="friends" data-rivals>
+      <div class="rbpics" id="rbpics" aria-hidden="true"><img class="pic" src="icons/pics/snake.svg" alt="" width="64" height="64" loading="lazy"><img class="pic" src="icons/pics/shark.svg" alt="" width="64" height="64" loading="lazy"></div>
+      <div>
+        <p class="dtag">JURTU RIVALS · NEW</p>
+        <h2>You against a friend</h2>
+        <p id="rbline">Five games, three tries in each, one week. Who wins the most games?</p>
+      </div>
+      <a class="pplay" id="rbplay" href="rivals/">▶ PLAY</a>
+    </section>
+
 {% include daily-box.html %}
 
     <!-- Jurtu TV (js/tv.js): plays the best runs of the day back, from the moves the players made. Take this block out to switch it off. -->
@@ -270,13 +282,13 @@
       <h3>Do the games work on phones?</h3>
       <p>Yes. Every game works on phones and tablets with touch controls (tap, swipe and drag), and on computers with the keyboard and mouse.</p>
       <h3>Where are my scores saved?</h3>
-      <p>Your best scores are saved in your own browser on your device. With a leaderboard name and PIN they are also saved with your name, so they follow you to your other devices. So does how far you are in Flip Rider, Stick Swing, Hot Dog Rush and Fishing. Without a name, clearing your browser data resets them.</p>
+      <p>Your best scores are saved in your own browser on your device. With a leaderboard name and PIN they are also saved with your name, so they follow you to your other devices. So does how far you are in Flip Rider, Stick Swing, Hot Dog Rush, Tower Defense and Fishing. Without a name, clearing your browser data resets them.</p>
       <h3>What is the Daily Challenge?</h3>
       <p>Every day there is one Word Ladder puzzle, the same for everyone: get from one word to another by changing one letter at a time, with every step a real word. A new ladder comes at midnight, and it gets a little harder through the week. You get one try a day.</p>
       <h3>What are streaks and badges?</h3>
       <p>Finish a game every day to build a daily streak (the flame at the top). You also earn badges for things like a hole in one in Minigolf, 100 words in Word Guesser or solving the Daily Word Ladder 3 days in a row. Tap My badges to see them all. They are saved on your device, and with a leaderboard name they follow you to your other devices too.</p>
       <h3>Can I challenge a friend?</h3>
-      <p>Yes, in most games. At game over, tap Challenge a friend and send the link. Your friend sees your score and plays the same game to beat it.</p>
+      <p>Yes, in most games. At game over, tap Challenge a friend and send the link. Your friend sees your score and plays the same game to beat it.<span data-rivals> Want a longer fight? In <a href="rivals/">Jurtu Rivals</a> you play a friend for a whole week.</span></p>
       <h3>Can I add jurtu.com to my home screen?</h3>
       <p>Yes. Tap Add to home screen on the front page (on iPhone: the Share button, then Add to Home Screen). It then opens like an app, and the games you have played work offline too.</p>
       <h3>Which games can I play?</h3>
@@ -336,7 +348,7 @@
     <div class="pbadges" id="pbadges"></div>
     <h3>Best scores</h3>
     <ol class="pbest" id="pbest"></ol>
-    <p class="pnote">Your streak, badges, best scores and how far you are in Flip Rider, Stick Swing, Hot Dog Rush and Fishing are saved on this device. With a leaderboard name and PIN they are also saved with your name, so they follow you to your other devices.</p>
+    <p class="pnote">Your streak, badges, best scores and how far you are in Flip Rider, Stick Swing, Hot Dog Rush, Tower Defense and Fishing are saved on this device. With a leaderboard name and PIN they are also saved with your name, so they follow you to your other devices.</p>
   </section>
 
   <section class="game" id="game" hidden>
