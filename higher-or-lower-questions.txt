@@ -1622,7 +1622,6 @@ positions (Ariana Grande) = 1 830 000 000 | File:ArianaGrande-byPhilipRomano2.jp
 Attention (Charlie Puth) = 2 730 000 000 | File:Charlie Puth 2017 (cropped).jpg | Photo: LG전자, CC BY 2.0
 Under the Bridge (Red Hot Chili Peppers) = 2 140 000 000 | File:RHCP Live in London 26 June 2022.jpg | Photo: Kreepin Deth, CC BY-SA 4.0
 Have You Ever Seen The Rain (Creedence Clearwater Revival) = 2 680 000 000 | File:Creedence Clearwater Revival 1968.jpg | Photo: Fantasy Records, Public domain
-Why'd You Only Call Me When You're High? (Arctic Monkeys) = 2 540 000 000 | File:Arctic Monkeys - Orange Stage - Roskilde Festival 2014.jpg | Photo: Bill Ebbesen, CC BY 3.0
 24K Magic (Bruno Mars) = 2 100 000 000 | File:BrunoMars24KMagicWorldTourLive (cropped).jpg | Photo: slgckgc, CC BY 4.0
 Jocelyn Flores (XXXTENTACION) = 2 540 000 000 | File:Xxxtentacion (cropped).jpg | Photo: State of Florida, Public domain
 SICKO MODE (Travis Scott) = 2 730 000 000 | File:TravisScott-byPhilipRomano.jpg | Photo: PhilipRomano, CC BY-SA 4.0
@@ -2319,7 +2318,6 @@ Promises (Calvin Harris, Sam Smith) = 1 280 000 000 | File:Calvin Harris - Press
 Pump It (Black Eyed Peas) = 1 240 000 000 | File:Black Eyed Peas performing at O2 Apollo Manchester Nov2018.jpeg | Photo: Matthew Waller, Public domain
 The Spins (Mac Miller) = 1 500 000 000 | File:Mac Miller 2017.jpg | Photo: Nicolas Völcker, CC BY-SA 4.0
 Purple Rain (Prince) = 1 030 000 000 | File:Prince promo picture (1988; cropped and retouched).png | Photo: Unknown authorUnknown author, based o…, Public domain
-Habits (Stay High) (Tove Lo) = 1 520 000 000 | File:Tove Lo (2) By Daniel Åhs Karlsson.jpeg | Photo: Daniel Åhs Karlsson, CC BY 3.0
 Feel It Still (Portugal. The Man) = 1 850 000 000 | File:PortugalTheMan2011.jpg | Photo: Christian Stipkovits, CC BY-SA 2.0
 Count on Me (Bruno Mars) = 1 050 000 000 | File:BrunoMars24KMagicWorldTourLive (cropped).jpg | Photo: slgckgc, CC BY 4.0
 9 to 5 (Dolly Parton) = 975 000 000 | File:Young-Dolly-Parton.jpg | Photo: David Gahr, Public domain
@@ -2407,6 +2405,8 @@ Vete (Bad Bunny) = 1 220 000 000 | File:Bad Bunny 2019 by Glenn Francis (cropped
 In Your Eyes (The Weeknd) = 1 180 000 000 | File:The Weeknd Portrait by Brian Ziff.jpg | Photo: Brian Ziff, CC BY-SA 4.0
 Wild Ones (Flo Rida, Sia) = 1 360 000 000 | File:Flo Rida (55415823772) (cropped).jpg | Photo: Gage Skidmore from Peoria, AZ, United…, CC BY-SA 4.0
 Torn (Natalie Imbruglia) = 1 250 000 000 | File:Natalie Imbruglia at Donauinselfest2015 04.jpg | Photo: Manfred Werner (Tsui), CC BY-SA 3.0
+Jailhouse Rock (Elvis Presley) = 716 000 000 | File:Elvis Presley Publicity Photo for The Trouble with Girls 1968.jpg | Photo: MGM, Public domain
+LA NOCHE DE ANOCHE (Bad Bunny, ROSALÍA) = 1 220 000 000 | File:Bad Bunny 2019 by Glenn Francis (cropped).jpg | Photo: Toglenn, CC BY-SA 4.0
 
 
 #====================================================================================================
