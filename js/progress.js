@@ -313,11 +313,10 @@
   function openProfile() {
     const me = A.player.get();
     $('#pname').textContent = me ? 'Playing as ' + me.name : 'No leaderboard name yet. Pick one in the Daily Challenge box.';
-    if (me) { // The profile pic. It is picked in Jurtu Rivals.
-      const pic = A.myPic(), a = el('a', '', pic ? 'Change pic' : 'Pick a profile pic');
-      a.href = 'rivals/#pics'; a.dataset.rivals = '';
-      if (pic) $('#pname').prepend(A.pic(me.name, pic));
-      $('#pname').append(' ', a);
+    if (me) {
+      const change = el('button', 'link', 'Change pic'); change.type = 'button'; change.dataset.rivals = '';
+      change.addEventListener('click', () => A.pickPic());
+      $('#pname').prepend(A.pic(me.name, A.myPic())); $('#pname').append(' ', change);
     }
     const n = liveStreak();
     const nudge = !P.total ? 'Finish any game to start your first streak.'

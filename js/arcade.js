@@ -614,14 +614,56 @@
     [name, pin].forEach((el) => el.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); go(); } }));
     return wrap;
   }
-  // A player's profile pic, picked in Jurtu Rivals (icons/pics/). Without one: the first letter of the name.
-  function picOf(name, pic) {
-    if (/^[a-z]+$/.test(pic || '')) { const i = new Image(); i.className = 'pic'; i.alt = ''; i.decoding = 'async'; i.src = ROOT + 'icons/pics/' + pic + '.svg'; return i; }
-    const s = document.createElement('span'); s.className = 'pic'; s.textContent = name.slice(0, 1); s.setAttribute('aria-hidden', 'true'); return s;
+  /* ---------- Profile pics ----------
+     Everybody on a leaderboard has one: a round drawing of somebody or something from the games (icons/pics/).
+     - A player picks it in the box of js/pics.js, and the server keeps it with the name.
+     - Who hasn't picked one gets one of FACES, always the same one for the same name.
+     - The golden snake can't be picked. Whoever is number 1 in Snake wears it, on every page, and loses it as soon as
+       somebody beats them. Then their own pic is back. js/crown.js knows who that is. */
+  const FACES = ['alien', 'shark', 'skier', 'ninja', 'fish', 'melon', 'helmet', 'cube', 'eight', 'golf'];
+  const GOLD = 'goldsnake';
+  const isGold = (name) => { const A = window.Arcade, c = A && A.champ && A.champ('snake', 10 * 60 * 1000); return !!c && c.name === name; };
+  function drawing(pic) {
+    const i = new Image(); i.className = 'pic'; i.alt = ''; i.decoding = 'async'; i.src = ROOT + 'icons/pics/' + pic + '.svg';
+    return i;
   }
-  // The pic of the player on this device, as the server or the Rivals page last said. arcade:pic holds it with the name: "OLIVER/snake".
+  // The pic of a player. pic: the one they picked, if any.
+  function picOf(name, pic) {
+    const own = /^[a-z]+$/.test(pic || '') && pic !== GOLD ? pic : FACES[[...name].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 0) % FACES.length];
+    const gold = isGold(name), i = drawing(gold ? GOLD : own);
+    if (gold) i.classList.add('gold');
+    i.dataset.who = name; i.dataset.own = own; // For paintPics().
+    return i;
+  }
+  // Draws the pics on the page again: all of them when the golden snake has moved, or one player's when they picked another one.
+  const paintPics = (name, pic) => $$('.pic[data-who]').forEach((i) => { if (!name || i.dataset.who === name) i.replaceWith(picOf(i.dataset.who, name ? pic : i.dataset.own)); });
+  // The pic that the player on this device picked, as the server last said. arcade:pic holds it with the name: "OLIVER/snake".
   const myPic = () => { const me = player.get(), [name, pic] = (readText('arcade:pic') || '').split('/'); return me && me.name === name ? pic : ''; };
-  const keepPic = (name, pic) => { try { if (pic) localStorage.setItem('arcade:pic', name + '/' + pic); else localStorage.removeItem('arcade:pic'); } catch (e) {} };
+  function keepPic(name, pic) {
+    if ((pic || '') === myPic()) return;
+    try { if (pic) localStorage.setItem('arcade:pic', name + '/' + pic); else localStorage.removeItem('arcade:pic'); } catch (e) {}
+    paintPics(name, pic); emit('pic', { name, pic });
+  }
+  // Opens the box to pick one (js/pics.js, which is only fetched when somebody wants it). Without a name the sign-in box comes first.
+  let picBox = null;
+  function pickPic(more) {
+    if (!player.get()) {
+      const words = whoNote === WRONG_PIN ? ['Type your PIN again', 'The PIN saved on this device is wrong.'] : ['Pick a name first', 'Your pic goes next to it on every leaderboard.'];
+      askSignIn(() => { if (!player.get()) return; if (boards && !boards.hidden) loadTab(); pickPic(more); }, words);
+      return;
+    }
+    if (window.Arcade.pics) { window.Arcade.pics.open(more); return; }
+    if (picBox) return; // It is on its way.
+    picBox = document.createElement('script'); picBox.src = ROOT + 'js/pics.js' + VERSION;
+    picBox.onload = picBox.onerror = () => { picBox.remove(); picBox = null; if (window.Arcade.pics) window.Arcade.pics.open(more); };
+    document.head.appendChild(picBox);
+  }
+  // A button for that. data-rivals: hidden until the server has pics (js/sidebar.js).
+  function picButton(cls, words) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.dataset.rivals = ''; b.textContent = words;
+    b.addEventListener('click', () => pickPic());
+    return b;
+  }
   // Paints a top 10 list into a .lb box.
   function paintBoard(el, title, { scores, total, me }, gid) {
     el.textContent = ''; el.hidden = false;
@@ -632,17 +674,23 @@
       el.appendChild(p);
     }
     if (!scores.length) { const p = document.createElement('p'); p.textContent = 'No scores yet. Be the first!'; el.appendChild(p); }
-    const ol = document.createElement('ol'), faces = scores.some((s) => s.pic); // If one of them has a pic, all get one, so the names stay in line.
+    const ol = document.createElement('ol');
     let mine = null;
     scores.forEach((s, i) => {
       const li = document.createElement('li');
       if (me && i + 1 === me.rank) { li.className = 'me'; mine = li; }
       [String(i + 1), s.name, fmt(gid, s.score)].forEach((t) => { const b = document.createElement('span'); b.textContent = t; li.appendChild(b); });
-      if (faces) { li.children[1].className = 'lbpic'; li.children[1].prepend(picOf(s.name, s.pic)); }
+      li.children[1].className = 'lbpic'; li.children[1].prepend(picOf(s.name, s.pic));
       ol.appendChild(li);
     });
     el.appendChild(ol);
     if (mine) ol.scrollTop = mine.offsetTop - ol.clientHeight / 2; // Scroll the list (not the page) to you.
+    // Under the list: your own pic, and the way to another one. A guest only sees it on the Leaderboard page: at game over they are asked for a name already.
+    const who = player.get();
+    if (!who && el !== blist) return;
+    const b = picButton('lbface', who ? 'Change pic' : 'Get your own pic');
+    if (who) b.prepend(picOf(who.name, myPic()));
+    el.appendChild(b);
   }
   function paintOffline(el, title) {
     el.textContent = ''; el.hidden = false;
@@ -755,7 +803,7 @@
     who.textContent = '';
     if (me) {
       const p = document.createElement('p');
-      p.append('Playing as ');
+      p.append(picOf(me.name, myPic()), 'Playing as ');
       const b = document.createElement('b'); b.textContent = me.name; p.append(b, '. Your scores, badges and levels save by themselves, on every device where you use this name.');
       const change = document.createElement('button'); change.className = 'link'; change.textContent = 'Switch player';
       change.addEventListener('click', () => {
@@ -763,7 +811,7 @@
         if (now && now.name === me.name) { leave(me); whoNote = ''; whoLeft = me.name; }
         paintWho(); paintDaily();
       });
-      who.append(p, change);
+      who.append(p, picButton('link', 'Change pic'), change);
       if (whoNote) { const n = document.createElement('p'); n.className = 'lbmsg'; n.textContent = whoNote; who.appendChild(n); }
       return;
     }
@@ -824,12 +872,14 @@
   // Opening the front page without a leaderboard name asks once per visit: sign in with a name and PIN, or play as a guest.
   // It waits for Google's cookie message (visitors in Europe), and stays away from links straight into a game, a challenge, the Daily or a board.
   const ASKED = 'arcade:signin-asked';
+  const BOXES = '#signin-pop, #pic-pop'; // The boxes that can be open over a game: this one, and the one to pick a pic (js/pics.js).
   let asked = false; // For a browser that keeps nothing (cookies off): otherwise it would ask before every Play again.
   // then: what to do once the box is gone (the next game, when "Play again" brought the box up). Answers true if the box opened.
-  function askSignIn(then) {
-    if (asked || player.get() || $('#signin-pop')) return false;
+  // words: the player tapped something that needs a name. These are its two lines then, and it comes however often it was here.
+  function askSignIn(then, words) {
+    if ((asked && !words) || player.get() || $('#signin-pop')) return false;
     asked = true;
-    try { if (sessionStorage.getItem(ASKED)) return false; sessionStorage.setItem(ASKED, '1'); } catch (e) {}
+    try { if (!words && sessionStorage.getItem(ASKED)) return false; sessionStorage.setItem(ASKED, '1'); } catch (e) {}
     const pop = document.createElement('div'); pop.id = 'signin-pop'; pop.className = 'signin-pop';
     pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-modal', 'true'); pop.setAttribute('aria-labelledby', 'signin-title');
     pop.innerHTML =
@@ -847,6 +897,7 @@
       '<button class="sguest" type="button">Just play as a guest</button>' +
       '<p class="snote">As a guest, your scores are saved on this device only.</p>' +
       '</form>';
+    if (words) [pop.querySelector('h2').textContent, pop.querySelector('.slead').textContent] = words;
     const form = pop.querySelector('form'), name = form.elements.name, pin = form.elements.pin;
     const msg = pop.querySelector('.smsg'), go = pop.querySelector('.sgo');
     name.value = player.lastName();
@@ -2242,8 +2293,8 @@
     if (!fsEl() && ownExit) { ownExit = false; if (!screen.hidden && isFull()) askFull(); fit(); return; }
     if (fsEl()) away = false;
     else if (isFull() && !screen.hidden && (away || !document.hasFocus())) { away = false; pause(); fit(); return; }
-    // Esc with the sign-in box open over the game: that was meant for the box, not for the game.
-    if (!fsEl() && isFull() && !screen.hidden && $('#signin-pop')) { const g = $('#signin-pop .sguest'); if (g) g.click(); fit(); return; }
+    // Esc with one of the boxes open over the game: that was meant for the box, not for the game.
+    if (!fsEl() && isFull() && !screen.hidden && $(BOXES)) { const g = $(BOXES).querySelector('.sguest'); if (g) g.click(); fit(); return; }
     if (!fsEl() && isFull()) { if (!screen.hidden) { if (askLeave()) fit(); else closeGame(); } else { screen.classList.remove('full'); paintFull(); } } else fit();
   };
   document.addEventListener('fullscreenchange', onFsChange);
@@ -2267,7 +2318,7 @@
   /* ---------- Input ---------- */
   const GAME_KEYS = ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
   document.addEventListener('keydown', (e) => {
-    if (screen.hidden || $('#signin-pop')) return; // With the sign-in box open, keys belong to the box (Esc closes it, not the game).
+    if (screen.hidden || $(BOXES)) return; // With one of the boxes open, keys belong to the box (Esc closes it, not the game).
     const onButton = document.activeElement && document.activeElement.tagName === 'BUTTON' && !$('#mem').contains(document.activeElement); // A card or answer button of the finished game keeps the focus after a click.
     if (document.activeElement && document.activeElement.tagName === 'INPUT') return; // Typing a leaderboard name.
     if (e.code === 'Escape') { if (phase === 'play' && game.esc && game.esc()) return; if (!askLeave()) closeGame(); return; } // esc(): a game can use Esc to close a box of its own first.
@@ -2428,7 +2479,9 @@
     // For js/rivals.js. openTry() has to be called right in the click, or the browser doesn't allow full screen.
     openTry(gid, t) { setFull(true); openGame(gid, null, t); },
     // again(error): is this an answer that means "try this again later"?
-    api, signIn, wrongPin, cleanName, oldName, pic: picOf, myPic, keepPic, again: (error) => AGAIN.test(error),
+    api, signIn, wrongPin, cleanName, oldName, again: (error) => AGAIN.test(error),
+    // The profile pics, see "Profile pics". pic(): a player's. drawing(): any of them, by its own name.
+    pic: picOf, drawing, myPic, keepPic, paintPics, isGold, pickPic,
     // For js/ticker.js: opens the Leaderboard page on one board (a game, or an Apex GP track). Front page only.
     boards: (bid) => { if (boards) openBoards(bid); },
     // For js/progress.js: the My badges screen gets a step in the browser's history too.
@@ -2455,7 +2508,7 @@
   // Without ?play=... in the address: with it the game that was just closed would open again.
   const reloadIfNewer = () => {
     if (!newer || home.hidden) return;
-    if ($('#signin-pop') || /^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName)) return; // Not while somebody is typing.
+    if ($(BOXES) || /^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName)) return; // Not while somebody is typing or picking.
     if (/[?&](play|board|daily|profile)\b/.test(location.search)) location.replace(location.pathname.replace(/^\/{2,}/, '/') + location.hash); else location.reload();
   };
   // quiet: only find out, without loading the page again.

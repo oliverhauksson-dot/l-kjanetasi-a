@@ -34,6 +34,8 @@ CORE.push('js/tv.js', 'tv/demo.json');
 CORE.push('js/ticker.js');
 // The world champion's crown in Snake (who wears it always comes from the internet; offline the last name heard of is shown).
 CORE.push('js/crown.js');
+// The box to pick a profile pic.
+CORE.push('js/pics.js');
 // Counts who is on the site right now, for the admin page (offline it does nothing).
 CORE.push('js/here.js');
 // The sidebar on the left of every page, with Home, search and the game categories.

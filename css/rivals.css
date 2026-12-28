@@ -35,15 +35,15 @@
 .rvside b { font: 11px/1.25 var(--display); letter-spacing: .4px; text-align: center; overflow-wrap: anywhere; }
 button.rvside { cursor: pointer; }
 .rvring { position: relative; display: block; width: 104px; height: 104px; padding: 4px; border-radius: 50%; box-shadow: 0 0 0 2.5px var(--c), 0 0 24px -4px var(--c); }
-.rvring .pic { width: 100%; height: 100%; font-size: 40px; }
+.rvring .pic { width: 100%; height: 100%; }
 .rvring.me { --c: var(--me); }
 .rvring.them { --c: var(--them); }
 .rvring.gold { --c: var(--gold); }
 .rvring.none { --c: transparent; border: 2.5px dashed rgba(255, 107, 154, .75); display: grid; place-items: center; font: 44px/1 var(--display); color: var(--them); }
 .rvside em { position: absolute; right: -2px; bottom: 0; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--ink); color: var(--on); box-shadow: 0 0 0 3px var(--bg); }
 .rvside em.new { background: var(--gold); }
-:is(.rvside, .rvlocked) em svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-.rvside:focus-visible, .rvrow:focus-visible, .rvgo:focus-visible, .rvalso:focus-visible, .rvtile:focus-visible, .rvwear:focus-visible, .rvpics button:focus-visible, .rvwho button:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+.rvside em svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.rvside:focus-visible, .rvrow:focus-visible, .rvgo:focus-visible, .rvalso:focus-visible, .rvtile:focus-visible, .rvwear:focus-visible, .rvwho button:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
 .rvbig { display: flex; align-items: center; gap: 9px; height: 104px; font: 41px/1 var(--display); letter-spacing: -1px; white-space: nowrap; color: var(--ink); }
 .rvbig i { font-style: normal; font-size: 22px; color: var(--muted); }
 .rvbig .w { color: var(--gold); }
@@ -53,7 +53,7 @@ button.rvside { cursor: pointer; }
 .rvwho { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 .rvwho button { width: 48px; height: 48px; padding: 3px; border: 0; border-radius: 50%; background: none; cursor: pointer; box-shadow: 0 0 0 1.5px var(--edge); color: var(--ice); font: 20px/1 var(--display); }
 .rvwho button[aria-pressed="true"] { box-shadow: 0 0 0 2.5px var(--them); }
-.rvwho .pic { width: 100%; height: 100%; font-size: 17px; }
+.rvwho .pic { width: 100%; height: 100%; }
 
 /* ---------- The five games ---------- */
 .rvrows { display: grid; gap: 7px; }
@@ -154,24 +154,7 @@ button.rvrow { cursor: pointer; }
 .rvfields input[name="name"]::placeholder { text-transform: none; }
 .rvfields input::placeholder { color: #6f83b3; }
 .rvfields input:focus { outline: none; border-color: var(--cyan); box-shadow: 0 0 0 3px rgba(127, 178, 255, .25); }
-.rvpics { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 9px; }
-.rvpics button { position: relative; padding: 3px; border: 0; border-radius: 50%; background: none; cursor: pointer; aspect-ratio: 1; box-shadow: 0 0 0 1px transparent; transition: transform .12s; }
-.rvpics .pic { width: 100%; height: 100%; }
-.rvpics button[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--gold), 0 0 18px -3px var(--gold); }
-.rvpics.big { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
-/* A word on the edge of a pic: one that is new, the next one to win, and what the golden snake takes. */
-.rvpics .new::after, .rvlocked small { content: "NEW"; position: absolute; left: 50%; bottom: -5px; transform: translateX(-50%); padding: 5px 8px 4px; border-radius: 99px; font: 9px/1 var(--display); white-space: nowrap; color: #1c1300; background: var(--gold); box-shadow: 0 0 0 3px var(--bg); }
-.rvlocked { display: grid; gap: 14px; padding: 16px 14px 20px; border: 1px solid var(--edge); border-radius: 14px; background: var(--glass); }
-.rvlocked h2 { margin: 0 0 -8px; padding: 0; border: 0; font-size: 13px; color: var(--ink); }
-.rvlocked p { font-size: 14px; line-height: 1.5; color: var(--ice); }
-.rvlocked ul { list-style: none; margin: 0; padding: 0; }
-.rvlocked li { position: relative; padding: 3px; aspect-ratio: 1; border-radius: 50%; }
-.rvlocked li .pic { filter: grayscale(1) brightness(.42); }
-.rvlocked .lit { box-shadow: 0 0 0 1.5px var(--gold); }
-.rvlocked .lit .pic { filter: brightness(.72) saturate(.8); }
-.rvlocked em { position: absolute; inset: 0; display: grid; place-items: center; color: var(--ice); }
-.rvlocked em svg { width: 26%; height: 26%; }
-@media (hover: hover) { .rvpics button:hover { transform: scale(1.06); } }
+.rvform .facepick { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 9px; } /* The rest of its looks is in css/arcade.css. */
 
 /* Under the Game over box of a try: the game's own row, and how the match stands. */
 .ovtry { width: min(100%, 372px); display: grid; gap: 8px; }
@@ -256,5 +239,5 @@ button.rvrow { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) {
   .rv.in .rvvs > *, .rv.in .rvrows:not(.small) > *, .rv.in .rvprize, .rv.in .rvhead ~ .rvvs .fish::after { animation: none !important; }
   .rvparty { display: none; }
-  .rvgo, .rvgo:hover, .rvpics button, .rvpics button:hover { transition: none; transform: none; }
+  .rvgo, .rvgo:hover { transition: none; transform: none; }
 }

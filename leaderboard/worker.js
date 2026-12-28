@@ -2073,11 +2073,12 @@ const RIVAL_LATE = 60 * 60 * 1000;
 const RIVAL_KEEP = 4;
 const RIVAL_OLD = 150; // Old matches that are sent to the page at most. All of them are read, because they all count for prizes().
 const RIVAL_LIMIT = 600; // What one visitor can save here in 10 minutes. A whole school counts as one visitor.
-// The profile pics. All of them are in PICS in js/rivals.js too. RIVAL_PICS are free. RIVAL_WINS are the ones to win, in this order: one for
+// The profile pics. All of them are in js/pics.js too. RIVAL_PICS are free. RIVAL_WINS are the ones to win, in this order: one for
 // every week with a win. A new one goes in at the end, and players who have won more weeks than there were pics have it right away.
-// RIVAL_GOLD is for winning all five games of a week. Never take one away that somebody may have.
+// Never take one away that somebody may have. The golden snake is in neither list, because nobody picks or keeps it: the site shows it
+// next to whoever is number 1 in Snake (picOf() in js/arcade.js).
 const RIVAL_PICS = ['snake', 'jurtu', 'alien', 'shark', 'skier', 'ninja', 'fish', 'melon', 'helmet', 'cube', 'eight', 'golf'];
-const RIVAL_WINS = ['hotdog', 'basket', 'wing', 'muncher', 'queen', 'police', 'golem', 'count'], RIVAL_GOLD = 'goldsnake';
+const RIVAL_WINS = ['hotdog', 'basket', 'wing', 'muncher', 'queen', 'police', 'golem', 'count'];
 const RIVAL_LETTERS = 'bcdfghjkmnpqrstvwxyz23456789'; // For the codes. No vowels, so a code is never a word.
 const RIVAL_TABLES = ['pics', 'rivalcodes', 'rivaltries', 'rivaloff']; // Those with a player's name in the column name, for the admin page's delete.
 const WEEK = 7 * 864e5, A_MONDAY = Date.parse('2026-12-21');
@@ -2207,7 +2208,7 @@ function prizes(rows, name) {
     if (me <= them) continue;
     give(badges, 'rivalwon');
     if (r.back) give(badges, 'rivalback');
-    if (me === 5) { give(badges, 'rivalsweep'); give(pics, RIVAL_GOLD); }
+    if (me === 5) give(badges, 'rivalsweep');
     if (hit) continue; // Two friends beaten in one week is still one week won.
     hit = true;
     if (++run >= 3) give(badges, 'rivalhat');
