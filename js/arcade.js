@@ -903,7 +903,7 @@
   // Best scores (localStorage "arcade:<board>"), the streak and badges ("arcade:progress", js/progress.js) and the Fishing
   // book ("arcade:fishbook") are kept on each device. With a leaderboard name they are also kept with the name on the server
   // (POST /api/profile in leaderboard/worker.js), so they follow the player to every phone and computer.
-  // How far the player got inside Flip Rider, Stick Swing, Hot Dog Rush and Tower Defense goes along too (see SAVES).
+  // How far the player got inside Flip Rider, Stick Swing, Hot Dog Rush, Tower Defense and Fishing goes along too (see SAVES).
   // sync() gets the server's copy, merges it with this device's (the better best score, the longer streak, every badge),
   // and saves the result on both sides. It runs on page load, after typing a name and PIN, and a few seconds after a game.
   // "arcade:synced-as" remembers whose scores this device holds. "Switch player" puts them away under that name and empties
@@ -1000,7 +1000,7 @@
      "arcade:saves-seen" keeps the save that this device and the server had in common last. It is only used when two saves are
      equally far (say, another bike was picked: the side that changed goes first), and to know if something has to go up.
      A new game: add it here, list its key in OWN_SAVES, and let the game read its save again when 'saves' comes. Its save must
-     say how far it is, also after "start over" (see starts), and stay small (these three are about 4,000 letters together):
+     say how far it is, also after "start over" (see starts), and stay small (these four are about 7,000 letters together):
      the server takes at most 20,000 for everything of a name. ok(): is it a save at all? */
   const COPY_MOST = 19000;
   const least = (x, y) => (num(x) > 0 && !(num(y) > 0 && num(y) < num(x)) ? num(x) : num(y)); // The shorter time. 0 is no time.
@@ -1035,6 +1035,14 @@
       const s = further(first, second, (s) => [met ? num(s.starts) : 0, num(s.served), total([s.own, s.up, s.ups]), total(s.days) || num(s.day), num(s.money)]);
       const starts = Math.max(num(first.starts), num(second.starts));
       return num(s.starts) < starts ? { ...s, starts } : s;
+    } },
+    // Fishing's adventure. Nothing in it is ever spent, so of every fish, mission and list it is the most of both. How it looks (the
+    // place, the bait and the aquarium) comes from the one that changed it most often (u). What the letters mean: js/games/fishing.js.
+    fishing: { key: 'arcade:fishing-save', ok: (s) => isObj(s.f) && isObj(s.m), both(first, second) {
+      const all = [first, second], f = {}, m = {}, both = (k) => [...new Set(all.flatMap((s) => (Array.isArray(s[k]) ? s[k] : [])))];
+      for (const [id, v] of all.flatMap((s) => Object.entries(s.f))) if (Array.isArray(v)) { const o = f[id] || [0, 0, 0]; f[id] = [Math.max(o[0], num(v[0])), Math.max(o[1], num(v[1])), least(o[2], v[2])]; }
+      for (const [k, v] of all.flatMap((s) => Object.entries(s.m))) m[k] = Math.max(num(m[k]), num(v));
+      return { ...further(first, second, (s) => [num(s.u)]), f, m, d: both('d'), n: both('n'), seen: both('seen'), r: Math.max(num(first.r), num(second.r)), rd: all.map((s) => String(s.rd || '')).sort()[1] };
     } },
     // The most stars of every challenge from both.
     tower: { key: 'arcade:tower-save', ok: (s) => isObj(s.stars), both(first, second) {
@@ -1119,11 +1127,11 @@
     writeJSON('arcade:outbox', left.concat(added).slice(-150));
     return !bad;
   }
-  // Each name on a shared device has its own of these: how far they are in a game (SAVES sends three of them to the player's
+  // Each name on a shared device has its own of these: how far they are in a game (SAVES sends five of them to the player's
   // other devices, the rest stays here), today's ladder, Wingsuit's records and the bests that have no leaderboard. While a
   // player is away theirs wait under <key>@<name> (empty: that player had none).
   const OWN_SAVES = ['arcade:fliprider-levels', 'arcade:ladder-days', 'arcade:ladder', 'wingsuit.flightRecords.v1', 'arcade:rhythm-save', 'territory:save',
-    'arcade:towergrind', 'arcade:towergrindwave', 'arcade:slicerelax', 'arcade:lights-fast', 'arcade:ski-outfit', 'dunkduel-save', 'arcade:stickswing-levels', 'arcade:hotdog:save', 'arcade:tower-save', SEEN,
+    'arcade:towergrind', 'arcade:towergrindwave', 'arcade:slicerelax', 'arcade:lights-fast', 'arcade:ski-outfit', 'dunkduel-save', 'arcade:stickswing-levels', 'arcade:hotdog:save', 'arcade:tower-save', 'arcade:fishing-save', SEEN,
     'arcade:talk']; // The last one is the key to this player's private chats with the owner (js/talk.js): the next player on a shared computer must not see them.
   // Flip Rider's ghosts (your best run of a level, one key per level) go along with its levels. who: '' for the ones in use now,
   // '@<name>' for the ones that wait for that player.
@@ -1464,7 +1472,7 @@
     runner: 'Tap anywhere to jump, hold to jump higher', breakout: 'Drag anywhere to move',
     memory: 'Tap two cards to find a pair', pong: 'Drag up and down to move your bat', snapgrid: 'Drag a piece onto the grid',
     invaders: 'Drag anywhere to move, tap to fire', flappy: 'Tap anywhere to fly up', muncher: 'Swipe to move', rhythm: 'Tap anywhere, hold to keep jumping',
-    chase: 'Drag anywhere to drive', tower: 'Tap the grass to build, tap a tower to upgrade', fishing: 'Hold to cast, tap to hook, hold to reel',
+    chase: 'Drag anywhere to drive', tower: 'Tap the grass to build, tap a tower to upgrade',
     stack: 'Tap anywhere to drop the block', minigolf: 'Pull back and let go to putt', words: 'Tap the letters to make a word',
     higherlower: 'Tap HIGHER or LOWER', pool: 'Drag on the table to aim, pull the power bar to shoot', gp: 'Steer with ◀ ▶, brake with BRAKE',
     pingpong: 'Slide left and right, your bat swings by itself', lights: 'Tap the moment the lights change', slice: 'Swipe to slice the fruit, not the chillies',
