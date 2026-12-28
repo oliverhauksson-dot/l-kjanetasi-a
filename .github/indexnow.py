@@ -20,15 +20,19 @@ before, after = sys.argv[1], sys.argv[2]
 key = next(f[:-4] for f in sorted(os.listdir(".")) if re.fullmatch(r"[0-9a-f]{32}\.txt", f))
 with open("_data/games.json", encoding="utf-8") as f:
     games = [g["id"] for g in json.load(f)]
+with open("_data/stories.json", encoding="utf-8") as f:
+    stories = [s["id"] for s in json.load(f)]
 with open("sitemap.xml", encoding="utf-8") as f:
     in_sitemap = set(re.findall(r"<loc>https://jurtu\.com/([^<{]*)</loc>", f.read()))
-in_sitemap |= {"games/" + g + ".html" for g in games}
+in_sitemap |= {"games/" + g + ".html" for g in games} | {"stories/" + s + ".html" for s in stories}
 
 
 def pages(path):
     """The pages (as in the sitemap) that show a changed file."""
     if path in ("_data/games.json", "_includes/cards.html"):
         return ["", "games/"]  # The front page and the list of all games show every game.
+    if path == "_data/stories.json":
+        return ["stories/"]
     if path == "_includes/daily-box.html":
         return ["", "games/ladder.html"]  # The Daily Challenge box is on both.
     if path == "js/ladder-days.js":
