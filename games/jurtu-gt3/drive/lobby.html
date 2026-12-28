@@ -1,0 +1,309 @@
+<style>
+[hidden]{display:none!important}
+body.lobby header,body.lobby footer,body.lobby #hint,body.lobby #status,body.lobby #raceHud{display:none!important}
+#garage,#results{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;background:linear-gradient(90deg,#090a15 0%,#0c1020f5 27%,#121629ac 40%,transparent 64%),linear-gradient(0deg,#090c1c96,transparent 30%);padding:4vw;--lime:#c5fa49}
+#garage{pointer-events:none}
+#garage button,#garage select,#garage input{pointer-events:auto}
+#garage button,#garage select,#results button{cursor:pointer}
+#garage button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #c7f565}
+#garage .setup{width:clamp(328px,30vw,570px);max-width:92vw;font-size:clamp(13px,1vw,22px)}
+.eyebrow{font-size:.78em;letter-spacing:.21em;font-weight:800;color:#c9cbde}
+#garage h1,#results h1{font:italic 1000 clamp(50px,5vw,104px)/.94 Arial;margin:.23em 0 .41em;letter-spacing:-.068em}
+#garage nav{display:flex;gap:1.7em;border-bottom:1px solid #ffffff35;margin:0 0 1em}
+#garage nav button{padding:.85em 0;border:0;background:none;color:#b0b4c9;font:800 .83em Arial;letter-spacing:.08em}
+#garage nav button.active{color:var(--lime);box-shadow:inset 0 -3px var(--lime)}
+#garage label{display:flex;align-items:center;justify-content:space-between;gap:5px;padding:.58em 0}
+#garage select,#garage input{width:56%;padding:.7em;border-radius:5px;color:white;background:#242939ed;border:1px solid #ffffff22;font:bold .95em Arial;min-width:0}
+#garage .go,#results button{border:none;background:#c5fa49;color:#10131c;width:100%;text-align:left;padding:.93em 1.1em;font:italic 1000 1.16em Arial;letter-spacing:.03em;border-radius:5px;margin-top:1em}
+#garage .go:hover,#results button:hover{background:#e2ff9b}
+.go span{float:right}
+#garage .go:disabled{opacity:.6;cursor:progress}
+#garage p,#results p{line-height:1.6;color:#c5c9d8;font-size:.91em}
+#garage .trackcard{background:#171b2cdb;display:flex;align-items:center;justify-content:space-between;padding:.78em;border-radius:6px;border-left:3px solid #b28aff;margin-bottom:.45em}
+#garage .trackcard small{font-size:.74em;letter-spacing:.11em}
+#layout{width:22%;height:auto}
+#swatches{display:flex;gap:.56em;flex-wrap:wrap;margin:1em 0}
+#swatches button{width:2.3em;height:2.3em;border:1px solid #ffffff49;border-radius:50%;background:var(--paint);font-size:inherit}
+#swatches button.chosen{outline:2px solid white;outline-offset:3px}
+#garage .carTag{position:absolute;bottom:6%;right:5%;text-align:right;font-size:clamp(12px,1.1vw,26px);text-shadow:0 1px 5px #000}
+.carTag strong{font-size:1.7em}
+#raceHud{position:absolute;top:3%;left:50%;transform:translateX(-50%);text-align:center;pointer-events:none}
+#raceHud span,#split{padding:8px 14px;border-radius:5px;background:#101423ed;margin:0 3px;font-variant-numeric:tabular-nums}
+#split{margin-top:16px}#split:empty,#delta:empty,#position:empty{display:none}
+#status{top:20%;border-radius:6px}#results{align-items:center;background:#050b16d9;backdrop-filter:blur(9px)}
+#summary{width:min(420px,89vw)}#summary h1{font-size:44px}
+#summary li{padding:8px;border-bottom:1px solid #ffffff26}#summary li span{float:right}
+#garage .sub{font-size:.8em;color:#c9ced6;margin-top:1.3em;letter-spacing:.04em}
+@media(max-height:660px){#garage{padding:2vw}#garage .setup{font-size:12px}#garage h1{font-size:40px}#garage label{padding:.23em 0}#garage .sub{display:none}}
+@media(max-height:465px){#garage,#results{justify-content:flex-start;overflow:auto;pointer-events:auto}}
+@media(max-width:760px){#garage .carTag{display:none}#garage{background:#070e1ac7}}
+#entries{margin-top:.7em}
+#entries div{display:grid;grid-template-columns:2em 1em 1fr auto;gap:.65em;align-items:center;padding:.38em 0;border-bottom:1px solid #ffffff25}
+#entries i{border-radius:50%;width:.8em;height:.8em}
+#entries span{color:#dbd8ef;font-size:.85em}
+#garage nav{gap:1.32em}
+@media(max-height:560px){#entries div{padding:.26em 0}}
+</style>
+<section id="garage">
+<div class="setup">
+<div class="eyebrow">JURTU MOTORSPORT &nbsp; / &nbsp; 01</div>
+<h1>JURTU <b>GT3</b></h1>
+<nav><button class="active" data-tab="event">EVENT</button><button data-tab="gridTab">GRID</button><button data-tab="paint">GARAGE</button><button data-tab="strategy">SETUP</button><button data-tab="settingsPanel">SETTINGS</button></nav>
+<div id="event" class="options">
+<div class="trackcard"><div id="trackName">Jurtu International Raceway<small>10.8 KM &nbsp; / &nbsp; 32 TURNS &nbsp; / &nbsp; 185 M</small></div><canvas id="layout" width="160" height="137"></canvas></div>
+<label>Circuit<select id="circuit"><option value="0">International</option><option value="1">Harbour · Night</option></select></label>
+<label>Session<select id="session"><option value="race">8-car race</option><option value="career">Career</option><option value="endurance">Endurance</option><option value="online">Private multiplayer</option><option value="solo">Time trial</option></select></label>
+<label id="distanceRow" hidden>Distance<select id="distance"><option value="8">8 laps</option><option value="12">12 laps</option><option value="24">24 laps</option></select></label>
+<div id="careerCard" hidden></div><label id="lapsRow">Laps<select id="laps"><option value="1">1 lap</option><option value="2">2 laps</option><option value="3">3 laps</option><option value="5">5 laps</option></select></label>
+<label id="paceRow">Rivals<select id="level"><option value=".74">Rookie</option><option selected value=".91">Sport</option><option value="1.04">Pro</option></select></label>
+<div id="onlinePanel" hidden>
+<label>Driver<input id="alias" maxlength="16" value="Racer"></label>
+<label>Room code<input id="code" maxlength="8" placeholder="Blank to host"></label>
+<p id="roomInfo"></p><button id="quitRoom" hidden>Leave room</button></div>
+<p id="format"></p><button id="profileButton">DRIVER PROFILE ↗</button>
+</div>
+<div id="gridTab" hidden><div class="eyebrow">STARTING GRID</div><div id="entries"></div><button id="shuffle" style="background:#272b42;border:1px solid #626583;color:white;padding:.6em 1em;margin-top:.7em;border-radius:5px;font-weight:bold">Shuffle grid ↻</button></div>
+<div id="paint" class="options" hidden>
+<label>Car<select id="modelChoice"><option value="gt3">Jurtu GT3</option><option value="vela">Jurtu Vela R</option><option value="aero">Jurtu Aero LT</option></select></label>
+<button id="inspect">SHOWROOM &nbsp; ↗</button><p id="character"></p>
+<div class="eyebrow">BODY COLOUR</div>
+<div id="swatches"></div>
+<label>Custom paint<input type="color" value="#6210b4" id="custom" style="height:3.2em"></label>
+<label>Finish<select id="finish"><option>Metallic</option><option>Satin</option><option>Gloss</option></select></label>
+<label>View<select id="preview"><option>Front three-quarter</option><option>Side</option><option>Rear three-quarter</option></select></label>
+</div>
+<div id="strategy" class="options" hidden>
+<label>Starting fuel<input id="fuel" type="range" min="5" max="100" value="60" step="5"><output></output></label><p>B requests a stop for repairs, tyres and a refill to your starting amount. Pit limit 60 km/h.</p>
+<label>Tires<select id="compound"><option>Medium</option><option>Soft</option><option>Hard</option><option>Wet</option></select></label>
+<label>Sky<select id="weather"><option>Clear</option><option>Rain</option><option>Changing</option></select></label>
+<label>Time<select id="sunlight"><option>Day</option><option>Sunset</option><option>Night</option><option>Sunrise</option><option>Day cycle</option></select></label>
+<label>Rear wing<input id="wing" type="range" min="1" max="9" value="5"><output></output></label>
+<label>Springs<input id="spring" type="range" min="75" max="125" step="5" value="100"><output></output></label>
+<label>Front brake bias<input id="bias" type="range" min="48" max="66" value="57"><output></output></label>
+<label>ABS<input id="absLevel" type="range" min="0" max="5" value="4"><output></output></label>
+<label>Traction control<input id="tcLevel" type="range" min="0" max="5" value="4"><output></output></label>
+<p>Higher wing adds grip and drag. Soft tires are quick but wear faster. Wet tires disperse water.</p>
+</div>
+<div id="settingsPanel" class="options" hidden>
+<label>Race messages<select id="engineer"><option value="text">Captions</option><option value="off">Off</option></select></label>
+<label>Solo ghost<select id="useGhost"><option value="yes">Personal best</option><option value="no">Off</option></select></label>
+<label>Camera motion<select id="motion"><option value="1">Speed sensitive</option><option value="0">Off</option></select></label>
+<label>Race intro<select id="intro"><option value="1">On</option><option value="0">Off</option></select></label><label>Camera<select id="cameraMode"><option value="0">Chase</option><option value="1">Cockpit</option><option value="2">Bonnet</option><option value="3">Helmet</option></select></label>
+<label>Racing line<select id="line"><option value="0">Off</option><option value="1">On</option></select></label>
+<label>Graphics<select id="graphics"><option value="auto">M1 · Auto 60 FPS</option><option value="balanced">1080p</option><option value="high">4K Ultra</option><option value="lite">Chromebook</option></select></label>
+<label>Driver names<select id="tags"><option value="1">On</option><option value="0">Off</option></select></label>
+<label>Sound<select id="audioMode"><option value="1">On</option><option value="0">Off</option></select></label>
+<p>WASD drive · Space brakes · P pause · L line · M mute · Q graphics · V replay · B pit request · T next tires · H wiper · R restart · Esc lobby.</p>
+</div>
+<button class="go" id="start" disabled>LOADING CIRCUIT</button>
+<div class="sub">WASD &nbsp; Drive &nbsp; · &nbsp; C &nbsp; Camera &nbsp; · &nbsp; V &nbsp; Replay &nbsp; · &nbsp; Esc &nbsp; Menu</div>
+</div>
+<div class="carTag"><div class="eyebrow" id="specs">AWD &nbsp; / &nbsp; 385 KW &nbsp; / &nbsp; 1,280 KG</div><strong><span id="modelTitle">Jurtu GT3</span> <b id="paintName">Amethyst</b></strong></div>
+</section>
+<div id="raceAlert"></div><div id="raceHud"><span id="position"></span><span id="delta"></span><div id="split"></div></div>
+<section id="results" hidden>
+ <div id="summary">
+  <div class="eyebrow">JURTU INTERNATIONAL RACEWAY</div>
+  <div class="podium"><h1 id="rank"></h1><div><small>RACE TIME</small><span id="total"></span></div><div><small>BEST LAP</small><span id="fastest"></span></div></div>
+  <div class="tabs"><button id="classification">Order</button><button id="stats">Stats</button><button id="celebrate" disabled>Podium</button></div><div id="report" hidden></div><div id="finishCount"></div>
+  <ol id="order"></ol>
+  <div class="finishActions"><button id="watch">Watch replay</button><button id="again">Back to lobby</button></div>
+ </div>
+ <div id="finishCam">FINISH LINE &nbsp; / &nbsp; CAM 01</div>
+</section>
+<style>
+#garage nav{gap:1em}
+#garage .setup{width:clamp(345px,32vw,620px)}
+#garage .setup nav button{font-size:.78em}
+#garage .setup input[type=range]{padding:0;accent-color:#c5fa49;width:44%}
+#garage .setup output{width:3.5em;color:#c5fa49;font-variant-numeric:tabular-nums;text-align:right}
+#garage .setup .options{max-height:45vh;overflow:auto;pointer-events:auto;scrollbar-width:thin;padding-right:.36em}
+#garage .options label{padding:.36em 0}
+#garage .options p{margin:.6em 0}
+#garage .options select{padding:.52em}
+#garage .setup .sub{max-width:42em;line-height:1.5}
+#telemetry,#radio,#bulbs,#cinema,#windscreen{position:absolute;pointer-events:none}
+#telemetry{bottom:3%;left:50%;transform:translateX(-50%);font:700 clamp(10px,.87vw,18px) Arial;letter-spacing:.045em;background:#0a1020df;border-radius:.6em;padding:.8em 1em;white-space:nowrap;line-height:1.65;text-align:center}
+#radio{top:13%;left:50%;transform:translateX(-50%);background:#0b1125eb;border-left:3px solid #c6fc62;color:#fff;padding:.65em 1.1em;font-size:clamp(11px,1vw,19px);border-radius:3px;text-align:center}
+#radio:empty{display:none}
+#bulbs{left:50%;top:19%;display:flex;gap:.7em;transform:translateX(-50%);background:#080912ef;padding:1em 1.4em;border-radius:14px}
+#bulbs i{background:#35161c;width:clamp(24px,3.1vw,75px);aspect-ratio:1;border-radius:50%;border:3px solid #282733;box-shadow:inset 0 4px 7px #0009}
+#bulbs i.lit{background:radial-gradient(#ffae81,#ff2121 49%,#b10006);box-shadow:0 0 20px #ff1a22a8}
+#bulbs.green i{background:#80ff52;box-shadow:0 0 16px #98ff7b}
+#windscreen{width:100%;height:100%;inset:0;z-index:-1}
+#cinema{left:5%;right:5%;bottom:5%;pointer-events:auto;padding:14px;display:flex;gap:12px;align-items:center;background:#090d1bee;border-radius:8px}
+#cinema input{flex:1;accent-color:#c5fa49;min-width:40px}
+#cinema button,#cinema select{color:white;background:#282d40;border:none;padding:10px;cursor:pointer;border-radius:4px}
+body.replay header,body.replay footer,body.replay #raceHud,body.replay #names,body.replay #status,body.replay #hint,body.replay #standings,body.replay #radar,body.replay #telemetry,body.replay #radio,body.replay #bulbs,body.replay #windscreen{display:none!important}
+#results #watch{background:#292f44;color:#fff;margin-top:8px}
+@media(max-width:900px){#cinema{flex-wrap:wrap;gap:4px}#telemetry{bottom:15%}}
+</style>
+<div id="telemetry" hidden></div><div id="radio"></div>
+<div id="bulbs" hidden><i></i><i></i><i></i><i></i><i></i></div>
+<div id="cinema" hidden>
+<b>REPLAY</b><button id="playback">Pause</button><input id="seek" aria-label="Replay time" type="range" min="0" step=".01" value="0"><span id="stamp"></span>
+<select id="angle" aria-label="Replay view"><option>Trackside</option><option>Chase</option><option>Aerial</option></select>
+<select id="rate" aria-label="Replay speed"><option value="1">1×</option><option value=".5">½×</option><option value=".25">¼×</option></select><button id="returnLive">Return</button>
+</div>
+
+<style>
+body.classified :is(header,footer,#raceHud,#names,#status,#hint,#standings,#radar,#telemetry,#radio,#bulbs,#windscreen){display:none!important}
+body #results{align-items:flex-start;background:linear-gradient(90deg,#080d2240,transparent 55%);backdrop-filter:none;z-index:8;padding:3vw;overflow:auto}
+#summary{width:clamp(330px,32vw,690px);max-width:94vw;padding:1.55em 1.65em;font-size:clamp(12px,min(1.05vw,1.92vh),28px);background:linear-gradient(140deg,#172137b8,#090d20aa);border:1px solid #ffffff45;box-shadow:0 18px 65px #03051755,inset 0 1px #ffffff23;border-radius:1.3em;backdrop-filter:blur(18px) saturate(135%);-webkit-backdrop-filter:blur(18px) saturate(135%);font-variant-numeric:tabular-nums}
+#summary .eyebrow{color:#e3e8fd;font-size:.71em}
+.podium,.finishActions{display:flex;align-items:center;justify-content:space-between;gap:.65em}
+#summary .podium h1{font-size:3.5em;color:#c5fa49;margin:.2em 0 .32em}
+.podium small,#order small{font-size:.68em;color:#d7d9e7;letter-spacing:.105em;margin:.21em 0}
+#finishCount,#finishCam{font-size:.75em;font-weight:900;letter-spacing:.14em}
+#finishCount{border-top:1px solid #ffffff3d;padding:1em 0 .75em;color:#ecf0ff}
+#finishCount:before{display:inline-block;content:"";width:.64em;height:.64em;border-radius:50%;background:#c5fa49;margin-right:.75em}
+#finishCount.live:before{background:#ff665e;box-shadow:0 0 9px #ff665e}
+#summary #order{margin:0 0 .9em;padding:0}
+#order li{list-style:none;display:grid;grid-template-columns:1.1em .23em 1fr 2.65em 6.5em;align-items:center;gap:.6em;padding:.49em .36em;border-bottom:1px solid #ffffff22}
+#order li i{height:1.83em;border-radius:4px}
+#order li span{float:none;display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#order li div{min-width:0}
+#order li strong{font-size:1.03em;text-align:center}
+#order li.mine{background:#c5fa4926;color:#d5ff77;border-radius:.37em}
+#order li em{font:700 .78em Arial;color:#b9c6d6;text-align:right}
+#order li em.up{color:#a8ffca}#order li em.down{color:#ffafaa}
+#order li time{text-align:right;font-size:.91em}
+#order li[data-done=no] time{color:#cbd1e3;font-size:.82em}
+#results .finishActions button{font:800 .92em Arial;text-align:center;margin:0;white-space:nowrap;padding:1em .2em;border-radius:.58em}
+#results .finishActions #watch{background:#ffffff19;border:1px solid #ffffff3d}
+#results .finishActions #watch:hover{background:#ffffff40}
+#finishCam{position:absolute;bottom:4vh;right:3vw;border-left:3px solid #c5fa49;padding:.85em 1.2em;background:#0b1021b8;font-size:clamp(10px,.8vw,18px)}
+@media(max-height:600px){body #results{justify-content:flex-start}#order li{padding:.23em .3em}}
+@media(max-width:640px){#finishCam{display:none}body #results{justify-content:flex-start;padding-top:35vh}}
+</style>
+<div id="roomTools" hidden><h2 id="showName"></h2><div id="revGauge" style="font-variant-numeric:tabular-nums;margin-top:.3em"></div><p>Drag to orbit &nbsp; · &nbsp; Scroll to zoom</p><button id="doors">Doors</button><button id="bay">Engine bay</button><button id="ignition">Start engine</button><button id="rev">Hold to rev</button><button id="shut">Exit</button></div>
+<div id="flyby" hidden><small>JURTU MOTORSPORT &nbsp; / &nbsp; RACE DAY</small><h2 id="shot"></h2><div id="lineup"></div><button id="skip">Skip &nbsp; ›</button></div>
+<div id="winners" hidden><button id="leaveStage">Back to results</button></div>
+<style>
+#raceAlert{position:absolute;top:22%;left:50%;transform:translateX(-50%);background:#ffcf43;color:#131522;padding:.6em 1em;border-radius:.4em;font-size:clamp(10px,1vw,22px);text-align:center;pointer-events:none}
+#raceAlert:empty,body.replay #raceAlert,body.classified #raceAlert,body.inspecting #garage,body.ceremony #results,body.flyover :is(header,footer,#status,#bulbs,#hint,#raceHud,#standings,#radar,#names,#radio,#telemetry){display:none!important}
+body.helmet:before{content:"";position:fixed;inset:0;pointer-events:none;border-radius:22% / 13%;box-shadow:0 0 0 20vw #070915,inset 0 0 3vw 1.5vw #070915ef,inset 0 0 9vw #17365d80}
+#roomTools,#winners,#flyby{position:absolute;bottom:4%;left:50%;transform:translateX(-50%);padding:1.1em;text-align:center;border-radius:1em;border:1px solid #ffffff36;background:#0c1024c7;backdrop-filter:blur(15px);width:max-content;max-width:95vw}
+#roomTools h2,#flyby h2{margin:0;font:italic 900 clamp(20px,2.2vw,55px) Arial}
+#roomTools p{font-size:.86em;color:#c4cbd6}
+:is(#roomTools,#winners,#flyby) button,#garage #inspect,#garage #quitRoom,#summary .tabs button{margin:.22em;padding:.75em 1em;border:1px solid #ffffff27;border-radius:.44em;background:#29334b;color:white;cursor:pointer;font-weight:800;width:auto}
+#garage #inspect{margin:.4em 0;color:#ceff78;width:100%}
+#summary .tabs{display:flex;margin-bottom:.6em}
+#summary .tabs button{flex:1;text-align:center;font:700 .92em Arial;padding:.63em .18em}
+#summary .tabs .selected,#roomTools #shut,#flyby #skip,#winners button{background:#c5fa49;color:#0b1020}
+#summary button:disabled{opacity:.42}
+#report{margin:1em 0;max-height:42vh;overflow:auto}
+.metrics{display:grid;grid-template-columns:1fr 1fr;gap:.7em;margin:.5em 0 1em}
+.metrics div{padding:.7em;background:#ffffff12;border-radius:.5em}
+.metrics small{text-transform:uppercase;font-size:.7em}
+#report table{width:100%;font-size:.82em;text-align:right}
+#report td,#report th{padding:.52em .18em}
+#roomInfo{overflow-wrap:anywhere;color:#ceff78!important}
+#flyby{width:100%;border:0;border-radius:0;padding:2.8vh 6%;background:linear-gradient(90deg,#060b1ceb,transparent);text-align:left}
+#flyby small,#lineup{color:#c5fa49;margin:.5em 0}
+#skip{position:absolute;right:6%;bottom:23%}
+#telemetry{max-width:63vw;white-space:normal}
+@media(max-height:720px){#summary{font-size:11px}#order li{padding:.26em}#garage .setup #event{max-height:46vh;overflow:auto;pointer-events:auto}}
+</style>
+<style>
+body.driverView #telemetry{left:auto;right:3%;bottom:28%;transform:none;width:15em;font-size:clamp(10px,.85vw,18px);white-space:normal;pointer-events:none}
+body.driverView #telemetry{line-height:1.62}
+body.driverView #raceAlert{top:21%}
+@media(max-width:800px){body.driverView #telemetry{width:12em;bottom:34%;font-size:9px}}
+</style>
+<style>
+body.driverView footer>.panel{display:none}
+body.driverView #telemetry{right:2.6%;bottom:4.5%;width:17.5em;border-left:3px solid #c5fa49;background:#0a0f1edb;font-variant-numeric:tabular-nums;text-align:left;padding:.79em 1em}
+body.driverView:not(.replay)::after{content:"";pointer-events:none;position:fixed;inset:0;z-index:-1;background:linear-gradient(#03050b90,transparent 23%,transparent 82%,#03050b47)}
+</style>
+<section id="carPicker" aria-labelledby="pickHeading" hidden>
+ <div class="pickWrap">
+  <div class="pickBrand">JURTU <b>GT3</b></div>
+  <h1 id="pickHeading">Choose your car</h1>
+  <div id="carList"></div>
+  <p><span id="revHint">Hover for lights and sound. Drag to rotate.</span> Pick a colour, then select your car.</p>
+ </div>
+</section>
+<style>
+#carPicker{position:fixed;inset:0;z-index:30;overflow:auto;display:flex;background:radial-gradient(ellipse at 45% 0%,#242841d9,transparent 68%),linear-gradient(#0d1122ea,#060914fc);color:#f7f8ff}
+#carPicker .pickWrap{margin:auto;width:min(91vw,1870px);padding:5vh 0;font-size:clamp(13px,1.16vw,24px)}
+.pickBrand{font:italic 1000 1.5em Arial;letter-spacing:-.055em}
+#pickHeading{font:italic 1000 clamp(32px,4.6vw,94px)/1 Arial;text-transform:uppercase;letter-spacing:-.055em;margin:.45em 0 .58em}
+#carList{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.25em}
+#carList [data-car]{position:relative;display:flex;flex-direction:column;text-align:left;padding:0;overflow:hidden;isolation:isolate;border:1px solid #ffffff30;background:linear-gradient(145deg,#242b42,#111526);color:inherit;font:inherit;cursor:pointer;border-radius:1em;transition:transform .18s,border-color .18s}
+#carList [data-car]:is(:hover,:focus-visible){border-color:#c7f565;outline:2px solid #c7f565;outline-offset:1px}
+#carList .studio{position:relative;width:100%;background:radial-gradient(ellipse at 54% 69%,color-mix(in srgb,var(--paint) 48%,#343950),#1b2036 78%);border-bottom:1px solid #ffffff17}
+#carList .studio:before{position:absolute;content:"";inset:59% 3% 6%;background:radial-gradient(ellipse,#040610de,transparent 68%);transform:rotate(-6deg)}
+#carList canvas{display:block;width:100%;position:relative;transition:transform .25s}
+#carList [data-car]:is(:hover,:focus-visible) canvas{transform:scale(1.045)}
+#carList .pickColour{position:absolute;top:1.3em;left:1.6em;font-size:.73em;letter-spacing:.13em;text-transform:uppercase;display:flex;align-items:center;gap:.6em}
+.pickColour:before{content:"";width:1em;height:1em;border:1px solid #ffffff77;background:var(--paint);border-radius:50%}
+.pickInfo{display:flex;flex-direction:column;padding:1.4em;flex:1;width:100%}
+.pickInfo strong{font:italic 1000 2em Arial;letter-spacing:-.045em}
+.pickInfo small{font-size:.75em;color:#c4cee6;letter-spacing:.07em;margin:.65em 0 1.1em}
+.pickInfo span{font-weight:400;color:#d0d6e4;line-height:1.45;margin-bottom:1.25em}
+.pickInfo b{margin-top:auto;display:flex;align-items:center;justify-content:space-between;border-top:1px solid #ffffff22;padding-top:.88em;letter-spacing:.09em;font-size:.82em}
+.pickInfo b:after{content:"→";font-size:1.65em;line-height:1}
+#carPicker p{color:#b4bdd4;font-weight:400;line-height:1.45;margin:1.4em 0 0}
+@media(max-width:760px){
+ #carList{grid-template-columns:1fr;gap:1em}#carList [data-car]{flex-direction:row;align-items:center}
+ #carList .studio{width:48%;align-self:stretch;display:flex;align-items:center}#carList canvas{margin-top:1em}
+ .pickInfo{padding:1em}.pickInfo strong{font-size:1.45em}.pickInfo small{font-size:.68em}.pickInfo span{display:none}
+ #carPicker .pickWrap{padding:3vh 0}
+}
+</style>
+
+<style>
+.pickTile{position:relative;display:flex;min-width:0}
+#carList [data-car]{width:100%}
+#carList .audition{position:absolute;right:.85em;top:.7em;width:2.6em;height:2.6em;font-size:inherit;border-radius:50%;border:1px solid #ffffff50;color:white;background:#111728c9;cursor:pointer;display:grid;place-items:center;padding:0}
+#carList .audition:is(:hover,:focus-visible),#carList .revving+.audition{color:#101827;background:#c5fa49;border-color:#c5fa49}
+#carList .revving+.audition{box-shadow:0 0 0 .26em #c5fa492a}
+#revHint{color:#e2f9b0}
+@media(max-width:760px){#carList .audition{top:auto;right:auto;bottom:.5em;left:.6em}}
+</style>
+
+<style>
+#carList [data-car]{touch-action:pan-y}
+#carList .studio{cursor:grab}
+#carList [data-car].dragging,#carList .dragging .studio{cursor:grabbing}
+</style>
+
+<style>
+.pickTile{container-type:inline-size}
+.pickPaint{position:absolute;top:58.14cqw;left:0;right:0;height:3.95em;display:flex;align-items:center;justify-content:space-between;padding:.35em 1.4em 0;gap:.25em}
+#carList .pickInfo{padding-top:4.55em}
+.pickPaint button,.pickPaint input{box-sizing:border-box;cursor:pointer;appearance:none;border-radius:50%;width:min(8.6cqw,2.18em);height:auto;aspect-ratio:1;background:linear-gradient(150deg,#ffffff38,transparent 55%),var(--swatch);border:1px solid #ffffff50;box-shadow:inset 0 -3px 5px #0003;transition:transform .13s;font:inherit;padding:0;flex-shrink:0}
+.pickPaint input{background:conic-gradient(#ff6f79,#ffd352,#5fdb78,#4db9ff,#ac6eff,#ff6f79);overflow:hidden}
+.pickPaint input::-webkit-color-swatch-wrapper{padding:0}
+.pickPaint input::-webkit-color-swatch{border:0;opacity:0}
+.pickPaint input::-moz-color-swatch{border:0;opacity:0}
+.pickPaint :is([aria-pressed=true],.customChosen){outline:2px solid #fff;outline-offset:3px}
+.pickPaint :is(button,input):hover{transform:scale(1.12)}
+.pickPaint :is(button,input):focus-visible{outline:3px solid #c7f565;outline-offset:3px}
+@media(max-width:760px){
+ .pickTile{flex-direction:column;background:#171c30;border:1px solid #ffffff30;border-radius:1em;overflow:hidden}
+ #carList .pickInfo{padding:1em}
+ #carList [data-car]{border:0;border-radius:0}
+ .pickPaint{position:static;height:3.9em;padding:0 1.3em;border-top:1px solid #ffffff1c}
+ #carList .audition{bottom:4.3em}
+}
+</style>
+<dialog id="driverBook"><form method="dialog"><button aria-label="Close profile">×</button></form><div id="driverData"></div></dialog>
+<style>
+#garage #event{max-height:49vh}
+#garage #format{margin:.35em 0}
+#profileButton{color:#c5fa49;border:none;background:none;font:bold .84em Arial;letter-spacing:.1em;padding:.6em 0}
+#careerCard{background:#292343;padding:.65em .85em;white-space:pre-line;color:#eeeaff;line-height:1.5;border-radius:.4em;font-size:.92em}
+#driverBook{width:min(570px,92vw);padding:1.7em;background:linear-gradient(145deg,#292043,#0c1022 53%);color:white;border:1px solid #ffffff40;border-radius:16px;max-height:88vh;overflow:auto;font:14px/1.45 Arial}
+#driverBook::backdrop{background:#060816af;backdrop-filter:blur(9px)}
+#driverBook button{float:right;border:0;border-radius:50%;color:white;background:#ffffff22;width:32px;height:32px;font-size:22px;cursor:pointer}
+#driverBook h2{font:italic 900 36px Arial;margin:.17em 0}
+#driverBook h3{margin:1.4em 0 .6em}
+#driverBook p{margin:.45em 0;color:#c4cae3}
+#driverBook .self,#driverBook small{color:#c5fa49}
+.statTiles{display:grid;grid-template-columns:repeat(3,1fr);gap:.4em;margin:1em 0}
+.statTiles div{background:#ffffff0e;border-radius:7px;padding:.72em;color:#bdbed4}
+.statTiles strong{display:block;font:bold 24px Arial;color:white}
+.scoreRow{display:grid;grid-template-columns:2em 1fr 7em 2em;padding:.44em 0;border-bottom:1px solid #ffffff19}
+</style>

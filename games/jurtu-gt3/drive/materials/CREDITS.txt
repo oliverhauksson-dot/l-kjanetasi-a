@@ -1,0 +1,11 @@
+Poly Haven CC0 assets used in the local Jurtu GT3 game
+https://polyhaven.com/a/alps_field (8K tonemapped panorama)
+https://polyhaven.com/a/asphalt_track (2K diffuse and OpenGL normal)
+https://polyhaven.com/a/grass_ground (2K diffuse)
+https://polyhaven.com/license
+https://polyhaven.com/a/rock_face (2K diffuse)
+https://polyhaven.com/a/fir_tree_01
+https://polyhaven.com/a/fir_sapling_medium
+https://polyhaven.com/a/grass_medium_02
+https://polyhaven.com/a/aerial_grass_rock
+Vegetation images rendered in Blender from these CC0 models.

@@ -1,0 +1,28 @@
+# This workspace contains independent games and older Blender revisions.
+/*
+!/.gitignore
+!/README.md
+!/CLAUDE.md
+!/Career Guide.md
+!/Race Weekend.md
+!/Host Jurtu GT3.command
+!/Jurtu-GT3-Aero.blend
+!/Jurtu-Aero-LT.blend
+!/Jurtu-Vela-R.blend
+!/hypercars.py
+!/jurtu.png
+!/pisteday.png
+!/drive/
+/drive/*
+!/drive/*.js
+!/drive/*.cjs
+!/drive/*.py
+!/drive/index.tpl
+!/drive/lobby.html
+!/drive/LICENSE-three
+!/drive/materials/
+!/drive/lite/
+.DS_Store
+__pycache__/
+*.log
+.env*
