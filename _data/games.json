@@ -12,7 +12,7 @@
   {"id": "chase", "name": "Police Chase", "updated": "2026-12-22", "preview": true, "three": true},
   {"id": "ski", "name": "Endless Ski", "updated": "2026-12-22", "preview": true, "three": true},
   {"id": "tower", "name": "Tower Defense", "updated": "2026-12-28", "preview": true},
-  {"id": "fishing", "name": "Fishing", "updated": "2026-12-06", "preview": true},
+  {"id": "fishing", "name": "Fishing", "updated": "2026-12-28", "preview": true},
   {"id": "stack", "name": "Stack Tower", "updated": "2026-12-28", "preview": true},
   {"id": "minigolf", "name": "Minigolf", "updated": "2026-12-06", "preview": true, "three": true},
   {"id": "words", "name": "Word Guesser", "updated": "2026-12-28", "preview": true},
@@ -29,5 +29,6 @@
   {"id": "hotdog", "name": "Hot Dog Rush", "updated": "2026-12-26", "preview": true},
   {"id": "stickswing", "name": "Stick Swing", "updated": "2026-12-25", "preview": true},
   {"id": "manhattan", "name": "Manhattan Landscape", "updated": "2026-12-25", "standalone": true, "preview": true},
-  {"id": "reactionchain", "name": "Reaction Chain", "updated": "2026-12-27", "preview": true}
+  {"id": "reactionchain", "name": "Reaction Chain", "updated": "2026-12-27", "preview": true},
+  {"id": "bowling", "name": "Jurtu Bowling", "updated": "2026-12-28", "preview": true, "three": true}
 ]
