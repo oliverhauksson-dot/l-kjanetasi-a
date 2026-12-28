@@ -6,11 +6,11 @@
 {% include head-top.html %}
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Stack Tower: Free Block Stacking Game Online | jurtu.com</title>
-<meta name="description" content="Tap to drop each sliding block and build the tallest tower you can. A simple free stacking game, one tap to play, no download. Works on phone and computer.">
+<meta name="description" content="Tap to drop each sliding block and build the tallest tower you can. A free one-tap game, no download. With a guide that shows how exact your taps must be.">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <meta property="og:site_name" content="jurtu.com">
 <meta property="og:title" content="Stack Tower: Free Block Stacking Game Online | jurtu.com">
-<meta property="og:description" content="Tap to drop each sliding block and build the tallest tower you can. A simple free stacking game, one tap to play, no download. Works on phone and computer.">
+<meta property="og:description" content="Tap to drop each sliding block and build the tallest tower you can. A free one-tap game, no download. With a guide that shows how exact your taps must be.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://jurtu.com/games/stack.html">
 <meta property="og:image" content="https://jurtu.com/images/games/stack.jpg">
@@ -110,23 +110,23 @@
         "name": "How is the score counted?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "Every block you place on the tower is 1 point."
+          "text": "Every block that stays on the tower is 1 point. A perfect gives no extra points. What it gives you is a wider block, and that is worth more."
         }
       },
       {
         "@type": "Question",
-        "name": "What is a perfect?",
+        "name": "Why did my block count as a miss when it touched the tower?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "A block dropped almost exactly on top of the one below. Nothing is cut off, and three in a row make the block a little wider."
+          "text": "If less than 2 pixels would be left, the game counts the drop as a miss. A block that thin would be almost invisible."
         }
       },
       {
         "@type": "Question",
-        "name": "Does it get harder?",
+        "name": "How do I drop the block?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "Yes. The blocks slide faster the higher the tower gets."
+          "text": "Tap or click anywhere on the game, or press Space or the down arrow."
         }
       }
     ]
@@ -138,56 +138,62 @@
 <main>
 {% include nav.html root="../" back="◀ ALL GAMES" %}
 <h1>Stack Tower</h1>
-<p>Drop the sliding blocks on top of each other and build the tallest tower you can. Free to play in your browser, with no download and no account.</p>
+<p>A block slides back and forth above your tower. Tap, and it drops. What hangs over the edge is cut off, so the tower gets thinner, and when a block misses it completely the game is over.</p>
 <button class="play" type="button" data-game="stack">▶ PLAY STACK TOWER</button>
 <button class="shot" type="button" data-game="stack" aria-label="Play Stack Tower"><img src="../images/games/stack.jpg" alt="Stack Tower game screen on jurtu.com" width="1200" height="630" decoding="async"></button>
-<h2>About Stack Tower</h2>
-<p>Stack Tower is a one-button stacking game. A block slides back and forth above your tower. Tap to drop it. Whatever hangs over the edge of the block below is cut off and falls away, so the tower gets narrower with every miss. Drop a block right on top for a perfect: nothing is cut, and three perfects in a row make the block wider again. Miss the tower completely and the game is over.</p>
+<h2>How exact do you have to be?</h2>
+<p>A drop is perfect when nothing is cut off. For that the block may be 5 pixels too far to the left or to the right. That sounds easy, but the blocks slide faster on every floor, so the time in which you can tap gets shorter and shorter:</p>
+<div class="tablewrap"><table class="facts">
+<thead><tr><th>Floor</th><th class="n">Time for a perfect</th></tr></thead>
+<tbody>
+<tr><td>1</td><td class="n">64 thousandths of a second</td></tr>
+<tr><td>10</td><td class="n">48</td></tr>
+<tr><td>20</td><td class="n">37</td></tr>
+<tr><td>30</td><td class="n">30</td></tr>
+<tr><td>40</td><td class="n">26</td></tr>
+<tr><td>54 and up</td><td class="n">21</td></tr>
+</tbody></table></div>
+<p>To give you an idea: one picture of a film at the cinema stays on the screen for 42 thousandths of a second. From floor 16 on you have less time than that. The good news is that it stops getting harder at floor 54. From there the blocks always slide at the same speed, three times as fast as on floor 1.</p>
+<h2>What your tower says about your timing</h2>
+<p>Nobody taps at exactly the right moment every time. So we let a small program build towers that taps a little too early or a little too late, like a person does. It built 400 towers for each line of this table.</p>
+<div class="tablewrap"><table class="facts">
+<thead><tr><th>Taps are off by about</th><th class="n">Average tower</th></tr></thead>
+<tbody>
+<tr><td>70 thousandths of a second</td><td class="n">17 floors</td></tr>
+<tr><td>50</td><td class="n">23</td></tr>
+<tr><td>40</td><td class="n">28</td></tr>
+<tr><td>30</td><td class="n">38</td></tr>
+<tr><td>25</td><td class="n">46</td></tr>
+<tr><td>20</td><td class="n">57</td></tr>
+<tr><td>15</td><td class="n">84</td></tr>
+<tr><td>10</td><td class="n">more than 300</td></tr>
+</tbody></table></div>
+<p>You can also read it from right to left. If your towers are usually about 38 floors high, your taps are off by about 30 thousandths of a second. And every bit of practice is worth more than the one before: getting from 50 to 40 gives you 5 more floors, but getting from 20 to 15 gives you 27.</p>
+<div class="figs">
+<figure><img src="../images/guides/stack/cut.jpg" alt="A purple block on the tower with the piece that hung over the edge falling away" width="900" height="925" loading="lazy" decoding="async"><figcaption>Too late. The piece on the right falls off, and the next block is exactly as wide as what is left.</figcaption></figure>
+<figure><img src="../images/guides/stack/perfect.jpg" alt="A perfect drop with a bright ring around the new block, which is wider than the one below" width="900" height="925" loading="lazy" decoding="async"><figcaption>A perfect with a prize: the new block is wider than the floor below it, so it sticks out on the left.</figcaption></figure>
+</div>
+<h2>How a thin tower gets wide again</h2>
+<p>One perfect saves the width you have. Three in a row do more: from the third one on, every perfect makes the block 10 pixels wider, until it is as wide as the very first one, which is 180. One cut and the counting starts again.</p>
+<p>So don't give up on a thin tower. Seven perfects in a row turn a block of 40 pixels into one of 90.</p>
 <ul>
-  <li>Free to play, with no download and no account.</li>
-  <li>Works on phones, tablets and computers.</li>
-  <li>Your best score is saved in your browser, and there is an all-time top 10.</li>
+  <li><b>Look at the tower, not at the block.</b> Watch the edge of the top floor and tap when the moving edge gets there. It is much easier than following the block with your eyes.</li>
+  <li><b>Use the shadow.</b> The dark shape on top of the tower is the part that would stay if you tapped now. When it covers the whole top, tap.</li>
+  <li><b>Let it pass.</b> There is no timer. A block slides back and forth until you tap, so if you missed the moment, wait for the next one.</li>
 </ul>
-<h2>Tips</h2>
-<ul>
-  <li>Watch the edge of the block below, not the moving block.</li>
-  <li>Perfect drops in a row make your blocks wider again.</li>
-  <li>The blocks get faster as the tower grows, so take your time early on.</li>
-  <li>Press P to pause.</li>
-</ul>
-<h2>How to play</h2>
-<ul>
-  <li>A block slides from side to side above the tower.</li>
-  <li>Tap to drop it. The part that hangs over the edge is cut off.</li>
-  <li>Every block you place is one point. Miss the tower and the game is over.</li>
-</ul>
-<h2>Controls</h2>
-<p>Space or the down arrow on a computer, tap on a phone.</p>
+<h2>What you see on the way up</h2>
+<p>You start in front of a city in the evening. Around floor 35 the glow of the city is gone and the moon stands beside your tower. The sky gets darker and fuller of stars from there, and a little above floor 100 you are in space. Every 10 floors a banner tells you how high you are. A dashed line shows your best tower, so you can see the record coming.</p>
+<div class="figs one">
+<figure><img src="../images/guides/stack/space.jpg" alt="A green tower at floor 74 next to the moon, with the words COMBO x5" width="900" height="925" loading="lazy" decoding="async"><figcaption>Floor 74, five perfects in a row, and the moon next door.</figcaption></figure>
+</div>
 <h2>Questions</h2>
 <h3>How is the score counted?</h3>
-<p>Every block you place on the tower is 1 point.</p>
-<h3>What is a perfect?</h3>
-<p>A block dropped almost exactly on top of the one below. Nothing is cut off, and three in a row make the block a little wider.</p>
-<h3>Does it get harder?</h3>
-<p>Yes. The blocks slide faster the higher the tower gets.</p>
-<h2>Stack Tower strategy guide</h2>
-<p>Every block you place is 1 point, and the game only ends when you miss the tower completely. So the real enemy is a tower that gets too thin.</p>
-<h3>Watch the edge, not the block</h3>
-<p>Look at the edge of the top block of your tower, and drop when the edge of the moving block lines up with it. It is much easier than following the moving block with your eyes.</p>
-<h3>Perfects make the tower wider</h3>
-<p>A drop that lands within a few pixels of the block below is a perfect: nothing is cut off. From the third perfect in a row, every perfect makes the block a little wider again. A long combo can save a thin tower.</p>
-<h3>Slow and early beats fast and late</h3>
-<p>The blocks slide faster as the tower grows, up to about three times the starting speed. Take your time on the first 20 blocks and keep them wide, because you will need that width later.</p>
-<h2>Good to know</h2>
-<ul>
-  <li>Blocks come in from the left and the right, one after another.</li>
-  <li>Every 10 blocks you get a banner. The sky changes as you build higher, from the city lights at the bottom up to the moon and the stars.</li>
-  <li>A dashed line shows your best height, so you always know how far you have to go. Pass it and you get a NEW BEST! banner.</li>
-  <li>The shadow on top of the tower shows the part of the sliding block that would stay.</li>
-  <li>A drop that would leave a sliver thinner than a line counts as a miss.</li>
-  <li>A block can never grow wider than the very first one.</li>
-</ul>
-<p class="muted">Guide checked against the game on 8 December 2026.</p>
+<p>Every block that stays on the tower is 1 point. A perfect gives no extra points. What it gives you is a wider block, and that is worth more.</p>
+<h3>Why did my block count as a miss when it touched the tower?</h3>
+<p>If less than 2 pixels would be left, the game counts the drop as a miss. A block that thin would be almost invisible.</p>
+<h3>How do I drop the block?</h3>
+<p>Tap or click anywhere on the game, or press Space or the down arrow.</p>
+<p class="muted">Guide checked against the game on 27 December 2026.</p>
 <h2>More games</h2>
 <p>{% include game-links.html skip="stack" %}</p>
 <p class="muted"><a href="../about.html">About</a> · <a href="../whats-new.html">What's new</a> · <a href="../quiz/">Quiz archive</a> · <a href="../contact.html">Contact</a> · <a href="../terms.html">Terms</a> · <a href="../privacy.html">Privacy policy</a></p>

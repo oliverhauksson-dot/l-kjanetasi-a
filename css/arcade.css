@@ -1057,7 +1057,7 @@ html.touchui.lock .toasts { top: auto; bottom: max(14px, env(safe-area-inset-bot
   html.touchui.lock .toast .ticon { font-size: 20px; line-height: 1; }
   html.touchui.lock .toasts { top: 8px; bottom: auto; left: auto; right: max(8px, env(safe-area-inset-right)); transform: none; width: min(200px, 31vw); }
 }
-/* The tip over the game, and the "tap to start" of Sleigh Ride and Ski Runner. They never catch a finger. */
+/* The tip over the game, and the "tap to start" of Jurtu Run and Ski Runner. They never catch a finger. */
 .tip, .ready { position: absolute; left: 50%; transform: translateX(-50%); pointer-events: none; text-align: center; }
 .tip {
   top: 10px; width: max-content; max-width: calc(100% - 20px); padding: 8px 14px; border-radius: 16px;
