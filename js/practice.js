@@ -147,6 +147,16 @@
     if (H > W) return act === 'r' ? [202 * k, m + 24 * k] : [W - 82 * k, m + 40 * k];
     return act === 'r' ? [192, H - 72] : [W - 82, H - 78];
   }
+  // Jurtu Bowling: how many balls you have thrown, how many pins fell with the last one, and where the front pin is that still
+  // stands while you aim (the same sums as camera() in js/games/bowling.js).
+  const thrown = (c) => c.see('players.0.rolls.length') || 0, fell = (c) => c.see('players.0.rolls.' + (thrown(c) - 1)) || 0;
+  const aiming = (c) => c.see('phase') === 'aim' && c.see('who') === 0;
+  const pin = (c) => {
+    if (!aiming(c) || c.down) return null; // A finger or the mouse is on its way.
+    let x = 0, z = -99; for (let i = 0; i < 10; i++) { const at = c.see('pins.' + i + '.z'); if (at > z) { z = at; x = c.see('pins.' + i + '.x'); } }
+    const { w: W, h: H } = c.size(), far = 4.6 - z, deep = far * .985 + .16, k = 2.16 * H / deep; // From 1.55 metres up, looking down a little. .3: the middle of a pin, a bit up.
+    return [W / 2 + (x - c.see('x') * .42) * k, H / 2 - (far * .174 - 1.25 * .985) * k, .19 * k];
+  };
   const still = (c) => c.see('players.0.ball.rest') === true || c.see('players.0.done') === true; // Minigolf: your ball lies still.
   // The two word games: which key of their keyboard comes next, to get the word there.
   const letter = (c, word) => {
@@ -322,6 +332,16 @@
         { say: ['Tap to serve.', 'Click or press Space to serve.'], caps: 'Space', hand: tap([.5, .74]), when: (c) => c.more('rally.shots') > 0 },
         { ...STEER, say: 'Get behind the ball. Your bat swings by itself!', caps: '← →', hand: slide([.3, .78], [.7, .78]), when: (c) => c.times('back', c.see('rally.hitter') === 'p' && c.see('rally.shots') > 1) > 1, most: 50 },
         { ...STEER, say: 'Now win a point!', when: (c) => c.more('score.p') > 0, most: 50 },
+      ],
+    },
+    bowling: { // Alone, so that Jurtu's own throws don't come in between. The game has a hand of its own for the first throws.
+      begin: (c) => (c.see('phase') === 'menu' ? 'Digit2' : aiming(c)),
+      steps: [
+        { say: (c) => (c.more('players.0.rolls.length') > 0 && !fell(c) ? 'The gutter! Once more, straight up.' : ['Swipe up to throw the ball!', 'Drag up with the mouse to throw the ball!']),
+          flow: true, when: (c) => c.see('phase') === 'look' && c.more('players.0.rolls.length') > 0 && fell(c) > 0, most: 60 },
+        { say: (c) => (c.see('phase') === 'roll' ? '' : !aiming(c) ? 'You get two balls in every round.' : c.see('pins.length') < 10 ? 'Now throw at the pins that still stand.' : 'Ten new pins. Throw again!'),
+          flow: true, mark: (c) => (c.see('pins.length') < 10 ? pin(c) : null), when: (c) => c.see('phase') === 'look' && c.more('players.0.rolls.length') > 0, most: 60 },
+        { say: 'A fast swipe is a fast ball. Get all ten!', flow: true, when: (c) => c.see('phase') === 'look' && c.more('players.0.rolls.length') > 0, most: 60 },
       ],
     },
     pool: {

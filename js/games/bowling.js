@@ -484,7 +484,9 @@
   // From the first to the last he gets 66, 86, 110, 130, 150, 168 and 187 points on average (150 games each).
   const JURTU = [[0.55, 0, 5.2], [0.38, 0, 5.5], [0.27, 3, 5.9], [0.2, 6, 6.2], [0.16, 9, 6.4], [0.125, 13, 6.6], [0.1, 17, 6.8]].map(([hand, spin, speed]) => ({ hand, spin, speed }));
   const kept = (k) => (Arcade.store ? Arcade.store.get('bowling' + k) : null), keep = (k, v) => { if (Arcade.store) Arcade.store.set('bowling' + k, v); };
-  const pick = { alone: kept('alone') === 1, level: clamp(kept('level') ?? 1, 0, JURTU.length - 1), wins: kept('wins') || 0, ball: clamp(kept('ball') || 0, 0, LOOKS.length - 1), rails: kept('rails') === 1, thrown: kept('thrown') || 0 };
+  const pick = {}, readPick = () => Object.assign(pick, { alone: kept('alone') === 1, level: clamp(kept('level') ?? 1, 0, JURTU.length - 1), wins: kept('wins') || 0, ball: clamp(kept('ball') || 0, 0, LOOKS.length - 1), rails: kept('rails') === 1, thrown: kept('thrown') || 0 });
+  readPick();
+  Arcade.on('own', readPick); // After Jurtu's practice round (js/practice.js), which plays alone: back to how it was before.
   const inBox = (p, b) => p.x >= b.x - 4 && p.x <= b.x + b.w + 4 && p.y >= b.y - 4 && p.y <= b.y + b.h + 4;
 
   /* ---------- The game ---------- */
@@ -1000,9 +1002,10 @@
       if (!fresh && this.pt < 9) { pill('BEND YOUR SWIPE TO CURVE THE BALL', W / 2 + 14, H - 27, 7.5, '#ffffff'); return; }
       pill(Arcade.touch ? 'SWIPE UP TO THROW' : 'DRAG UP, OR PRESS SPACE', W / 2, H - 30, Arcade.touch ? 10 : 9, '#ffffff');
       const k = (this.t % 1.7) / 1.1; if (k > 1 || calm()) return;
-      const x = W / 2 + (this.x - G.eye.x) * this.wide(), y0 = H * 0.86, y = y0 - H * 0.3 * k * k;
+      // It goes to where the pins are: up the middle for all ten, else to the front one that still stands (a swipe's direction is read in readSwipe()).
+      const front = this.pins.length < 10 ? this.pins.reduce((a, p) => (p.z > a.z ? p : a)).x : 0, up = H * 0.3 * k * k, x0 = W / 2 + (this.x - G.eye.x) * this.wide(), x = x0 + up * clamp((front - this.x) / 1.6, -1, 1), y0 = H * 0.86, y = y0 - up;
       ctx.globalAlpha = Math.min(1, k * 6, (1 - k) * 4);
-      const g = ctx.createLinearGradient(0, y0, 0, y); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(255,255,255,.55)'); ctx.strokeStyle = g; ctx.lineWidth = 12; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x, y0); ctx.lineTo(x, y); ctx.stroke();
+      const g = ctx.createLinearGradient(0, y0, 0, y); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(255,255,255,.55)'); ctx.strokeStyle = g; ctx.lineWidth = 12; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x, y); ctx.stroke();
       ctx.fillStyle = 'rgba(255,255,255,.95)'; ctx.beginPath(); ctx.arc(x, y, 13, 0, 7); ctx.fill(); ctx.strokeStyle = '#ff4fa0'; ctx.lineWidth = 3; ctx.stroke();
       ctx.globalAlpha = 1;
     },
