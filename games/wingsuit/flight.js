@@ -201,8 +201,11 @@ function bestLabel(){return (tally.persistent?'Personal best':'Session best')+' 
 const records=createRecords(),wildlife=createWildlife();
 let flown=0;
 const board=createBoard();
+// Jurtu's practice flight (teach.js sets lesson). practice: this flight is one, and nothing in it counts. lesson.pace: how fast
+// time goes in it, 0 stands still.
+let lesson=null,practice=false;
 // Every way a flight ends (a crash, a restart or quitting mid-flight) sends its score to the leaderboard once.
-function saveFlight(leaving){tally.save();records.save();board.ended(tally.points,leaving)}
+function saveFlight(leaving){if(practice)return;tally.save();records.save();board.ended(tally.points,leaving)}
 window.addEventListener?.('pagehide',()=>{if(state==='fly'&&!board.reloading)saveFlight(true)});
 let state='home',t=0,paused=false,keys={},p=V(),yaw,bank,pitch,speed,tuck;
 function enter(next){
@@ -219,12 +222,12 @@ function enter(next){
  if(next==='intro')resetPilot();
  door.position.set(0,0,0);cabinLight.visible=next==='intro';
  state=next;t=0;$('inspect').hidden=next!=='home'&&next!=='pilot';$('inspect').textContent=next==='pilot'?'P  /  Back':'P  /  View pilot';$('guide').hidden=next!=='pilot';$('quality').hidden=next!=='home';$('home').hidden=next!=='home';$('hud').hidden=next!=='fly';
- if(next==='crash'){tally.finish();records.save();board.ended(tally.points);board.finished()}
+ if(next==='crash'&&!practice){tally.finish();records.save();board.ended(tally.points);board.finished()}
  $('records').textContent=records.label();
  $('runRecords').textContent=bestLabel()+'  ·  '+records.label();
  $('skip').hidden=next!=='intro';
  $('homeBest').textContent=bestLabel();
- const retry=canRetry();
+ const retry=canRetry()&&!practice;
  $('hint').hidden=!retry;
  if(retry){
   $('verdict').textContent=tally.record?'New personal best':'Flight complete';
@@ -241,7 +244,7 @@ function resetPilot(){
  body.position.set(0,0,0);bones.forEach(({node,root})=>node.position.copy(rest[root]));
  fabric.visible=true
 }
-function launch(start=V(0,145,0)){if(state==='fly')saveFlight();board.started();tally.reset();resetPilot();enteredCave=inCave=null;shakeStart=-Infinity;
+function launch(start=V(0,145,0)){if(state==='fly')saveFlight();practice=!!lesson&&lesson.launch();if(!practice)board.started();tally.reset();resetPilot();enteredCave=inCave=null;shakeStart=-Infinity;
  flown=0;wildlife.reset();
  wetLens=0;nearFalls=null;
  $('best').textContent=bestLabel();$('chain').hidden=true;$('bonus').textContent='';$('score').textContent='0';p.copy(start);speed=19;pitch=-.6;yaw=bank=tuck=0;stream(0);enter('fly');
@@ -357,7 +360,7 @@ function flight(dt){
  }
  stream(-p.z);
  const missGap=tally.advance(dt,speed*dt,gap,cleared);
- if(gap>=.75){
+ if(gap>=.75&&!practice){
   if(gap<100)flown+=vel.length()*dt; // Metres near the ground, like the points: gliding high above the valley is no record.
   records.merge({distance:flown,speed,gap:missGap})
  }
@@ -642,7 +645,7 @@ function update(dt){
 }
 function frame(now){
  if((paused||state==='end')&&frameFrozen){last=now;requestAnimationFrame(frame);return}
- let dt=clamp((now-last)/1000,0,.1);last=now;
+ let dt=clamp((now-last)/1000,0,.1)*(practice&&state==='fly'?lesson.pace:1);last=now;
  while(!paused&&dt>0){const step=min(dt,1/60);update(step);dt-=step}
  if(!paused)dropAudio.update(state,t,speed,bank,tuck,state==='fly'?diveAmount():0,!!inCave,nearFalls);
  daylight.draw(alps.clock.value);renderer.render(scene,cam);
