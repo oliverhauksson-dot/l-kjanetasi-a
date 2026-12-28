@@ -44,7 +44,7 @@
         else if (kind === 'GROUP') group = value;
         else if (kind === 'TOPIC') {
           const [emoji, name] = splitEmoji(value);
-          topic = { emoji: emoji || '❓', name: name || 'Quiz', group: group || name, unit: '', money: '', ask: null, gap: null, times: null, apart: null, percent: null, popular: null, wide: false, large: false, whole: false, compact: false, more: '', cards: [] };
+          topic = { emoji: emoji || '❓', name: name || 'Quiz', group: group || name, unit: '', money: '', ask: null, gap: null, times: null, apart: null, percent: null, popular: null, wide: false, large: false, whole: false, flag: false, compact: false, more: '', cards: [] };
           topics.push(topic);
         }
         else if (!topic) skipped.push([n, raw, kind + ' must come after a TOPIC line']);
@@ -61,8 +61,9 @@
           if (!topic.popular && !/^no$/i.test(value)) skipped.push([n, raw, 'POPULAR must be yes, no or a number, like POPULAR: 200 or POPULAR: 20 to 200']);
         }
         else if (kind === 'PHOTOS') {
-          if (/^(wide|big|whole|square)$/i.test(value)) { topic.wide = /^wide$/i.test(value); topic.whole = /^whole$/i.test(value); topic.large = topic.whole || /^big$/i.test(value); }
-          else skipped.push([n, raw, 'PHOTOS must be wide, big, whole or square']);
+          const look = value.toLowerCase();
+          if (/^(wide|big|whole|flag|square)$/.test(look)) { topic.flag = look === 'flag'; topic.wide = topic.flag || look === 'wide'; topic.whole = look === 'whole'; topic.large = topic.whole || look === 'big'; }
+          else skipped.push([n, raw, 'PHOTOS must be wide, big, whole, flag or square']);
         }
         // NUMBERS: short shows 1 234 000 000 as "1.23 billion".
         else if (kind === 'NUMBERS') {
@@ -87,12 +88,12 @@
         }
         return;
       }
-      // After the number, optional parts split by | : a photo, the photo's credit, and the word bonus.
+      // After the number, optional parts split by | : a photo, the photo's credit, and the words whole and bonus.
       // The photo is a Wikimedia Commons file name (File:Lionel Messi 20180626.jpg) or a link that starts with https://
-      // A bonus card skips the GAP rule: it can come up next to any card.
-      const parts = line.split('|').map((x) => x.trim());
-      const bonus = parts.length > 1 && /^bonus$/i.test(parts[parts.length - 1]);
-      if (bonus) parts.pop();
+      // whole shows all of this card's photo in a topic with big photos. A bonus card skips the GAP rule: it can come up next to any card.
+      const parts = line.split('|').map((x) => x.trim()), words = [];
+      while (parts.length > 1 && /^(bonus|whole)$/i.test(parts[parts.length - 1])) words.push(parts.pop().toLowerCase());
+      const bonus = words.includes('bonus'), whole = words.includes('whole');
       const [body, photoPart = '', credit = ''] = parts;
       const photo = /^file:/i.test(photoPart) ? photoPart.replace(/^file:\s*/i, 'File:') : /^https:\/\/\S+$/.test(photoPart) ? photoPart : '';
       if (photoPart && !photo) skipped.push([n, raw, 'the photo must be File:name.jpg from Wikimedia Commons, or a link that starts with https:// (the card is still used, without the photo)']);
@@ -104,7 +105,7 @@
       if (!Number.isFinite(value)) { skipped.push([n, raw, 'the number after = is not a number']); return; }
       // Words in brackets at the end, like "L. Messi (FC Barcelona)", show as a small line under the name.
       const m = name.match(/^(.+?)\s*\(([^()]*)\)$/);
-      topic.cards.push({ rank: topic.cards.length, name, short: m ? m[1] : name, note: m ? m[2] : '', value, emoji: emoji || topic.emoji, photo, credit, bonus, topic });
+      topic.cards.push({ rank: topic.cards.length, name, short: m ? m[1] : name, note: m ? m[2] : '', value, emoji: emoji || topic.emoji, photo, credit, bonus, whole, topic });
     });
     topics.forEach((t) => { t.big = t.cards.some((c) => Math.abs(c.value) >= 100000); });
     const usable = topics.filter((t) => t.cards.length >= 2);
@@ -187,9 +188,9 @@
   }
   // How wide a price is in Archivo Wide, measured in letter heights: it decides how big the letters on the price tag can be.
   const wide = (text) => [...text].reduce((sum, c) => sum + (c === ',' || c === '.' ? 0.4 : 0.93), 0.05);
-  // 12,345 gets a comma, 1969 does not (it may be a year). In a topic with big numbers (city populations) 2,484 gets one too.
+  // 12,345 gets a comma, 1969 does not (it may be a year). In a topic with a UNIT (8,849 metres) or with big numbers, 2,484 gets one too.
   const fmt = (v, t) => (t && t.money ? price(v, t.money).join(' ').trim() : (t && t.compact && compact(v)) || full(v, t));
-  const full = (v, t) => (Math.abs(v) >= (t && t.big ? 1000 : 10000) ? v.toLocaleString('en', { maximumFractionDigits: 2 }) : String(Math.round(v * 100) / 100));
+  const full = (v, t) => (Math.abs(v) >= (t && (t.big || t.unit) ? 1000 : 10000) ? v.toLocaleString('en', { maximumFractionDigits: 2 }) : String(Math.round(v * 100) / 100));
   // A right guess rings a bell. When it is a price, it sounds like the till in a shop: first the drawer, then the bell.
   const bell = () => { sfx.tone(1568, 0.35, 'triangle', 0.06); sfx.tone(2093, 0.5, 'triangle', 0.045); };
   const till = () => { sfx.tone(140, 0.06, 'square', 0.04); setTimeout(bell, 70); };
@@ -304,9 +305,8 @@
     },
     card(c, shown) {
       // PHOTOS: big, wide and whole also change the cards without a photo: the emoji gets a box as big as a photo, so the two cards line up.
-      const t = c.topic, b = el('div', t.whole ? 'hlc large whole' : t.large ? 'hlc large' : t.wide ? 'hlc wide' : 'hlc');
-      // Long numbers get a smaller font, so they fit the card. A hidden price gets it when it shows (see write()), or a small "$?" would give it away.
-      if (shown || !t.money) b.style.setProperty('--len', Math.max(fmt(c.value, t).length, 4));
+      const t = c.topic, b = el('div', 'hlc' + (t.large ? ' large' : t.wide ? ' wide' : '') + (t.whole || (t.large && c.whole) ? ' whole' : t.flag ? ' flag' : ''));
+      if (shown) this.fit(b, c);
       const name = el('b', 'hln', c.short);
       if (c.note) name.append(el('small', '', c.note));
       b.append(c.photo ? this.photo(c) : el('span', 'hle', c.emoji), name);
@@ -321,6 +321,8 @@
       }
       return b;
     },
+    // Long numbers get a smaller font, so they fit the card. A hidden number gets it when it shows, or a small "?" would give it away.
+    fit(b, c) { b.style.setProperty('--len', Math.max(fmt(c.value, c.topic).length, 4)); },
     // Writes a number on a card. On a price tag, the word million or billion gets a line of its own.
     write(node, v, t, like = v) {
       if (!t.money) { node.textContent = fmt(v, t); return; }
@@ -344,6 +346,7 @@
       this.left = this.draw(this.topic, null);
       this.right = this.draw(this.topic, this.left) || this.closest(this.topic, this.left);
       const paint = () => {
+        this.box.classList.remove('tight', 'tighter');
         this.row.style.transition = 'none'; this.row.style.transform = '';
         this.row.innerHTML = '';
         this.leftEl = this.card(this.left, true); this.rightEl = this.card(this.right, false);
@@ -363,7 +366,7 @@
     },
     // HIGHER and LOWER must always be on the screen (it can't scroll during a game). With a long song name or a friend's
     // challenge above the game they would not fit, so then the cards get smaller, in two steps,
-    // and stay small for the rest of the run (or until the phone is turned).
+    // and stay small until the next topic (or until the phone is turned).
     squeeze() {
       for (const c of ['tight', 'tighter']) if (this.hiBtn.getBoundingClientRect().bottom > innerHeight - 8) this.box.classList.add(c);
     },
@@ -375,6 +378,7 @@
       const a = this.left.value, b = this.right.value;
       const right = b === a || (dir > 0 ? b > a : b < a);
       (dir > 0 ? this.hiBtn : this.loBtn).classList.add('picked');
+      this.fit(this.rightEl, this.right);
       this.countUp(this.rightEl.num, b, () => {
         this.hiBtn.classList.remove('picked'); this.loBtn.classList.remove('picked');
         this.rightEl.classList.add(right ? 'ok' : 'bad');

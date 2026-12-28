@@ -32,6 +32,7 @@
 #   NUMBERS: short   big numbers are shown as "1.23 billion" and "456 million". You can leave it out: then every digit is shown.
 #   PHOTOS: wide   the photos are shown as wide pictures (good for places). PHOTOS: big shows big square photos (good for people).
 #          PHOTOS: whole shows the whole photo on white, like in a catalogue (good for things you can buy).
+#          PHOTOS: flag shows the whole picture as wide as the card, with nothing behind it (good for flags).
 #          Leave it out for small square photos (good for faces).
 #   Name = number   is one card. Write the number with digits only. Spaces are fine: 390 000.
 #                   For a half number use a dot: 4.5
@@ -42,6 +43,7 @@
 #                   Only use free photos (Wikimedia Commons is free), and copy the author and licence from the photo's page.
 #                   A link that starts with https:// works too, if you are allowed to use that picture.
 #   A bonus card: put  | bonus  at the very end of the line. A bonus card skips the GAP rule, so it can come up next to any card.
+#   A whole photo: put  | whole  at the end of the line, and a topic with PHOTOS: big shows all of this card's photo, on white.
 #   Lines that start with # are notes for you. The game skips them. Empty lines are skipped too.
 #
 # Every topic needs at least 2 cards. 10 or more cards in a topic is best.
@@ -958,7 +960,7 @@ PHOTOS: wide
 🏟️ SoFi Stadium (Los Angeles, 2020) = 5 500 000 000 | File:SoFi Stadium 2023.jpg | Photo: Troutfarm27, CC BY-SA 4.0
 🛸 Star Wars: Galaxy's Edge (the land at Disneyland, 2019) = 1 000 000 000 | File:Star Wars, Galaxy's Edge at WDW.jpg | Photo: Jedi94, CC BY-SA 4.0
 🏨 Marina Bay Sands (hotel with a boat on top, Singapore, 2010) = 6 880 000 000 | File:Marina Bay Sands (I).jpg | Photo: Supanut Arunoprayote, CC BY 4.0
-🏙️ One World Trade Center (New York, 2014) = 3 900 000 000 | File:Photo of WTC1 (cropped).jpg | Photo: Carol M. Highsmith, Public domain
+🏙️ One World Trade Center (New York, 2014) = 3 900 000 000 | File:One World Trade Center in April 2016.jpg | Photo: Ron Cogswell, CC BY 2.0
 🎡 London Eye (the big wheel, 2000) = 106 000 000 | File:London-Eye-2009.JPG | Photo: Khamtran, CC BY-SA 3.0
 🌉 Brooklyn Bridge (New York, 1883) = 15 500 000 | File:Brooklyn Bridge and the Lower Manhattan skyline from Pebble Beach, New York.jpg | Photo: Christian David, CC BY-SA 4.0
 🚢 Panama Canal (1914) = 375 000 000 | File:Agua Clara Locks 09 2019 0822.jpg | Photo: Mario Roberto Durán Ortiz, CC BY-SA 4.0
@@ -4447,3 +4449,684 @@ A. Dovbyk (FC Midtjylland) = 63 | File:Artem Dovbyk.jpg | Photo: СТАНИСЛ�
 D. Hashioka (Urawa Red Diamonds) = 63 | File:Daiki Hashioka 27022024.jpg | Photo: Pinkd56, CC0
 C. Baumgartner (TSG 1899 Hoffenheim) = 60 | File:Austria national under-21 football team - Teamcamp October 2019 (60).jpg | Photo: --Steindy (talk) 18:47, 13 October 201…, CC BY-SA 4.0
 A. Bayındır (MKE Ankaragücü) = 57 | File:Altay Bayındır (2021-22 Süper Lig) - Resim1.png | Photo: beIN SPORTS Türkiye, CC BY 3.0
+
+
+#====================================================================================================
+# PLACES
+#====================================================================================================
+GROUP: places
+
+# Countries, and how many people live there: Wikipedia's list of countries by population (the newest number of each country, mostly from 2025 and 2026),
+# read on 28 December 2026 and rounded. The members of the United Nations and Vatican City, and Greenland and the Faroe Islands.
+# The best known ones are first.
+TOPIC: 🌍 Country population
+UNIT: people
+ASK: *: more or fewer people than *?
+GAP: x8 to x2
+APART: 50% to 8%
+POPULAR: 20 to 100
+PHOTOS: flag
+United States = 342 000 000 | File:Flag of the United States.svg | Flag: Public domain
+United Kingdom = 69 600 000 | File:Flag of the United Kingdom (1-2).svg | Flag: Public domain
+China = 1 400 000 000 | File:Flag of the People's Republic of China.svg | Flag: Public domain
+India = 1 430 000 000 | File:Flag of India.svg | Flag: Public domain
+Japan = 122 000 000 | File:Flag of Japan.svg | Flag: Public domain
+Brazil = 214 000 000 | File:Flag of Brazil.svg | Flag: Public domain
+Canada = 41 900 000 | File:Flag of Canada.svg | Flag: Public domain
+Australia = 28 000 000 | File:Flag of Australia.svg | Flag: Public domain
+Germany = 83 300 000 | File:Flag of Germany.svg | Flag: Public domain
+France = 69 100 000 | File:Flag of France.svg | Flag: Public domain
+Spain = 49 900 000 | File:Flag of Spain.svg | Flag: Public domain
+Italy = 58 900 000 | File:Flag of Italy.svg | Flag: Public domain
+Mexico = 131 000 000 | File:Flag of Mexico.svg | Flag: Public domain
+Russia = 146 000 000 | File:Flag of Russia.svg | Flag: Public domain
+Argentina = 46 500 000 | File:Flag of Argentina.svg | Flag: Public domain
+Iceland = 398 000 | File:Flag of Iceland.svg | Flag: Public domain
+Norway = 5 650 000 | File:Flag of Norway.svg | Flag: Public domain
+Sweden = 10 600 000 | File:Flag of Sweden.svg | Flag: Public domain
+Denmark = 6 050 000 | File:Flag of Denmark.svg | Flag: Public domain
+Finland = 5 660 000 | File:Flag of Finland.svg | Flag: Public domain
+Ireland = 5 530 000 | File:Flag of Ireland.svg | Flag: Public domain
+Netherlands = 18 200 000 | File:Flag of the Netherlands.svg | Flag: Public domain
+Portugal = 11 400 000 | File:Flag of Portugal.svg | Flag: Public domain
+Poland = 37 200 000 | File:Flag of Poland.svg | Flag: Public domain
+Greece = 10 400 000 | File:Flag of Greece.svg | Flag: Public domain
+Turkey = 86 500 000 | File:Flag of Turkey.svg | Flag: Public domain
+Egypt = 109 000 000 | File:Flag of Egypt.svg | Flag: Public domain
+South Africa = 63 500 000 | File:Flag of South Africa.svg | Flag: Public domain
+Nigeria = 224 000 000 | File:Flag of Nigeria.svg | Flag: Public domain
+South Korea = 51 100 000 | File:Flag of South Korea.svg | Flag: Public domain
+Switzerland = 9 180 000 | File:Flag of Switzerland.svg | Flag: Public domain
+Belgium = 12 000 000 | File:Flag of Belgium.svg | Flag: Public domain
+Austria = 9 230 000 | File:Flag of Austria.svg | Flag: Public domain
+Jamaica = 2 770 000 | File:Flag of Jamaica.svg | Flag: Public domain
+Thailand = 70 300 000 | File:Flag of Thailand.svg | Flag: Public domain
+New Zealand = 5 370 000 | File:Flag of New Zealand.svg | Flag: Public domain
+Ukraine = 28 500 000 | File:Flag of Ukraine.svg | Flag: Public domain
+Indonesia = 290 000 000 | File:Flag of Indonesia.svg | Flag: Public domain
+Pakistan = 241 000 000 | File:Flag of Pakistan.svg | Flag: Public domain
+Bangladesh = 170 000 000 | File:Flag of Bangladesh.svg | Flag: Public domain
+Vietnam = 102 000 000 | File:Flag of Vietnam.svg | Flag: Public domain
+Philippines = 115 000 000 | File:Flag of the Philippines.svg | Flag: Public domain
+Saudi Arabia = 35 300 000 | File:Flag of Saudi Arabia.svg | Flag: Public domain
+United Arab Emirates = 12 100 000 | File:Flag of the United Arab Emirates.svg | Flag: Public domain
+Israel = 10 300 000 | File:Flag of Israel.svg | Flag: Public domain
+Iran = 87 100 000 | File:Flag of Iran.svg | Flag: Public domain
+Croatia = 3 870 000 | File:Flag of Croatia.svg | Flag: Public domain
+Czechia = 10 900 000 | File:Flag of the Czech Republic.svg | Flag: Public domain
+Hungary = 9 490 000 | File:Flag of Hungary.svg | Flag: Public domain
+Colombia = 53 400 000 | File:Flag of Colombia.svg | Flag: Public domain
+Chile = 20 200 000 | File:Flag of Chile.svg | Flag: Public domain
+Peru = 34 200 000 | File:Flag of Peru.svg | Flag: Public domain
+Cuba = 9 430 000 | File:Flag of Cuba.svg | Flag: Public domain
+Morocco = 37 300 000 | File:Flag of Morocco.svg | Flag: Public domain
+Kenya = 54 200 000 | File:Flag of Kenya.svg | Flag: Public domain
+Qatar = 3 370 000 | File:Flag of Qatar.svg | Flag: Public domain
+Singapore = 6 210 000 | File:Flag of Singapore.svg | Flag: Public domain
+Greenland (part of Denmark) = 56 900 | File:Flag of Greenland.svg | Flag: Public domain
+Vatican City = 882 | File:Flag of Vatican City (2023–present).svg | Flag: Public domain
+Monaco = 38 900 | File:Flag of Monaco.svg | Flag: Public domain
+Faroe Islands (part of Denmark) = 55 600 | File:Flag of the Faroe Islands.svg | Flag: Public domain
+Malta = 588 000 | File:Flag of Malta.svg | Flag: Public domain
+Luxembourg = 691 000 | File:Flag of Luxembourg.svg | Flag: Public domain
+Madagascar = 32 700 000 | File:Flag of Madagascar.svg | Flag: Public domain
+Nepal = 30 000 000 | File:Flag of Nepal.svg | Flag: Public domain
+North Korea = 26 000 000 | File:Flag of North Korea (2026–present).svg | Flag: Public domain
+Romania = 19 000 000 | File:Flag of Romania.svg | Flag: Public domain
+Ghana = 34 400 000 | File:Flag of Ghana.svg | Flag: Public domain
+Senegal = 19 600 000 | File:Flag of Senegal.svg | Flag: Public domain
+Cameroon = 29 400 000 | File:Flag of Cameroon.svg | Flag: Public domain
+Ivory Coast = 33 300 000 | File:Flag of Côte d'Ivoire.svg | Flag: Public domain
+Algeria = 47 400 000 | File:Flag of Algeria.svg | Flag: Public domain
+Tunisia = 12 000 000 | File:Flag of Tunisia.svg | Flag: Public domain
+Ethiopia = 112 000 000 | File:Flag of Ethiopia.svg | Flag: Public domain
+Malaysia = 34 400 000 | File:Flag of Malaysia.svg | Flag: Public domain
+Mongolia = 3 590 000 | File:Flag of Mongolia.svg | Flag: Public domain
+Afghanistan = 43 800 000 | File:Flag of the Taliban.svg | Flag: Public domain
+Iraq = 46 100 000 | File:Flag of Iraq.svg | Flag: Public domain
+Costa Rica = 5 220 000 | File:Flag of Costa Rica.svg | Flag: Public domain
+Panama = 4 060 000 | File:Flag of Panama.svg | Flag: Public domain
+Uruguay = 3 480 000 | File:Flag of Uruguay.svg | Flag: Public domain
+Paraguay = 6 110 000 | File:Flag of Paraguay.svg | Flag: Public domain
+Ecuador = 18 200 000 | File:Flag of Ecuador.svg | Flag: Public domain
+Bolivia = 11 400 000 | File:Flag of Bolivia.svg | Flag: Public domain
+Venezuela = 28 600 000 | File:Flag of Venezuela.svg | Flag: Public domain
+Dominican Republic = 10 800 000 | File:Flag of the Dominican Republic.svg | Flag: Public domain
+Bahamas = 398 000 | File:Flag of the Bahamas.svg | Flag: Public domain
+Barbados = 262 000 | File:Flag of Barbados.svg | Flag: Public domain
+Haiti = 11 900 000 | File:Flag of Haiti.svg | Flag: Public domain
+Estonia = 1 360 000 | File:Flag of Estonia.svg | Flag: Public domain
+Latvia = 1 830 000 | File:Flag of Latvia.svg | Flag: Public domain
+Lithuania = 2 890 000 | File:Flag of Lithuania.svg | Flag: Public domain
+Serbia = 6 530 000 | File:Flag of Serbia.svg | Flag: Public domain
+Slovenia = 2 140 000 | File:Flag of Slovenia.svg | Flag: Public domain
+Slovakia = 5 400 000 | File:Flag of Slovakia.svg | Flag: Public domain
+Bulgaria = 6 420 000 | File:Flag of Bulgaria.svg | Flag: Public domain
+Albania = 2 340 000 | File:Flag of Albania.svg | Flag: Public domain
+Bosnia and Herzegovina = 3 400 000 | File:Flag of Bosnia and Herzegovina.svg | Flag: Public domain
+Cyprus = 997 000 | File:Flag of Cyprus.svg | Flag: Public domain
+Kazakhstan = 20 600 000 | File:Flag of Kazakhstan.svg | Flag: Public domain
+Fiji = 903 000 | File:Flag of Fiji.svg | Flag: Public domain
+Maldives = 515 000 | File:Flag of Maldives.svg | Flag: Public domain
+San Marino = 34 200 | File:Flag of San Marino.svg | Flag: Public domain
+Liechtenstein = 41 500 | File:Flag of Liechtenstein.svg | Flag: Public domain
+Andorra = 90 300 | File:Flag of Andorra.svg | Flag: Public domain
+DR Congo = 116 000 000 | File:Flag of the Democratic Republic of the Congo.svg | Flag: Public domain
+Somalia = 20 300 000 | File:Flag of Somalia.svg | Flag: Public domain
+Sudan = 53 300 000 | File:Flag of Sudan.svg | Flag: Public domain
+Uganda = 45 900 000 | File:Flag of Uganda.svg | Flag: Public domain
+Tanzania = 70 000 000 | File:Flag of Tanzania.svg | Flag: Public domain
+Zimbabwe = 16 200 000 | File:Flag of Zimbabwe.svg | Flag: Public domain
+Sri Lanka = 21 800 000 | File:Flag of Sri Lanka.svg | Flag: Public domain
+Myanmar = 51 400 000 | File:Flag of Myanmar.svg | Flag: Public domain
+Cambodia = 17 800 000 | File:Flag of Cambodia.svg | Flag: Public domain
+Kuwait = 4 690 000 | File:Flag of Kuwait.svg | Flag: Public domain
+Lebanon = 5 900 000 | File:Flag of Lebanon.svg | Flag: Public domain
+Jordan = 11 900 000 | File:Flag of Jordan.svg | Flag: Public domain
+Syria = 26 500 000 | File:Flag of Syria (2025-).svg | Flag: Public domain
+Georgia = 3 940 000 | File:Flag of Georgia.svg | Flag: Public domain
+Armenia = 3 100 000 | File:Flag of Armenia.svg | Flag: Public domain
+Cape Verde = 491 000 | File:Flag of Cape Verde (3-2).svg | Flag: Public domain
+Trinidad and Tobago = 1 370 000 | File:Flag of Trinidad and Tobago.svg | Flag: Public domain
+Guatemala = 18 300 000 | File:Flag of Guatemala.svg | Flag: Public domain
+Honduras = 10 200 000 | File:Flag of Honduras (1949–2022, 2026–present).svg | Flag: Public domain
+El Salvador = 6 030 000 | File:Flag of El Salvador.svg | Flag: Public domain
+Nicaragua = 6 870 000 | File:Flag of Nicaragua.svg | Flag: Public domain
+Uzbekistan = 39 000 000 | File:Flag of Uzbekistan.svg | Flag: Public domain
+Angola = 38 800 000 | File:Flag of Angola.svg | Flag: Public domain
+Mozambique = 35 000 000 | File:Flag of Mozambique.svg | Flag: Public domain
+Yemen = 32 700 000 | File:Flag of Yemen.svg | Flag: Public domain
+Niger = 27 500 000 | File:Flag of Niger.svg | Flag: Public domain
+Burkina Faso = 24 700 000 | File:Flag of Burkina Faso.svg | Flag: Public domain
+Mali = 23 900 000 | File:Flag of Mali.svg | Flag: Public domain
+Zambia = 23 000 000 | File:Flag of Zambia.svg | Flag: Public domain
+Malawi = 21 200 000 | File:Flag of Malawi.svg | Flag: Public domain
+Chad = 20 000 000 | File:Flag of Chad.svg | Flag: Public domain
+Guinea = 17 500 000 | File:Flag of Guinea.svg | Flag: Public domain
+South Sudan = 15 800 000 | File:Flag of South Sudan.svg | Flag: Public domain
+Rwanda = 14 400 000 | File:Flag of Rwanda.svg | Flag: Public domain
+Benin = 13 600 000 | File:Flag of Benin.svg | Flag: Public domain
+Burundi = 12 300 000 | File:Flag of Burundi.svg | Flag: Public domain
+Tajikistan = 10 700 000 | File:Flag of Tajikistan.svg | Flag: Public domain
+Azerbaijan = 10 300 000 | File:Flag of Azerbaijan.svg | Flag: Public domain
+Papua New Guinea = 10 200 000 | File:Flag of Papua New Guinea.svg | Flag: Public domain
+Sierra Leone = 9 270 000 | File:Flag of Sierra Leone.svg | Flag: Public domain
+Belarus = 9 060 000 | File:Flag of Belarus.svg | Flag: Public domain
+Togo = 8 100 000 | File:Flag of Togo.svg | Flag: Public domain
+Laos = 7 740 000 | File:Flag of Laos.svg | Flag: Public domain
+Libya = 7 540 000 | File:Flag of Libya.svg | Flag: Public domain
+Kyrgyzstan = 7 400 000 | File:Flag of Kyrgyzstan.svg | Flag: Public domain
+Turkmenistan = 7 060 000 | File:Flag of Turkmenistan.svg | Flag: Public domain
+Central African Republic = 6 470 000 | File:Flag of the Central African Republic.svg | Flag: Public domain
+Congo (Brazzaville) = 6 140 000 | File:Flag of the Republic of the Congo.svg | Flag: Public domain
+Oman = 5 450 000 | File:Flag of Oman.svg | Flag: Government of Oman, OGL-om 1.0
+Liberia = 5 250 000 | File:Flag of Liberia.svg | Flag: Public domain
+Mauritania = 4 930 000 | File:Flag of Mauritania.svg | Flag: Public domain
+Eritrea = 3 680 000 | File:Flag of Eritrea.svg | Flag: Public domain
+Namibia = 3 020 000 | File:Flag of Namibia.svg | Flag: Public domain
+Botswana = 2 520 000 | File:Flag of Botswana.svg | Flag: Public domain
+Gabon = 2 470 000 | File:Flag of Gabon.svg | Flag: Public domain
+Gambia = 2 420 000 | File:Flag of The Gambia.svg | Flag: Public domain
+Moldova = 2 370 000 | File:Flag of Moldova.svg | Flag: Public domain
+Lesotho = 2 120 000 | File:Flag of Lesotho.svg | Flag: Public domain
+Guinea-Bissau = 1 890 000 | File:Flag of Guinea-Bissau.svg | Flag: Public domain
+North Macedonia = 1 820 000 | File:Flag of North Macedonia.svg | Flag: Public domain
+Equatorial Guinea = 1 730 000 | File:Flag of Equatorial Guinea.svg | Flag: Public domain
+Bahrain = 1 600 000 | File:Flag of Bahrain.svg | Flag: Public domain
+Timor-Leste = 1 410 000 | File:Flag of East Timor.svg | Flag: Public domain
+Mauritius = 1 240 000 | File:Flag of Mauritius.svg | Flag: Public domain
+Eswatini = 1 240 000 | File:Flag of Eswatini.svg | Flag: Public domain
+Djibouti = 1 070 000 | File:Flag of Djibouti.svg | Flag: Public domain
+Guyana = 956 000 | File:Flag of Guyana.svg | Flag: Public domain
+Comoros = 944 000 | File:Flag of the Comoros.svg | Flag: Public domain
+Bhutan = 791 000 | File:Flag of Bhutan.svg | Flag: Public domain
+Solomon Islands = 750 000 | File:Flag of the Solomon Islands.svg | Flag: Public domain
+Montenegro = 623 000 | File:Flag of Montenegro.svg | Flag: Public domain
+Suriname = 616 000 | File:Flag of Suriname.svg | Flag: Public domain
+Brunei = 459 000 | File:Flag of Brunei.svg | Flag: Public domain
+Belize = 419 000 | File:Flag of Belize.svg | Flag: Public domain
+Vanuatu = 343 000 | File:Flag of Vanuatu.svg | Flag: Public domain
+São Tomé and Príncipe = 210 000 | File:Flag of São Tomé and Príncipe.svg | Flag: Public domain
+Samoa = 206 000 | File:Flag of Samoa.svg | Flag: Public domain
+Saint Lucia = 184 000 | File:Flag of Saint Lucia.svg | Flag: Public domain
+Seychelles = 124 000 | File:Flag of Seychelles.svg | Flag: Public domain
+Kiribati = 121 000 | File:Flag of Kiribati.svg | Flag: Public domain
+Saint Vincent and the Grenadines = 109 000 | File:Flag of Saint Vincent and the Grenadines.svg | Flag: Public domain
+Grenada = 109 000 | File:Flag of Grenada.svg | Flag: Public domain
+Antigua and Barbuda = 106 000 | File:Flag of Antigua and Barbuda.svg | Flag: Public domain
+Tonga = 100 000 | File:Flag of Tonga.svg | Flag: Public domain
+Micronesia = 75 800 | File:Flag of the Federated States of Micronesia.svg | Flag: Public domain
+Dominica = 65 400 | File:Flag of Dominica.svg | Flag: Public domain
+Saint Kitts and Nevis = 51 300 | File:Flag of Saint Kitts and Nevis.svg | Flag: Public domain
+Marshall Islands = 42 400 | File:Flag of the Marshall Islands.svg | Flag: Public domain
+Palau = 16 700 | File:Flag of Palau.svg | Flag: Public domain
+Nauru = 11 700 | File:Flag of Nauru.svg | Flag: Public domain
+Tuvalu = 10 600 | File:Flag of Tuvalu.svg | Flag: Public domain
+
+# Mountains, and how many metres above the sea their top is: each mountain's Wikipedia article, read on 28 December 2026.
+TOPIC: ⛰️ Mountain height
+UNIT: metres
+GAP: x3 to x1.6
+APART: 25% to 4%
+POPULAR: 30
+PHOTOS: wide
+Mount Everest (Nepal and China) = 8 849 | File:Mt. Everest from Gokyo Ri November 5, 2012.jpg | Photo: Rdevany, CC BY-SA 3.0
+Mount Fuji (Japan) = 3 776 | File:View of Mount Fuji from Ōwakudani 20211202.jpg | Photo: Suicasmo, CC BY-SA 4.0
+Kilimanjaro (Tanzania) = 5 895 | File:Kilimanjaro from Amboseli.jpg | Photo: Sergey Pesterev, CC BY-SA 4.0
+Matterhorn (Switzerland and Italy) = 4 478 | File:Matterhorn from Domhütte - 2.jpg | Photo: chil, Camptocamp.org, CC BY-SA 3.0
+K2 (Pakistan and China) = 8 611 | File:Chogori.jpg | Photo: Zacharie Grossen, CC BY-SA 4.0
+Mont Blanc (France and Italy) = 4 806 | File:Mont Blanc Aiguille.jpg | Photo: Hseugut, CC BY-SA 4.0
+Vesuvius (Italy) = 1 281 | File:Il cratere del Vulcano - panoramio.jpg | Photo: pietro scerrato, CC BY 3.0
+Mount Olympus (Greece) = 2 918 | File:Olympus National Park 30.jpg | Photo: kallerna, CC BY-SA 4.0
+Mount Rushmore (USA) = 1 745 | File:Mount Rushmore detail view (100MP).jpg | Photo: Thomas Wolf, www.foto-tw.de, CC BY-SA 3.0
+Uluru (Australia) = 863 | File:ULURU.jpg | Photo: Ek2030372672, CC BY-SA 4.0
+Table Mountain (South Africa) = 1 085 | File:Table Mountain DanieVDM.jpg | Photo: Danie van der Merwe, CC BY 2.0
+Sugarloaf Mountain (Rio de Janeiro) = 396 | File:Pão de Açucar - Sugarloaf Mountain - Zuckerhut - 2022.jpg | Photo: Arne Müseler, CC BY-SA 3.0 de
+Denali (Alaska) = 6 190 | File:Wonder Lake and Denali.jpg | Photo: Denali National Park and Preserve, Public domain
+Ben Nevis (Scotland) = 1 345 | File:BenNevis2005.jpg | Photo: Thincat, Public domain
+Mount Etna (Italy) = 3 403 | File:Mt Etna and Catania1.jpg | Photo: BenAveling, CC BY-SA 4.0
+Teide (Tenerife) = 3 715 | File:Roque Cinchado und Teide.jpg | Photo: Thomas Wolf, foto-tw.de, CC BY-SA 3.0 de
+Mauna Kea (Hawaii) = 4 207 | File:Mauna Kea from the ocean.jpg | Photo: Vadim Kurland, CC BY 2.0
+Aconcagua (Argentina) = 6 967 | File:Aconcagua2016.jpg | Photo: Bjørn Christian Tørrissen, CC BY-SA 4.0
+Eiger (Switzerland) = 3 967 | File:North face.jpg | Photo: Terra3, CC BY-SA 3.0
+Mount Elbrus (Russia) = 5 642 | File:Mount Elbrus (cropped).jpg | Photo: Aleksandr Markin, CC BY-SA 2.0
+Zugspitze (Germany) = 2 962 | File:Zugspitze 2.JPG | Photo: Octagon, CC BY 3.0
+Hekla (Iceland) = 1 488 | File:2006-05-21-153901 Iceland Stórinúpur.jpg | Photo: Hansueli Krapf, CC BY-SA 3.0
+Hvannadalshnúkur (the highest in Iceland) = 2 110 | File:Oraefajokull-Vatnajokull National Park.JPG | Photo: Gummao, CC BY-SA 3.0
+Eyjafjallajökull (Iceland) = 1 651 | File:Þórsmörk Eyjafjallajökull 1 Iceland (cropped).jpg | Photo: TommyBee, Public domain
+Esja (Iceland) = 914 | File:Esja (2571116699).jpg | Photo: Axel Kristinsson from Reykjavík, Iceland, CC BY 2.0
+Kirkjufell (Iceland) = 463 | File:Kirkjufell in Iceland.jpg | Photo: Anjali Kiggal, CC BY-SA 4.0
+Snæfellsjökull (Iceland) = 1 446 | File:Snæfellsjökull in the Morning (7622876302) (cropped).jpg | Photo: Axel Kristinsson from Reykjavík, Iceland, CC BY 2.0
+Mount St. Helens (USA) = 2 549 | File:MSH82 st helens plume from harrys ridge 05-19-82.jpg | Photo: Lyn Topinka, Public domain
+Mount Kosciuszko (the highest in Australia) = 2 228 | File:Kosciuszko main range from Scammel Spur Lookout (cropped).jpg | Photo: Thennicke, CC BY-SA 4.0
+Mount Cook (New Zealand) = 3 724 | File:Aoraki Mount Cook.JPG | Photo: C.M. Lynch, CC BY-SA 3.0
+Galdhøpiggen (the highest in Norway) = 2 469 | File:GaldhøpiggenFromFannaråki.jpg | Photo: Håvard Berland, CC BY 2.5
+Snowdon (Wales) = 1 085 | File:Snowdon massif.jpg | Photo: Stemonitis, CC BY-SA 3.0
+Annapurna (Nepal) = 8 091 | File:South Face of Annapurna I (Main).jpg | Photo: PrajwalMohan, CC BY-SA 4.0
+Nanga Parbat (Pakistan) = 8 126 | File:Fairy Meadows and the view of Nanga Parbat.jpg | Photo: Imrankhakwani, CC BY-SA 4.0
+Kangchenjunga (India and Nepal) = 8 586 | File:Kangchenjunga PangPema.JPG | Photo: Tomabarker, CC BY 3.0
+Mount Ararat (Turkey) = 5 137 | File:Mount Ararat and the Yerevan skyline in spring (50mm).jpg | Photo: Serouj Ourishian, CC BY 4.0
+Cotopaxi (Ecuador) = 5 897 | File:Cotopaxi volcano 2008-06-27T1322.jpg | Photo: Gerard Prins, CC BY-SA 3.0
+Popocatépetl (Mexico) = 5 393 | File:Mexico-Popocatepetl.jpg | Photo: Jakub Hejtmánek, CC BY-SA 3.0
+Mount Rainier (USA) = 4 391 | File:Rainier20200906.jpg | Photo: Caleb Riston, CC0
+Half Dome (Yosemite, USA) = 2 696 | File:Half Dome with Eastern Yosemite Valley (Zuschnitt).jpg | Photo: Thomas Wolf, foto-tw.de, CC BY-SA 3.0
+El Capitan (Yosemite, USA) = 2 308 | File:El Capitan en Californie.jpg | Photo: Clementp.fr, CC BY-SA 4.0
+Pikes Peak (USA) = 4 300 | File:Beautiful Image of Pikes Peak (IMG 0136).jpg | Photo: Tokeamour, CC BY-SA 4.0
+Mauna Loa (Hawaii) = 4 169 | File:Mauna Loa Volcano.jpg | Photo: J.D. Griggs, Public domain
+Mount Kenya (Kenya) = 5 199 | File:MtKenya.jpg | Photo: Don Elvis Muraya, CC BY-SA 4.0
+Mount Logan (the highest in Canada) = 5 959 | File:Mount Logan.jpg | Photo: Gerald Holdsworth, Public domain
+Vinson (the highest in Antarctica) = 4 892 | File:Mount Vinson from NW at Vinson Plateau by Christian Stangl (flickr).jpg | Photo: Christian Stangl, CC BY-SA 2.0
+Chimborazo (Ecuador) = 6 263 | File:Chimborazo, aspecto norte, Ecuador. (26354503702).jpg | Photo: Dick Culbert, CC BY 2.0
+Fitz Roy (Argentina and Chile) = 3 405 | File:1952-01-31 - Lionel Terray, Fitzroy, dédicace - NB.jpg | Photo: Lionel Terray, CC0
+Ama Dablam (Nepal) = 6 812 | File:Himalayas, Ama Dablam, Nepal.jpg | Photo: Vyacheslav Argenberg, CC BY 4.0
+Mulhacén (the highest on the Spanish mainland) = 3 479 | File:Alcazaba, Punta de la Cornisa y Mulhacén 3.479 m.jpg | Photo: Juanjosepascua, CC BY-SA 3.0 es
+Grossglockner (the highest in Austria) = 3 798 | File:Großglockner from behind the glass panorama tower.JPG | Photo: Michieliosios, CC BY-SA 3.0
+Herðubreið (Iceland) = 1 682 | File:Herðubreið-Iceland-2.jpg | Photo: Icemuon, CC BY-SA 3.0
+Mount Washington (USA) = 1 917 | File:White Mountains 12 30 09 81.jpg | Photo: Harvey Barrison, CC BY-SA 2.0
+
+# Towers, statues, waterfalls and other tall things, and how many metres tall they are: each one's Wikipedia article, read on 28 December 2026.
+# Buildings are measured to the top of the building, not to the tip of an antenna. The Empire State Building and the TV towers are with their antenna.
+TOPIC: 🗼 How tall is it?
+UNIT: metres
+ASK: Is * taller or shorter than *?
+GAP: x4 to x1.7
+APART: 30% to 4%
+POPULAR: 30
+PHOTOS: wide
+🗼 Eiffel Tower (Paris) = 330 | File:Tour Eiffel Wikimedia Commons (cropped).jpg | Photo: Benh LIEU SONG, Public domain
+🏢 Burj Khalifa (Dubai) = 828 | File:Burj Khalifa (worlds tallest building) and the Dubai skyline (25781049892).jpg | Photo: imran shahabuddin, CC BY 2.0
+🗽 Statue of Liberty (New York, with its base) = 93 | File:Front view of Statue of Liberty (cropped).jpg | Photo: AskALotl, CC0
+🏢 Empire State Building (New York, to the tip) = 443 | File:Empire State Building (aerial view).jpg | Photo: Sam Valadi, Public domain
+🏢 Big Ben (London) = 96 | File:Elizabeth Tower and the north front of the Palace of Westminster, London.jpg | Photo: Christian David, CC BY-SA 4.0
+🏢 Leaning Tower of Pisa (Italy) = 56 | File:Italy - Pisa - Leaning Tower.jpg | Photo: Arne Müseler, CC BY-SA 3.0 de
+🏢 Great Pyramid of Giza (Egypt) = 139 | File:Great Pyramid of Giza - Pyramid of Khufu.jpg | Photo: Douwe C. van der Zee, CC BY-SA 4.0
+⛪ Hallgrímskirkja (church in Reykjavík) = 75 | File:Hallgrimskirkja mai 2026.jpg | Photo: Steinninn, CC BY 4.0
+🌉 Golden Gate Bridge (San Francisco) = 227 | File:Golden Gate Bridge as seen from Battery East.jpg | Photo: Frank Schulenburg, CC BY-SA 4.0
+🏢 Taj Mahal (India) = 73 | File:Taj Mahal (Edited).jpeg | Photo: Yann, edited by Jim Carter, CC BY-SA 4.0
+🎡 London Eye (London) = 135 | File:London-Eye-2009.JPG | Photo: Khamtran, CC BY-SA 3.0
+🏢 CN Tower (Toronto) = 553 | File:CN Tower from Puente de Luz, Toronto, Ontario, 2025-08-25 01.jpg | Photo: Chris Woodrich, CC BY-SA 4.0
+🏢 One World Trade Center (New York) = 541 | File:One World Trade Center in April 2016.jpg | Photo: Ron Cogswell, CC BY 2.0
+🏢 Christ the Redeemer (Rio de Janeiro, with its base) = 38 | File:Christ the Redeemer - Cristo Redentor.jpg | Photo: Arne Müseler, CC BY-SA 3.0 de
+🏢 Colosseum (Rome) = 48 | File:Colosseo 2020.jpg | Photo: FeaturedPics, CC BY-SA 4.0
+🏢 Sagrada Família (church in Barcelona) = 172.5 | File:Fachada de la Sagrada Familia - 2026 - a.jpg | Photo: ProtoplasmaKid, CC BY 4.0
+🌉 Tower Bridge (London) = 65 | File:Tower Bridge at Dawn.jpg | Photo: Fuzzypiggy, CC BY-SA 3.0
+🏢 Space Needle (Seattle) = 184 | File:Space Needle 2011-07-04.jpg | Photo: Jordon Kalilich, Public domain
+🏢 Hollywood Sign (Los Angeles) = 14 | File:Hollywood sign (8485145044).jpg | Photo: Gnaphron, CC BY-SA 2.0
+💦 Niagara Falls (Canada and the USA) = 51 | File:3Falls Niagara.jpg | Photo: Saffron Blaze, CC BY-SA 3.0
+💦 Angel Falls (Venezuela, the tallest waterfall) = 979 | File:SaltoAngel1.jpg | Photo: Rich Childs, CC BY 2.0
+🏢 Sydney Opera House (Australia) = 65 | File:Sydney opera house side view.jpg | Photo: Matthew Field, CC BY-SA 3.0
+🏢 Tokyo Skytree (Japan) = 634 | File:Tokyo Skytree 2014 Ⅲ.jpg | Photo: Kakidai, CC BY-SA 3.0
+🏢 Taipei 101 (Taiwan) = 508 | File:Taipei 101 from Xiangshan 20260927 (cropped).jpg | Photo: Sinsyuan, CC BY-SA 4.0
+🏢 Shanghai Tower (China) = 632 | File:20191114 Shanghai Tower (2).jpg | Photo: Balon Greyjoy, CC0
+🏢 Petronas Towers (Kuala Lumpur) = 452 | File:Petronas Panorama II (4to3).jpg | Photo: Someformofhuman, CC BY-SA 4.0
+🏢 The Shard (London) = 310 | File:The Shard at sunset 2017 (cropped).jpg | Photo: Colin, CC BY-SA 4.0
+🏢 Burj Al Arab (hotel in Dubai) = 321 | File:Burj Al-Arab (13996844503).jpg | Photo: Marco Becerra, CC BY 2.0
+🏢 Chrysler Building (New York) = 319 | File:Chrysler Building by David Shankbone Retouched.jpg | Photo: David Shankbone, edited by Overand, Public domain
+🏢 Merdeka 118 (Kuala Lumpur) = 679 | File:Merdeka Tower 20241022 - full 2.jpg | Photo: Ahmad Ali Karim, CC0
+🏢 Makkah Clock Tower (Saudi Arabia) = 601 | File:Abraj Al Bait Tower 2017.jpg | Photo: King Eliot, CC BY-SA 4.0
+🏢 Gateway Arch (St. Louis, USA) = 192 | File:St Louis night expblend cropped.jpg | Photo: Daniel Schwen, fetchcomms, CC BY-SA 3.0
+🏢 Washington Monument (USA) = 169 | File:Washington Monument 2022.jpg | Photo: Greyfiveys, CC BY-SA 4.0
+🏢 Hoover Dam (USA) = 221 | File:2017 Aerial view Hoover Dam 4774.jpg | Photo: Mario Roberto Durán Ortiz, CC BY-SA 4.0
+🏢 Arc de Triomphe (Paris) = 50 | File:Arc de Triomphe - Août 2026.jpg | Photo: ZeusUpsistos, CC BY-SA 4.0
+🏢 Brandenburg Gate (Berlin) = 26 | File:Brandenburger Tor abends.jpg | Photo: Thomas Wolf, foto-tw.de, CC BY-SA 3.0
+🏢 Berlin TV Tower (Germany) = 368 | File:Berliner Fernsehturm, Sicht vom Neptunbrunnen - Berlin Mitte.jpg | Photo: Christian Wolf, c-w-design.de, CC BY-SA 3.0 de
+🏢 Cologne Cathedral (Germany) = 157 | File:Kölner Dom - Westfassade 2022 ohne Gerüst-0968 b.jpg | Photo: Raimond Spekking, CC BY-SA 4.0
+🏢 Las Vegas Sphere (USA) = 112 | File:Sphere-exosphere-on-Jan-26-2024.jpg | Photo: Y2kcrazyjoker4, CC BY 4.0
+🏢 Statue of Unity (India, the tallest statue) = 182 | File:Statue of Unity.jpg | Photo: Snehrashmi, CC BY-SA 4.0
+🎢 Falcons Flight (the tallest roller coaster) = 163 | File:FalconsFlight.png | Photo: Spleaz, CC BY 4.0
+🌲 Hyperion (the tallest tree, California) = 116
+🚀 Saturn V (the Moon rocket) = 111 | File:Apollo 11 Launch - GPN-2000-000630.jpg | Photo: NASA, Public domain
+🌉 Millau Viaduct (bridge in France) = 343 | File:Creissels et Viaduct de Millau.jpg | Photo: Stefan Krause, Germany, CC BY-SA 3.0
+🏢 St. Peter's Basilica (Vatican City) = 137 | File:Basilica di San Pietro in Vaticano September 2015-1a.jpg | Photo: Alvesgaspar, CC BY-SA 4.0
+🏢 Lotte World Tower (Seoul) = 555 | File:Lotte World morning view 8.jpg | Photo: kallerna, CC BY-SA 4.0
+🏢 Sydney Tower (Australia) = 309 | File:Sydney Tower (Centre Point Tower) seen from Queen's Square, Sydney.jpg | Photo: Chris Olszewski, CC BY-SA 4.0
+💦 Skógafoss (waterfall in Iceland) = 60 | File:2008-05-24 35 Skógafoss.jpg | Photo: Hansueli Krapf, CC BY-SA 3.0
+💦 Gullfoss (waterfall in Iceland) = 32 | File:Gullfoss from the Air (cropped).jpg | Photo: Nickspix, CC BY-SA 4.0
+🎼 Harpa (concert hall in Reykjavík) = 43
+🏢 Smáratorg Tower (the tallest building in Iceland) = 78
+🏢 Atomium (Brussels) = 102 | File:The Atomium during civil twilight (DSCF1135).jpg | Photo: Trougnouf (Benoit Brummer), CC BY 4.0
+🏢 Great Sphinx (Egypt) = 20 | File:Sphinx with the third pyramid.jpg | Photo: Hesham Ebaid, CC0
+🏢 Oriental Pearl Tower (Shanghai) = 468 | File:Oriental Pearl Tower 20251126.jpg | Photo: Supanut Arunoprayote, CC BY 4.0
+🏢 Canton Tower (China) = 604 | File:Canton Tower 20241027 (cropped).jpg | Photo: Tim Wu, CC BY-SA 4.0
+🏢 Ostankino Tower (Moscow) = 540 | File:Останкинская башня вечером.jpg | Photo: Klodklodklod77, CC BY-SA 4.0
+🏢 The Strat (Las Vegas) = 350 | File:Aerial view Casino Stratosphere LAS 09 2017 4912.jpg | Photo: Mariordo (Mario Roberto Durán Ortiz), CC BY-SA 4.0
+🏢 Flatiron Building (New York) = 94 | File:Edificio Fuller (Flatiron) en 2010 desde el Empire State crop boxin.jpg | Photo: Imelenchon, Public domain
+
+# Cities, and how many kilometres it is from Reykjavík to there in a straight line: worked out from the coordinates on Wikipedia, and rounded.
+# Many photos are the same as in "City population".
+TOPIC: ✈️ Distance from Reykjavík
+UNIT: km
+ASK: Is * farther from or closer to Reykjavík than *?
+GAP: x4 to x1.7
+APART: 35% to 5%
+POPULAR: 30
+PHOTOS: wide
+New York (USA) = 4 210 | File:NYC Downtown Manhattan Skyline seen from Paulus Hook 2019-12-20 IMG 7347 FRD (cropped).jpg | Photo: Fred Hsu on en.wikipedia, CC BY-SA 4.0
+London (UK) = 1 890 | File:London Skyline (125508655).jpeg | Photo: Ilya Grigorik, CC BY-SA 3.0
+Paris (France) = 2 240 | File:La Tour Eiffel vue de la Tour Saint-Jacques, Paris août 2014 (2).jpg | Photo: Yann Caradec from Paris, France, CC BY-SA 2.0
+Tokyo (Japan) = 8 820 | File:Skyscrapers of Shinjuku 2009 January (revised).jpg | Photo: Morio, CC BY-SA 3.0
+Sydney (Australia) = 16 600 | File:00 3178 Sydney, Australia.jpg | Photo: W. Bulach, CC BY-SA 4.0
+Rome (Italy) = 3 310 | File:Rome Skyline (8012016319).jpg | Photo: Bert Kaufmann from Roermond, Netherl…, CC BY-SA 2.0
+Copenhagen (Denmark) = 2 110 | File:Copenhagen - view from Christiansborg castle.jpg | Photo: Pudelek, CC BY-SA 4.0
+Los Angeles (USA) = 6 950 | File:Los Angeles with Mount Baldy.jpg | Photo: Alek Leckszas, CC BY-SA 4.0
+Dubai (UAE) = 6 900 | File:Dubai Skyline mit Burj Khalifa (cropped).jpg | Photo: Tim Reckmann from Hamm, Deutschland, CC BY-SA 3.0
+Madrid (Spain) = 2 890 | File:Madrid (38624991251).jpg | Photo: Dmitry Dzhus from London, CC BY 2.0
+Berlin (Germany) = 2 400 | File:Cityscape Berlin.jpg | Photo: Thomas Wolf, CC BY-SA 3.0
+Oslo (Norway) = 1 750 | File:Barcode and Oslo Opera house seen from Ekeberg.JPG | Photo: Helge Høifødt, CC BY-SA 3.0
+Rio de Janeiro (Brazil) = 9 830 | File:Cidade Maravilhosa.jpg | Photo: Rafael Rabello de Barros, CC BY-SA 3.0
+Cairo (Egypt) = 5 280 | File:Cairo Skyline (2020).jpg | Photo: Faris El-Gwely, CC BY 4.0
+Beijing (China) = 7 900 | File:Skyline of Beijing CBD with B-5906 approaching (20211016171955).jpg | Photo: N509FZ, CC BY-SA 4.0
+Cape Town (South Africa) = 11 430 | File:Ciudad del Cabo desde Cabeza de León, Sudáfrica, 2018-07-22, DD 34.jpg | Photo: Diego Delso, CC BY-SA 4.0
+Moscow (Russia) = 3 320 | File:Saint Basil's Cathedral and the Red Square.jpg | Photo: U.S. Department of State, Public domain
+Istanbul (Turkey) = 4 130 | File:Historical peninsula and modern skyline of Istanbul.jpg | Photo: Hunanuk, CC0
+Barcelona (Spain) = 2 970 | File:Aerial view of La Sagrada Familia, Barcelona, Spain (51227006134).jpg | Photo: dronepicr, CC BY 2.0
+Amsterdam (Netherlands) = 2 020 | File:Amsterdam airphoto.jpg | Photo: Amsterdam Municipal Department for t…, Attribution
+Stockholm (Sweden) = 2 140 | File:Stockholm gamlastan etc.jpg | Photo: JZ, CC BY-SA 3.0
+Dublin (Ireland) = 1 500 | File:Dublin - aerial - 2025-07-07 01.jpg | Photo: 瑞丽江的河水, CC BY-SA 4.0
+Edinburgh (Scotland) = 1 380 | File:Edinburgh cityscapes - aerial - 2025-04-19 20.jpg | Photo: 瑞丽江的河水, CC BY-SA 4.0
+Akureyri (Iceland) = 250 | File:Akureyri - Skapti Hallgrímsson.jpg | Photo: Kaldbakstindur, CC BY-SA 4.0
+Nuuk (Greenland) = 1 440 | File:Nuuk, Greenland skyline aerial view.jpg | Photo: Quintin Soloviev, CC BY 4.0
+Tórshavn (Faroe Islands) = 800 | File:Is03002-Torshavn.jpg | Photo: PanWoyteczek, CC BY 4.0
+Toronto (Canada) = 4 210 | File:Sunset Toronto Skyline Panorama Crop from Snake Island.jpg | Photo: Jchmrt, CC BY-SA 4.0
+Chicago (USA) = 4 760 | File:2010-02-19 3000x2000 chicago skyline.jpg | Photo: J. Crocker, Attribution
+Miami (USA) = 5 930 | File:Downtown Miami aerial 2008.jpg | Photo: Marc Averette, CC BY-SA 3.0
+Boston (USA) = 3 920 | File:Boston from the Harbour, Massachusetts (493360) (10772382303).jpg | Photo: Robert Linsdell from St. Andrews, Ca…, CC BY 2.0
+Las Vegas (USA) = 6 600 | File:Downtown Las Vegas from Stratosphere 3.jpg | Photo: Ken Lund from Las Vegas, Nevada, USA, CC BY-SA 2.0
+Mexico City (Mexico) = 7 460 | File:Sobrevuelos CDMX HJ2A5091 (40386338731).jpg | Photo: Gobierno CDMX, CC0
+Singapore = 11 520 | File:Raffles Place.jpg | Photo: Ramir Borja, CC BY-SA 3.0
+Hong Kong = 9 700 | File:Hong Kong from Victoria Peak1.jpg | Photo: Mustang Joe, CC0
+Bangkok (Thailand) = 10 100 | File:Temple of the Emerald of buddha or Wat Phra Kaew (cropped).jpg | Photo: Preecha.MJ, CC BY-SA 4.0
+Mumbai (India) = 8 340 | File:Panoramic view of Taj Palace Hotel and Taj Tower with the iconic Gateway of India in the background (cropped).jpg | Photo: iMahesh, CC BY-SA 4.0
+Athens (Greece) = 4 170 | File:Akropolis 2015.jpg | Photo: Thomas Wolf, CC BY-SA 3.0 de
+Lisbon (Portugal) = 2 950 | File:Lisboa837.png | Photo: Lacobrigo, CC BY-SA 4.0
+Helsinki (Finland) = 2 430 | File:Helsinki Lutheran Cathedral (panoraamanäköala)-2 (säätö).jpg | Photo: Old Pionear, CC BY-SA 4.0
+Warsaw (Poland) = 2 780 | File:Castle Square (22346p).jpg | Photo: Rhododendrites, CC BY-SA 4.0
+Vienna (Austria) = 2 900 | File:Wien katedra sw Szczepana widok z wiezy 6.jpg | Photo: Andrzej Otrębski, CC BY-SA 4.0
+Prague (Czechia) = 2 640 | File:Petřín Tower View IMG 3020.JPG | Photo: Deror_avi, CC BY-SA 4.0
+Venice (Italy) = 2 970 | File:Panorama of Canal Grande and Ponte di Rialto, Venice - September 2017.jpg | Photo: Martin Falbisoner, CC BY-SA 4.0
+Buenos Aires (Argentina) = 11 400 | File:Vista aérea de la Plaza del Congreso 10.jpg | Photo: ProtoplasmaKid, CC BY-SA 4.0
+São Paulo (Brazil) = 9 960 | File:Sao Paulo Skyline in Brazil.jpg | Photo: Thomas Hobbs, CC BY-SA 2.0
+Auckland (New Zealand) = 16 770 | File:Auckland CBD.jpg | Photo: ChewyPineapple, CC BY-SA 3.0
+Melbourne (Australia) = 16 950 | File:Melbourne CBD and Ceremonial Avenue (in 2024) as seen from the rooftop of Shrine of Remembrance.jpg | Photo: Shkuru Afshar, CC BY-SA 4.0
+Honolulu (Hawaii) = 9 800 | File:2022 Views from Diamond Head 02.jpg | Photo: Farragutful, CC BY-SA 4.0
+Tenerife (Spain) = 4 010 | File:Tenerife, Canary Islands ESA23970088.jpeg | Photo: European Space Agency, CC BY-SA 3.0 igo
+Westman Islands (Iceland) = 115 | File:Vestmannaeyjar018.JPG | Photo: Hansueli Krapf, CC BY-SA 3.0
+Ísafjörður (Iceland) = 220 | File:Ísafjörður 12 June 2019.jpg | Photo: Sturlast~iswiki, CC BY-SA 4.0
+Egilsstaðir (Iceland) = 380 | File:Egilsstaðir 2023.jpg | Photo: Eysteinn Guðni Guðnason, CC BY-SA 4.0
+Keflavík (Iceland) = 34 | File:Keflavík viewed from airplane.jpg | Photo: APK, CC BY 4.0
+Glasgow (Scotland) = 1 340 | File:Glasgow - aerial - 2025-04-17 12.jpg | Photo: 瑞丽江的河水, CC BY-SA 4.0
+Manchester (UK) = 1 630 | File:Manchester from the Sky, 2008.jpg | Photo: Daniel Nisbet from Manchester, Unite…, CC BY 2.0
+San Francisco (USA) = 6 770 | File:San Francisco from the Marin Headlands in March 2019.jpg | Photo: Lightandtruth, CC BY-SA 4.0
+Vancouver (Canada) = 5 710 | File:Skyline of Vancouver, Canada.jpg | Photo: Quintin Soloviev, CC BY 4.0
+Seoul (South Korea) = 8 400 | File:덕수궁의 가을.jpg | Photo: 라성민, CC BY-SA 3.0
+Nairobi (Kenya) = 8 680 | File:Nairobi, view from KICC.JPG | Photo: Daryona, CC BY-SA 3.0
+Marrakesh (Morocco) = 3 740 | File:"Ein lebendiger Ort, der von Touristen und Einheimischen gleichermaßen geschätzt wird". 08.jpg | Photo: Holger Uwe Schmitt, CC BY-SA 4.0
+Havana (Cuba) = 6 290 | File:Cuba libre (6941395159).jpg | Photo: Christopher Michel, CC BY 2.0
+Lima (Peru) = 9 630 | File:Plaza Mayor de Lima-1.jpg | Photo: JulioKuLu, CC BY-SA 4.0
+Jakarta (Indonesia) = 12 410 | File:Jakarta.jpg | Photo: Wikimedia Commons, Copyrighted free use
+Longyearbyen (Svalbard) = 2 000 | File:Longyearbyen-spisshus-2022.jpg | Photo: Bjørn Christian Tørrissen, CC BY-SA 4.0
+Tromsø (Norway) = 1 850 | File:Tromsø sentrum (5835702754).jpg | Photo: The Municipality of Tromsø from Tromsø, Norw…, CC BY 2.0
+Doha (Qatar) = 6 710 | File:Doha skyline in the morning (12544910974).jpg | Photo: Francisco Anzola, CC BY 2.0
+Kathmandu (Nepal) = 8 060 | File:Kathmandu Avion 01.JPG | Photo: Royonx, CC0
+🧭 The North Pole = 2 890 | File:Noaa3-2006-0602-1206 (cropped).jpg | Photo: NOAA/Pacific Marine Environmental Laboratory, Public domain
+🐧 The South Pole = 17 120 | File:Geographic Southpole crop.jpg | Photo: Kuno Lechner, CC BY-SA 3.0
+
+
+#====================================================================================================
+# ANIMALS AND INVENTIONS
+#====================================================================================================
+GROUP: animals and inventions
+
+# Animals, and how fast the fastest ones can go for a short time, in km/h: Wikipedia's list of the fastest animals and the animals' own articles,
+# read on 28 December 2026. Where people tell different numbers, it is the one that was really measured (lions, elephants and grizzly bears are slower than many think).
+# The snail is a bonus card.
+TOPIC: 💨 Top speed
+UNIT: km/h
+ASK: Are * faster or slower than *?
+GAP: x5 to x2
+APART: 40% to 6%
+POPULAR: 30
+PHOTOS: big
+🐆 Cheetahs = 104 | File:Male cheetah facing left in South Africa.jpg | Photo: AfricanConservation, CC BY-SA 4.0
+🦁 Lions = 59 | File:020 The lion king Snyggve in the Serengeti National Park Photo by Giles Laurent.jpg | Photo: Giles Laurent, CC BY-SA 4.0
+🐎 Racehorses = 71 | File:Nokota Horses cropped.jpg | Photo: François Marchal, CC BY-SA 3.0
+🏃 Humans (Usain Bolt's record) = 45 | File:25th Laureus World Sports Awards - Red Carpet - Usain Bolt - 240422 190142 (cropped).jpg | Photo: Barcex, CC BY-SA 4.0
+🐈 House cats = 48 | File:Siam lilacpoint.jpg | Photo: Karin Langner-Bahmann, CC BY-SA 3.0
+🐘 Elephants = 25 | File:178 Male African bush elephant in Etosha National Park Photo by Giles Laurent.jpg | Photo: Giles Laurent, CC BY-SA 4.0
+🦅 Peregrine falcons (diving) = 390 | File:Falco peregrinus m Humber Bay Park Toronto.jpg | Photo: Mykola Swarnyk, CC BY-SA 3.0
+🦒 Giraffes = 60 | File:106 Angolan giraffe walking in the Kalahari Desert of Namibia Photo by Giles Laurent.jpg | Photo: Giles Laurent, CC BY-SA 4.0
+🦘 Kangaroos = 64 | File:Macropus giganteus - Brunkerville.jpg | Photo: JJ Harrison, CC BY-SA 4.0
+🐺 Wolves = 60 | File:Eurasian wolf 2.jpg | Photo: Mas3cf, CC BY-SA 4.0
+🐅 Tigers = 56 | File:Bengal tiger (Panthera tigris tigris) female 3 crop.jpg | Photo: Charles J. Sharp, CC BY-SA 4.0
+🦓 Zebras = 65 | File:Equus quagga burchellii - Etosha, 2014.jpg | Photo: Yathin S Krishnappa, CC BY-SA 3.0
+🪶 Ostriches = 70 | File:Struthio camelus - Etosha 2014 (3).jpg | Photo: Yathin S Krishnappa, CC BY-SA 4.0
+🐻 Grizzly bears = 48 | File:GrizzlyBearJeanBeaufort.jpg | Photo: Jean Beaufort, CC0
+🐻‍❄️ Polar bears = 40 | File:Polar Bear - Alaska (cropped).jpg | Photo: Alan Wilson, CC BY-SA 3.0
+🐕 Greyhounds = 69 | File:GraceTheGreyhound.jpg | Photo: Neurodoc, CC BY-SA 3.0
+🐖 Pigs = 17 | File:Pig farm Vampula 1.jpg | Photo: kallerna, CC BY-SA 4.0
+🐔 Chickens = 14 | File:Male and female chicken sitting together.jpg | Photo: Andrei Niemimäki, CC BY-SA 2.0
+🐌 Garden snails = 0.05 | File:Snail1web.jpg | Photo: Jon Sullivan, pdphoto.org, Public domain | bonus
+🦛 Hippos = 30 | File:Portrait Hippopotamus in the water.jpg | Photo: Muhammad Mahdi Karim, CC BY-SA 4.0
+🦏 White rhinos = 50 | File:109 Male White rhinoceros walking in the Kalahari Desert of Namibia Photo by Giles Laurent.jpg | Photo: Giles Laurent, CC BY-SA 4.0
+🦊 Red foxes = 50 | File:Portrait of a red fox in Rautas fjällurskog (4×3).jpg | Photo: ClaudiaTen, CC BY-SA 4.0
+🐬 Dolphins (swimming) = 35 | File:Tursiops truncatus 01-cropped.jpg | Photo: NASA, Public domain
+🐋 Orcas (swimming) = 56 | File:Killerwhales jumping.jpg | Photo: Robert Pittman, Public domain
+🦈 Great white sharks (swimming) = 24 | File:White shark.jpg | Photo: Pterantula (Terry Goss) at en.wikipedia, CC BY 2.5
+🐧 Penguins (gentoo penguins, swimming) = 36 | File:Brown Bluff-2016-Tabarin Peninsula–Gentoo penguin (Pygoscelis papua) 03.jpg | Photo: Godot13, CC BY-SA 4.0
+🦌 Reindeer = 80 | File:Reinbukken på frisk grønt beite. - panoramio.jpg | Photo: Are G Nilsen, CC BY-SA 3.0
+🐇 Hares = 70 | File:European hare ( Lepus europaeus).jpg | Photo: Nagusb, CC BY-SA 4.0
+🦝 Raccoons = 24 | File:Raccoon in Central Park (35264).jpg | Photo: Rhododendrites, CC BY-SA 4.0
+🦅 Golden eagles (diving) = 320 | File:015 Wild Golden Eagle in flight at Pfyn-Finges (Switzerland) Photo by Giles Laurent.jpg | Photo: Giles Laurent, CC BY-SA 4.0
+🦅 Bald eagles (diving) = 160 | File:Bald eagle about to fly in Alaska (2016).jpg | Photo: Andy Morffew, CC BY 2.0
+🦌 Pronghorns (North America) = 88 | File:Antilocapra americana.jpg | Photo: www.naturespicsonline.com, CC BY-SA 3.0
+🐕 Hyenas = 60 | File:Spotted hyena (Crocuta crocuta).jpg | Photo: Charles J. Sharp, CC BY-SA 4.0
+🐆 Leopards = 58 | File:African leopard male (cropped).jpg | Photo: Sumeet Moghe, CC BY-SA 4.0
+🦬 Bison = 72 | File:American bison k5680-1.jpg | Photo: Jack Dykinga, Public domain
+🐃 Wildebeest = 80 | File:Blue wildebeest (Connochaetes taurinus taurinus) female and calf.jpg | Photo: Charles J. Sharp, CC BY-SA 4.0
+🐎 Icelandic horses (pacing) = 48 | File:043 Sævar frá Stangarholti.jpg | Photo: Dagur Brynjólfsson, CC BY-SA 2.0
+🐦 Puffins (flying) = 80 | File:Puffin (Fratercula arctica).jpg | Photo: Charles J. Sharp, CC BY-SA 4.0
+🦢 Swans (flying) = 88 | File:CygneVaires.jpg | Photo: Sanchezn, CC BY-SA 3.0
+🐦 Racing pigeons (flying) = 149 | File:Postduif.jpg | Photo: Patrick Edwin Moran, Public domain
+🐦 Common swifts (flying) = 112 | File:Common Swift 2025 07 18 02 (cropped).jpg | Photo: Alexis Lours, CC BY 4.0
+🐦 Hummingbirds (bee hummingbirds) = 48 | File:Bee hummingbird (Mellisuga helenae) adult male in flight-cropped.jpg | Photo: Charles J. Sharp, CC BY-SA 4.0
+🦇 Bats (Mexican free-tailed bats) = 160 | File:Mexican free-tailed bat (8006856842).jpg | Photo: U.S. Fish and Wildlife Service Headquarters, Public domain
+🪰 Dragonflies (flying) = 54 | File:Red grasshawk (Neurothemis fluctuans) male Phuket 2.jpg | Photo: Charles J. Sharp, CC BY-SA 4.0
+🐢 Sea turtles (leatherbacks, swimming) = 35 | File:Leatherback sea turtle Tinglar, USVI (5839996547).jpg | Photo: U.S. Fish and Wildlife Service, Public domain
+🦎 Komodo dragons = 20 | File:202306 Varanus komodoensis.jpg | Photo: James Jolokia, CC BY 4.0
+🐍 Black mambas (snakes) = 16 | File:Dendroaspis polylepis (14).jpg | Photo: TimVickers, Public domain
+🐦 Roadrunners = 32 | File:Greater Roadrunner Tingley Beach.jpg | Photo: Polinova, CC BY-SA 4.0
+🪶 Emus = 48 | File:Emu 1 - Tidbinbilla.jpg | Photo: JJ Harrison, CC BY-SA 4.0
+🐗 Warthogs = 48 | File:Southern warthog (Phacochoerus africanus sundevallii) male.jpg | Photo: Charles J. Sharp, CC BY-SA 4.0
+🐕 African wild dogs = 66 | File:African Wild Dog at Working with Wildlife.jpg | Photo: AfricanConservation, CC BY-SA 4.0
+🦌 Gazelles = 80 | File:Gacela de Thomson (Eudorcas thomsonii), parque nacional de Amboseli, Kenia, 2024-05-23, DD 11.jpg | Photo: Diego Delso, CC BY-SA 4.0
+🦌 Springboks = 88 | File:174 Male Springbok in Etosha National Park Photo by Giles Laurent.jpg | Photo: Giles Laurent, CC BY-SA 4.0
+🐋 Humpback whales (swimming) = 27 | File:Humpback whale breaching off Cabo San Lucas.jpg | Photo: Juan Cruzado Cortés, CC BY 4.0
+🦦 Sea otters (swimming) = 9 | File:Sea Otter (Enhydra lutris) (25169790524) crop.jpg | Photo: Marshal Hedin from San Diego, CC BY-SA 2.0
+
+# Animals, and what a typical grown-up one weighs, in kilos (the male, where there is a big difference): the animals' own articles on Wikipedia,
+# read on 28 December 2026. Real animals vary. The blue whale and the mouse are bonus cards.
+TOPIC: ⚖️ Animal weight
+UNIT: kg
+ASK: Are * heavier or lighter than *?
+GAP: x10 to x2.5
+APART: 60% to 10%
+POPULAR: 30
+PHOTOS: big
+🐘 Elephants (African) = 6 000 | File:178 Male African bush elephant in Etosha National Park Photo by Giles Laurent.jpg | Photo: Giles Laurent, CC BY-SA 4.0
+🦁 Lions = 190 | File:020 The lion king Snyggve in the Serengeti National Park Photo by Giles Laurent.jpg | Photo: Giles Laurent, CC BY-SA 4.0
+🐋 Blue whales = 150 000 | File:Anim1754 - Flickr - NOAA Photo Library.jpg | Photo: NOAA Photo Library, Public domain | bonus
+🐈 House cats = 4.5 | File:Siam lilacpoint.jpg | Photo: Karin Langner-Bahmann, CC BY-SA 3.0
+🐁 Mice = 0.02 | File:Mouse white background.jpg | Photo: NIGMS, edited by Ilmari Karonen, Public domain | whole | bonus
+🐎 Horses = 500 | File:Nokota Horses cropped.jpg | Photo: François Marchal, CC BY-SA 3.0
+🐄 Cows = 700 | File:Cow (Fleckvieh breed) Oeschinensee Slaunger 2009-07-07.jpg | Photo: Kim Hansen, CC BY-SA 3.0
+🦒 Giraffes = 1 200 | File:Rothschild's giraffe (Giraffa camelopardalis rothschildi) - Murchison Falls National Park.jpg | Photo: Thomas Fuhrmann, CC BY-SA 4.0
+🦛 Hippos = 1 500 | File:Portrait Hippopotamus in the water.jpg | Photo: Muhammad Mahdi Karim, CC BY-SA 4.0
+🦍 Gorillas = 160 | File:Gorille des plaines de l'ouest à l'Espace Zoologique.jpg | Photo: Thurundir, CC BY-SA 4.0
+🐻‍❄️ Polar bears = 450 | File:Polar Bear - Alaska (cropped).jpg | Photo: Alan Wilson, CC BY-SA 3.0
+🪶 Ostriches = 110 | File:Struthio camelus - Etosha 2014 (3).jpg | Photo: Yathin S Krishnappa, CC BY-SA 4.0
+🐑 Sheep = 70 | File:Flock of sheep.jpg | Photo: Keith Weller, Public domain
+🐕 Golden retrievers = 30 | File:Golden Retriever Dukedestiny01 drvd.jpg | Photo: Janneke Vreugdenhil, Public domain
+🐔 Chickens = 2.5 | File:Male and female chicken sitting together.jpg | Photo: Andrei Niemimäki, CC BY-SA 2.0
+🦖 T. rexes (Tyrannosaurus) = 8 800 | File:Tyrannosaurus Rex Holotype.jpg | Photo: ScottRobertAnselmo, CC BY-SA 3.0
+🐅 Tigers = 230 | File:Bengal tiger (Panthera tigris tigris) female 3 crop.jpg | Photo: Charles J. Sharp, CC BY-SA 4.0
+🐼 Giant pandas = 110 | File:Grosser Panda.JPG | Photo: J. Patrick Fischer, CC BY-SA 3.0
+🦘 Kangaroos (eastern grey, male) = 60 | File:Macropus giganteus - Brunkerville.jpg | Photo: JJ Harrison, CC BY-SA 4.0
+🐺 Wolves = 40 | File:Eurasian wolf 2.jpg | Photo: Mas3cf, CC BY-SA 4.0
+🐨 Koalas = 10 | File:Koala climbing tree.jpg | Photo: Diliff, CC BY-SA 3.0
+🧍 Humans (the average adult) = 62 | File:Akha cropped hires.JPG | Photo: Weltenbummler84, CC BY-SA 2.0 de
+🦈 Great white sharks = 1 000 | File:White shark.jpg | Photo: Pterantula (Terry Goss) at en.wikipedia, CC BY 2.5
+🐋 Orcas = 6 000 | File:Killerwhales jumping.jpg | Photo: Robert Pittman, Public domain
+🦏 White rhinos = 2 300 | File:109 Male White rhinoceros walking in the Kalahari Desert of Namibia Photo by Giles Laurent.jpg | Photo: Giles Laurent, CC BY-SA 4.0
+🐖 Pigs = 220 | File:Pig farm Vampula 1.jpg | Photo: kallerna, CC BY-SA 4.0
+🐇 Rabbits = 2 | File:Oryctolagus cuniculus - euqirneto - 419737670 (cropped).jpeg | Photo: euqirneto, CC BY 4.0
+🦔 Hedgehogs = 0.8 | File:Erinaceus europaeus LC0119.jpg | Photo: Jörg Hempel, CC BY-SA 2.0 de
+🐹 Guinea pigs = 1 | File:George the amazing guinea pig.jpg | Photo: Plath81, CC BY-SA 3.0
+🐹 Hamsters = 0.12 | File:Golden hamster front 1.jpg | Photo: Adamjennison111, CC BY 2.5
+🦊 Red foxes = 6 | File:Portrait of a red fox in Rautas fjällurskog (4×3).jpg | Photo: ClaudiaTen, CC BY-SA 4.0
+🦝 Raccoons = 8 | File:Raccoon in Central Park (35264).jpg | Photo: Rhododendrites, CC BY-SA 4.0
+🐧 Emperor penguins = 35 | File:Aptenodytes forsteri -Snow Hill Island, Antarctica -adults and juvenile-8.jpg | Photo: Ian Duffy from UK, CC BY 2.0
+🦭 Walruses = 1 200 | File:Walrus in the Russian Arctic National Park, Novaya Zemlya 2015-2.jpg | Photo: Nixette, CC BY-SA 4.0
+🫎 Moose = 500 | File:Alaska moose.jpg | Photo: Paxson Woelber, CC BY-SA 4.0
+🦢 Swans = 11 | File:CygneVaires.jpg | Photo: Sanchezn, CC BY-SA 3.0
+🦃 Turkeys = 13.5 | File:Male north american turkey supersaturated.jpg | Photo: Lupin, CC BY-SA 3.0
+🦫 Beavers = 20 | File:American Beaver.jpg | Photo: Steve, CC BY-SA 2.0
+🐋 Humpback whales = 30 000 | File:Humpback whale breaching off Cabo San Lucas.jpg | Photo: Juan Cruzado Cortés, CC BY 4.0
+🦈 Whale sharks = 15 000 | File:Similan Dive Center - great whale shark.jpg | Photo: Abe Khao Lak, CC BY-SA 4.0
+🐕 Chihuahuas = 2 | File:Chihuahua1 bvdb.jpg | Photo: Bonnie van den Born, CC BY-SA 3.0
+🐕 Pugs = 7 | File:Mops-duke-mopszucht-vom-maegdebrunnen.jpg | Photo: Xidrep, CC BY-SA 3.0
+🐕 German shepherds = 35 | File:German Shepherd - DSC 0346 (10096362833).jpg | Photo: gomagoti, CC BY-SA 2.5
+🐕 Great Danes = 60 | File:Dog niemiecki żółty LM980.jpg | Photo: Lilly M, CC BY-SA 2.5
+🐕 Saint Bernards = 73 | File:Hummel Vedor vd Robandahoeve.jpg | Photo: Blanky, CC BY-SA 3.0
+🐕 Huskies = 24 | File:Husky L.jpg | Photo: xJaM, CC BY-SA 3.0
+🐕 Border collies = 19 | File:Border Collie 600.jpg | Photo: Sannse, CC BY-SA 3.0
+🐒 Chimpanzees = 40 | File:015 Chimpanzee at Kibale forest National Park Photo by Giles Laurent.jpg | Photo: Giles Laurent, CC BY-SA 4.0
+🐎 Icelandic horses = 350 | File:043 Sævar frá Stangarholti.jpg | Photo: Dagur Brynjólfsson, CC BY-SA 2.0
+🐦 Puffins = 0.4 | File:Puffin (Fratercula arctica).jpg | Photo: Charles J. Sharp, CC BY-SA 4.0
+🦅 Bald eagles = 4.5 | File:Bald eagle about to fly in Alaska (2016).jpg | Photo: Andy Morffew, CC BY 2.0
+🦫 Capybaras = 49 | File:Capybaracropped.jpg | Photo: Giles Laurent, CC BY-SA 4.0
+🦦 Sea otters = 30 | File:Sea Otter (Enhydra lutris) (25169790524) crop.jpg | Photo: Marshal Hedin from San Diego, CC BY-SA 2.0
+🦊 Arctic foxes = 3.5 | File:Vulpes lagopus in Iceland (cropped 3).jpg | Photo: Jonatan Pie, CC0
+🐿️ Meerkats = 0.8 | File:Meerkat (Suricata suricatta) Tswalu.jpg | Photo: Charles J. Sharp, CC BY-SA 4.0
+🐿️ Red squirrels = 0.3 | File:Squirrel posing.jpg | Photo: Peter Trimming, CC BY 2.0
+🦩 Flamingos = 3 | File:010 Greater flamingos male and female in the Camargue during mating season Photo by Giles Laurent.jpg | Photo: Giles Laurent, CC BY-SA 4.0
+🐻 Wombats = 27 | File:Vombatus ursinus -Maria Island National Park.jpg | Photo: JJ Harrison, CC BY-SA 3.0
+🐾 Tasmanian devils = 8 | File:Sarcophilus harrisii taranna.jpg | Photo: JJ Harrison, CC BY-SA 3.0
+🦆 Platypuses = 1.7 | File:Duck-billed platypus (Ornithorhynchus anatinus) Scottsdale.jpg | Photo: Charles J. Sharp, CC BY-SA 4.0
+🦎 Komodo dragons = 70 | File:202306 Varanus komodoensis.jpg | Photo: James Jolokia, CC BY 4.0
+🐢 Giant tortoises = 250 | File:Giant Tortoise.JPG | Photo: Yotcmdr, Public domain
+🐪 Camels = 550 | File:Camelus dromedarius in Nuweiba.jpg | Photo: Florian Prischl, CC BY-SA 3.0
+🦭 Elephant seals = 3 000 | File:2020-11 Kerguelen Islands - Southern elephant seal 30.jpg | Photo: Antoine Lamielle, CC BY-SA 4.0
+🦣 Woolly mammoths (died out) = 6 000 | File:Siegsdorfer Mammut.jpg | Photo: Lou.gruber, Public domain
+🦖 Velociraptors (dinosaurs, died out) = 17 | File:Velociraptor skeleton white background.jpg | Photo: Eduard Solà Vázquez, CC BY 3.0 | whole
+🐬 Dolphins = 300 | File:Tursiops truncatus 01-cropped.jpg | Photo: NASA, Public domain
+🦥 Sloths = 4 | File:Bicho-preguiça 3.jpg | Photo: Daniella Maraschiello, CC BY-SA 4.0
+🐍 Anacondas (snakes) = 55 | File:Sucuri verde.jpg | Photo: MKAMPIS, CC BY-SA 4.0
+🦜 Budgies = 0.04 | File:Melopsittacus undulatus - Vogelpark Steinen 01.jpg | Photo: H. Zell, CC BY-SA 3.0
+
+# Inventions, games, films and big moments, and the year they came out or happened: each one's Wikipedia article. The printing press is a bonus card.
+TOPIC: 🕰️ What year was it?
+ASK: *: later ▲ or earlier ▼ than *?
+GAP: 90 to 25
+APART: 6 to 1
+POPULAR: 40
+PHOTOS: big
+▶️ YouTube = 2005
+🎵 TikTok (outside China) = 2017
+⛏️ Minecraft (the full game) = 2011
+📱 iPhone (the first one) = 2007 | File:IPhone 1st Gen.svg | Picture: Rafael Fernandez, CC BY-SA 4.0 | whole
+🌕 First people on the Moon = 1969 | File:A Man on the Moon, AS11-40-5903 (cropped).jpg | Photo: Neil A. Armstrong, Public domain
+🚢 Titanic (the ship sinks) = 1912 | File:RMS Titanic 3 (cropped to ship).jpg | Photo: Francis Godolphin Osbourne Stuart, Public domain
+☎️ Telephone (Bell's patent) = 1876 | File:Telefon BW 2012-02-18 13-44-32.JPG | Photo: Berthold Werner, CC BY-SA 3.0
+🧱 LEGO brick (the one we know today) = 1958 | File:Lego bricks.jpg | Photo: Benjamin D. Esham, CC BY-SA 4.0
+📸 Instagram = 2010
+👍 Facebook = 2004
+🔍 Google = 1998 | File:Google Search screenshot in 2026 (EN).png | Photo: Google, Public domain
+✈️ First airplane flight (the Wright brothers) = 1903 | File:First flight2.jpg | Photo: John T. Daniels, Public domain
+💡 Light bulb (Edison's) = 1879 | File:Gluehlampe 01 KMJ.png | Photo: KMJ, CC BY-SA 3.0 | whole
+🎮 PlayStation (the first one) = 1994 | File:PSX-Console-wController.jpg | Photo: Evan-Amos, Public domain | whole
+🎮 Game Boy = 1989 | File:Game-Boy-FL.png | Photo: Evan-Amos, Public domain | whole
+🟡 Pac-Man = 1980 | File:Pac-Man gameplay (1x pixel-perfect recreation).png | Photo: Bandai Namco Entertainment America, CC BY 3.0
+🍄 Super Mario Bros. = 1985
+🥤 Coca-Cola = 1886 | File:Coca Cola Flasche - Original Taste.jpg | Photo: DYVER, CC BY-SA 4.0 | whole
+🌌 Star Wars (the first film) = 1977
+📚 First Harry Potter book = 1997 | File:J. K. Rowling 2010.jpg | Photo: Daniel Ogren, CC BY 2.0
+🤖 ChatGPT = 2022
+🎮 Roblox = 2006
+🎮 Fortnite = 2017
+👱‍♀️ Barbie = 1959
+🧩 Rubik's Cube (invented) = 1974 | File:Rubiks cube solved.jpg | Photo: Mike Gonzalez, CC BY-SA 3.0 | whole
+🧑‍🚀 First human in space (Yuri Gagarin) = 1961 | File:Yuri Gagarin with awards (cropped) 2.jpg | Photo: Alexander Mokletsov, CC BY 4.0
+🗼 Eiffel Tower opens = 1889 | File:Tour Eiffel Wikimedia Commons (cropped).jpg | Photo: Benh LIEU SONG, Public domain
+🌐 First website = 1991 | File:Tim Berners-Lee at the 2025 Web Summit (Cropped).jpg | Photo: Summit, CC BY 4.0
+📺 Television (shown for the first time) = 1926 | File:Cptvdisplay.jpg | Photo: Wags05, Public domain
+🚗 First petrol car (Benz) = 1886 | File:Benz Patent-Motorwagen Nr 2.jpg | Photo: Carl Benz, Public domain | whole
+💬 WhatsApp = 2009
+👻 Snapchat = 2011
+🎧 Spotify = 2008
+🐦 Twitter = 2006
+📖 Wikipedia = 2001
+🎮 Nintendo Switch = 2017 | File:Nintendo-Switch-wJoyCons-BlRd-Standing-FL.jpg | Photo: Evan-Amos, Public domain | whole
+📱 iPad (the first one) = 2010 | File:IPad-WiFi-1stGen.jpg | Photo: Evan-Amos, Public domain | whole
+🎮 Xbox (the first one) = 2001 | File:Xbox-Console-wDuke-L.png | Photo: Evan-Amos, Public domain | whole
+🏓 Pong (video game) = 1972 | File:Signed Pong Cabinet.jpg | Photo: Chris Rand, CC BY-SA 3.0
+🧱 Tetris = 1985
+👾 Among Us = 2018
+📱 Pokémon GO = 2016 | File:App-augmented-reality-game-gps-163042.jpg | Photo: Mimzy, CC0
+⚡ First Pokémon games (Japan) = 1996
+🐦 Angry Birds = 2009
+👾 Space Invaders = 1978 | File:Space Invaders - Midway's.JPG | Photo: Jordiferrer, CC BY-SA 3.0
+🐭 Mickey Mouse (his first cartoon) = 1928 | File:Steamboat Willie 1928 Poster.png | Photo: Walt Disney / Ub Iwerks, Public domain
+🤠 Toy Story = 1995
+🦁 The Lion King (the cartoon) = 1994
+❄️ Frozen = 2013
+🟢 Shrek = 2001
+🦖 Jurassic Park (the first film) = 1993
+🍎 Snow White (the Disney film) = 1937 | File:Snow White and the Seven Dwarfs (Style B) poster.jpg | Photo: Gustaf Tenggren, Public domain
+🍩 The Simpsons = 1989
+🧽 SpongeBob SquarePants = 1999
+🏆 First football World Cup = 1930 | File:Uruguay 1930 World Cup.jpg | Photo: Guillermo Laborde (1886–1940), Public domain
+🏅 First modern Olympics (Athens) = 1896 | File:Commemorative album of 1896 Olympic Games - cover by E. Gilliéron.jpg | Photo: Émile Gilliéron, Public domain
+🏈 First Super Bowl = 1967
+🏀 Basketball = 1891 | File:USA vs. China Mens Basketball - Beijing 2008 Olympic Games (2751923597).jpg | Photo: kris krüg, CC BY-SA 2.0
+🎤 First Eurovision = 1956 | File:LysAssia2012october.jpg | Photo: MBargo, CC BY-SA 3.0
+🎴 Nintendo (the company, it made playing cards) = 1889 | File:Hanafuda Koi-Koi Setup 1.jpg | Photo: Marcus Richert, CC BY 2.0
+📞 First call from a mobile phone = 1973 | File:Martin Cooper, Two Antennas, October 2010.jpg | Photo: GS200, CC BY-SA 3.0
+💬 First text message = 1992
+✉️ Email (between two computers) = 1971
+🎧 Walkman = 1979 | File:Thinktank Birmingham - object 1986S03911.00001(1).jpg | Photo: Birmingham Museums Trust, CC BY-SA 4.0 | whole
+💿 CD = 1982
+📀 DVD = 1996 | File:DVD-R bottom-side.jpg | Photo: Ochro, Public domain | whole
+🔌 USB stick = 2000 | File:SanDisk-Cruzer-USB-4GB-ThumbDrive.jpg | Photo: Evan-Amos, Public domain | whole
+📱 Nokia 3310 = 2000 | File:Nokia 3310 Blue R7309170 (retouch).png | Photo: smial, FAL | whole
+🎧 AirPods = 2016 | File:AirPods 5.jpg | Photo: Arnaud, CC0 | whole
+⌚ Apple Watch = 2015 | File:Apple Watch Series 10.jpg | Photo: KK IN HK, Public domain
+🍿 Netflix (DVDs by mail) = 1998
+📦 Amazon = 1994 | File:Amazon Tower I topped out, June 2015.jpg | Photo: SounderBruce, CC BY-SA 2.0
+🍲 Microwave oven (the first one sold) = 1947 | File:Raytheon RadaRange NS Savannah MD1.jpg | Photo: Acroterion, CC BY-SA 4.0
+🍽️ Dishwasher (Josephine Cochrane's) = 1886 | File:Dishwasher with dishes.JPG | Photo: Piotrus, CC BY-SA 3.0
+🧊 Fridge (for homes) = 1913 | File:LG refrigerator interior.jpg | Photo: Milad Mosapoor, Attribution
+👖 Blue jeans (Levi's patent) = 1873 | File:Jeans.jpg | Photo: uploaded by Juanmak, Public domain
+🍞 Sliced bread (in shops) = 1928 | File:Fresh made bread 05.jpg | Photo: FranHogan, CC BY-SA 4.0 | whole
+🍜 Instant noodles = 1958 | File:Mama instant noodle block.jpg | Photo: Takeaway, CC BY-SA 3.0
+🍫 Nutella = 1964 | File:Nutella for breakfast - Flickr - love.jsc.jpg | Photo: Janine, CC BY 2.0
+🍪 Oreo = 1912 | File:Oreo-Two-Cookies.png | Photo: Evan-Amos, Public domain | whole
+🥔 Pringles = 1968 | File:Pringles chips.JPG | Photo: Glane23, CC BY-SA 3.0
+🍧 Popsicle (invented by an 11-year-old) = 1905 | File:Cucumber, elderflower and mint ice pop from Nicepops (18159920902).jpg | Photo: Ruth Hartnup, CC BY 2.0
+🍟 First McDonald's restaurant = 1940
+🏰 Disneyland (California) = 1955 | File:Sleeping Beauty Castle - February 2024.png | Photo: Parksfan1955, CC0
+🎩 Monopoly = 1935
+🙂 LEGO people (the small figures) = 1978
+🏎️ Hot Wheels = 1968
+🥏 Frisbee (with that name) = 1957 | File:Frisbee 090719.jpg | Photo: Petey21, Public domain
+📦 Bubble wrap = 1957 | File:Bubble Wrap.jpg | Photo: Consequencefree, CC BY-SA 3.0
+🎬 First cinema show (the Lumière brothers, Paris) = 1895 | File:Lumière brothers.jpg | Photo: not known, Public domain
+🩻 X-rays (discovered) = 1895 | File:X-ray by Wilhelm Röntgen of Albert von Kölliker's hand - 18960123-02.jpg | Photo: Wilhelm Röntgen, Public domain
+💊 Penicillin (discovered) = 1928 | File:Synthetic Production of Penicillin TR1468.jpg | Photo: UK Ministry of Information, Public domain
+🚦 First traffic light (London, with gas) = 1868 | File:Modern British LED Traffic Light.jpg | Photo: Unisouth, CC BY 3.0
+🎈 First flight in a hot air balloon (with people) = 1783 | File:Balloon free image.jpg | Photo: Bryan Kennedy, Public domain
+📖 Printing press (Gutenberg, about) = 1440 | File:Gutenberg press.png | Photo: International Printing Museum, CC0 | whole | bonus
+🔭 Hubble Space Telescope = 1990 | File:Hubble 2009 close-up 2.jpg | Photo: NASA, Public domain
+🐑 Dolly the sheep (the first cloned mammal) = 1996 | File:Dolly face closeup.jpg | Photo: Toni Barros, CC BY-SA 2.0
+🇮🇸 Iceland becomes a republic = 1944
+🧱 The Berlin Wall falls = 1989 | File:West and East Germans at the Brandenburg Gate in 1989.jpg | Photo: Lear 21, CC BY-SA 3.0
+⛪ Hallgrímskirkja is finished (church in Reykjavík) = 1986 | File:Hallgrimskirkja mai 2026.jpg | Photo: Steinninn, CC BY 4.0
