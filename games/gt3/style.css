@@ -278,7 +278,7 @@ html,body{height:100%}body{-webkit-user-select:none;-webkit-touch-callout:none;o
 /* The menu: the part in the middle scrolls, so START is always there. */
 #garage .setup{display:flex;flex-direction:column;max-height:100%}
 #garage .setup>*{flex:none}#garage .setup>:is(.options,#gridTab){flex:0 1 auto;min-height:0;overflow:auto;pointer-events:auto}
-.setup>.home{align-self:flex-start}
+.way{display:flex;gap:20px;margin:0;align-self:flex-start}
 #telemetry:empty{display:none}
 .startRow{display:flex;gap:8px;align-items:stretch;margin-top:1em}
 #garage .startRow .go{flex:1 1 auto;width:auto;margin:0}
@@ -294,7 +294,7 @@ html,body{height:100%}body{-webkit-user-select:none;-webkit-touch-callout:none;o
  #garage{justify-content:stretch;overflow:hidden;padding:8px max(14px,env(safe-area-inset-right)) 10px max(18px,env(safe-area-inset-left))}
  #garage .setup{height:100%;width:clamp(320px,46vw,400px);font-size:13px}
  #garage .setup>:is(.options,#gridTab){flex:1 1 auto;max-height:none}#garage .setup #event{max-height:none}
- .setup>.home{align-self:flex-end;height:32px;margin-bottom:-32px}
+ .way{align-self:flex-end;height:32px;margin-bottom:-32px}
  #garage h1{font-size:30px;margin:2px 0 0}
  #garage nav{margin-bottom:5px}#garage nav button{padding:.7em 0}
  .startRow{margin-top:6px}#garage .go{padding:.75em 1em}
