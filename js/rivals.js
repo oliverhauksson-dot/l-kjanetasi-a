@@ -1,5 +1,6 @@
-/* Jurtu Rivals, the page jurtu.com/rivals/ (rivals/index.html): a match between two friends that lasts a week.
-   Five games, three tries in each, the best try counts, and who wins the most games wins the week. The leaderboard server keeps
+/* Jurtu Rivals, the page jurtu.com/rivals/ (rivals/index.html): a match that lasts a week, between two friends or in a group.
+   Five games, three tries in each, the best try counts, and who wins the most games wins the week. In a group of up to 12 players
+   you get a point for every player you beat in a game, and most points win the week. The leaderboard server keeps
    the links, the tries and the results (leaderboard/worker.js, "Jurtu Rivals" at the end of that file: it also says what every
    answer looks like). This file shows them, and opens the games as tries (js/arcade.js, "A try in Jurtu Rivals").
    What can be on the screen (screenNow() picks one):
@@ -8,6 +9,9 @@
      alone     no match this week: send the link, ask an old rival for a rematch, or play your own tries already
      match     this week's match
      result    how a match ended, and what it brought. Shown once
+     joining   somebody opened the link of a group, jurtu.com/rivals/?group=<code>
+     group     this week in a group: its table, and the five games
+     placed    how the week ended in a group. Shown once
      loading, offline
    The pics, the free ones and those to win here, are in js/pics.js. So is the box that opens with a tap on your own pic. */
 (function rivals(loaded) {
@@ -28,9 +32,14 @@
   let me = null; // { name, pin } of the player on this device, or null.
   let see = null; // The server's last answer about this player.
   let week = null; // The week and its games for somebody without a name: the answer to "week".
-  let code = new URLSearchParams(location.search).get('with') || ''; // From a friend's link.
-  let from = null; // Whose link that is: { name, pic }.
-  let rival = ''; // Whose match is on the screen.
+  const query = new URLSearchParams(location.search);
+  let code = query.get('with') || query.get('group') || ''; // From a friend's link.
+  let toGroup = !!code && !query.get('with'); // It is the link of a group.
+  let from = null; // Whose link that is: { name, pic }, or for a group { owner, players: [{ name, pic }] }.
+  let rival = ''; // Whose match is on the screen, or else...
+  let crew = ''; // ...which group (its id).
+  let peek = ''; // The player of the group that was tapped, to see their scores.
+  let whole = false; // Everybody in the group is on the screen, not only the first ones and those around me.
   let pick = ''; // The game that the big button starts.
   let skew = 0; // The server's clock minus the clock of this device.
   let offline = false; // The server didn't answer the last time.
@@ -47,14 +56,16 @@
        live   { game: { week, id, on, n, run, score, sum, at } }: the tries that have no end yet. on: its game has started, so the try
               is used. Without on it was asked for but never began, and the next start of that game takes the same one
        send   [{ week, game, n, score, run, sum }]: scores that the server doesn't have yet
-       seen   { rival: result }: the newest result this device has shown, see mark()
+       seen   { rival or #group: result }: the newest result this device has shown, see mark()
+       tab    what was on the screen last: a rival, or # and the id of a group
+       in     the ids of the groups this device knows about. A new one was somebody else's idea, so the page says so
        pics   the pics somebody has won and has seen in the box of js/pics.js, which writes this */
   let kept = {};
   const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
   function read() {
     let v = {};
     try { v = obj(JSON.parse(localStorage.getItem('arcade:rivals@' + me.name))); } catch (e) {}
-    kept = { ...v, live: obj(v.live), send: Array.isArray(v.send) ? v.send : [], seen: obj(v.seen), pics: Array.isArray(v.pics) ? v.pics : [] };
+    kept = { ...v, live: obj(v.live), send: Array.isArray(v.send) ? v.send : [], seen: obj(v.seen), pics: Array.isArray(v.pics) ? v.pics : [], in: Array.isArray(v.in) ? v.in : [] };
   }
   // Changes something. Another tab may have done so too, so it is read again first.
   function keep(change) {
@@ -71,7 +82,8 @@
   }
   function take(data) {
     see = data; skew = data.now - Date.now(); offline = false;
-    keep((k) => { k.see = data; k.skew = skew; });
+    if (crew && !group()) { turnTo(''); note = 'You are not in that group anymore.'; }
+    keep((k) => { if (!k.see) k.in = groups().map((c) => c.id); k.see = data; k.skew = skew; }); // The first time on this device none of their groups is news.
     const p = A.player.get();
     if (p && p.name === data.name) A.earn(data.badges || [], due().flatMap((r) => r.got || [])); // js/progress.js. A result that is about to be shown tells about its own.
   }
@@ -104,6 +116,8 @@
       if (me !== who) return update();
       if (data) take(data); else offline = true;
     }
+    const put = groups().filter((c) => !kept.in.includes(c.id)); // A friend has put them in a group.
+    if (put.length && !A.trying()) { put.forEach((c) => turnTo('', c.id)); note = 'You are in ' + names(put.map(nameOf)) + ' now.'; }
     paint();
   }
   // The page was closed in the middle of a try: the score so far counts. at tells if it is still being played in another tab.
@@ -124,7 +138,7 @@
   }
   // Whose link was opened?
   async function whose() {
-    const { data } = await ask('week', { code });
+    const { data } = await ask('week', { code, ...(toGroup && { group: true }) });
     if (!data) return;
     if (!me) { week = data; skew = data.now - Date.now(); }
     if (data.from && !(me && data.from.name === me.name)) { from = data.from; return; }
@@ -133,7 +147,7 @@
   }
   // The link has done its work: the address becomes the plain one, so that opening it again shows the match.
   function linkDone() {
-    code = ''; from = null;
+    code = ''; from = null; toGroup = false;
     try { history.replaceState(history.state, '', location.pathname); } catch (e) {}
   }
 
@@ -173,16 +187,57 @@
   const weekName = (w) => { const n = ago(w); return n < 1 ? 'this week' : n === 1 ? 'last week' : n < 5 ? n + ' weeks ago' : new Date(w).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }); };
   // The newest result of every rival, if this device hasn't shown it yet. A game that began just before midnight can still change
   // a result for an hour. Then it is shown again.
-  const mark = (p) => p.week + ' ' + p.me + '-' + p.them;
+  const mark = (p) => p.week + ' ' + (p.table ? p.table.map((o) => o.name + ' ' + o.points).join() : p.me + '-' + p.them);
+  const keyOf = (p) => (p.table ? '#' + p.group : p.name); // A group's week has a table. No name has a # in it.
   const due = () => {
     const last = new Map();
-    for (const p of see ? see.past : []) if (p.me !== null && !last.has(p.name)) last.set(p.name, p);
-    return [...last.values()].filter((p) => ago(p.week) <= 2 && kept.seen[p.name] !== mark(p));
+    for (const p of see ? [...(see.weeks || []), ...see.past] : []) if (p.me !== null && !last.has(keyOf(p))) last.set(keyOf(p), p);
+    return [...last.values()].filter((p) => ago(p.week) <= 2 && kept.seen[keyOf(p)] !== mark(p));
   };
   const unseen = () => due()[0] || null;
-  const seen = (p) => { keep((k) => { k.seen[p.name] = mark(p); }); };
+  const seen = (p) => { keep((k) => { k.seen[keyOf(p)] = mark(p); }); };
   // Who lost a week has a fish on the head until they win one: 1 for me, -1 for this rival (without a name: any rival). A draw changes nothing.
   const fish = (name) => { const p = see.past.find((o) => o.me !== o.them && (!name || o.name === name)); return p ? Math.sign(p.them - p.me) : 0; };
+
+  /* ---------- Groups ---------- */
+  const groups = () => (see && see.groups) || []; // As long as the server has no groups, nothing on the page is about them.
+  const group = () => groups().find((c) => c.id === crew) || null;
+  const nameOf = (c) => (me && c.owner === me.name ? 'your group' : c.owner + '\'s group');
+  const nth = (n) => n + (['', 'st', 'nd', 'rd'][n] || 'th'); // There are never more than 12.
+  const points = (n) => n + (n === 1 ? ' point' : ' points');
+  const names = (l) => (l.length > 3 ? l.slice(0, 2).join(', ') + ' and ' + (l.length - 2) + ' more' : l.length > 1 ? l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1] : l[0]);
+  // How a group stands: in every game a point for each player somebody beats there (groupTable() in leaderboard/worker.js counts the same way).
+  //   rows: everybody with a score this week, the best first: { name, tries, best, points, place }
+  //   idle: the others
+  //   games: each game for me, as in stand(): { g, x, y, who } where y is the best of all the others and by who has it. And got: my points
+  //          in it, place: mine, others: { name, score } of everybody else with a score in it, the best first, and next: ahead() of me
+  function table(c, tries) {
+    const all = c.players.map((p) => { const t = p.name === me.name ? tries : p.tries; return { name: p.name, tries: t, best: see.games.map((g) => best(g, t)), points: 0 }; });
+    const rows = all.filter((p) => p.best.some((v) => v !== null)), mine = all.find((p) => p.name === me.name);
+    const beaten = (p, i) => rows.filter((o) => wins(see.games[i], p.best[i], o.best[i]) > 0).length;
+    for (const p of rows) p.points = see.games.reduce((n, g, i) => n + beaten(p, i), 0);
+    rows.sort((a, b) => b.points - a.points);
+    for (const p of rows) p.place = 1 + rows.filter((o) => o.points > p.points).length;
+    const games = see.games.map((g, i) => {
+      const x = mine.best[i], others = rows.filter((o) => o !== mine && o.best[i] !== null).map((o) => ({ name: o.name, score: o.best[i] })).sort((a, b) => -wins(g, a.score, b.score));
+      const y = others.length ? others[0].score : null, o = { g, x, y, who: wins(g, x, y), by: others.filter((p) => p.score === y).map((p) => p.name), others };
+      return { ...o, got: x === null ? 0 : beaten(mine, i), place: x === null ? 0 : 1 + others.filter((p) => wins(g, p.score, x) > 0).length, next: ahead(o, x) };
+    });
+    return { rows, idle: all.filter((p) => !rows.includes(p)), games, mine: rows.find((p) => p === mine) || null };
+  }
+  // The player just ahead of score v in one of those games: { name, score, place }, or null. place: where somebody who beats that is.
+  function ahead(o, v) {
+    const better = (x) => o.others.filter((p) => wins(o.g, p.score, x) > 0), near = better(v).pop();
+    return near ? { ...near, place: 1 + better(near.score).length } : null;
+  }
+  // Who came last in a week wears the fish in that group until the next one is over. Nobody does after a draw.
+  const lasts = (rows) => (rows.some((o) => o.win) ? rows.filter((o) => o.points === Math.min(...rows.map((x) => x.points))).map((o) => o.name) : []);
+  const hats = (c) => { const p = (see.weeks || []).find((w) => w.group === c.id && ago(w.week) === 1); return p ? lasts(p.table) : []; };
+  // Another match or group comes on the screen.
+  function turnTo(name, id) {
+    rival = name; crew = id || ''; pick = open = peek = ''; whole = false;
+    keep((k) => { k.tab = crew ? '#' + crew : rival; if (crew && !k.in.includes(crew)) k.in.push(crew); });
+  }
   const newPics = () => (see.won || []).filter((id) => PRIZES[id] && !kept.pics.includes(id));
 
   /* ---------- Pieces of the page ---------- */
@@ -220,14 +275,44 @@
   }
   const dots = (used, all) => el('span', { class: 'rvdots' }, ...Array.from({ length: all }, (_, i) => el('i', i < used ? { class: 'used' } : null)));
   // One game: my score, the game, their score. o: { g, x, y, who }. used: [mine, theirs], the tries that are used (without: no dots).
+  // In a group o comes from table(): then theirs is the best of all the others, with who has it, and my place and points are there too.
   function row(o, used, tap) {
     const score = (v) => { const t = v === null ? '–' : num(o.g, v); return el('b', t.length > 5 ? { class: 'long' } : null, t); };
-    const cell = (cls, v, n) => el('span', { class: cls }, score(v), n === undefined || n === null ? '' : dots(n, see.tries));
-    const kids = [cell('me' + (o.who > 0 ? ' win' : ''), o.x, used && used[0]), el('span', { class: 'rvgame' }, icon(o.g), el('b', null, title(o.g))), cell('them' + (o.who < 0 ? ' win' : ''), o.y, used && used[1])];
-    const n = used ? see.tries - used[0] : 0;
+    const cell = (cls, v, under) => el('span', { class: cls }, score(v), under);
+    const pips = (n) => (n === undefined || n === null ? '' : dots(n, see.tries)), by = o.by && (o.by.length > 1 ? o.by.length + ' players' : o.by[0]);
+    const place = o.place ? el('small', null, nth(o.place), el('em', null, '+' + o.got)) : '';
+    const kids = [cell('me' + (o.who > 0 ? ' win' : ''), o.x, pips(used && used[0])), el('span', { class: 'rvgame' }, icon(o.g), el('span', null, el('b', null, title(o.g)), place)),
+      cell('them' + (o.who < 0 ? ' win' : ''), o.y, by ? el('small', null, by) : pips(used && used[1]))];
+    const n = used ? see.tries - used[0] : 0, them = o.by ? by : rival;
     if (!tap || !n) return el('div', { class: 'rvrow' }, ...kids);
     return button('rvrow', kids, tap, { 'aria-pressed': String(pick === o.g), 'data-k': o.g,
-      'aria-label': title(o.g) + '. You: ' + (o.x === null ? 'no score' : num(o.g, o.x)) + (rival ? '. ' + rival + ': ' + (o.y === null ? 'no score' : num(o.g, o.y)) : '') + '. ' + n + (n === 1 ? ' try left' : ' tries left') });
+      'aria-label': title(o.g) + '. You: ' + (o.x === null ? 'no score' : num(o.g, o.x)) + (them ? '. ' + them + ': ' + (o.y === null ? 'no score' : num(o.g, o.y)) : '') + '. ' + n + (n === 1 ? ' try left' : ' tries left') });
+  }
+  // The first three of a group, the best one in the middle. rows: { name, place, points }. fish: who wears it. tap(name): what a tap on one does.
+  function podium(rows, fish, tap) {
+    return el('div', { class: 'rvpod' }, ...[0, 1, 2].map((i) => {
+      const o = rows[i], cls = 'rvspot' + (o && o.name === me.name ? ' me' : '');
+      if (!o) return el('div', { class: cls }, el('span', { class: 'rvring none' }, '?'));
+      const kids = [el('span', { class: 'rvring p' + o.place + (fish.includes(o.name) ? ' fish' : '') }, A.pic(o.name, see.pics[o.name]), el('i', null, String(o.place))),
+        el('b', null, o.name === me.name ? 'YOU' : o.name), el('small', null, points(o.points))];
+      return tap ? button(cls, kids, tap(o.name), { 'data-k': 'p-' + o.name, 'aria-expanded': o.name === me.name ? null : String(peek === o.name) }) : el('div', { class: cls }, ...kids);
+    }));
+  }
+  // And everyone after them, one under the other. Who has no score this week has no place either.
+  function ladder(rows, fish, tap, under) {
+    return !rows.length ? '' : el('div', { class: 'rvladder' }, ...rows.flatMap((o) => {
+      const mine = o.name === me.name, cls = 'rvline' + (mine ? ' me' : '') + (o.place ? '' : ' idle');
+      const kids = [el('i', null, o.place ? String(o.place) : '–'), el('span', fish.includes(o.name) ? { class: 'fish' } : null, A.pic(o.name, see.pics[o.name])),
+        el('b', null, mine ? 'YOU' : o.name), el('small', null, o.place ? points(o.points) : 'no score yet')];
+      return [tap ? button(cls, kids, tap(o.name), { 'data-k': 'p-' + o.name, 'aria-expanded': mine ? null : String(peek === o.name) }) : el('div', { class: cls }, ...kids), ...(under && peek === o.name ? [under] : [])];
+    }));
+  }
+  // In a big group only the three around me, or the first three, and a button for the rest.
+  function shortLadder(rows, all, fish, tap, under) { // all: how many players the group has.
+    const i = rows.findIndex((o) => o.name === me.name), from = Math.max(0, Math.min(i - 1, rows.length - 3));
+    if (rows.length < 5) return [ladder(rows, fish, tap, under)];
+    return [ladder(whole ? rows : rows.slice(from, from + 3), fish, tap, under),
+      button('rvalso', whole ? 'Show less' : 'Show all ' + all + ' players', () => { whole = !whole; paint(); }, { 'data-k': 'whole', 'aria-expanded': String(whole) })];
   }
   function rows(list, small) {
     list.forEach((r, i) => r.style.setProperty('--i', i));
@@ -251,15 +336,30 @@
   async function share(words, b, was) {
     shared = Date.now();
     if (navigator.share && matchMedia('(pointer: coarse)').matches) {
-      try { await navigator.share({ title: 'Jurtu Rivals', text: words, url: link() }); return; } catch (e) { if (e.name === 'AbortError') return; }
+      try { await navigator.share({ title: 'Jurtu Rivals', text: words, url: linkOn(b) }); return; } catch (e) { if (e.name === 'AbortError') return; }
     }
     let ok = true;
-    try { await navigator.clipboard.writeText(words + ' ' + link()); } catch (e) { ok = false; }
-    if (!ok) { note = 'Copy this link: ' + link(); paint(); return; }
+    try { await navigator.clipboard.writeText(words + ' ' + linkOn(b)); } catch (e) { ok = false; }
+    if (!ok) { note = 'Copy this link: ' + linkOn(b); paint(); return; }
     b.firstChild.textContent = 'COPIED! NOW SEND IT'; setTimeout(() => { if (b.isConnected) b.firstChild.textContent = was; }, 4000);
   }
   function invite(words, alt) {
-    const b = button('rvgo' + (alt ? ' alt' : ''), [words], () => share('Play me in Jurtu Rivals! Five games, three tries each, one week.', b, words), { 'data-k': 'invite' });
+    const b = button('rvgo' + (alt ? ' alt' : ''), [words, see.crowd ? el('small', null, '1 against 1') : ''], () => share('Play me in Jurtu Rivals! Five games, three tries each, one week.', b, words), { 'data-k': 'invite' });
+    return b;
+  }
+  // A group has a link of its own, and its buttons carry it.
+  const groupLink = (c) => new URL('./?group=' + c.code, location.href).href;
+  const linkOn = (b) => b.dataset.link || link();
+  function inviteGroup(c, alt) {
+    const words = 'INVITE PLAYERS', free = see.crowd - c.players.length;
+    const b = button('rvgo' + (alt ? ' alt' : ''), [words, el('small', null, free === 1 ? 'Room for 1 more' : 'Room for ' + free + ' more')],
+      () => share('Join my group in Jurtu Rivals! Five games, three tries each, one week.', b, words), { 'data-k': 'invite-group', 'data-link': groupLink(c) });
+    return b;
+  }
+  // The button to make a group. Everybody can have one of their own.
+  function groupButton() {
+    if (!see.crowd || groups().some((c) => c.owner === me.name)) return '';
+    const b = button('rvgo alt', ['MAKE A GROUP', el('small', null, 'Up to ' + see.crowd + ' players')], () => makeGroup(b), { 'data-k': 'make' });
     return b;
   }
 
@@ -328,20 +428,34 @@
   function accept() {
     let wrong = '';
     return inLine(async () => {
-      const { data, error, info } = await ask('join', { code });
-      if (data) { take(data); rival = data.with; pick = ''; linkDone(); return; }
+      const { data, error, info } = await ask(toGroup ? 'enter' : 'join', { code });
+      if (data) { take(data); turnTo(data.with || '', data.group); linkDone(); return; }
       wrong = error;
-      if (info && (info.gone || info.own || info.full)) linkDone();
+      if (info && (info.gone || info.own || info.full || info.many)) linkDone();
     }).then(() => wrong);
   }
   async function again(name, b) {
     b.disabled = true;
     let wrong = '';
-    await inLine(async () => { const { data, error } = await ask('rematch', { rival: name }); if (data) { take(data); rival = name; pick = ''; } else wrong = error; });
+    await inLine(async () => { const { data, error } = await ask('rematch', { rival: name }); if (data) { take(data); turnTo(name); } else wrong = error; });
+    b.disabled = false; note = wrong; paint(!wrong);
+  }
+  async function makeGroup(b) {
+    b.disabled = true;
+    let wrong = '';
+    await inLine(async () => { const { data, error } = await ask('group'); if (data) { take(data); turnTo('', data.group); } else wrong = error; });
     b.disabled = false; note = wrong; paint(!wrong);
   }
 
   /* ---------- The screens ---------- */
+  // At the top: the way from one match or group to the next, if there is more than one.
+  function tabs() {
+    if (see.rivals.length + groups().length < 2) return '';
+    const tab = (cls, kids, name, on, key, go) => button(cls, kids, () => { go(); note = ''; paint(true); }, { 'aria-label': name, 'aria-pressed': String(on), 'data-k': key });
+    return el('div', { class: 'rvwho', role: 'group', 'aria-label': 'Your rivals' },
+      ...groups().map((c) => tab('many', c.players.slice(0, 3).map((p) => A.pic(p.name, see.pics[p.name])), nameOf(c), c.id === crew, 'g-' + c.id, () => turnTo('', c.id))),
+      ...see.rivals.map((x) => tab(fish(x.name) < 0 ? 'fish' : '', [A.pic(x.name, see.pics[x.name])], x.name, x.name === rival, 'r-' + x.name, () => turnTo(x.name))));
+  }
   function vsNow(name, gold) { // The two pics with their score. gold: 1 when I won, -1 when they did.
     const mid = name ? stand(mine(), match(name)) : null, hat = fish(name);
     return vs(side(me.name, see.pics[me.name], 'me' + (hat > 0 ? ' fish' : ''), 'YOU', true),
@@ -369,6 +483,37 @@
     const x = s.me + 1, y = s.them - (o.who < 0 ? 1 : 0);
     return 'Beat ' + num(pick, o.y) + (x > y && s.me <= s.them ? ' and you take the lead.' : x === y ? ' and it\'s ' + x + '–' + y + '.' : ' to win this one.');
   }
+  // The same line in a group. t: from table().
+  function groupWords(c, t) {
+    const o = t.games.find((x) => x.g === pick), open = c.players.filter((p) => p.name !== me.name && left(p.tries) > 0);
+    if (!o) return !open.length ? 'All tries are played.' : 'You have played all your tries. ' + (open.length === 1 ? open[0].name + ' still has some left.' : open.length + ' players still have some left.');
+    if (o.next) return 'Beat ' + o.next.name + '\'s ' + num(pick, o.next.score) + ' and you are ' + nth(o.next.place) + ' here.';
+    if (o.x === null) return 'Nobody has ' + title(pick) + ' yet.';
+    return o.who > 0 ? 'You lead here. Make it harder to beat!' : 'You and ' + names(o.by) + (o.by.length > 1 ? ' all have ' : ' both have ') + num(pick, o.x) + '.';
+  }
+  // Under a player of the group who was tapped: their scores beside mine. boss: this player may take them out.
+  function versus(p, tries, c, boss) {
+    const s = stand(tries, p);
+    return el('section', { class: 'rvold' }, el('p', null, el('span', null, 'YOU AND ' + p.name), el('em', null, s.me + '–' + s.them)),
+      rows(s.rows.map((o) => row(o, [(tries[o.g] || []).length, (p.tries[o.g] || []).length])), true),
+      boss ? sure('Take ' + p.name + ' out', p.name + ' leaves the group. Sure?', () => { peek = ''; change('drop', { group: c.id, rival: p.name }, p.name + ' is not in the group anymore.'); }) : '');
+  }
+  // Friends they have played before can be put in the group with a tap. The others come with the link.
+  function addFriends(c) {
+    const can = [...new Set([...see.rivals, ...see.past].map((o) => o.name))].filter((n) => !c.players.some((p) => p.name === n)).slice(0, 8);
+    if (!can.length || c.players.length >= see.crowd) return '';
+    return el('div', { class: 'rvadd' }, el('p', null, 'Tap a friend to add them'), el('div', null, ...can.map((n) =>
+      button('', [A.pic(n, see.pics[n]), el('b', null, n)], () => change('add', { group: c.id, rival: n }, n + ' is in the group now.'), { 'data-k': 'a-' + n, 'aria-label': 'Add ' + n }))));
+  }
+  function oldWeeks(c) {
+    const list = (see.weeks || []).filter((w) => w.group === c.id), own = (w) => w.table.find((o) => o.name === me.name);
+    if (!list.length) return '';
+    const shown = list.find((w) => w.group + w.week === open), won = list.filter((w) => own(w).win).length;
+    return el('section', { class: 'rvold' }, el('p', null, el('span', null, 'THE LAST WEEKS'), el('em', null, won ? 'You won ' + won : '')),
+      el('div', { class: 'rvtiles' }, ...list.map((w) => button('rvtile' + (own(w).win ? ' won' : lasts(w.table).includes(me.name) ? ' lost' : ''), [nth(own(w).place), el('small', null, weekName(w.week))],
+        () => { open = open === c.id + w.week ? '' : c.id + w.week; paint(); }, { 'aria-expanded': String(w === shown), 'data-k': 'old' + w.week }))),
+      shown ? ladder(shown.table, lasts(shown.table)) : '');
+  }
   function oldMatches(name) {
     const list = see.past.filter((p) => p.name === name && p.me !== null);
     if (!list.length) return '';
@@ -379,8 +524,11 @@
         () => { open = open === name + p.week ? '' : name + p.week; paint(); }, { 'aria-expanded': String(p === shown), 'data-k': 'old' + p.week }))),
       shown ? oldRows(shown) : '');
   }
-  const more = (...extra) => el('div', { class: 'rvmore' }, button('rvalso', 'You play as ' + me.name + '. Not you?', () => { other = true; note = ''; paint(true); }),
-    sure('New link', 'The old link stops working. Sure?', () => change('link', {}, 'Done. Your old link no longer works.')), ...extra);
+  // Old rivals without a match this week.
+  const rematches = () => [...new Set(see.past.map((p) => p.name))].filter((n) => !match(n)).slice(0, 3)
+    .map((n) => { const b = button('rvgo alt', ['REMATCH ' + n, see.crowd ? el('small', null, '1 against 1') : ''], () => again(n, b), { 'data-k': 'again-' + n }); return b; });
+  const more = (...extra) => el('div', { class: 'rvmore' }, button('rvalso', 'You play as ' + me.name + '. Not you?', () => { other = true; note = ''; paint(true); }), ...extra);
+  const newLink = (act = 'link', what = {}) => sure('New link', 'The old link stops working. Sure?', () => change(act, what, 'Done. Your old link no longer works.'));
   function change(act, what, done) {
     inLine(async () => { const { data, error } = await ask(act, what); if (data) take(data); note = data ? done : error; paint(true); });
   }
@@ -391,7 +539,8 @@
       button('rvgo', 'TRY AGAIN', () => { offline = false; paint(); refresh(); }), el('a', { class: 'rvgo alt', href: A.root }, 'PLAY OTHER GAMES')],
 
     start: () => [vs(side('?', face, 'me', 'YOU'), word('VS'), side('', '', 'none', 'YOUR FRIEND')),
-      lead('Challenge a friend!', 'Five games, three tries in each. Who wins the most games wins the week.'), five(), form('MAKE MY LINK')],
+      ...(plan().crowd ? [lead('Challenge your friends!', 'Five games, three tries in each, one week. Play one friend, or make a group of up to ' + plan().crowd + '.'), five(), form('LET\'S GO')]
+        : [lead('Challenge a friend!', 'Five games, three tries in each. Who wins the most games wins the week.'), five(), form('MAKE MY LINK')])],
 
     invited() {
       const ready = known() && see.pics[me.name];
@@ -403,25 +552,62 @@
         button('rvalso', 'No thanks', () => { linkDone(); note = ''; paint(true); }))];
     },
 
+    joining() {
+      const ready = known() && see.pics[me.name], all = from.players, no = button('rvalso', 'No thanks', () => { linkDone(); note = ''; paint(true); });
+      const out = [el('div', { class: 'rvfaces' }, ...all.map((p) => el('span', null, A.pic(p.name, p.pic))))];
+      if (all.length >= plan().crowd) return [...out, lead(from.owner + '\'s group is full', all.length + ' players are in it. Make your own group and invite your friends!'),
+        button('rvgo', 'GO ON', () => { linkDone(); note = ''; paint(true); }, { 'data-k': 'accept' })];
+      out.push(lead(from.owner + '\'s group', names(all.map((p) => p.name)) + (all.length === 1 ? ' is in.' : ' are in.') + ' Five games, three tries in each. You get a point for every player you beat in a game.'), five());
+      if (!ready) return [...out, form('JOIN')];
+      const b = button('rvgo', 'JOIN', async () => { b.disabled = true; b.textContent = 'ONE MOMENT...'; note = await accept(); paint(true); }, { 'data-k': 'accept' });
+      return [...out, b, el('div', { class: 'rvmore' }, button('rvalso', 'You play as ' + me.name + '. Not you?', () => { other = true; note = ''; paint(true); }), no)];
+    },
+
     alone() {
       const tries = mine(), s = stand(tries, null), old = [...new Set(see.past.map((p) => p.name))];
       choose(tries, s);
-      const back = old.slice(0, 3).map((n) => { const b = button('rvgo alt', 'REMATCH ' + n, () => again(n, b)); return b; });
-      return [vsNow(''), lead('', shared ? 'Waiting for your friend. Your tries already count!' : 'Send your link to a friend. Your tries already count!'),
-        invite('INVITE A FRIEND'), ...back, gameRows(tries, s, null), pick ? playButton(tries, true) : '',
-        ...old.map(oldMatches), more()];
+      return [vsNow(''), lead('', shared ? 'Waiting for your friend. Your tries already count!' : see.crowd ? 'Play one friend, or a whole group. Your tries already count!' : 'Send your link to a friend. Your tries already count!'),
+        invite('INVITE A FRIEND'), groupButton(), ...rematches(), gameRows(tries, s, null), pick ? playButton(tries, true) : '',
+        ...old.map(oldMatches), more(newLink())];
     },
 
     match() {
       const r = match(rival), tries = mine(), s = stand(tries, r), theirs = left(r.tries);
       choose(tries, s);
-      const all = see.rivals.length > 1 ? el('div', { class: 'rvwho', role: 'group', 'aria-label': 'Your rivals' }, ...see.rivals.map((x) => button(fish(x.name) < 0 ? 'fish' : '', [A.pic(x.name, see.pics[x.name])],
-        () => { rival = x.name; pick = open = ''; paint(true); }, { 'aria-label': x.name, 'aria-pressed': String(x.name === rival), 'data-k': 'r-' + x.name }))) : '';
       const nudge = () => { const t = 'REMIND ' + rival, b = button('rvgo', [t], () => share((s.me > s.them ? 'I lead ' + s.me + '-' + s.them : s.me < s.them ? 'You lead ' + s.them + '-' + s.me : 'It\'s ' + s.me + '-' + s.them) + ' in Jurtu Rivals and you still have ' + theirs + (theirs === 1 ? ' try' : ' tries') + '!', b, t)); return b; };
-      return [all, vsNow(rival), gameRows(tries, s, r), el('p', { class: 'rvlead' }, words(tries, s, r)),
+      return [tabs(), vsNow(rival), gameRows(tries, s, r), el('p', { class: 'rvlead' }, words(tries, s, r)),
         el('div', { class: 'rvstick' + (pick ? '' : ' done') }, pick ? playButton(tries) : theirs ? nudge() : invite('INVITE ANOTHER FRIEND')),
-        oldMatches(rival), pick || theirs ? invite('INVITE ANOTHER FRIEND', true) : '',
-        more(sure('Stop playing ' + rival, 'No more matches with ' + rival + '. Sure?', () => { const n = rival; change('off', { rival: n }, n + ' is no longer your rival.'); }))];
+        oldMatches(rival), pick || theirs ? invite('INVITE ANOTHER FRIEND', true) : '', groupButton(),
+        more(newLink(), sure('Stop playing ' + rival, 'No more matches with ' + rival + '. Sure?', () => { const n = rival; change('off', { rival: n }, n + ' is no longer your rival.'); }))];
+    },
+
+    group() {
+      const c = group(), tries = mine(), t = table(c, tries), fish = hats(c), boss = c.owner === me.name, lone = c.players.length === 1, free = see.crowd - c.players.length;
+      choose(tries, { rows: t.games });
+      const tap = (name) => (name === me.name ? pickPic : () => { peek = peek === name ? '' : name; paint(); });
+      const who = c.players.find((p) => p.name === peek && p.name !== me.name), under = who ? versus(who, tries, c, boss) : null, high = t.rows.slice(0, 3);
+      const mid = el('p', { class: 'rvname' }, el('b', null, boss ? 'Your group' : nameOf(c)), el('span', null, c.players.length + ' players' + (t.mine ? '. You are ' + nth(t.mine.place) + '.' : '')));
+      const top = lone ? [lead('Your group is ready!', 'Send the link to your friends. Up to ' + see.crowd + ' can play, and everyone who opens it can join.'), inviteGroup(c), addFriends(c)]
+        : [mid, podium(high, fish, tap), under && high.some((o) => o.name === peek) ? under : '', ...shortLadder([...t.rows.slice(3), ...t.idle.sort((x, y) => (y.name === me.name) - (x.name === me.name))], c.players.length, fish, tap, under), free ? inviteGroup(c, true) : '', addFriends(c)];
+      const nudge = () => { const b = button('rvgo', ['REMIND YOUR GROUP'], () => share((t.mine ? 'I am ' + nth(t.mine.place) + ' in our Jurtu Rivals group. ' : '') + 'Play your tries before Sunday is over!', b, 'REMIND YOUR GROUP'), { 'data-k': 'nudge', 'data-link': groupLink(c) }); return b; };
+      const waiting = c.players.some((p) => p.name !== me.name && left(p.tries) > 0);
+      return [tabs(), ...top, rows(t.games.map((o) => row(o, [(tries[o.g] || []).length], () => { pick = o.g; A.load(cardOf(o.g).dataset.game).catch(() => {}); paint(); }))),
+        lone && !t.mine ? '' : lead('', groupWords(c, t)), lone ? (pick ? playButton(tries, true) : '') : pick || waiting ? el('div', { class: 'rvstick' + (pick ? '' : ' done') }, pick ? playButton(tries) : nudge()) : '',
+        oldWeeks(c), invite(see.rivals.length ? 'INVITE ANOTHER FRIEND' : 'INVITE A FRIEND', true), ...rematches(), groupButton(),
+        more(boss ? newLink('relink', { group: c.id }) : '', sure('Leave the group', 'You leave ' + nameOf(c) + '. Sure?', () => { turnTo(''); change('leave', { group: c.id }, 'You have left the group.'); }))];
+    },
+
+    placed() {
+      const p = unseen(), all = p.table, own = all.find((o) => o.name === me.name), c = groups().find((x) => x.id === p.group), best3 = all.slice(0, 3), low = lasts(all);
+      const first = all.filter((o) => o.win).map((o) => (o === own ? 'YOU' : o.name)).sort((x, y) => (y === 'YOU') - (x === 'YOU')), won = !!own.win;
+      const head = !first.length ? 'IT\'S A DRAW' : first.length > 2 ? first.length + ' PLAYERS WIN THE WEEK' : names(first).replace(' and ', ' AND ') + (first.length > 1 || won ? ' WIN THE WEEK' : ' WINS THE WEEK');
+      const hat = !low.length || ago(p.week) > 1 ? '' : low.includes(me.name) ? ' You wear the fish this week.' : ' ' + names(low) + (low.length > 1 ? ' wear' : ' wears') + ' the fish this week.';
+      const cheer = won && partied !== mark(p); partied = mark(p);
+      const b = button('rvgo', 'PLAY THIS WEEK', () => { seen(p); turnTo('', p.group); note = ''; paint(true); }, { 'data-k': 'rematch' });
+      return [el('h2', { class: 'rvhead' + (won ? '' : low.includes(me.name) ? ' lost' : ' draw') }, head), podium(best3, low),
+        lead('', (ago(p.week) > 1 ? 'Two weeks ago. ' : '') + 'You came ' + nth(own.place) + ' of ' + all.length + (c ? ' in ' + nameOf(c) : '') + '.' + hat),
+        prizes(p.got || []), ladder(all.slice(3), low), el('div', { class: 'rvstick' }, b),
+        el('div', { class: 'rvmore' }, button('rvalso', 'Not now', () => { seen(p); note = ''; paint(true); })), cheer ? party() : ''];
     },
 
     result() {
@@ -429,7 +615,7 @@
       const line = won || lost ? (won && p.me === p.games.length ? 'Every single game. Wow!' : Math.abs(p.me - p.them) === 1 ? 'That was close!' : won ? 'Well played!' : 'Get them back this week!') + (won ? ' Now ' + p.name + ' wears the fish.' : ' You wear the fish until you win.')
         : hat ? 'Nobody wins this one, so ' + (hat > 0 ? 'you keep' : p.name + ' keeps') + ' the fish.' : 'Nobody wins this one. Play again?';
       const cheer = won && partied !== mark(p); partied = mark(p);
-      const b = button('rvgo', [on ? 'PLAY THIS WEEK' : 'REMATCH', on ? el('small', null, p.name + ' is in already') : ''], () => { seen(p); if (on) { rival = p.name; pick = ''; note = ''; paint(true); } else again(p.name, b); }, { 'data-k': 'rematch' });
+      const b = button('rvgo', [on ? 'PLAY THIS WEEK' : 'REMATCH', on ? el('small', null, p.name + ' is in already') : ''], () => { seen(p); if (on) { turnTo(p.name); note = ''; paint(true); } else again(p.name, b); }, { 'data-k': 'rematch' });
       return [el('h2', { class: 'rvhead' + (won ? '' : lost ? ' lost' : ' draw') }, won ? 'YOU WIN THE WEEK' : lost ? p.name + ' WINS THE WEEK' : 'IT\'S A DRAW'),
         vs(side(me.name, see.pics[me.name], won ? 'gold' : 'me' + (hat > 0 ? ' fish' : ''), 'YOU'), big(p.me, p.them), side(p.name, see.pics[p.name], lost ? 'gold' : 'them' + (hat < 0 ? ' fish' : ''), p.name)),
         lead('', (ago(p.week) > 1 ? 'Two weeks ago. ' : '') + line), prizes(p.got || []), oldRows(p), el('div', { class: 'rvstick' }, b),
@@ -444,11 +630,13 @@
   }
   function screenNow() {
     if (!plan() || (me && !see) || ended() || (code && !from && !offline)) return offline ? 'offline' : 'loading'; // ended(): a new week has begun, and its games are on their way.
-    if (from) return 'invited';
+    if (from) return toGroup ? 'joining' : 'invited';
     if (!known() || !see.pics[me.name]) return 'start';
-    if (unseen()) return 'result';
-    if (!match(rival)) rival = see.rivals.length ? see.rivals[see.rivals.length - 1].name : '';
-    return rival ? 'match' : 'alone';
+    if (unseen()) return unseen().table ? 'placed' : 'result';
+    if (!group()) crew = '';
+    if (crew || !match(rival)) rival = '';
+    if (!crew && !rival) { if (groups().length) crew = groups()[0].id; else if (see.rivals.length) rival = see.rivals[see.rivals.length - 1].name; }
+    return crew ? 'group' : rival ? 'match' : 'alone';
   }
 
   /* ---------- Painting ---------- */
@@ -456,13 +644,16 @@
   // fresh: something else comes on the screen, so it may move in.
   function paint(fresh) {
     if (A.trying()) return; // The page is behind a game. It is painted when that closes.
-    if (from && known() && match(from.name)) { rival = from.name; linkDone(); } // The link of somebody they already play.
+    if (from && known()) { // The link of somebody they already play, or of a group they are in.
+      const c = toGroup && groups().find((x) => x.code === code);
+      if (c || (!toGroup && match(from.name))) { turnTo(c ? '' : from.name, c ? c.id : ''); linkDone(); }
+    }
     const name = screenNow();
     if (name === shown && !fresh && root.querySelector('form')) { paintChip(); return; } // Somebody is filling in their name. Nothing there can get old.
     const kids = SCREENS[name]().filter((k) => k !== '');
     if (note && name !== 'offline' && !kids.some((k) => k.tagName === 'FORM')) kids.unshift(el('p', { class: 'rvnote', role: 'status' }, note)); // A form shows it itself.
     const box = document.createElement('div'); box.append(...kids);
-    const same = name + JSON.stringify([rival, pick, open, see && see.pics]) + box.textContent;
+    const same = name + JSON.stringify([rival, crew, peek, pick, open, see && see.pics]) + box.querySelectorAll('.used').length + box.textContent;
     if (same === was && !fresh) { paintChip(); return; } // Nothing new: whatever is moving or has the keyboard stays as it is.
     const focus = document.activeElement && root.contains(document.activeElement) ? document.activeElement.dataset.k : '';
     root.classList.toggle('in', !!fresh || name !== shown);
@@ -475,8 +666,8 @@
   function paintChip() {
     const p = plan(), ms = p ? p.end - now() : 0, n = (v, w) => v + ' ' + w + (v === 1 ? '' : 's') + ' left';
     chip.hidden = !p || (ms <= 0 && !offline);
-    chip.textContent = offline && see ? 'Offline' : shown === 'result' ? 'Week over' : ms >= DAY ? n(Math.floor(ms / DAY), 'day') : ms >= 60 * MINUTE ? n(Math.floor(ms / 60 / MINUTE), 'hour') : n(Math.max(1, Math.ceil(ms / MINUTE)), 'minute');
-    chip.classList.toggle('hot', !offline && shown !== 'result' && ms < DAY);
+    chip.textContent = offline && see ? 'Offline' : shown === 'result' || shown === 'placed' ? 'Week over' : ms >= DAY ? n(Math.floor(ms / DAY), 'day') : ms >= 60 * MINUTE ? n(Math.floor(ms / 60 / MINUTE), 'hour') : n(Math.max(1, Math.ceil(ms / MINUTE)), 'minute');
+    chip.classList.toggle('hot', !offline && shown !== 'result' && shown !== 'placed' && ms < DAY);
   }
 
   /* ---------- Playing a try ---------- */
@@ -484,7 +675,7 @@
   const randomId = () => [...crypto.getRandomValues(new Uint8Array(16))].map((n) => LETTERS[n % 64]).join('');
   let playing = '', halt = () => {}; // The game that was opened last, and what stops keeping an eye on it.
   function play(g) {
-    let l = null, wrote = 0, beat = 0; // l: the try, as it is written down in live (see "What this device keeps").
+    let l = null, wrote = 0, beat = 0, race = null; // l: the try, as it is written down in live (see "What this device keeps"). race: this game in the group's table.
     const save = (more) => { Object.assign(l, more, { at: Date.now() }); wrote = Date.now(); keep((k) => { k.live[g] = l; }); };
     const hide = () => { if (l && l.on) save({}); };
     halt = () => { clearInterval(beat); removeEventListener('pagehide', hide); };
@@ -503,8 +694,9 @@
         const { data, error, info } = await ask('try', { week: l.week, game: g, id: l.id });
         if (data) {
           save({ n: data.n, run: data.run });
-          const r = match(rival), y = r && best(g, r.tries);
-          this.name = 'Try ' + data.n + '/' + see.tries; this.goal = y === null ? null : { name: rival, score: y };
+          const c = group(), r = match(rival), y = r && best(g, r.tries);
+          race = c && table(c, mine()).games.find((x) => x.g === g);
+          this.name = 'Try ' + data.n + '/' + see.tries; this.goal = race ? race.next : y === null ? null : { name: rival, score: y };
           return data;
         }
         if (info && (info.stale || info.used)) { keep((k) => { delete k.live[g]; }); refresh(); }
@@ -516,9 +708,13 @@
         beat = setInterval(() => save({}), 5000); // So that another tab can see that it is still being played.
         addEventListener('pagehide', hide);
       },
-      so(score, sum) { if (score !== null) { l.score = score; l.sum = sum; } if (Date.now() - wrote > 1000) save({}); },
+      so(score, sum) {
+        if (score !== null) { l.score = score; l.sum = sum; }
+        if (race && this.goal && wins(g, score, this.goal.score) > 0) this.goal = ahead(race, score) || this.goal; // Past one player of the group: the next one is the one to beat.
+        if (Date.now() - wrote > 1000) save({});
+      },
       over(how, show) {
-        const before = stand(mine(), match(rival)).rows.find((o) => o.g === g);
+        const before = (group() ? table(group(), mine()).games : stand(mine(), match(rival)).rows).find((o) => o.g === g);
         end(how.score, how.sum);
         const say = () => { if (see && see.games.includes(g)) show(verdict(g, how, before)); };
         say(); refresh().then(say); // The friend may have played in the meantime.
@@ -530,6 +726,7 @@
   const NEW_WEEK = 'A new week has started, with five new games!';
   // What the Game over box says. how: how the game ended. before: how this game stood until now (a row of stand()).
   function verdict(g, how, before) {
+    if (group()) return groupVerdict(group(), g, how, before);
     const tries = mine(), r = match(rival), s = stand(tries, r), o = s.rows.find((x) => x.g === g), t = title(g), n = left(tries, g);
     const v = how.score === null ? '' : num(g, how.score), top = o.x !== null && how.score === o.x && o.x !== before.x, name = rival; // top: better than my tries before.
     let head = how.title, text = v ? v + '. ' : '';
@@ -546,14 +743,28 @@
     return { title: head, text, box, next: n ? 'Try ' + (see.tries - n + 1) + ' of ' + see.tries : '', back: r ? 'Back to the match' : 'Back' };
   }
 
+  function groupVerdict(c, g, how, before) {
+    const tries = mine(), t = table(c, tries), o = t.games.find((x) => x.g === g), n = left(tries, g), v = how.score === null ? '' : num(g, how.score);
+    const top = o.x !== null && how.score === o.x && o.x !== before.x, up = !before.place || o.place < before.place;
+    let head = how.title, text = how.text + ' No score for this try.';
+    if (v && !top) text = v + '. Your ' + num(g, o.x) + ' still counts.';
+    else if (v && o.who > 0) { head = before.who > 0 && before.x !== null ? 'Even better!' : 'You take ' + title(g) + '!'; text = v + '. Nobody in the group is better.'; }
+    else if (v) { if (up) head = nth(o.place) + ' in ' + title(g) + '!'; text = v + '. ' + (o.next ? o.next.name + ' is just ahead with ' + num(g, o.next.score) + '.' : 'Just like ' + names(o.by) + '.'); }
+    const box = document.createDocumentFragment();
+    box.append(row(o, [(tries[g] || []).length]));
+    if (t.mine) box.append(el('p', null, el('b', null, nth(t.mine.place) + ' of ' + c.players.length), ' with ' + points(t.mine.points)));
+    return { title: head, text, box, next: n ? 'Try ' + (see.tries - n + 1) + ' of ' + see.tries : '', back: 'Back to the group' };
+  }
+
   /* ---------- Keeping up ---------- */
   // Who plays on this device? Looked at again whenever it may have changed, also in another tab.
   function signedIn() {
     const p = A.player.get();
     if (p ? me && p.name === me.name && p.pin === me.pin : !me) return false;
-    me = p; see = null; rival = pick = open = ''; other = false;
+    me = p; see = null; rival = crew = peek = pick = open = ''; whole = other = false;
     if (me && !faceTapped) face = A.pic(me.name).dataset.own; // The one they have already on the leaderboards.
     if (me) { read(); const k = kept.see; if (k && k.name === me.name && Array.isArray(k.games) && Date.now() + (kept.skew || 0) < k.end) { see = k; skew = kept.skew || 0; } }
+    if (me && typeof kept.tab === 'string') { if (kept.tab[0] === '#') crew = kept.tab.slice(1); else rival = kept.tab; }
     return true;
   }
   const look = () => { if (!document.hidden && !A.trying()) { if (signedIn()) paint(true); refresh(); } };
@@ -572,7 +783,7 @@
   setInterval(() => {
     if (document.hidden || A.trying() || Date.now() - touched > 10 * MINUTE) return;
     paint();
-    const wait = ended() || (me && see && !see.rivals.length && Date.now() - shared < 5 * MINUTE) ? 15000 : MINUTE;
+    const wait = ended() || (me && see && (crew || !see.rivals.length) && Date.now() - shared < 5 * MINUTE) ? 15000 : MINUTE;
     if ((me || ended()) && Date.now() - asked >= wait) look();
   }, 5000);
 

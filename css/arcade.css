@@ -467,6 +467,7 @@ input.pin::placeholder { -webkit-text-security: none; }
   .rbpics { flex-direction: column; align-items: flex-start; }
   .rbpics .pic { width: 52px; height: 52px; }
   .rbpics > * + * { margin: -10px 0 0 18px; }
+  .rbpics > :nth-child(3) { display: none; } /* A group shows three faces, where there is room. */
   .rivalbox h2 { font-size: 16px; }
 }
 .hbtns { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 4px; }
