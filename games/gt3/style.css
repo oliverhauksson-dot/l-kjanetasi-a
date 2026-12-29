@@ -1,0 +1,358 @@
+/* Jurtu GT3 (games/gt3.html). The parts stand in the order of the screens. What phones and tablets need is at the end. */
+
+/* While racing: speed, map, lap time and hints */
+*{box-sizing:border-box}body{margin:0;background:#11111f;color:white;font:700 14px Arial,sans-serif;overflow:hidden;user-select:none}
+#view{width:100vw;height:100vh;position:absolute;inset:0;z-index:-1}header,footer{position:absolute;display:flex;justify-content:space-between;left:3%;width:94%;align-items:center}header{top:4%}footer{bottom:4%;align-items:flex-end}
+.panel{background:#100e20e8;border-left:4px solid #b790ff;padding:13px 19px;transform:skew(-5deg);box-shadow:0 5px 25px #05061730}b{color:#c7f565}small{display:block;font-size:10px;letter-spacing:2px;color:#d5cfed;margin:4px 0}strong{font-size:21px;font-style:italic;letter-spacing:-.5px}#map{width:173px;height:150px;filter:drop-shadow(0 2px 4px #0009)}
+#status,#hint{position:absolute;left:50%;transform:translateX(-50%);background:#0f1021ea;padding:13px 22px;text-align:center;white-space:nowrap}#hint{bottom:5%;line-height:1.7}#status{top:6%;color:#c7f565;letter-spacing:2px}#status:empty{display:none}
+#speed{font-size:56px;font-style:italic;line-height:1}#gear{font-size:36px;color:#cbff66;margin-right:15px}#bars{height:5px;background:#b793ff;margin:8px 0}#clock,#speed{font-variant-numeric:tabular-nums}
+@media(max-width:820px){#hint{bottom:23%;font-size:11px}#map{width:105px;height:100px}.panel{padding:8px}#speed{font-size:38px}}
+@media(min-width:2300px){header,footer{zoom:1.6}#hint,#status{zoom:1.6}} @media(min-width:3400px){header,footer,#hint,#status{zoom:2}}
+header,footer,#hint,#status{pointer-events:none}
+.panel{transform:none;border:1px solid #ffffff24;border-radius:8px;box-shadow:0 5px 22px #07121d30;background:linear-gradient(115deg,#0b0e19f2,#15162dde);}
+header .panel:first-child{border-left:4px solid #b993ff}
+header .panel:last-child{text-align:right;min-width:155px}
+#quality{font-size:9px;color:#b1bacf;letter-spacing:1.25px}
+#clock{font:italic 700 26px Arial;font-variant-numeric:tabular-nums}
+#lap{color:#ceff75}
+#hint{background:#101220e6;line-height:2.22;font:600 12px/2.3 Arial;border:1px solid #ffffff28;border-radius:9px;color:#edf0ff}
+#hint b{background:#38384d;display:inline-block;border:1px solid #ffffff36;min-width:22px;line-height:19px;padding:0 5px;margin:2px 2px 2px 5px;border-bottom:2px solid #79798d;border-radius:4px;color:white}
+#hint b:first-child{background:#c8ff68;color:#171527;border-color:#86b336}
+#bars{border-radius:3px}#gear{display:inline-block;font-weight:900;font-style:italic}
+#sector{letter-spacing:1.35px}
+@media(max-height:760px){header,footer{zoom:.84}#hint{zoom:.9}#raceHud{font-size:12px}}
+#fps{font-variant-numeric:tabular-nums;color:#ccfb8a}
+
+/* The running order at the left, and the arrows for cars that are close */
+#standings{--row:min(3.95vh,2.5em);font:700 clamp(11px,1vw,23px) Arial,sans-serif;position:absolute;left:3%;top:46%;transform:translateY(-50%);width:min(21vw,17em);pointer-events:none;color:#f5f6ff;overflow:hidden;border-radius:.52em;background:linear-gradient(110deg,#080d1bf2,#181a2fd4);box-shadow:0 4px 18px #0003;font-variant-numeric:tabular-nums}
+#standings .tableTitle{display:flex;align-items:center;justify-content:space-between;font-size:.76em;letter-spacing:.13em;background:#0d1021f2;padding:0 1.1em;height:var(--row);border-bottom:1px solid #b993ff70}
+#standings .tableTitle span{font-size:.95em;color:#c1bfd2}
+#runningOrder{position:relative;height:calc(8 * var(--row))}
+.driverRow{position:absolute;top:0;left:0;width:100%;height:var(--row);display:grid;align-items:center;grid-template-columns:2.3em .28em 1fr 4.5em;border-bottom:1px solid #ffffff13;transition:transform .36s cubic-bezier(.2,.85,.28,1);background:#0e112360}
+.driverRow strong{text-align:center;font-size:1.03em}.driverRow i{height:55%;border-radius:2px}
+.driverRow span{margin-left:.66em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.driverRow em{font:700 .83em Arial;text-align:right;padding-right:.8em;color:#cccede}
+.driverRow.local{background:#c6fa58;color:#111626;z-index:1}.driverRow.local em{color:#111626}
+.driverRow[data-move=up] em{color:#8aff9b}.driverRow[data-move=down] em{color:#ff9089}
+.driverRow.local[data-move=up] em{color:#11511f}.driverRow.local[data-move=down] em{color:#92142b}
+#radar{width:100vw;height:100vh;position:absolute;inset:0;pointer-events:none}
+@media(max-height:720px){#standings{top:43%;--row:3.7vh}#map{height:106px;width:122px}}
+@media(max-width:900px){#standings{width:24vw}.driverRow{grid-template-columns:1.85em .24em 1fr 3.9em}}
+@media(max-height:540px){#standings{top:45%;--row:3.55vh;font-size:10px}#map{height:68px;width:80px}}
+@media(prefers-reduced-motion:reduce){.driverRow{transition:none}}
+
+/* The menu */
+[hidden]{display:none!important}
+body.lobby header,body.lobby footer,body.lobby #hint,body.lobby #status,body.lobby #raceHud{display:none!important}
+#garage,#results{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;background:linear-gradient(90deg,#090a15 0%,#0c1020f5 27%,#121629ac 40%,transparent 64%),linear-gradient(0deg,#090c1c96,transparent 30%);padding:4vw;--lime:#c5fa49}
+#garage{pointer-events:none}
+#garage button,#garage select,#garage input,#garage a{pointer-events:auto}
+#garage button,#garage select,#results button{cursor:pointer}
+#garage button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #c7f565}
+#garage .setup{width:clamp(328px,30vw,570px);max-width:92vw;font-size:clamp(13px,1vw,22px)}
+.eyebrow{font-size:.78em;letter-spacing:.21em;font-weight:800;color:#c9cbde}
+#garage h1,#results h1{font:italic 1000 clamp(50px,5vw,104px)/.94 Arial;margin:.23em 0 .41em;letter-spacing:-.068em}
+#garage nav{display:flex;gap:1.7em;border-bottom:1px solid #ffffff35;margin:0 0 1em}
+#garage nav button{padding:.85em 0;border:0;background:none;color:#b0b4c9;font:800 .83em Arial;letter-spacing:.08em}
+#garage nav button.active{color:var(--lime);box-shadow:inset 0 -3px var(--lime)}
+#garage label{display:flex;align-items:center;justify-content:space-between;gap:5px;padding:.58em 0}
+#garage select,#garage input{width:56%;padding:.7em;border-radius:5px;color:white;background:#242939ed;border:1px solid #ffffff22;font:bold .95em Arial;min-width:0}
+#garage .go,#results button{border:none;background:#c5fa49;color:#10131c;width:100%;text-align:left;padding:.93em 1.1em;font:italic 1000 1.16em Arial;letter-spacing:.03em;border-radius:5px;margin-top:1em}
+#garage .go:hover,#results button:hover{background:#e2ff9b}
+.go span{float:right}
+#garage .go:disabled{opacity:.6;cursor:progress}
+#garage p,#results p{line-height:1.6;color:#c5c9d8;font-size:.91em}
+#garage .trackcard{background:#171b2cdb;display:flex;align-items:center;justify-content:space-between;padding:.78em;border-radius:6px;border-left:3px solid #b28aff;margin-bottom:.45em}
+#garage .trackcard small{font-size:.74em;letter-spacing:.11em}
+#layout{width:22%;height:auto}
+#swatches{display:flex;gap:.56em;flex-wrap:wrap;margin:1em 0}
+#swatches button{width:2.3em;height:2.3em;border:1px solid #ffffff49;border-radius:50%;background:var(--paint);font-size:inherit}
+#swatches button.chosen{outline:2px solid white;outline-offset:3px}
+#garage .carTag{position:absolute;bottom:6%;right:5%;text-align:right;font-size:clamp(12px,1.1vw,26px);text-shadow:0 1px 5px #000}
+.carTag strong{font-size:1.7em}
+#raceHud{position:absolute;top:3%;left:50%;transform:translateX(-50%);text-align:center;pointer-events:none}
+#raceHud span,#split{padding:8px 14px;border-radius:5px;background:#101423ed;margin:0 3px;font-variant-numeric:tabular-nums}
+#split{margin-top:16px}#split:empty,#delta:empty,#position:empty{display:none}
+#status{top:20%;border-radius:6px}#results{align-items:center;background:#050b16d9;backdrop-filter:blur(9px)}
+#summary{width:min(420px,89vw)}#summary h1{font-size:44px}
+#summary li{padding:8px;border-bottom:1px solid #ffffff26}#summary li span{float:right}
+#garage .sub{font-size:.8em;color:#c9ced6;margin-top:1.3em;letter-spacing:.04em}
+@media(max-height:660px){#garage{padding:2vw}#garage .setup{font-size:12px}#garage h1{font-size:40px}#garage label{padding:.23em 0}#garage .sub{display:none}}
+@media(max-height:465px){#garage,#results{justify-content:flex-start;overflow:auto;pointer-events:auto}}
+@media(max-width:760px){#garage .carTag{display:none}#garage{background:#070e1ac7}}
+#entries{margin-top:.7em}
+#entries div{display:grid;grid-template-columns:2em 1em 1fr auto;gap:.65em;align-items:center;padding:.38em 0;border-bottom:1px solid #ffffff25}
+#entries i{border-radius:50%;width:.8em;height:.8em}
+#entries span{color:#dbd8ef;font-size:.85em}
+#garage nav{gap:1.32em}
+@media(max-height:560px){#entries div{padding:.26em 0}}
+
+/* Radio, rain, start lights and the replay */
+#garage nav{gap:1em}
+#garage .setup{width:clamp(345px,32vw,620px)}
+#garage .setup nav button{font-size:.78em}
+#garage .setup input[type=range]{padding:0;accent-color:#c5fa49;width:44%}
+#garage .setup output{width:3.5em;color:#c5fa49;font-variant-numeric:tabular-nums;text-align:right}
+#garage .setup .options{max-height:45vh;overflow:auto;pointer-events:auto;scrollbar-width:thin;padding-right:.36em}
+#garage .options label{padding:.36em 0}
+#garage .options p{margin:.6em 0}
+#garage .options select{padding:.52em}
+#garage .setup .sub{max-width:42em;line-height:1.5}
+#telemetry,#radio,#bulbs,#cinema,#windscreen{position:absolute;pointer-events:none}
+#telemetry{bottom:3%;left:50%;transform:translateX(-50%);font:700 clamp(10px,.87vw,18px) Arial;letter-spacing:.045em;background:#0a1020df;border-radius:.6em;padding:.8em 1em;white-space:nowrap;line-height:1.65;text-align:center}
+#radio{top:13%;left:50%;transform:translateX(-50%);background:#0b1125eb;border-left:3px solid #c6fc62;color:#fff;padding:.65em 1.1em;font-size:clamp(11px,1vw,19px);border-radius:3px;text-align:center}
+#radio:empty{display:none}
+#bulbs{left:50%;top:19%;display:flex;gap:.7em;transform:translateX(-50%);background:#080912ef;padding:1em 1.4em;border-radius:14px}
+#bulbs i{background:#35161c;width:clamp(24px,3.1vw,75px);aspect-ratio:1;border-radius:50%;border:3px solid #282733;box-shadow:inset 0 4px 7px #0009}
+#bulbs i.lit{background:radial-gradient(#ffae81,#ff2121 49%,#b10006);box-shadow:0 0 20px #ff1a22a8}
+#bulbs.green i{background:#80ff52;box-shadow:0 0 16px #98ff7b}
+#windscreen{width:100%;height:100%;inset:0;z-index:-1}
+#cinema{left:5%;right:5%;bottom:5%;pointer-events:auto;padding:14px;display:flex;gap:12px;align-items:center;background:#090d1bee;border-radius:8px}
+#cinema input{flex:1;accent-color:#c5fa49;min-width:40px}
+#cinema button,#cinema select{color:white;background:#282d40;border:none;padding:10px;cursor:pointer;border-radius:4px}
+body.replay header,body.replay footer,body.replay #raceHud,body.replay #names,body.replay #status,body.replay #hint,body.replay #standings,body.replay #radar,body.replay #telemetry,body.replay #radio,body.replay #bulbs,body.replay #windscreen{display:none!important}
+#results #watch{background:#292f44;color:#fff;margin-top:8px}
+@media(max-width:900px){#cinema{flex-wrap:wrap;gap:4px}#telemetry{bottom:15%}}
+
+/* The results */
+body.classified :is(header,footer,#raceHud,#names,#status,#hint,#standings,#radar,#telemetry,#radio,#bulbs,#windscreen){display:none!important}
+body #results{align-items:flex-start;background:linear-gradient(90deg,#080d2240,transparent 55%);backdrop-filter:none;z-index:8;padding:3vw;overflow:auto}
+#summary{width:clamp(330px,32vw,690px);max-width:94vw;padding:1.55em 1.65em;font-size:clamp(12px,min(1.05vw,1.92vh),28px);background:linear-gradient(140deg,#172137b8,#090d20aa);border:1px solid #ffffff45;box-shadow:0 18px 65px #03051755,inset 0 1px #ffffff23;border-radius:1.3em;backdrop-filter:blur(18px) saturate(135%);-webkit-backdrop-filter:blur(18px) saturate(135%);font-variant-numeric:tabular-nums}
+#summary .eyebrow{color:#e3e8fd;font-size:.71em}
+.podium,.finishActions{display:flex;align-items:center;justify-content:space-between;gap:.65em}
+#summary .podium h1{font-size:3.5em;color:#c5fa49;margin:.2em 0 .32em}
+.podium small,#order small{font-size:.68em;color:#d7d9e7;letter-spacing:.105em;margin:.21em 0}
+#finishCount,#finishCam{font-size:.75em;font-weight:900;letter-spacing:.14em}
+#finishCount{border-top:1px solid #ffffff3d;padding:1em 0 .75em;color:#ecf0ff}
+#finishCount:before{display:inline-block;content:"";width:.64em;height:.64em;border-radius:50%;background:#c5fa49;margin-right:.75em}
+#finishCount.live:before{background:#ff665e;box-shadow:0 0 9px #ff665e}
+#summary #order{margin:0 0 .9em;padding:0}
+#order li{list-style:none;display:grid;grid-template-columns:1.1em .23em 1fr 2.65em 6.5em;align-items:center;gap:.6em;padding:.49em .36em;border-bottom:1px solid #ffffff22}
+#order li i{height:1.83em;border-radius:4px}
+#order li span{float:none;display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#order li div{min-width:0}
+#order li strong{font-size:1.03em;text-align:center}
+#order li.mine{background:#c5fa4926;color:#d5ff77;border-radius:.37em}
+#order li em{font:700 .78em Arial;color:#b9c6d6;text-align:right}
+#order li em.up{color:#a8ffca}#order li em.down{color:#ffafaa}
+#order li time{text-align:right;font-size:.91em}
+#order li[data-done=no] time{color:#cbd1e3;font-size:.82em}
+#results .finishActions button{font:800 .92em Arial;text-align:center;margin:0;white-space:nowrap;padding:1em .2em;border-radius:.58em}
+#results .finishActions #watch{background:#ffffff19;border:1px solid #ffffff3d}
+#results .finishActions #watch:hover{background:#ffffff40}
+#finishCam{position:absolute;bottom:4vh;right:3vw;border-left:3px solid #c5fa49;padding:.85em 1.2em;background:#0b1021b8;font-size:clamp(10px,.8vw,18px)}
+@media(max-height:600px){body #results{justify-content:flex-start}#order li{padding:.23em .3em}}
+@media(max-width:640px){#finishCam{display:none}body #results{justify-content:flex-start;padding-top:35vh}}
+
+/* Showroom, fly-over and podium */
+#raceAlert{position:absolute;top:22%;left:50%;transform:translateX(-50%);background:#ffcf43;color:#131522;padding:.6em 1em;border-radius:.4em;font-size:clamp(10px,1vw,22px);text-align:center;pointer-events:none}
+#raceAlert:empty,body.replay #raceAlert,body.classified #raceAlert,body.inspecting #garage,body.ceremony #results,body.flyover :is(header,footer,#status,#bulbs,#hint,#raceHud,#standings,#radar,#names,#radio,#telemetry){display:none!important}
+body.helmet:before{content:"";position:fixed;inset:0;pointer-events:none;border-radius:22% / 13%;box-shadow:0 0 0 20vw #070915,inset 0 0 3vw 1.5vw #070915ef,inset 0 0 9vw #17365d80}
+#roomTools,#winners,#flyby{position:absolute;bottom:4%;left:50%;transform:translateX(-50%);padding:1.1em;text-align:center;border-radius:1em;border:1px solid #ffffff36;background:#0c1024c7;backdrop-filter:blur(15px);width:max-content;max-width:95vw}
+#roomTools h2,#flyby h2{margin:0;font:italic 900 clamp(20px,2.2vw,55px) Arial}
+#roomTools p{font-size:.86em;color:#c4cbd6}
+:is(#roomTools,#winners,#flyby) button,#garage #inspect,#summary .tabs button{margin:.22em;padding:.75em 1em;border:1px solid #ffffff27;border-radius:.44em;background:#29334b;color:white;cursor:pointer;font-weight:800;width:auto}
+#garage #inspect{margin:.4em 0;color:#ceff78;width:100%}
+#summary .tabs{display:flex;margin-bottom:.6em}
+#summary .tabs button{flex:1;text-align:center;font:700 .92em Arial;padding:.63em .18em}
+#summary .tabs .selected,#roomTools #shut,#flyby #skip,#winners button{background:#c5fa49;color:#0b1020}
+#summary button:disabled{opacity:.42}
+#report{margin:1em 0;max-height:42vh;overflow:auto}
+.metrics{display:grid;grid-template-columns:1fr 1fr;gap:.7em;margin:.5em 0 1em}
+.metrics div{padding:.7em;background:#ffffff12;border-radius:.5em}
+.metrics small{text-transform:uppercase;font-size:.7em}
+#report table{width:100%;font-size:.82em;text-align:right}
+#report td,#report th{padding:.52em .18em}
+#flyby{width:100%;border:0;border-radius:0;padding:2.8vh 6%;background:linear-gradient(90deg,#060b1ceb,transparent);text-align:left}
+#flyby small,#lineup{color:#c5fa49;margin:.5em 0}
+#skip{position:absolute;right:6%;bottom:23%}
+#telemetry{max-width:63vw;white-space:normal}
+@media(max-height:720px){#summary{font-size:11px}#order li{padding:.26em}#garage .setup #event{max-height:46vh;overflow:auto;pointer-events:auto}}
+
+/* The driver's seat */
+body.driverView #telemetry{left:auto;right:3%;bottom:28%;transform:none;width:15em;font-size:clamp(10px,.85vw,18px);white-space:normal;pointer-events:none}
+body.driverView #telemetry{line-height:1.62}
+body.driverView #raceAlert{top:21%}
+@media(max-width:800px){body.driverView #telemetry{width:12em;bottom:34%;font-size:9px}}
+body.driverView footer>.panel{display:none}
+body.driverView #telemetry{right:2.6%;bottom:4.5%;width:17.5em;border-left:3px solid #c5fa49;background:#0a0f1edb;font-variant-numeric:tabular-nums;text-align:left;padding:.79em 1em}
+body.driverView:not(.replay)::after{content:"";pointer-events:none;position:fixed;inset:0;z-index:-1;background:linear-gradient(#03050b90,transparent 23%,transparent 82%,#03050b47)}
+
+/* Choosing a car, the first screen */
+#carPicker{position:fixed;inset:0;z-index:30;overflow:auto;display:flex;background:radial-gradient(ellipse at 45% 0%,#242841d9,transparent 68%),linear-gradient(#0d1122ea,#060914fc);color:#f7f8ff}
+/* Not wider than the height allows, so that the cards fit on a low screen (Chromebooks) without scrolling. */
+#carPicker .pickWrap{margin:auto;width:min(91vw,1870px,160vh);padding:5vh 0;font-size:clamp(13px,min(1.16vw,2vh),24px)}
+.pickBrand{font:italic 1000 1.5em Arial;letter-spacing:-.055em}
+#pickHeading{font:italic 1000 clamp(32px,4.6vw,94px)/1 Arial;text-transform:uppercase;letter-spacing:-.055em;margin:.45em 0 .58em}
+#carList{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.25em}
+#carList [data-car]{position:relative;display:flex;flex-direction:column;text-align:left;padding:0;overflow:hidden;isolation:isolate;border:1px solid #ffffff30;background:linear-gradient(145deg,#242b42,#111526);color:inherit;font:inherit;cursor:pointer;border-radius:1em;transition:transform .18s,border-color .18s}
+#carList [data-car]:is(:hover,:focus-visible){border-color:#c7f565;outline:2px solid #c7f565;outline-offset:1px}
+#carList .studio{position:relative;width:100%;background:radial-gradient(ellipse at 54% 69%,color-mix(in srgb,var(--paint) 48%,#343950),#1b2036 78%);border-bottom:1px solid #ffffff17}
+#carList .studio:before{position:absolute;content:"";inset:59% 3% 6%;background:radial-gradient(ellipse,#040610de,transparent 68%);transform:rotate(-6deg)}
+#carList canvas{display:block;width:100%;position:relative;transition:transform .25s}
+#carList [data-car]:is(:hover,:focus-visible) canvas{transform:scale(1.045)}
+#carList .pickColour{position:absolute;top:1.3em;left:1.6em;font-size:.73em;letter-spacing:.13em;text-transform:uppercase;display:flex;align-items:center;gap:.6em}
+.pickColour:before{content:"";width:1em;height:1em;border:1px solid #ffffff77;background:var(--paint);border-radius:50%}
+.pickInfo{display:flex;flex-direction:column;padding:1.4em;flex:1;width:100%}
+.pickInfo strong{font:italic 1000 2em Arial;letter-spacing:-.045em}
+.pickInfo small{font-size:.75em;color:#c4cee6;letter-spacing:.07em;margin:.65em 0 1.1em}
+.pickInfo span{font-weight:400;color:#d0d6e4;line-height:1.45;margin-bottom:1.25em}
+.pickInfo b{margin-top:auto;display:flex;align-items:center;justify-content:space-between;border-top:1px solid #ffffff22;padding-top:.88em;letter-spacing:.09em;font-size:.82em}
+.pickInfo b:after{content:"→";font-size:1.65em;line-height:1}
+#carPicker p{color:#b4bdd4;font-weight:400;line-height:1.45;margin:1.4em 0 0}
+@media(max-width:760px) and (min-height:500px){
+ #carList{grid-template-columns:1fr;gap:1em}#carList [data-car]{flex-direction:row;align-items:center}
+ #carList .studio{width:48%;align-self:stretch;display:flex;align-items:center}#carList canvas{margin-top:1em}
+ .pickInfo{padding:1em}.pickInfo strong{font-size:1.45em}.pickInfo small{font-size:.68em}.pickInfo span{display:none}
+ #carPicker .pickWrap{padding:3vh 0}
+}
+.pickTile{position:relative;display:flex;min-width:0}
+#carList [data-car]{width:100%}
+#carList .audition{position:absolute;right:.85em;top:.7em;width:2.6em;height:2.6em;font-size:inherit;border-radius:50%;border:1px solid #ffffff50;color:white;background:#111728c9;cursor:pointer;display:grid;place-items:center;padding:0}
+#carList .audition:is(:hover,:focus-visible),#carList .revving+.audition{color:#101827;background:#c5fa49;border-color:#c5fa49}
+#carList .revving+.audition{box-shadow:0 0 0 .26em #c5fa492a}
+#revHint{color:#e2f9b0}
+@media(max-width:760px) and (min-height:500px){#carList .audition{top:auto;right:auto;bottom:.5em;left:.6em}}
+#carList [data-car]{touch-action:pan-y}
+#carList .studio{cursor:grab}
+#carList [data-car].dragging,#carList .dragging .studio{cursor:grabbing}
+.pickTile{container-type:inline-size}
+.pickPaint{position:absolute;top:58.14cqw;left:0;right:0;height:3.95em;display:flex;align-items:center;justify-content:space-between;padding:.35em 1.4em 0;gap:.25em}
+#carList .pickInfo{padding-top:4.55em}
+.pickPaint button,.pickPaint input{box-sizing:border-box;cursor:pointer;appearance:none;border-radius:50%;width:min(8.6cqw,2.18em);height:auto;aspect-ratio:1;background:linear-gradient(150deg,#ffffff38,transparent 55%),var(--swatch);border:1px solid #ffffff50;box-shadow:inset 0 -3px 5px #0003;transition:transform .13s;font:inherit;padding:0;flex-shrink:0}
+.pickPaint input{background:conic-gradient(#ff6f79,#ffd352,#5fdb78,#4db9ff,#ac6eff,#ff6f79);overflow:hidden}
+.pickPaint input::-webkit-color-swatch-wrapper{padding:0}
+.pickPaint input::-webkit-color-swatch{border:0;opacity:0}
+.pickPaint input::-moz-color-swatch{border:0;opacity:0}
+.pickPaint :is([aria-pressed=true],.customChosen){outline:2px solid #fff;outline-offset:3px}
+.pickPaint :is(button,input):hover{transform:scale(1.12)}
+.pickPaint :is(button,input):focus-visible{outline:3px solid #c7f565;outline-offset:3px}
+@media(max-width:760px) and (min-height:500px){
+ .pickTile{flex-direction:column;background:#171c30;border:1px solid #ffffff30;border-radius:1em;overflow:hidden}
+ #carList .pickInfo{padding:1em}
+ #carList [data-car]{border:0;border-radius:0}
+ .pickPaint{position:static;height:3.9em;padding:0 1.3em;border-top:1px solid #ffffff1c}
+ #carList .audition{bottom:4.3em}
+}
+
+/* The driver profile */
+#garage #event{max-height:49vh}
+#garage #format{margin:.35em 0}
+#profileButton{color:#c5fa49;border:none;background:none;font:bold .84em Arial;letter-spacing:.1em;padding:.6em 0}
+#careerCard{background:#292343;padding:.65em .85em;white-space:pre-line;color:#eeeaff;line-height:1.5;border-radius:.4em;font-size:.92em}
+#driverBook{width:min(570px,92vw);padding:1.7em;background:linear-gradient(145deg,#292043,#0c1022 53%);color:white;border:1px solid #ffffff40;border-radius:16px;max-height:88vh;overflow:auto;font:14px/1.45 Arial}
+#driverBook::backdrop{background:#060816af;backdrop-filter:blur(9px)}
+#driverBook button{float:right;border:0;border-radius:50%;color:white;background:#ffffff22;width:32px;height:32px;font-size:22px;cursor:pointer}
+#driverBook h2{font:italic 900 36px Arial;margin:.17em 0}
+#driverBook h3{margin:1.4em 0 .6em}
+#driverBook p{margin:.45em 0;color:#c4cae3}
+#driverBook .self,#driverBook small{color:#c5fa49}
+.statTiles{display:grid;grid-template-columns:repeat(3,1fr);gap:.4em;margin:1em 0}
+.statTiles div{background:#ffffff0e;border-radius:7px;padding:.72em;color:#bdbed4}
+.statTiles strong{display:block;font:bold 24px Arial;color:white}
+.scoreRow{display:grid;grid-template-columns:2em 1fr 7em 2em;padding:.44em 0;border-bottom:1px solid #ffffff19}
+
+/* For jurtu.com: loading, the way back, the pause panel and driving with the fingers. */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;color-scheme:dark}
+html,body{height:100%}body{-webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
+#view{height:100%;width:100%}canvas{-webkit-tap-highlight-color:transparent}
+#loading{position:fixed;inset:0;z-index:40;display:grid;place-content:center;justify-items:center;gap:18px;text-align:center;padding:24px;background:radial-gradient(ellipse at 50% 30%,#2a2747,#0a0d1a 70%)}
+#loading strong{font:italic 1000 clamp(42px,9vw,110px)/1 Arial;letter-spacing:-.06em}
+#loading i{display:block;width:min(340px,76vw);height:8px;border-radius:8px;overflow:hidden;background:#ffffff1f}
+#loading i i{width:100%;background:#c5fa49;transform:scaleX(0);transform-origin:left;transition:transform .25s}
+#loading p{margin:0;font:600 15px/1.5 Arial;color:#c9cdde;max-width:34em}
+#loading.failed i{display:none}#loading.failed p{color:#fff}
+#loading button{min-height:46px;padding:.6em 1.6em;border:0;border-radius:8px;background:#c5fa49;color:#0e1320;font:800 15px Arial;cursor:pointer}
+.home{color:#c9cdde;text-decoration:none;font:700 13px Arial;letter-spacing:.04em;display:inline-block;padding:8px 0}.home:hover{color:#c5fa49}
+:is(a,button,select,input):focus-visible{outline:3px solid #c7f565;outline-offset:2px}
+#pausePanel{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:#060a18b8;overflow:auto;padding:16px}
+#pausePanel div{display:grid;gap:9px;width:min(330px,90vw)}
+#pausePanel h2{margin:0 0 6px;font:italic 1000 clamp(28px,5vw,44px)/1 Arial;text-align:center;letter-spacing:-.04em}
+#pausePanel button{min-height:46px;padding:.6em 1em;border:1px solid #ffffff2b;border-radius:8px;background:#232c45;color:#fff;font:800 15px Arial;cursor:pointer}
+#pausePanel button:hover{background:#33405f}#pausePanel #resume{background:#c5fa49;color:#0e1320;border-color:#c5fa49}#pausePanel #resume:hover{background:#e2ff9b}
+.wholeScreen svg{display:block}
+#garage>.wholeScreen{position:absolute;top:max(16px,env(safe-area-inset-top));right:max(16px,env(safe-area-inset-right));width:44px;height:44px;padding:0;display:grid;place-items:center;border-radius:50%;border:1px solid #ffffff3d;background:#0a0f20b8;color:#fff}
+#garage>.wholeScreen:hover{color:#c5fa49}
+#pauseCar{margin:4px 0 0;font:600 11px/1.6 Arial;color:#b9c0d4;text-align:center}#pauseCar:empty{display:none}
+#radar{width:100%;height:100%}
+/* The menu: the part in the middle scrolls, so START is always there. */
+#garage .setup{display:flex;flex-direction:column;max-height:100%}
+#garage .setup>*{flex:none}#garage .setup>:is(.options,#gridTab){flex:0 1 auto;min-height:0;overflow:auto;pointer-events:auto}
+.setup>.home{align-self:flex-start}
+#telemetry:empty{display:none}
+.startRow{display:flex;gap:8px;align-items:stretch;margin-top:1em}
+#garage .startRow .go{flex:1 1 auto;width:auto;margin:0}
+#garage #teach{flex:none;border:1px solid #ffffff3d;border-radius:5px;background:#1b2239d9;color:#fff;font:italic 900 1em Arial;padding:0 1.1em}#garage #teach:hover{border-color:#c5fa49;color:#c5fa49}
+@media(orientation:portrait){
+ #garage{justify-content:flex-end;background:linear-gradient(0deg,#090a15 0%,#0b0f1ef2 38%,#0c1020b0 52%,transparent 64%)}
+ #garage .setup{align-self:center;width:min(92vw,520px)}
+ #garage .carTag{display:none}
+ #garage h1{margin-top:0;font-size:clamp(38px,9vw,76px)}
+}
+/* Low screens: a phone held sideways, or a small window. */
+@media(max-height:500px){
+ #garage{justify-content:stretch;overflow:hidden;padding:8px max(14px,env(safe-area-inset-right)) 10px max(18px,env(safe-area-inset-left))}
+ #garage .setup{height:100%;width:clamp(320px,46vw,400px);font-size:13px}
+ #garage .setup>:is(.options,#gridTab){flex:1 1 auto;max-height:none}#garage .setup #event{max-height:none}
+ .setup>.home{align-self:flex-end;height:32px;margin-bottom:-32px}
+ #garage h1{font-size:30px;margin:2px 0 0}
+ #garage nav{margin-bottom:5px}#garage nav button{padding:.7em 0}
+ .startRow{margin-top:6px}#garage .go{padding:.75em 1em}
+ #garage .sub{display:none}
+ #garage .carTag{bottom:14px;right:max(16px,env(safe-area-inset-right))}
+ #carPicker .pickWrap{display:grid;grid-template-columns:1fr auto;align-items:center;padding:8px 0;width:min(94vw,860px);font-size:12px}
+ #carPicker .home{order:1}.pickBrand,#carPicker p{display:none}
+ #pickHeading{font-size:24px;margin:0}
+ #carList{grid-column:1/-1;order:2;gap:12px;margin-top:4px}
+ #carList .pickInfo{padding:4.1em 1.1em .7em}.pickInfo strong{font-size:1.5em}.pickInfo :is(small,span){display:none}
+ .pickInfo b{margin-top:.5em;padding-top:.5em}
+ body #results{padding:10px max(14px,env(safe-area-inset-right)) 10px max(14px,env(safe-area-inset-left))}
+ #pausePanel h2{margin:0}#pausePanel button{min-height:42px}
+}
+@media(max-height:500px) and (min-width:560px){
+ #pausePanel div{grid-template-columns:1fr 1fr;width:min(560px,92vw)}#pausePanel :is(h2,#resume,#pauseCar){grid-column:1/-1}
+ #summary{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);grid-template-rows:auto auto auto 1fr auto;column-gap:18px;width:min(720px,94vw);max-width:none;max-height:100%;padding:12px 16px;border-radius:14px}
+ #summary>*{grid-column:1}#summary>:is(#order,#report){grid-column:2;grid-row:1/6;margin:0;max-height:none;overflow:auto}
+ #finishCount{border:0;align-self:end}#order li{padding:.36em .3em}
+ #finishCam{display:none}
+}
+/* Driving with the fingers: the lower corners belong to the thumbs. So the time stands at the top left, the map above the
+   steering pad and the speed between the thumbs. A small screen leaves the running order out. */
+.byTouch{display:none}.fingers .byTouch{display:inline}.fingers .byKeys{display:none}
+.sideways{visibility:hidden}@media(orientation:portrait) and (max-width:600px){.sideways{visibility:visible}}
+#controls,#corner{display:none}
+.fingers.racing :is(#controls,#corner){display:flex}
+#controls{position:fixed;left:max(14px,env(safe-area-inset-left));right:max(14px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));z-index:6;justify-content:space-between;align-items:flex-end;pointer-events:none}
+#controls>*{pointer-events:auto;touch-action:none}
+#steer{position:relative;width:clamp(150px,38vw,250px);height:84px;border-radius:42px;background:#0a0f20a6;border:2px solid #ffffff59}
+#steer:before,#steer:after{content:"";position:absolute;top:50%;width:15px;height:15px;margin-top:-9px;border-left:4px solid #fff;border-bottom:4px solid #fff}
+#steer:before{left:20px;transform:rotate(45deg)}#steer:after{right:20px;transform:rotate(225deg)}
+#knob{position:absolute;left:50%;top:50%;width:62px;height:62px;margin:-31px 0 0 -31px;border-radius:50%;background:#c5fa49e6;box-shadow:0 2px 12px #0008;pointer-events:none}
+#pedals{display:flex;gap:12px;align-items:flex-end}
+#pedals button{border:2px solid #ffffff59;border-radius:16px;color:#fff;font:italic 900 16px Arial;padding:0;background:#0a0f20a6}
+#brake{width:76px;height:84px}#gas{width:88px;height:112px}
+#gas.down{background:#c5fa49e6;color:#0e1320}#brake.down{background:#ff5a45e6}
+#corner{position:fixed;top:max(10px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));gap:8px;z-index:6}
+#corner button{width:46px;height:46px;border-radius:50%;border:1px solid #ffffff59;background:#0a0f20b8;color:#fff;display:grid;place-items:center;padding:0}
+.fingers :is(header,footer){zoom:1;width:auto}
+.fingers header{top:max(10px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left))}
+.fingers header .panel:first-child,.fingers footer>div>.panel{display:none}
+.fingers header .panel:last-child{text-align:left;min-width:0;padding:6px 13px}.fingers #clock{font-size:21px}
+.fingers footer{left:max(16px,env(safe-area-inset-left));bottom:calc(max(14px,env(safe-area-inset-bottom)) + 94px)}
+.fingers footer>.panel{position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);min-width:0!important;padding:7px 15px 9px;white-space:nowrap;text-align:center}
+.fingers footer>.panel small{display:none}.fingers #speed{font-size:36px}.fingers #speed:after{content:" km/h";font:700 11px Arial}.fingers #gear{font-size:25px;margin-right:9px}.fingers #bars{margin:4px 0 0}
+body.fingers #telemetry,body.fingers.driverView #telemetry{left:50%;right:auto;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 70px);transform:translateX(-50%);width:auto;max-width:none;white-space:nowrap;padding:.5em .9em;font-size:12px;border:0;text-align:center}
+.fingers #hint{font-size:16px;padding:8px 20px;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 74px)}
+@media(max-height:500px),(max-width:600px){.fingers #standings{display:none}.fingers #radio{max-width:56vw}.fingers #raceHud span{padding:6px 11px}}
+@media(max-width:600px){
+ .fingers footer>.panel{left:auto;right:max(14px,env(safe-area-inset-right));bottom:calc(max(14px,env(safe-area-inset-bottom)) + 124px);transform:none}
+ body.fingers #telemetry,body.fingers.driverView #telemetry{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 200px)}
+ .fingers #raceHud{top:max(14px,env(safe-area-inset-top));left:52%}.fingers #radio{max-width:92vw}
+}
+/* Jurtu's training run (teach.js): the strip at the top, and only what helps to drive. The looks of the strip and the hand are in css/mascot.css. */
+.coach{--display:"Archivo Wide",Arial,sans-serif;--body:"IBM Plex Mono",monospace;position:fixed!important;z-index:8;top:max(8px,env(safe-area-inset-top));left:0;right:0;pointer-events:none;letter-spacing:0;font-style:normal}
+.coach button{pointer-events:auto;cursor:pointer}.coach b{color:inherit}.coach strong{font-style:normal}
+.coach-show{z-index:7}
+.teaching :is(header,#raceHud,#radio,#telemetry,#raceAlert,#hint,#status,#cameraButton){display:none!important}
+@media(max-height:500px){.coach{max-width:min(560px,calc(100vw - 140px))!important}}
+@media(max-width:800px) and (min-height:501px){.teaching.fingers #corner{top:calc(max(8px,env(safe-area-inset-top)) + 80px)}}

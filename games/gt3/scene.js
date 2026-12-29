@@ -1,0 +1,46 @@
+// The stage: camera, renderer, light, sky, and the empty car the models are hung on.
+const T=THREE,$=id=>document.getElementById(id),V=(...a)=>new T.Vector3(...a);
+const scene=new T.Scene(),cam=new T.PerspectiveCamera(62,1,.045,4700);
+const renderer=new T.WebGLRenderer({canvas:$('view'),antialias:false,powerPreference:'high-performance'});
+resize();addEventListener('resize',resize);
+scene.background=new T.Color(0xc3d9e6);scene.fog=new T.FogExp2(0xadbccb,.00068);
+scene.add(new T.HemisphereLight(0xdceaff,0x9e8690,1.11));
+const sun=new T.DirectionalLight(0xfff0da,3.55);scene.add(sun,sun.target);
+renderer.shadowMap.enabled=!!profile.shadow;renderer.shadowMap.type=T.PCFShadowMap;sun.castShadow=true;
+sun.shadow.mapSize.set(profile.shadow||1024,profile.shadow||1024);sun.shadow.normalBias=.018;sun.shadow.bias=-.00015;
+Object.assign(sun.shadow.camera,{left:-42,right:42,top:42,bottom:-42,near:2,far:260});sun.shadow.camera.updateProjectionMatrix();
+const manager=new T.LoadingManager(),loader=new T.TextureLoader(manager);manager.itemStart("scene");
+// What shines back in the paint: the whole sky, small.
+loader.load(assets.mirror,env=>{env.mapping=T.EquirectangularReflectionMapping;env.colorSpace=T.SRGBColorSpace;scene.environment=env});
+// The sky picture is only the half above the horizon. Below it there is haze.
+const panorama=loader.load(assets.sky);
+panorama.wrapS=T.RepeatWrapping;panorama.colorSpace=T.SRGBColorSpace;
+panorama.generateMipmaps=false;panorama.minFilter=T.LinearFilter; // Small copies would draw a line where the picture meets itself.
+const sky=new T.Mesh(new T.SphereGeometry(3500,48,24),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:{pano:{value:panorama}},vertexShader:'varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`
+uniform sampler2D pano; varying vec3 p;
+vec4 above(vec2 at){return texture2D(pano,vec2(at.x,max(.002,at.y*2.-1.)));}
+void main(){
+ vec3 d=normalize(p);
+ vec2 uv=vec2(.50+atan(d.x,-d.z)/6.283185,.524+asin(d.y)/3.14159+.018*smoothstep(.0,.31,d.y));
+ vec3 c=above(uv).rgb;
+ float haze=1.-smoothstep(-.040,.072,d.y);
+ c=mix(c,vec3(.418,.503,.604),haze);
+ gl_FragColor=vec4(mix(c,vec3(.56,.66,.74),.085*smoothstep(.0,.16,d.y)*(1.-smoothstep(.16,.4,d.y))),1.);
+ #include <colorspace_fragment>
+}`}));
+scene.add(sky);
+const vehicle=new T.Group(),shell=new T.Group(),cabin=new T.Group();scene.add(vehicle);vehicle.add(shell);shell.add(cabin); // cabin: what is only seen from the driver's seat and in the showroom.
+const pivot=(o,x,y,z)=>{let a=new T.Group();o.add(a);a.position.set(x,y,z);return a};
+const groups={body:shell,steer:pivot(shell,-.341,.566,-.125),Brake:pivot(shell,-.409,.318,-.52),Throttle:pivot(shell,-.267,.318,-.52)};
+const axles=[];
+for(const a of [1,-1])for(const j of [-1,1]){
+ let n=(a>0?'Front':'Rear')+(j>0?' left':' right'),o=pivot(vehicle,j*.898,.35,-1.36*a);
+ groups[n+' brake']=o;groups[n+' wheel']=pivot(o,0,0,0);axles.push(o)
+}
+const canvas=(w,h)=>{let c=document.createElement('canvas');c.width=w;c.height=h;return c.getContext('2d')};
+function texture(ctx){let t=new T.CanvasTexture(ctx.canvas);t.colorSpace=T.SRGBColorSpace;return t}
+function tiled(uri,normal=false){
+ let map=loader.load(uri);
+ if(!normal)map.colorSpace=T.SRGBColorSpace;
+ map.wrapS=map.wrapT=T.RepeatWrapping;map.anisotropy=compactBuild?4:8;return map
+}
