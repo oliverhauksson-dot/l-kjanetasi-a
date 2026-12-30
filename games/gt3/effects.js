@@ -57,7 +57,10 @@ function raceEffects(){
   }
  }
  const lamp=new T.SpotLight(0xfff4df,0,108,.34,.54,1.27);
- lamp.position.set(0,.66,-2.42);lamp.target.position.set(0,-.9,-33);vehicle.add(lamp,lamp.target);
+ vehicle.add(lamp,lamp.target);
+ // The headlights. In the menu the same lamp lights the car (menu.js).
+ function headlights(){lamp.position.set(0,.66,-2.42);lamp.target.position.set(0,-.9,-33);lamp.angle=.34;lamp.penumbra=.54;lamp.color.set(0xfff4df)}
+ headlights();
  const pitMat=new T.MeshBasicMaterial({color:0xa5ff45,side:T.DoubleSide});
  const pitStrip=(left,right,start,end,y,mat)=>{
   let xyz=[];
@@ -189,9 +192,9 @@ function raceEffects(){
   for(let a of [mats.Amethyst,mats.Trim,mats.RivalTrim,glass])a.envMapIntensity=1.05-.93*night
  }
  function clear(){
-  pointer=0;prev=[];lastStamp=-1;geo.setDrawRange(0,0);
+  headlights();pointer=0;prev=[];lastStamp=-1;geo.setDrawRange(0,0);
   for(let a of pool){a.life=0;a.sprite.visible=false}
   $('windscreen').hidden=true
  }
- return {environment,particles,screenWeather,clear}
+ return {environment,particles,screenWeather,clear,lamp}
 }

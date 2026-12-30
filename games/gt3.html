@@ -24,9 +24,7 @@
 {% include head-end.html root="../" ads="off" side="off" %}
 <link rel="stylesheet" href="gt3/style.css?v={{ site.time | date: '%s' }}">
 </head>
-<body class="lobby">
-<div id="loading"><strong>JURTU <b>GT3</b></strong><p id="loadingText">Getting the cars and the track</p><i><i id="loadingBar"></i></i><a class="home" href="../">◀ jurtu.com</a>
-<noscript><p>This game needs JavaScript. <a class="home" href="gt3-guide.html">Read about it here</a>.</p></noscript></div>
+<body class="lobby starting">
 <canvas id="view" aria-label="The race track"></canvas><canvas id="windscreen" hidden></canvas><canvas id="names" hidden style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"></canvas>
 <canvas id="radar" hidden></canvas>
 <aside id="standings" aria-label="Live race order" hidden><div class="tableTitle">STANDINGS <span>GAP</span></div><div id="runningOrder"></div></aside>
@@ -34,58 +32,84 @@
 <footer><div><canvas width="346" height="300" id="map"></canvas><div class="panel"><small id="sector">VALLEY</small><canvas width="348" height="66" style="width:164px;height:31px" id="profile"></canvas></div></div><div class="panel" style="min-width:184px"><small id="surface">ASPHALT</small><span id="gear">N</span><span id="speed">000</span><div id="bars"></div><small>KM/H &nbsp; · &nbsp; <span id="load">0 N</span> AERO</small></div></footer>
 <div id="hint"><span class="byTouch">Hold GAS to go</span><span class="byKeys"><b>W</b> Accelerate &nbsp; <b>S</b> Brake / Reverse &nbsp; <b>A D</b> Steer<br><b>C</b> Camera &nbsp; <b>R</b> Reset &nbsp; <b>P</b> Pause &nbsp; <b>M</b> Sound &nbsp; <b>Q</b> Graphics &nbsp; <b>L</b> Line</span></div>
 <div id="status"></div>
-<section id="garage">
-<div class="setup">
-<p class="way"><a class="home" href="../">◀ jurtu.com</a><a class="home" href="gt3-guide.html">Guide</a></p>
-<h1>JURTU <b>GT3</b></h1>
-<nav><button class="active" data-tab="event">EVENT</button><button data-tab="gridTab">GRID</button><button data-tab="paint">GARAGE</button><button data-tab="strategy">SETUP</button><button data-tab="settingsPanel">SETTINGS</button></nav>
-<div id="event" class="options">
-<div class="trackcard"><div id="trackName">Jurtu International Raceway<small>10.8 KM &nbsp; / &nbsp; 32 TURNS &nbsp; / &nbsp; 185 M</small></div><canvas id="layout" width="160" height="137"></canvas></div>
-<label>Circuit<select id="circuit"><option value="0">International</option><option value="1">Harbour · Night</option></select></label>
-<label>Session<select id="session"><option value="race">8-car race</option><option value="career">Career</option><option value="endurance">Endurance</option><option value="solo">Time trial</option></select></label>
-<label id="distanceRow" hidden>Distance<select id="distance"><option value="8">8 laps</option><option value="12">12 laps</option><option value="24">24 laps</option></select></label>
-<div id="careerCard" hidden></div><label id="lapsRow">Laps<select id="laps"><option value="1">1 lap</option><option value="2">2 laps</option><option value="3">3 laps</option><option value="5">5 laps</option></select></label>
-<label id="paceRow">Rivals<select id="level"><option selected value=".63">Easy</option><option value=".74">Rookie</option><option value=".91">Sport</option><option value="1.04">Pro</option></select></label>
-<p id="format"></p><button id="profileButton">DRIVER PROFILE ↗</button>
-</div>
-<div id="gridTab" hidden><div class="eyebrow">STARTING GRID</div><div id="entries"></div><button id="shuffle" style="background:#272b42;border:1px solid #626583;color:white;padding:.6em 1em;margin-top:.7em;border-radius:5px;font-weight:bold">Shuffle grid ↻</button></div>
-<div id="paint" class="options" hidden>
-<label>Car<select id="modelChoice"><option value="gt3">Jurtu GT3</option><option value="vela">Jurtu Vela R</option><option value="aero">Jurtu Aero LT</option></select></label>
-<button id="inspect">SHOWROOM &nbsp; ↗</button><p id="character"></p>
-<div class="eyebrow">BODY COLOUR</div>
-<div id="swatches"></div>
-<label>Custom paint<input type="color" value="#6210b4" id="custom" style="height:3.2em"></label>
-<label>Finish<select id="finish"><option>Metallic</option><option>Satin</option><option>Gloss</option></select></label>
-<label>View<select id="preview"><option>Front three-quarter</option><option>Side</option><option>Rear three-quarter</option></select></label>
-</div>
-<div id="strategy" class="options" hidden>
-<label>Starting fuel<input id="fuel" type="range" min="5" max="100" value="60" step="5"><output></output></label><p><span class="byKeys">B requests a stop</span><span class="byTouch">“Pit stop” in the pause menu asks for a stop</span> for repairs, tyres and a refill to your starting amount. Pit limit 60 km/h.</p>
-<label>Tyres<select id="compound"><option>Medium</option><option>Soft</option><option>Hard</option><option>Wet</option></select></label>
-<label>Sky<select id="weather"><option>Clear</option><option>Rain</option><option>Changing</option></select></label>
-<label>Time<select id="sunlight"><option>Day</option><option>Sunset</option><option>Night</option><option>Sunrise</option><option>Day cycle</option></select></label>
-<label>Rear wing<input id="wing" type="range" min="1" max="9" value="5"><output></output></label>
-<label>Springs<input id="spring" type="range" min="75" max="125" step="5" value="100"><output></output></label>
-<label>Front brake bias<input id="bias" type="range" min="48" max="66" value="57"><output></output></label>
-<label>ABS<input id="absLevel" type="range" min="0" max="5" value="4"><output></output></label>
-<label>Traction control<input id="tcLevel" type="range" min="0" max="5" value="4"><output></output></label>
-<p>Higher wing adds grip and drag. Soft tyres are quick but wear faster. Wet tyres are for rain.</p>
-</div>
-<div id="settingsPanel" class="options" hidden>
-<label>Race messages<select id="engineer"><option value="text">Captions</option><option value="off">Off</option></select></label>
-<label>Solo ghost<select id="useGhost"><option value="yes">Personal best</option><option value="no">Off</option></select></label>
-<label>Camera motion<select id="motion"><option value="1">Speed sensitive</option><option value="0">Off</option></select></label>
-<label>Race intro<select id="intro"><option value="1">On</option><option value="0">Off</option></select></label><label>Camera<select id="cameraMode"><option value="0">Chase</option><option value="1">Cockpit</option><option value="2">Bonnet</option><option value="3">Helmet</option></select></label>
-<label>Racing line<select id="line"><option value="0">Off</option><option selected value="1">On</option></select></label>
-<label>Graphics<select id="graphics"><option value="auto">Auto</option><option value="balanced">1080p</option><option value="high">4K Ultra</option><option value="lite">Light</option></select></label>
-<label>Driver names<select id="tags"><option value="1">On</option><option value="0">Off</option></select></label>
-<label>Sound<select id="audioMode"><option value="1">On</option><option value="0">Off</option></select></label>
-<p class="byKeys">WASD drive · Space brakes · C camera · P or Esc pause · L line · M mute · Q graphics · V replay · B pit request · T next tyres · H wiper · R restart.</p>
-</div>
-<div class="startRow"><button class="go" id="start" disabled>LOADING</button><button id="teach" hidden>Teach me</button></div>
-<div class="sub"><span class="byKeys">WASD &nbsp; Drive &nbsp; · &nbsp; C &nbsp; Camera &nbsp; · &nbsp; P &nbsp; Pause &nbsp; · &nbsp; V &nbsp; Replay</span><span class="byTouch sideways">Turn your phone sideways to see more of the road.</span></div>
-</div>
-<button class="wholeScreen" aria-label="Full screen" title="Full screen"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6"/></svg></button>
-<div class="carTag"><div class="eyebrow" id="specs">AWD &nbsp; / &nbsp; 385 KW &nbsp; / &nbsp; 1,280 KG</div><strong><span id="modelTitle">Jurtu GT3</span> <b id="paintName">Amethyst</b></strong></div>
+<section id="lobby">
+ <div id="dip"></div>
+ <div id="startLights" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+ <div id="board">
+  <div id="edge" aria-hidden="true"><i></i></div>
+  <h1>JURTU <b>GT3</b></h1>
+  <div id="loading"><p id="loadingText" role="status">Getting the cars and the track</p>
+  <noscript><p>This game needs JavaScript. <a class="home" href="gt3-guide.html">Read about it here</a>.</p></noscript></div>
+  <nav class="page" id="homePage" aria-label="Main menu" hidden>
+   <i id="cursor" aria-hidden="true"></i>
+   <button class="row" id="toRace" style="--bar:#ec3456"><b>Race</b><span id="raceFact"></span></button>
+   <button class="row" id="toCareer" style="--bar:#ffab22"><b>Career</b><span id="careerFact"></span></button>
+   <button class="row" id="toTrial" style="--bar:#4585fa"><b>Time trial</b><span id="trialFact"></span></button>
+   <button class="row" id="toGarage"><b>Garage</b><span id="garageFact"></span></button>
+   <button class="row" id="teach" style="--bar:#1ec6a2" hidden><b>Learn to drive</b><span>with Jurtu</span></button>
+   <button class="row" id="toSettings" style="--bar:#f0f2fd"><b>Settings</b></button>
+  </nav>
+  <div class="page" id="racePage" hidden>
+   <div class="head"><button class="back" type="button" aria-label="Back"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17 3v18L4 12z"/></svg></button><h2 id="raceTitle">Race</h2><nav class="tabs"><button class="active" data-tab="event">Event</button><button data-tab="gridTab">Grid</button><button data-tab="strategy">Setup</button></nav></div>
+   <div id="event" class="options">
+    <div id="circuits">
+     <button data-circuit="0"><b>International</b><svg viewBox="-4 -4 62 84" aria-hidden="true"><path d="M0 38.8L0.1 9L2.1 5.1L6.9 1.9L9.4 1.8L14.3 3.7L19.8 1.4L25.8 2L31.4 0L37.2 1.3L38.4 2.5L38.7 4L36.6 7.4L30.4 8.4L25.7 12.1L21 11.2L18.4 11.7L14.9 13.7L14.7 16.4L16.5 18.6L18.4 19.7L25.3 18.7L31.1 20.5L33.4 19.8L37.9 16.5L40.5 16.3L45.2 17.4L47.4 18.6L49.9 21.1L50.1 23.8L46.3 30.9L46.4 56.1L47.6 58.8L53.2 63.6L53.5 65.7L51.5 67.4L48.8 68.4L46.3 68.3L42.7 67L40.3 67.4L38.6 68.6L35.3 73.3L30.4 75.7L27.5 75.8L22.4 73.9L17.7 75.8L15.5 76L9.2 73.5L8.8 71.2L11.1 67.2L13.2 66L17.2 65.6L18.1 64.5L18.2 63.2L16.5 59.9L14.6 58.1L5.1 56.8L1.4 54.2L0 50.5Z"/></svg><span>10.8 km, hills<br>32 turns</span></button>
+     <button data-circuit="1"><b>Harbour</b><svg viewBox="-4 -4 78 84" aria-hidden="true"><path d="M0 37.3L0 9L0.8 6.7L2.5 4.9L5.2 4.1L21.4 4.4L23 5.5L23.8 7L24 15.6L25.2 17.7L27.1 18.4L38.1 18.4L40.3 17.6L41.7 15.6L42 4.5L43.8 1.2L46.9 0L59.9 0.2L63.4 2.1L65.3 5.7L65.3 28.4L64.3 30.4L62.5 31.5L55.4 31.8L53 32.8L51.3 35.3L51.1 39.3L51.2 46.1L52.7 48.5L54.6 49.3L65.2 49.4L67.4 50.5L68.9 52.3L69.5 54.7L69.5 65.4L68.8 67.7L67.2 69.6L63.6 70.9L33.2 70.9L30.4 68.8L29.8 63.5L28.4 61.4L26.6 60.8L18.6 60.8L16.9 61.5L15.8 63.1L15.6 72.2L14.4 74.6L11.9 76L4.3 76L1.4 74.8L0 72Z"/></svg><span>6 km, at night<br>16 turns</span></button>
+    </div>
+    <select id="session" hidden aria-hidden="true" tabindex="-1"><option value="race">8-car race</option><option value="career">Career</option><option value="endurance">Endurance</option><option value="solo">Time trial</option></select>
+    <div id="kinds" role="group" aria-label="Kind of race"><button data-kind="race">8-car race</button><button data-kind="endurance">Endurance</button></div>
+    <div id="careerCard" hidden></div>
+    <label id="distanceRow" hidden>Distance<select id="distance"><option value="8">8 laps</option><option value="12">12 laps</option><option value="24">24 laps</option></select></label>
+    <label id="lapsRow">Laps<select id="laps"><option value="1">1 lap</option><option value="2">2 laps</option><option value="3">3 laps</option><option value="5">5 laps</option></select></label>
+    <label id="paceRow">Rivals<select id="level"><option selected value=".63">Easy</option><option value=".74">Rookie</option><option value=".91">Sport</option><option value="1.04">Pro</option></select></label>
+    <p id="format"></p><button id="profileButton">Driver profile</button>
+   </div>
+   <div id="gridTab" class="options" hidden><div id="entries"></div><button id="shuffle" class="plain">Shuffle the grid</button></div>
+   <div id="strategy" class="options" hidden>
+    <label>Sky<select id="weather"><option>Clear</option><option>Rain</option><option>Changing</option></select></label>
+    <label>Time<select id="sunlight"><option>Day</option><option>Sunset</option><option>Night</option><option>Sunrise</option><option>Day cycle</option></select></label>
+    <label>Tyres<select id="compound"><option>Medium</option><option>Soft</option><option>Hard</option><option>Wet</option></select></label>
+    <p>Soft tyres are quick but wear faster. Wet tyres are for rain.</p>
+    <label>Starting fuel<input id="fuel" type="range" min="5" max="100" value="60" step="5"><output></output></label><p><span class="byKeys">B asks for a stop</span><span class="byTouch">“Pit stop” in the pause menu asks for a stop</span>: repairs, new tyres and fuel. Not faster than 60 km/h in the pit lane.</p>
+    <label>Rear wing<input id="wing" type="range" min="1" max="9" value="5"><output></output></label><p>More wing gives more grip in fast bends and less top speed.</p>
+    <label>Springs<input id="spring" type="range" min="75" max="125" step="5" value="100"><output></output></label>
+    <label>Front brakes<input id="bias" type="range" min="48" max="66" value="57"><output></output></label>
+    <label>ABS<input id="absLevel" type="range" min="0" max="5" value="4"><output></output></label>
+    <label>Traction control<input id="tcLevel" type="range" min="0" max="5" value="4"><output></output></label>
+   </div>
+   <button class="go" id="start" disabled>Loading</button>
+  </div>
+  <div class="page" id="garagePage" hidden>
+   <div class="head"><button class="back" type="button" aria-label="Back"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17 3v18L4 12z"/></svg></button><h2>Garage</h2></div>
+   <div id="paint" class="options">
+    <label class="big" aria-label="Car"><select id="modelChoice"><option value="gt3">Jurtu GT3</option><option value="vela">Jurtu Vela R</option><option value="aero">Jurtu Aero LT</option></select></label>
+    <p id="character"></p>
+    <div id="statBars"></div>
+    <div id="swatches" role="group" aria-label="Paint"><span class="other" title="Any colour"><input type="color" value="#6210b4" id="custom" aria-label="Any colour"></span></div>
+    <label>Finish<select id="finish"><option>Metallic</option><option>Satin</option><option>Gloss</option></select></label>
+    <div class="two"><button id="inspect" class="plain">Showroom</button><button id="revEngine" class="plain">Rev the engine</button></div>
+   </div>
+   <button class="go plainGo" id="garageDone">Done</button>
+  </div>
+  <div class="page" id="settingsPage" hidden>
+   <div class="head"><button class="back" type="button" aria-label="Back"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17 3v18L4 12z"/></svg></button><h2>Settings</h2></div>
+   <div id="settingsPanel" class="options">
+    <label>Graphics<select id="graphics"><option value="auto">Auto</option><option value="balanced">1080p</option><option value="high">4K Ultra</option><option value="lite">Light</option></select></label>
+    <label>Sound<select id="audioMode"><option value="1">On</option><option value="0">Off</option></select></label>
+    <label>Camera<select id="cameraMode"><option value="0">Chase</option><option value="1">Cockpit</option><option value="2">Bonnet</option><option value="3">Helmet</option></select></label>
+    <label>Racing line<select id="line"><option value="0">Off</option><option selected value="1">On</option></select></label>
+    <label>Race messages<select id="engineer"><option value="text">On</option><option value="off">Off</option></select></label>
+    <label>Driver names<select id="tags"><option value="1">On</option><option value="0">Off</option></select></label>
+    <label>Race intro<select id="intro"><option value="1">On</option><option value="0">Off</option></select></label>
+    <label>Camera shake<select id="motion"><option value="1">On</option><option value="0">Off</option></select></label>
+    <label>Ghost of my best lap<select id="useGhost"><option value="yes">On</option><option value="no">Off</option></select></label>
+    <p class="byKeys">W A S D or the arrow keys drive, Space brakes. C camera, P or Esc pause, L racing line, M sound, Q graphics, V replay, B pit stop, T next tyres, H wiper, R start again.</p>
+   </div>
+  </div>
+  <p class="way"><a class="home" href="../">◀ jurtu.com</a><a class="home" href="gt3-guide.html">Guide</a></p>
+ </div>
+ <button class="wholeScreen" aria-label="Full screen" title="Full screen"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6"/></svg></button>
+ <p class="carTag"><strong id="modelTitle">Jurtu GT3</strong><span id="paintName">Amethyst</span></p>
 </section>
 <div id="raceAlert"></div><div id="raceHud"><span id="position"></span><span id="delta"></span><div id="split"></div></div>
 <section id="results" hidden>
@@ -108,19 +132,10 @@
 <div id="roomTools" hidden><h2 id="showName"></h2><div id="revGauge" style="font-variant-numeric:tabular-nums;margin-top:.3em"></div><p>Drag to orbit &nbsp; · &nbsp; <span class="byKeys">Scroll</span><span class="byTouch">Pinch</span> to zoom</p><button id="doors">Doors</button><button id="bay">Engine bay</button><button id="ignition">Start engine</button><button id="rev">Hold to rev</button><button id="shut">Exit</button></div>
 <div id="flyby" hidden><small>JURTU MOTORSPORT &nbsp; / &nbsp; RACE DAY</small><h2 id="shot"></h2><div id="lineup"></div><button id="skip">Skip &nbsp; ›</button></div>
 <div id="winners" hidden><button id="leaveStage">Back to results</button></div>
-<section id="carPicker" aria-labelledby="pickHeading" hidden>
- <div class="pickWrap">
-  <a class="home" href="../">◀ jurtu.com</a>
-  <div class="pickBrand">JURTU <b>GT3</b></div>
-  <h1 id="pickHeading">Choose your car</h1>
-  <div id="carList"></div>
-  <p><span id="revHint">Hover for lights and sound. Drag to rotate.</span> Pick a colour, then select your car.</p>
- </div>
-</section>
 <dialog id="driverBook"><form method="dialog"><button aria-label="Close profile">×</button></form><div id="driverData"></div></dialog>
 <div id="controls"><div id="steer" aria-label="Steering"><i id="knob"></i></div><div id="pedals"><button id="brake" aria-label="Brake and reverse">BRAKE</button><button id="gas" aria-label="Gas">GAS</button></div></div>
 <div id="corner"><button id="cameraButton" aria-label="Change the camera"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/></svg></button><button id="pauseButton" aria-label="Pause"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M5 3h5v18H5zM14 3h5v18h-5z"/></svg></button></div>
-<section id="pausePanel" aria-label="Paused" hidden><div><h2>PAUSED</h2><button id="resume">Drive on</button><button id="restart">Start again</button><button id="pausePit">Pit stop</button><button id="pauseCamera"></button><button id="pauseLine"></button><button id="pauseSound"></button><button class="wholeScreen">Full screen</button><button id="leave">Menu</button><p id="pauseCar"></p></div></section>
+<section id="pausePanel" aria-label="Paused" hidden><div><h2>Paused</h2><button id="resume">Drive on</button><button id="restart">Start again</button><button id="pausePit">Pit stop</button><button id="pauseCamera"></button><button id="pauseLine"></button><button id="pauseSound"></button><button class="wholeScreen">Full screen</button><button id="leave">Menu</button><p id="pauseCar"></p></div></section>
 <script src="gt3/visit.js?v={{ site.time | date: '%s' }}"></script>
 <script src="gt3/unpack.js?v={{ site.time | date: '%s' }}"></script>
 <script src="gt3/boot.js?v={{ site.time | date: '%s' }}"></script>

@@ -3,6 +3,9 @@ const T=THREE,$=id=>document.getElementById(id),V=(...a)=>new T.Vector3(...a);
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(62,1,.045,4700);
 const renderer=new T.WebGLRenderer({canvas:$('view'),antialias:false,powerPreference:'high-performance'});
 resize();addEventListener('resize',resize);
+// Makes the shaders of a thing before it is seen, all at the same time where the browser can, so that nothing stands still for them.
+const atOnce=!!renderer.getContext().getExtension('KHR_parallel_shader_compile');
+function prepare(thing){if(atOnce)return renderer.compileAsync(thing,cam,scene);renderer.compile(thing,cam,scene);return Promise.resolve()}
 scene.background=new T.Color(0xc3d9e6);scene.fog=new T.FogExp2(0xadbccb,.00068);
 scene.add(new T.HemisphereLight(0xdceaff,0x9e8690,1.11));
 const sun=new T.DirectionalLight(0xfff0da,3.55);scene.add(sun,sun.target);

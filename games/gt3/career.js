@@ -28,33 +28,42 @@ const championship=(()=>{
     intensity:p.heat[o.id]/100,skill:r.skill+(r.id===rival()&&p.heat[r.id]?' • Rival':'')}
   })
  }
+ const where=venue=>venue?'Harbour':'International',laps=n=>n+(n>1?' laps':' lap');
+ const title=()=>cup()[0]+', '+(p.round+1)+' of 3';
+ // The cup you are in: its three races, and how you stand.
+ function card(){
+  const box=$('careerCard'),add=(tag,text,to=box,name='')=>{const el=document.createElement(tag);el.textContent=text;el.className=name;to.append(el);return el},id=rival(),target=cup()[2];
+  box.replaceChildren();add('strong',cup()[0]);
+  add('p',target>1?'Three races. Finish the cup in the first '+target+' to move up.':'Three races. Win the cup to move up.');
+  cup()[3].forEach(([venue,n,weather,time],i)=>{
+   const row=add('div','',box,'stage'+(i===p.round?' next':i<p.round?' done':''));
+   add('b',where(venue),row);add('span',laps(n)+', '+(weather==='Changing'?'changing sky':weather.toLowerCase())+', '+time.toLowerCase(),row);
+   add('em',i<p.round?'P'+(p.history[p.round-1-i].indexOf(7)+1):i===p.round?'Next':'',row)
+  });
+  if(p.round)add('p','You are in place '+(standings().indexOf(7)+1)+' with '+p.scores[7]+' points.');
+  if(p.heat[id])add('p','Your rival is '+roster[id].name+' ('+p.heat[id]+'%).')
+ }
  function configure(){
-  const career=active(),enduro=$('session').value==='endurance';
-  const [venue,laps,weather,light]=round();
-  $('circuit').disabled=career;
-  $('circuit').value=career?venue:+city;
-  $('careerCard').hidden=!career&&!enduro;
-  $('distanceRow').hidden=!enduro;
+  const career=active(),enduro=$('session').value==='endurance',[venue]=round();
+  for(const b of $('circuits').children){
+   const own=+b.dataset.circuit===(career?venue:+city);b.setAttribute('aria-pressed',own);b.disabled=career;b.hidden=career&&!own
+  }
+  $('careerCard').hidden=!career;$('distanceRow').hidden=!enduro;
   if(career||enduro)$('lapsRow').hidden=true;
   if(career){
-   $('paceRow').hidden=$('shuffle').hidden=true;
-   const id=rival();
-   $('careerCard').textContent=cup()[0]+'   /   '+(p.round+1)+' of 3   ·   '+laps+(laps>1?' laps':' lap')+'   ·   '+weather+' / '+light+
-    (p.round?'   ·   P'+(standings().indexOf(7)+1)+' · '+p.scores[7]+' pts':'   ·   Target P'+cup()[2]+(cup()[2]>1?' or better':''))+
-    (p.heat[id]?'\nRival   /   '+roster[id].name+' · '+p.heat[id]+'%':'');
-   if(ready)$('start').innerHTML=(city!==!!venue?'LOAD '+(venue?'HARBOUR':'INTERNATIONAL'):'RACE ROUND '+(p.round+1))+'<span>→</span>'
-  }else if(enduro)$('careerCard').textContent='Changing weather · '+(city?'Night':'Day cycle')+' · Plan fuel and tyres in Setup. B requests service.';
+   card();$('paceRow').hidden=$('shuffle').hidden=true;
+   if(ready&&!waiting)$('start').textContent=city!==!!venue?'Go to '+where(venue):'Start race '+(p.round+1)
+  }
+  if(enduro)$('format').textContent+=' The '+(city?'weather changes':'weather and the light change')+'. Plan fuel and tyres in Setup.';
   const opts=options();
   for(const [id,value,locked] of [['weather',opts.weather,career||enduro],['sunlight',opts.light,career||enduro||city]]){
-   const el=$(id);
-   el.disabled=locked;
-   el.style.display=locked?'none':'';
+   const el=$(id),box=el.closest('.step')||el;
+   el.disabled=box.hidden=locked;
    let fixed=$(id+'Fixed');
-   if(!fixed){fixed=document.createElement('strong');fixed.id=id+'Fixed';el.after(fixed)}
+   if(!fixed){fixed=document.createElement('strong');fixed.id=id+'Fixed';box.after(fixed)}
    fixed.hidden=!locked;fixed.textContent=value
   }
-  $('trackName').innerHTML=city?'Harbour Circuit<small>6 KM &nbsp; / &nbsp; 16 TURNS &nbsp; / &nbsp; NIGHT</small>':'Jurtu International Raceway<small>10.8 KM &nbsp; / &nbsp; 32 TURNS &nbsp; / &nbsp; 185 M</small>';
-  $('profileButton').textContent=saveFailed?'SAVE UNAVAILABLE':'DRIVER PROFILE ↗'
+  $('profileButton').textContent=saveFailed?'This browser can’t save your results':'Driver profile'
  }
  function options(){
   const [venue,laps,weather,light]=round();
@@ -136,9 +145,8 @@ const championship=(()=>{
    document.querySelector('#results .eyebrow').textContent='HARBOUR CIRCUIT'
   }
   $('profileButton').onclick=profile;
-  $('circuit').onchange=()=>change(!!+$('circuit').value);
   $('session').oninput=()=>{eventSeed=randomSeed();eventGrid=drawGrid(eventSeed);tune()};
   window.addEventListener('pagehide',leave)
  }
- return {active,grid,configure,options,launch,sample,settle,leave,setup}
+ return {active,grid,configure,options,launch,change,title,sample,settle,leave,setup}
 })();

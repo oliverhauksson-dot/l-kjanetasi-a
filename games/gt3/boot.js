@@ -4,7 +4,7 @@
 // The scripts are plain ones that share their names with each other, so the order in SCRIPTS matters. What each one does stands
 // at its top, and the README has a list.
 const SCRIPTS=['quality','dynamics','route','land','forest','city','scene','carparts','world','race','guide','v12','traffic','sound','opponents','cars','garage',
- 'awareness','strategy','effects','replay','engineer','steward','cockpit','detail','presentation','weekend','finish','career','touch','play','teach'];
+ 'awareness','strategy','effects','replay','engineer','steward','cockpit','detail','presentation','weekend','finish','career','touch','play','menu','teach'];
 const {href:folder}=new URL('.',document.currentScript.src),{search:version}=new URL(document.currentScript.src);
 // Scripts get the ?v= of the page, so that a new version is used right away. Pictures and packed files hardly ever change: a new
 // version of one of those needs a new name.
@@ -49,19 +49,20 @@ function fetchPack(name,got){
  return packing[name]??=fetchBytes(packURL(name),got).then(unpack).then(pack=>{packs[name]=pack;for(const use of packWaiting[name]||[])use(pack);return pack}).catch(e=>{delete packing[name];throw e})
 }
 
-// The bar: how much of the whole wait each part is.
+// The five start lights: how much of the whole wait each part is.
 const loadingParts={data:[0,.25],scripts:[.25,.4],pictures:[.65,.35]},loadingShare={data:0,scripts:0,pictures:0};
 function loadingPart(part,share){
  loadingShare[part]=Math.max(loadingShare[part],Math.min(1,share));let all=0;for(const k in loadingParts)all+=loadingParts[k][1]*loadingShare[k];
- const bar=document.getElementById('loadingBar');if(bar)bar.style.transform='scaleX('+all+')'
+ [...document.getElementById('startLights').children].forEach((o,i)=>o.classList.toggle('lit',all*5>i+.98))
 }
 function loadingFailed(text){
  const box=document.getElementById('loading');if(!box)return;
  box.classList.add('failed');document.getElementById('loadingText').textContent=text
 }
-// The first picture is drawn. (Called by play.js.)
+// The first picture is drawn: lights out. (Called by play.js.) After a change of the circuit the page of the race opens right away.
 function loaded(){
- requestAnimationFrame(()=>requestAnimationFrame(()=>{document.getElementById('loading')?.classList.add('done');setTimeout(()=>document.getElementById('loading')?.remove(),700);fetchRest()}))
+ let name='home';try{if(sessionStorage.getItem('jgt3Switch')){name='race';sessionStorage.removeItem('jgt3Switch')}}catch{}
+ requestAnimationFrame(()=>requestAnimationFrame(()=>{document.getElementById('loading')?.remove();menu.begin(name);fetchRest()}))
 }
 // One small piece of work in each picture, so that the menu goes on moving.
 const breath=()=>new Promise(done=>{let on=false;const go=()=>{if(!on){on=true;done()}};requestAnimationFrame(()=>setTimeout(go));setTimeout(go,120)});
@@ -109,6 +110,7 @@ function better(texture,name,then){
   await Promise.all(files.map(src=>new Promise((done,no)=>document.head.append(Object.assign(document.createElement('script'),{src,async:false,onerror:no,
    onload(){loadingPart('scripts',++ran/files.length);done()}})))));
   failed='The game could not start in this browser.';
-  if(typeof ready==='undefined')throw Error('A script stopped')
+  if(typeof ready==='undefined'||typeof menu==='undefined')throw Error('A script stopped');
+  manager.itemEnd('scene')
  }catch(e){console.error(e);loadingFailed(failed)}
 })();

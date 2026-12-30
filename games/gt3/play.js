@@ -20,7 +20,7 @@ onkeydown=e=>{
  // A driving key that is held counts in every phase, also behind the intro and while paused. It ends when it is let go.
  if(/^(Arrow(Up|Down|Left|Right)|Key[WASD]|Space)$/.test(e.code)&&!/INPUT|SELECT|TEXTAREA/.test(e.target.tagName||''))keys.add(e.code);
  if(show.key(e.code))return;
- if(phase==='lobby')return;
+ if(phase==='lobby'){menu.key(e);return}
  if(phase==='replay'){if(!e.repeat&&['KeyV','Escape'].includes(e.code))weekend.film.exit();return}
  if(['KeyV','KeyB','KeyT','KeyH'].includes(e.code)){if(!e.repeat)weekend.key(e.code);return}
  if(phase==='results'){
@@ -214,7 +214,7 @@ function displayGame(elapsed){
  $('status').textContent=paused?'':stuck>1.2?(document.body.classList.contains('fingers')?'HOLD BRAKE TO GO BACK':'HOLD S TO GO BACK'):Math.cos(track[near].h-car.h)*car.u< -2&&!car.reversing?'WRONG WAY':'';
  if(!paused&&phase==='lights')$('status').textContent='GET READY   '+Math.ceil(lights);
  if(!paused&&field&&phase==='drive'&&field.time<1)$('status').textContent='GO!';
- $('hint').style.display=!started&&!field&&!paused&&phase!=='lobby'?'block':'none';
+ $('hint').style.display=!started&&!field&&!paused?'block':'none';
  let delta=timer.delta,banner=timer.banner;
  const order=field?.order(),rank=field?order.indexOf(field.player):0,gain=field?field.player.slot-rank:0;
  $('position').textContent=field?'P'+(rank+1)+' / '+field.cars.length+(gain?'   '+(gain>0?'▲ ':'▼ ')+Math.abs(gain):''):'TIME TRIAL';
@@ -227,10 +227,10 @@ function displayGame(elapsed){
  updateRaceOverlay(order,now);
  if(now-lastHud>49||needsFrame){drawMap();lastHud=now}
  guide.colour(car.u,car.wet||0);
- nearbyGrass();forest3D.update(car.x,-car.y,uhd,phase==='lobby'?Math.PI+[-2.38,-1.57,-.79][$('preview').selectedIndex]:car.h,(mode===1||mode===3),qualityKey==='lite');
+ nearbyGrass();forest3D.update(car.x,-car.y,uhd,car.h,(mode===1||mode===3),qualityKey==='lite');
  const road=surface(car.x,car.y),base=road.height,dh=car.h-road.h;
  if(audio&&!show.running){
-  const silent=muted||paused||phase==='lobby'||phase==='results';
+  const silent=muted||paused||phase==='results';
   motor.update(car,rpm,gear,(mode===1||mode===3),silent,silent?[]:trafficFrame(car,base,field,(mode===1||mode===3)))
  }
  const grade=road.grade*Math.cos(dh)-road.bank*Math.sin(dh),cross=-road.bank*Math.cos(dh)-road.grade*Math.sin(dh);
@@ -267,7 +267,6 @@ function displayGame(elapsed){
   cam.position.set(car.x-r*Math.sin(h),base-r*grade+(mode===2?1.065:2.24), -car.y+r*Math.cos(h));
   const to=mode===2?car.h:lookH;cam.lookAt(car.x+5*Math.sin(to),base+5*grade+(mode===2?.78:.55),-car.y-5*Math.cos(to));cam.fov=mode===2?68:55+Math.min(10,kph*.04)
  }
- if(phase==='lobby')lobbyCamera();
  document.body.classList.toggle('driverView',(mode===1||mode===3)&&phase==='drive');
  document.body.classList.toggle('helmet',mode===3&&phase==='drive');
  details.frame(paused?0:elapsed,rpm,gear);
@@ -279,18 +278,19 @@ function displayGame(elapsed){
  show.camera(elapsed);
  if(renderer.shadowMap.enabled&&(qualityKey!=='auto'||frameID%3===0))renderer.shadowMap.needsUpdate=true;
  // On an upright phone the picture is narrow: show more above and below, so that the road beside the car stays in it.
- if(cam.aspect<1&&!show.active&&phase!=='lobby')cam.fov=Math.max(cam.fov,Math.atan(.445/cam.aspect)*114.6);
+ if(cam.aspect<1&&!show.active)cam.fov=Math.max(cam.fov,Math.atan(.445/cam.aspect)*114.6);
  cam.updateProjectionMatrix();renderer.render(scene,cam);heatHaze();drawNames(order);needsFrame=false;frameID++
 }
 let last=performance.now(),acc=0;
 function frame(now){
  touch.frame();
  sampleFrames(now,now-last);
- if(!needsFrame&&!show.active&&(phase==='lobby'||(phase==='results'&&finishIdle)||paused)&&now-last<200){requestAnimationFrame(frame);return}
+ if(!needsFrame&&!show.active&&(phase==='lobby'?menu.calm:phase==='results'&&finishIdle||paused)&&now-last<200){requestAnimationFrame(frame);return}
  let elapsed=clamp((now-last)*.001,0,.12);last=now;
  if(show.podium){show.stage(elapsed);requestAnimationFrame(frame);return}
  if(phase==='replay'){weekend.film.draw(elapsed,weekend.fx);requestAnimationFrame(frame);return}
- if(!paused&&!show.intro&&phase!=='lobby'&&phase!=='results'){
+ if(phase==='lobby'){menu.draw(elapsed);requestAnimationFrame(frame);return}
+ if(!paused&&!show.intro&&phase!=='results'){
   let inp=input();acc+=elapsed*(lesson?.pace??1);
   while(acc>=dt){tick(lesson?.on?lesson.drive(inp):inp);acc-=dt}
  }
@@ -308,11 +308,16 @@ renderer.domElement.addEventListener('webglcontextlost',()=>{
   clearInterval(wait);
   if(!compactBuild){$('graphics').value='lite';storeSetup();location.reload();return}
   const box=document.createElement('div'),text=document.createElement('p'),again=document.createElement('button');
-  box.id='loading';text.textContent='The 3D picture stopped, because this device ran out of graphics memory. Close other tabs and try again.';
+  box.className='notice';text.textContent='The 3D picture stopped, because this device ran out of graphics memory. Close other tabs and try again.';
   again.textContent='Open again';again.onclick=()=>location.reload();box.append(text,again);document.body.append(box)
  },1000)
 });
 renderer.domElement.addEventListener('webglcontextrestored',()=>{setQuality(qualityKey);needsFrame=true});
-manager.onLoad=()=>{setupLobby();last=performance.now();requestAnimationFrame(frame);loaded()};
 manager.onProgress=(_,done,total)=>loadingPart('pictures',done/total);
-manager.itemEnd("scene");
+// Everything for the menu is there. The graphics chip makes all shaders of its first picture at the same time, so nothing stands still.
+manager.onLoad=()=>{
+ setupLobby();menu.set(0);
+ const seen={traverse:use=>scene.traverseVisible(use),traverseVisible(){}},go=()=>{last=performance.now();requestAnimationFrame(frame);loaded()};
+ prepare(seen).then(go,go)
+};
+
