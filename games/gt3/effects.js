@@ -111,7 +111,7 @@ function raceEffects(){
    let scrape=state.collision>0||speed>26&&car.wheels.some(w=>w.travel>.047||w.bump>.028)||speed>67&&car.z>.017&&Math.sin(state.t*17)>.63;
    car.wheels.forEach((w,k)=>{
     const pos=V(w.b,0,-w.a*1.36).applyQuaternion(vehicle.quaternion).add(vehicle.position);
-    const slide=speed>6&&(car.slip>.138||w.lock>.39||car.brake>.89&&speed>24&&Math.abs(car.steer)>.028);
+    const slide=speed>6&&(car.slip>.15||w.lock>.39);
     if(slide&&!car.dirt&&wet<.56){stripe(w,pos,k);if(k>=2||w.lock>.3)puff(pos,0,speed,car.h)}
     else prev[k]=null;
     if(k>=2&&speed>9&&(car.dirt||wet>.18))puff(pos,car.dirt?3:1,speed,car.h);

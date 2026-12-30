@@ -1,5 +1,5 @@
 const keys=new Set(),map=$('map').getContext('2d');
-let car,clock=0,lap=1,progress=0,started=false,paused=false,mode=0,best=0,muted=false,camH=0,stuck=0,audio;
+let car,clock=0,lap=1,progress=0,started=false,paused=false,mode=0,best=0,muted=false,camH=0,lookH=0,stuck=0,audio;
 let timer=new Timing(N);
 function reset(){
  $('fps').textContent='';
@@ -75,32 +75,14 @@ function tick(inp){
  if(!started)return;
  if(typeof weekend!=='undefined')inp=weekend.step(inp,locate(car.x,car.y).b);
  clock+=dt;car.step(inp,ground,surface(car.x,car.y));
+ hitWall(inp);hitThings();
  let {n,b}=locate(car.x,car.y);
- if(Math.abs(b)>13.77){
-  let p=track[n],offset=b-clamp(b,-13.77,13.77);
-  car.x-=p.dx*offset;car.y-=p.dy*offset;
-  let dif=car.h-p.h,ss=Math.sin(dif),cc=Math.cos(dif),normal=car.u*ss+car.v*cc;
-  if(normal*b>0){if(typeof weekend!=='undefined')weekend.impact(Math.abs(normal));car.u=(car.u-1.12*normal*ss)*.91;car.v=(car.v-1.12*normal*cc)*.91;car.r*=.5}
- }
  let delta=(n-near+N*1.5)%N-N/2;progress+=delta;near=n;
  let p=track[near],offset=((car.y-p.y)*p.dx-(car.x-p.x)*p.dy)/interval;
  if(field){
   let distance=((lap-1)*N+progress+offset)*interval;
   field.advance(distance,b,car.u);
-  for(let bot of field.bots){
-   if(bot.finish)continue;
-   let dx=separation(distance,bot.s),dy=b-bot.b;
-   if(Math.abs(dx)>=4.72||Math.abs(dy)>=2.05)continue;
-   if(field.career)bot.contact=true;
-   if(typeof weekend!=='undefined')weekend.impact(Math.max(Math.abs(car.v-bot.swerve),Math.abs(car.u-bot.v)*.66));
-   if(2.05-Math.abs(dy)<4.72-Math.abs(dx)){
-    let push=(Math.sign(dy)||1)*(2.055-Math.abs(dy));car.x+=p.dx*push;car.y+=p.dy*push;
-    car.v*=.35
-   }else{
-    let push=(Math.sign(dx)||1)*(4.73-Math.abs(dx));car.x-=p.dy*push;car.y+=p.dx*push;
-    if(dx<0&&car.u>bot.v)car.u=bot.v*.96
-   }
-  }
+  for(const bot of field.bots)if(!bot.finish&&Math.abs(separation(distance,bot.s))<7&&Math.abs(b-bot.b)<7)hitRival(bot)
  }
  if(typeof weekend!=='undefined')weekend.after();
  // A timing gate is crossed at its centre, not the nearest sample's leading edge.
@@ -111,6 +93,87 @@ function tick(inp){
   clock=0
  }
  if(field&&field.player.finish)complete()
+}
+// Crashes. A car is a box, turned the way it really stands. Where it touches something it gets a push there: the speed into the thing
+// is gone, most of the speed along it stays, and a push beside its middle turns it.
+const boxLong=2.34,boxWide=.99,crashTurn=4200;
+// px, py: from the middle of the car to the place of the push. nx, ny: the way out. other: speed and weight of the other car.
+function push(px,py,nx,ny,bounce,rub,other){
+ const S=Math.sin(car.h),C=Math.cos(car.h),m=car.runningMass||1280,light=1/m+(other?1/other.mass:0);
+ const vx=S*car.u+C*car.v+car.r*py-(other?.x||0),vy=C*car.u-S*car.v-car.r*px-(other?.y||0);
+ const into=-(vx*nx+vy*ny);if(into<=0)return null;
+ const arm=py*nx-px*ny,side=-(py*ny+px*nx),hit=(1+bounce)*into/(light+arm*arm/crashTurn);
+ const drag=clamp((vx*ny-vy*nx)/(light+side*side/crashTurn),-rub*hit,rub*hit);
+ const jx=nx*hit-ny*drag,jy=ny*hit+nx*drag;
+ car.u+=(S*jx+C*jy)/m;car.v+=(C*jx-S*jy)/m;car.r=clamp(car.r+(py*jx-px*jy)/crashTurn,-1.7,1.7);
+ return {into,jx,jy}
+}
+function hitWall(inp){
+ const {n,b}=locate(car.x,car.y);if(Math.abs(b)<12.3)return;
+ const p=track[n],j=Math.sign(b),S=Math.sin(car.h),C=Math.cos(car.h);
+ let deep=0,force=0;
+ for(const f of [boxLong,-boxLong])for(const r of [boxWide,-boxWide]){
+  const px=f*S+r*C,py=f*C-r*S,out=j*(b+px*p.dx+py*p.dy)-14.94;
+  if(out<=0)continue;
+  deep=Math.max(deep,out);force=Math.max(force,push(px,py,-j*p.dx,-j*p.dy,.12,.2)?.into||0)
+ }
+ if(!deep)return;
+ car.x-=j*p.dx*deep;car.y-=j*p.dy*deep;
+ if(force>1.2){car.u*=1-Math.min(.3,.0075*force);if(typeof weekend!=='undefined')weekend.impact(force)}
+ // Nose against the wall and the gas down: the car turns along the wall by itself, so nobody is stuck there.
+ const off=Math.atan2(Math.sin(car.h-p.h),Math.cos(car.h-p.h));
+ if(inp?.gas>.2&&Math.abs(car.u)<4&&off*j>.12)car.r=-j*.9
+}
+// Poles stand, boards fall.
+function hitThings(){
+ if(typeof poles==='undefined'||Math.abs(car.u)<.5)return;
+ const {n,b}=locate(car.x,car.y);if(Math.abs(b)<7)return;
+ const S=Math.sin(car.h),C=Math.cos(car.h),away=k=>Math.abs((k-n+N*1.5)%N-N/2);
+ for(const [k,side] of poles){
+  if(away(k)>2||side*b<0)continue;
+  const p=track[k],x=p.x+side*p.dx-car.x,y=p.y+side*p.dy-car.y,f=x*S+y*C,r=x*C-y*S,deep=boxWide+.3-Math.abs(r);
+  if(Math.abs(f)>boxLong+.3||deep<=0)continue;
+  // The car is pushed round the pole, and that costs a lot of speed.
+  const step=Math.min(deep,.14)*(r>0?-1:1);car.x+=C*step;car.y-=S*step;
+  if(typeof weekend!=='undefined')weekend.impact(Math.min(16,Math.abs(car.u)*.35));
+  car.u*=.955
+ }
+ for(const board of boards)if(!board.was&&away(board.n)<2&&Math.abs(b-board.b)<board.half+.9){
+  details.fly(fell(board));car.u*=.985;if(typeof weekend!=='undefined')weekend.state.collision=.17
+ }
+}
+function hitRival(bot){
+ const q=place(bot.s,bot.b),S=Math.sin(car.h),C=Math.cos(car.h),dx=car.x-q.x,dy=car.y-q.y;
+ const turned=q.h+Math.atan2(bot.swerve,Math.max(13,bot.v))+(bot.yaw||0),s=Math.sin(turned),c=Math.cos(turned);
+ // The two boxes touch when they overlap on all four of their axes. The way out is where they overlap least.
+ let least=1e9,nx=0,ny=0;
+ for(const [x,y] of [[S,C],[C,-S],[s,c],[c,-s]]){
+  const reach=boxLong*(Math.abs(S*x+C*y)+Math.abs(s*x+c*y))+boxWide*(Math.abs(C*x-S*y)+Math.abs(c*x-s*y)),d=dx*x+dy*y,over=reach-Math.abs(d);
+  if(over<=0)return;
+  if(over<least){least=over;nx=d<0?-x:x;ny=d<0?-y:y}
+ }
+ // They touch at the corners that are inside the other box.
+ let px=0,py=0,k=0;
+ for(const f of [boxLong,-boxLong])for(const r of [boxWide,-boxWide]){
+  let x=f*S+r*C,y=f*C-r*S;const u=dx+x,v=dy+y;
+  if(Math.abs(u*s+v*c)<=boxLong+.01&&Math.abs(u*c-v*s)<=boxWide+.01){px+=x;py+=y;k++}
+  x=f*s+r*c-dx;y=f*c-r*s-dy;
+  if(Math.abs(x*S+y*C)<=boxLong+.01&&Math.abs(x*C-y*S)<=boxWide+.01){px+=x;py+=y;k++}
+ }
+ if(k){px/=k;py/=k}else{px=-dx/2;py=-dy/2}
+ const sin=Math.sin(q.h),cos=Math.cos(q.h),mass=1330;
+ const hit=push(px,py,nx,ny,.18,.22,{mass,x:sin*bot.v+cos*bot.swerve,y:cos*bot.v-sin*bot.swerve});
+ // Apart again: the rival gives way too, as far as the road goes.
+ const give=.4*least,oldB=bot.b;
+ bot.b=clamp(bot.b-(nx*cos-ny*sin)*give,-5.55,Math.max(5.55,bot.b));bot.s-=(nx*sin+ny*cos)*give;
+ const moved=Math.abs(bot.b-oldB)>1e-4||Math.abs(nx*sin+ny*cos)>.5?.61:1.01;
+ car.x+=nx*least*moved;car.y+=ny*least*moved;
+ if(field.career)bot.contact=true;
+ if(!hit)return;
+ bot.v=Math.max(0,bot.v-(sin*hit.jx+cos*hit.jy)/mass);
+ bot.swerve=clamp(bot.swerve-(cos*hit.jx-sin*hit.jy)/mass,-5,5);bot.sideAccel=0;
+ bot.twist=clamp((bot.twist||0)-((py+dy)*hit.jx-(px+dx)*hit.jy)/3200,-1.6,1.6);
+ if(typeof weekend!=='undefined')weekend.impact(hit.into*.75)
 }
 function time(t){return Math.floor(t/60)+':'+(t%60).toFixed(3).padStart(6,'0')}
 function drawMap(){
@@ -142,7 +205,7 @@ function displayGame(elapsed){
  let kph=Math.round(Math.abs(car.u)*3.6),gear=car.u<-.1?'R':(!started?'N':1+[76,111,149,186,225].filter(n=>kph>n).length);
  let rpm=clamp(kph/([0,80,116,153,192,231,car.spec?.top||302][gear]||65),.14,1),down=Math.round(.6125*3.48*(car.spec?.aero||1)*Math.max(0,car.u)**2);
  $('speed').textContent=String(kph).padStart(3,'0');$('gear').textContent=gear;$('load').textContent=down+' N';$('clock').textContent=time(clock);
- $('surface').textContent=car.dirt?'GRASS  /  LOW GRIP':car.slip>.145?'SLIDING':'ASPHALT';
+ $('surface').textContent=car.dirt?'GRASS  /  LOW GRIP':car.slip>.15?'SLIDING':'ASPHALT';
  $('bars').style.width=(100*rpm)+'%';$('bars').style.background=rpm>.9?'#fe6574':'#b793ff';
  $('lap').textContent='LAP '+String(lap).padStart(2,'0');$('best').textContent='BEST  '+(best?time(best):'—');
  // Nose against the barrier and the gas down: say how to get out of there.
@@ -185,7 +248,9 @@ function displayGame(elapsed){
  car.wheels.forEach((w,i)=>{let o=axles[i];o.position.y=.35+w.bump;o.rotation.y=-w.angle;o.children[0].rotation.x=-w.spin});
  sun.target.position.copy(vehicle.position);sun.position.copy(vehicle.position).add(V(63,88,-85));
  sky.position.copy(vehicle.position);glass.opacity=(mode===1||mode===3)?.025:.67;
- camH+=Math.atan2(Math.sin(car.h-camH),Math.cos(car.h-camH))*(1-Math.exp(-elapsed*9));
+ // The camera follows the car softly, so quick little moves of the steering don't shake the picture.
+ const turned=a=>Math.atan2(Math.sin(car.h-a),Math.cos(car.h-a));
+ camH+=turned(camH)*(1-Math.exp(-elapsed*11));lookH+=turned(lookH)*(Math.abs(turned(lookH))>.6?1:1-Math.exp(-elapsed*16));
  if((mode===1||mode===3)){
   if(now-lastMirror>=1000/qualityProfiles[qualityKey].mirror-1){rearView(base,grade);lastMirror=now}
   updateDashboard(rpm,gear,kph,down,now);
@@ -199,7 +264,7 @@ function displayGame(elapsed){
  }else{
   cam.up.set(0,1,0);let h=mode===2?car.h:camH,r=mode===2?-.85:car.spec===models.aero?7.04:6.35;
   cam.position.set(car.x-r*Math.sin(h),base-r*grade+(mode===2?1.065:2.24), -car.y+r*Math.cos(h));
-  cam.lookAt(car.x+5*Math.sin(car.h),base+5*grade+(mode===2?.78:.55),-car.y-5*Math.cos(car.h));cam.fov=mode===2?68:55+Math.min(10,kph*.04)
+  const to=mode===2?car.h:lookH;cam.lookAt(car.x+5*Math.sin(to),base+5*grade+(mode===2?.78:.55),-car.y-5*Math.cos(to));cam.fov=mode===2?68:55+Math.min(10,kph*.04)
  }
  if(phase==='lobby')lobbyCamera();
  document.body.classList.toggle('driverView',(mode===1||mode===3)&&phase==='drive');

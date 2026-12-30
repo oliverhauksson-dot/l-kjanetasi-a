@@ -52,7 +52,7 @@ function crowd(){
   scene.add(people)
  }
  for(let i of [-58,-33,-7,14,46,85,...corners.map(c=>c[0])]){
-  const p=track[wrap(i)],s=i%2?1:-1,person=new T.Group(),still=new T.Group();scene.add(person);person.position.set(...point(i,13.8*s,.04));person.rotation.y=-p.h-s*Math.PI/2;
+  const p=track[wrap(i)],s=i%2?1:-1,person=new T.Group(),still=new T.Group();scene.add(person);person.position.set(...point(i,15.85*s,.04));person.rotation.y=-p.h-s*Math.PI/2;
   person.add(still);
   const photographer=i===14||i===46||i===-7;
   ball3(still,photographer?0x263548:0xff6916,0,1.12,0,.53,.81,.41);
@@ -110,7 +110,13 @@ function vehicleDetails(){
   ball3(flame,new T.MeshBasicMaterial({color:0x96cdff}),0,0,-.21,.73,.73,.65)
  }
  let lastGear=0,gas=0,burst=0,body=null,pace=null;
+ // A board that was hit flies away and lands behind the car.
+ function fly(o){
+  scene.add(o);const side=Math.random()*5-2.5;
+  debris.push({o,own:true,life:5,floor:vehicle.position.y+.3,v:V(Math.sin(car.h)*car.u*.75+Math.cos(car.h)*side,3.5+Math.abs(car.u)*.07,-Math.cos(car.h)*car.u*.75+Math.sin(car.h)*side)})
+ }
  function restore(){
+  standBoards();
   if(body){for(const [o,indices] of body)o.geometry.setIndex(indices);body=null}
   for(const d of debris){scene.remove(d.o);if(d.own)d.o.geometry.dispose()}
   debris.length=0;jets.visible=false;burst=lastGear=gas=0;
@@ -190,7 +196,7 @@ function vehicleDetails(){
   jets.visible=false;
   for(const d of debris)d.o.visible=false
  }
- return {frame,hit,restore,stow}
+ return {frame,hit,fly,restore,stow}
 }
 // Refract a small patch immediately above the exhausts without a second world render.
 function makeHeatHaze(){

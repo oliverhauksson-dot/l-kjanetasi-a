@@ -57,7 +57,7 @@ function planLap(bot,lap,seed){
   const sign=Math.sign(r),span=Math.round(len/interval);
   let apex=.5+.065*bot.line+.07*variation();
   let entry=2.95+.58*variation(),cut=4.5-.55*bot.early/32+variation()*error*2;
-  let exit=3.15+.65*variation(),minimum=Math.sqrt(10.8*Math.abs(r))*bot.pace*confidence*(1+variation()*(.026+.12*error));
+  let exit=3.15+.65*variation(),minimum=bendSpeed(Math.abs(r))*bot.pace*confidence*(1+variation()*(.026+.12*error));
   const shift=Math.round((bot.line*3+variation()*error*14)/interval);
   for(let j=-54;j<=span+54;j++){
    let f=j/span,k=wrap(n+j+shift),b;
@@ -243,6 +243,8 @@ class Field{
     }
    }
    bot.b=next;bot.s+=advance;bot.spin+=dt*bot.v/.35;
+   // After a crash the car shakes and comes straight again.
+   if(bot.twist||bot.yaw){bot.twist=(bot.twist||0)*(1-9*dt)-60*(bot.yaw||0)*dt;bot.yaw=(bot.yaw||0)+bot.twist*dt}
    bot.braking=bot.accel<(bot.braking?-.6:-1.8);
    bot.roll+=dt*6*(clamp((lateral+bot.sideAccel)*.00165,-.037,.037)-bot.roll);
    bot.pitch+=dt*7*(bot.accel*.00138-bot.pitch);

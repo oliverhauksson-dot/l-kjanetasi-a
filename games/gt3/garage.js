@@ -139,9 +139,10 @@ function startEvent(restart=false){
   field=new Field(opts.level,opts.laps,guide,eventSeed,opts.career?eventGrid:null);
   field.career=!!opts.career;
   if(field.laps>=6){
+   // Not all of them on the same lap.
    for(const bot of field.bots){
     bot.stint=city?6:4;
-    bot.boxLap=Math.min(field.laps-1,bot.stint+bot.id%3-1)
+    bot.boxLap=Math.min(field.laps-1-bot.id%3,bot.stint+bot.id%3-1)
    }
   }
   field.player.model=activeBody;for(const o of opponents)o.visible=false;buildRivals();
@@ -157,7 +158,7 @@ function showBots(viewX=car.x,viewY=car.y){
   let o=opponents[bot.id],run=bot.finish?Math.max(0,field.time-bot.finish):0;
   const travel=run*Math.max(12,bot.v),p=place(bot.s+travel,bot.b);
   o.visible=!bot.dnf&&travel<145&&Math.hypot(p.x-viewX,p.y-viewY)<375;if(!o.visible)continue;
-  o.position.set(p.x,p.z,-p.y);o.rotation.set(Math.atan(p.grade),-p.h-Math.atan2(bot.swerve,Math.max(13,bot.v)),-Math.atan(p.bank),'YXZ');
+  o.position.set(p.x,p.z,-p.y);o.rotation.set(Math.atan(p.grade),-p.h-Math.atan2(bot.swerve,Math.max(13,bot.v))-(bot.yaw||0),-Math.atan(p.bank),'YXZ');
   const lod=o.userData.low,dist=Math.hypot(p.x-viewX,p.y-viewY);
   const far=dist>(uhd?72:qualityKey==='lite'?17:27)+(lod.visible?-2:2);
   lod.visible=far;

@@ -1,3 +1,5 @@
+// How fast a bend can be driven, in m/s: the faster the car goes, the harder the air presses it on the road. With room to spare.
+const bendSpeed=radius=>Math.sqrt(10.8*radius/Math.max(.2,1-.0009*radius));
 // Apex offsets blend into approach and exit positions. Work backwards from
 // corner speed to allow braking distance, including the local gradient.
 function racingGuide(){
@@ -8,13 +10,13 @@ function racingGuide(){
    let j=wrap(n+i),f=i/span;
    if(i>=0&&i<=span){
     offset[j]+=sign*(-2.4+6.6*Math.sin(Math.PI*f));
-    speed[j]=Math.min(speed[j],Math.sqrt(10.8*Math.abs(r)))
+    speed[j]=Math.min(speed[j],bendSpeed(Math.abs(r)))
    }else offset[j]-=sign*2.4*(i<0?1+i/55:1-(i-span)/50)
   }
  }
  for(let k=N*2-1;k>=0;k--){
   let i=wrap(k),next=wrap(i+1);
-  speed[i]=Math.min(speed[i],Math.sqrt(speed[next]**2+2*interval*10.8+19.62*(track[next].z-track[i].z)))
+  speed[i]=Math.min(speed[i],Math.sqrt(speed[next]**2+2*interval*11.5+19.62*(track[next].z-track[i].z)))
  }
  for(let pass=0;pass<12;pass++){
   let buf=offset.slice();

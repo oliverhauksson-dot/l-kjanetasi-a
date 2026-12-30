@@ -19,8 +19,9 @@ const championship=(()=>{
    p.history.reduce((d,order)=>d||order.indexOf(a)-order.indexOf(b),0)||a-b)
  }
  function rival(){return p.heat.indexOf(Math.max(...p.heat))}
- function grid(seed){
-  return drawGrid(seed).map(o=>{
+ // The same race always has the same grid. So leaving it and coming back gives no better place.
+ function grid(){
+  return drawGrid((p.seed+7919*p.races+31*p.round+p.tier)>>>0).map(o=>{
    if(o.id===7)return o;
    const r=roster[o.id];
    return {...r,s:o.s,b:o.b,slot:o.slot,wait:o.wait,form:r.base*o.form/o.base,

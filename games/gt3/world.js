@@ -28,11 +28,11 @@ function surface(x,y){
 }
 function ground(x,y){
  let {n,b}=locate(x,y,5),d=Math.abs(b);
- if(typeof inServiceLane!=='undefined'&&inServiceLane(n,b))return {height:.016,mu:1.36};
- if(d<7)return {height:0,mu:1.46};
- if(d<8.15)return {height:.033*Math.sin((d-7)*2.732)+.006*Math.sin(6*(x+y)),mu:1.13};
- if(typeof city!=="undefined"&&city)return {height:0,mu:.97};
- return {height:.012*Math.sin(x*2)*Math.cos(y*1.5),mu:.52,grass:true}
+ if(typeof inServiceLane!=='undefined'&&inServiceLane(n,b))return {height:.016,mu:1.5};
+ if(d<7)return {height:0,mu:1.6};
+ if(d<8.15)return {height:.033*Math.sin((d-7)*2.732)+.006*Math.sin(6*(x+y)),mu:1.5};
+ if(typeof city!=="undefined"&&city)return {height:0,mu:1.3};
+ return {height:.012*Math.sin(x*2)*Math.cos(y*1.5),mu:.85,grass:true}
 }
 const turf=tiled(assets.grass);
 const asphalt=tiled(assets.road),roadBump=tiled(assets.normal,true);
@@ -321,21 +321,25 @@ function signboard(i,b,z,w,h,text,color='#d2ff64'){
  }):0;
  sign(point(i,b,z),-track[wrap(i)].h,w,h,front,flag)
 }
+const board=(i,b,z,w,...rest)=>{boards.push({n:wrap(i),b,half:w/2,k:signs.length,was:null});signboard(i,b,z,w,...rest)};
+let signMesh;
 const badge=new Image(),adShape=15.95/1.85;
 const adA=row('jurtu motorsport',lettering(adShape,'#1c1133',(c,wide)=>{c.font='italic 900 81px Arial';c.fillStyle='#ccfa66';c.fillText('JURTU',wide*.22,93);c.fillStyle='#f0ecff';c.fillText('MOTORSPORT',wide*.67,93)}));
 const adB=row('pisteday',lettering(adShape,'#142b4b',(c,wide)=>{c.textAlign='left';c.fillStyle='#fff';c.fillText('pisteday.app',wide*.27,93);if(badge.width)c.drawImage(badge,wide*.12,13,102,102)}));
 for(let i=-72;i<108;i+=8)for(let j of [-1,1])sign(point(i,j*14.8,1.02),-j*Math.PI/2,15.95,1.85,i%24===0?adB:adA);
-for(let j of [-1,1])add(cube,point(0,j*9,3.4),[.54,6.8,.54],0x252337,track[0].h);
+// Poles beside the road [station, side], and boards that fall when a car drives into them (play.js).
+const poles=[],boards=[];
+for(let j of [-1,1]){add(cube,point(0,j*9,3.4),[.54,6.8,.54],0x252337,track[0].h);poles.push([0,j*9])}
 signboard(0,0,6.1,19,1.86,'JURTU    /    MOTORSPORT');
 for(let [k,[i,r,l]] of corners.entries()){
  let j=Math.sign(r);
- signboard(i+7,-11*j,1.44,4,1.35,j>0?'❯ ❯ ❯':'❮ ❮ ❮');
+ board(i+7,-11*j,1.44,4,1.35,j>0?'❯ ❯ ❯':'❮ ❮ ❮');
  for(let d of (k===0?[200,150,100,50]:Math.abs(r)<175?[100,50]:[50]))
-  signboard(i-d/2,-9.8*j,1.18,2.5,1.32,String(d));
+  board(i-d/2,-9.8*j,1.18,2.5,1.32,String(d));
 }
 for(let [i,name] of city?[[95,"01   /   MARINA"],[1000,"02   /   FINANCE"],[2000,"03   /   DOCKS"]]:[[95,'01    /    THE VALLEY'],[1800,'02    /    THE MOUNTAIN'],[3600,'03    /    THE DESCENT']]){
  signboard(i,0,6.2,20,1.9,name);
- for(let j of [-1,1])add(cube,point(i,j*9.65,3.25),[.51,7,.55],0x282339,track[i].h)
+ for(let j of [-1,1]){add(cube,point(i,j*9.65,3.25),[.51,7,.55],0x282339,track[i].h);poles.push([i,j*9.65])}
 }
 signboard(N-101,11.4,2.75,5,.95,'PIT   /   60');signboard(N-36,11.4,2.75,5,.95,'SERVICE');
 {
@@ -346,8 +350,20 @@ signboard(N-101,11.4,2.75,5,.95,'PIT   /   60');signboard(N-36,11.4,2.75,5,.95,'
  for(const {r} of signs)for(const v of [1,1,0,0])uv.push(uv.length/2%2,1-(r+(v?.985:.015))/high);
  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
  const map=texture(sheet);map.anisotropy=compactBuild?2:8;
- const mesh=new T.Mesh(g,new T.MeshBasicMaterial({map}));mesh.frustumCulled=false;scene.add(mesh);
+ signMesh=new T.Mesh(g,new T.MeshBasicMaterial({map}));signMesh.frustumCulled=false;scene.add(signMesh);
  badge.onload=()=>{sheet.setTransform(rowSize,0,0,rowSize,0,adB*128*rowSize);rows[adB].paint(sheet);map.needsUpdate=true};badge.src=logos.pisteday
+}
+// A board is two pictures in that mesh, front and back. Knocked over, it is a thing of its own that flies away.
+function fell(board){
+ const {position:p,normal,uv}=signMesh.geometry.attributes,from=board.k*4,part=(a,size)=>a.array.slice(from*size,(from+8)*size);
+ board.was=part(p,3);p.array.fill(0,from*3,(from+8)*3);p.needsUpdate=true;
+ const at=point(board.n,board.b,1.2),g=new T.BufferGeometry();
+ g.setAttribute('position',new T.BufferAttribute(board.was.map((v,i)=>v-at[i%3]),3));g.setAttribute('normal',new T.BufferAttribute(part(normal,3),3));
+ g.setAttribute('uv',new T.BufferAttribute(part(uv,2),2));g.setIndex([0,1,2,2,1,3,4,5,6,6,5,7]);
+ const flying=new T.Mesh(g,signMesh.material);flying.position.set(...at);return flying
+}
+function standBoards(){
+ for(const board of boards)if(board.was){signMesh.geometry.attributes.position.array.set(board.was,board.k*12);board.was=null;signMesh.geometry.attributes.position.needsUpdate=true}
 }
 if(city)buildCity();
 for(const {geom,items} of batches.values()){

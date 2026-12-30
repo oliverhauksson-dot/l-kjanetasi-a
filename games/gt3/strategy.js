@@ -17,7 +17,7 @@ function tireFactor(c,w,alpha,long,cap,drive,brake){
  w.temp+=dt*(target-w.temp)/18;
  w.wear=Math.min(1,w.wear+dt*Math.min(1.5,speed/40)*(.51+energy)*(isWet&&!wet?2:1)/tire.life);
  const thermal=clamp(1-Math.max(0,Math.abs(w.temp-tire.ideal)-14)*.003,.71,1);
- const water=isWet?1-.05*wet:1-wet*(.265+.0017*speed);
+ const water=isWet?1-.05*wet:1-wet*(.21+.0013*speed);
  return tire.grip*water*thermal*(1-.34*w.wear*w.wear)*(1+c.rubber*.026*(1-2*wet))
 }
 function inServiceLane(n,b){return b>=8.2&&b<14.6&&(n>N-196||n<116)}

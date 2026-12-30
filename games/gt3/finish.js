@@ -6,7 +6,9 @@ function complete(){
  document.body.classList.add('classified');$('results').hidden=false;
  $('rank').textContent='P'+(field.order().indexOf(field.player)+1);
  $('total').textContent=time(field.player.finish);
- $('fastest').textContent=best?time(best):'—';
+ // The best lap of this race. The star says it is also the best one ever.
+ const quick=Math.min(...weekend.director.laps.map(l=>l.time));
+ $('fastest').textContent=quick<1e9?time(quick)+(quick<=best+.0005?' ★':''):'—';
  $('order').replaceChildren();finishAccumulator=0;nextBoard=0;finishIdle=false;
  raceReport();$('classification').click();updateClassification()
 }

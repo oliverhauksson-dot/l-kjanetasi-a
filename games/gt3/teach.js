@@ -63,7 +63,7 @@
  // Puts the car on the road at a station.
  function put(n,v){
   const p=track[wrap(n)];
-  Object.assign(car,{x:p.x,y:p.y,h:p.h,u:v,v:0,r:0,steer:0,gas:0,brake:0});near=wrap(n);progress=n;camH=p.h;off=lost=0;needsFrame=true
+  Object.assign(car,{x:p.x,y:p.y,h:p.h,u:v,v:0,r:0,steer:0,ask:0,gas:0,brake:0});near=wrap(n);progress=n;camH=p.h;off=lost=0;needsFrame=true
  }
  // Steers back to the racing line, like a driver who looks a little ahead.
  function home(){

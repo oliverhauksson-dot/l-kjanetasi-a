@@ -34,9 +34,10 @@ class Steward{
   }else this.call('Yellow flag. No overtaking.',true)
  }
  crash(c,s,force){
-  if(force>=8)this.yellow(s,force>=15);
+  // A broken car is slower, but it always gets home.
+  if(force>=13)this.yellow(s,force>=20);
   if(c.damage>.55&&force>9)c.transmission=true;
-  if(force>=19||c.damage>.8)c.wheels[c.v<0?2:3].flat=true;
+  if((force>=19||c.damage>.9)&&!c.wheels.some(w=>w.flat))c.wheels[c.v<0?2:3].flat=true;
  }
  step(c,s,input,b,lane){
   const v=Math.abs(c.u),power=c.gas;
@@ -44,11 +45,11 @@ class Steward{
   const burn=Math.min(c.fuel,dt*(.00055+power*(.023+.00054*v)*(c.spec.power/385)));
   this.used+=burn;this.fuel(c,c.fuel-burn);
   if(!this.low&&c.fuel<3){this.low=true;this.call('Low fuel. Box this lap.',true)}
-  c.heat+=dt*((78+power*44+c.damage*65-v*.37)-c.heat)/23;
+  c.heat+=dt*((78+power*44+c.damage*20-v*.37)-c.heat)/23;
   c.brakeTemp+=dt*(c.brake*v*2.03-(c.brakeTemp-55)*(.027+.00056*v+.045*s.rain));
   c.fade=1-.45*clamp((c.brakeTemp-580)/290,0,1);
-  c.limp=(c.transmission?.59:1)*(1-.57*clamp((c.heat-113)/22,0,1));
-  if(c.transmission&&s.t%3.8<.25)c.limp=.05;
+  c.limp=(c.transmission?.8:1)*(1-.35*clamp((c.heat-113)/22,0,1));
+  if(c.transmission&&s.t%3.8<.25)c.limp=.4;
   for(const w of c.wheels)if(w.wear>.985)w.flat=true;
   const flat=c.wheels.some(w=>w.flat);
   let issue=!c.fuel?'Out of fuel':flat?'Puncture':c.heat>115?'Engine overheating':c.transmission?'Gearbox damage':c.fade<.97?'Brake fade':'';

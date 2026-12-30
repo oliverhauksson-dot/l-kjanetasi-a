@@ -1,8 +1,10 @@
 // SI units. Heading clockwise from north. Local u forward, v right.
 const clamp=(v,l,h)=>Math.max(l,Math.min(h,v)), dt=1/180;
+// How much of its grip a racing tyre gives sideways at this slip angle: most at about 6 degrees, and only a little less when it slides further.
+const bite=x=>Math.sin(1.35*Math.atan(1.8*x-.8*Math.atan(x)));
 class Vehicle {
  constructor(x=0,y=0,h=0){
-  Object.assign(this,{x,y,h,u:0,v:0,r:0,steer:0,gas:0,brake:0,z:0,pitch:0,roll:0,dz:0,dp:0,dr:0,slip:0});
+  Object.assign(this,{x,y,h,u:0,v:0,r:0,steer:0,ask:0,hold:12,gas:0,brake:0,z:0,pitch:0,roll:0,dz:0,dp:0,dr:0,slip:0});
   this.wheels=[1,-1].flatMap(a=>[-1,1].map(j=>({a,j,f:a>0?1.5232:-1.1968,b:j*.898,base:1280*9.81*(a>0?.22:.28),angle:0,bump:0,spin:0,travel:0})))
  }
  step(input,ground,slope){
@@ -10,7 +12,7 @@ class Vehicle {
   const mass=this.runningMass||this.spec?.mass||1280;
   let {u,v,r,h}=this,S=sin(h),C=cos(h),speed=abs(u),q=.6125*(this.spec?.aero||1)*max(0,u)**2;
   const setup=this.setup,wing=setup?(setup.wing-5)/4:0,damage=this.damage||0,draft=this.draft||0;
-  const front=1.595*q*(1-.12*draft-.21*damage),rear=1.885*q*(1+.18*wing-.49*damage);
+  const front=1.46*q*(1-.12*draft-.12*damage),rear=2.02*q*(1+.18*wing-.14*damage);
 
   let fx=-(this.spec?.drag||.628)*u*speed*(1+.105*wing+.22*damage-.29*draft),fy=-.85*v*abs(v),moment=0,Fz=front+rear,Mp=1.1968*rear-1.5232*front,Mr=0;
   // Centripetal acceleration of the road profile affects suspension compression.
@@ -23,15 +25,22 @@ class Vehicle {
    Fz+=mass*(9.81*(norm-1)+slope.curve*(u*c-v*s)**2);
    progressScale=1/Math.hypot(1,slope.grade*c-slope.bank*s);
   }
-  const analog=input.analog;
-  let target=input.turn*(analog?.52:.018+.517/(1+(speed/9.8)**2));
-  let rate=(analog?3.3:1.85/(1+speed*.047))*(target*this.steer<=0?1.6:1);
-  this.steer+=clamp(target-this.steer,-rate*dt,rate*dt);
+  // Keys, thumbs and the stick ask for grip, not for an angle: all the way means as far as the front tyres hold best, so they never scrub.
+  // The wheels go with the way the car really moves. So they steer against a slide by themselves, like a real steering wheel does.
+  // The wish grows fast and then slower, and it ends at once when the key is let go: so a short tap is a small move.
+  const more=input.turn*this.ask>=0&&abs(input.turn)>abs(this.ask),hands=max((input.analog?.1:.12)+.003*speed,.35-.008*speed);
+  const quick=(more?1.3-.6*abs(this.ask):5)*dt/hands;
+  this.ask+=clamp(input.turn-this.ask,-quick,quick);
+  // At walking speed the wheels turn all the way. Below 90 and above 200 km/h the last bit of grip is left, or the car darts about.
+  const going=clamp((speed-4)/8,0,1)*(u>0),slide=clamp((abs(v)/max(6,speed)-.075)/.07,0,1),ask=this.ask*(1-going*max(0,.55-.022*speed)-.4*clamp((speed-55)/28,0,1));
+  const way=atan2(v+1.5232*r,max(6,speed))*going*max(slide,min(1,abs(this.ask)*1.6));
+  const target=clamp(way+ask*(.52-.435*going),-.52,.52);
+  this.steer+=clamp(target-this.steer,-3.4*dt,3.4*dt);
   if(Boolean(input.reverse)!==this.reversing)this.gas=0;
   this.reversing=Boolean(input.reverse);
   this.gas+=clamp(input.gas-this.gas,-dt*8,dt*4);
   this.brake+=clamp(input.brake-this.brake,-dt*10,dt*7);
-  this.slip=0;this.dirt=false;
+  this.slip=0;this.dirt=false;let hold=0;
   // Total engine torque is unchanged. Transfer torque forward as the rear slips.
   const rearSlip=abs(v-1.1968*r)/max(5,speed);
   const frontShare=clamp(.36+1.4*rearSlip,.36,.49);
@@ -57,7 +66,7 @@ class Vehicle {
    let c=cos(w.angle),s=sin(w.angle),U=u-r*b,V=v+r*f;
    let long=U*c+V*s,lat=V*c-U*s;
    let alpha=atan2(lat,max(2.8,abs(long)));
-   let cap=(w.flat?.27:1)*load*road.mu*clamp(1-.09*(load/3400-1),.72,1.1);
+   let cap=(w.flat?.8:1)*load*road.mu*(a>0?1:1.04)*clamp(1-.09*(load/3400-1),.72,1.1);
    let drive=axleDrive*(a>0?frontShare:1-frontShare);
    if(input.reverse&&u< -14)drive=0;
    let brake=this.brake*(this.fade??1)*12500*(a>0?(setup?setup.bias:.57):1-(setup?setup.bias:.57));
@@ -70,16 +79,16 @@ class Vehicle {
     cap*=1-.26*w.lock;
    }
    // ABS / traction control limit demand. Combined forces share one friction circle.
-   let demand=drive-clamp(long*48000,-brake,brake)-load*(w.flat?.34:road.grass?.106:.014)*tanh(long*3);
+   let demand=drive-clamp(long*48000,-brake,brake)-load*(w.flat?.07:road.grass?.106:.014)*tanh(long*3);
    const traction=setup?(drive>brake?setup.tc:setup.abs):4;
    const peak=cap*(1-traction*.01);
    let X=clamp(demand,-peak,peak);
-   let Y=-cap*tanh(alpha*(a>0?11:13))*(1-.17*clamp((abs(alpha)-.15)/.36,0,1));
+   let Y=-cap*bite(alpha*(a>0?15.5:17));hold+=cap;
    // TC reserves contact-patch grip for cornering before applying power.
    if(drive>brake&&cap>0){
     const reserve=Math.sqrt(max(0,cap*cap-Y*Y));
     X-=sign(X)*max(0,abs(X)-reserve)*traction/5
-   }
+   }else if(a<0&&brake>drive&&cap>0)X-=sign(X)*max(0,abs(X)-Math.sqrt(max(0,cap*cap-Y*Y)))*traction/5; // And the rear brakes never let the tail go.
    let scale=min(1,cap/max(.001,Math.hypot(X,Y)));
    X*=scale;Y*=scale;
    let L=X*c-Y*s,T=Y*c+X*s;
@@ -90,11 +99,13 @@ class Vehicle {
   this.dz+=dt*Fz/mass;this.z+=dt*this.dz;
   this.dp+=dt*(Mp+.34*fx)/1810;this.pitch+=dt*this.dp;
   this.dr+=dt*(Mr+.34*fy-42000*this.roll)/610;this.roll+=dt*this.dr;
-  // Limited stability assist, equivalent differential brake yaw moment.
-  let desired=clamp(u*Math.tan(this.steer)/2.72,-1,1);
-  let limit=(this.dirt?5.2:13.6+q*.0031)/max(speed,3);
-  desired=clamp(desired,-limit,limit);
-  if(speed>5)moment+=clamp(5200*(desired-r)+18000*v/speed*sign(u),-3200,3200);
+  // Help against a spin, like brakes on single wheels: the car turns as fast as its tyres can carry it round, and its tail stays behind it.
+  this.hold=hold/mass;
+  if(speed>5){
+   const wanted=ask*min(.97*this.hold/speed,speed*.21)*sign(u);
+   const most=9000+50000*max(0,abs(v)/speed-.08);
+   moment+=clamp(9000*(wanted-r)+26000*(v/speed-1.1968*r/speed+.07*ask)*sign(u),-most,most)
+  }
   this.r+=dt*moment/1780;this.h+=this.r*dt;
   let rot=this.r*dt,uf=u+(fx/mass+gx)*dt,vf=v+(fy/mass+gy)*dt;
   this.u=uf*cos(rot)+vf*sin(rot);this.v=vf*cos(rot)-uf*sin(rot);
