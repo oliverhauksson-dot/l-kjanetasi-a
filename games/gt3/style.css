@@ -45,7 +45,7 @@ header .panel:last-child{text-align:right;min-width:155px}
 [hidden]{display:none!important}
 :root{--lime:#c5fa49;--ink:#131127;--quiet:#c0b8dc;--wide:"Archivo Wide",Arial,sans-serif}
 body.lobby :is(header,footer,#hint,#status,#raceHud,#raceAlert,#radio,#telemetry,#bulbs){display:none!important}
-#lobby{position:fixed;inset:0;z-index:2;overflow:hidden;pointer-events:none;font:400 clamp(13px,min(1.35vw,1.95vh),25px)/1.4 Arial,sans-serif;color:#fff;--panel:clamp(27em,35vw,46em);--pad:max(2.7em,env(safe-area-inset-left))}
+#lobby{position:fixed;inset:0;z-index:2;overflow:hidden;pointer-events:none;font:400 clamp(13px,min(1.35vw,1.95vh),25px)/1.4 Arial,sans-serif;color:#fff;--panel:clamp(27.8em + 4.4vh,35vw,46em);--pad:max(2.7em,env(safe-area-inset-left))}
 #lobby :is(button,a,select,input,.options){pointer-events:auto}
 #lobby button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 #lobby :is(button,a,select,input):focus-visible,.byKeys #lobby :is(button,select,input):focus{outline:3px solid var(--lime);outline-offset:2px}

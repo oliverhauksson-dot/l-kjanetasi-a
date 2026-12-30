@@ -88,8 +88,9 @@ function presentation(){
   }
   inspect=true;panels=split();angle=-2.32;distance=6.8;elevation=.25;doors=engine=running=false;
   document.body.classList.add('inspecting');$('roomTools').hidden=false;
-  $('revGauge').textContent='';$('ignition').textContent='Start engine';$('showName').textContent=$('modelTitle').textContent
+  $('revGauge').textContent='';$('ignition').textContent='Start engine';$('showName').textContent=$('modelTitle').textContent;measure()
  };
+ let tools=0;const measure=()=>{if(inspect)tools=$('roomTools').offsetHeight};addEventListener('resize',measure);
  $('shut').onclick=()=>{reset();if(audio)audio.suspend()};
  $('doors').onclick=()=>{doors=!doors;distance=7.4};
  $('bay').onclick=()=>{engine=!engine;angle=engine?-1.94:-2.32;elevation=engine?1.06:.25;distance=engine?4.75:6.8};
@@ -109,7 +110,8 @@ function presentation(){
  $('skip').onclick=skip;
  function camera(elapsed){
   if(inspect){
-   cam.clearViewOffset();cam.fov=clamp(54/cam.aspect,32,71);
+   // The car stands in the room that the buttons leave.
+   cam.setViewOffset(innerWidth,innerHeight,0,tools*.45,innerWidth,innerHeight);cam.fov=clamp(54/cam.aspect,32,71);
    cam.position.copy(vehicle.position).add(V(Math.sin(angle)*Math.cos(elevation)*distance,.53+distance*Math.sin(elevation),Math.cos(angle)*Math.cos(elevation)*distance));
    cam.lookAt(vehicle.position.clone().add(V(0,.56,engine?1.16:0)));
    panels.hinges.forEach((h,i)=>{
