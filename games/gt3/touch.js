@@ -129,7 +129,7 @@ const touch=(()=>{
   $('pauseSteer').textContent='Steering: '+way;$('pauseRoad').hidden=!lostRoad();
   $('pausePit').hidden=!started||phase!=='drive'||!!lesson?.on;$('pausePit').textContent=weekend.state.queued?'Cancel the pit stop':'Pit stop';
   panel.querySelector('.wholeScreen').textContent=whole()?'Leave full screen':'Full screen';
-  $('pauseCar').textContent=started?weekend.condition():''
+  $('pauseCar').textContent=[$('fps').textContent,started&&weekend.condition()].filter(Boolean).join('  ·  ')
  }
  // The screen stays on while you race: with a gamepad, or with tilt and "gas by itself", nobody touches it.
  let racingNow=false,lock=null;
