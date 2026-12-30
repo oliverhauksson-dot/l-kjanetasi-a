@@ -1,7 +1,10 @@
 <!-- The menu at the top of every page. Pages pass root (the way back to the front page, like "../") and, except the
      front page, back: the words on the button that goes back to the games. A page whose back button goes somewhere else
-     than the front page also passes to (the quiz pages: to="quiz/"). A new info page gets this line too. -->
+     than the front page also passes to (the quiz pages: to="quiz/"). A new info page gets this line too.
+     The search bar above it is on every page. The front page has its own under the title. Two pages pass search="off":
+     the list of guides, which has a box to find a guide, and Jurtu Rivals, where a whole match just fits on a phone. -->
 {% assign side_home = include.root %}{% if include.root == "" %}{% assign side_home = "./" %}{% endif %}
+{% if include.back %}{% unless include.search == "off" %}{% include search.html %}{% endunless %}{% endif %}
 <nav class="topnav{% if include.back %} has-back{% endif %}" aria-label="Site menu">
   <button class="side-btn{% unless include.back %} solo{% endunless %}" id="sidebtn" type="button" aria-controls="side" aria-expanded="false"><i aria-hidden="true"></i>MENU</button>
   {% if include.back %}<a class="back" href="{{ include.root }}{{ include.to }}">{{ include.back }}</a>{% endif %}

@@ -304,7 +304,7 @@
         spot.style.left = Math.round((tile === box ? tile.left + tile.width / 2 : x) - area.left) + 'px'; spot.style.top = Math.round(box.top - area.top) + 'px'; spot.hidden = false;
         return;
       }
-      spot.hidden = true; // Searching, or a category is picked: the boxes are not there.
+      spot.hidden = true; // A category is picked: the boxes are not there.
     }
     function hide() {
       if (!hiding) { spot.remove(); return; }

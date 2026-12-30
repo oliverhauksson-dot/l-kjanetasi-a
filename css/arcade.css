@@ -106,26 +106,6 @@ header.marquee { position: relative; display: grid; gap: 12px; text-align: left;
 .card .meta b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: reduce) { .card { transition: none; } .card:hover { transform: none; } }
 
-/* Search box above the game cards (js/search.js). */
-.gsearch { position: relative; }
-.searching :is(.daily, .rivalbox) { display: none; } /* While you search, the results move up to right under the box. */
-.gsearch::before {
-  content: ""; position: absolute; left: 16px; top: 50%; width: 11px; height: 11px; margin-top: -8px;
-  border: 2px solid var(--muted); border-radius: 50%; pointer-events: none;
-}
-.gsearch::after {
-  content: ""; position: absolute; left: 28px; top: 50%; width: 2px; height: 7px; margin-top: 2px;
-  background: var(--muted); transform: rotate(-45deg); pointer-events: none;
-}
-#gsearch {
-  width: 100%; font: 15px/1.2 var(--body); color: var(--ink); background: var(--glass);
-  border: 1px solid var(--edge); border-radius: 12px; padding: 14px 16px 14px 44px;
-  transition: border-color .2s, box-shadow .2s;
-}
-#gsearch::placeholder { color: var(--muted); }
-#gsearch:focus { outline: none; border-color: var(--cyan); box-shadow: 0 0 0 3px rgba(127, 178, 255, .25); }
-.gnone { margin: 0; color: var(--muted); text-align: center; overflow-wrap: anywhere; }
-.gnone b { color: var(--ink); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 .game { display: grid; gap: 14px; }
@@ -700,7 +680,7 @@ html.lock:has(#ov[hidden]) .toast.in { opacity: 0; } /* Not over a game that is 
 .spiral.off { display: none; } /* a game is open */
 /* Words that sit straight on the page (not in a box) get a soft dark halo, so a bright line of the spiral passing
    behind them never makes them hard to read. On the plain dark page the halo can't be seen. */
-.marquee > p, .about, .site-foot, .gnone, .boards .hud h2, .profile .hud h2, .profile > p, .profile h3 {
+.marquee > p, .about, .site-foot, .boards .hud h2, .profile .hud h2, .profile > p, .profile h3 {
   text-shadow: 0 0 4px var(--bg), 0 0 10px var(--bg), 0 0 22px rgba(5, 6, 14, .85);
 }
 /* The glowing jurtu.com is drawn in a box around the plain title, which stays in the page (invisible) and keeps the
@@ -713,23 +693,10 @@ html:root .marquee h1.lit { background: none; filter: none; }
 .marquee h1.lit .neon-box { opacity: 1; }
 .marquee h1.lit .tagline { filter: drop-shadow(0 3px 0 rgba(20, 62, 170, .95)) drop-shadow(0 0 22px rgba(56, 217, 238, .32)); }
 
-/* ---------- Random game, thumbs up, Most liked and moving previews ----------
-   Four extras added on top of the page as it was. Nothing that was already there is moved or resized:
-   the new button lies in the free end of the search box, the thumb and the preview lie on top of a card, and the
-   "Most liked" row is a new row of its own between the Daily Challenge and the games. */
-
-/* Random game (js/random.js): a button in the right end of the search box. The box keeps its size; only the text
-   typed in it stops before the button. */
-.gsearch .rnd {
-  position: absolute; right: 6px; top: 6px; bottom: 6px; font: 10px/1 var(--display); color: var(--ink); white-space: nowrap;
-  background: rgba(127, 178, 255, .14); border: 1px solid rgba(127, 178, 255, .7); border-radius: 8px; padding: 0 12px;
-  cursor: pointer; transition: background .2s, border-color .2s;
-}
-.gsearch .rnd:hover { background: rgba(127, 178, 255, .26); border-color: var(--cyan); }
-.gsearch .rnd:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
-#gsearch { padding-right: 182px; }
-/* A narrow phone: just RANDOM, so "Search games..." still fits beside it. */
-@media (max-width: 420px) { .gsearch .rnd span { display: none; } #gsearch { padding-right: 130px; } #gsearch:placeholder-shown { padding-right: 108px; } }
+/* ---------- Thumbs up, Most liked and moving previews ----------
+   Three extras added on top of the page as it was. Nothing that was already there is moved or resized:
+   the thumb and the preview lie on top of a card, and the "Most liked" row is a new row of its own between the Daily
+   Challenge and the games. (The random game button, in the free end of the search bar, is in css/search.css.) */
 
 /* The thumbs up in the top right corner of a game card (js/likes.js). The round button is 32px; the box around it
    is 44px so a finger hits it easily. The game's name never reaches this corner (its padding-right keeps it clear). */
@@ -773,7 +740,6 @@ html:root .marquee h1.lit { background: none; filter: none; }
 
 /* The "Most liked" row on the front page: four small tiles, two by two on a phone. */
 .liked { display: grid; gap: 12px; }
-.searching .liked { display: none; }
 .liked h2 {
   display: flex; align-items: center; gap: 8px; margin: 0; font: 11px/1 var(--display); letter-spacing: 1px; color: var(--ice);
   text-shadow: 0 0 4px var(--bg), 0 0 10px var(--bg), 0 0 22px rgba(5, 6, 14, .85);
@@ -824,7 +790,6 @@ html:root .marquee h1.lit { background: none; filter: none; }
   padding: 22px; background: var(--glass); border: 1px solid color-mix(in srgb, var(--ink) 55%, transparent); border-radius: 14px;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 0 0 4px color-mix(in srgb, var(--ink) 6%, transparent), 0 22px 44px -28px rgba(47, 107, 255, .8);
 }
-.searching .tv { display: none; } /* While you search, the results move up to right under the box. */
 .tvtag { grid-area: tag; font: 10px/1.4 var(--display); color: var(--muted); margin: 0 0 8px; letter-spacing: 1px; }
 .tvset { grid-area: set; display: grid; gap: 12px; align-content: start; min-width: 0; }
 /* The screen: always the same shape. A game of another shape sits in the middle, with its own colours glowing around it. */
@@ -1176,9 +1141,9 @@ html.touchui.lock .toasts { top: auto; bottom: max(14px, env(safe-area-inset-bot
 }
 
 /* Top 5 most played and the rows of games on the front page (js/shelves.js). While they are there, the big list of
-   every card (#menu) only shows for a search or a category picked in the sidebar. */
-#home.has-shelves:not(.browsing):not(.searching) > .menu { display: none; }
-#home.browsing > :is(.top5, .shelves), #home.searching > :is(.top5, .shelves, .tv) { display: none !important; }
+   every card (#menu) only shows for a category picked in the sidebar. */
+#home.has-shelves:not(.browsing) > .menu { display: none; }
+#home.browsing > :is(.top5, .shelves) { display: none !important; }
 .shelves { display: grid; gap: 26px; min-width: 0; }
 .shelves:empty { display: none; }
 .top5, .shelf { display: grid; gap: 12px; min-width: 0; }
@@ -1343,7 +1308,7 @@ html:not(.row-recent) .w-recent, .no-trending .w-trending, .no-new .w-new { disp
   .wrap > :is(.boards, .profile) { width: 100%; max-width: 860px; } /* The Leaderboard and My badges keep their width. */
   #home { --tvw: clamp(320px, 20vw, 440px); grid-template-columns: minmax(0, 1fr) var(--tvw); column-gap: 28px; }
   #home .shelves .tile { width: clamp(124px, calc((100% - 84px) / 8), 190px); } /* Bigger games in the rows when there is room: eight fill a row. */
-  #home .menu { grid-template-columns: repeat(auto-fill, minmax(min(340px, 40%), 1fr)); } /* Search results and categories: more cards across on a wide screen. */
+  #home .menu { grid-template-columns: repeat(auto-fill, minmax(min(340px, 40%), 1fr)); } /* Categories: more cards across on a wide screen. */
   #home > * { grid-column: 1; }
   #home > .tv {
     grid-column: 2; grid-row: 3 / span 4; align-self: start; position: sticky; top: 16px; /* Row 3: level with the top 5. */
@@ -1373,7 +1338,7 @@ html:not(.row-recent) .w-recent, .no-trending .w-trending, .no-new .w-new { disp
   .tv .tvchs button i { width: 22px; height: 22px; font-size: 12px; flex: none; }
   .tv .tvplay span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* Just "PLAY": the name is right above it. */
   .tv .tvchs button span { position: static; width: auto; height: auto; overflow: hidden; clip-path: none; text-overflow: ellipsis; white-space: nowrap; padding-bottom: .25em; margin-bottom: -.25em; }
-  html #home:is(.searching, .browsing) > .tv { display: grid !important; }
+  html #home.browsing > .tv { display: grid !important; }
   /* A short list (Recently played with nothing in it): the last row takes the spare height beside the TV, not the heading. */
   #home.browsing { grid-template-rows: repeat(5, auto) 1fr; }
   #home.browsing > .site-foot { align-content: start; }

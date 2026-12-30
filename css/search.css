@@ -1,0 +1,71 @@
+/* The search bar (_includes/search.html, js/search.js): under the title on the front page, and at the top of every other page.
+   While you type, the games that have it in their name drop down in a list under the bar. The list lies over the page, so nothing
+   on the page moves. Loaded on every page by _includes/head-end.html, before the page's own look. */
+.gsearch { position: relative; scroll-margin-top: 14px; } /* js/search.js and a picked category bring the bar to the top of the screen, with this much room above it. */
+.gsearch > label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* Only for screen readers. */
+/* The magnifying glass: a ring and its handle. */
+.gsearch::before {
+  content: ""; position: absolute; left: 16px; top: 50%; width: 11px; height: 11px; margin-top: -8px;
+  border: 2px solid var(--muted); border-radius: 50%; pointer-events: none;
+}
+.gsearch::after {
+  content: ""; position: absolute; left: 28px; top: 50%; width: 2px; height: 7px; margin-top: 2px;
+  background: var(--muted); transform: rotate(-45deg); pointer-events: none;
+}
+#gsearch {
+  display: block; width: 100%; margin: 0; font: 16px/18px var(--body); color: var(--ink); /* 16px: iPhones zoom in on smaller boxes. */
+  background: linear-gradient(155deg, rgba(47, 107, 255, .20), rgba(11, 14, 28, .84) 58%);
+  border: 1px solid var(--edge); border-radius: 12px; padding: 14px 16px 14px 44px;
+  transition: border-color .2s, box-shadow .2s;
+}
+#gsearch::placeholder { color: var(--muted); opacity: 1; }
+#gsearch:focus { outline: none; border-color: var(--cyan); box-shadow: 0 0 0 3px rgba(127, 178, 255, .25); }
+
+/* At the top of a page: in the empty room above the menu, so the page itself only moves down a little. */
+.gsearch.on-top { margin: -20px 0 -4px; }
+
+/* The front page: a random game (js/random.js), a button in the right end of the bar. What you type stops before it. */
+.gsearch .rnd {
+  position: absolute; right: 6px; top: 6px; bottom: 6px; font: 10px/1 var(--display); color: var(--ink); white-space: nowrap;
+  background: rgba(127, 178, 255, .14); border: 1px solid rgba(127, 178, 255, .7); border-radius: 8px; padding: 0 12px;
+  cursor: pointer; transition: background .2s, border-color .2s;
+}
+.gsearch .rnd:hover { background: rgba(127, 178, 255, .26); border-color: var(--cyan); }
+.gsearch .rnd:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.with-random #gsearch { padding-right: 182px; }
+/* A narrow phone: just RANDOM, so "Search games..." still fits beside it. */
+@media (max-width: 420px) {
+  .gsearch .rnd span { display: none; }
+  .with-random #gsearch { padding-right: 130px; }
+  .with-random #gsearch:placeholder-shown { padding-right: 108px; }
+}
+
+/* ---------- The list ---------- */
+.gsearch.open { z-index: 7; } /* Over the whole page: Jurtu the mascot, the live record strip and the menu at the top too. */
+.gsdrop {
+  position: absolute; left: 0; right: 0; top: calc(100% + 8px); max-height: 60vh; /* js/search.js makes it as long as there is room on the screen. */
+  overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line) transparent;
+  padding: 6px; background: #0a0f24; border: 1px solid rgba(160, 190, 255, .36); border-radius: 14px; box-shadow: 0 26px 60px -8px rgba(0, 0, 0, .85);
+}
+.gsdrop[hidden], .gsdrop [hidden] { display: none; }
+.gsdrop p { margin: 0; max-width: none; padding: 10px 12px; font-size: 14px; line-height: 1.5; color: var(--muted); overflow-wrap: anywhere; }
+.gsdrop p b { color: var(--ink); font-weight: 600; }
+/* A game: its picture, its name with the letters you typed lit up, and what it is about. */
+.gsdrop a {
+  display: flex; align-items: center; gap: 14px; min-height: 54px; padding: 5px 14px 5px 6px; border-radius: 10px;
+  color: var(--ink); text-decoration: none; cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.gsdrop a.on { background: rgba(127, 178, 255, .16); } /* Enter opens this one: the first game, or the one under the mouse or the arrow keys. */
+.gsdrop a > :first-child { flex: none; display: grid; place-items: center; width: 44px; height: 44px; font-size: 24px; line-height: 1; border-radius: 9px; background: var(--bg); box-shadow: 0 0 0 1px var(--edge); }
+.gsdrop a > span { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(200px, 36%) minmax(0, 1fr); align-items: baseline; gap: 2px 16px; }
+.gsdrop a b { font: 13px/1.5 var(--display); }
+.gsdrop small { font: 13px/1.5 var(--body); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gsdrop mark { color: var(--gold); background: none; }
+/* A phone: only the picture and the name, so more games fit above the keyboard. When the words about a game are the reason it
+   is in the list ("bike" finds Flip Rider), they show too. */
+@media (max-width: 640px) {
+  .gsdrop a > span { grid-template-columns: minmax(0, 1fr); }
+  .gsdrop small:not(.why) { display: none; }
+  .gsdrop small { white-space: normal; font-size: 12px; line-height: 1.4; padding-bottom: 4px; }
+}
+@media (max-width: 1179px) { html.gs-open :is(.talk-btn, .talk-tip) { visibility: hidden; } } /* The round chat button would lie on the list. */

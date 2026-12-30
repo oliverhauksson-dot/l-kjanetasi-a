@@ -1994,7 +1994,7 @@
 
   function showScreen(gameOpen) {
     home.hidden = gameOpen; screen.hidden = !gameOpen;
-    document.querySelectorAll('#side, .topnav').forEach((el) => { el.inert = gameOpen; }); // The Tab key must not walk to links that are behind the game.
+    document.querySelectorAll('#side, .topnav, .gsearch').forEach((el) => { el.inert = gameOpen; }); // The Tab key must not walk to links that are behind the game.
     if (boards) { boards.hidden = true; $('#profile').hidden = true; } // Only the front page has these two.
   }
 

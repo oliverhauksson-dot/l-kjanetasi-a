@@ -145,7 +145,6 @@
 <script src="js/crown.js?v={{ site.time | date: '%s' }}" defer></script>
 <script src="js/countdowns.js?v={{ site.time | date: '%s' }}" defer></script>
 <script src="js/popular.js?v={{ site.time | date: '%s' }}" defer></script>
-<script src="js/search.js?v={{ site.time | date: '%s' }}" defer></script>
 <script src="js/shelves.js?v={{ site.time | date: '%s' }}" defer></script>
 <script src="js/boardpick.js?v={{ site.time | date: '%s' }}" defer></script>
 <script src="js/random.js?v={{ site.time | date: '%s' }}" defer></script>
@@ -181,12 +180,7 @@
       <p class="itip" id="itip" hidden>On iPhone or iPad: tap the Share button at the bottom of Safari, then <b>Add to Home Screen</b>. jurtu.com then opens like an app.</p>
     </header>
 
-    <div class="gsearch" role="search">
-      <label for="gsearch" class="sr">Search games</label>
-      <input type="search" id="gsearch" maxlength="40" placeholder="Search games…" autocomplete="off" spellcheck="false" enterkeyhint="go">
-      <button class="rnd" id="random" type="button" title="Open a random game">🎲 RANDOM<span> GAME</span></button>
-    </div>
-    <p class="gnone" id="gnone" hidden>No games match "<b></b>".<span id="gmean" hidden> Did you mean:</span></p>
+{% include search.html random="yes" %}
     <!-- Category buttons for phones and tablets: js/sidebar.js makes one for each category in the sidebar (_includes/nav.html). -->
     <nav class="chips" id="chips" aria-label="Game categories"></nav>
     <!-- The heading above the cards while a category from the sidebar is picked (js/sidebar.js). -->
@@ -198,7 +192,7 @@
 
     <!-- The top 5 most played games, then rows of games: Recently played and New games here, the categories further
          down (#shelvesB). js/shelves.js fills them in from the game cards and the sidebar's categories. While they are
-         there, the big list of every game card (#menu) waits out of sight: it shows for a search or a picked category. -->
+         there, the big list of every game card (#menu) waits out of sight: it shows for a picked category. -->
     <section class="top5" id="top5" aria-labelledby="top5h">
       <h2 id="top5h"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21c-4 0-7-2.7-7-6.6 0-3.2 2.1-5.3 3.6-7 .4 1.8 1.4 3 2.6 3.6C11 7.6 12.6 4.6 15 3c-.3 2.7.9 4.6 2.2 6.3 1.1 1.4 1.8 3 1.8 5 0 3.9-3 6.7-7 6.7Z"/></svg>Top 5 most played</h2>
       <div class="strip"><span class="tile wait"><span class="tpic"></span><span class="tname"><br></span></span><span class="tile wait"><span class="tpic"></span><span class="tname"><br></span></span><span class="tile wait"><span class="tpic"></span><span class="tname"><br></span></span><span class="tile wait"><span class="tpic"></span><span class="tname"><br></span></span><span class="tile wait"><span class="tpic"></span><span class="tname"><br></span></span></div>
@@ -299,8 +293,9 @@
       <p>{% include game-names.html %}.</p>
     </section>
 
-    <!-- The quiz with friends has its own page (utlendingaleikurinn/). It is not one of the cabinets above: no leaderboard. -->
-    <section class="party" id="party" data-cats="friends puzzle">
+    <!-- The quiz with friends has its own page (utlendingaleikurinn/). It is not one of the cabinets above: no leaderboard.
+         data-find: the page that the search bar opens for it (js/search.js). -->
+    <section class="party" id="party" data-cats="friends puzzle" data-find="utlendingaleikurinn/">
       <div class="pico" aria-hidden="true">🌍</div>
       <div>
         <p class="dtag">QUIZ WITH FRIENDS · NEW: DAILY DIVE</p>

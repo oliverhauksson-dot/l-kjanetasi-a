@@ -639,7 +639,7 @@
   /* The loop: runs only while the TV can be seen. */
   let watching = !calmMq.matches; // With "reduce motion" the TV waits for a press on a channel.
   let inView = !('IntersectionObserver' in window), looping = false, last = 0, ambN = 0;
-  // While searching the TV steps aside on smaller screens (css/arcade.css), but stays on in the column on a big one:
+  // With a category picked the TV steps aside on smaller screens (css/sidebar.css), but stays on in the column on a big one:
   // it plays whenever it has a box on the page.
   const visible = () => inView && !document.hidden && !sect.hidden && home && !home.hidden && !el('signin-pop') && sect.getClientRects().length > 0;
   function frame(t) {
@@ -673,7 +673,7 @@
 
   if ('IntersectionObserver' in window) new IntersectionObserver((list) => { inView = list[list.length - 1].isIntersecting; kick(); }, { rootMargin: '80px' }).observe(sect);
   document.addEventListener('visibilitychange', kick);
-  if (home) new MutationObserver(kick).observe(home, { attributes: true, attributeFilter: ['hidden', 'class'] }); // A game opening or closing, and searching.
+  if (home) new MutationObserver(kick).observe(home, { attributes: true, attributeFilter: ['hidden', 'class'] }); // A game opening or closing, and a category.
   new MutationObserver(kick).observe(document.body, { childList: true }); // The sign-in box opening or closing.
   if ('ResizeObserver' in window) new ResizeObserver(() => { fit(); if (S && P && state !== 'tuning') { try { paint(S); } catch (e) {} } }).observe(screenBox);
   // Back online after the TV had nothing to show: try all channels again.
@@ -694,7 +694,7 @@
     lenAsk = 0;
     const on = big.matches && top5 && daily && top5.getClientRects().length > 0 && daily.getClientRects().length > 0;
     const len = on ? Math.round(daily.getBoundingClientRect().bottom - top5.getBoundingClientRect().top) : 0;
-    // While searching or in a category the top 5 is hidden: the TV keeps the length it had.
+    // In a category the top 5 is hidden: the TV keeps the length it had.
     if (len > 0) sect.style.setProperty('--tvlen', len + 'px'); else if (!big.matches) sect.style.removeProperty('--tvlen');
   }
   const relength = () => { if (!lenAsk) lenAsk = requestAnimationFrame(length); };

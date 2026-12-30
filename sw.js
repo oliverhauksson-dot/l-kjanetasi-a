@@ -38,8 +38,8 @@ CORE.push('js/crown.js');
 CORE.push('js/pics.js');
 // Counts who is on the site right now, for the admin page (offline it does nothing).
 CORE.push('js/here.js');
-// The sidebar on the left of every page, with Home, search and the game categories.
-CORE.push('css/sidebar.css', 'js/sidebar.js');
+// The sidebar on the left of every page, with Home and the game categories, and the look of the search bar (its code is in the list above).
+CORE.push('css/sidebar.css', 'js/sidebar.js', 'css/search.css');
 // The top 5 and the rows of games on the front page, and the game picker of the Leaderboard on phones.
 CORE.push('js/shelves.js', 'js/rows.js', 'js/boardpick.js');
 // Jurtu, the mascot: on the front page, at game over, and in the practice round that teaches a game.
