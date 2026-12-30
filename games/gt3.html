@@ -30,7 +30,7 @@
 <aside id="standings" aria-label="Live race order" hidden><div class="tableTitle">STANDINGS <span>GAP</span></div><div id="runningOrder"></div></aside>
 <header><div class="panel"><strong>JURTU <b>GT3</b></strong><small>INTERNATIONAL RACEWAY &nbsp; / &nbsp; 10.8 KM</small><small id="quality"></small><small id="fps"></small></div><div class="panel"><small id="lap">LAP 01</small><strong id="clock">0:00.000</strong><small id="best">BEST &nbsp; —</small></div></header>
 <footer><div><canvas width="346" height="300" id="map"></canvas><div class="panel"><small id="sector">VALLEY</small><canvas width="348" height="66" style="width:164px;height:31px" id="profile"></canvas></div></div><div class="panel" style="min-width:184px"><small id="surface">ASPHALT</small><span id="gear">N</span><span id="speed">000</span><div id="bars"></div><small>KM/H &nbsp; · &nbsp; <span id="load">0 N</span> AERO</small></div></footer>
-<div id="hint"><span class="byTouch">Hold GAS to go</span><span class="byKeys"><b>W</b> Accelerate &nbsp; <b>S</b> Brake / Reverse &nbsp; <b>A D</b> Steer<br><b>C</b> Camera &nbsp; <b>R</b> Reset &nbsp; <b>P</b> Pause &nbsp; <b>M</b> Sound &nbsp; <b>Q</b> Graphics &nbsp; <b>L</b> Line</span></div>
+<div id="hint"><span class="byTouch" id="goHint">Hold GAS to go</span><span class="byKeys"><b>W</b> Accelerate &nbsp; <b>S</b> Brake / Reverse &nbsp; <b>A D</b> Steer<br><b>C</b> Camera &nbsp; <b>R</b> Reset &nbsp; <b>P</b> Pause &nbsp; <b>M</b> Sound &nbsp; <b>Q</b> Graphics &nbsp; <b>L</b> Line</span></div>
 <div id="status"></div>
 <section id="lobby">
  <div id="dip"></div>
@@ -62,7 +62,7 @@
     <label id="distanceRow" hidden>Distance<select id="distance"><option value="8">8 laps</option><option value="12">12 laps</option><option value="24">24 laps</option></select></label>
     <label id="lapsRow">Laps<select id="laps"><option value="1">1 lap</option><option value="2">2 laps</option><option value="3">3 laps</option><option value="5">5 laps</option></select></label>
     <label id="paceRow">Rivals<select id="level"><option selected value=".63">Easy</option><option value=".74">Rookie</option><option value=".91">Sport</option><option value="1.04">Pro</option></select></label>
-    <p id="format"></p><button id="profileButton">Driver profile</button>
+    <p id="format"></p><p class="sideways">Turn your phone sideways to see more of the road.</p><button id="profileButton">Driver profile</button>
    </div>
    <div id="gridTab" class="options" hidden><div id="entries"></div><button id="shuffle" class="plain">Shuffle the grid</button></div>
    <div id="strategy" class="options" hidden>
@@ -94,10 +94,15 @@
   <div class="page" id="settingsPage" hidden>
    <div class="head"><button class="back" type="button" aria-label="Back"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17 3v18L4 12z"/></svg></button><h2>Settings</h2></div>
    <div id="settingsPanel" class="options">
+    <label class="byTouch">Steering<select id="steering"><option value="slide">Slide</option><option value="arrows">Arrows</option><option value="tilt">Tilt</option></select></label>
+    <p class="byTouch" id="steerNote" role="status"></p>
+    <label class="byTouch">Gas<select id="autoGas"><option value="0">Hold GAS</option><option value="1">By itself</option></select></label>
+    <label class="byTouch">Steering side<select id="hand"><option value="left">Left</option><option value="right">Right</option></select></label>
     <label>Graphics<select id="graphics"><option value="auto">Auto</option><option value="balanced">1080p</option><option value="high">4K Ultra</option><option value="lite">Light</option></select></label>
     <label>Sound<select id="audioMode"><option value="1">On</option><option value="0">Off</option></select></label>
     <label>Camera<select id="cameraMode"><option value="0">Chase</option><option value="1">Cockpit</option><option value="2">Bonnet</option><option value="3">Helmet</option></select></label>
     <label>Racing line<select id="line"><option value="0">Off</option><option selected value="1">On</option></select></label>
+    <label>Brake help<select id="brakeHelp"><option value="0">Off</option><option value="1">On</option></select></label>
     <label>Race messages<select id="engineer"><option value="text">On</option><option value="off">Off</option></select></label>
     <label>Driver names<select id="tags"><option value="1">On</option><option value="0">Off</option></select></label>
     <label>Race intro<select id="intro"><option value="1">On</option><option value="0">Off</option></select></label>
@@ -133,9 +138,12 @@
 <div id="flyby" hidden><small>JURTU MOTORSPORT &nbsp; / &nbsp; RACE DAY</small><h2 id="shot"></h2><div id="lineup"></div><button id="skip">Skip &nbsp; ›</button></div>
 <div id="winners" hidden><button id="leaveStage">Back to results</button></div>
 <dialog id="driverBook"><form method="dialog"><button aria-label="Close profile">×</button></form><div id="driverData"></div></dialog>
-<div id="controls"><div id="steer" aria-label="Steering"><i id="knob"></i></div><div id="pedals"><button id="brake" aria-label="Brake and reverse">BRAKE</button><button id="gas" aria-label="Gas">GAS</button></div></div>
+<div id="controls">
+ <div id="steer" aria-label="Steering"><div id="dial"><i id="fill"></i><i id="knob"></i></div><i class="plate" id="left"></i><i class="plate" id="right"></i></div>
+ <div id="pedals"><i class="plate" id="brake">BRAKE</i><i class="plate" id="gas">GAS</i></div>
+</div>
 <div id="corner"><button id="cameraButton" aria-label="Change the camera"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/></svg></button><button id="pauseButton" aria-label="Pause"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M5 3h5v18H5zM14 3h5v18h-5z"/></svg></button></div>
-<section id="pausePanel" aria-label="Paused" hidden><div><h2>Paused</h2><button id="resume">Drive on</button><button id="restart">Start again</button><button id="pausePit">Pit stop</button><button id="pauseCamera"></button><button id="pauseLine"></button><button id="pauseSound"></button><button class="wholeScreen">Full screen</button><button id="leave">Menu</button><p id="pauseCar"></p></div></section>
+<section id="pausePanel" aria-label="Paused" hidden><div><h2>Paused</h2><button id="resume">Drive on</button><button id="restart">Start again</button><button id="pauseRoad">Back on the road</button><button id="pausePit">Pit stop</button><button id="pauseSteer" class="byTouch"></button><button id="pauseCamera"></button><button id="pauseLine"></button><button id="pauseSound"></button><button class="wholeScreen">Full screen</button><button id="leave">Menu</button><p id="pauseCar"></p></div></section>
 <script src="gt3/visit.js?v={{ site.time | date: '%s' }}"></script>
 <script src="gt3/unpack.js?v={{ site.time | date: '%s' }}"></script>
 <script src="gt3/boot.js?v={{ site.time | date: '%s' }}"></script>

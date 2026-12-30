@@ -36,7 +36,7 @@ function raceWeekend(){
   if(force<1.9||state.t<callCooldown||lesson?.on)return;
   callCooldown=state.t+.34;state.collision=.17;
   car.damage=clamp(car.damage+(force-1.5)*.0085,0,1);state.damage=car.damage;clean=false;
-  director.crash(car,state,force);details.hit(force);
+  director.crash(car,state,force);details.hit(force);touch.buzz(force);
   if(car.damage>.28)radio('Damage sustained. Box for repairs.',true)
  }
  function step(inp,b){

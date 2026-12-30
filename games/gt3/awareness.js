@@ -10,8 +10,9 @@ function proximity(player,rival){
  if(fade<=0)return null;
  return {forward,right,range,alongside,fade,bearing:Math.atan2(right,forward)}
 }
-const radarRing=(w,h,camera)=>({unit:Math.max(12,Math.min(w*.013,h*.025)),rx:Math.min(.19*w,.314*h),ry:h*(camera===0?.19:.146),cy:h*(camera===0?.653:.535)});
-function radarLayout(player,cars,w,h,camera){
+// low: the speed stands under the car, so the ring is a little smaller there.
+const radarRing=(w,h,camera,low)=>({unit:Math.max(12,Math.min(w*.013,h*.025)),rx:Math.min(.19*w,.314*h),ry:h*(camera!==0?.146:low?.14:.19),cy:h*(camera!==0?.535:low?.59:.653)});
+function radarLayout(player,cars,w,h,camera,low=false){
  const list=[];
  for(const car of cars){
   if(car.finish)continue;
@@ -19,7 +20,7 @@ function radarLayout(player,cars,w,h,camera){
   if(relative)list.push({...relative,id:car.id})
  }
  list.sort((a,b)=>a.range-b.range);
- const icons=[],{unit,rx,ry,cy}=radarRing(w,h,camera);
+ const icons=[],{unit,rx,ry,cy}=radarRing(w,h,camera,low);
  for(let hit of list){
   const a=hit.bearing;
   let x,y;
@@ -81,13 +82,14 @@ function raceOverlay(){
    }
   }
   if(!arrows)return;
+  const low=(innerHeight<=500||innerWidth<=600)&&document.body.classList.contains('fingers');
   const icons=phase==='drive'?radarLayout(car,field.bots.filter(o=>!o.finish).map(b=>{
     const p=opponents[b.id].position;return {id:b.id,x:p.x,y:-p.z}
-  }),innerWidth,innerHeight,mode):[];
+  }),innerWidth,innerHeight,mode,low):[];
   if(!icons.length){radar.hidden=true;return}
   radar.hidden=false;
   // The arrows stand on a ring round the car. Its canvas is only as big as that ring.
-  const dpr=Math.min(2,devicePixelRatio),{rx,ry,cy,unit:big}=radarRing(innerWidth,innerHeight,mode),left=Math.floor(innerWidth/2-rx-big*1.7),top=Math.floor(cy-ry-big*1.7);
+  const dpr=Math.min(2,devicePixelRatio),{rx,ry,cy,unit:big}=radarRing(innerWidth,innerHeight,mode,low),left=Math.floor(innerWidth/2-rx-big*1.7),top=Math.floor(cy-ry-big*1.7);
   const wide=Math.ceil(2*rx+big*3.4)+1,high=Math.ceil(2*ry+big*3.4)+1,w=Math.round(wide*dpr),h=Math.round(high*dpr);
   if(w!==radar.width||h!==radar.height||ringTop!==top){radar.width=w;radar.height=h;ringTop=top;Object.assign(radar.style,{left:left+'px',top:top+'px',width:wide+'px',height:high+'px'})}
   ctx.setTransform(dpr,0,0,dpr,-left*dpr,-top*dpr);ctx.clearRect(left,top,wide,high);

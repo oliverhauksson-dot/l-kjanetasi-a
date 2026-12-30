@@ -81,7 +81,7 @@ body[data-page]:not([data-page=home],.starting) #board h1{display:none}
 .tabs{display:flex;margin-left:auto}
 .tabs button{padding:.75em .7em;border:0;background:none;font-weight:700!important}#lobby .tabs button{color:var(--quiet)}#lobby .tabs button.active{color:var(--lime);box-shadow:inset 0 -3px var(--lime)}
 .options{flex:0 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#ffffff4d transparent;margin:0 -.5em;padding:.25em .5em 1em;-webkit-mask:linear-gradient(#000 calc(100% - 1.3em),#0000);mask:linear-gradient(#000 calc(100% - 1.3em),#0000)}
-.options p{margin:.55em 0;color:var(--quiet);line-height:1.5}
+.options p{margin:.55em 0;color:var(--quiet);line-height:1.5}.options p:empty{display:none}
 .options label{display:flex;align-items:center;justify-content:space-between;gap:1em;min-height:3.15em;border-bottom:1px solid #ffffff1a;font-weight:700}
 .options label strong{font:700 1em Arial;letter-spacing:0;font-style:normal}
 .step{display:flex;align-items:center;width:58%;flex:none}
@@ -259,10 +259,10 @@ html,body{height:100%}body{-webkit-user-select:none;-webkit-touch-callout:none;o
 #view{height:100%;width:100%}canvas{-webkit-tap-highlight-color:transparent}
 :is(a,button,select,input):focus-visible{outline:3px solid #c7f565;outline-offset:2px}
 #pausePanel{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:#10081fc7;overflow:auto;padding:16px}
-#pausePanel div{position:relative;display:grid;gap:9px;width:min(350px,92vw);padding:30px 20px 18px;border-radius:0 0 10px 10px;background:linear-gradient(#32196a,#1a0d3a)}
+#pausePanel div{position:relative;display:flex;flex-wrap:wrap;gap:9px;width:min(430px,92vw);padding:30px 20px 18px;border-radius:0 0 10px 10px;background:linear-gradient(#32196a,#1a0d3a)}
 #pausePanel div:before{content:"";position:absolute;inset:0 0 auto;height:11px;background:repeating-linear-gradient(115deg,#c83244 0 28px,#eeeae3 0 56px)}
-#pausePanel h2{margin:0 0 6px;font:italic 700 clamp(24px,4vw,34px)/1 var(--wide);letter-spacing:-.035em}
-#pausePanel button{min-height:46px;padding:.6em 1em;border:0;border-radius:5px;background:#ffffff1a;color:#fff;font:700 15px Arial;cursor:pointer}
+#pausePanel :is(h2,#resume,#pauseCar){flex:1 1 100%}#pausePanel h2{margin:0 0 6px;font:italic 700 clamp(24px,4vw,34px)/1 var(--wide);letter-spacing:-.035em}
+#pausePanel button{flex:1 1 40%;min-height:46px;padding:.6em .3em;border:0;border-radius:5px;background:#ffffff1a;color:#fff;font:700 15px Arial;cursor:pointer}
 #pausePanel button:hover{background:#ffffff38}#pausePanel #resume{background:#c5fa49;color:#131127;font:italic 700 17px var(--wide);letter-spacing:-.02em}#pausePanel #resume:hover{background:#e2ff9b}
 .wholeScreen svg{display:block}
 /* The 3D picture is gone (play.js). */
@@ -278,45 +278,82 @@ html,body{height:100%}body{-webkit-user-select:none;-webkit-touch-callout:none;o
  #pausePanel h2{margin:0}#pausePanel button{min-height:42px}
 }
 @media(max-height:500px) and (min-width:560px){
- #pausePanel div{grid-template-columns:1fr 1fr;width:min(580px,94vw);padding:22px 16px 10px}#pausePanel :is(h2,#resume,#pauseCar){grid-column:1/-1}
+ #pausePanel div{width:min(660px,94vw);padding:22px 16px 10px}#pausePanel button{flex-basis:30%}
  #summary{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);grid-template-rows:auto auto auto 1fr auto;column-gap:18px;width:min(720px,94vw);max-width:none;max-height:100%;padding:12px 16px;border-radius:14px}
  #summary>*{grid-column:1}#summary>:is(#order,#report){grid-column:2;grid-row:1/6;margin:0;max-height:none;overflow:auto}
  #finishCount{border:0;align-self:end}#order li{padding:.36em .3em}
  #finishCam{display:none}
 }
 /* Driving with the fingers: the lower corners belong to the thumbs. So the time stands at the top left, the map above the
-   steering pad and the speed between the thumbs. A small screen leaves the running order out. */
-.byTouch{display:none}.fingers .byTouch{display:inline}.fingers .byKeys{display:none}
-.sideways{visibility:hidden}@media(orientation:portrait) and (max-width:600px){.sideways{visibility:visible}}
-#controls,#corner{display:none}
-.fingers.racing :is(#controls,#corner){display:flex}
-#controls{position:fixed;left:max(14px,env(safe-area-inset-left));right:max(14px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));z-index:6;justify-content:space-between;align-items:flex-end;pointer-events:none}
-#controls>*{pointer-events:auto;touch-action:none}
-#steer{position:relative;width:clamp(150px,38vw,250px);height:84px;border-radius:42px;background:#0a0f20a6;border:2px solid #ffffff59}
-#steer:before,#steer:after{content:"";position:absolute;top:50%;width:15px;height:15px;margin-top:-9px;border-left:4px solid #fff;border-bottom:4px solid #fff}
-#steer:before{left:20px;transform:rotate(45deg)}#steer:after{right:20px;transform:rotate(225deg)}
-#knob{position:absolute;left:50%;top:50%;width:62px;height:62px;margin:-31px 0 0 -31px;border-radius:50%;background:#c5fa49e6;box-shadow:0 2px 12px #0008;pointer-events:none}
-#pedals{display:flex;gap:12px;align-items:flex-end}
-#pedals button{border:2px solid #ffffff59;border-radius:16px;color:#fff;font:italic 900 16px Arial;padding:0;background:#0a0f20a6}
-#brake{width:76px;height:84px}#gas{width:88px;height:112px}
-#gas.down{background:#c5fa49e6;color:#0e1320}#brake.down{background:#ff5a45e6}
+   steering and the speed between the thumbs. A small screen leaves the running order out.
+   touch.js puts these on the body: data-steer (slide, arrows or tilt), ownGas (no gas button) and rightHand (both sides change places). */
+body:not(.fingers) .byTouch,.fingers .byKeys{display:none!important}
+.sideways{display:none}@media(orientation:portrait) and (max-width:600px){.fingers .sideways{display:block}}
+.fingers{--low:max(16px,min(5vh,44px),env(safe-area-inset-bottom));--side:max(24px,env(safe-area-inset-left),env(safe-area-inset-right));
+ --pad:clamp(176px,32vw,268px);--tall:min(88px,27vh);--grip:58px;--gas:104px;--brake:96px;--high:min(124px,36vh);--gap:12px;--word:14.5px;--under:var(--tall);--glass:linear-gradient(105deg,#3a1f78cc,#1a0d3acc)}
+@media(min-width:601px) and (min-height:501px){.fingers{--pad:312px;--tall:112px;--grip:82px;--gas:136px;--brake:120px;--high:172px;--gap:16px;--word:20px}}
+@media(orientation:portrait) and (max-width:600px){.fingers{--side:18px;--gas:min(30vw,124px);--pad:calc(100vw - var(--gas) - 2*var(--side) - 18px);--tall:min(96px,13vh);--high:min(124px,15vh);--brake:106px;--word:16.5px}}
+#controls,#corner{display:none}.fingers.racing :is(#controls,#corner){display:flex}
+#controls{position:fixed;inset:auto 0 0;z-index:6;justify-content:space-between;align-items:flex-end;pointer-events:none}
+/* The edge round the buttons belongs to them too, so a thumb that lands beside one still hits it. */
+#steer,#pedals{display:flex;align-items:flex-end;gap:var(--gap);padding:22px 9px var(--low);pointer-events:auto;touch-action:none}
+#steer,.rightHand #pedals{padding-left:var(--side)}#pedals,.rightHand #steer{padding-right:var(--side)}.rightHand #pedals{padding-right:9px}.rightHand #steer{padding-left:9px}
+.rightHand :is(#controls,#pedals){flex-direction:row-reverse}
+#dial,.plate{position:relative;border:2px solid #ffffff52;border-radius:11px;transform:skewX(-6deg);box-shadow:0 3px 14px #0d051d59}
+.plate{display:grid;place-items:center;background:repeating-linear-gradient(#0000 0 9px,#ffffff12 9px 12px),var(--glass);color:#fff;font:italic 700 var(--word)/1 var(--wide);letter-spacing:-.02em;text-shadow:0 1px 4px #10081f}
+.plate.down{text-shadow:none;scale:.97}
+#gas{width:var(--gas);height:var(--high);border-bottom:7px solid var(--lime)}#gas.down{background:var(--lime);border-color:var(--lime);color:var(--ink)}
+#brake{width:var(--brake);height:calc(var(--high)*.77);border-bottom:7px solid #ff5a45}#brake.down{background:#ff4a38;border-color:#ff4a38}
+.ownGas #gas{display:none}.ownGas #brake{width:var(--gas);height:var(--high)}
+/* The pad: the lime bar grows from the middle to the thumb. */
+#dial{width:var(--pad);height:var(--tall);background:linear-gradient(#ffffffb3,#ffffffb3) 50%/3px 34% no-repeat,repeating-linear-gradient(90deg,#ffffff38 0 2px,#0000 0 10%) 50%/80% 18% no-repeat,var(--glass)}
+#dial:before,#dial:after{content:"";position:absolute;top:50%;width:15px;height:20px;margin-top:-10px;background:#fff;transform:skewX(6deg)}
+#dial:before{left:15px;clip-path:polygon(100% 0,100% 100%,0 50%)}#dial:after{right:15px;clip-path:polygon(0 0,0 100%,100% 50%)}
+#fill{position:absolute;left:50%;top:0;bottom:0;width:calc(50% - var(--grip)/2);background:#c5fa4973;transform:scaleX(0);transform-origin:0 50%}
+#knob{position:absolute;left:50%;top:7px;bottom:7px;width:var(--grip);margin-left:calc(var(--grip)/-2);border-radius:7px;background:linear-gradient(90deg,#0000 34%,#13112773 0 38%,#0000 0 48%,#13112773 0 52%,#0000 0 62%,#13112773 0 66%,#0000 0) 50%/100% 40% no-repeat,var(--lime);box-shadow:0 2px 9px #0007}
+#steer>.plate{display:none;width:calc((var(--pad) - var(--gap))/2);height:calc(var(--high)*.86)}
+#steer>.plate:before{content:"";width:calc(var(--word)*1.7);height:calc(var(--word)*2);background:#fff;transform:skewX(6deg)}
+#left:before{clip-path:polygon(100% 0,100% 100%,0 50%)}#right:before{clip-path:polygon(0 0,0 100%,100% 50%)}
+#steer>.plate.down{background:var(--lime);border-color:var(--lime)}#steer>.plate.down:before{background:var(--ink)}
+[data-steer=arrows]{--under:calc(var(--high)*.86)}[data-steer=arrows] #dial{display:none}[data-steer=arrows] #steer>.plate{display:grid}
+/* Tilt: the pad is only a small gauge above the speed, and there is a thumb for each pedal. */
+[data-steer=tilt]{--under:calc(var(--high)*.77)}
+[data-steer=tilt] #steer{position:absolute;left:50%;bottom:calc(var(--low) + 72px);padding:0;transform:translateX(-50%);pointer-events:none}
+[data-steer=tilt] #dial{--grip:9px;width:150px;height:14px;border-width:1px;border-radius:4px;background:linear-gradient(#fff,#fff) 50%/2px 100% no-repeat,var(--glass)}[data-steer=tilt] #dial:before,[data-steer=tilt] #dial:after{display:none}
+[data-steer=tilt] #knob{top:0;bottom:0;border-radius:2px;background:var(--lime)}
+[data-steer=tilt] #pedals{width:100%;padding-inline:var(--side);justify-content:space-between}[data-steer=tilt].ownGas #pedals{justify-content:flex-end}
+@media(orientation:portrait) and (max-width:600px){
+ /* An upright phone: the pedals stand one above the other, so the pad can be wide. */
+ .fingers:not([data-steer=tilt]) #pedals{flex-direction:column;align-items:stretch}.fingers:not([data-steer=tilt]) #pedals .plate{width:var(--gas)}
+}
 #corner{position:fixed;top:max(10px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));gap:8px;z-index:6}
-#corner button{width:46px;height:46px;border-radius:50%;border:1px solid #ffffff59;background:#0a0f20b8;color:#fff;display:grid;place-items:center;padding:0}
+#corner button{width:46px;height:46px;border-radius:50%;border:2px solid #ffffff52;background:var(--glass);color:#fff;display:grid;place-items:center;padding:0;touch-action:manipulation}
+@media(min-width:601px) and (min-height:501px){.fingers #corner button{width:58px;height:58px}}
 .fingers :is(header,footer){zoom:1;width:auto}
 .fingers header{top:max(10px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left))}
 .fingers header .panel:first-child,.fingers footer>div>.panel{display:none}
 .fingers header .panel:last-child{text-align:left;min-width:0;padding:6px 13px}.fingers #clock{font-size:21px}
-.fingers footer{left:max(16px,env(safe-area-inset-left));bottom:calc(max(14px,env(safe-area-inset-bottom)) + 94px)}
-.fingers footer>.panel{position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);min-width:0!important;padding:7px 15px 9px;white-space:nowrap;text-align:center}
+.fingers footer{left:calc(var(--side) + 4px);bottom:calc(var(--low) + var(--under) + 12px)}.fingers.rightHand footer{left:auto;right:calc(var(--side) + 4px)}
+.fingers footer>.panel{position:fixed;left:50%;bottom:var(--low);transform:translateX(-50%);min-width:0!important;padding:7px 15px 9px;white-space:nowrap;text-align:center}
 .fingers footer>.panel small{display:none}.fingers #speed{font-size:36px}.fingers #speed:after{content:" km/h";font:700 11px Arial}.fingers #gear{font-size:25px;margin-right:9px}.fingers #bars{margin:4px 0 0}
-body.fingers #telemetry,body.fingers.driverView #telemetry{left:50%;right:auto;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 70px);transform:translateX(-50%);width:auto;max-width:none;white-space:nowrap;padding:.5em .9em;font-size:12px;border:0;text-align:center}
-.fingers #hint{font-size:16px;padding:8px 20px;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 74px)}
+body.fingers #telemetry,body.fingers.driverView #telemetry{left:50%;right:auto;bottom:calc(var(--low) + 70px);transform:translateX(-50%);width:auto;max-width:none;white-space:nowrap;padding:.5em .9em;font-size:12px;border:0;text-align:center}
+body[data-steer=tilt].fingers #telemetry{bottom:calc(var(--low) + 94px)}
+.fingers #hint{font-size:16px;padding:8px 20px;bottom:calc(var(--low) + 74px)}[data-steer=tilt].fingers #hint{bottom:calc(var(--low) + 98px)}
 @media(max-height:500px),(max-width:600px){.fingers #standings{display:none}.fingers #radio{max-width:56vw}.fingers #raceHud span{padding:6px 11px}}
-@media(max-width:600px){
- .fingers footer>.panel{left:auto;right:max(14px,env(safe-area-inset-right));bottom:calc(max(14px,env(safe-area-inset-bottom)) + 124px);transform:none}
- body.fingers #telemetry,body.fingers.driverView #telemetry{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 200px)}
- .fingers #raceHud{top:max(14px,env(safe-area-inset-top));left:52%}.fingers #radio{max-width:92vw}
+/* Upright: the speed doesn't fit between the thumbs. A tablet has it above the pedals. A phone has it above the pad, and the map in the sky. */
+@media(orientation:portrait){
+ .fingers:not([data-steer=tilt]) footer>.panel{left:auto;right:var(--side);bottom:calc(var(--low) + var(--high) + 14px);transform:none}.fingers.rightHand:not([data-steer=tilt]) footer>.panel{right:auto;left:var(--side)}
+ .fingers #standings{top:max(108px,calc(env(safe-area-inset-top) + 98px));transform:none}
+ .fingers #radio{top:25%;max-width:92vw}
 }
+@media(orientation:portrait) and (max-width:600px){
+ .fingers:not([data-steer=tilt]) footer>.panel{left:var(--side);right:auto;bottom:calc(var(--low) + var(--under) + 12px)}.fingers.rightHand:not([data-steer=tilt]) footer>.panel{left:auto;right:var(--side)}
+ .fingers footer,.fingers.rightHand footer{left:14px;right:auto;bottom:auto;top:calc(max(10px,env(safe-area-inset-top)) + 92px)}
+ .fingers[data-steer=tilt] footer>.panel{zoom:.8;bottom:calc(var(--low)/.8)}[data-steer=tilt] #steer{bottom:calc(var(--low) + 60px)}[data-steer=tilt] #dial{width:108px}
+ .fingers #raceHud{top:max(14px,env(safe-area-inset-top));left:52%}
+ body.fingers #telemetry,body.fingers.driverView #telemetry{bottom:calc(var(--low) + var(--high)*1.77 + 28px)}
+}
+@media(orientation:landscape) and (min-height:501px){.fingers #standings{top:37%}}
 /* Jurtu's training run (teach.js): the strip at the top, and only what helps to drive. The looks of the strip and the hand are in css/mascot.css. */
 .coach{--display:"Archivo Wide",Arial,sans-serif;--body:"IBM Plex Mono",monospace;position:fixed!important;z-index:8;top:max(8px,env(safe-area-inset-top));left:0;right:0;pointer-events:none;letter-spacing:0;font-style:normal}
 .coach button{pointer-events:auto;cursor:pointer}.coach b{color:inherit}.coach strong{font-style:normal}

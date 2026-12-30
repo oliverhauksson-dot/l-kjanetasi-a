@@ -62,9 +62,18 @@ function input(){
   if(car.u>.035||Math.abs(car.v)>.3||gas>0){brake=1;reverse=false}
   gas=brake?0:1
  }
- if(gas&&!reverse&&car.u<-.035){gas=0;brake=1}
+ if(gas&&!reverse&&car.u<-.6){gas=0;brake=1} // Going backwards: first the brakes. Not for a car that only rolls back a little on a hill.
  if(brake)gas=0;
- return {gas,turn,reverse,brake,analog}
+ return {gas,turn,reverse,brake,analog:analog||touch.smooth&&turn===touch.turn}
+}
+// Brake help: the car slows down for a bend by itself, a little earlier than the coloured arrows on the road say, and even more when the
+// player already steers all the way. So somebody who only steers gets round.
+let helpBrake=false;
+function assist(inp){
+ const most=guide.speed[wrap(near+2+Math.floor(car.u*.06))];
+ if(!helpBrake||inp.reverse||car.u<8||most>=84||Math.cos(track[near].h-car.h)<.5)return inp;
+ const over=car.u-most*(.9+.1*clamp((most-60)/24,0,1))*(1-.13*(car.wet||0))+8*clamp((Math.abs(car.ask)-.7)/.3,0,1);
+ return over<-.5?inp:{...inp,gas:Math.min(inp.gas,clamp(.5-over,0,1)),brake:Math.max(inp.brake,clamp((over-.5)/2.5,0,1))}
 }
 function tick(inp){
  if(phase==='lights'){
@@ -74,7 +83,7 @@ function tick(inp){
  if(phase!=='drive')return;
  if(!started&&inp.gas)started=true;
  if(!started)return;
- if(typeof weekend!=='undefined')inp=weekend.step(inp,locate(car.x,car.y).b);
+ inp=assist(inp);if(typeof weekend!=='undefined')inp=weekend.step(inp,locate(car.x,car.y).b);
  clock+=dt;car.step(inp,ground,surface(car.x,car.y));
  hitWall(inp);hitThings();
  let {n,b}=locate(car.x,car.y);
@@ -124,6 +133,16 @@ function hitWall(inp){
  // Nose against the wall and the gas down: the car turns along the wall by itself, so nobody is stuck there.
  const off=Math.atan2(Math.sin(car.h-p.h),Math.cos(car.h-p.h));
  if(inp?.gas>.2&&Math.abs(car.u)<4&&off*j>.12)car.r=-j*.9
+}
+// "Back on the road" in the pause panel, for a car that left it, stands across it or can't get on. It stands still there, so it is no short cut.
+function lostRoad(){
+ if(phase!=='drive'||!started||lesson?.on||weekend.state.service>0)return false;
+ const {n,b}=locate(car.x,car.y);return !inServiceLane(n,b)&&(Math.abs(b)>7.4||Math.cos(track[n].h-car.h)<.6||Math.abs(car.u)<2)
+}
+function backOnRoad(){
+ const p=track[near],free=b=>!field?.bots.some(o=>!o.finish&&Math.abs(separation(o.s,field.player.s))<14&&Math.abs(o.b-b)<2.6);
+ const b=[clamp(guide.offset[near],-4,4),-4,4,0].find(free)||0;
+ Object.assign(car,{x:p.x+p.dx*b,y:p.y+p.dy*b,h:p.h,u:0,v:0,r:0,steer:0,ask:0,gas:0,brake:0});camH=lookH=p.h;stuck=0;needsFrame=true
 }
 // Poles stand, boards fall.
 function hitThings(){

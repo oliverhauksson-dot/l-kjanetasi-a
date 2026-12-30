@@ -8,7 +8,7 @@ const signaturePaint={gt3:'#6210b4',vela:'#db2417',aero:'#04ae9a'};
 const modelPaint={...signaturePaint,...stored.modelPaint};
 if(!stored.modelPaint&&stored.custom)modelPaint[stored.modelChoice||'gt3']=stored.custom;
 if(!stored.paintVersion&&modelPaint.aero==='#144bdc')modelPaint.aero=signaturePaint.aero;
-const settingIds=['fuel','intro','modelChoice','compound','weather','sunlight','wing','spring','bias','absLevel','tcLevel','engineer','useGhost','motion','tags','session','distance','laps','level','custom','finish','cameraMode','line','graphics','audioMode'];
+const settingIds=['fuel','intro','modelChoice','compound','weather','sunlight','wing','spring','bias','absLevel','tcLevel','engineer','useGhost','motion','tags','session','distance','laps','level','custom','finish','cameraMode','line','graphics','audioMode','steering','autoGas','hand','brakeHelp'];
 function storeSetup(){try{localStorage.jurtuSetup=JSON.stringify({qualityVersion:1,paintVersion:1,modelPaint,...Object.fromEntries(settingIds.map(id=>[id,$(id).value]))})}catch{}}
 function tune(){
  selectModel();modelPaint[$('modelChoice').value]=$('custom').value;
@@ -34,7 +34,7 @@ function tune(){
  let paint=mats.Amethyst;paint.color.set(color);
  paint.roughness=finish==='Satin'?.59:.22;paint.metalness=finish==='Gloss'?.08:.46;paint.clearcoat=finish==='Satin'?.12:1;
  muted=$('audioMode').value==='0';if(qualityKey!==$('graphics').value)setQuality($('graphics').value)
- championship.configure();menu.refresh();storeSetup()
+ helpBrake=$('brakeHelp').value==='1';touch.refresh();championship.configure();menu.refresh();storeSetup()
 }
 function setupLobby(){
  for(let id of settingIds){
@@ -186,7 +186,7 @@ function closeOrFar(o,distance,pitch,roll,glow){
 }
 function startEvent(restart=false){
  if(restart&&lesson?.on)return lesson.again();
- show.reset();details.restore();
+ show.reset();details.restore();touch.rest();
  needsFrame=true;
  if(!ready)return;
  vehicle.visible=true;document.body.classList.remove('classified');
