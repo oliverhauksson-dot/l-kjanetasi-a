@@ -21,10 +21,11 @@ renderer.shadowMap.enabled=!!profile.shadow;renderer.shadowMap.type=T.PCFShadowM
 sun.shadow.mapSize.set(profile.shadow||1024,profile.shadow||1024);sun.shadow.normalBias=.018;sun.shadow.bias=-.00015;
 Object.assign(sun.shadow.camera,{left:-42,right:42,top:42,bottom:-42,near:2,far:260});sun.shadow.camera.updateProjectionMatrix();
 const manager=new T.LoadingManager(),loader=new T.TextureLoader(manager);manager.itemStart("scene");
+const picture3D=name=>assets[name]?better(loader.load(assets[name]),name):texture(canvas(1,1)); // Empty: this circuit doesn't show it.
 // What shines back in the paint: the whole sky, small.
-const shine=loader.load(assets.mirror);shine.mapping=T.EquirectangularReflectionMapping;shine.colorSpace=T.SRGBColorSpace;scene.environment=better(shine,'mirror');
+const shine=picture3D('mirror');shine.mapping=T.EquirectangularReflectionMapping;shine.colorSpace=T.SRGBColorSpace;scene.environment=shine;
 // The sky picture is only the half above the horizon. Below it there is haze.
-const panorama=better(loader.load(assets.sky),'sky');
+const panorama=picture3D('sky');
 panorama.wrapS=T.RepeatWrapping;panorama.colorSpace=T.SRGBColorSpace;
 panorama.generateMipmaps=false;panorama.minFilter=T.LinearFilter; // Small copies would draw a line where the picture meets itself.
 const sky=new T.Mesh(new T.SphereGeometry(3500,48,24),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:{pano:{value:panorama}},vertexShader:'varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`
@@ -51,7 +52,7 @@ for(const a of [1,-1])for(const j of [-1,1]){
 const canvas=(w,h)=>{let c=document.createElement('canvas');c.width=w;c.height=h;return c.getContext('2d')};
 function texture(ctx){let t=new T.CanvasTexture(ctx.canvas);t.colorSpace=T.SRGBColorSpace;return t}
 function tiled(name,normal=false){
- let map=better(loader.load(assets[name]),name);
+ const map=picture3D(name);
  if(!normal)map.colorSpace=T.SRGBColorSpace;
  map.wrapS=map.wrapT=T.RepeatWrapping;map.anisotropy=compactBuild?4:8;return map
 }

@@ -25,8 +25,8 @@ const compactBuild=(()=>{
  try{if(localStorage['jgt3.full']){localStorage.removeItem('jgt3.full');if(!light){light=true;savedSetup.graphics='lite';localStorage.jurtuSetup=JSON.stringify(savedSetup)}}}catch{}
  return light
 })();
-// Every device starts with the small pictures.
-const picture=name=>fileURL('lite/'+name+'.webp'),pictureNames=['sky','mirror','road','grass','meadow','normal','rock','bark','needles','02c','02e'];
+// Every device starts with the small pictures. In the harbour nothing grows.
+const picture=name=>fileURL('lite/'+name+'.webp'),pictureNames=['sky','mirror','road','normal',...location.hash==='#harbour'?[]:['grass','meadow','rock','bark','needles','02c','02e']];
 const assets=Object.fromEntries(pictureNames.map(n=>[n,picture(n)])),logos={jurtu:picture('jurtu'),pisteday:picture('pisteday')};
 
 // The packed files: how the ground goes, the cars, the rivals. withPack calls use(pack) when a file is there, now or later.

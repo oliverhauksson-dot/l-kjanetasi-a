@@ -159,7 +159,7 @@ function quads(list){
 // Grass on the verge: cards with a picture of a tuft, and close to the car real, bent blades. Both come in pieces of 50 stations, made
 // when the car comes near: ten stations in each picture, in the memory of a piece that is far behind. So no picture takes longer for it.
 function plantMat(name,alpha,intensity){
- let tex=better(loader.load(assets[name]),name);tex.colorSpace=T.SRGBColorSpace;
+ const tex=picture3D(name);tex.colorSpace=T.SRGBColorSpace;
  tex.anisotropy=compactBuild?2:4;
  let mat=new T.MeshBasicMaterial({map:tex,side:T.DoubleSide,alphaTest:alpha});
  mat.color.setRGB(...intensity);
