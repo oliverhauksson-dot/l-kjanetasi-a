@@ -38,10 +38,7 @@ function raceEffects(){
    `)
  };
  // Deform the player's body and wing only; rival materials remain independent.
- for(let mesh of shell.children){
-  if(!mesh.isMesh)continue;
-  let material=mesh.material;
-  if(![mats.Amethyst,mats.Trim,mats.LED].includes(material)||material.userData.bends)continue;
+ for(const material of [mats.Amethyst,mats.Trim,mats.LED]){
   const before=material.onBeforeCompile;material.userData.bends=true;
   if(material===mats.Trim)material.customProgramCacheKey=()=>'trim that bends';
   material.onBeforeCompile=sh=>{

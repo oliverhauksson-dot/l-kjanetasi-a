@@ -4,10 +4,11 @@ const models={
  aero:{redline:6750,top:364,mass:1470,power:640,force:8600,aero:.94,drag:.51,note:'Longtail • low drag and strong straight-line speed.'}
 };
 function modelSuffix(){const id=$('modelChoice').value;return (city?'.harbour':'')+(id==='gt3'?'':'.'+id)}
-let activeBody='';
 function selectModel(){
  const choice=$('modelChoice'),id=choice.value,spec=models[id];
  if(!spec||activeBody===id)return;
+ // The other cars come a moment after the menu has opened. Until then the one before stays.
+ if(!carMeshes[id].length){withCar(id,()=>{if(choice.value===id)tune()});return}
  $('character').textContent=spec.note;
  $('modelTitle').textContent=choice.selectedOptions[0].textContent;
  $('specs').textContent='AWD   /   '+spec.power+' KW   /   '+spec.mass.toLocaleString('en-US')+' KG';

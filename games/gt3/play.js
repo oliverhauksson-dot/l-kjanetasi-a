@@ -12,7 +12,8 @@ function sound(){
  if(!window.AudioContext)return;
  audio=new AudioContext();motor=new MotorAudio(audio)
 }
-const weekend=raceWeekend(),details=vehicleDetails(),show=presentation(),heatHaze=makeHeatHaze(),updateDashboard=makeDash();
+const weekend=raceWeekend(),details=vehicleDetails(),show=presentation(),heatHaze=makeHeatHaze();
+let updateDashboard=()=>{};later(()=>updateDashboard=makeDash());
 function switchPause(){needsFrame=true;paused=!paused;if(paused){if(audio)audio.suspend()}else{sound();last=performance.now();acc=0}}
 onkeydown=e=>{
  if(!ready)return;

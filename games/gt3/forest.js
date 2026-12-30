@@ -1,8 +1,8 @@
 // The trees: full fir meshes near the road, folded boughs at middle distance, then solid crowns in tiers.
 // No tree turns with the camera. The trees stand in squares of 64 m. In most squares every tree is drawn in the same way,
 // and then the whole square is copied at once: that keeps it quick on a slow computer.
-function makeForest(){
- const wood=tiled(assets.bark),needles=tiled(assets.needles);
+function makeForest(land){
+ const wood=tiled('bark'),needles=tiled('needles');
  const bark=new T.MeshLambertMaterial({map:wood,side:T.DoubleSide,color:0xc3b6a8});
  const leaves=new T.MeshLambertMaterial({map:needles,alphaTest:.22,side:T.DoubleSide});
  leaves.color.setRGB(.89,1.19,1.02);
@@ -15,14 +15,11 @@ function makeForest(){
  };
  const crownMat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
  let seed=329;const rand=()=>((seed=seed*16807%2147483647)/2147483647);
- const total=pack.count('treex'),place=new Float32Array(total*4),cells=[];
- ['treex','treey','treez'].forEach((name,k)=>pack.into(name,place,4,k,pack.meta.tree));pack.into('treeh',place,4,3,1/8);
+ const place=land.trees,total=place.length/4,cells=land.groves;
  const matrix=new Float32Array(total*16),tint=new Float32Array(total*3),lod=new Float32Array(total),kinds=new Uint8Array(total);
  const temp=new T.Object3D();
- for(let i=0,last=null;i<total;i++){
-  const [x,y,z,height]=place.subarray(i*4,i*4+4),r=rand(),kx=Math.floor(x/64),kz=Math.floor(z/64);
-  if(!last||last.kx!==kx||last.kz!==kz)cells.push(last={kx,kz,x:kx*64+32,z:kz*64+32,from:i,to:i});
-  last.to=i+1;kinds[i]=Math.floor(rand()*3);
+ for(let i=0;i<total;i++){
+  const x=place[i*4],y=place[i*4+1],z=place[i*4+2],height=place[i*4+3],r=rand();kinds[i]=Math.floor(rand()*3);
   let width=height*(.69+.31*rand());
   temp.position.set(x,y-.09,z);
   temp.rotation.set(.055*(rand()-.5),r*6.283,.055*(rand()-.5));
@@ -30,12 +27,12 @@ function makeForest(){
   let hue=.7+rand()*.57;lod[i]=.77+.47*r;
   tint[i*3]=hue*(.77+.31*rand());tint[i*3+1]=hue*(.91+.19*rand());tint[i*3+2]=hue*(.88+.37*rand())
  }
- function fir({id}){
-  const n=pack.count(id+'p'),a=new Float32Array(n*5),g=new T.BufferGeometry(),data=new T.InterleavedBuffer(a,5);
-  pack.into(id+'p',a,5,0,1/8192);pack.into(id+'u',a,5,3,1/2048);
-  g.setAttribute('position',new T.InterleavedBufferAttribute(data,3,0));
-  g.setAttribute('uv',new T.InterleavedBufferAttribute(data,2,3));
-  g.setIndex(new T.BufferAttribute(pack.triangles(id+'t',n),1));g.computeVertexNormals();return g
+ function fir({n,data,index}){
+  const a=new Float32Array(n*5),g=new T.BufferGeometry(),buffer=new T.InterleavedBuffer(a,5);
+  for(let i=0;i<a.length;i++)a[i]=data[i]*(i%5<3?1/4096:1/1024);
+  g.setAttribute('position',new T.InterleavedBufferAttribute(buffer,3,0));
+  g.setAttribute('uv',new T.InterleavedBufferAttribute(buffer,2,3));
+  g.setIndex(new T.BufferAttribute(index,1));g.computeVertexNormals();return g
  }
  function boughs(kind){
   let p=[],uv=[],idx=[];
@@ -80,11 +77,15 @@ function makeForest(){
   o.castShadow=cast;o.receiveShadow=cast;o.instanceMatrix.setUsage(T.DynamicDrawUsage);o.count=0;
   scene.add(o);return o
  }
- // Light graphics never draw a full fir, so they are not in lite.bin.
- const full=(pack.meta.firs||[]).map(([stem,fan])=>[batch(fir(stem),bark,300,true),batch(fir(fan),leaves,300,true)]);
  const mid=[batch(trunk,bark,2300,true),batch(boughs(1),leaves,2300,true)];
  const outer=[batch(crown(6,7),crownMat,11000,false)],far=[batch(crown(2,5),crownMat,total,false)];
- const all=[...full.flat(),...mid,...outer,...far];
+ const all=[...mid,...outer,...far],full=[];
+ // The full firs come later, and only to computers: light graphics never draw them.
+ withPack('firs',async ({meta,pieces})=>{
+  const next=pieces();
+  for(const kind of meta.firs){const [stem,fan]=kind.map(([t,n])=>fir(next(t,n,5)));full.push([batch(stem,bark,300,true),batch(fan,leaves,300,true)]);await breath()}
+  all.unshift(...full.flat());lastX=Infinity
+ });
  let heading=Infinity,lastX=Infinity,lastZ=Infinity,lastMode;
  // Puts the trees from a to b in every mesh of the group.
  function add(group,a,b){
@@ -99,7 +100,7 @@ function makeForest(){
   if(Math.abs(x-lastX)+Math.abs(z-lastZ)<5&&lastMode===style&&Math.abs(heading-view)<.09)return;
   lastX=x;lastZ=z;lastMode=style;heading=view;
   for(let o of all)o.count=0;
-  const close=high?43:lite||!full.length?0:23,medium=high?151:lite?64:82,detailed=high?418:lite?155:226,limit=high?1180:lite?555:735;
+  const close=lite||full.length<3?0:high?43:23,medium=high?151:lite?64:82,detailed=high?418:lite?155:226,limit=high?1180:lite?555:735;
   const kind=d=>d<close*close?0:d<medium*medium?1:d<detailed*detailed?2:d<limit*limit?3:4;
   const forwardX=Math.sin(view),forwardZ=-Math.cos(view),spread=mirrors?2.12:1.55;
   for(let o of mid)o.castShadow=high;

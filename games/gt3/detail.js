@@ -84,7 +84,8 @@ function crowd(){
 }
 function vehicleDetails(){
  const splinter=new T.MeshStandardMaterial({color:0x15161f,roughness:.55});
- const serviceCrew=pitTeam(),cheer=crowd(),hands=makeDriver(),interiors={},debris=[],rotors=[];
+ const cheer=crowd(),hands=[],interiors={},debris=[],rotors=[];let serviceCrew=()=>{};
+ later(()=>serviceCrew=pitTeam());later(()=>hands.push(...makeDriver()));
  for(const [key,col] of [['gt3',0xa058fc],['vela',0xfcbc58],['aero',0x65e2ff]]){
   const group=interiors[key]=new T.Group();cabin.add(group);
   const mat=new T.MeshBasicMaterial({color:col});

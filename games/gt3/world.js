@@ -34,8 +34,8 @@ function ground(x,y){
  if(typeof city!=="undefined"&&city)return {height:0,mu:1.3};
  return {height:.012*Math.sin(x*2)*Math.cos(y*1.5),mu:.85,grass:true}
 }
-const turf=tiled(assets.grass);
-const asphalt=tiled(assets.road),roadBump=tiled(assets.normal,true);
+const turf=tiled('grass');
+const asphalt=tiled('road'),roadBump=tiled('normal',true);
 const roadMaterial=new T.MeshStandardMaterial({map:asphalt,normalMap:roadBump,normalScale:new T.Vector2(.42,.42),roughness:.72,side:T.DoubleSide});
 roadMaterial.onBeforeCompile=shader=>{
  shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
@@ -52,7 +52,7 @@ roadMaterial.onBeforeCompile=shader=>{
  `)
 }
 // All ground shares world-space detail so the apron and hills meet seamlessly.
-const meadow=tiled(assets.meadow);
+const meadow=tiled('meadow');
 const sward=new T.MeshLambertMaterial({map:turf,side:T.DoubleSide});
 sward.onBeforeCompile=shader=>{
  shader.uniforms.meadow={value:meadow};
@@ -76,29 +76,33 @@ const linear=hex=>{const c=new T.Color(hex);return [c.r,c.g,c.b].map(v=>Math.rou
 // So the part near the car is one range. A strip is [side a, side b, height a, height b, colour (even stations, odd ones)].
 const circuitStrips=[];
 function strips(list,material){
- const quads=N*list.length,p=new Float32Array(quads*12),n=new Int8Array(quads*16),index=new Uint32Array(quads*12);
+ const each=list.length,quads=N*each,pos=new Float32Array(quads*12),nor=new Int8Array(quads*16),index=new Uint32Array(quads*12);
  const uv=material.map?new Float32Array(quads*8):null,col=material.vertexColors?new Uint8Array(quads*16):null;
  const colours=list.map(s=>s.slice(4).map(linear));
- let v=0;
- for(let i=0;i<N;i++)list.forEach(([a,b,z1,z2],k)=>{
-  const q=v/4,A=point(i,a,z1),B=point(i,b,z2),C=point(i+1,a,z1),D=point(i+1,b,z2);
-  p.set(A,v*3);p.set(B,v*3+3);p.set(C,v*3+6);p.set(D,v*3+9);
-  const e=[B[0]-A[0],B[1]-A[1],B[2]-A[2]],f=[C[0]-A[0],C[1]-A[1],C[2]-A[2]];
-  const nx=e[1]*f[2]-e[2]*f[1],ny=e[2]*f[0]-e[0]*f[2],nz=e[0]*f[1]-e[1]*f[0],l=127/Math.hypot(nx,ny,nz);
-  for(let j=0;j<4;j++){
-   n.set([nx*l,ny*l,nz*l],(v+j)*4);
-   if(uv)uv.set([j%2,(i+(j>>1))*interval/10],(v+j)*2);
-   if(col)col.set(colours[k][i%colours[k].length],(v+j)*4)
+ for(let i=0,v=0;i<N;i++){
+  const p=track[i],q=track[(i+1)%N];
+  for(let k=0;k<each;k++,v+=4){
+   const s=list[k],a=s[0],b=s[1],o=v*3;
+   const x=p.x+a*p.dx,y=s[2]+p.z-a*p.bank,z=-p.y-a*p.dy;
+   const ex=p.x+b*p.dx-x,ey=s[3]+p.z-b*p.bank-y,ez=-p.y-b*p.dy-z,fx=q.x+a*q.dx-x,fy=s[2]+q.z-a*q.bank-y,fz=-q.y-a*q.dy-z;
+   pos[o]=x;pos[o+1]=y;pos[o+2]=z;pos[o+3]=x+ex;pos[o+4]=y+ey;pos[o+5]=z+ez;pos[o+6]=x+fx;pos[o+7]=y+fy;pos[o+8]=z+fz;
+   pos[o+9]=q.x+b*q.dx;pos[o+10]=s[3]+q.z-b*q.bank;pos[o+11]=-q.y-b*q.dy;
+   const nx=ey*fz-ez*fy,ny=ez*fx-ex*fz,nz=ex*fy-ey*fx,l=127/Math.sqrt(nx*nx+ny*ny+nz*nz),c=col&&colours[k][i%colours[k].length];
+   for(let j=0;j<4;j++){
+    const g=(v+j)*4;nor[g]=nx*l;nor[g+1]=ny*l;nor[g+2]=nz*l;
+    if(c){col[g]=c[0];col[g+1]=c[1];col[g+2]=c[2]}
+    if(uv){uv[(v+j)*2]=j%2;uv[(v+j)*2+1]=(i+(j>>1))*interval/10}
+   }
+   const t=v/4*6;index[t]=v;index[t+1]=v+1;index[t+2]=index[t+3]=v+2;index[t+4]=v+1;index[t+5]=v+3
   }
-  index.set([v,v+1,v+2,v+2,v+1,v+3],q*6);v+=4
- });
+ }
  // The indices stand there twice, so the range can run over the timing line.
  index.copyWithin(quads*6,0,quads*6);
  const g=new T.BufferGeometry();
- g.setAttribute('position',new T.BufferAttribute(p,3));g.setAttribute('normal',new T.BufferAttribute(n,4,true));
+ g.setAttribute('position',new T.BufferAttribute(pos,3));g.setAttribute('normal',new T.BufferAttribute(nor,4,true));
  if(uv)g.setAttribute('uv',new T.BufferAttribute(uv,2));
  if(col)g.setAttribute('color',new T.BufferAttribute(col,4,true));
- g.setIndex(new T.BufferAttribute(index,1));g.userData.step=list.length*6;
+ g.setIndex(new T.BufferAttribute(index,1));g.userData.step=each*6;
  circuitStrips.push(g);
  const mesh=new T.Mesh(g,material);mesh.frustumCulled=false;scene.add(mesh);return mesh
 }
@@ -116,13 +120,14 @@ strips([-1,1].flatMap(j=>[
  [j*15,j*15,-.12,.89,0xb6b7bf],[j*15,j*15.33,.89,.89,0xf3f3f6],[j*14.97,j*14.97,.025,.25,0x7a3fd0]
 ]).concat(city?verges:[]),new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}));
 // The hills, in squares of 700 m. Their edge is exactly the edge of the verge.
+const land=city?null:makeLand(packs.land,track,compactBuild);
 if(!city){
- const n=pack.count('hillp'),pos=new Float32Array(n*3),whole=new T.BufferGeometry();pack.into('hillp',pos,3,0,pack.meta.hill);
- whole.setAttribute('position',new T.BufferAttribute(pos,3));whole.setIndex(new T.BufferAttribute(pack.triangles('hillt',n),1));whole.computeVertexNormals();
- const nor=whole.attributes.normal.array,tri=whole.index.array,tiles=new Map();
- for(let i=0;i<tri.length;i+=3){
-  const key=Math.floor(pos[tri[i]*3]/700)+','+Math.floor(pos[tri[i]*3+2]/700);
-  if(!tiles.has(key))tiles.set(key,[]);tiles.get(key).push(tri[i],tri[i+1],tri[i+2])
+ const {pos,index}=land,n=pos.length/3,whole=new T.BufferGeometry();
+ whole.setAttribute('position',new T.BufferAttribute(pos,3));whole.setIndex(new T.BufferAttribute(index,1));whole.computeVertexNormals();
+ const nor=whole.attributes.normal.array,tiles=new Map();
+ for(let i=0;i<index.length;i+=3){
+  const key=Math.floor(pos[index[i]*3]/700)*1e3+Math.floor(pos[index[i]*3+2]/700);let list=tiles.get(key);
+  if(!list)tiles.set(key,list=[]);list.push(index[i],index[i+1],index[i+2])
  }
  const seen=new Int32Array(n);
  for(const list of tiles.values()){
@@ -154,13 +159,13 @@ function quads(list){
 // Grass on the verge: cards with a picture of a tuft, and close to the car real, bent blades. Both are made in pieces of
 // 50 stations when the car comes near, and thrown away again when it is gone.
 function plantMat(name,alpha,intensity){
- let tex=loader.load(assets[name]);tex.colorSpace=T.SRGBColorSpace;
+ let tex=better(loader.load(assets[name]),name);tex.colorSpace=T.SRGBColorSpace;
  tex.anisotropy=compactBuild?2:4;
  let mat=new T.MeshBasicMaterial({map:tex,side:T.DoubleSide,alphaTest:alpha});
  mat.color.setRGB(...intensity);
  return mat
 }
-const forest3D=city?{update(){}}:makeForest();
+const forest3D=city?{update(){}}:makeForest(land);
 const card=new T.PlaneGeometry(1,1);
 const grassMats=['02c','02e'].map(n=>plantMat(n,.19,[2.1,2.65,1.45]));
 const bladeMat=new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true});
@@ -225,7 +230,7 @@ function nearbyGrass(){
  }
 }
 // Rocks below the mountain road.
-const rock=tiled(assets.rock);rock.repeat.set(4,2);
+const rock=tiled('rock');rock.repeat.set(4,2);
 const crag=new T.DodecahedronGeometry(1,compactBuild?1:2),cp=crag.attributes.position;squares.set(crag,512);
 for(let i=0;i<cp.count;i++){
  let x=cp.getX(i),y=cp.getY(i),z=cp.getZ(i),f=1+.095*Math.sin(x*13+y*6+z*4)+.037*Math.cos(y*21-z*6);

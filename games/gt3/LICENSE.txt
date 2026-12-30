@@ -12,7 +12,7 @@ Jurtu GT3 (https://jurtu.com/games/gt3.html): what is from somebody else
 
    Changed here: made smaller, and the trees and the grass are pictures and simple shapes made from the models.
 
-2. three.js, the 3D engine (three.min.js, https://threejs.org), under this licence:
+2. three.js r160, the 3D engine (https://threejs.org; three.min.js has only the parts of it that the game uses), under this licence:
 
    The MIT License
 

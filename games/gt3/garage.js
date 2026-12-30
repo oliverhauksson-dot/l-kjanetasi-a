@@ -27,7 +27,7 @@ function tune(){
   row.querySelector('i').style.background=you?$('custom').value:'#'+driver.color.toString(16).padStart(6,'0');$('entries').append(row)
  });
  $('format').textContent=solo?'Set a personal best. Compare sector splits and chase your best lap on the map.':'Starting P'+(lineup.findIndex(p=>p.id===7)+1)+' of 8  •  Mixed skill grid';
- if(ready)$('start').innerHTML=(solo?'START TIME TRIAL':'START RACE')+'<span>→</span>';
+ if(ready){$('start').disabled=waiting;$('start').innerHTML=waiting?'LOADING':(solo?'START TIME TRIAL':'START RACE')+'<span>→</span>'}
  let color=$('custom').value,finish=$('finish').value;
  $('paintName').textContent=paints.find(p=>p[1]===color)?.[0]||'Custom';
  for(let button of $('swatches').children)button.classList.toggle('chosen',button.dataset.color===color);
@@ -56,7 +56,7 @@ function setupLobby(){
  championship.setup();let ctx=$('layout').getContext('2d');ctx.beginPath();
  for(let p of track)ctx.lineTo((city?28:39)+p.x*(city?.087:.043),69-p.y*(city?.087:.043));
  ctx.closePath();ctx.lineWidth=4;ctx.strokeStyle='#c5fa49';ctx.stroke();
- $('shuffle').onclick=reshuffle;$('start').onclick=()=>{countPlay();if(!lesson?.launch())go()};$('again').onclick=openLobby;
+ $('shuffle').onclick=reshuffle;$('start').onclick=()=>{countPlay();whenHere(()=>{if(!lesson?.launch())go()})};$('again').onclick=openLobby;
  setQuality($('graphics').value);ready=true;$('start').disabled=false;tune();openLobby();let switching=false;
  try{switching=!!sessionStorage.getItem('jgt3Switch');sessionStorage.removeItem('jgt3Switch')}catch{}
  if(!switching)carPicker()
@@ -87,21 +87,39 @@ function lobbyCamera(){
 const modelNames={gt3:'GT3',vela:'Vela R',aero:'Aero LT'};
 const rivalTemplates={},rivalLOD={};
 const rivalGlass=new T.MeshStandardMaterial({color:0x101825,roughness:.16,side:T.DoubleSide});
-function rivalTemplate(id){
- const base=new T.Group(),components={body:base};
- eachPart(id,id.startsWith('far')?.001:.0005,8,(group,kind,g)=>{
+function* rivalTemplate(id,next,use){
+ const base=new T.Group(),components={body:base},{meta}=packs.rivals;
+ yield* eachPart(meta.models[id],next,meta.step,meta.bits,(group,kind,g)=>{
   let o=components[group];
   if(!o){o=components[group]=pivot(base,group.includes('left')?.898:-.898,.35,group.includes('Front')?-1.36:1.36);o.name='axle'}
   const mesh=new T.Mesh(g,kind==='Trim'?mats.RivalTrim:kind==='glass'?rivalGlass:mats[kind]);
   mesh.name=kind;mesh.castShadow=kind==='Amethyst';o.add(mesh)
  });
- return base
+ use(base)
 }
-function buildRivals(){
- if(!rivalTemplates.gt3)for(const id of Object.keys(models)){
-  rivalTemplates[id]=rivalTemplate('near'+id);rivalTemplates[id].add(shade.clone());
-  rivalLOD[id]=rivalTemplate('far'+id)
+// The seven other cars arrive behind the open menu. rivalsReady: they can be put on the grid.
+let rivalsReady=false,rivalsWaiting=null;
+withPack('rivals',async({pieces})=>{
+ const next=pieces(); // In the order they were packed.
+ for(const id of Object.keys(models)){
+  for(const _ of rivalTemplate('near'+id,next,o=>rivalTemplates[id]=o))await breath();
+  for(const _ of rivalTemplate('far'+id,next,o=>rivalLOD[id]=o));
+  rivalTemplates[id].add(shade.clone())
  }
+ rivalsReady=true;rivalsWaiting?.();rivalsWaiting=null
+});
+// A race needs the rivals and the car that was picked. START waits for them, if they are still on their way.
+function whenHere(use){
+ const id=$('modelChoice').value,wait=()=>{
+  if(!carMeshes[id].length)withCar(id,wait);
+  else if(!rivalsReady&&$('session').value!=='solo')rivalsWaiting=wait;
+  else{waiting=false;finishWork();tune();use();return}
+  if(!waiting){waiting=true;tune()}
+ };
+ wait()
+}
+let waiting=false;
+function buildRivals(){
  for(const bot of field.bots){
   const id=bot.id,old=opponents[id];
   if(old?.name===bot.model)continue;
