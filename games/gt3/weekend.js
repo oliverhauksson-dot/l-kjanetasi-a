@@ -11,7 +11,7 @@ function raceWeekend(){
   return true
  }
  function finish(){
-  $('telemetry').hidden=$('bulbs').hidden=$('windscreen').hidden=true;$('radio').textContent='';
+  $('telemetry').hidden=$('bulbs').hidden=true;fx.pane.visible=false;$('radio').textContent='';
   $('raceAlert').textContent='';
  }
  function close(){
@@ -105,7 +105,8 @@ function raceWeekend(){
   const wear=Math.max(...car.wheels.map(w=>w.wear)),temp=car.wheels.reduce((a,w)=>a+w.temp,0)/4;
   return car.fuel.toFixed(1)+' L  ·  '+Math.round(car.heat)+'°C ENGINE  ·  '+Math.round(car.brakeTemp)+'°C BRAKES  ·  '+car.compound.toUpperCase()+'  '+Math.round(temp)+'°C  ·  '+Math.round(100-100*wear)+'% LEFT  ·  DAMAGE '+Math.round(car.damage*100)+'%'
  }
- function draw(elapsed){
+ // words: it is the turn of the texts, see displayGame().
+ function draw(elapsed,words=true){
   const live=phase==='drive'||phase==='lights';
   if(!live){$('telemetry').hidden=$('bulbs').hidden=true;return}
   fx.environment(state);fx.particles(state,paused?0:elapsed);fx.screenWeather(state);film.drawGhost();
@@ -113,17 +114,16 @@ function raceWeekend(){
   $('bulbs').hidden=phase!=='lights'&&!green;
   if(!$('bulbs').hidden){
    $('bulbs').classList.toggle('green',green);
-   [...$('bulbs').children].forEach((o,i)=>o.classList.toggle('lit',i<Math.floor((3.1-lights)*2)));
-   if(!paused)$('status').textContent=''
+   [...$('bulbs').children].forEach((o,i)=>o.classList.toggle('lit',i<Math.floor((3.1-lights)*2)))
   }
-  if(state.t>radioUntil)$('radio').textContent='';
+  if(state.t>radioUntil)say('radio','');
   $('telemetry').hidden=!started||paused;
-  if(started&&!paused){
+  if(words&&started&&!paused){
    const d=director;
-   $('raceAlert').textContent=[d.caution>state.t?(d.safety>state.t?'SAFETY CAR · 86 KM/H':'YELLOW · 133 KM/H')+' · NO PASSING':'',d.flash>state.t?d.notice:d.penalty?'+'+d.penalty+' s':'',d.fault].filter(Boolean).join('   /   ');
+   say('raceAlert',[d.caution>state.t?(d.safety>state.t?'SAFETY CAR · 86 KM/H':'YELLOW · 133 KM/H')+' · NO PASSING':'',d.flash>state.t?d.notice:d.penalty?'+'+d.penalty+' s':'',d.fault].filter(Boolean).join('   /   '));
    let pit=state.queued?'PIT '+state.compound.toUpperCase()+'  /  '+(service?service.toFixed(1)+' s':near>=N-93&&near<=N-38?'STOP RIGHT':Math.round((N-93-near+N)%N*interval)+' m TO BOX'):'';
    // With the fingers there is less room. The rest stands in the pause panel then.
-   $('telemetry').textContent=document.body.classList.contains('fingers')?pit:condition()+(car.draft>.08?'  ·  SLIPSTREAM':'')+(pit&&' • ')+pit
+   say('telemetry',document.body.classList.contains('fingers')?pit:condition()+(car.draft>.08?'  ·  SLIPSTREAM':'')+(pit&&' • ')+pit)
   }
   if($('motion').value==='1'&&!paused&&started){
    const f=clamp((Math.abs(car.u)-20)/55,0,1)**2;

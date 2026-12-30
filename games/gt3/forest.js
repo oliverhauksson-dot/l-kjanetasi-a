@@ -91,13 +91,15 @@ function makeForest(land){
  function add(group,a,b){
   for(const o of group){
    if(o.count+b-a>o.instanceMatrix.count)b=a+o.instanceMatrix.count-o.count; // Full: the rest is left out.
-   o.instanceMatrix.array.set(matrix.subarray(a*16,b*16),o.count*16);
-   o.instanceColor.array.set(tint.subarray(a*3,b*3),o.count*3);o.count+=b-a
+   const places=o.instanceMatrix.array,colours=o.instanceColor.array;let n=o.count*16;
+   if(b-a>4){places.set(matrix.subarray(a*16,b*16),n);colours.set(tint.subarray(a*3,b*3),o.count*3)}
+   else{for(let k=a*16;k<b*16;k++)places[n++]=matrix[k];n=o.count*3;for(let k=a*3;k<b*3;k++)colours[n++]=tint[k]}
+   o.count+=b-a
   }
  }
  function update(x,z,high,view=0,mirrors=false,lite=false){
   let detail=high?2:lite?0:1,style=detail+(mirrors?4:0);
-  if(Math.abs(x-lastX)+Math.abs(z-lastZ)<5&&lastMode===style&&Math.abs(heading-view)<.09)return;
+  if(Math.abs(x-lastX)+Math.abs(z-lastZ)<(lite?10:7)&&lastMode===style&&Math.abs(heading-view)<.09)return;
   lastX=x;lastZ=z;lastMode=style;heading=view;
   for(let o of all)o.count=0;
   const close=lite||full.length<3?0:high?43:23,medium=high?151:lite?64:82,detailed=high?418:lite?155:226,limit=high?1180:lite?555:735;
@@ -105,7 +107,7 @@ function makeForest(land){
   const forwardX=Math.sin(view),forwardZ=-Math.cos(view),spread=mirrors?2.12:1.55;
   for(let o of mid)o.castShadow=high;
   for(const cell of cells){
-   const cx=cell.x-x,cz=cell.z-z,dist=Math.hypot(cx,cz);
+   const cx=cell.x-x,cz=cell.z-z,dist=Math.sqrt(cx*cx+cz*cz);
    if(dist>limit*1.15+46)continue;
    const cellAhead=cx*forwardX+cz*forwardZ,behind=cellAhead< -39-46;
    if(behind&&(!mirrors||cellAhead< -255-46))continue;

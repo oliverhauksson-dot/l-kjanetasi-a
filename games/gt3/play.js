@@ -177,83 +177,92 @@ function hitRival(bot){
  if(typeof weekend!=='undefined')weekend.impact(hit.into*.75)
 }
 function time(t){return Math.floor(t/60)+':'+(t%60).toFixed(3).padStart(6,'0')}
+// The road on the little map and on the height profile never changes, so each is painted once and copied from then on.
+const mapSize=city?.19:.094,mapX=x=>(city?62:82)+x*mapSize,mapY=y=>153-y*mapSize,roadMap=canvas(346,300),roadHeights=canvas(348,66),heights=$('profile').getContext('2d');
+roadMap.beginPath();for(let i=0;i<N;i+=4)roadMap.lineTo(mapX(track[i].x),mapY(track[i].y));roadMap.closePath();
+for(const [wide,colour] of [[14,'#141325'],[6,'white']]){roadMap.lineWidth=wide;roadMap.strokeStyle=colour;roadMap.stroke()}
+roadHeights.beginPath();roadHeights.moveTo(0,63);for(let i=0;i<N;i+=12)roadHeights.lineTo(i*346/N,60-track[i].z*.29);roadHeights.lineTo(346,63);roadHeights.closePath();
+roadHeights.fillStyle='#151028c9';roadHeights.fill();roadHeights.strokeStyle='#d7bcff';roadHeights.lineWidth=3;roadHeights.stroke();
 function drawMap(){
- map.clearRect(0,0,346,300);map.beginPath();
- for(let i=0;i<N;i+=4)map.lineTo((city?62:82)+track[i].x*(city?.19:.094),153-track[i].y*(city?.19:.094));
- map.closePath();map.lineWidth=14;map.strokeStyle='#141325';map.stroke();map.lineWidth=6;map.strokeStyle='white';map.stroke();
- function dot(p,color){map.beginPath();map.arc((city?62:82)+p.x*(city?.19:.094),153-p.y*(city?.19:.094),6,0,7);map.fillStyle=color;map.fill()}
- if(field){for(let bot of field.bots)if(!bot.finish)dot(place(bot.s,bot.b),'#'+bot.color.toString(16).padStart(6,'0'))}
- else if($('useGhost').value==='yes'){let index=timer.reference(clock);if(index>=0)dot(track[index],'#c998ff')}
- map.save();map.translate((city?62:82)+car.x*(city?.19:.094),153-car.y*(city?.19:.094));map.rotate(car.h);map.beginPath();map.moveTo(0,-17);map.lineTo(12,12);map.lineTo(0,7);map.lineTo(-12,12);map.closePath();map.fillStyle='#c7ff54';map.strokeStyle='#16111d';map.lineWidth=4;map.stroke();map.fill();map.restore()
+ map.clearRect(0,0,346,300);map.drawImage(roadMap.canvas,0,0);
+ const dot=(p,color)=>{map.beginPath();map.arc(mapX(p.x),mapY(p.y),6,0,7);map.fillStyle=color;map.fill()};
+ if(field){for(const bot of field.bots)if(!bot.finish)dot(place(bot.s,bot.b),'#'+bot.color.toString(16).padStart(6,'0'))}
+ else if($('useGhost').value==='yes'){const index=timer.reference(clock);if(index>=0)dot(track[index],'#c998ff')}
+ map.save();map.translate(mapX(car.x),mapY(car.y));map.rotate(car.h);map.beginPath();map.moveTo(0,-17);map.lineTo(12,12);map.lineTo(0,7);map.lineTo(-12,12);map.closePath();map.fillStyle='#c7ff54';map.strokeStyle='#16111d';map.lineWidth=4;map.stroke();map.fill();map.restore()
 }
-// Single rear camera. Each mirror samples its own area of the view.
+function drawHeights(z){
+ heights.clearRect(0,0,348,66);heights.drawImage(roadHeights.canvas,0,0);heights.beginPath();heights.arc(4+near*340/N,60-z*.29,6,0,7);heights.fillStyle='#c7ff54';heights.fill()
+}
+// Single rear camera. Each mirror shows its own part of the picture. It is painted with the finished colours of the screen, because then
+// the same shaders draw both. With others the race stood still for a moment at the first look into the cockpit.
 const rearCam=new T.PerspectiveCamera(31,4,.1,700),targetRear=new T.WebGLRenderTarget(1024,256);
+targetRear.isXRRenderTarget=true;targetRear.texture.colorSpace=T.SRGBColorSpace;targetRear.texture.internalFormat='RGBA8';
+const mirrorGlass=new T.ShaderMaterial({uniforms:{map:{value:targetRear.texture}},vertexShader:'varying vec2 at;void main(){at=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+ fragmentShader:'uniform sampler2D map;varying vec2 at;void main(){gl_FragColor=vec4(texture2D(map,at).rgb,1.);}'});
 for(let i of [-1,0,1]){
  let geometry=new T.PlaneGeometry(i?.166:.216,i?.058:.059),uv=geometry.attributes.uv;
  for(let k=0;k<uv.count;k++)uv.setX(k,.5-i*.29+(.5-uv.getX(k))*(i?.43:.64));
- let mirror=new T.Mesh(geometry,new T.MeshBasicMaterial({map:targetRear.texture}));
+ let mirror=new T.Mesh(geometry,mirrorGlass);
  mirror.userData.sideGlass=i!==0;mirror.position.set(i*1.073,i?.897:.99,i?-.457:-.259);shell.add(mirror)
 }
 function rearView(base,grade){
  let s=Math.sin(car.h),c=Math.cos(car.h);
  rearCam.position.set(car.x-2.47*s,base+1.19-2.47*grade,-car.y+2.47*c);
  rearCam.lookAt(car.x-18*s,base+.02-18*grade,-car.y+18*c);
- vehicle.visible=false;renderer.setRenderTarget(targetRear);renderer.render(scene,rearCam);renderer.setRenderTarget(null);vehicle.visible=true
+ // The own car is left out, but not its lamp: with one light less all shaders would have to be made new.
+ const hidden=vehicle.children.filter(o=>o.visible&&!o.isLight);for(const o of hidden)o.visible=false;
+ renderer.setRenderTarget(targetRear);renderer.render(scene,rearCam);renderer.setRenderTarget(null);
+ for(const o of hidden)o.visible=true
 }
 
-const updateRaceOverlay=raceOverlay();
+const updateRaceOverlay=raceOverlay(),bars=$('bars').style;
+// The numbers and words round the picture.
+function dials(kph,gear,down,order,height,grade){
+ const delta=timer.delta,banner=timer.banner,rank=field?order.indexOf(field.player):0,gain=field?field.player.slot-rank:0;
+ say('speed',String(kph).padStart(3,'0'));say('gear',gear);say('load',down+' N');say('clock',time(clock));
+ say('surface',car.dirt?'GRASS  /  LOW GRIP':car.slip>.15?'SLIDING':'ASPHALT');
+ say('best','BEST  '+(best?time(best):'—'));say('lap',field?'LAP '+Math.min(lap,field.laps)+' / '+field.laps:'LAP '+String(lap).padStart(2,'0'));
+ say('status',paused?'':stuck>1.2?(document.body.classList.contains('fingers')?'HOLD BRAKE TO GO BACK':'HOLD S TO GO BACK'):Math.cos(track[near].h-car.h)*car.u< -2&&!car.reversing?'WRONG WAY':'');
+ $('hint').style.display=!started&&!field&&!paused?'block':'none';
+ say('position',field?'P'+(rank+1)+' / '+field.cars.length+(gain?'   '+(gain>0?'▲ ':'▼ ')+Math.abs(gain):''):'TIME TRIAL');
+ say('delta',delta===null?'':(delta>0?'+':'')+delta.toFixed(2)+' s');$('delta').style.color=delta>0?'#ff9188':'#c5fa49';
+ say('split',banner?banner.label+'   '+time(banner.value)+(banner.diff===null?'':'   '+(banner.diff>0?'+':'')+banner.diff.toFixed(3)):'');
+ const section=city?['MARINA','FINANCE','DOCKS'][Math.floor(near/1000)]:near<1800?'VALLEY':near<3600?'MOUNTAIN':'DESCENT';
+ say('sector',section+'  /  '+Math.round(height)+' M  /  '+(grade>.005?'+':'')+Math.round(grade*100)+'%')
+}
+let chores=0;
 function displayGame(elapsed){
- let kph=Math.round(Math.abs(car.u)*3.6),gear=car.u<-.1?'R':(!started?'N':1+[76,111,149,186,225].filter(n=>kph>n).length);
- let rpm=clamp(kph/([0,80,116,153,192,231,car.spec?.top||302][gear]||65),.14,1),down=Math.round(.6125*3.48*(car.spec?.aero||1)*Math.max(0,car.u)**2);
- $('speed').textContent=String(kph).padStart(3,'0');$('gear').textContent=gear;$('load').textContent=down+' N';$('clock').textContent=time(clock);
- $('surface').textContent=car.dirt?'GRASS  /  LOW GRIP':car.slip>.15?'SLIDING':'ASPHALT';
- $('bars').style.width=(100*rpm)+'%';$('bars').style.background=rpm>.9?'#fe6574':'#b793ff';
- $('lap').textContent='LAP '+String(lap).padStart(2,'0');$('best').textContent='BEST  '+(best?time(best):'—');
+ const kph=Math.round(Math.abs(car.u)*3.6),gear=car.u<-.1?'R':(!started?'N':1+[76,111,149,186,225].filter(n=>kph>n).length);
+ const rpm=clamp(kph/([0,80,116,153,192,231,car.spec?.top||302][gear]||65),.14,1),down=Math.round(.6125*3.48*(car.spec?.aero||1)*Math.max(0,car.u)**2);
+ const now=performance.now(),inside=mode===1||mode===3,road=surface(car.x,car.y),base=road.height,dh=car.h-road.h;
+ const grade=road.grade*Math.cos(dh)-road.bank*Math.sin(dh),cross=-road.bank*Math.cos(dh)-road.grade*Math.sin(dh);
  // Nose against the barrier and the gas down: say how to get out of there.
  if(phase!=='drive'||Math.abs(car.u)>3)stuck=0;else if(!paused&&started&&car.gas>.5&&car.fuel>0&&Math.abs(car.u)<1)stuck+=elapsed;
- $('status').textContent=paused?'':stuck>1.2?(document.body.classList.contains('fingers')?'HOLD BRAKE TO GO BACK':'HOLD S TO GO BACK'):Math.cos(track[near].h-car.h)*car.u< -2&&!car.reversing?'WRONG WAY':'';
- if(!paused&&phase==='lights')$('status').textContent='GET READY   '+Math.ceil(lights);
- if(!paused&&field&&phase==='drive'&&field.time<1)$('status').textContent='GO!';
- $('hint').style.display=!started&&!field&&!paused?'block':'none';
- let delta=timer.delta,banner=timer.banner;
- const order=field?.order(),rank=field?order.indexOf(field.player):0,gain=field?field.player.slot-rank:0;
- $('position').textContent=field?'P'+(rank+1)+' / '+field.cars.length+(gain?'   '+(gain>0?'▲ ':'▼ ')+Math.abs(gain):''):'TIME TRIAL';
- if(field)$('lap').textContent='LAP '+Math.min(lap,field.laps)+' / '+field.laps;
- $('delta').textContent=delta===null?'':(delta>0?'+':'')+delta.toFixed(2)+' s';
- $('delta').style.color=delta>0?'#ff9188':'#c5fa49';
- $('split').textContent=banner?banner.label+'   '+time(banner.value)+(banner.diff===null?'':'   '+(banner.diff>0?'+':'')+banner.diff.toFixed(3)):'';
+ // What stands round the picture is painted in turns, so that no picture has to wait for all of it. When the mirrors are drawn, all of it waits.
+ const all=needsFrame,mirrors=inside&&now-lastMirror>=1000/(thrift?6:profile.mirror)-1,turn=all?0:mirrors?-1:chores++%6,words=turn%3===0,order=field?.order();
+ if(words)dials(kph,gear,down,order,base,grade);
+ if(all||turn%3===1)drawMap();
+ if(all||turn===5)drawHeights(base);
+ if(all||turn%2===0){bars.transform='scaleX('+rpm.toFixed(3)+')';bars.background=rpm>.9?'#fe6574':'#b793ff'}
  showBots();
- let now=performance.now();
- updateRaceOverlay(order,now);
- if(now-lastHud>49||needsFrame){drawMap();lastHud=now}
+ updateRaceOverlay(order,now,all||turn%2===1);
  guide.colour(car.u,car.wet||0);
- nearbyGrass();forest3D.update(car.x,-car.y,uhd,car.h,(mode===1||mode===3),qualityKey==='lite');
- const road=surface(car.x,car.y),base=road.height,dh=car.h-road.h;
- if(audio&&!show.running){
+ nearbyGrass();forest3D.update(car.x,-car.y,uhd,car.h,inside,qualityKey==='lite');
+ if(audio&&!show.running&&(all||turn%2===0)){
   const silent=muted||paused||phase==='results';
-  motor.update(car,rpm,gear,(mode===1||mode===3),silent,silent?[]:trafficFrame(car,base,field,(mode===1||mode===3)))
+  motor.update(car,rpm,gear,inside,silent,silent?[]:trafficFrame(car,base,field,inside))
  }
- const grade=road.grade*Math.cos(dh)-road.bank*Math.sin(dh),cross=-road.bank*Math.cos(dh)-road.grade*Math.sin(dh);
  vehicle.position.set(car.x,base,-car.y);vehicle.rotation.set(Math.atan(grade),-car.h,Math.atan(cross),'YXZ');
- let section=city?['MARINA','FINANCE','DOCKS'][Math.floor(near/1000)]:near<1800?'VALLEY':near<3600?'MOUNTAIN':'DESCENT';
- $('sector').textContent=section+'  /  '+Math.round(base)+' M  /  '+(grade>.005?'+':'')+Math.round(grade*100)+'%';
- if(frameID%4===0||needsFrame){
- const profile=$('profile').getContext('2d');
- profile.clearRect(0,0,348,66);profile.beginPath();profile.moveTo(0,63);
- for(let i=0;i<N;i+=12)profile.lineTo(i*346/N,60-track[i].z*.29);
- profile.lineTo(346,63);profile.closePath();profile.fillStyle='#151028c9';profile.fill();profile.strokeStyle='#d7bcff';profile.lineWidth=3;profile.stroke();
- profile.beginPath();profile.arc(4+near*340/N,60-base*.29,6,0,7);profile.fillStyle='#c7ff54';profile.fill();}
-
  shell.position.y=-car.z;shell.rotation.set(car.pitch,0,car.roll);
  groups.steer.rotation.z=-car.steer*10;groups.Brake.rotation.x=car.brake*.25;groups.Throttle.rotation.x=car.gas*.23;
  car.wheels.forEach((w,i)=>{let o=axles[i];o.position.y=.35+w.bump;o.rotation.y=-w.angle;o.children[0].rotation.x=-w.spin});
  sun.target.position.copy(vehicle.position);sun.position.copy(vehicle.position).add(V(63,88,-85));
- sky.position.copy(vehicle.position);glass.opacity=(mode===1||mode===3)?.025:.67;
+ sky.position.copy(vehicle.position);glass.opacity=inside?.025:.67;
  // The camera follows the car softly, so quick little moves of the steering don't shake the picture.
  const turned=a=>Math.atan2(Math.sin(car.h-a),Math.cos(car.h-a));
  camH+=turned(camH)*(1-Math.exp(-elapsed*11));lookH+=turned(lookH)*(Math.abs(turned(lookH))>.6?1:1-Math.exp(-elapsed*16));
- if((mode===1||mode===3)){
-  if(now-lastMirror>=1000/qualityProfiles[qualityKey].mirror-1){rearView(base,grade);lastMirror=now}
+ if(inside){
+  if(mirrors){rearView(base,grade);lastMirror=now}
   updateDashboard(rpm,gear,kph,down,now);
   cam.position.copy(shell.localToWorld(V(-.341,.96,.285)));cam.up.set(-car.roll,1,0).applyAxisAngle(V(0,1,0),-car.h);
   cam.lookAt(shell.localToWorld(V(-.341,.679,-.88)));cam.fov=86;
@@ -267,34 +276,79 @@ function displayGame(elapsed){
   cam.position.set(car.x-r*Math.sin(h),base-r*grade+(mode===2?1.065:2.24), -car.y+r*Math.cos(h));
   const to=mode===2?car.h:lookH;cam.lookAt(car.x+5*Math.sin(to),base+5*grade+(mode===2?.78:.55),-car.y-5*Math.cos(to));cam.fov=mode===2?68:55+Math.min(10,kph*.04)
  }
- document.body.classList.toggle('driverView',(mode===1||mode===3)&&phase==='drive');
+ document.body.classList.toggle('driverView',inside&&phase==='drive');
  document.body.classList.toggle('helmet',mode===3&&phase==='drive');
  details.frame(paused?0:elapsed,rpm,gear);
- weekend.draw(elapsed);
+ weekend.draw(elapsed,words);
  if(field?.career&&weekend.state.service>0&&phase==='drive'){
   cam.position.copy(vehicle.localToWorld(V(-4.4,2.45,4.85)));
   cam.lookAt(vehicle.localToWorld(V(0,.59,0)));cam.fov=48
  }
  show.camera(elapsed);
- if(renderer.shadowMap.enabled&&(qualityKey!=='auto'||frameID%3===0))renderer.shadowMap.needsUpdate=true;
+ if(renderer.shadowMap.enabled&&!weekend.fx.overcast&&(qualityKey!=='auto'||turn%3===2))renderer.shadowMap.needsUpdate=true;
  // On an upright phone the picture is narrow: show more above and below, so that the road beside the car stays in it.
  if(cam.aspect<1&&!show.active)cam.fov=Math.max(cam.fov,Math.atan(.445/cam.aspect)*114.6);
- cam.updateProjectionMatrix();renderer.render(scene,cam);heatHaze();drawNames(order);needsFrame=false;frameID++
+ cam.updateProjectionMatrix();
+ if(inside&&phase==='drive'&&!show.active&&!(field?.career&&weekend.state.service>0))cam.layers.disable(2); // See scene.js.
+ renderer.render(scene,cam);cam.layers.enable(2);heatHaze();if(all||turn%2===0)drawNames(order);needsFrame=false;frameID++
+}
+// The cars move in steps of 1/180 s, and a picture hardly ever comes at the end of a step. So a picture shows every car where it is at that
+// very moment, a little further on than its last step. Without that the road shakes at high speed, also with 60 pictures a second.
+function drawAhead(elapsed){
+ const {x,y,h}=car,lapTime=clock,raceTime=field?.time,S=Math.sin(h),C=Math.cos(h);
+ car.x+=(S*car.u+C*car.v)*acc;car.y+=(C*car.u-S*car.v)*acc;car.h+=car.r*acc;
+ if(started&&phase==='drive')clock+=acc;
+ if(field&&phase==='drive'){field.time+=acc;for(const b of field.bots){b.was=b.s;if(!b.finish)b.s+=b.v*acc}}
+ displayGame(elapsed);
+ car.x=x;car.y=y;car.h=h;clock=lapTime;
+ if(field&&phase==='drive'){field.time=raceTime;for(const b of field.bots)b.s=b.was}
 }
 let last=performance.now(),acc=0;
 function frame(now){
+ if(!tooSoon(now,now-last)){const start=performance.now();turnOf(now);workTime+=performance.now()-start}
+ requestAnimationFrame(frame)
+}
+function turnOf(now){
  touch.frame();
  sampleFrames(now,now-last);
- if(!needsFrame&&!show.active&&(phase==='lobby'?menu.calm:phase==='results'&&finishIdle||paused)&&now-last<200){requestAnimationFrame(frame);return}
- let elapsed=clamp((now-last)*.001,0,.12);last=now;
- if(show.podium){show.stage(elapsed);requestAnimationFrame(frame);return}
- if(phase==='replay'){weekend.film.draw(elapsed,weekend.fx);requestAnimationFrame(frame);return}
- if(phase==='lobby'){menu.draw(elapsed);requestAnimationFrame(frame);return}
+ if(!needsFrame&&!show.active&&(phase==='lobby'?menu.calm&&!warming:phase==='results'&&finishIdle||paused)&&now-last<200)return;
+ const elapsed=clamp((now-last)*.001,0,.12);last=now;
+ if(show.podium){show.stage(elapsed);return}
+ if(phase==='replay'){weekend.film.draw(elapsed,weekend.fx);return}
+ warming?.();
+ if(phase==='lobby'){menu.draw(elapsed);return}
  if(!paused&&!show.intro&&phase!=='results'){
-  let inp=input();acc+=elapsed*(lesson?.pace??1);
+  const inp=input();acc+=elapsed*(lesson?.pace??1);
   while(acc>=dt){tick(lesson?.on?lesson.drive(inp):inp);acc-=dt}
  }
- if(phase==='results')finishView(elapsed);else displayGame(elapsed);requestAnimationFrame(frame)
+ if(phase==='results')finishView(elapsed);else drawAhead(elapsed)
+}
+// Everything a race can show is drawn once behind the open menu, a few things in each picture. They are tiny, and the real picture is
+// painted over them right away. After that all their shaders, pictures and shapes are in the graphics chip, and nothing stands still
+// when they come into view for the first time.
+let warming=null,warmed=false;
+async function warmUp(){
+ for(let i=0;i<40&&phase==='lobby'&&$('session').value!=='solo'&&eventGrid.some(o=>o.id!==7&&opponents[o.id]?.name!==o.model);i++)await breath(); // The menu puts the rivals together.
+ const lights=[],things=[],stage=new T.Scene(),eye=new T.PerspectiveCamera(90,1,.1,9000),size=new T.Vector4();eye.layers.enableAll();
+ scene.traverse(o=>{if(o.isLight)lights.push(o);else if(o.material)things.push(o)});
+ for(let i=0;i<things.length;i+=12)await prepare({traverse:use=>things.slice(i,i+12).forEach(use),traverseVisible(){}});
+ heatHaze.prepare();
+ stage.matrixWorldAutoUpdate=false;stage.fog=scene.fog;stage.environment=scene.environment;eye.position.set(0,400,0);
+ let next=0;
+ await new Promise(done=>{
+  warming=()=>{
+   const some=things.slice(next,next+=phase==='drive'?1:7),was=some.map(o=>[o.visible,o.frustumCulled]);
+   // Shadows have shaders of their own. The picture of the real shadows is made new afterwards.
+   const shadow=renderer.shadowMap.enabled&&!weekend.fx.overcast&&some.some(o=>o.castShadow);
+   for(const o of some){o.visible=true;o.frustumCulled=false}
+   stage.children=[...lights,...some];renderer.shadowMap.needsUpdate=shadow;
+   renderer.getViewport(size);renderer.setViewport(0,0,8,8);renderer.render(stage,eye);renderer.setViewport(size);
+   renderer.shadowMap.needsUpdate=!weekend.fx.overcast;some.forEach((o,i)=>{[o.visible,o.frustumCulled]=was[i]});
+   if(next>=things.length){warming=null;done()}
+  };
+  needsFrame=true
+ });
+ stage.children=[];warmed=true
 }
 // The graphics chip gave up: too much work, or the device is short of memory. Then the picture is gone. Mostly the browser brings it back
 // by itself after a moment (phones do that with a page that was in the background), and the game waits in the pause. If it stays away,
@@ -313,6 +367,8 @@ renderer.domElement.addEventListener('webglcontextlost',()=>{
  },1000)
 });
 renderer.domElement.addEventListener('webglcontextrestored',()=>{setQuality(qualityKey);needsFrame=true});
+// The land, the stands and the signs never move.
+for(const o of scene.children)if(o.isMesh&&o!==sky)still(o);
 manager.onProgress=(_,done,total)=>loadingPart('pictures',done/total);
 // Everything for the menu is there. The graphics chip makes all shaders of its first picture at the same time, so nothing stands still.
 manager.onLoad=()=>{

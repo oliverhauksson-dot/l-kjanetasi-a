@@ -215,7 +215,7 @@ const menu=(()=>{
  // The rivals stand behind on the grid as soon as they are there. One is made in each picture.
  const standing=new Set();
  function rivals(){
-  const seen=rivalsReady&&$('session').value!=='solo'&&!show.active;let made=false,i=0;
+  const seen=rivalsReady&&$('session').value!=='solo'&&!show.active;let made=false,i=0;fleet.begin();
   for(const driver of eventGrid){
    if(driver.id===7)continue;
    const n=i++,o=opponents[driver.id];
@@ -226,11 +226,11 @@ const menu=(()=>{
    }
    if(!standing.has(o))continue;
    o.visible=true;o.userData.paint.color.set(driver.color);putRival(o,-14-7*n,n%2?-2.85:2.85);
-   const low=o.userData.low,far=o.position.distanceTo(cam.position)>(uhd?72:qualityKey==='lite'?17:27)+(low.visible?-2:2);
-   low.visible=far;o.userData.chassis.visible=!far;low.rotation.set(0,0,0);
-   for(const w of o.userData.wheels){w.visible=!far;w.rotation.set(0,0,0)}
-   o.userData.chassis.position.y=0;o.userData.chassis.rotation.set(0,0,0);if(o.userData.tail)o.userData.tail.emissiveIntensity=.45
+   closeOrFar(o,o.position.distanceTo(cam.position),0,0,.45);
+   for(const w of o.userData.wheels)w.rotation.set(0,0,0);
+   o.userData.chassis.position.y=0;o.userData.chassis.rotation.set(0,0,0)
   }
+  fleet.end()
  }
  function putRival(o,s,b){const p=place(s,b);o.position.set(p.x,p.z,-p.y);o.rotation.set(Math.atan(p.grade),-p.h,-Math.atan(p.bank),'YXZ')}
  // Another car rolls in.
@@ -255,7 +255,7 @@ const menu=(()=>{
   const to=Math.atan2(vehicle.position.x-cam.position.x,cam.position.z-vehicle.position.z);
   nearbyGrass();forest3D.update(car.x,-car.y,uhd,to,true,qualityKey==='lite');
   details.frame(elapsed,.12,'N');
-  if(renderer.shadowMap.enabled&&(needsFrame||rolling||revving>0||show.active||++shadows%20===0))renderer.shadowMap.needsUpdate=true;
+  if(renderer.shadowMap.enabled&&!weekend.fx.overcast&&(needsFrame||rolling||revving>0||show.active||++shadows%20===0))renderer.shadowMap.needsUpdate=true;
   cam.updateProjectionMatrix()
  }
  function draw(elapsed){set(elapsed);renderer.render(scene,cam);heatHaze();needsFrame=false;frameID++}

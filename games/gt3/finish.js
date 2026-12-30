@@ -62,8 +62,8 @@ function finishView(elapsed){
  forest3D.update(p.x,-p.y,uhd,Math.atan2(target.x-p.x,target.y-p.y),true,qualityKey==='lite');
  nearbyGrass();
  const travel=(field.time-self.finish)*Math.max(12,self.v);
- vehicle.visible=travel<145;
- if(vehicle.visible){
+ // Out of sight it waits far below the ground. (With its lamp gone all shaders would have to be made new.)
+ if(travel>=145)vehicle.position.y=-1000;else{
   const pose=place(self.s+travel,self.b);
   vehicle.position.set(pose.x,pose.z,-pose.y);vehicle.rotation.set(Math.atan(pose.grade),-pose.h,-Math.atan(pose.bank),'YXZ');
   shell.rotation.set(0,0,0);shell.position.y=0;

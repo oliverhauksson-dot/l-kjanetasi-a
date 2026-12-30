@@ -79,8 +79,9 @@ async function fetchRest(){
   for(const name of ['rivals',...carFiles,...compactBuild||city?[]:['firs']])await fetchPack(name);
   break
  }catch(e){console.warn(e);await new Promise(done=>{setTimeout(done,pause*1000);addEventListener('online',done,{once:true})})}
- if(!compactBuild)for(const better of betterPictures.splice(0)){await better();await breath()}
- restLoaded=true;if(!compactBuild)setTimeout(()=>{try{localStorage.removeItem('jgt3.full')}catch{}},8000)
+ // The big pictures wait while you drive: to put one into the graphics chip takes a moment.
+ if(!compactBuild)for(const better of betterPictures.splice(0)){while(phase==='drive'&&!paused)await new Promise(done=>setTimeout(done,500));await better();await breath()}
+ restLoaded=true;warmUp();if(!compactBuild)setTimeout(()=>{try{localStorage.removeItem('jgt3.full')}catch{}},8000)
 }
 // On a computer a big picture takes the small one's place. Browsers that can't show AVIF keep the small one.
 const betterPictures=[];

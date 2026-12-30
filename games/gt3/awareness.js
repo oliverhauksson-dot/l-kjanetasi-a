@@ -10,6 +10,7 @@ function proximity(player,rival){
  if(fade<=0)return null;
  return {forward,right,range,alongside,fade,bearing:Math.atan2(right,forward)}
 }
+const radarRing=(w,h,camera)=>({unit:Math.max(12,Math.min(w*.013,h*.025)),rx:Math.min(.19*w,.314*h),ry:h*(camera===0?.19:.146),cy:h*(camera===0?.653:.535)});
 function radarLayout(player,cars,w,h,camera){
  const list=[];
  for(const car of cars){
@@ -18,15 +19,14 @@ function radarLayout(player,cars,w,h,camera){
   if(relative)list.push({...relative,id:car.id})
  }
  list.sort((a,b)=>a.range-b.range);
- const icons=[],unit=Math.max(12,Math.min(w*.013,h*.025));
- const rx=Math.min(.19*w,.314*h),ry=h*(camera===0?.19:.146);
+ const icons=[],{unit,rx,ry,cy}=radarRing(w,h,camera);
  for(let hit of list){
   const a=hit.bearing;
   let x,y;
   for(let lane=0;lane<8;lane++){
    const angle=a+(lane===0?0:Math.ceil(lane/2)*(lane%2?1:-1)*unit*2.35/ry);
    x=w*.5+Math.sin(angle)*rx;
-   y=h*(camera===0?.653:.535)-Math.cos(angle)*ry;
+   y=cy-Math.cos(angle)*ry;
    if(icons.every(i=>Math.hypot(i.x-x,i.y-y)>unit*2.22))break
   }
   icons.push({...hit,x,y,unit})
@@ -35,7 +35,7 @@ function radarLayout(player,cars,w,h,camera){
 }
 function raceOverlay(){
  const board=$('standings'),body=$('runningOrder'),radar=$('radar'),ctx=radar.getContext('2d');
- let current=null,rows=[],lastGap=-1;
+ let current=null,rows=[],lastGap=-1,ringTop=-1;
  function populate(){
   current=field;body.replaceChildren();lastGap=-1;
   rows=field.cars.map(driver=>{
@@ -48,7 +48,8 @@ function raceOverlay(){
    return {el,rank:null,until:0}
   })
  }
- return function update(order,now){
+ // arrows: it is the turn of the arrows for cars beside you, see displayGame().
+ return function update(order,now,arrows=true){
   const active=!!field&&(phase==='drive'||phase==='lights');
   if(board.hidden!==!active)board.hidden=!active;
   if(!active){current=null;radar.hidden=true;return}
@@ -79,14 +80,17 @@ function raceOverlay(){
     badge.textContent=driver.finish?'FIN':i===0?'LEAD':gap>=lengthM?'LAP':Math.round(gap)+' m'
    }
   }
+  if(!arrows)return;
   const icons=phase==='drive'?radarLayout(car,field.bots.filter(o=>!o.finish).map(b=>{
     const p=opponents[b.id].position;return {id:b.id,x:p.x,y:-p.z}
   }),innerWidth,innerHeight,mode):[];
   if(!icons.length){radar.hidden=true;return}
   radar.hidden=false;
-  const dpr=Math.min(2,devicePixelRatio),w=Math.round(innerWidth*dpr),h=Math.round(innerHeight*dpr);
-  if(w!==radar.width||h!==radar.height){radar.width=w;radar.height=h}
-  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,innerWidth,innerHeight);
+  // The arrows stand on a ring round the car. Its canvas is only as big as that ring.
+  const dpr=Math.min(2,devicePixelRatio),{rx,ry,cy,unit:big}=radarRing(innerWidth,innerHeight,mode),left=Math.floor(innerWidth/2-rx-big*1.7),top=Math.floor(cy-ry-big*1.7);
+  const wide=Math.ceil(2*rx+big*3.4)+1,high=Math.ceil(2*ry+big*3.4)+1,w=Math.round(wide*dpr),h=Math.round(high*dpr);
+  if(w!==radar.width||h!==radar.height||ringTop!==top){radar.width=w;radar.height=h;ringTop=top;Object.assign(radar.style,{left:left+'px',top:top+'px',width:wide+'px',height:high+'px'})}
+  ctx.setTransform(dpr,0,0,dpr,-left*dpr,-top*dpr);ctx.clearRect(left,top,wide,high);
   for(const {bearing,x,y,unit,alongside,fade,range} of icons){
    ctx.save();ctx.translate(x,y);ctx.rotate(bearing);
    const size=unit*(alongside?1.12:1);

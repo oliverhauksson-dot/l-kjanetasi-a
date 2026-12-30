@@ -70,31 +70,92 @@ function raceEffects(){
  pitStrip(8.15,14.7,-196,116,.016,new T.MeshLambertMaterial({color:0x363944,side:T.DoubleSide}));
  for(let b of [8.35,14.3])pitStrip(b,b+.13,-196,116,.03,pitMat);
  for(let i=-93;i<=-38;i+=6)pitStrip(8.55,14.16,i,i+1,.032,pitMat);
- const glassCtx=$('windscreen').getContext('2d');
- const spots=Array.from({length:550},()=>[Math.random(),Math.random(),Math.random()]);
+ // Rain, dirt and the wiper on the glass. The graphics chip paints all of it. The page only tells it how late it is and how wet.
+ // spot: place on the glass, size (0 to 1), and how much rain or dirt there must be until it is seen.
+ // part: which end, which side, and what it is (0 rain, 1 dirt, 2 drop, 3 wiper). The glass is 960 wide.
+ const spots=[],parts=[];
+ const onGlass=(kind,count)=>{
+  for(let i=0;i<count;i++){
+   const spot=[Math.random(),Math.random(),Math.random(),i/count];
+   for(const [end,side] of [[0,-1],[0,1],[1,1],[0,-1],[1,1],[1,-1]]){spots.push(...spot);parts.push(end,side,kind)}
+  }
+ };
+ onGlass(0,400);onGlass(1,240);onGlass(2,310);onGlass(3,2);
+ const wetness={time:{value:0},speed:{value:0},wet:{value:0},dirt:{value:0},swing:{value:-1},inside:{value:0},high:{value:540},px:{value:1}};
+ const pane=new T.Mesh(new T.BufferGeometry(),new T.ShaderMaterial({transparent:true,premultipliedAlpha:true,depthTest:false,depthWrite:false,uniforms:wetness,vertexShader:`
+attribute vec4 spot;attribute vec3 part;uniform float time,speed,wet,dirt,swing,inside,high,px;varying vec3 at,more;
+void main(){
+ float kind=part.z,k=spot.z;bool seen=inside>.5;
+ vec2 p,end=vec2(part.x*2.-1.,part.y),place=spot.xy*vec2(960.,high*.55),pivot=vec2(470.4,high*.58);
+ float reach=length(vec2(460.8,high*.25));
+ if(kind<.5){
+  vec2 way=vec2((spot.x-.5)*speed*.42,8.+k*13.);
+  p=vec2(spot.x*960.,fract(spot.y+time*(.88+k))*high)+way*part.x+normalize(vec2(-way.y,way.x))*part.y*(.5+px);
+  at=vec3(0.,part.y*(.5+px)/px,0.);seen=wet>spot.w;
+ }else if(kind<1.5){
+  float turn=spot.x*4.;vec2 r=vec2(1.+3.*k,.7+2.*k);
+  p=place+mat2(cos(turn),sin(turn),-sin(turn),cos(turn))*(end*(r+px));
+  at=vec3(end*(r+px)/r,r.y/px);seen=seen&&dirt>spot.w;
+ }else if(kind<2.5){
+  float s=.9+2.6*k,side=(atan(place.y-pivot.y,place.x-pivot.x)+1.570796)/1.18;
+  if(swing>=0.&&abs(side)<1.&&distance(place,pivot)<reach){
+   float a=asin(side);s*=min(1.,min(mod(swing-a,6.283185),mod(swing-3.141593+a,6.283185))*.35);
+  }
+  at=vec3(end*vec2(s+.5+px,s*1.4+.5+px),s);p=place+at.xy;seen=seen&&wet>spot.w;
+ }else{
+  float a=-1.570796+sin(swing)*1.18,blade=1.-step(.25,spot.w);
+  p=pivot+mat2(cos(a),sin(a),-sin(a),cos(a))*vec2(reach*mix(.23*blade,1.,part.x),part.y*(2.+3.*blade));seen=seen&&swing>=0.;
+ }
+ more=vec3(k,kind,p.y/high);
+ gl_Position=seen?vec4(p.x/480.-1.,1.-2.*p.y/high,0.,1.):vec4(2.,2.,2.,1.);
+}`,fragmentShader:`
+uniform float inside,px;varying vec3 at,more;
+void main(){
+ if(inside>.5&&more.z>.55)discard;
+ if(more.y<.5)gl_FragColor=vec4(.871,.957,1.,1.)*.533*clamp(.5/px+.5-abs(at.y),0.,1.);
+ else if(more.y<1.5)gl_FragColor=vec4(.188,.125,.071,1.)*(.24+.5*more.x)*clamp((1.-length(at.xy))*at.z+.5,0.,1.);
+ else if(more.y<2.5){
+  float s=max(at.z,.01),angle=atan(at.y,at.x),body=.333*clamp((1.-length(at.xy/vec2(1.,1.4))/s)*s/px+.5,0.,1.);
+  float rim=.6*clamp((.5-abs(length(at.xy)-s))/px+.5,0.,1.)*step(.28,angle)*step(angle,2.35)*step(.05,s);
+  gl_FragColor=vec4(.824,.953,1.,1.)*rim+vec4(.086,.161,.286,1.)*body*(1.-rim);
+ }else gl_FragColor=vec4(.09,.094,.114,1.);
+}`}));
+ pane.geometry.setAttribute('position',new T.Float32BufferAttribute(new Float32Array(parts.length),3)); // Not used, but three.js counts it.
+ pane.geometry.setAttribute('spot',new T.Float32BufferAttribute(spots,4));pane.geometry.setAttribute('part',new T.Float32BufferAttribute(parts,3));
+ pane.frustumCulled=false;pane.renderOrder=3;pane.visible=false;scene.add(notInMirror(pane));
  const strokes=new Float32Array(3500*18),geo=new T.BufferGeometry();
  let attr=new T.BufferAttribute(strokes,3);attr.setUsage(T.DynamicDrawUsage);geo.setAttribute('position',attr);geo.setDrawRange(0,0);
- const trails=new T.Mesh(geo,new T.MeshBasicMaterial({color:0x131317,transparent:true,opacity:.59,side:T.DoubleSide,depthWrite:false}));
- trails.frustumCulled=false;scene.add(trails);
- let pointer=0,prev=[],lastStamp=-1,brakeHeat=0;
- const particleTex=canvas(64,64),radial=particleTex.createRadialGradient(32,32,0,32,32,32);
- radial.addColorStop(0,'#fff');radial.addColorStop(1,'#ffffff00');particleTex.fillStyle=radial;particleTex.fillRect(0,0,64,64);
- let cloudMap=texture(particleTex);
- const pool=Array.from({length:88},()=>{
-  let sprite=new T.Sprite(new T.SpriteMaterial({map:cloudMap,transparent:true,depthWrite:false}));sprite.visible=false;scene.add(sprite);
-  return {sprite,life:0,velocity:V()}
- });
+ const trails=new T.Mesh(geo,new T.MeshBasicMaterial({color:0x131317,transparent:true,opacity:.59,side:T.DoubleSide,forceSinglePass:true,depthWrite:false}));
+ trails.frustumCulled=false;scene.add(notInMirror(trails));
+ let pointer=0,prev=[],lastStamp=-1,brakeHeat=0,overcast=false;
+ // Smoke, spray, dust and sparks: little clouds that always look at the camera, all of them drawn at once. The matrix of each one holds
+ // its place and turn, its size, how strong it is and if it glows, and its colour.
+ const clouds=new T.InstancedMesh(new T.PlaneGeometry(1,1),new T.ShaderMaterial({transparent:true,premultipliedAlpha:true,depthWrite:false,vertexShader:`
+varying vec2 at;varying vec4 tint;varying float glow;
+void main(){
+ at=position.xy*2.;tint=vec4(instanceMatrix[2].xyz,instanceMatrix[1].z);glow=instanceMatrix[1].w;
+ float s=sin(instanceMatrix[0].w),c=cos(instanceMatrix[0].w);
+ vec4 seen=viewMatrix*vec4(instanceMatrix[0].xyz,1.);seen.xy+=mat2(c,s,-s,c)*(position.xy*instanceMatrix[1].xy);
+ gl_Position=projectionMatrix*seen;
+}`,fragmentShader:`
+varying vec2 at;varying vec4 tint;varying float glow;
+void main(){
+ gl_FragColor=vec4(tint.rgb,1.);
+ #include <colorspace_fragment>
+ float a=tint.a*max(0.,1.-length(at));gl_FragColor=vec4(min(gl_FragColor.rgb,1.)*a,a*(1.-glow));
+}`}),88);
+ clouds.instanceMatrix.setUsage(T.DynamicDrawUsage);clouds.frustumCulled=false;clouds.renderOrder=2;clouds.count=0;scene.add(notInMirror(clouds));
+ const pool=Array.from({length:88},()=>({x:0,y:0,z:0,vx:0,vy:0,vz:0,life:0,duration:1,type:0,turn:0}));
+ // 0 smoke, 1 spray, 2 sparks, 3 dust
+ const cloudColour=[0xe2e5eb,0xe2e5eb,0xffae30,0x9f784a].map((c,i)=>new T.Color(c).multiplyScalar(i===2?3:1));
  let next=0;
  function puff(pos,type,speed,h){
-  const a=pool[next++%pool.length],s=a.sprite;
-  s.visible=true;s.position.copy(pos);
-  const hot=type===2;
-  a.type=type;a.life=a.duration=hot?.13+.23*Math.random():.45+.55*Math.random();
-  s.material.color.set(hot?0xffae30:type===3?0x9f784a:0xe2e5eb);if(hot)s.material.color.multiplyScalar(3);
-  s.material.blending=hot?T.AdditiveBlending:T.NormalBlending;
-  a.velocity.set((Math.random()-.5)*5+Math.sin(h)*speed*.19,hot?Math.random()*3.7:1.15,(Math.random()-.5)*5-Math.cos(h)*speed*.19);
-  s.material.rotation=hot?Math.random()*2:0
+  const a=pool[next++%pool.length],hot=type===2;
+  a.x=pos.x;a.y=pos.y;a.z=pos.z;a.type=type;a.life=a.duration=hot?.13+.23*Math.random():.45+.55*Math.random();
+  a.vx=(Math.random()-.5)*5+Math.sin(h)*speed*.19;a.vy=hot?Math.random()*3.7:1.15;a.vz=(Math.random()-.5)*5-Math.cos(h)*speed*.19;
+  a.turn=hot?Math.random()*2:0
  }
+ const spotOn=new T.Vector3(); // A place on a car, in the world.
  function stripe(w,pos,k){
   let last=prev[k];prev[k]=pos;
   if(!last||last.distanceTo(pos)>3)return;
@@ -102,7 +163,7 @@ function raceEffects(){
   for(let [v,j] of [[last,-1],[last,1],[pos,1],[last,-1],[pos,1],[pos,-1]]){
    strokes[i++]=v.x+j*dx;strokes[i++]=v.y+.025;strokes[i++]=v.z+j*dz
   }
-  pointer=(pointer+1)%3500;attr.needsUpdate=true;geo.setDrawRange(0,Math.min(21000,geo.drawRange.count+6))
+  attr.addUpdateRange(18*pointer,18);attr.needsUpdate=true;pointer=(pointer+1)%3500;geo.setDrawRange(0,Math.min(21000,geo.drawRange.count+6))
  }
  function particles(state,elapsed){
   const speed=Math.abs(car.u),wet=state.rain;
@@ -110,69 +171,44 @@ function raceEffects(){
    lastStamp=state.t;
    let scrape=state.collision>0||speed>26&&car.wheels.some(w=>w.travel>.047||w.bump>.028)||speed>67&&car.z>.017&&Math.sin(state.t*17)>.63;
    car.wheels.forEach((w,k)=>{
-    const pos=V(w.b,0,-w.a*1.36).applyQuaternion(vehicle.quaternion).add(vehicle.position);
+    const pos=spotOn.set(w.b,0,-w.a*1.36).applyQuaternion(vehicle.quaternion).add(vehicle.position);
     const slide=speed>6&&(car.slip>.15||w.lock>.39);
-    if(slide&&!car.dirt&&wet<.56){stripe(w,pos,k);if(k>=2||w.lock>.3)puff(pos,0,speed,car.h)}
+    if(slide&&!car.dirt&&wet<.56){stripe(w,pos.clone(),k);if(k>=2||w.lock>.3)puff(pos,0,speed,car.h)}
     else prev[k]=null;
     if(k>=2&&speed>9&&(car.dirt||wet>.18))puff(pos,car.dirt?3:1,speed,car.h);
-    if(k>=2&&scrape)for(let i=0;i<4;i++)puff(V(.73*w.j,.14,2.32).applyQuaternion(vehicle.quaternion).add(vehicle.position),2,speed,car.h)
+    if(k>=2&&scrape)for(let i=0;i<4;i++)puff(pos.set(.73*w.j,.14,2.32).applyQuaternion(vehicle.quaternion).add(vehicle.position),2,speed,car.h)
    });
    if(field)for(let b of field.bots){
     let o=opponents[b.id];if(!o.visible||b.v<12||o.position.distanceTo(vehicle.position)>68)continue;
-    if(wet>.18||b.mistake>.62)puff(V(0,.1,1.95).applyQuaternion(o.quaternion).add(o.position),wet>.18?1:0,b.v,b.h||track[wrap(Math.floor(b.s/2))].h)
+    if(wet>.18||b.mistake>.62)puff(spotOn.set(0,.1,1.95).applyQuaternion(o.quaternion).add(o.position),wet>.18?1:0,b.v,b.h||track[wrap(Math.floor(b.s/2))].h)
    }
   }
-  for(let a of pool){
+  const m=clouds.instanceMatrix.array;let i=0,n=0;
+  for(const a of pool){
    if(a.life<=0)continue;
-   let p=a.sprite;a.life-=elapsed;
-   p.visible=a.life>0&&phase==='drive';if(!p.visible)continue;
-   let r=a.life/a.duration;
-   p.position.addScaledVector(a.velocity,elapsed);
-   if(a.type===2){a.velocity.y-=elapsed*11;p.scale.set(.095,.48,1);p.material.opacity=r}
-   else{let w=.54+2*(1-r);p.scale.set(w,w*.82,1);p.material.opacity=r*(a.type===1?.29:.43)}
+   a.life-=elapsed;if(a.life<=0||phase!=='drive')continue;
+   const r=a.life/a.duration,hot=a.type===2,w=hot?.095:.54+2*(1-r),c=cloudColour[a.type];
+   a.x+=a.vx*elapsed;a.y+=a.vy*elapsed;a.z+=a.vz*elapsed;if(hot)a.vy-=elapsed*11;
+   m[i]=a.x;m[i+1]=a.y+(hot?0:w*.32);m[i+2]=a.z;m[i+3]=a.turn; // Smoke stands on the road, or the road would cut it in half.
+   m[i+4]=w;m[i+5]=hot?.48:w*.82;m[i+6]=hot?r:r*(a.type===1?.29:.43);m[i+7]=hot?1:0;
+   m[i+8]=c.r;m[i+9]=c.g;m[i+10]=c.b;i+=16;n++
   }
+  clouds.count=n;clouds.visible=n>0;if(n)clouds.instanceMatrix.needsUpdate=true
  }
  function screenWeather(state){
-  const c=glassCtx,el=c.canvas,inside=mode===1||mode===3,wet=state.rain;
-  el.hidden=phase!=='drive'||(!inside&&wet<.01);
-  if(el.hidden)return;
-  const w=uhd?1440:960,h=Math.round(w*innerHeight/innerWidth);
-  if(el.width!==w||el.height!==h){el.width=w;el.height=h}
-  c.clearRect(0,0,w,h);
-  if(inside){c.save();c.beginPath();c.rect(0,0,w,h*.55);c.clip()}
-  c.strokeStyle='#def4ff88';c.lineWidth=1;c.beginPath();
-  for(let i=0;i<wet*400;i++){
-   let [x,y,k]=spots[i],u=x*w,v=((y+state.t*(.88+k))%1)*h;
-   c.moveTo(u,v);c.lineTo(u+(x-.5)*car.u*.42,v+8+k*13)
-  }
-  c.stroke();
-  if(inside){
-   for(let i=0;i<state.dirt*240;i++){
-    let [x,y,k]=spots[i];c.fillStyle='rgba(48,32,18,'+(.24+k*.5)+')';c.beginPath();c.ellipse(x*w,y*h*.55,1+3*k,.7+2*k,x*4,0,7);c.fill()
-   }
-   const phaseW=state.t*5,angle=-Math.PI*.5+Math.sin(phaseW)*1.18;
-   const radius=Math.hypot(w*.48,h*.25);
-   for(let i=0;i<wet*310;i++){
-    const [x,y,k]=spots[i],u=x*w,v=y*h*.55;
-    const rel=(Math.atan2(v-h*.58,u-w*.49)+Math.PI*.5)/1.18;
-    let size=(.9+2.6*k)*w/960;
-    if(state.wiper&&Math.abs(rel)<1&&Math.hypot(u-w*.49,v-h*.58)<radius){
-     const a=Math.asin(rel),age=Math.min((phaseW-a+2*Math.PI)% (2*Math.PI),(phaseW-Math.PI+a+2*Math.PI)% (2*Math.PI));
-     size*=Math.min(1,age*.35)
-    }
-    c.beginPath();c.ellipse(u,v,size,size*1.4,.1,0,7);c.fillStyle='#16294955';c.fill();
-    c.strokeStyle='#d2f3ff99';c.beginPath();c.arc(u,v,size,.28,2.35);c.stroke()
-   }
-   if(state.wiper){
-    c.translate(w*.49,h*.58);
-    c.save();c.globalCompositeOperation='destination-out';c.beginPath();c.moveTo(0,0);c.arc(0,0,radius,angle-.045,angle+.045);c.closePath();c.fillStyle='rgba(0,0,0,.88)';c.fill();c.restore();c.rotate(angle);c.fillStyle='#17181d';c.fillRect(0,-2,radius,4);c.fillRect(radius*.23,-5,radius*.77,10)
-   }
-   c.restore()
-  }
+  const inside=mode===1||mode===3;
+  pane.visible=state.rain>=.01||inside&&(state.dirt>.01||state.wiper);if(!pane.visible)return;
+  wetness.time.value=state.t;wetness.speed.value=car.u;wetness.wet.value=state.rain;wetness.dirt.value=state.dirt;wetness.swing.value=state.wiper?state.t*5%6.283185:-1;
+  wetness.inside.value=inside?1:0;wetness.high.value=960/cam.aspect;wetness.px.value=960/renderer.domElement.width
  }
  function environment(state){
-  const dynamic=!!profile.shadow&&!(qualityKey==='auto'&&state.rain>.62);
-  if(renderer.shadowMap.enabled!==dynamic){renderer.shadowMap.enabled=dynamic;renderer.shadowMap.needsUpdate=true}
+  // In heavy rain there is hardly any sun. On Auto its shadows are left out then: the picture of them is wiped once and not drawn again.
+  // They must not be switched off, because then the chip has to make all its shaders new, and the race stands still for a moment.
+  const dark=qualityKey==='auto'&&state.rain>.62;
+  if(dark&&!overcast&&sun.shadow.map){
+   renderer.setRenderTarget(sun.shadow.map);renderer.setClearColor(0xffffff,1);renderer.clear();renderer.setClearColor(0,1);renderer.setRenderTarget(null)
+  }
+  overcast=dark;
   const night=1-state.sun,wet=state.rain,warm=Math.sin(Math.PI*state.sun);
   drift.value=state.t||0;
   flash.value=wet>.68&&drift.value%19.7>19.41?.76*Math.sin(Math.PI*(drift.value%19.7-19.41)/.29)**2:0;
@@ -189,12 +225,12 @@ function raceEffects(){
   lamp.intensity=(night*630+wet*133)*(1-.78*state.damage);
   mats.LED.emissiveIntensity=state.damage>.68?.04:1+night*2;
   brakeHeat=car.brake>.05?3:.72;mats.Ruby.emissiveIntensity=brakeHeat;
-  for(let a of [mats.Amethyst,mats.Trim,mats.RivalTrim,glass])a.envMapIntensity=1.05-.93*night
+  for(let a of [mats.Amethyst,mats.Trim,mats.RivalTrim,fleet.material,glass])a.envMapIntensity=1.05-.93*night
  }
  function clear(){
   headlights();pointer=0;prev=[];lastStamp=-1;geo.setDrawRange(0,0);
-  for(let a of pool){a.life=0;a.sprite.visible=false}
-  $('windscreen').hidden=true
+  for(const a of pool)a.life=0;
+  clouds.visible=pane.visible=false
  }
- return {environment,particles,screenWeather,clear,lamp}
+ return {environment,particles,screenWeather,clear,lamp,pane,get overcast(){return overcast}}
 }

@@ -49,7 +49,7 @@ function crowd(){
   const list=part.filter(p=>p[0]===arms);if(!list.length)continue;
   const people=new T.InstancedMesh(arms?armShape:shape,arms?waving:still,list.length);
   list.forEach(([,x,y,z,w,h,d,c],i)=>{dummy.position.set(x,y,z);dummy.scale.set(w,h,d);dummy.updateMatrix();people.setMatrixAt(i,dummy.matrix);people.setColorAt(i,colour.set(c))});
-  scene.add(people)
+  scene.add(notInMirror(people))
  }
  for(let i of [-58,-33,-7,14,46,85,...corners.map(c=>c[0])]){
   const p=track[wrap(i)],s=i%2?1:-1,person=new T.Group(),still=new T.Group();scene.add(person);person.position.set(...point(i,15.85*s,.04));person.rotation.y=-p.h-s*Math.PI/2;
@@ -71,12 +71,12 @@ function crowd(){
    const cloth=box3(pole,0xc6fc62,.48,.83,0,.96,.59,.028);
    flags.push({pole,cloth,i,person})
   }
-  bake(still)
+  bake(still);notInMirror(person)
  }
  return (t,yellow)=>{
   clock.value=t;
   for(const {i,pole,cloth,person} of flags){
-   person.visible=Math.abs(separation(i*interval,near*interval))<280;
+   person.visible=Math.abs(separation(i*interval,near*interval))<280;if(!person.visible)continue;
    pole.rotation.z=.85*Math.sin(t*5+i);cloth.rotation.y=.24*Math.sin(t*7+i);
    cloth.material.color.set(yellow?0xffc400:0x54e78d)
   }
@@ -102,7 +102,7 @@ function vehicleDetails(){
  }
  for(const axle of axles){
   const m=new T.MeshBasicMaterial({color:0xff4c08,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending});
-  const o=part3(axle,new T.RingGeometry(.103,.218,32),m,Math.sign(axle.position.x)*.106,0,0,1,1,1);o.rotation.y=Math.sign(axle.position.x)*Math.PI/2;rotors.push(o)
+  const o=part3(axle,new T.RingGeometry(.103,.218,32),m,Math.sign(axle.position.x)*.106,0,0,1,1,1);o.rotation.y=Math.sign(axle.position.x)*Math.PI/2;o.layers.set(2);rotors.push(o)
  }
  const jets=new T.Group();shell.add(jets);
  const outlets={gt3:[.44,.255,2.37],aero:[.38,.247,2.65],vela:[.071,.53,2.33]};
@@ -212,7 +212,7 @@ function makeHeatHaze(){
    gl_FragColor=texture2D(frame,v+warp*f*vec2(.005,.012));
   }`});
  const pane=new T.Mesh(new T.PlaneGeometry(2,2),mat);pane.frustumCulled=false;layer.add(pane);
- return ()=>{
+ const haze=()=>{
   if(qualityKey==='lite'||phase!=='drive'||mode!==0||car.u<12||car.gas<.4||paused)return;
   renderer.getDrawingBufferSize(size);
   const pixel=V(0,activeBody==='vela'?.58:.33,activeBody==='aero'?2.8:2.5).applyMatrix4(vehicle.matrixWorld).project(cam);
@@ -222,7 +222,8 @@ function makeHeatHaze(){
   u.t.value=weekend.state.t;u.force.value=car.gas;
   renderer.copyFramebufferToTexture(at,grab);
   const clear=renderer.autoClear;renderer.autoClear=false;renderer.render(layer,lens);renderer.autoClear=clear
- }
+ };
+ haze.prepare=()=>{if(qualityKey!=='lite')renderer.compile(layer,lens)};return haze
 }
 
 // Tyre crews approach from the side and pull the actual wheel off the hub.

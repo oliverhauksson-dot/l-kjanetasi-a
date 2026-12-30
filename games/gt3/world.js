@@ -156,8 +156,8 @@ function quads(list){
  }
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('normal',new T.Float32BufferAttribute(n,3));g.setIndex(index);return g
 }
-// Grass on the verge: cards with a picture of a tuft, and close to the car real, bent blades. Both are made in pieces of
-// 50 stations when the car comes near, and thrown away again when it is gone.
+// Grass on the verge: cards with a picture of a tuft, and close to the car real, bent blades. Both come in pieces of 50 stations, made
+// when the car comes near: ten stations in each picture, in the memory of a piece that is far behind. So no picture takes longer for it.
 function plantMat(name,alpha,intensity){
  let tex=better(loader.load(assets[name]),name);tex.colorSpace=T.SRGBColorSpace;
  tex.anisotropy=compactBuild?2:4;
@@ -170,64 +170,101 @@ const card=new T.PlaneGeometry(1,1);
 const grassMats=['02c','02e'].map(n=>plantMat(n,.19,[2.1,2.65,1.45]));
 const bladeMat=new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true});
 const pitSide=(k,j)=>j>0&&(k>=N-196||k<116); // No grass where the pit lane is.
-function makeCards(start,make){
- const each=compactBuild?12:20,list=[0,1].map(j=>{
-  const mesh=new T.InstancedMesh(card,grassMats[j],50*each);
-  mesh.instanceColor=new T.InstancedBufferAttribute(new Float32Array(150*each),3);mesh.count=0;return mesh
- });
- for(let k=start;k<start+50;k++)for(let j of [-1,1]){
-  if(pitSide(k,j))continue;
-  const patch=.5+.3*Math.sin(k*.187+j)+.2*Math.cos(k*.067-j);
-  for(let m=0;m<each;m++){
-   let b=j*(8.23+6.64*make()),a=point(k,b),e=point(k+1,b),t=make(),mesh=list[m%2],i=mesh.count++;
-   let height=(.09+patch*.29)*(.51+make()*.75)*Math.min(1,(Math.abs(b)-8)*1.25);
-   if(k<120||k>N-92)height*=.5;
-   const w=height*(1.1+make()),turn=make()*Math.PI,c=Math.cos(turn),s=Math.sin(turn);
-   mesh.instanceMatrix.array.set([w*c,0,-w*s,0,0,height,0,0,s,0,c,0,a[0]+t*(e[0]-a[0]),a[1]+t*(e[1]-a[1])+.37*height,a[2]+t*(e[2]-a[2]),1],i*16);
-   mesh.instanceColor.array.set([.7+make()*.46,.75+make()*.39,.64+make()*.32],i*3)
-  }
- }
- return list
-}
-function makeBlades(start,make){
- const vs=[],col=[];
- for(let i=start;i<start+50;i++)for(let j of [-1,1]){
-  if(pitSide(i,j))continue;
-  for(let tuft=0;tuft<22;tuft++){
-   let t=make(),b=8.22+make()*6.54,clump=.54+.27*Math.sin(.24*i+1.3*b)+.2*Math.cos(.41*i-b);
-   const a=point(i,j*b),e=point(i+1,j*b);
-   let x=a[0]+t*(e[0]-a[0]),z=a[2]+t*(e[2]-a[2]),y=a[1]+t*(e[1]-a[1])-.013;
-   let h=(.057+.15*make())*(.46+clump)*Math.min(1,1.9*(b-8.15))*(i<121||i>N-110?.55:1);
-   let tint=.68+.6*make(),dry=make()>.84;
-   for(let k=0;k<3;k++){
-    let r=make()*6.283,dx=.017*Math.cos(r),dz=.017*Math.sin(r),u=x+dx*3,v=z+dz*3;
-    vs.push(u-dx,y,v-dz,u+dx,y,v+dz,u+.032+dz*3,y+h*(.64+make()*.54),v-dx*3);
-    col.push(.048,.054,.018,0,.049,.066,.019,0,tint*(dry?.45:.20),tint*(dry?.32:.26),tint*.056,0)
+// What a piece needs: fresh() makes the meshes, grow(piece, k, rand) puts the grass of one station in them, done(piece) shows it to the chip.
+const cards={
+ each:compactBuild?12:20,
+ fresh(){
+  return [0,1].map(j=>{
+   const mesh=new T.InstancedMesh(card,grassMats[j],50*this.each);
+   mesh.instanceColor=new T.InstancedBufferAttribute(new Float32Array(150*this.each),3);return mesh
+  })
+ },
+ start(piece){for(const mesh of piece.meshes)mesh.count=0},
+ grow(piece,k,rand){
+  for(let j=-1;j<2;j+=2){
+   if(pitSide(k,j))continue;
+   const p=track[wrap(k)],q=track[wrap(k+1)],patch=.5+.3*Math.sin(k*.187+j)+.2*Math.cos(k*.067-j);
+   for(let m=0;m<this.each;m++){
+    const b=j*(8.23+6.64*rand()),t=rand(),mesh=piece.meshes[m%2],i=mesh.count++;
+    let height=(.09+patch*.29)*(.51+rand()*.75)*Math.min(1,(Math.abs(b)-8)*1.25);
+    if(k<120||k>N-92)height*=.5;
+    const w=height*(1.1+rand()),turn=rand()*Math.PI,c=Math.cos(turn),s=Math.sin(turn),o=mesh.instanceMatrix.array,col=mesh.instanceColor.array;
+    const x=p.x+b*p.dx,z=-p.y-b*p.dy,y=p.z-b*p.bank;let n=i*16;
+    o[n]=w*c;o[n+2]=-w*s;o[n+5]=height;o[n+8]=s;o[n+10]=c;o[n+1]=o[n+3]=o[n+4]=o[n+6]=o[n+7]=o[n+9]=o[n+11]=0;o[n+15]=1;
+    o[n+12]=x+t*(q.x+b*q.dx-x);o[n+13]=y+t*(q.z-b*q.bank-y)+.37*height;o[n+14]=z+t*(-q.y-b*q.dy-z);
+    n=i*3;col[n]=.7+rand()*.46;col[n+1]=.75+rand()*.39;col[n+2]=.64+rand()*.32
    }
   }
- }
- let geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(vs,3));
- geo.setAttribute('color',new T.BufferAttribute(Uint8Array.from(col,v=>Math.min(255,v*255)),4,true));
- return [new T.Mesh(geo,bladeMat)]
-}
-const verge=[];
-if(!city)for(let i=0;i<N;i+=50)for(const [make,far] of compactBuild?[[makeCards,()=>34]]:[[makeCards,()=>uhd?100:qualityKey==='lite'?34:66],[makeBlades,()=>uhd?57:qualityKey==='lite'?-1:38]])
- verge.push({start:i,make,far,meshes:null});
-function nearbyGrass(){
- trimCircuit(near);let made=false;
- for(const piece of verge){
-  let d=Math.abs(piece.start+25-near);d=Math.min(d,N-d);
-  const far=piece.far(),seen=d<far;
-  // What is in sight is made now. What comes soon is made ahead, one piece in each picture.
-  if(!piece.meshes&&(seen||far>0&&d<far+40&&!made)){
-   let s=piece.start*31+7,next=()=>(s=s*16807%2147483647)/2147483647;next();
-   piece.meshes=piece.make(piece.start,next);if(!seen)made=true;
-   for(const o of piece.meshes){o.userData.foliage=true;scene.add(o)}
+ },
+ done(piece){for(const mesh of piece.meshes){mesh.instanceMatrix.needsUpdate=mesh.instanceColor.needsUpdate=true;mesh.boundingSphere=piece.round}}
+};
+const blades={
+ fresh(){
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(new Float32Array(6600*9),3));
+  g.setAttribute('color',new T.BufferAttribute(new Uint8Array(6600*12),4,true));return [new T.Mesh(g,bladeMat)]
+ },
+ start(piece){piece.count=0},
+ grow(piece,i,rand){
+  const {position,color}=piece.meshes[0].geometry.attributes,vs=position.array,col=color.array;
+  for(let j=-1;j<2;j+=2){
+   if(pitSide(i,j))continue;
+   const p=track[wrap(i)],q=track[wrap(i+1)];
+   for(let tuft=0;tuft<22;tuft++){
+    const t=rand(),b=8.22+rand()*6.54,clump=.54+.27*Math.sin(.24*i+1.3*b)+.2*Math.cos(.41*i-b),a=j*b;
+    let x=p.x+a*p.dx,y=p.z-a*p.bank,z=-p.y-a*p.dy;x+=t*(q.x+a*q.dx-x);y+=t*(q.z-a*q.bank-y)-.013;z+=t*(-q.y-a*q.dy-z);
+    const h=(.057+.15*rand())*(.46+clump)*Math.min(1,1.9*(b-8.15))*(i<121||i>N-110?.55:1),tint=(.68+.6*rand())*255,dry=rand()>.84;
+    for(let k=0;k<3;k++){
+     const r=rand()*6.283,dx=.017*Math.cos(r),dz=.017*Math.sin(r),u=x+dx*3,v=z+dz*3;let n=piece.count*9;
+     vs[n]=u-dx;vs[n+1]=y;vs[n+2]=v-dz;vs[n+3]=u+dx;vs[n+4]=y;vs[n+5]=v+dz;vs[n+6]=u+.032+dz*3;vs[n+7]=y+h*(.64+rand()*.54);vs[n+8]=v-dx*3;
+     n=piece.count++*12;
+     col[n]=12;col[n+1]=13;col[n+2]=4;col[n+4]=12;col[n+5]=16;col[n+6]=4;
+     col[n+8]=Math.min(255,tint*(dry?.45:.2));col[n+9]=Math.min(255,tint*(dry?.32:.26));col[n+10]=tint*.056
+    }
+   }
   }
-  if(!piece.meshes)continue;
-  if(d>far+160){for(const o of piece.meshes){scene.remove(o);if(o.isInstancedMesh)o.dispose();else o.geometry.dispose()}piece.meshes=null;continue}
-  for(const o of piece.meshes)o.visible=seen
+ },
+ done(piece){
+  const g=piece.meshes[0].geometry;g.attributes.position.needsUpdate=g.attributes.color.needsUpdate=true;
+  g.setDrawRange(0,piece.count*3);g.boundingSphere=piece.round
  }
+};
+const verge=[];let growing=null;
+if(!city)for(let i=0;i<N;i+=50)for(const [kind,far] of compactBuild?[[cards,()=>34]]:[[cards,()=>uhd?100:qualityKey==='lite'?34:66],[blades,()=>uhd?57:qualityKey==='lite'?-1:38]])
+ verge.push({from:i,kind,far,meshes:null,next:0,seed:0,count:0,round:null});
+const spare=new Map([[cards,[]],[blades,[]]]);
+// Lets some stations of a piece grow. True when all 50 are there.
+function grow(piece,stations){
+ if(!piece.meshes){
+  piece.meshes=spare.get(piece.kind).pop()||piece.kind.fresh().map(o=>{o.userData.foliage=true;scene.add(notInMirror(still(o)));return o});
+  for(const o of piece.meshes)o.visible=false;
+  piece.next=0;piece.seed=(piece.from*31+7)*16807%2147483647;piece.kind.start(piece);
+  if(!piece.round){
+   const m=track[piece.from+25],round=new T.Sphere(V(m.x,m.z,-m.y),0);
+   for(let k=0;k<=50;k+=10){const p=track[wrap(piece.from+k)];round.radius=Math.max(round.radius,Math.hypot(p.x-m.x,p.y-m.y,p.z-m.z)+18)}
+   piece.round=round
+  }
+ }
+ const rand=()=>(piece.seed=piece.seed*16807%2147483647)/2147483647;
+ for(const end=Math.min(50,piece.next+stations);piece.next<end;piece.next++)piece.kind.grow(piece,piece.from+piece.next,rand);
+ if(piece.next<50)return false;
+ piece.kind.done(piece);return true
+}
+function nearbyGrass(){
+ trimCircuit(near);
+ for(const piece of verge){
+  let d=Math.abs(piece.from+25-near);d=Math.min(d,N-d);
+  const far=piece.far(),seen=d<far;
+  if(piece.meshes&&d>far+75){
+   for(const o of piece.meshes)o.visible=false;
+   spare.get(piece.kind).push(piece.meshes);piece.meshes=null;if(growing===piece)growing=null
+  }
+  // What is in sight has to be there now. What comes soon grows a little in each picture.
+  const grown=piece.meshes&&piece.next>=50;
+  if(seen){if(!grown)grow(piece,50);if(growing===piece)growing=null}
+  else if(far>0&&d<far+45&&!grown&&!growing)growing=piece;
+  if(piece.meshes)for(const o of piece.meshes)o.visible=seen
+ }
+ if(growing&&grow(growing,10))growing=null
 }
 // Rocks below the mountain road.
 const rock=tiled('rock');rock.repeat.set(4,2);
@@ -281,10 +318,10 @@ for(let i=-512;i<1024;i+=32){
  grating.beginPath();grating.moveTo(i,0);grating.lineTo(i-512,512);grating.moveTo(i,0);grating.lineTo(i+512,512);grating.stroke()
 }
 const net=texture(grating);net.wrapS=net.wrapT=T.RepeatWrapping;net.repeat.set(110,1.2);net.anisotropy=8;
-const fence=new T.MeshBasicMaterial({map:net,transparent:true,depthWrite:false,side:T.DoubleSide,opacity:.78});
+const fence=new T.MeshBasicMaterial({map:net,transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,opacity:.78});
 for(let j of [-1,1]){
  let o=new T.Mesh(new T.PlaneGeometry(336,3.1),fence);
- o.rotation.y=-j*Math.PI/2;o.position.set(...point(0,15*j,3.43));o.position.z=-20;scene.add(o);
+ o.rotation.y=-j*Math.PI/2;o.position.set(...point(0,15*j,3.43));o.position.z=-20;scene.add(notInMirror(o));
  for(let i=-74;i<=94;i+=2){
   add(cube,point(i,15*j,3.4),[.082,3.24,.086],0x29303a);
   add(cube,point(i,15*j,4.96),[.068,.065,4.05],0x232935)

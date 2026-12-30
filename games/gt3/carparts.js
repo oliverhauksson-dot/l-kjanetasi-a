@@ -30,7 +30,7 @@ function carMaterial(kind,color){
  else{
   m=new T.MeshStandardMaterial({color:new T.Color(...color),side:T.DoubleSide,roughness:.55});
   if(logos[kind]){let map=loader.load(logos[kind]);if(kind==='pisteday')better(map,kind);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;m.map=map;m.color.set(0xffffff)}
-  if(kind==='glass'){glass=m;Object.assign(m,{transparent:true,opacity:.55,depthWrite:false,roughness:.18})}
+  if(kind==='glass'){glass=m;Object.assign(m,{transparent:true,opacity:.55,depthWrite:false,forceSinglePass:true,roughness:.18})}
   if(kind==='Ruby'||kind==='LED')m.emissive.copy(m.color)
  }
  return mats[kind]=m
@@ -115,9 +115,10 @@ function* eachPart({looks,parts},next,step,bits,use){
 function* buildCar(id){
  const {meta,pieces}=packs[id],list=[];
  yield* eachPart(meta.models[id],pieces(),meta.step,meta.bits,(group,kind,g,color)=>{
-  const m=carMaterial(kind,color),mesh=new T.Mesh(g,m);mesh.visible=false;
+  const m=carMaterial(kind,color),mesh=new T.Mesh(g,m);mesh.visible=mesh.matrixAutoUpdate=false; // It stands where its group stands.
   // Only the paint and the plain parts are big enough to throw a shadow.
   mesh.castShadow=m===mats.Amethyst||m===mats.Trim;mesh.receiveShadow=!m.transparent;
+  if(/^(Front|Rear) /.test(group))mesh.layers.set(2);
   groups[group].add(mesh);list.push(mesh)
  });
  carMeshes[id]=list;for(const mesh of list)mesh.visible=id===activeBody;needsFrame=true
@@ -132,4 +133,4 @@ for(const id of carFiles)if(id!==firstCar)withPack(id,async()=>{for(const _ of b
 const withCar=(id,use)=>carMeshes[id].length?use():(carWaiting[id]??=[]).push(use);
 const lcd=canvas(768,288),display=texture(lcd),screen=new T.Mesh(new T.PlaneGeometry(.274,.11),new T.MeshBasicMaterial({map:display}));screen.position.set(-.341,.733,-.253);cabin.add(screen);
 let shadow=canvas(128,128),gradient=shadow.createRadialGradient(64,64,20,64,64,64);gradient.addColorStop(0,'#000e');gradient.addColorStop(.6,'#0009');gradient.addColorStop(1,'#0000');shadow.fillStyle=gradient;shadow.fillRect(0,0,128,128);
-let shade=new T.Mesh(new T.PlaneGeometry(3.65,6.7),new T.MeshBasicMaterial({map:texture(shadow),transparent:true,depthWrite:false}));shade.rotation.x=-Math.PI/2;shade.position.y=.022;vehicle.add(shade);
+let shade=new T.Mesh(new T.PlaneGeometry(3.65,6.7),new T.MeshBasicMaterial({map:texture(shadow),transparent:true,depthWrite:false}));shade.rotation.x=-Math.PI/2;shade.position.y=.022;shade.layers.set(2);vehicle.add(shade);

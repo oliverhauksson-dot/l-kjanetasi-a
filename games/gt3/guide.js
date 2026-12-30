@@ -37,14 +37,15 @@ function racingGuide(){
  function colour(v,wet){
   if(!mesh.visible||performance.now()-painted<60)return;
   painted=performance.now();
-  const first=Math.floor(near/3)-4;
+  const first=Math.floor(near/3)-4,all=N/3;
   for(let k=0;k<130;k++){
-   const j=(first+k+N/3)%(N/3),most=speed[j*3]*(1-.13*wet),shade=shades[v>most+1?2:v>most-3.5?1:0];
+   const j=(first+k+all)%all,most=speed[j*3]*(1-.13*wet),shade=shades[v>most+1?2:v>most-3.5?1:0];
    for(let c=0;c<3;c++)shown.array.set(shade,(j*3+c)*4)
   }
+  if(first>=0&&first+130<=all)shown.addUpdateRange(first*12,130*12);else shown.clearUpdateRanges();
   shown.needsUpdate=true
  }
- let mesh=new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,transparent:true,opacity:.76,depthWrite:false}));
+ let mesh=new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,forceSinglePass:true,transparent:true,opacity:.76,depthWrite:false}));
  for(let i=0;i<N;i++)shown.array.set(shades[0],i*4);
- scene.add(mesh);mesh.visible=false;return {mesh,speed,offset,colour}
+ scene.add(notInMirror(mesh));mesh.visible=false;return {mesh,speed,offset,colour}
 }

@@ -37,9 +37,9 @@ function trafficFrame(car,z,field,cockpit){
 }
 class TrafficMixer{
  constructor(rate,loops){
-  this.rate=rate;this.loops=loops;this.seed=8712;
-  this.cars=Array.from({length:8},(_,id)=>({id,phase:0,phase2:0,low:0,air:0,left:0,right:0,cut:0,gear:-1,
-   targetL:0,targetR:0,rpm:0,pan:0,volume:0,model:"gt3",phases:loops.gt3.map(([rpm,data])=>Math.floor((id+.41)*data.length/8))}))
+  this.rate=rate;this.loops=loops;this.seed=8712;this.air=0;this.hiss=new Float32Array(128);
+  this.cars=Array.from({length:8},(_,id)=>({id,low:0,left:0,right:0,cut:0,gear:-1,
+   targetL:0,targetR:0,rpm:0,model:"gt3",targetRPM:0,coef:0,rush:0,phases:loops.gt3.map(([rpm,data])=>Math.floor((id+.41)*data.length/8))}))
  }
  set(sources){
   for(let o of this.cars)o.targetL=o.targetR=0;
@@ -62,32 +62,31 @@ class TrafficMixer{
   }
  }
  mix(left,right){
-  const step=1/this.rate;
-  for(let o of this.cars){
+  const n=left.length,step=1/this.rate,speed=24000*step,hiss=this.hiss.length===n?this.hiss:this.hiss=new Float32Array(n);
+  // One hiss of wind for all cars. Each of them starts at another place in it.
+  let seed=this.seed|0,air=this.air;
+  for(let i=0;i<n;i++){seed=Math.imul(seed,1664525)+1013904223|0;air+=(seed/2147483648-air)*step*7100;hiss[i]=air}
+  this.seed=seed;this.air=air;
+  for(const o of this.cars){
    if(o.left+o.right+o.targetR+o.targetL<.0001)continue;
    // Two adjacent RPM recordings blend as the driver accelerates.
    const loops=this.loops[o.model];
-   let k=o.rpm<loops[1][0]?0:o.rpm<loops[2][0]?1:2;
-   const [low,a]=loops[k],[high,b]=loops[k+1];
-   let x=o.phases[k],y=o.phases[k+1];
-   for(let i=0;i<left.length;i++){
-    o.rpm+=(o.targetRPM-o.rpm)*step*34;
-    let f=Math.min(1,Math.max(0,(o.rpm-low)/(high-low)));
-    let j=x|0,l=y|0;
-    let s=a[j]+(a[j+1]-a[j])*(x-j),t=b[l]+(b[l+1]-b[l])*(y-l);
-    x+=24000*step*o.rpm/low;y+=24000*step*o.rpm/high;
-    if(x>=a.length-1)x-=a.length-1;if(y>=b.length-1)y-=b.length-1;
-    this.seed=(Math.imul(this.seed,1664525)+1013904223)>>>0;
-    let noise=this.seed/2147483648-1;
-    o.air+=(noise-o.air)*step*7100;
-    let cut=o.cut>0?1-.79*Math.sin(o.cut*34.9066):1;
-    o.cut=Math.max(0,o.cut-step);
-    let wave=((1-f)*s+f*t)*cut+.26*o.rush*o.air;
-    o.low+=o.coef*(wave-o.low);
-    o.left+=(o.targetL-o.left)*step*41;o.right+=(o.targetR-o.right)*step*41;
-    left[i]+=o.low*o.left;right[i]+=o.low*o.right
+   const k=o.rpm<loops[1][0]?0:o.rpm<loops[2][0]?1:2;
+   const [slow,a]=loops[k],[fast,b]=loops[k+1],endA=a.length-1,endB=b.length-1,part=1/(fast-slow);
+   const goal=o.targetRPM,coef=o.coef,wind=.26*o.rush,goalL=o.targetL,goalR=o.targetR,glide=step*34,fade=step*41,stepA=speed/slow,stepB=speed/fast;
+   let x=o.phases[k],y=o.phases[k+1],rpm=o.rpm,cut=o.cut,low=o.low,l=o.left,r=o.right,h=o.id*17%n;
+   for(let i=0;i<n;i++){
+    rpm+=(goal-rpm)*glide;
+    let f=(rpm-slow)*part;if(f<0)f=0;else if(f>1)f=1;
+    const p=x|0,q=y|0,s=a[p]+(a[p+1]-a[p])*(x-p),t=b[q]+(b[q+1]-b[q])*(y-q);
+    x+=stepA*rpm;y+=stepB*rpm;if(x>=endA)x-=endA;if(y>=endB)y-=endB;
+    let wave=s+f*(t-s);
+    if(cut>0){wave*=1-.79*Math.sin(cut*34.9066);cut-=step}
+    low+=coef*(wave+wind*hiss[h]-low);if(++h===n)h=0;
+    l+=(goalL-l)*fade;r+=(goalR-r)*fade;
+    left[i]+=low*l;right[i]+=low*r
    }
-   o.phases[k]=x;o.phases[k+1]=y
+   o.phases[k]=x;o.phases[k+1]=y;o.rpm=rpm;o.cut=Math.max(0,cut);o.low=low;o.left=l;o.right=r
   }
  }
 }

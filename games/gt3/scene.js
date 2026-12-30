@@ -1,6 +1,14 @@
 // The stage: camera, renderer, light, sky, and the empty car the models are hung on.
 const T=THREE,$=id=>document.getElementById(id),V=(...a)=>new T.Vector3(...a);
-const scene=new T.Scene(),cam=new T.PerspectiveCamera(62,1,.045,4700);
+// Writes on the page only what has changed. Every change costs the browser time, also when the words stay the same.
+const say=(id,text)=>{const o=$(id);text=String(text);if(o.textContent!==text)o.textContent=text};
+// Layers say which camera sees a thing. 0: all of them. 1: not the mirrors (small things that nobody misses there).
+// 2: not from the driver's seat (the wheels and the shade of the own car). 4 and 5: rivals close by. With light graphics the mirrors show
+// simple ones (4), all other pictures those with all their parts (5).
+const notInMirror=o=>{o.traverse(part=>part.layers.set(1));return o};
+// For things that never move: their place is worked out once and not again in every picture.
+const still=o=>{o.updateMatrixWorld(true);o.matrixWorldAutoUpdate=false;return o};
+const scene=new T.Scene(),cam=new T.PerspectiveCamera(62,1,.045,4700);for(const layer of [1,2,5])cam.layers.enable(layer);
 const renderer=new T.WebGLRenderer({canvas:$('view'),antialias:false,powerPreference:'high-performance'});
 resize();addEventListener('resize',resize);
 // Makes the shaders of a thing before it is seen, all at the same time where the browser can, so that nothing stands still for them.
