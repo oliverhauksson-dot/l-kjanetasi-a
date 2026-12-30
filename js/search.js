@@ -194,7 +194,7 @@
     const top = bar.getBoundingClientRect().top;
     if (lifted || (top >= 0 && (top <= 90 || room() >= Math.min(400, drop.scrollHeight)))) return;
     lifted = true;
-    bar.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    requestAnimationFrame(() => bar.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })); // In the next frame: a browser may scroll to the typed letter itself first, and that would stop this.
   }
   let due = 0;
   const refit = () => { if (!drop.hidden && !due) due = requestAnimationFrame(() => { due = 0; fit(); }); };
