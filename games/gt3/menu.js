@@ -17,7 +17,7 @@ const menu=(()=>{
   // With the mouse or a finger nothing gets the focus: on an iPhone that would open a list.
   if(byKeys())(home?row:name==='race'?$('start'):pages[name].querySelector('select,.go')).focus({preventScroll:true});
   if(was!==name){
-   cut();
+   cut();stopWaiting();
    if(!calm){
     const move=(el,frames,time)=>el.animate(frames,{duration:time,easing:'cubic-bezier(.2,.8,.2,1)'});
     move(pages[name],[{opacity:0,transform:`translateX(${home?-28:28}px)`},{opacity:1,transform:'none'}],260);

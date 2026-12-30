@@ -150,9 +150,10 @@ withPack('rivals',async({pieces})=>{
  }
  rivalsReady=true;rivalsWaiting?.();rivalsWaiting=null
 });
-// A race needs the rivals and the car that was picked. START waits for them, if they are still on their way.
+// A race needs the rivals and the car that was picked. START waits for them, if they are still on their way, until another page is opened.
 function whenHere(use){
- const id=$('modelChoice').value,wait=()=>{
+ const id=$('modelChoice').value,mine=++waits,wait=()=>{
+  if(mine!==waits)return;
   if(!carMeshes[id].length)withCar(id,wait);
   else if(!rivalsReady&&$('session').value!=='solo')rivalsWaiting=wait;
   else{waiting=false;finishWork();tune();use();return}
@@ -160,7 +161,8 @@ function whenHere(use){
  };
  wait()
 }
-let waiting=false;
+let waiting=false,waits=0;
+function stopWaiting(){if(waiting){waits++;waiting=false;tune()}}
 function hideRivals(){for(const o of opponents)if(o)o.visible=false;fleet.begin();fleet.end()}
 function buildRivals(bots=field.bots){
  for(const bot of bots){
