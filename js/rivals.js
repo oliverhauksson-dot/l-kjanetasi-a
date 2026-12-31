@@ -288,9 +288,10 @@
     return button('rvrow', kids, tap, { 'aria-pressed': String(pick === o.g), 'data-k': o.g,
       'aria-label': title(o.g) + '. You: ' + (o.x === null ? 'no score' : num(o.g, o.x)) + (them ? '. ' + them + ': ' + (o.y === null ? 'no score' : num(o.g, o.y)) : '') + '. ' + n + (n === 1 ? ' try left' : ' tries left') });
   }
-  // The first three of a group, the best one in the middle. rows: { name, place, points }. fish: who wears it. tap(name): what a tap on one does.
-  function podium(rows, fish, tap) {
-    return el('div', { class: 'rvpod' }, ...[0, 1, 2].map((i) => {
+  // The first three of a group, the best one in the middle, or both of two players. rows: { name, place, points }. all: how many players there are.
+  // fish: who wears it. tap(name): what a tap on one does.
+  function podium(rows, all, fish, tap) {
+    return el('div', { class: 'rvpod' + (all < 3 ? ' two' : '') }, ...[0, 1, 2].slice(0, all).map((i) => {
       const o = rows[i], cls = 'rvspot' + (o && o.name === me.name ? ' me' : '');
       if (!o) return el('div', { class: cls }, el('span', { class: 'rvring none' }, '?'));
       const kids = [el('span', { class: 'rvring p' + o.place + (fish.includes(o.name) ? ' fish' : '') }, A.pic(o.name, see.pics[o.name]), el('i', null, String(o.place))),
@@ -352,14 +353,14 @@
   const linkOn = (b) => b.dataset.link || link();
   function inviteGroup(c, alt) {
     const words = 'INVITE PLAYERS', free = see.crowd - c.players.length;
-    const b = button('rvgo' + (alt ? ' alt' : ''), [words, el('small', null, free === 1 ? 'Room for 1 more' : 'Room for ' + free + ' more')],
+    const b = button('rvgo' + (alt ? ' alt' : ''), [words, el('small', null, free + ' more can join')],
       () => share('Join my group in Jurtu Rivals! Five games, three tries each, one week.', b, words), { 'data-k': 'invite-group', 'data-link': groupLink(c) });
     return b;
   }
   // The button to make a group. Everybody can have one of their own.
   function groupButton() {
     if (!see.crowd || groups().some((c) => c.owner === me.name)) return '';
-    const b = button('rvgo alt', ['MAKE A GROUP', el('small', null, 'Up to ' + see.crowd + ' players')], () => makeGroup(b), { 'data-k': 'make' });
+    const b = button('rvgo alt', ['MAKE A GROUP', el('small', null, '2 to ' + see.crowd + ' players')], () => makeGroup(b), { 'data-k': 'make' });
     return b;
   }
 
@@ -539,7 +540,7 @@
       button('rvgo', 'TRY AGAIN', () => { offline = false; paint(); refresh(); }), el('a', { class: 'rvgo alt', href: A.root }, 'PLAY OTHER GAMES')],
 
     start: () => [vs(side('?', face, 'me', 'YOU'), word('VS'), side('', '', 'none', 'YOUR FRIEND')),
-      ...(plan().crowd ? [lead('Challenge your friends!', 'Five games, three tries in each, one week. Play one friend, or make a group of up to ' + plan().crowd + '.'), five(), form('LET\'S GO')]
+      ...(plan().crowd ? [lead('Challenge your friends!', 'Five games, three tries in each, one week. Play one friend, or a group of 2 to ' + plan().crowd + ' players.'), five(), form('LET\'S GO')]
         : [lead('Challenge a friend!', 'Five games, three tries in each. Who wins the most games wins the week.'), five(), form('MAKE MY LINK')])],
 
     invited() {
@@ -587,8 +588,8 @@
       const tap = (name) => (name === me.name ? pickPic : () => { peek = peek === name ? '' : name; paint(); });
       const who = c.players.find((p) => p.name === peek && p.name !== me.name), under = who ? versus(who, tries, c, boss) : null, high = t.rows.slice(0, 3);
       const mid = el('p', { class: 'rvname' }, el('b', null, boss ? 'Your group' : nameOf(c)), el('span', null, c.players.length + ' players' + (t.mine ? '. You are ' + nth(t.mine.place) + '.' : '')));
-      const top = lone ? [lead('Your group is ready!', 'Send the link to your friends. Up to ' + see.crowd + ' can play, and everyone who opens it can join.'), inviteGroup(c), addFriends(c)]
-        : [mid, podium(high, fish, tap), under && high.some((o) => o.name === peek) ? under : '', ...shortLadder([...t.rows.slice(3), ...t.idle.sort((x, y) => (y.name === me.name) - (x.name === me.name))], c.players.length, fish, tap, under), free ? inviteGroup(c, true) : '', addFriends(c)];
+      const top = lone ? [lead('Your group is ready!', 'Send the link to your friends. Every number of players from 2 to ' + see.crowd + ' is good.'), inviteGroup(c), addFriends(c)]
+        : [mid, podium(high, c.players.length, fish, tap), under && high.some((o) => o.name === peek) ? under : '', ...shortLadder([...t.rows.slice(3), ...t.idle.sort((x, y) => (y.name === me.name) - (x.name === me.name))], c.players.length, fish, tap, under), free ? inviteGroup(c, true) : '', addFriends(c)];
       const nudge = () => { const b = button('rvgo', ['REMIND YOUR GROUP'], () => share((t.mine ? 'I am ' + nth(t.mine.place) + ' in our Jurtu Rivals group. ' : '') + 'Play your tries before Sunday is over!', b, 'REMIND YOUR GROUP'), { 'data-k': 'nudge', 'data-link': groupLink(c) }); return b; };
       const waiting = c.players.some((p) => p.name !== me.name && left(p.tries) > 0);
       return [tabs(), ...top, rows(t.games.map((o) => row(o, [(tries[o.g] || []).length], () => { pick = o.g; A.load(cardOf(o.g).dataset.game).catch(() => {}); paint(); }))),
@@ -604,7 +605,7 @@
       const hat = !low.length || ago(p.week) > 1 ? '' : low.includes(me.name) ? ' You wear the fish this week.' : ' ' + names(low) + (low.length > 1 ? ' wear' : ' wears') + ' the fish this week.';
       const cheer = won && partied !== mark(p); partied = mark(p);
       const b = button('rvgo', 'PLAY THIS WEEK', () => { seen(p); turnTo('', p.group); note = ''; paint(true); }, { 'data-k': 'rematch' });
-      return [el('h2', { class: 'rvhead' + (won ? '' : low.includes(me.name) ? ' lost' : ' draw') }, head), podium(best3, low),
+      return [el('h2', { class: 'rvhead' + (won ? '' : low.includes(me.name) ? ' lost' : ' draw') }, head), podium(best3, all.length, low),
         lead('', (ago(p.week) > 1 ? 'Two weeks ago. ' : '') + 'You came ' + nth(own.place) + ' of ' + all.length + (c ? ' in ' + nameOf(c) : '') + '.' + hat),
         prizes(p.got || []), ladder(all.slice(3), low), el('div', { class: 'rvstick' }, b),
         el('div', { class: 'rvmore' }, button('rvalso', 'Not now', () => { seen(p); note = ''; paint(true); })), cheer ? party() : ''];
