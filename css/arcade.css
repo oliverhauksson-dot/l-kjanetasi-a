@@ -306,93 +306,82 @@ input.pin::placeholder { -webkit-text-security: none; }
 .mc.up .front-face { transform: rotateY(360deg); }
 .mc.done .front-face { border-color: var(--lime); background: #26331f; }
 
-/* Higher or Lower (js/games/higherlower.js). Two cards side by side; the row slides left after a right guess. */
-.hl { --hlgap: 12px; display: flex; flex-direction: column; gap: 12px; padding: 16px; min-height: 440px; }
-.hltitle { margin: 0; text-align: center; color: var(--muted); font-size: 13px; }
-.hltag { margin: 0; text-align: center; font: 11px/1.4 var(--display); color: var(--c); letter-spacing: 1px; }
-.hlview { overflow: hidden; transition: opacity .25s; }
-.hlview.out { opacity: 0; }
-.hlview.swap { animation: hlin .35s ease-out; }
-@keyframes hlin { from { opacity: 0; transform: translateY(10px); } }
-.hlrow { display: flex; gap: var(--hlgap); }
+/* Higher or Lower (js/games/higherlower.js). It fills the screen (fills, see fit() in js/arcade.js): two big cards, side by side on a
+   wide screen and one above the other on an upright one. After a right guess the row moves on by one card.
+   All sizes come from the room there is (cqw and cqh: a hundredth of the card's width and height), so it works from a small phone to a big screen. */
+.game.fills .hud { max-width: none; }
+.game.full.fills .stage { border: 0; box-shadow: none; background: none; } /* No frame around it: the cards get that room. */
+.hl { --hlgap: 14px; container: hl / size; display: flex; flex-direction: column; gap: 12px; height: 560px; }
+.hlview { container: hlview / size; flex: 1 1 0; min-height: 0; overflow: hidden; }
+.hlrow { display: flex; gap: var(--hlgap); height: 100%; }
+@container hlview (max-aspect-ratio: 6 / 5) { .hlrow { flex-direction: column; } }
 .hlc {
-  flex: 0 0 calc(50% - var(--hlgap) / 2); container-type: inline-size;
-  display: grid; justify-items: center; align-content: center; gap: 8px; padding: 18px 8px; min-height: 230px; text-align: center;
-  background: var(--panel); border: 2px solid var(--line); border-radius: 10px; transition: border-color .2s, background-color .2s;
+  container: hlc / size; flex: 0 0 calc(50% - var(--hlgap) / 2); position: relative; display: flex; flex-direction: column; overflow: hidden;
+  background: var(--panel); border: 2px solid var(--line); border-radius: 12px; transition: border-color .2s;
 }
-.hlc + .hlc { border-style: dashed; }
-.hlc.ok { border: 2px solid var(--lime); background: #26331f; }
-.hlc.bad { border: 2px solid var(--pink); background: #3a1a2a; }
-.hle { font-size: 46px; line-height: 1; }
-.hlimg { width: 92px; height: 92px; object-fit: cover; object-position: 50% 20%; border-radius: 10px; background: var(--line); }
-/* PHOTOS: wide in the questions file (places, not faces): the photo is as wide as the card. */
-.hlc.wide { padding-top: 10px; align-content: start; } /* From the top, so the two photos line up whatever the text under them. */
-.hlc.wide .hlimg { width: min(100%, 260px); height: auto; aspect-ratio: 3 / 2; object-position: 50% 50%; }
-/* PHOTOS: big in the questions file (the artists of songs): a big square photo, and the emoji of a card without one gets a box just as big. */
-.hlc.large { padding-top: 10px; align-content: start; }
-.hlc.large .hlimg, .hlc.large .hle { width: min(100%, 150px); height: auto; aspect-ratio: 1; }
-.hlc.large .hlv { font-size: min(20px, calc(125cqw / var(--len, 6))); } /* "1.23 billion" has narrow letters, so it can be bigger. */
-.hlc.large .hle { display: grid; place-content: center; font-size: 56px; border-radius: 10px; background: linear-gradient(150deg, #3a3052, #1c1629); }
-@media (max-height: 640px) { .hlc.large .hlimg, .hlc.large .hle { width: 84px; } .hlc.large .hle { font-size: 40px; } }
-.hlcred { font-size: 9px; line-height: 1.3; color: var(--muted); text-decoration: none; opacity: .8; overflow-wrap: anywhere; }
+.hlc.ok { border-color: var(--lime); }
+.hlc.bad { border-color: var(--pink); }
+/* The picture: the emoji, and the photo on top of it when it has loaded. */
+.hlp { position: relative; flex: 1 1 0; min-height: 0; display: grid; place-items: center; overflow: hidden; background: linear-gradient(150deg, #3a3052, #1c1629); }
+.hle { font-size: min(34cqw, 38cqh); line-height: 1; }
+.hlimg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 45%; opacity: 0; transition: opacity .2s; }
+.hlimg.on { opacity: 1; }
+.hlimg.tall { object-position: 50% 18%; } /* Higher than wide, mostly a person: the head stays in the picture. */
+.hlimg.top { object-position: 50% 0; } /* top in the questions file: something at the upper edge must not be cut off. */
+/* whole in the questions file (things you can buy, paintings, towers): the whole photo on white, so no end of a game console is cut off. */
+.hlc.whole .hlimg { object-fit: contain; object-position: 50% 50%; padding: 1.5%; background: #fff; }
+.hlcred {
+  position: absolute; top: 6px; right: 6px; max-width: calc(100% - 12px); padding: 2px 7px; border-radius: 6px; background: rgba(13, 10, 21, .6);
+  font-size: 10px; line-height: 1.4; color: #e8e2f2; text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
 .hlcred:hover { text-decoration: underline; }
-.hln { font: 600 15px/1.3 var(--body); min-height: 2.6em; display: grid; place-content: center; overflow-wrap: anywhere; }
-.hln small { display: block; font-weight: 400; font-size: 11px; color: var(--muted); margin-top: 2px; }
-.hlv { font: min(20px, calc(92cqw / var(--len, 6))) / 1.2 var(--display); color: var(--amber); font-variant-numeric: tabular-nums; }
-.hlu { font-size: 12px; color: var(--muted); }
-.hlask { margin: 0; text-align: center; font-size: 14px; color: var(--muted); }
+/* Under the picture: the name, and below it the small line and the price tag. */
+.hlt { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 4px 12px; padding: clamp(6px, 2.4cqh, 14px) clamp(9px, 3cqw, 18px) clamp(8px, 2.6cqh, 16px); }
+.hln {
+  grid-column: 1 / -1; font: 700 clamp(15px, min(5.4cqw, 9cqh), 34px) / 1.18 var(--body); overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+}
+.hls { align-self: center; font-size: clamp(11px, min(3.5cqw, 5.4cqh), 18px); line-height: 1.3; color: #cfc6e0; }
+/* A photo in a wide card fills it, with the words on its lower end. */
+@container hlc (min-aspect-ratio: 5 / 4) {
+  .hlc:not(.whole, .drawn) .hlp { position: absolute; inset: 0; }
+  .hlc:not(.whole, .drawn) .hlt { position: absolute; inset: auto 0 0; padding-top: 34px; background: linear-gradient(transparent, rgba(13, 10, 21, .78) 40%, rgba(13, 10, 21, .92)); }
+}
+/* The price is on a yellow price tag, with a point and a hole on the left. All tags are equally wide, so nothing moves when the price
+   shows. --one and --two are how wide the price is on one line and on two, so a long price gets smaller letters and fits. */
+.hlprice {
+  --tag: min(47cqw, 330px); --big: clamp(15px, min(7cqw, 11.5cqh), 46px); --len: var(--two, 2);
+  box-sizing: border-box; width: var(--tag); min-height: calc(var(--big) * 1.62 + 8px); padding: 4px .5em 4px 1.15em; border-radius: 0 7px 7px 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; white-space: nowrap;
+  font: min(var(--big), calc(var(--tag) / (var(--len) + 1.75))) / 1.05 var(--display); font-variant-numeric: tabular-nums; color: #1d1503;
+  background: radial-gradient(circle at .8em 50%, rgba(29, 21, 3, .85) .16em, transparent .2em) var(--gold);
+  clip-path: polygon(.62em 0, 100% 0, 100% 100%, .62em 100%, 0 50%);
+}
+.hlprice small { font-size: .52em; line-height: 1.15; }
+@container hlc (min-width: 480px) { .hlprice { --len: var(--one, 2); min-height: calc(var(--big) + 18px); flex-direction: row; align-items: baseline; align-content: center; flex-wrap: wrap; gap: 0 .3em; } }
+/* A narrow card (a small phone held sideways): the price tag gets a line of its own. */
+@container hlc (max-width: 270px) { .hlt { grid-template-columns: minmax(0, 1fr); } .hlprice { --tag: min(calc(100cqw - 22px), 190px); } }
+.hlc.ok .hlprice { background-color: var(--lime); animation: hltag .3s ease-out; }
+.hlc.bad .hlprice { background-color: var(--pink); }
+@keyframes hltag { 40% { transform: scale(1.08) rotate(-2deg); } }
+@media (prefers-reduced-motion: reduce) { .hlc.ok .hlprice { animation: none; } .hlimg { transition: none; } }
+.hlask { flex: none; max-width: none; margin: 0; text-align: center; font-size: clamp(12px, min(max(13px, 2.6cqh), 3.5cqw), 19px); line-height: 1.3; color: #cfc6e0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hlask b { color: var(--ink); }
-.hlbtns { display: grid; grid-template-columns: 1fr 1fr; gap: var(--hlgap); }
+.hlbtns { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: var(--hlgap); width: min(100%, 820px); margin: 0 auto; padding-bottom: 4px; /* The buttons' edge. */ }
 .hlb {
-  font: 13px/1 var(--display); color: #15111f; border: 0; border-radius: 6px; padding: 18px 8px; cursor: pointer;
+  min-height: clamp(44px, 9.5cqh, 72px); font: clamp(13px, 2.6cqh, 20px) / 1 var(--display); color: #15111f; border: 0; border-radius: 8px; padding: 0 10px; cursor: pointer;
   box-shadow: 0 4px 0 rgba(0, 0, 0, .45); touch-action: manipulation;
 }
 .hlb.hi { background: var(--lime); }
 .hlb.lo { background: var(--pink); }
-/* Small phones held upright (iPhone SE): HIGHER and LOWER must always fit, because the screen can't scroll during a game. */
-@media (max-height: 640px) and (orientation: portrait) {
-  .hl { padding: 10px 12px; gap: 8px; min-height: 0; }
-  .hltitle, .hlask { display: none; }
-  .hlc { gap: 4px; padding-bottom: 8px; }
-  .hln { min-height: 0; font-size: 14px; line-height: 1.2; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; }
-}
-@media (max-height: 500px) and (orientation: portrait) {
-  .hlc { min-height: 0; }
-  .hln { font-size: 13px; -webkit-line-clamp: 3; }
-  .hlc.wide .hlimg { width: auto; height: 64px; }
-  .hlc.large .hlimg, .hlc.large .hle { width: 64px; }
-}
-/* A phone turned sideways (or any short window): smaller cards, so the cards and both buttons fit without scrolling. */
-@media (max-height: 520px) and (orientation: landscape) {
-  .hl { min-height: 0; padding: 10px 12px; gap: 8px; --hlgap: 10px; }
-  .hltitle { display: none; }
-  .hlc { min-height: 0; padding: 6px; gap: 2px; }
-  .hle { font-size: 26px; }
-  .hlimg { width: 52px; height: 52px; }
-  .hlc.wide { padding-top: 6px; }
-  .hlc.wide .hlimg { width: auto; height: 70px; }
-  .hlc.large { padding-top: 6px; }
-  .hlc.large .hlimg, .hlc.large .hle { width: 62px; }
-  .hlc.large .hle { font-size: 30px; }
-  .hln { min-height: 0; font-size: 13px; line-height: 1.2; }
-  .hlu { font-size: 11px; }
-  .hlask { font-size: 13px; }
-  .hlb { padding: 12px 8px; }
-}
-/* Set by squeeze() in js/games/higherlower.js when the two buttons would not fit on the screen. */
-.hl.tight { min-height: 0; padding: 10px 12px; gap: 8px; }
-.hl.tight .hltitle, .hl.tight .hlask { display: none; }
-.hl.tight .hlc { min-height: 0; gap: 3px; padding-bottom: 6px; }
-.hl.tight .hln { min-height: 0; font-size: 13px; line-height: 1.2; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
-.hl.tighter { padding: 6px 10px; gap: 6px; }
-.hl.tighter .hln { -webkit-line-clamp: 2; }
-.hl.tighter .hlc.large .hlimg, .hl.tighter .hlc.large .hle, .hl.tighter .hlimg { width: 44px; height: 44px; font-size: 24px; }
-.hl.tighter .hlb { padding: 10px 8px; }
 .hlb:active, .hlb.picked { transform: translateY(2px); box-shadow: 0 2px 0 rgba(0, 0, 0, .45); }
-.hlb.picked { outline: 3px solid var(--ink); outline-offset: 2px; }
-.hlb:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
-.hlmsg { margin: auto; text-align: center; color: var(--muted); max-width: 34ch; }
-.hlwarn { display: grid; gap: 4px; font-size: 12px; color: var(--amber); border: 1px dashed var(--amber); border-radius: 6px; padding: 10px; }
+.hlb.picked { outline: 3px solid var(--ink); outline-offset: -3px; }
+.hlb:focus-visible { outline: 3px solid var(--amber); outline-offset: -3px; }
+@container hl (max-height: 420px) { .hlask { display: none; } } /* A phone held sideways: the cards need the room more. */
+@media (max-width: 560px), (max-height: 520px) { .hl { --hlgap: 8px; gap: 8px; } }
+@media (max-width: 560px) and (orientation: portrait) { .game.full.fills { padding-inline: 8px; } } /* A phone: the photos go nearly to the edges. */
+.hlmsg { margin: auto; display: grid; justify-items: center; gap: 14px; text-align: center; color: var(--muted); max-width: 34ch; }
+.hlwarn { position: absolute; inset: auto 0 0; z-index: 2; max-height: 40%; overflow: auto; display: grid; gap: 4px; font-size: 12px; color: var(--amber); background: #0d0a15; border: 1px dashed var(--amber); border-radius: 6px; padding: 10px; }
 
 /* Daily Challenge box on the front page and on Word Ladder's page (_includes/daily-box.html). */
 .daily {
@@ -1076,9 +1065,10 @@ html.ticking body { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)
 html.touchui .game.full { gap: 10px; }
 html.touchui .game.full .hint { display: none; }
 html.touchui .game.full .hud { flex-wrap: nowrap; gap: 8px; min-width: 0; }
-/* The bar's min-width: 0 lets a long game name shrink (it ends in "…") on a narrow phone. Without it the full name
-   set the width of the whole game screen, so Tower Defense and other long names pushed the game and the sound button
-   off the right edge of 320-360 px wide phones. */
+/* The bar's min-width: 0 lets a long game name go on two or three lines (Higher or Lower: Price Edition) on a narrow
+   phone: they are no higher than the round buttons, so the bar stays the same. Without it the full name set the width
+   of the whole game screen, so Tower Defense and other long names pushed the game and the sound button off the right
+   edge of 320-360 px wide phones. */
 html.touchui .game.full .hud .back, html.touchui .game.full .hud .sound, html.touchui .game.full .hud .pausebtn {
   flex: none; width: 44px; height: 44px; min-width: 0; padding: 0; border-radius: 50%; font-size: 0; letter-spacing: 0;
   color: var(--ink); cursor: pointer; background: rgba(255, 255, 255, .06) center / 22px 22px no-repeat;
@@ -1091,7 +1081,7 @@ html.touchui .game.full .hud .sound { order: 4; background-image: url("data:imag
 html.touchui .game.full .hud .sound[aria-pressed="false"] { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23d5e6ff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 9.5h3.2L11.5 6v12l-4.3-3.5H4z' fill='%23d5e6ff' stroke-width='1.6'/%3E%3Cpath d='M15.5 9.5l5 5M20.5 9.5l-5 5'/%3E%3C/svg%3E"); opacity: .7; }
 html.touchui .game.full .hud .pausebtn[hidden] { display: none; }
 html.touchui .game.full .hud .back:active, html.touchui .game.full .hud .sound:active, html.touchui .game.full .hud .pausebtn:active { background-color: rgba(255, 255, 255, .2); }
-html.touchui .game.full .hud h2 { order: 1; flex: 1 1 0; min-width: 0; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html.touchui .game.full .hud h2 { order: 1; flex: 1 1 0; min-width: 0; font-size: 11px; line-height: 1.25; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
 html.touchui .game.full .hud .stat { order: 2; flex: none; gap: 3px; }
 html.touchui .game.full .hud .stat span { font-size: 9px; letter-spacing: 0; white-space: nowrap; }
 html.touchui .game.full .hud .stat b { font-size: 14px; }
@@ -1248,7 +1238,7 @@ html:not(.row-recent) .w-recent, .no-trending .w-trending, .no-new .w-new { disp
 .tile:focus-visible .tpic { outline: 3px solid var(--amber); outline-offset: 2px; }
 .tname {
   font: 10px/1.4 var(--display); color: var(--ink); overflow: hidden; padding-bottom: .25em; margin-bottom: -.25em; /* Room for the tails of g, y and p. */
-  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical;
 }
 .tnew, .tup {
   position: absolute; top: 7px; left: 7px; padding: 4px 6px; border-radius: 5px;
