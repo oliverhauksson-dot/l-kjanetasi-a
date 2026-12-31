@@ -841,7 +841,7 @@
     pickTrack(dir) { this.ti = (this.ti + dir + TRACKS.length) % TRACKS.length; this.menuT = 0; if (Arcade.best) Arcade.best(this.boardId); sfx.tone(520, 0.05, 'square', 0.03); },
     go() { if (this.phase !== 'menu' || !this.ready()) return; this.begin(); },
     // Ready when the 3D track for the chosen layout has been built (or there is no 3D, in tests).
-    ready() { return window.GP_NO_3D || (S && S.ti === this.ti); },
+    ready() { return window.GP_NO_3D || (S && S.on && S.ti === this.ti); },
     // A finger or click on the game: buttons in the menu, on the results and while racing.
     touch(kind, id, p) {
       if (kind === 'down') this.keyGas = false;
@@ -1138,7 +1138,8 @@
         if (this.buildAsk !== want) { this.buildAsk = want; return this.loading(building, false, ready3d()); }
         buildScene(track(want), want);
       }
-      const on = ready3d(R, S.scene, S.cam, () => this.picture()); if (on < 1) return this.loading(building, false, on);
+      const on = ready3d(R, S.scene, S.cam, () => this.picture()); S.on = on === 1;
+      if (on < 1) return this.loading(building, false, on);
       this.ui = [];
       this.picture();
       if (MENUS.has(this.phase)) {
