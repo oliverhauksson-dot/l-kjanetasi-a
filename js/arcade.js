@@ -385,7 +385,7 @@
   function setScore(v) {
     if (phase === 'play' && v > lastScore && !game.quietScore) { sfx.point(); popScore(); }
     lastScore = v; showNum(scoreEl, v);
-    if (trying && phase === 'play') trying.so(...soFar());
+    if (trying && phase === 'play') { const goal = trying.goal; trying.so(...soFar()); if (trying.goal !== goal) paintNames(); }
   }
   // The score number jumps up a little and settles back each time it goes up.
   let scoreTw = null;
@@ -1888,14 +1888,14 @@
   }
 
   /* ---------- A try in Jurtu Rivals ----------
-     On the Rivals page (js/rivals.js) a game is played as one of the three tries in a match with a friend. That page opens it with
+     On the Rivals page (js/rivals.js) a game is played as one of the three tries in a match with friends. That page opens it with
      Arcade.openTry(gid, t), and t says what happens:
        name                 stands in front of the game's title, like "Try 2/3" (short: a phone has little room there)
        goal                 { name, score }: the friend's score, shown at the top as the one to beat. Or null
        start()              asks the server for a try. Only once the game is here, so a download that fails never costs one.
                             Resolves to { run, seed }: the game's ticket ("Real games only" above) and its dice. Or { error }
        began()              the game starts (after the first tap, if it waits for one): the try is used now
-       so(score, sum)       the score so far, every time it changes
+       so(score, sum)       the score so far, every time it changes. It may put another goal there
        over(end, show)      the game is over: { score, sum, title, text }. show({ title, text, box, next, back }) fills the Game over
                             box, now and again when the server has answered. next: the button for another try ('' for none)
        left(score, sum)     the player stopped in the middle, with this many points (null: nothing that counts). Not called before began()

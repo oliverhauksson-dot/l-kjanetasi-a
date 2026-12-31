@@ -231,7 +231,7 @@ CREATE TABLE IF NOT EXISTS talkblocks (owner TEXT PRIMARY KEY, at INTEGER NOT NU
 CREATE TABLE IF NOT EXISTS talkpush (owner TEXT PRIMARY KEY, url TEXT NOT NULL, at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS talkset (k TEXT PRIMARY KEY, v TEXT NOT NULL);
 
--- Jurtu Rivals: a match between two friends that lasts a week (GET and POST /api/rivals). worker.js makes these tables by itself too, and
+-- Jurtu Rivals: a match that lasts a week, between two friends or in a group (GET and POST /api/rivals). worker.js makes these tables by itself too, and
 -- says at "Jurtu Rivals" what is in them. week is always a Monday, like '2026-12-28'.
 -- The profile pics. They are also shown on the leaderboards.
 CREATE TABLE IF NOT EXISTS pics (
@@ -271,3 +271,37 @@ CREATE TABLE IF NOT EXISTS rivaltries (
 ) WITHOUT ROWID;
 -- name wants no more matches with other.
 CREATE TABLE IF NOT EXISTS rivaloff (name TEXT NOT NULL, other TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (name, other)) WITHOUT ROWID;
+-- Groups of up to 12 players. done is the newest week whose results are written down.
+CREATE TABLE IF NOT EXISTS rivalgroups (
+  id TEXT PRIMARY KEY,
+  code TEXT NOT NULL UNIQUE,       -- the code in its link
+  owner TEXT NOT NULL,             -- who made it
+  at INTEGER NOT NULL,
+  done TEXT NOT NULL
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS rivalgroups_by_owner ON rivalgroups (owner);
+-- Who is in which group. gone: since when not anymore (0: still in), and why: 1 if they were taken out, 2 if they left.
+CREATE TABLE IF NOT EXISTS rivalmembers (
+  grp TEXT NOT NULL,
+  name TEXT NOT NULL,
+  at INTEGER NOT NULL,
+  gone INTEGER NOT NULL DEFAULT 0,
+  why INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (grp, name)
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS rivalmembers_by_name ON rivalmembers (name);
+-- How a week ended in a group: one row for everybody who played.
+CREATE TABLE IF NOT EXISTS rivalplaces (
+  grp TEXT NOT NULL,
+  week TEXT NOT NULL,
+  name TEXT NOT NULL,
+  place INTEGER NOT NULL,
+  points INTEGER NOT NULL,         -- one for every player they beat, in every game
+  size INTEGER NOT NULL,           -- how many played
+  win INTEGER NOT NULL,            -- 1: they won the week
+  won INTEGER NOT NULL,            -- how many games they won
+  back INTEGER NOT NULL,           -- 1: they won the week, and somebody was ahead of them when Sunday began
+  games TEXT NOT NULL,             -- their best scores
+  PRIMARY KEY (grp, week, name)
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS rivalplaces_by_name ON rivalplaces (name);

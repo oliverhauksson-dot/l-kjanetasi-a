@@ -68,10 +68,12 @@
     // Jurtu Rivals. The leaderboard server works out who has these (prizes() in leaderboard/worker.js), and A.earn() below puts them here.
     ['rivalfirst', '🤝', 'First rivalry', 'Finish a week against a friend in Jurtu Rivals.', () => !!P.flags.rivalfirst],
     ['rivalwon', '🎖️', 'Rivalry won', 'Win a week in Jurtu Rivals.', () => !!P.flags.rivalwon],
-    ['rivalsweep', '🧹', 'Clean sweep', 'Win a week 5–0 in Jurtu Rivals.', () => !!P.flags.rivalsweep],
+    ['rivalsweep', '🧹', 'Clean sweep', 'Win all five games of a week in Jurtu Rivals.', () => !!P.flags.rivalsweep],
     ['rivalback', '🪃', 'Comeback', 'Be behind on Sunday and still win the week in Jurtu Rivals.', () => !!P.flags.rivalback],
     ['rivalhat', '🎩', 'Hat-trick', 'Win three weeks in a row in Jurtu Rivals.', () => !!P.flags.rivalhat],
     ['rivalold', '🦕', 'Old rivals', 'Play ten weeks against the same friend in Jurtu Rivals.', () => !!P.flags.rivalold],
+    ['rivalgroup', '🥳', 'Best of the bunch', 'Win a week in a group in Jurtu Rivals.', () => !!P.flags.rivalgroup],
+    ['rivalfull', '👥', 'Full house', 'Play a week in a group where all 12 play in Jurtu Rivals.', () => !!P.flags.rivalfull],
     ['snake', '🐍', 'Long snake', 'Eat 25 fruit in one game of Snake.', () => !!P.flags.snake],
     ['stack', '🏙️', 'Skyscraper', 'Stack 25 blocks in Stack Tower.', () => !!P.flags.stack],
     ['ace', '⛳', 'Hole in one', 'Get a hole in one in Minigolf.', () => !!P.flags.ace],
@@ -283,27 +285,30 @@
     paintRivals();
   }
 
-  // The box of Jurtu Rivals. It tells about your match, as the Rivals page saw it last (js/rivals.js keeps the server's last answer on
-  // this device). Nothing is asked here, so it only says what can't have changed since: against whom, and how much is left.
+  // The box of Jurtu Rivals. It tells about your match or your group, the one you looked at last, as the Rivals page saw it (js/rivals.js
+  // keeps the server's last answer on this device). Nothing is asked here, so it only says what can't have changed since: against whom,
+  // and how much is left.
   const rbox = $('#rivals'), rboxNew = rbox && rbox.innerHTML; // As it is for somebody without a match.
   function paintRivals() {
     if (!rbox) return;
     const me = A.player.get();
     let k = null; try { k = me && JSON.parse(localStorage.getItem('arcade:rivals@' + me.name)); } catch (e) {}
     const see = k && k.see, on = see && see.rivals ? see.rivals.map((r) => r.name) : [], old = see && see.past && see.past.length ? see.past[0].name : '';
+    const groups = (see && see.groups) || [], crew = groups.find((c) => '#' + c.id === k.tab) || (on.includes(k && k.tab) ? null : groups[0]), others = crew ? crew.players.map((p) => p.name).filter((n) => n !== me.name) : on;
     if (rbox.innerHTML !== rboxNew) rbox.innerHTML = rboxNew;
-    if (!on.length && !old) return;
+    if (!on.length && !old && !crew) return;
     const name = on.length ? on[on.length - 1] : old, ms = see.end - Date.now() - (k.skew || 0), over = ms <= 0, n = (v, one, more) => v + ' ' + (v === 1 ? one : more);
     const time = (ms >= 864e5 ? n(Math.floor(ms / 864e5), 'day', 'days') : n(Math.max(1, Math.floor(ms / 36e5)), 'hour', 'hours')) + ' left';
     const tries = see.games.length * see.tries - Object.values(see.mine).reduce((s, t) => s + t.length, 0);
     let line = time + '. ' + (tries ? 'You still have ' + n(tries, 'try', 'tries') + '.' : 'You have played all your tries.'), go = tries ? '▶ PLAY' : '▶ LOOK';
-    if (over) { line = on.length ? 'The week is over. Who won?' : 'Five new games are here. Ask for a rematch!'; go = on.length ? '▶ SEE' : '▶ PLAY'; }
-    else if (!on.length) { line = 'Ask for a rematch this week: ' + time + '.'; go = '▶ PLAY'; }
+    if (over) { line = others.length ? 'The week is over. Who won?' : crew ? 'Five new games are here.' : 'Five new games are here. Ask for a rematch!'; go = others.length ? '▶ SEE' : '▶ PLAY'; }
+    else if (!crew && !on.length) { line = 'Ask for a rematch this week: ' + time + '.'; go = '▶ PLAY'; }
     rbox.querySelector('.dtag').textContent = 'JURTU RIVALS';
-    rbox.querySelector('h2').textContent = 'You against ' + (on.length > 1 ? on.length + ' friends' : name);
+    rbox.querySelector('h2').textContent = crew ? (crew.owner === me.name ? 'Your group' : crew.owner + '\'s group') : 'You against ' + (on.length > 1 ? on.length + ' friends' : name);
     $('#rbline').textContent = line; $('#rbplay').textContent = go;
     const last = see.past.find((p) => p.name === name && p.me !== p.them); // Who lost it wears the fish, as on the Rivals page.
     const face = (who, fish) => { const s = el('span', fish ? 'fish' : ''); s.append(A.pic(who, see.pics[who])); return s; };
+    if (crew) { $('#rbpics').replaceChildren(...[me.name, ...others.slice(0, 2)].map((n) => face(n))); return; }
     $('#rbpics').replaceChildren(face(me.name, last && last.me < last.them), face(name, last && last.me > last.them));
   }
 

@@ -338,8 +338,10 @@ To give another game a crown: add its id to `CROWNS` in `worker.js` and to `GAME
 
 ## Jurtu Rivals
 
-A match between two friends that lasts a week (jurtu.com/rivals/). Every Monday at midnight in Iceland the Worker picks five games, the
-same five for everyone. Both players get three tries in each, the best one counts, and who wins the most games wins the week.
+A match that lasts a week, between two friends or in a group (jurtu.com/rivals/). Every Monday at midnight in Iceland the Worker picks five
+games, the same five for everyone. Every player gets three tries in each, the best one counts, and who wins the most games wins the week.
+In a group of up to 12 (`RIVAL_CROWD`) you get a point for every player you beat in a game, and most points win. A group stays together
+and starts again at 0 every Monday.
 The rules, the tables and every kind of question the page asks are written down at the top of "Jurtu Rivals" in `worker.js`.
 
 - **It turns itself on.** The Worker makes the tables by itself. Until this version of `worker.js` is online, the site hides
@@ -354,12 +356,16 @@ The rules, the tables and every kind of question the page asks are written down 
 
 - **Nobody can be found by strangers.** A match only starts with the link a player sends. **New link** on the page makes the old one
   useless, and **Stop playing** ends it with one person for good. There is no chat and nothing to upload.
+- **Groups** have a link of their own, which everybody in the group can send. Who made the group can take players out and make a new link.
+  When they leave, the one who has been in it longest takes over. Somebody can be put in a group with a tap only by a friend they have had a
+  match with, and can always leave.
 - **Real games only.** A try counts with the ticket of its own game, as on the leaderboards. A try is used when the game starts.
-- **Prizes.** Every week with a win brings the next profile pic of `RIVAL_WINS`, and there are six badges. `prizes()` works it out from
+- **Prizes.** Every week with a win brings the next profile pic of `RIVAL_WINS`, and there are eight badges. `prizes()` works it out from
   the old results each time, so there is nothing to give or take by hand. A pic that is added at the end of the list goes to everybody who
   has already won enough weeks.
 - **A banned name** can't play, and its friends don't see it anymore.
-- To look at this week's matches: `SELECT * FROM rivals ORDER BY week DESC, at DESC LIMIT 50;` in the D1 console.
+- To look at this week's matches: `SELECT * FROM rivals ORDER BY week DESC, at DESC LIMIT 50;` in the D1 console. The groups:
+  `SELECT g.owner, COUNT(*) AS players FROM rivalgroups g JOIN rivalmembers m ON m.grp = g.id AND m.gone = 0 GROUP BY g.id;`
 
 The profile pics (table `pics`) are saved by the same part of the Worker, and are also in the answers of `/api/scores` and `/api/profile`.
 Who hasn't picked one has none there: the site gives every name one by itself. The golden snake is not in the table either. It is on
