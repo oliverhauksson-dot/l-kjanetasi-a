@@ -327,6 +327,7 @@ input.pin::placeholder { -webkit-text-security: none; }
 .hlimg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 45%; opacity: 0; transition: opacity .2s; }
 .hlimg.on { opacity: 1; }
 .hlimg.tall { object-position: 50% 18%; } /* Higher than wide, mostly a person: the head stays in the picture. */
+.hlimg.top { object-position: 50% 0; } /* top in the questions file: something at the upper edge must not be cut off. */
 /* whole in the questions file (things you can buy, paintings, towers): the whole photo on white, so no end of a game console is cut off. */
 .hlc.whole .hlimg { object-fit: contain; object-position: 50% 50%; padding: 1.5%; background: #fff; }
 .hlcred {

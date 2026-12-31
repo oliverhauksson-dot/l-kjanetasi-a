@@ -9,9 +9,11 @@
 #   🏎️ LaFerrari (hypercar, 2014) = 1 416 362 | File:LaFerrari front.jpg | Photo: Yanko Malinov, CC BY-SA 4.0
 # - The words in brackets are optional: the year, or what it is. Never write the price in the name or in the words.
 # - The price is a whole number, or has cents with a dot (4.50). Spaces between the thousands are fine.
-# - The photo and the credit are optional. Without a photo the card shows the emoji, big. A photo is a file from Wikimedia Commons, or a link
-#   that starts with https://. Only use photos that may be used for free, and write who took it and the licence.
-# - At the end you can write | whole (the whole photo on white: good for things in a shop, paintings and logos) or | full (the photo fills the card).
+# - Give every thing a photo: a card is only fun with a picture. It is a file from Wikimedia Commons, or a link that starts with https://.
+#   Only use photos that may be used for free, and write who took it and the licence. The price must not be in the photo.
+#   Without a photo the card shows the emoji, big.
+# - At the end you can write | whole (the whole photo on white: good for things in a shop, paintings and logos), | full (the photo fills the card)
+#   or | top (it fills the card too, and its upper edge is never cut off: good when a head is close to it).
 # - The things at the top of a topic come up the most, so the most famous ones go first.
 #
 # ABOVE THE THINGS OF A TOPIC:
@@ -33,89 +35,128 @@ APART: 50% to 10%
 
 
 # What a new one costs or cost in the USA (the cheapest version). Without a year it is the price at the end of 2026.
-# Sources: carwhere.com, truecar.com, motor1.com, hagerty.com, luxe.digital, cleantechnica.com, and each car's Wikipedia article. The two dearest Rolls-Royces are estimates.
+# Sources: carwhere.com, truecar.com, cars.com, motor1.com, hagerty.com, luxe.digital, cleantechnica.com, motorcycle.com, the makers' own pages and each
+# one's Wikipedia article. The rarest Rolls-Royces are estimates.
 TOPIC: 🏎️ Cars and motorbikes
 UNIT: brand new
 SHARE: 5
 PHOTOS: full
 🏎️ LaFerrari (hypercar, 2014) = 1 416 362 | File:LaFerrari front.jpg | Photo: Yanko Malinov, CC BY-SA 4.0
-🚗 Toyota Corolla (the best-selling car ever) = 23 325 | File:Toyota Corolla Hybrid (E210) IMG 4338.jpg | Photo: Alexander Migl, CC BY-SA 4.0
 🏎️ Bugatti Chiron (hypercar, 2017) = 3 000 000 | File:Bugatti Chiron 1.jpg | Photo: Calreyn88, CC BY-SA 4.0
 🛻 Tesla Cybertruck (the pointy pickup) = 79 990 | File:2024 Tesla Cybertruck Foundation Series, front left (Greenwich).jpg | Photo: Mr.choppers, CC BY-SA 3.0
+🚗 Toyota Corolla (the best-selling car ever) = 23 325 | File:Toyota Corolla Hybrid (E210) IMG 4338.jpg | Photo: Alexander Migl, CC BY-SA 4.0
 🚙 Lamborghini Urus (the big family Lamborghini) = 250 490 | File:Lamborghini Urus SE DSC 8524.jpg | Photo: Alexander Migl, CC BY-SA 4.0
+🏎️ Nissan GT-R (the last one, 2024) = 121 090 | File:MIAS 2024 - 2024 Nissan GT-R R35 (3).jpg | Photo: Ethan Llamas, CC BY-SA 4.0
+🦇 Batman's Tumbler (a real one that drives, only ten, 2024) = 2 990 000 | File:Warner Brothers Studios VIP Tour - Hollywood, California - Batmobile The Tumbler (10709068926).jpg | Photo: Prayitno, CC BY 2.0
 🏎️ Ferrari F40 (supercar, 1987) = 400 000 | File:F40 Ferrari 20090509.jpg | Photo: Will ainsworth, CC BY-SA 3.0
 🚘 Rolls-Royce Phantom (the big luxury car) = 552 750 | File:2019 Rolls-Royce Phantom V12 Automatic 6.75.jpg | Photo: Vauxford, CC BY-SA 4.0
 🚗 Ford Mustang (sports car) = 33 490 | File:Seventh generation 2024 Ford Mustang (cropped).jpg | Photo: WMrapids, CC0
-🏎️ Bugatti Veyron (the first one, 2006) = 1 192 057 | File:Bugatti Veyron 16.4 – Frontansicht (1), 5. April 2012, Düsseldorf.jpg | Photo: M 93, CC BY-SA 3.0 de
 🏎️ McLaren P1 (hypercar, 2014) = 1 150 000 | File:McLaren P1.jpg | Photo: Axion23, Tony Patt, CC BY 2.0
-🚗 DeLorean (with doors that open like wings, 1981) = 25 000 | File:DeLorean DMC-12 with doors open.jpg | Photo: Grenex, CC BY-SA 3.0
 🏎️ Porsche 911 (sports car) = 135 500 | File:2025 Porsche 992 Carrera convertible DSC 7026.jpg | Photo: Alexander Migl, CC BY-SA 4.0
-🏎️ Bugatti La Voiture Noire (only one was made) = 13 400 000
-🚗 Cozy Coupe (the toy car you sit in) = 45.99 | File:Cozy Coupe Owners Club Meeting.... (32162355021).jpg | Photo: Andrew Bone, CC BY 2.0
+🏎️ Bugatti La Voiture Noire (only one was made) = 13 400 000 | File:Bugatti La Voiture Noire Front.jpg | Photo: MrWalkr, CC BY-SA 4.0
 🚙 Mercedes G-Class (the big square one) = 158 000 | File:Mercedes-Benz W465 450 d DSC 0679.jpg | Photo: Alexander-93, CC BY-SA 4.0
-🚗 Tesla Model 3 (electric car) = 36 990 | File:Tesla Model 3 (2023) Autofrühling Ulm IMG 9282.jpg | Photo: Alexander-93, CC BY-SA 4.0
+🏍️ Harley-Davidson Fat Boy (the Terminator 2 motorbike) = 22 599 | File:Harley Davidson FAT BOY 114.jpg | Photo: Terragio67, CC BY-SA 4.0
 🏎️ Lamborghini Revuelto (supercar) = 608 358 | File:Lamborghini Revuelto DSC 6985 (cropped).jpg | Photo: Alexander Migl, CC BY-SA 4.0
-🏎️ Ferrari Enzo (supercar, 2003) = 643 330 | File:2002 Ferrari Enzo (37977907432) (2).jpg | Photo: FaceMePLS, CC BY 2.0
+🚗 DeLorean (with doors that open like wings, 1981) = 25 000 | File:DeLorean DMC-12 with doors open.jpg | Photo: Grenex, CC BY-SA 3.0
+🚗 Cozy Coupe (the toy car you sit in) = 45.99 | File:Cozy Coupe Owners Club Meeting.... (32162355021).jpg | Photo: Andrew Bone, CC BY 2.0
+🏎️ Bugatti Veyron (the first one, 2006) = 1 192 057 | File:Bugatti Veyron 16.4 – Frontansicht (1), 5. April 2012, Düsseldorf.jpg | Photo: M 93, CC BY-SA 3.0 de
+🚗 Tesla Model 3 (electric car) = 36 990 | File:Tesla Model 3 (2023) Autofrühling Ulm IMG 9282.jpg | Photo: Alexander-93, CC BY-SA 4.0
 🏎️ Koenigsegg Jesko (hypercar from Sweden) = 3 000 000 | File:GIMS 2019, Le Grand-Saconnex (GIMS0833).jpg | Photo: Matti Blume, CC BY-SA 4.0
+🏎️ Audi R8 (the last one, 2023) = 158 600 | File:Audi R8 V10 Performance 4S FL Java Green Metallic (2).jpg | Photo: Damian B Oh, CC BY-SA 4.0
 🚗 Honda Civic (family car) = 24 995 | File:2022 Honda Civic Touring in Lunar Silver Metallic, Front Left, 05-10-2022.jpg | Photo: Elise240SX, CC BY-SA 4.0
+🛻 Monster truck (a real one for shows) = 150 000 | File:003707 - Monster truck (5132170430).jpg | Photo: M.Peinado from Alcalá de Henares, España, CC BY 2.0
+🏎️ Ferrari Enzo (supercar, 2003) = 643 330 | File:2002 Ferrari Enzo (37977907432) (2).jpg | Photo: FaceMePLS, CC BY 2.0
+🚕 Tesla Cybercab (the robot taxi without a steering wheel) = 29 990 | File:Tesla Cybercab Auto Zuerich 2026 IMG 9169.jpg | Photo: Alexander Migl, CC BY-SA 4.0
+🏎️ McLaren Senna (hypercar, 2018) = 958 966 | File:2019 McLaren Senna, front left (Greenwich 2019).jpg | Photo: Mr.choppers, CC BY-SA 3.0
 🚘 Rolls-Royce Boat Tail (only three were made) = 28 000 000 | File:Rolls-Royce Boat Tail side.png | Photo: pelican-actor, CC BY 2.0
-🚗 Ford Model T (1925) = 260 | File:1925 Ford Model T touring.jpg | Photo: ModelTMitch, Public domain
-🏎️ Lykan HyperSport (the car that jumps from tower to tower in Furious 7) = 3 400 000 | File:2016-03-01 Geneva Motor Show 0992.JPG | Photo: Norbert Aepli, CC BY 4.0
 🏍️ Kawasaki Ninja H2R (one of the fastest motorbikes ever) = 59 100 | File:Kawasaki Ninja H2R Seattle motorcycle show.jpg | Photo: Brianhe, CC BY-SA 4.0
+🏎️ Lykan HyperSport (the car that jumps from tower to tower in Furious 7) = 3 400 000 | File:2016-03-01 Geneva Motor Show 0992.JPG | Photo: Norbert Aepli, CC BY 4.0
+🛵 Vespa (the scooter from Italy) = 4 449 | File:Vespa Primavera Red.jpg | Photo: MotorideSA, CC BY-SA 4.0
 🏎️ Bugatti Tourbillon (hypercar, 250 will be made) = 4 100 000 | File:Bugatti Tourbillon.jpg | Photo: MrWalkr, CC BY-SA 4.0
 🏎️ Chevrolet Corvette (sports car) = 72 100 | File:Chevrolet Corvette C8 IAA 2021 1X7A0156.jpg | Photo: Alexander Migl, CC BY-SA 4.0
+🏎️ Lamborghini Aventador Ultimae (the last Aventador, 2022) = 498 258 | File:Lamborghini Aventador Ultimae 3.jpg | Photo: Calreyn88, CC BY-SA 4.0
+🏎️ Porsche 911 GT3 RS (the one with the giant wing) = 250 000 | File:Porsche 992 GT3 RS DSC 9055.jpg | Photo: Alexander Migl, CC BY-SA 4.0
+🏎️ Pagani Zonda HP Barchetta (only three were made, 2018) = 17 500 000 | File:2017 Pagani Zonda HP Barchetta USG26.jpg | Photo: MrWalkr, CC BY-SA 4.0
+🚗 Tata Nano (the cheapest new car in the world, India, 2008) = 2 500 | File:Tata - Nano - Kolkata 2011-09-15 5184.JPG | Photo: Biswarup Ganguly, CC BY 3.0
+🚚 Caterpillar 797 (dump truck as big as a house) = 5 000 000 | File:Caterpillar 797 Truck2.jpg | Photo: Dionisius Purba from Singapore, Singapore, CC BY 2.0
+🏎️ BMW M4 (sports car) = 83 550 | File:BMW M4 (G82) Competition 1X7A6103.jpg | Photo: Alexander Migl, CC BY-SA 4.0
 🚙 Rolls-Royce Cullinan (the giant luxury SUV) = 432 350 | File:Rolls-Royce Cullinan Series II DSC 9678.jpg | Photo: Alexander Migl, CC BY-SA 4.0
+🏎️ New Tesla Roadster (the fast one that is still not out) = 200 000 | File:Tesla roadster 2020 prototype.jpg | Photo: Smnt, CC BY-SA 4.0
 🏎️ Porsche 918 Spyder (hypercar, 2014) = 845 000 | File:2015 Porsche 918 Spyder Platinum Silver Metallic SCD 24.jpg | Photo: MrWalkr, CC BY-SA 4.0
 🚗 MINI Cooper (small car) = 25 500 | File:Mini Hatch (F66) IMG 8765.jpg | Photo: Alexander-93, CC BY-SA 4.0
-🚗 Tata Nano (the cheapest new car in the world, India, 2008) = 2 500 | File:Tata - Nano - Kolkata 2011-09-15 5184.JPG | Photo: Biswarup Ganguly, CC BY 3.0
+🏎️ Ferrari F80 (hypercar) = 3 735 000 | File:FerrariF80 (resized) (cropped).jpg | Photo: Pauls.127, CC0
+🏎️ Dodge Demon 170 (the drag racing car, 2023) = 96 666 | File:2023 Dodge Challenger SRT Demon 170, orange, front right side, Golden Super Cruise 2026-10-03.jpg | Photo: Xnatedawgx, CC BY-SA 4.0
 🚙 Jeep Wrangler (the classic Jeep) = 36 635 | File:Jeep Wrangler Unlimited (JL) PHEV IMG 5808.jpg | Photo: Alexander Migl, CC BY-SA 4.0
-🏎️ Ferrari 296 (hybrid supercar) = 338 250 | File:2022 Ferrari 296 (cropped).jpg | Photo: Max Baillie, CC BY-SA 4.0
+🚜 Bagger 288 (the giant digger, 1978) = 100 000 000 | File:Bagger 288 2012.jpg | Photo: Pappnaas666, CC BY-SA 3.0
 🏎️ Lamborghini Veneno (only a few were made) = 4 500 000 | File:Geneva MotorShow 2013 - Lamborghini Veneno 1.jpg | Photo: Clément Bucco-Lechat, CC BY-SA 3.0
 🏎️ Pagani Huayra (hypercar from Italy, 2014) = 1 500 000 | File:Pagani Huayra at Goodwood 2014 001.jpg | Photo: Nic Redhead, CC BY-SA 2.0
+🏎️ Koenigsegg Gemera (hypercar with four seats) = 1 700 000 | File:2020 Koenigsegg Gemera 2.0.jpg | Photo: Liam Walker, CC BY-SA 4.0
+🚗 Smart Fortwo (the tiny one with two seats, 2008) = 11 990 | File:2008 Smart Fortwo (22996569746).jpg | Photo: Greg Gjerdingen, CC BY 2.0
 🚙 Range Rover (big luxury 4x4) = 113 300 | File:2022 Land Rover Range Rover SE P440e AWD Automatic 3.0 Front.jpg | Photo: Vauxford, CC BY-SA 4.0
+🏍️ Ducati Panigale V4 (superbike) = 27 795 | File:Ducati Panigale V4 Las Vegas.jpg | Photo: TaurusEmerald, CC BY-SA 4.0
 🏍️ Dodge Tomahawk (motorbike with a Viper engine, 2003) = 555 000 | File:Hemi powered motorcycle -- Walter P Chrysler Museum 10-23-2010 148 N.jpg | Photo: Corvair Owner, CC BY-SA 2.0
-🏎️ Ferrari F80 (hypercar) = 3 735 000 | File:FerrariF80 (resized) (cropped).jpg | Photo: Pauls.127, CC0
+🏎️ Aston Martin Valhalla (hybrid supercar) = 1 050 000 | File:2026 Aston Martin Valhalla SCD 26.jpg | Photo: MrWalkr, CC BY-SA 4.0
+🏎️ Toyota Supra (GR Supra sports car) = 58 300 | File:2020 Toyota GR Supra (United States).png | Photo: Gold Pony, CC BY 3.0
+🏎️ Ferrari SF90 (hybrid supercar) = 524 815 | File:Ferrari SF90 Stradale Mayfair.jpg | Photo: Calreyn88, CC BY 4.0
 🚗 Tesla Model Y (electric car) = 39 990 | File:Tesla Model Y Premium (Facelift) – f 05052026.jpg | Photo: © M 93, CC BY-SA 3.0 de
 🏎️ Lamborghini Huracán (the cheapest one, 2016) = 201 100 | File:2017 Lamborghini Huracan LP610.jpg | Photo: MrWalkr, CC BY-SA 4.0
-🏎️ Toyota Supra (GR Supra sports car) = 58 300 | File:2020 Toyota GR Supra (United States).png | Photo: Gold Pony, CC BY 3.0
-🛞 Four tyres for a Bugatti Veyron (only the tyres, not the car) = 25 000
+🏎️ Corvette ZR1 (the 233 mph Corvette) = 173 300 | File:2025 Chevrolet C8 Corvette ZR1.jpg | Photo: This picture has been taken by Oleg Yunakov…, CC BY-SA 4.0
+🚗 Citroën Ami (tiny electric car for the city) = 9 200 | File:2021 Citroen Ami.jpg | Photo: John K, CC BY-SA 4.0
 🛻 Ford F-150 (America's favourite pickup) = 38 110 | File:2021 Ford F-150 SuperCrew, front 4.28.21.jpg | Photo: Kevauto, CC BY-SA 4.0
+🏎️ Mercedes SLS AMG (with doors that open like wings, 2011) = 183 000 | File:Mercedes-Benz SLS AMG (C 197) – Frontansicht geöffnet, 10. August 2011, Düsseldorf.jpg | Photo: M 93, CC BY-SA 3.0 de
+🚛 Tesla Semi (electric truck) = 260 000 | File:The Tesla Semi Truck (40705940423).jpg | Photo: Steve Jurvetson, CC BY 2.0
 🏎️ Ferrari F50 (supercar, 1995) = 487 000 | File:1999 Ferrari F50.jpg | Photo: MrWalkr, CC BY-SA 4.0
+🏎️ Koenigsegg Regera (hypercar without a gearbox) = 1 890 000 | File:2019 Koenigsegg Regera HCC23.jpg | Photo: MrWalkr, CC BY-SA 4.0
+🏎️ Honda Civic Type R (the fast Civic) = 48 090 | File:HONDA CIVIC TYPE R FL5 China.jpg | Photo: Dinkun Chen, CC BY-SA 4.0
+🏎️ Lamborghini Diablo (supercar, 1990) = 239 000 | File:Lamborghini Diablo (14486997194).jpg | Photo: Rutger van der Maar from Leiden, The Netherl…, CC BY 2.0
 🚘 Bentley Continental GT (luxury sports car) = 288 750 | File:Bentley Continental GT First Edition (49919050697) (cropped) (cropped).jpg | Photo: Alexandre Prevot, CC BY-SA 2.0
+🛞 Four tyres for a Bugatti Veyron (only the tyres, not the car) = 25 000 | File:Bugatti Veyron EB 16.4 Grand Sport (wheel).JPG | Photo: Gons, CC BY-SA 4.0
 🏎️ Aston Martin DB12 (James Bond's favourite brand) = 266 000 | File:Aston Martin DB12 1X7A1921.jpg | Photo: Alexander-93, CC BY-SA 4.0
+🏎️ Ford Mustang GTD (the wildest Mustang) = 318 760 | File:Ford Mustang GTD at Pebble Beach Concours 2023.jpg | Photo: Prova MO, CC BY-SA 4.0
+🏎️ BMW i8 (with doors that open like wings, 2014) = 135 700 | File:BMW i8, Geneva 2014 01.jpg | Photo: Ank Kumar, CC BY-SA 4.0
 🚗 Mazda MX-5 Miata (small open car) = 30 730 | File:Mazda MX-5 (ND) 1X7A7471.jpg | Photo: Alexander-93, CC BY-SA 4.0
+🏍️ Suzuki Hayabusa (superbike) = 19 699 | File:HAYABUSA 2021 limited (cropped).jpg | Photo: AlbertoSossella, CC BY-SA 4.0
 🏎️ Bugatti Mistral (the open one, only 99 were made) = 5 000 000 | File:Bugatti Mistral 2.jpg | Photo: Calreyn88, CC BY-SA 4.0
+🏎️ Koenigsegg One:1 (only seven were made, 2014) = 2 800 000 | File:Koenigsegg One-1 - Genève 2014 - 01.jpg | Photo: Eduardo Parise / eduparise, CC BY 2.0
 🚗 VW Golf GTI (fast small car) = 34 590 | File:VW Golf GTI (VIII, Facelift) – f 12102024.jpg | Photo: © M 93, CC BY-SA 3.0 de
 🏎️ McLaren 750S (supercar) = 365 100 | File:2023 McLaren 750S 1.jpg | Photo: Calreyn88, CC0
+🏎️ Honda NSX (supercar from Japan, 2016) = 156 000 | File:Acura NSX (2017) (52451650316).jpg | Photo: Charles from Port Chester, New York, CC BY 2.0
 🏎️ Porsche Carrera GT (supercar, 2005) = 440 000 | File:Porsche Carrera GT - Goodwood Breakfast Club (July 2008).jpg | Photo: Brian Snelson, CC BY 2.0
 🏎️ Lamborghini Sián (only 63 were made) = 3 600 000 | File:Lamborghini Sian at IAA 2019 IMG 0332.jpg | Photo: Alexander Migl, CC BY-SA 4.0
+🏎️ Lamborghini Gallardo (supercar, 2009) = 198 000 | File:Orange Lamborghini Gallardo LP560 fl.JPG | Photo: Matti Blume, CC BY 2.0 de
+🏎️ Ferrari FXX K (only for race tracks, 2014) = 2 700 000 | File:2015 Ferrari FXX-K in Shanghai.jpg | Photo: emperornie, CC BY-SA 2.0 it
 🚗 Toyota Prius (hybrid car) = 28 755 | File:Toyota Prius 2.0 HEV Limited (V) – f 18112022.jpg | Photo: © M 93, CC BY-SA 3.0 de
 🏎️ Pagani Utopia (hypercar from Italy) = 2 500 000 | File:Pagani Utopia.jpg | Photo: MrWalkr, CC BY-SA 4.0
+🏎️ Dodge Viper (the first one, 1992) = 52 000 | File:1994 Dodge Viper (SR I) Classic-Gala 2025 DSC 0942.jpg | Photo: Alexander Migl, CC BY-SA 4.0
 🏎️ Mercedes CLK GTR (racing car for the road, 1998) = 1 547 620 | File:Mercedes-Benz CLK GTR at Goodwood 2014 001.jpg | Photo: Stephen Hynds, CC BY-SA 2.0
+🏎️ Aston Martin Vulcan (only for race tracks, 2015) = 2 300 000 | File:Orange Aston Martin Vulcan Works.jpg | Photo: MrWalkr, CC BY-SA 4.0
 🚗 Tesla Model S (big electric car) = 94 990 | File:Tesla Model S (Facelift ab 04-2016) (cropped).jpg | Photo: Peteratkins, CC BY-SA 4.0
 🏎️ Lexus LFA (supercar from Japan, 2011) = 375 000 | File:Lexus LFA 001.JPG | Photo: Tennen-Gas, CC BY-SA 3.0
+🏎️ Lamborghini Centenario (only 40 were made, 2016) = 1 900 000 | File:2016-03-01 Geneva Motor Show 1360.JPG | Photo: Norbert Aepli, Switzerland, CC BY 4.0
 🚙 Ford Bronco (tough 4x4) = 41 295 | File:Ford Bronco (6th generation) Outer Banks 1X7A0384.jpg | Photo: Alexander Migl, CC BY-SA 4.0
-🌹 Rolls-Royce La Rose Noire Droptail (only one was made) = 30 000 000
-🏎️ Lamborghini Miura (the first supercar, 1966) = 20 000 | File:1971 Lamborghini Miura P400 SV.jpg | Photo: Chelsea Jay, CC BY-SA 4.0
+🏎️ Porsche 959 (supercar, 1987) = 225 000 | File:Porsche 959 GIMS 2024 1X7A2269.jpg | Photo: Alexander-93, CC BY-SA 4.0
 🏎️ Ford GT (supercar, 2005) = 139 995 | File:Ford GT Carmel.jpg | Photo: Winning Automotive Photography, CC BY 2.0
 🚙 Hummer H1 (the army car for the road, 2006) = 129 000 | File:Hummer H1.jpg | Photo: Brian Snelson, CC BY 2.0
 🏎️ Lamborghini Temerario (supercar) = 357 621 | File:Lamborghini Temerario IMG 5361.jpg | Photo: Alexander Migl, CC BY-SA 4.0
 🏎️ McLaren W1 (hypercar) = 2 100 000 | File:2024 McLaren W1 SP25.jpg | Photo: MrWalkr, CC BY-SA 4.0
 🏎️ Rimac Nevera (electric hypercar from Croatia) = 2 400 000 | File:Rimac Nevera.jpg | Photo: MrWalkr, CC BY-SA 4.0
+🏎️ SSC Tuatara (hypercar that went over 280 mph) = 2 000 000 | File:2019 SSC Tuatara at Pebble Beach Press Conference (cropped).jpg | Photo: SSCNA, CC BY-SA 4.0
 🏎️ Koenigsegg CC850 (hypercar from Sweden) = 3 700 000 | File:2026 Koenigsegg CC850 in Crystal White Pearl, front right side.jpg | Photo: Mr.choppers, CC BY-SA 4.0
 🏎️ McLaren Speedtail (with three seats) = 2 300 000 | File:2019 McLaren Speedtail (Rob Melville) (cropped-2).jpg | Photo: el.guy08_11, CC BY-SA 2.0
+🏎️ Lamborghini Sesto Elemento (only 20 were made, 2011) = 2 920 000 | File:2012 Lamborghini Sesto Elemento.jpg | Photo: MrWalkr, CC BY-SA 4.0
+🏎️ Hennessey Venom GT (hypercar from Texas, 2011) = 1 250 000 | File:2011 Hennessey Venom GT in Venom Red, front left.jpg | Photo: Mr.choppers, CC BY-SA 4.0
+🏎️ Apollo Intensa Emozione (only ten were made, 2017) = 2 670 000 | File:2022 Apollo Intensa Emozione Purple Dragon Petersen Automotive Museum.jpg | Photo: TaurusEmerald, CC BY-SA 4.0
 🚐 Volkswagen ID. Buzz (the electric hippie van, 2025) = 59 995 | File:Volkswagen ID. Buzz 1X7A6263.jpg | Photo: Alexander Migl, CC BY-SA 4.0
+🏎️ Pininfarina Battista (electric hypercar) = 2 500 000 | File:Pininfarina Battista Anniversario.jpg | Photo: MrWalkr, CC BY-SA 4.0
 🏍️ Ducati Desmosedici RR (racing motorbike for the road, 2007) = 72 500 | File:2008 Ducati D-16 RR.jpg | Photo: Calreyn88, CC BY-SA 4.0
 🚙 Bentley Bentayga (luxury SUV) = 226 750 | File:Bentley Bentayga V8 (FL) IMG 0005.jpg | Photo: Alexander Migl, CC BY-SA 4.0
 🚙 Aston Martin DBX (fast SUV) = 260 500 | File:2021 Aston Martin DBX in Midnight Blue, front left.jpg | Photo: Mr.choppers, CC BY-SA 3.0
+🏎️ Ferrari 296 (hybrid supercar) = 338 250 | File:2022 Ferrari 296 (cropped).jpg | Photo: Max Baillie, CC BY-SA 4.0
 🏎️ Bugatti Chiron Super Sport 300+ (it went over 300 mph) = 3 900 000 | File:2020 Bugatti Chiron Super Sport 300+ Prototype.jpg | Photo: Liam Walker, CC BY-SA 4.0
-🚙 Toyota RAV4 (family SUV) = 32 300 | File:2024 Toyota RAV4 Prime XSE Premium in Silver Sky with Midnight Black roof, front left.jpg | Photo: Mr.choppers, CC BY-SA 4.0
 🏎️ Ferrari 12Cilindri (the one with 12 cylinders) = 468 594 | File:2025 Ferrari 12Cilindri in Rosso Imola, front left.jpg | Photo: Mr.choppers, CC BY-SA 4.0
 🚙 Land Rover Defender (tough 4x4) = 61 000 | File:Land Rover Defender 110 D40 SE L663 Pangea Green (1) (cropped).jpg | Photo: Damian B Oh, CC BY-SA 4.0
-🚗 Hyundai Elantra (family car) = 22 625 | File:2023 Hyundai Elantra Limited in Silver, front left, 04-04-2026.jpg | Photo: Cutlass, CC0
 🚗 BMW 3 Series (sporty family car) = 49 900 | File:2019 BMW 318d SE Automatic 2.0 Front.jpg | Photo: Vauxford, CC BY-SA 4.0
 🛻 GMC Hummer EV (giant electric pickup) = 97 200 | File:2024 GMC Hummer EV3X SUV, front left, 10-29-2023.jpg | Photo: MercurySable99, CC BY-SA 4.0
-🚙 Kia EV9 (big electric family car) = 54 990 | File:Kia EV9 1X7A2472.jpg | Photo: Alexander-93, CC BY-SA 4.0
 🚘 Rolls-Royce Ghost (luxury car) = 370 750 | File:2022 Rolls-Royce Ghost Black Badge in Arctic White, front left.jpg | Photo: Mr.choppers, CC BY-SA 3.0
 🏎️ Ferrari Luce (the first electric Ferrari) = 560 800 | File:2027 Ferrari Luce, front left.jpg | Photo: Banhada, CC BY 4.0
 🏎️ Nissan Z (sports car) = 44 480 | File:Nissan FAIRLADY Z (Z34) Version ST, 2022, left-front.jpg | Photo: Kazyakuruma, CC BY-SA 4.0
@@ -125,51 +166,32 @@ PHOTOS: full
 🏎️ Porsche Taycan (electric sports car) = 111 900 | File:2020 Porsche Taycan 4S 79kWh Front.jpg | Photo: Vauxford, CC BY-SA 4.0
 🚙 Cadillac Escalade (huge luxury SUV) = 103 900 | File:2026 Cadillac Escalade ESV.jpg | Photo: BuickCentury04, CC BY-SA 4.0
 🚗 Hyundai IONIQ 5 (electric car) = 35 250 | File:Hyundai Ioniq 5 AWD Techniq-Paket – f 31122024.jpg | Photo: © M 93, CC BY-SA 3.0 de
-🚗 Nissan LEAF (electric car) = 29 990 | File:Nissan Leaf (ZE2) autoMOBIL Tübingen 2025 DSC 2752.jpg | Photo: Alexander Migl, CC BY-SA 4.0
 🚘 Mercedes S-Class (big luxury car) = 114 100 | File:Mercedes-Benz W223 IMG 3951.jpg | Photo: Alexander Migl, CC BY-SA 4.0
-🚗 Toyota Camry (family car) = 29 700 | File:2018 Toyota Camry (ASV70R) Ascent sedan (2018-08-27) 01.jpg | Photo: EurovisionNim, CC BY-SA 4.0
 🛻 Rivian R1T (electric adventure pickup) = 70 990 | File:2022 Rivian R1T (in Glacier White), front 6.21.22.jpg | Photo: Kevauto, CC BY-SA 4.0
 🏎️ Bugatti Bolide (only for race tracks) = 4 700 000 | File:2025 Bugatti Bolide in Black, front left (Miller).jpg | Photo: Mr.choppers, CC BY-SA 4.0
 🚙 Toyota Land Cruiser (tough 4x4) = 58 180 | File:2024 Toyota Land Cruiser 250 VX in Platinum White Pearl Mica, front left.jpg | Photo: Mr.choppers, CC BY-SA 4.0
-🚗 Audi A3 (small luxury car) = 40 700 | File:Audi A3 8Y Sedan IMG 5936.jpg | Photo: Alexander Migl, CC BY-SA 4.0
-🚗 Chevrolet Bolt (small electric car) = 27 600 | File:2022 Chevrolet Bolt EV 2LT, NYC official fleet 1.2.23.jpg | Photo: Kevauto, CC BY-SA 4.0
 🚗 Lucid Air (electric car that goes very far) = 70 900 | File:2022 Lucid Air Grand Touring in Zenith Red, front left.jpg | Photo: Mr.choppers, CC BY-SA 3.0
 🏎️ Maserati MC20 (supercar, 2024) = 242 995 | File:Maserati MC20 IAA 2021 1X7A0087.jpg | Photo: Alexander Migl, CC BY-SA 4.0
 🚗 Subaru WRX (rally car for the road) = 32 495 | File:2022 Subaru WRX Sport-Tech in World Rally Blue Pearl, Front Left, 06-03-2022.jpg | Photo: Elise240SX, CC BY-SA 4.0
 🏎️ Red Bull RB17 (hypercar from the F1 team) = 6 200 000 | File:2024 Red Bull RB17 Low.jpg | Photo: MrWalkr, CC BY-SA 4.0
-🚗 Kia K4 (family car) = 22 390 | File:2025 Kia K4 LX in Azure Blue, front right, 2024-10-12.jpg | Photo: Elise240SX, CC BY-SA 4.0
 🚙 Porsche Cayenne (sporty SUV) = 89 900 | File:Porsche Cayenne (III, Facelift) – f 01012025.jpg | Photo: © M 93, CC BY-SA 3.0 de
 🏎️ Ferrari Purosangue (the first Ferrari with four doors) = 438 610 | File:Ferrari Purosangue DSC 7008.jpg | Photo: Alexander Migl, CC BY-SA 4.0
-🚗 Hyundai Venue (small SUV) = 20 550 | File:2022 Hyundai Venue Preferred in Polar White, Front Right, 09-12-2023.jpg | Photo: Elise240SX, CC BY-SA 4.0
 🏎️ Bugatti Centodieci (only ten were made) = 9 000 000 | File:2022 Bugatti Centodieci in Grigio Chiaro, front left.jpg | Photo: Mr.choppers, CC BY-SA 3.0
-🚗 Volvo EX30 (small electric car) = 40 245 | File:Volvo EX30 IMG 8923.jpg | Photo: Alexander-93, CC BY-SA 4.0
-🚙 Chevrolet Tahoe (giant family SUV) = 62 400 | File:2022 Chevrolet Tahoe RST, front 3.7.22.jpg | Photo: Kevauto, CC BY-SA 4.0
 🚘 Rolls-Royce Spectre (electric luxury car) = 397 750 | File:2024 Rolls-Royce Spectre in Midnight Sapphire over Silver, front left.jpg | Photo: Mr.choppers, CC BY-SA 3.0
-🚙 Honda CR-V (family SUV) = 31 520 | File:Honda CR-V e-HEV Elegance AWD (VI) – f 14072024.jpg | Photo: © M 93, CC BY-SA 3.0 de
 🏎️ Gordon Murray T.50 (with a giant fan at the back) = 2 600 000 | File:2024 GMA T.50 SCD24.jpg | Photo: MrWalkr, CC BY-SA 4.0
 🏎️ Lamborghini Countach (the new one) = 2 600 000 | File:2022 Lamborghini Countach.jpg | Photo: MrWalkr, CC BY-SA 4.0
-🚙 Audi Q7 (big family SUV) = 70 900 | File:Audi Q7 4M FL2 3.0 V6 MHEV quattro Satellite Silver Metallic 01 (cropped).jpg | Photo: Ethan Llamas, CC BY-SA 4.0
-🚙 Subaru Forester (family SUV) = 29 995 | File:Subaru Forester (SL) e-BOXER DSC 8811.jpg | Photo: Alexander Migl, CC BY-SA 4.0
 🚙 BMW X5 (big SUV) = 69 800 | File:BMW G05 45e IMG 3714.jpg | Photo: Alexander Migl, CC BY-SA 4.0
 🏎️ Hennessey Venom F5 (hypercar from Texas) = 1 800 000 | File:2022 Hennessey Venom F5 Roadster 6.6 Front.jpg | Photo: Vauxford, CC BY-SA 4.0
 🏎️ Lexus LC (luxury sports car) = 100 250 | File:2023 Lexus LC500 in Atomic Silver, front left.jpg | Photo: Mr.choppers, CC BY-SA 3.0
-🛻 Ram 1500 (big pickup) = 59 995 | File:2019 Ram 1500 Laramie, front 2.28.20.jpg | Photo: Kevauto, CC BY-SA 4.0
-🚙 Jeep Grand Cherokee (family Jeep) = 39 730 | File:2022 Jeep Grand Cherokee Summit Reserve 4x4 in Bright White, Front Left, 01-16-2022.jpg | Photo: Elise240SX, CC BY-SA 4.0
 🏎️ McLaren Artura (hybrid supercar) = 260 400 | File:2021 McLaren Artura (1).jpg | Photo: Liam Walker, CC BY-SA 4.0
 🏎️ Subaru BRZ (small sports car) = 36 140 | File:Subaru BRZ (ZD8) Auto Zuerich 2023 1X7A1254.jpg | Photo: Alexander-93, CC BY-SA 4.0
-🚙 Kia Sportage (family SUV) = 28 990 | File:2025 Kia Sportage S front only.jpg | Photo: LuvsMG481, CC BY-SA 4.0
 🏎️ Bugatti Divo (only 40 were made) = 5 800 000 | File:Bugatti Divo, GIMS 2019, Le Grand-Saconnex (GIMS0029).jpg | Photo: Matti Blume, CC BY-SA 4.0
 🚗 Tesla Model X (with doors that open like wings) = 99 990 | File:2017 Tesla Model X 100D Front.jpg | Photo: Vauxford, CC BY-SA 4.0
-🛻 Toyota Tacoma (pickup) = 32 545 | File:Toyota Tacoma (N300) TRD 1X7A2438.jpg | Photo: Alexander-93, CC BY-SA 4.0
 🏎️ Aston Martin Vantage (sports car) = 200 500 | File:2019 Aston Martin Vantage V8 Automatic 4.0 (1).jpg | Photo: Vauxford, CC BY-SA 4.0
-🚐 Ford Transit (big van) = 48 400 | File:2016 Ford Transit 350 2.2.jpg | Photo: Vauxford, CC BY-SA 4.0
 🏎️ Pagani Codalunga (only five were made) = 7 400 000 | File:2022 Pagani Huayra Codalunga.jpg | Photo: MrWalkr, CC BY-SA 4.0
-🚗 Mazda3 (family car) = 24 750 | File:Mazda3 SKYACTIV-G.jpg | Photo: TTTNIS, CC0
 🏎️ Lotus Evija (electric hypercar) = 2 100 000 | File:2020 Lotus Evija.jpg | Photo: Liam Walker, CC BY-SA 4.0
 🏎️ Mercedes SL (open luxury car) = 116 450 | File:Mercedes-AMG SL 43 IMG 8050.jpg | Photo: Alexander-93, CC BY-SA 4.0
-🚙 Nissan Kicks (small SUV) = 22 790 | File:2025 Nissan Kicks SV AWD in Deep Blue Pearl, front right, 2024-10-06.jpg | Photo: Elise240SX, CC BY-SA 4.0
 🚗 Porsche Panamera (sporty family car) = 113 000 | File:Porsche 972 Turbo E-Hybrid IMG 0445.jpg | Photo: Alexander-93, CC BY-SA 4.0
-🚐 Honda Odyssey (family van) = 43 195 | File:2018 Honda Odyssey Touring 3.5L, front 8.18.19.jpg | Photo: Kevauto, CC BY-SA 4.0
 🚘 BMW i7 (electric luxury car) = 105 700 | File:BMW G70 M760e xDrive DSC 7348.jpg | Photo: Alexander Migl, CC BY-SA 4.0
 🏎️ Ferrari Daytona SP3 (supercar that looks old) = 2 300 000 | File:Ferrari Daytona SP3 front side at CF 2022.jpg | Photo: Prova MO, CC BY-SA 4.0
 🚘 Rolls-Royce Sweptail (only one was made) = 12 800 000 | File:Rolls-Royce Sweptail front.jpg | Photo: J Harwood Images, CC BY-SA 2.0
@@ -177,200 +199,167 @@ PHOTOS: full
 
 
 # With a year: what it was sold for or its price that year. Without a year: the shop price in the USA at the end of 2026.
-# Sources: Wikipedia, luxurybazaar.com (Rolex), originalpricing.com (Omega, Casio, Hermès, Chanel, Louis Vuitton), swatch.com, blog.dupontregistry.com, news about the sales.
+# Sources: Wikipedia, luxurybazaar.com and bobswatches.com (Rolex and more), originalpricing.com (Omega, Casio, Hermès, Chanel), gearpatrol.com, swatch.com,
+# news about the sales.
 TOPIC: 💎 Watches, bags and jewels
-SHARE: 3
+SHARE: 2.5
 PHOTOS: full
-⌚💎 Graff Hallucination (the most expensive watch in the world, 2014) = 55 000 000
 ⌚ Rolex Submariner (watch for divers) = 10 050 | File:Rolex-Submariner.jpg | Photo: FrankWilliams, Public domain | whole
 👜 Hermès Birkin (the smallest one) = 13 500 | File:Pink Birkin bag.jpg | Photo: Yvette Religioso-Ilagan, CC BY 2.0 | whole
-⌚ Patek Philippe Grandmaster Chime (the most expensive watch ever sold at an auction, 2019) = 31 190 000
+⌚ Patek Philippe Grandmaster Chime (the most expensive watch ever sold at an auction, 2019) = 31 190 000 | File:Patek Philippe Grandmaster Chime ref. 5175R realizzato nel 2014 in soli 7 esemplari per i 175 anni di fondazione della Maison.jpg | Photo: EMore98, CC BY-SA 4.0
 ⌚ Casio F-91W (one of the most sold watches ever) = 32.95 | File:Casio F-91W 82T38575.jpg | Photo: Ashley Pomeroy, CC BY-SA 3.0
 💎 Hope Diamond (what the famous blue diamond is insured for) = 250 000 000 | File:Hope Diamond.jpg | Photo: David Bjorgen, CC BY-SA 3.0
 ⌚ Gold Rolex Day-Date (the watch of presidents) = 45 900 | File:Rolex Day Date ref. 1803, fine anni '70-primi anni '80.jpg | Photo: EMore98, CC BY-SA 4.0 | whole
-👜 Jane Birkin's own Birkin (the very first Birkin bag, sold in 2025) = 10 100 000
-💎 Pink Star (pink diamond ring, sold in 2017) = 71 200 000
+⌚ Rafael Nadal's tennis watch (Richard Mille, 30 grams, 2020) = 1 050 000 | File:Rafa Nadal australian open 2009.jpg | Photo: brett marlow, CC BY 2.0
+👜 Jane Birkin's own Birkin (the very first Birkin bag, sold in 2025) = 10 100 000 | File:Jane birkin 1970.jpg | Photo: unknown, Public domain | whole
 ⌚ Rolex Daytona (watch for racing drivers) = 16 900 | File:Rolex Cosmograph Daytona Panda.jpg | Photo: Shuntfield, CC BY-SA 4.0 | whole
-👜 Louis Vuitton Neverfull (the big everyday bag) = 2 240
-⌚ Paul Newman's Rolex (the movie star's own watch, sold in 2017) = 17 753 000
+👟 Balenciaga Triple S (giant sneakers, 2019) = 995 | File:Balenciaga-Triple S.jpg | Photo: Abigail1714, CC BY-SA 4.0
+⌚ Casio G-Shock (the tough plastic watch) = 99.95 | File:Casio G-Shock DW-5600E wristwatch.jpg | Photo: File:DW-5600E.png : Simon Le Bon derivative…, Public domain | whole
+⌚ Paul Newman's Rolex (the movie star's own watch, sold in 2017) = 17 753 000 | File:Cosmo.jpg | Photo: Rastapopoulos, Public domain
+⌚ Audemars Piguet Royal Oak (steel watch with eight corners) = 31 900 | File:Audemars 2385 Royal Oak resized.jpg | Photo: Magnus26, CC BY-SA 3.0
 ⌚ Omega Moonwatch (the watch that went to the Moon) = 7 800 | File:OMEGA-Speedmaster-Professional-Front.jpg | Photo: Torsten Bolten, Public domain
 ⌚ MoonSwatch (the cheap Moonwatch, made by Swatch) = 300 | File:Omega x Swatch "MoonSwatch" Mission to Jupiter.jpg | Photo: EMore98, CC BY-SA 4.0
-⌚ Gold Apple Watch (the cheapest gold one, 2015) = 10 000
-🥚 Fabergé Winter Egg (crystal egg from 1913, sold in 2025) = 30 200 000
+🥚 Fabergé Winter Egg (crystal egg from 1913, sold in 2025) = 30 200 000 | File:Fabergé-Winter-Ei (cropped).jpg | Photo: Victor Mayer GmbH & Co KG Pforzheim, Germany, CC BY-SA 3.0
+⌚ Patek Philippe Nautilus (steel watch, 2021) = 30 000 | File:Patek-Philippe-Nautilus-5711-1A-010-1.jpg | Photo: Patek Philippe SA, CC BY-SA 4.0 | whole
 👜 Chanel flap bag (the classic handbag) = 11 700 | File:Chanel 2.55.jpg | Photo: Liu Wen Cheng, CC BY-SA 2.0 | whole
-💍 Oppenheimer Blue (blue diamond ring, sold in 2016) = 57 500 000
-⌚ Henry Graves Supercomplication (gold pocket watch from 1933, sold in 2014) = 24 000 000
-⌚ Graff Fascination (watch with 152 carats of diamonds, 2015) = 40 000 000
-💍 Sunrise Ruby (ruby ring, sold in 2015) = 30 420 000
-⌚ Billionaire Timeless Treasure (watch covered in yellow diamonds, 2023) = 20 000 000
+⌚ Back to the Future watch (Casio with a calculator, 2025) = 120 | File:DeLorian und Casio CA-53W-1EZ Rechneruhr 2022.jpg | Photo: VSchagow, CC BY-SA 4.0 | whole
+⌚ Rolex Pepsi (red and blue GMT-Master, 2026) = 11 800 | File:30-Rolex-GMT-Master-Pepsi-mostra-store-aix-1675.jpg | Photo: Thierry Mostra-store, CC BY-SA 4.0
 ⌚ Gold watch from the Titanic (it stopped when the ship sank, sold in 2025) = 2 300 000 | File:Isidor Straus, 1845-1912, bust portrait, facing left LCCN2006677848 Trim Edit.jpg | Photo: James E. Purdy, Public domain
-💎 Taylor–Burton Diamond (Richard Burton gave it to Elizabeth Taylor, 1969) = 1 100 000
-👛 1001 Nights Diamond Purse (the most expensive handbag ever made, 2010) = 3 800 000
-🦪 La Peregrina pearl (Elizabeth Taylor's necklace, sold in 2011) = 11 800 000 | File:Bartolomé González y Serrano 005.jpg | Photo: Bartolomé González y Serrano, Public domain
-💎 Blue Moon of Josephine (blue diamond, sold in 2015) = 48 400 000
-💍 Graff Pink (pink diamond, sold in 2010) = 46 000 000
-⌚ Tiffany blue Nautilus (Patek Philippe watch, sold in 2021) = 6 503 500
+🎹 Steinway concert piano (the biggest grand piano they make) = 235 000 | File:Steinway & Sons concert grand piano, model D-274, manufactured at Steinway's factory in Hamburg, Germany.png | Photo: Steinway & Sons, 10 Rondenbarg, Hamburg D-22…, CC BY-SA 3.0 | whole
+⌚ TAG Heuer Monaco (the square racing watch) = 9 350 | File:TAG Heuer Monaco, 2020.jpg | Photo: EMore98, CC BY-SA 4.0
 
 
-# What it was sold for, with the year: Wikipedia's lists of the most expensive things (paintings, cars, cards, coins, film props and more),
-# Guinness World Records, and news articles about the sale. Mount Everest: kathmandupost.com. The first Disneyland tickets: cnbc.com.
+# What it was sold for, with the year: Wikipedia's lists of the most expensive things (paintings, cars, cards, film props and more),
+# Guinness World Records, and news articles about the sale (npr.org, cbsnews.com, carscoops.com and others). Mount Everest: kathmandupost.com.
 TOPIC: 🤯 Crazy things people paid for
 SHARE: 5
 PHOTOS: full
 🚽 Golden toilet (a real toilet made of solid gold, 2025) = 12 100 000 | File:America (Cattelan) top view (cropped).jpg | Photo: MossAlbatross, Public domain
 🦖 Gus the T. rex (real skeleton, 2026) = 50 100 000 | File:Tyrannosaurus Rex Holotype.jpg | Photo: ScottRobertAnselmo, CC BY-SA 3.0
-🛹 Marty McFly's hoverboard (Back to the Future, 2018) = 28 800
+🛹 Marty McFly's hoverboard (Back to the Future, 2018) = 28 800 | File:Hoverboard - Back to the Future – CeBIT 2016 02.jpg | Photo: Frank Schwichtenberg, CC BY 4.0
 🖼️ Mona Lisa (what she was insured for in 1962) = 100 000 000 | File:Mona Lisa, by Leonardo da Vinci, from C2RMF retouched.jpg | Photo: Leonardo da Vinci, Public domain | whole
 🏔️ Permit to climb Mount Everest (for one person, 2026) = 15 000 | File:Mt. Everest from Gokyo Ri November 5, 2012.jpg | Photo: Rdevany, CC BY-SA 3.0
-⚡ Pikachu Illustrator (Logan Paul's Pokémon card, 2026) = 16 492 000
-🔴 Darth Vader's lightsaber (Star Wars, 2026) = 4 875 000
+⚡ Pikachu Illustrator (Logan Paul's Pokémon card, 2026) = 16 492 000 | File:Logan Paul, WrestleMania XL in 2024 1 (cropped).jpg | Photo: diegofernandophotography, CC BY 2.0 | top
+🔴 Darth Vader's lightsaber (Star Wars, 2026) = 4 875 000 | File:Darth Vader at Galaxy’s Edge.jpg | Photo: TalkTuahLunchly, CC BY 4.0
+🏎️ Paul Walker's Supra (from The Fast and the Furious, 2021) = 550 000 | File:Throtl Fast & Furious Inspired 1993 Toyota Supra.jpg | Photo: TaurusEmerald, CC BY-SA 4.0
+🍌 Comedian (a banana taped to a wall, 2024) = 6 200 000 | File:Banana duct taped to fridge as a reminder to eat less meat.jpg | Photo: Jane023, CC0
 🖼️ Salvator Mundi (Leonardo da Vinci painting, 2017) = 450 300 000 | File:Leonardo da Vinci, Salvator Mundi, c.1500, oil on walnut, 45.4 × 65.6 cm.jpg | Photo: Leonardo da Vinci, Public domain
-🗿 Stonehenge (sold to one man, 1915) = 31 000 | File:Stonehenge2007 07 30.jpg | Photo: garethwiscombe, CC BY 2.0
-🧥 Michael Jackson's Thriller jacket (2026) = 13 300 000
-🍌 Comedian (a banana taped to a wall, 2024) = 6 200 000
+🪙 One bitcoin (in October 2025, when it was at its highest) = 126 210 | File:Physical bitcoin statistic coin.JPG | Photo: AntanaCoins, CC BY-SA 3.0
+🧥 Michael Jackson's Thriller jacket (2026) = 13 300 000 | File:Clothing of Michael Jackson (Grammy Museum) July 2022 (3).JPG | Photo: Benoît Prieur, CC0
 ⭐ Star on the Hollywood Walk of Fame (what a new one costs, 2026) = 85 000 | File:Bob Hope Star Hollywood Walk of Fame (51182074649) (cropped).jpg | Photo: Forsaken Fotos, CC BY 2.0
 🏠 The Home Alone house (near Chicago, 2025) = 5 500 000 | File:Home Alone House.jpg | Photo: anarchosyn, CC BY-SA 2.0
-🗽 Manhattan (the island in New York, 1626) = 24 | File:View of Empire State Building from Rockefeller Center New York City dllu (cropped).jpg | Photo: Dllu, CC BY-SA 4.0
-🏆 Oscar (what the Academy pays to get one back) = 1
-🔥 Cheetozard (a Cheeto shaped like Charizard, 2025) = 87 840
-👠 Dorothy's ruby slippers (The Wizard of Oz, 2024) = 32 500 000 | File:Ruby slippers.JPG | Photo: RadioFan, CC BY-SA 3.0
-🦇 Batmobile (from the 1966 TV show, 2013) = 4 620 000 | File:1960s Batmobile (FMC).jpg | Photo: Jennifer Graylock, Ford Motor Company, CC BY 2.0
+🔥 Cheetozard (a Cheeto shaped like Charizard, 2025) = 87 840 | File:CheetosCrop.jpg | Photo: Scott Ehardt, Public domain
+👟 Self-lacing Nike Mag (the Back to the Future shoes, 2016) = 200 000 | File:Nike mag flight club.jpg | Photo: Phillip Pessar, CC BY 2.0
+👑 Jewels stolen from the Louvre (what they were worth, Paris, 2025) = 102 000 000 | File:Diadem Eugenie Louvre.jpg | Photo: Pedemann, CC BY-SA 4.0
 ⚽ Lionel Messi's World Cup shirts (all six from 2022, 2023) = 7 800 000 | File:Argentina 3-3 Francia - Copa Mundial 2022 - Montiel patea el penal de la victoria.jpg | Photo: Sebas, CC BY 3.0
+🏆 World Cup trophy (the gold in it and the work, 2026) = 250 000 | File:FIFA World Cup Trophy photo by Djuradj Vujcic.jpg | Photo: Djuradj Vujcic, CC BY 2.0
+🦇 Batmobile (from the 1966 TV show, 2013) = 4 620 000 | File:1960s Batmobile (FMC).jpg | Photo: Jennifer Graylock, Ford Motor Company, CC BY 2.0
+📱 First iPhone (never opened, still in its box, 2023) = 190 373 | File:IPhone First Generation (cropped).jpg | Photo: Carl Berkeley from Riverside California, CC BY-SA 2.0
+👠 Dorothy's ruby slippers (The Wizard of Oz, 2024) = 32 500 000 | File:Ruby slippers.JPG | Photo: RadioFan, CC BY-SA 3.0
 🎡 Neverland (Michael Jackson's home with its own rides, 2020) = 22 000 000 | File:NeverlandRides.jpg | Photo: John Wiley, CC BY 3.0
-🏰 The first Disneyland tickets (one adult, 1955) = 1 | File:Sleeping Beauty Castle - February 2024.png | Photo: Parksfan1955, CC0
-⭐ Super Mario 64 (sealed in its box, 2021) = 1 560 000
+⭐ Super Mario 64 (sealed in its box, 2021) = 1 560 000 | File:Nintendo 64 with a Mario 64 cartridge (7973388038).jpg | Photo: Digital Game Museum, CC BY 2.0
+🐶 Cloning your dog (a new puppy that looks the same) = 50 000 | File:Golden Retriever Puppy 2012 03.jpg | Photo: Johannnes89, CC BY-SA 4.0
 🏎️ Lewis Hamilton's F1 car (Mercedes from 2013, 2023) = 18 815 000 | File:Lewis Hamilton 2013 Malaysia FP2 2.jpg | Photo: Morio, CC BY-SA 3.0
 🏙️ New York penthouse (the most expensive home in the USA, 2019) = 238 000 000 | File:220CPSNYC.jpg | Photo: GrissJr, CC BY-SA 4.0
 🍗 Among Us chicken nugget (2021) = 99 997 | File:Chicken Nuggets.jpg | Photo: James Palinsad, CC BY-SA 2.0
+🥇 Olympic gold medal (only what it is made of, Paris 2024) = 950 | File:Kaylia Nemour Gold Medalist Paris 2024.jpg | Photo: Ocoudis, CC0
 🐟 Giant tuna (one fish, Tokyo, 2026) = 3 200 000 | File:Pacific bluefin tuna.jpg | Photo: aes256, CC BY 2.1 jp
 🏝️ Lanai (nearly a whole island in Hawaii, 2012) = 300 000 000 | File:Shipwreck - Shipwreck Beach.jpg | Photo: Halibut Thyme, Public domain
-🎸 Woodstock ticket (three days of music, 1969) = 18 | File:Woodstock redmond stage.JPG | Photo: Derek Redmond, Paul Campbell, CC BY-SA 3.0
+🏎️ Paul Walker's Skyline (from Fast & Furious, 2023) = 1 357 000 | File:Nissan Skyline GT-R (R34) in Blue, front left 1.jpg | Photo: Mr.choppers, CC BY-SA 3.0
+🧱 One big gold bar (400 ounces, February 2026) = 2 030 000 | File:Gold bar 400 oz.JPG | Photo: Realterm, CC BY-SA 3.0
 🏎️ Ferrari 250 GTO (race car from 1962, 2018) = 48 405 000 | File:1962 Ferrari 250 GTO SP25.jpg | Photo: MrWalkr, CC BY-SA 4.0
 😱 The Scream (Edvard Munch painting, 2012) = 119 922 500 | File:Edvard Munch, 1893, The Scream, oil, tempera and pastel on cardboard, 91 x 73 cm, National Gallery of Norway.jpg | Photo: Edvard Munch, Public domain | whole
 🤖 R2-D2 (Star Wars robot, 2017) = 2 760 000 | File:Parents of Earth, are your children fully immunized (4647268251) (cropped) auto color (cropped to R2-D2).jpg | Photo: National Library of Medicine, Public domain
-🚘 Number plate P 7 (for a car in Dubai, 2023) = 15 000 000
-🐑 Princess Diana's sheep jumper (2023) = 1 143 000
+🛡️ Captain America's shield (from Avengers: Endgame, 2021) = 259 540 | File:Cap's Shield.jpg | Photo: ze_bear, CC BY-SA 2.0
+⚾ Shohei Ohtani's 50-50 ball (the most expensive baseball, 2024) = 4 392 000 | File:Shohei Ohtani (53836294794).jpg | Photo: David from Washington, DC, CC BY 2.0 | top
+🚘 Number plate P 7 (for a car in Dubai, 2023) = 15 000 000 | File:515 Dubai Porsche 911.jpg | Photo: Walser123, CC BY-SA 4.0 | whole
 🪨 Rock from Mars (the biggest piece of Mars on Earth, 2025) = 5 300 000 | File:NWA 16788 shergottite.jpg | Photo: Weibao Hsu, CC0
 🏀 Michael Jordan's Finals jersey (1998 Game 2, 2026) = 14 000 000 | File:Michael Jordan in 2014.jpg | Photo: DOD photo by D. Myles Cullen, Public domain
-🏝️ Necker Island (Richard Branson's own island, about 1979) = 180 000 | File:Britische Jungferninseln - Necker Island - panoramio.jpg | Photo: giggel, CC BY 3.0
 ⏰ DeLorean time machine (Back to the Future, 2011) = 541 000 | File:DeLorean Replica Kovacs Time Machine.png | Photo: Dwurban, CC BY-SA 4.0
+⚽ Lionel Messi's first contract (written on a napkin, 2024) = 965 000 | File:Lionel Messi 31mar2007.jpg | Photo: Darz Mol, CC BY-SA 2.5 es
 💇 Justin Bieber's hair (a few hairs, 2011) = 40 668 | File:Justin Bieber 2010 2.jpg | Photo: Daniel Ogren, CC BY 2.0
+🏐 Wilson the volleyball (from Cast Away, 2021) = 308 000 | File:Wilson (Cast Away).svg | Picture: PapaRappa97, CC BY-SA 4.0 | whole
 🪨 William Shatner's kidney stone (Captain Kirk from Star Trek sold it, 2006) = 25 000 | File:William Shatner Star Trek.JPG | Photo: NBC Television, Public domain
-🍕 Two pizzas (paid with 10,000 bitcoins, 2010) = 41
 🌻 Sunflowers (Vincent van Gogh painting, 1987) = 39 700 000 | File:Vincent Willem van Gogh 127.jpg | Photo: Vincent van Gogh, Public domain
+🪖 Boba Fett toy (the rarest Star Wars toy, 2024) = 525 000 | File:Boba Fett (7864104064).jpg | Photo: Steven Miller, CC BY 2.0
 🧀 One big blue cheese (Cabrales from Spain, 2025) = 42 232 | File:Cabrales.jpg | Photo: Asturnut, CC BY-SA 3.0
+🧑‍🚀 Buzz Aldrin's Moon jacket (he wore it on Apollo 11, 2022) = 2 772 500 | File:Buzz salutes the U.S. Flag-crop.jpg | Photo: Soerfm, Public domain
 🚗 Mercedes 300 SLR Uhlenhaut Coupé (from 1955, 2022) = 143 000 000 | File:Mercedes-Benz 300 SLR 1955.jpg | Photo: LSDSL, CC BY-SA 3.0
 ⚽ Diego Maradona's Hand of God shirt (2022) = 9 280 000 | File:Argentina celebrando copa (cropped).jpg | Photo: El Gráfico, Public domain
 👟 Michael Jordan's Air Jordan 13 (from the 1998 Finals, 2023) = 2 200 000 | File:Nike Air Jordan XIII (cropped).jpg | Photo: 2Pacalyp, CC BY-SA 4.0
 🍈 Two Yubari melons (Japan, 2026) = 36 500 | File:Half cut of Yubari melon.JPG | Photo: Captain76, Public domain
 🏨 One night in the Royal Mansion (hotel suite in Dubai) = 100 000 | File:Atlantis The Royal, Dubai 1.jpg | Photo: EditQ, CC0
-🎈 Love Is in the Bin (Banksy picture that shredded itself, 2021) = 25 327 452
+🎈 Love Is in the Bin (Banksy picture that shredded itself, 2021) = 25 327 452 | File:Girl with Balloon (IMG 20230615 150813).jpg | Photo: Monoxyde, CC BY-SA 4.0
 🚗 James Bond's Aston Martin DB5 (Goldfinger, 2010) = 4 620 000 | File:Aston Martin DB5 (Skyfall).jpg | Photo: DeFacto, CC BY-SA 4.0
-🌉 London Bridge (taken apart and moved to Arizona, 1968) = 2 460 000 | File:20251127 LondonBridge.jpg | Photo: Guninvalid, CC0
-🧤 Michael Jackson's white glove (from his first moonwalk, 2009) = 350 000
-🌐 AI.com (a web address, 2025) = 70 000 000
+🚗 James Bond's submarine car (Lotus, Elon Musk bought it, 2013) = 997 000 | File:Lotus Esprit Wet Nellie 1.jpg | Photo: Calreyn88, CC BY-SA 4.0
+🚗 Herbie (the little racing Beetle from the movies, 2018) = 128 700 | File:Herbie car.jpg | Photo: Panamaherbie, Public domain
+🧤 Michael Jackson's white glove (from his first moonwalk, 2009) = 350 000 | File:Michael Bush and Dennis Tompkins exhibition of Michael Jackson's Wardrobe collection - 01.jpg | Photo: Abi Skipp, CC BY 2.0
 🏀 Stephen Curry card (basketball card, 2021) = 5 900 000 | File:Stephen Curry, Olympic Games 2024 (cropped).jpg | Photo: Clément Bardot, CC BY-SA 4.0
-🍄 Super Mario Bros. (sealed in its box, 2021) = 2 000 000
+🍄 Super Mario Bros. (sealed in its box, 2021) = 2 000 000 | File:NES Super Mario.png | Photo: Yagamichega, CC BY 3.0
 🦕 Apex the Stegosaurus (real skeleton, 2024) = 44 600 000 | File:Apex (dinosaur).jpg | Photo: DraconicDark, CC BY-SA 4.0
 🏎️ McLaren F1 (road car from 1995, 2021) = 20 465 000 | File:1996 McLaren F1 Chassis No 63 6.1 Front.jpg | Photo: Chelsea Jay, CC BY-SA 4.0
+🚀 X-wing model (from the first Star Wars movie, 2023) = 3 135 000 | File:X-Wing Fighter, Warrington Indoor Market - geograph.org.uk - 4484388.jpg | Photo: Matt Harrop, CC BY-SA 2.0
+🤖 C-3PO's head (the gold Star Wars robot, 2024) = 843 750 | File:Original C-3PO and R2D2.jpg | Photo: DnieperSniper, CC0 | top
+🥭 Two Miyazaki mangoes (Japan, 2019) = 4 500 | File:Miyazaki mango bought in Tokyo.jpg | Photo: Sundar, CC0
+🩴 Steve Jobs's old sandals (2022) = 218 750 | File:Birkenstock Arizona ESD.jpg | Photo: Phiarc, CC BY-SA 4.0 | whole
 🎹 Freddie Mercury's piano (2023) = 2 200 000 | File:Freddie Mercury performing in New Haven, CT, November 1977.jpg | Photo: Carl Lender, CC BY-SA 3.0
 🚗 Peel P50 (the smallest car ever made, 2016) = 176 000 | File:1964 Peel P50 Blue.jpg | Photo: MrWalkr, CC BY-SA 4.0
+🚗 Bullitt Mustang (Steve McQueen's movie car, 2020) = 3 700 000 | File:1968 Ford Mustang GT Fastback Bullitt Highland Green Model (1).jpg | Photo: Damian B Oh, CC BY-SA 4.0
 🍵 Chicken cup (a tiny cup from China, 500 years old, 2014) = 36 050 000 | File:明成化 景德鎮窯鬥彩雞缸杯-Chicken Cup MET 1987 85 2015AT 001 (cropped).jpg | Photo: Metropolitan Museum of Art, CC0
-📷 Leica from 1923 (the most expensive camera ever, 2022) = 15 000 000
+📷 Leica from 1923 (the most expensive camera ever, 2022) = 15 000 000 | File:Leica I 1925.png | Photo: unknown, Public domain
 🐦 New Kim the pigeon (2020) = 1 900 000 | File:Golebie 01 - Flickr - trochej.jpg | Photo: Damian Wojsław, CC BY 2.0
-🤠 Indiana Jones's hat (2018) = 520 000
-🎈 Balloon Dog (a 3-metre steel balloon dog, 2013) = 58 400 000
-🐄 Carina the cow (the most expensive cow, Brazil, 2024) = 4 100 000
-🗄️ Badminton Cabinet (the most expensive piece of furniture ever, 2004) = 36 662 106
+🤠 Indiana Jones's hat (2018) = 520 000 | File:Indianajones4.jpg | Photo: John Griffiths, CC BY-SA 2.0
+🎈 Balloon Dog (a 3-metre steel balloon dog, 2013) = 58 400 000 | File:Balloon modelling.jpg | Photo: Paula Rey, CC BY-SA 2.0
+🐄 Carina the cow (the most expensive cow, Brazil, 2024) = 4 100 000 | File:RIMA FIV NERU (cropped).jpg | Photo: Bello749, CC BY-SA 4.0 | top
 🏎️ The last LaFerrari (sold for charity, 2016) = 7 000 000 | File:LaFerrari in Beverly Hills (14563979888).jpg | Photo: Axion23, CC BY 2.0
-🥣 Ru bowl (a small bowl from China, 900 years old, 2017) = 37 700 000 | File:Ru ware, Percival David Collection DSCF3107.jpg | Photo: Johnbod, CC BY-SA 4.0
-📜 Codex Sassoon (a Hebrew Bible, 1,100 years old, 2023) = 38 100 000 | File:Page from Codex Sassoon 1053.png | Photo: Ardon Bar-Hama, Public domain | whole
-👟 Nike Moon Shoe (one of Nike's first running shoes, 2019) = 437 500
+👟 Nike Moon Shoe (one of Nike's first running shoes, 2019) = 437 500 | File:Nike Moon Shoe Sotheby's.jpg | Photo: Jordan Geller, CC BY-SA 4.0 | whole
 🦖 Stan the T. rex (real skeleton, 2020) = 31 800 000 | File:Stan the Trex at Manchester Museum.jpg | Photo: Billlion, CC BY-SA 3.0
-🪷 Black Lotus (Magic: The Gathering card, 2024) = 3 000 000
+🪷 Black Lotus (Magic: The Gathering card, 2024) = 3 000 000 | File:MagicTheGatheringCards.jpg | Photo: Izzy545454, CC BY 4.0
 🏀 Kobe Bryant's first jersey (2025) = 7 004 000 | File:Kobe Bryant Dec 2014.jpg | Photo: Keith Allison, CC BY-SA 2.0
-🎸 Kurt Cobain's Unplugged guitar (2020) = 6 010 000
-🕷️ Amazing Fantasy No. 15 (Spider-Man's first comic, 2021) = 3 600 000
+🎸 Kurt Cobain's Unplugged guitar (2020) = 6 010 000 | File:Kurt Cobain's Martin D-18E guitar, RCM Museum.jpg | Photo: The wub, CC BY-SA 4.0
+🕷️ Amazing Fantasy No. 15 (Spider-Man's first comic, 2021) = 3 600 000 | File:Spider-Man.jpg | Photo: Gage Skidmore, CC BY-SA 2.0
 💻 Working Apple I (computer from 1976, 2014) = 905 000 | File:CopsonApple1 2k cropped.jpg | Photo: Achim Baqué, CC BY-SA 4.0
-🛷 Rosebud (the sled from Citizen Kane, 2025) = 14 750 000
 ⚽ Lionel Messi card (football sticker, 2025) = 1 500 000 | File:Leo Messi Argentina v Egypt 7 July 2026-1.jpg | Photo: Bryan Berlin, CC BY-SA 4.0
 🐕 Tibetan mastiff (a fluffy dog, 2014) = 1 950 000 | File:BIR Grupp 2- TIBETANSK MASTIFF, Legenda Tibeta Temudzhin (23938629470).jpg | Photo: Svenska Mässan from Sweden, CC BY 2.0
-📜 United States Constitution (printed in 1787, 2021) = 43 200 000 | File:Constitution of the United States - DPLA - 9ca804144bd5965e992ae3528bc3c6a3 (page 1).jpg | Photo: Constitutional Convention, Public domain | whole
-🍫 Willy Wonka's candy bars (five of them, 2019) = 17 000
-🖥️ Everydays (Beeple's digital picture, 2021) = 69 300 000
-👗 Princess Diana's revenge dress (2026) = 5 800 000
+🍫 Willy Wonka's candy bars (five of them, 2019) = 17 000 | File:ExpoSYFY - Charlie and the Chocolate Factory (10756984573).jpg | Photo: Urko Dorronsoro from Donostia - San Sebastia…, CC BY-SA 2.0
+🖥️ Everydays (Beeple's digital picture, 2021) = 69 300 000 | File:TORTOR2.jpg | Photo: Mike Winkelmann, CC BY 4.0
 🪲 Giant stag beetle (a pet beetle, 1999) = 89 000 | File:Dorcushopeibinodulosus.JPG | Photo: keusju, CC BY-SA 3.0
 🎮 Nintendo PlayStation (a console that never came out, 2020) = 360 000 | File:Nintendo Playstation Prototype (26398118438).jpg | Photo: Mats Lindh, CC BY 2.0
 🦖 Sue the T. rex (real skeleton, 1997) = 8 362 500 | File:FMNH SUE Trex.jpg | Photo: Evolutionnumber9, CC BY-SA 4.0
 🦕 Big John the Triceratops (real skeleton, 2021) = 7 740 000 | File:Big John triceratops sold at auction in Paris.jpg | Photo: Camille Gévaudan, CC BY-SA 4.0
 🦖 Hector the Deinonychus (real skeleton, 2022) = 12 412 500 | File:Deinonychus cast.jpg | Photo: AbstractionBlue, CC BY 4.0 | whole
-🤠 Indiana Jones's whip (2014) = 216 000
-🧙 Wicked Witch of the West's hat (The Wizard of Oz, 2024) = 2 930 000
-🦸 Superman's costume (from the 1978 film, 2007) = 115 000
-🤖 Robby the Robot (movie robot from 1956, 2017) = 5 375 000 | File:Robby the Robot replica at Atomic Museum.jpg | Photo: RocketSci, CC BY 4.0
-🦖 Jurassic Park raptor (a film model, 2009) = 77 000
-🗡️ Frodo's sword Sting (The Lord of the Rings, 2013) = 156 000
+🧙 Wicked Witch of the West's hat (The Wizard of Oz, 2024) = 2 930 000 | File:WW Chicago 2013 - Wicked Witch (9520921194).jpg | Photo: GabboT, CC BY-SA 2.0
+🦸 Superman's costume (from the 1978 film, 2007) = 115 000 | File:Hollywood Museum - Superman (7659565948).jpg | Photo: Courtney "Coco" Mault, CC BY 2.0
+🦖 Jurassic Park raptor (a film model, 2009) = 77 000 | File:Jurassic Park Velociraptor (cropped).jpg | Photo: Dick Thomas Johnson from Tokyo, Japan, CC BY 2.0
 🏎️ Shelby Daytona (race car from 1964, 2026) = 42 905 000 | File:Shelby Daytona, 1964.JPG | Photo: Jaydec, CC BY-SA 3.0
 🏎️ Ferrari Enzo (from 2003, 2026) = 17 875 000 | File:Orange Enzo Ferrari (7191948164).jpg | Photo: Axion23, CC BY 2.0
 🏎️ Porsche 917K (race car from 1970, 2017) = 14 080 000 | File:1969 Porsche 917K Red.jpg | Photo: MrWalkr, CC BY-SA 4.0
 🏎️ Ford GT40 (race car from 1968, 2012) = 11 000 000 | File:GT40 at Goodwood.jpg | Photo: edvvc, CC BY 2.0
 🏎️ Bugatti Chiron Profilée (only one was made, 2023) = 10 608 215 | File:Bugatti Chiron 1.jpg | Photo: Calreyn88, CC BY-SA 4.0
-🪻 Irises (Vincent van Gogh painting, 1987) = 53 900 000 | File:Irises-Vincent van Gogh.jpg | Photo: Vincent van Gogh, Public domain
-🖼️ Portrait of Adele Bloch-Bauer I (Klimt's golden lady, 2006) = 135 000 000 | File:Gustav Klimt, 1907, Adele Bloch-Bauer I, Neue Galerie New York.jpg | Photo: Gustav Klimt, Public domain | whole
-🖼️ Portrait of Elisabeth Lederer (Gustav Klimt painting, 2025) = 236 400 000 | File:Gustav Klimt Bildnis der Elisabeth Lederer.jpg | Photo: Gustav Klimt, Public domain | whole
-🌾 Haystacks (Claude Monet painting, 2019) = 110 700 000 | File:Claude Monet - Stacks of Wheat (End of Summer) - 1985.1103 - Art Institute of Chicago.jpg | Photo: Claude Monet, Public domain
-🃏 The Card Players (Paul Cézanne painting, 2011) = 250 000 000 | File:Les Joueurs de cartes, par Paul Cézanne.jpg | Photo: Paul Cézanne, Public domain
-💄 Shot Sage Blue Marilyn (Andy Warhol painting, 2022) = 195 000 000
-🐰 Rabbit (a steel bunny by Jeff Koons, 2019) = 91 100 000
-👗 Marilyn Monroe's birthday dress (2016) = 4 800 000
-👗 Marilyn Monroe's white dress (2011) = 4 600 000
-👒 Audrey Hepburn's My Fair Lady dress (2011) = 4 500 000 | File:AudreyKHepburn.jpg | Photo: Bud Fraker, Public domain
+👗 Marilyn Monroe's birthday dress (2016) = 4 800 000 | File:Steve Smith with Marilyn Monroe at Private Reception in New York City JFKWHP-ST-A47-8-62.jpg | Photo: Cecil W. Stoughton, Public domain
+👗 Marilyn Monroe's white dress (2011) = 4 600 000 | File:Debbie Reynolds Auction - Marilyn Monroe "The Girl" ivory pleated "Subway" dress from "The Seven Year Itch" (5852147718).jpg | Photo: pop culture geek, CC BY 2.0 | whole
 ⚾ Honus Wagner card (baseball card from 1909, 2022) = 7 250 000 | File:Honus wagner t206 baseball card.jpg | Photo: unknown, Public domain | whole
 ⚾ Mickey Mantle card (baseball card from 1952, 2022) = 12 600 000 | File:Mickey Mantle 1957 (cropped).jpg | Photo: unknown, Public domain
 🏀 Jordan and Kobe card (signed by both, 2025) = 12 932 000 | File:Kobe Bryant Dec 2014.jpg | Photo: Keith Allison, CC BY-SA 2.0
 🏀 LeBron James card (basketball card, 2021) = 5 200 000 | File:LeBron James (51959977144) (cropped2).jpg | Photo: Erik Drost, CC BY 2.0
 🏎️ Lewis Hamilton card (F1 card, 2022) = 900 000 | File:Prime Minister Keir Starmer meets Sir Lewis Hamilton (54566928382) (cropped).jpg | Photo: Lauren Hurley, No 10 Downing Street, OGL 3
 🏈 Tom Brady card (NFL card, 2021) = 3 107 372 | File:25th Laureus World Sports Awards - Red Carpet - Tom Brady - 240422 191334 (cropped) (cropped).jpg | Photo: Barcex, CC BY-SA 4.0
-🦸 Superman No. 1 (comic from 1939, 2025) = 9 120 000
-🦸 Action Comics No. 1 (Superman's first comic, 2024) = 6 000 000
-📓 Leonardo da Vinci's notebook (Bill Gates bought it, 1994) = 30 800 000 | File:Vinci - Hammer 2A.jpg | Photo: Leonardo da Vinci, Public domain | whole
-📜 Magna Carta (a copy from 1297, 2007) = 21 320 000 | File:Magna Carta (British Library Cotton MS Augustus II.106).jpg | Photo: British Library, Public domain | whole
-📖 Shakespeare's First Folio (book from 1623, 2020) = 9 980 000 | File:William Shakespeare - First Folio 1623.jpg | Photo: William Shakespeare, Public domain | whole
-🏀 The first basketball rules (typed in 1891, 2010) = 4 340 000 | File:Dr. James Naismith.jpg | Photo: unknown, Public domain | whole
-🦩 The Birds of America (giant bird book, 2010) = 11 570 000 | File:Audubon Birds of America.jpg | Photo: John James Audubon, Public domain
-🪄 The Tales of Beedle the Bard (handwritten by J.K. Rowling, 2007) = 3 970 000
-🪙 1933 double eagle ($20 gold coin, 2021) = 18 900 000 | File:Specimen1Obv.jpg | Photo: US Mint, Public domain | whole
-🍁 Giant gold Maple Leaf (a 100 kg gold coin, 2010) = 4 070 000
-📮 British Guiana 1c magenta (the rarest stamp, 2014) = 9 480 000 | File:British Guiana 1856 1c magenta stamp.jpg | Photo: Joseph Baum and William Dallas, Public domain | whole
-📮 Inverted Jenny (stamp with an upside-down plane, 2023) = 2 006 000 | File:US Airmail inverted Jenny 24c 1918 issue.jpg | Photo: Bureau of Engraving and Printing, Public domain | whole
+🦸 Action Comics No. 1 (Superman's first comic, 2024) = 6 000 000 | File:Action comics 1 cgc 9-point-0 vincent zurzolo.jpg | Photo: Gary Dunaier, CC BY-SA 4.0
 🎸 David Gilmour's Black Strat (Pink Floyd guitar, 2026) = 14 550 000 | File:DGilmourRAH111024 (21 of 63) (cropped).jpg | Photo: Raph_PH, CC BY 2.0
-🐯 Jerry Garcia's Tiger guitar (2026) = 11 560 000 | File:Jerry Garcia at Red Rocks taken 1987-08-11.jpg | Photo: Mark L. Knowles, Clusternote, CC BY-SA 3.0
 🚗 John Lennon's Rolls-Royce (1985) = 2 200 000 | File:JohnLennonRR.jpg | Photo: edvvc, CC BY 2.0
-🎹 John Lennon's piano (2026) = 3 247 000 | File:John Lennon "Walls and Bridges" 1974 press photo 2 (color) (cropped).jpg | Photo: Bob Gruen, Capitol Records, Public domain | whole
-🥁 Ringo Starr's first drum kit (2026) = 2 393 000 | File:ARTIST INTERVIEW - Ringo Starr (Former the Beatles) exclusive interview 0-14 screenshot (portrait crop).jpg | Photo: dearMoon, CC BY 3.0
-🎺 Miles Davis's trumpet (2026) = 1 651 000 | File:Miles Davis by Palumbo cropped.jpg | Photo: Tom Palumbo, CC BY-SA 2.0
 ⚾ Babe Ruth's 1932 jersey (2024) = 24 120 000 | File:Babe Ruth2.jpg | Photo: Irwin, La Broad, & Pudlin, Public domain
 🥊 Muhammad Ali's belt (Rumble in the Jungle, 2022) = 6 180 000 | File:Muhammad Ali NYWTS.jpg | Photo: Ira Rosenberg, Public domain | whole
-⚾ Mark McGwire's 70th home run ball (1999) = 3 000 000 | File:Mark McGwire on June 29, 2011.jpg | Photo: Keith Allison, CC BY-SA 2.0
-🗡️ The Legend of Zelda (sealed in its box, 2021) = 870 000
+🗡️ The Legend of Zelda (sealed in its box, 2021) = 870 000 | File:The Legend of Zelda - Golden Catridge.jpg | Photo: Dave or Atox, CC BY 2.0 | whole
 ⌨️ Enigma machine (secret code machine, 2017) = 547 500 | File:Enigma (crittografia) - Museo scienza e tecnologia Milano.jpg | Photo: Alessandro Nassiri, CC BY-SA 4.0
 🎻 Violin from the Titanic (2013) = 1 700 000 | File:Wallace Hartley.gif | Photo: unknown, from 1912, Public domain
 🎻 Lady Blunt Stradivarius (violin from 1721, 2011) = 15 900 000 | File:Lady Blunt top.jpg | Photo: Tarisio Auctions, Violachick68, CC BY-SA 3.0 | whole
-💿 Wu-Tang Clan's secret album (only one copy, 2015) = 2 000 000
+💿 Wu-Tang Clan's secret album (only one copy, 2015) = 2 000 000 | File:Wu Tang Clan West Holts Stage Glastonbury 2019 010.jpg | Photo: Simoncromptonreid, CC BY-SA 4.0
 🍇 Bunch of Ruby Roman grapes (Japan, 2016) = 11 000 | File:ルビーロマン 宅急便 (21407994429).jpg | Photo: 極地狐, CC BY-SA 2.0
 🐑 Double Diamond the sheep (2020) = 490 000 | File:Texelschafe 2003 (cropped).jpg | Photo: rs-foto, CC BY-SA 3.0
-🐎 Fusaichi Pegasus the racehorse (2000) = 60 000 000
-🐎 The Green Monkey (a racehorse, 2006) = 16 000 000
-🐕 Kim the sheepdog (border collie, 2021) = 37 350 | File:Border Collie 600.jpg | Photo: Sannse, CC BY-SA 3.0
-🌐 Tesla.com (a web address, 2014) = 11 000 000
-🌐 FB.com (a web address, 2010) = 8 500 000
-🌐 Toys.com (a web address, 2009) = 5 100 000
-🌐 iCloud.com (a web address, 2011) = 4 500 000
-🎄 Christmas.com (a web address, 2020) = 3 150 000
 
 
-# The first price in the USA, not changed for inflation: each thing's Wikipedia article, apple.com/newsroom, bgr.com (iPhones),
-# fox6now.com (toys), history.com (microwave ovens) and davemanuel.com (consoles).
+# The first price in the USA, not changed for inflation: each thing's Wikipedia article, apple.com/newsroom, bgr.com (iPhones, Roomba),
+# fox6now.com (toys) and davemanuel.com (consoles).
 TOPIC: 🎮 Consoles, phones and gadgets
 UNIT: when it came out
 SHARE: 3
@@ -401,7 +390,6 @@ PHOTOS: whole
 🦉 Furby (1998) = 35 | File:1998 Furby yayyyy.jpg | Photo: Hydra1979, CC0
 🎮 Xbox Series X (2020) = 499.99 | File:Xbox Series X mit Controller (transparent background).png | Photo: Der. Bellemer, CC BY 4.0
 🎮 Nintendo DS (2004) = 149.99 | File:Nintendo-DS-Fat-Blue.png | Photo: Evan-Amos, Public domain
-🍿 Microwave oven (the first one, for restaurants, 1947) = 5 000 | File:Raytheon RadaRange NS Savannah MD1.jpg | Photo: Acroterion, CC BY-SA 4.0 | full
 🎧 AirPods Pro (2019) = 249 | File:AirPods Pro 3 with case.jpg | Photo: Auggie G, CC BY 3.0
 🎮 Steam Deck (2022) = 399 | File:Steam Deck (front).png | Photo: Liam Dawe (GamingOnLinux), VulcanSphere, CC BY-SA 4.0
 🎧 Sony Walkman (the first one, 1979) = 150 | File:Original Sony Walkman TPS-L2.JPG | Photo: Binarysequence, CC BY-SA 4.0
@@ -414,7 +402,6 @@ PHOTOS: whole
 👟 Air Jordan 1 (the first Air Jordans, 1985) = 65 | File:Nike Air Jordan I.jpg | Photo: Osyffar, CC0 | full
 📱 iPhone Duo (the one that folds, 2026) = 1 999 | File:IPhone Duo Folded Vector.svg | Picture: Rafael Fernandez, CC BY-SA 4.0
 🎮 Nintendo 3DS (2011) = 249.99 | File:Nintendo-3DS-AquaOpen.png | Photo: Evan-Amos, Public domain
-🧸 Beanie Babies (one small teddy, 1995) = 5
 🛴 Segway (the thing you stand on and roll, 2001) = 4 950 | File:Black x2 and white i2.jpg | Photo: aleehk82, 丁, CC BY 2.0
 🎮 PSP (PlayStation Portable, 2005) = 249.99 | File:PSP-1000.png | Photo: Evan-Amos, Alphathon, CC BY-SA 3.0
 📱 Motorola DynaTAC 8000X (the first mobile phone, 1983) = 3 995 | File:2007Computex e21Forum-MartinCooper.jpg | Photo: Rico Shen, CC BY-SA 3.0 | full
@@ -427,22 +414,19 @@ PHOTOS: whole
 👓 Google Glass (2013) = 1 500 | File:Google Glass photo.JPG | Photo: Dan Leveille, CC BY-SA 3.0 | full
 📱 iPhone 18 Pro Max (2026) = 1 299 | File:IPhone 18 Pro Vector.svg | Picture: Rafael Fernandez, CC BY-SA 4.0
 🎮 Xbox Series S (2020) = 299.99 | File:Xbox Series S with controller (transparent background).png | Photo: AsmodeanUnderscore, CC BY 4.0
-📷 Kodak Brownie (1900) = 1 | File:2014-365-233 The Basic Brownie Camera (14809795240).jpg | Photo: cogdogblog, CC0 | full
-🔴 Tickle Me Elmo (1996) = 28.99
+🔴 Tickle Me Elmo (1996) = 28.99 | File:Elmo and Cookie Monster.jpg | Photo: Alejandro Mallea, CC BY 2.0 | full
 📖 Amazon Kindle (the first one, 2007) = 399 | File:Amazon Kindle - Wikipedia.jpg | Photo: ShakataGaNai, CC BY 3.0
 🎮 Nintendo Switch Lite (2019) = 199.99 | File:Nintendo Switch Lite representation.png | Photo: GerdeeX, CC BY-SA 4.0
 🎵 iPod Shuffle (512 MB, 2005) = 99 | File:IPod shuffle 1G.png | Photo: Kyro, CC BY 3.0
 🎮 Dreamcast (1999) = 199 | File:Dreamcast-Console-Set.png | Photo: Evan-Amos, CC BY-SA 3.0
 🧽 Apple Polishing Cloth (a cloth to wipe your screen, 2021) = 19 | File:Apple Polishing Cloth.png | Photo: Jös, CC BY-SA 4.0
 🎮 Sega Genesis (Mega Drive, 1989) = 189 | File:Sega-Mega-Drive-JP-Mk1-Console-Set.jpg | Photo: Evan-Amos, Public domain
-🌑 LEGO Death Star (2008) = 399.99
 🔊 Amazon Echo (2014) = 199 | File:Amazon Echo.jpg | Photo: Frmorrison, CC BY-SA 3.0
 📱 iPhone 13 (2021) = 799 | File:IPhone 13 vector.svg | Picture: Rafael Fernandez, CC BY-SA 4.0
 💻 Commodore 64 (1982) = 595 | File:Commodore-64-Computer-FL.jpg | Photo: Evan-Amos, Public domain
 🎮 Game Boy Advance (2001) = 99.99 | File:Nintendo-Game-Boy-Advance-Purple-FL.png | Photo: Evan-Amos, Public domain
 🎮 Steam Machine (512 GB, 2026) = 1 049 | File:Steam machine front.jpg | Photo: Masem, CC BY-SA 4.0 | full
 🐕 Spot (Boston Dynamics' robot dog, 2020) = 74 500 | File:Spot by Boston Dynamics.jpg | Photo: Jonte, CC BY-SA 4.0 | full
-🎶 Record player (the Victrola, 1906) = 15 | File:His Master's Voice.jpg | Photo: Francis Barraud, Public domain | full
 🥽 Virtual Boy (Nintendo's red 3D console, 1995) = 179.99 | File:Virtual-Boy-Set.png | Photo: Evan-Amos, Public domain
 📱 iPhone 11 (2019) = 699 | File:IPhone 11 Green.svg | Picture: TheGoldenBox, CC BY-SA 4.0
 🚗 Tesla Roadster (2008) = 98 950 | File:Roadster San Diego.jpg | Photo: Tesla Motors Inc, Copyrighted free use | full
@@ -452,9 +436,7 @@ PHOTOS: whole
 💻 Raspberry Pi (2012) = 35 | File:Raspberry Pi 1, Pi 5, Pi 400, Pico and Zero 2 (cropped).jpg | Photo: SimonWaldherr, CC BY-SA 4.0 | full
 🧤 Power Glove (for the NES, 1989) = 75 | File:NES-Power-Glove.jpg | Photo: Evan-Amos, Public domain
 💻 MacBook Air (the first one, 2008) = 1 799 | File:SteveJobsMacbookAir.JPG | Photo: Matthew Yohe, CC BY 3.0 | full
-🤖 1X Neo (home robot, 2025) = 20 000
-👶 Cabbage Patch Kids (one doll, 1983) = 21
-🥽 PlayStation VR2 (2023) = 549.99
+🥽 PlayStation VR2 (2023) = 549.99 | File:PlayStation VR2.jpg | Photo: ArlindoPereira, CC BY 4.0 | full
 🎮 PlayStation Classic (2018) = 99.99 | File:PlayStation Classic Konsole + Controller (transparenter Hintergrund).png | Photo: MarcelBuehner, CC BY-SA 4.0
 🎮 Nintendo 2DS (2013) = 129.99 | File:Nintendo-2DS-angle.png | Photo: Evan-Amos, Public domain
 🎮 NES Classic Edition (2016) = 59.99 | File:Nintendo CLV-101 20170617.jpg | Photo: MiNe, CC BY 2.0 | full
@@ -462,69 +444,39 @@ PHOTOS: whole
 ⏰ Nintendo Alarmo (alarm clock, 2024) = 99.99 | File:Grafik Nintendo Alarmo 20241011.svg | Picture: PantheraLeo1359531, CC BY 4.0
 🎮 Sega Saturn (1995) = 399.99 | File:Sega-Saturn-Console-Set-Mk2.png | Photo: Evan-Amos, CC BY-SA 3.0
 🎮 Game Gear (1991) = 149.99 | File:Sega-Game-Gear-WB.png | Photo: Evan-Amos, Public domain
-🎮 Atari Lynx (1989) = 179.99 | File:Atari-Lynx-I-Handheld.jpg | Photo: Evan-Amos, CC BY-SA 3.0
-🕹️ Magnavox Odyssey (the first console, 1972) = 99.95 | File:Magnavox-Odyssey-Console-Set.jpg | Photo: Evan-Amos, Public domain
-🎮 3DO (1993) = 699.99 | File:3DO-FZ1-Console-Set.jpg | Photo: Evan-Amos, CC BY-SA 3.0
-🕹️ Neo Geo (1991) = 649.99 | File:Neo-Geo-AES-Console-Set.png | Photo: Evan-Amos, CC BY-SA 3.0
-🎮 Ouya (2013) = 99 | File:OUYA-Console-set-h.jpg | Photo: Evan-Amos, Public domain
 🥽 Steam Frame (256 GB, 2026) = 1 059 | File:Steam Frame with controllers.jpg | Photo: Davepape, CC BY 4.0
 🎮 Playdate (the yellow one with a crank, 2022) = 179 | File:Playdate front-view.png | Photo: Louiemantia, CC BY-SA 4.0
 🥽 Meta Quest 3S (2024) = 299 | File:Meta Quest 3S Display Unit.jpg | Photo: WiiBoi, CC BY 4.0 | full
-🥽 Meta Quest Pro (2022) = 1 499.99 | File:Mixed reality technology shown thirty years apart (cropped).jpg | Photo: Interweb8888, CC BY-SA 4.0 | full
-🥽 Valve Index (2019) = 999
-📱 iPhone 5c (2013) = 549 | File:IPhone 5C (blue).svg | Picture: Rafael Fernandez, CC BY-SA 3.0
+🥽 Valve Index (2019) = 999 | File:Air Force officer using Valve Index.jpg | Photo: Airman 1st Class Robyn Hunsinger, Public domain | full
 📱 iPhone XR (2018) = 749 | File:IPhone XR Blue.svg | Picture: Rafael Fernandez, CC BY-SA 4.0
 📱 iPhone 15 Pro Max (2023) = 1 199 | File:IPhone 15 Pro Vector.svg | Picture: Rafael Fernandez, CC BY-SA 4.0
-📱 iPhone 16e (2025) = 599 | File:IPhone 16e Vector.svg | Picture: Rafael Fernandez, CC BY-SA 4.0
 📱 iPhone Air (2025) = 999 | File:IPhone Air Vector.svg | Picture: Rafael Fernandez, CC BY-SA 4.0
-📱 iPhone SE (2016) = 399 | File:IPhone SE in silver.png | Photo: Micaman45, CC BY-SA 3.0
-🎵 iPod Mini (2004) = 249 | File:Green ipodmini 1stgen.jpg | Photo: JayKeaton, Public domain
 📱 iPad Mini (2012) = 329 | File:IPadminiWhite.png | Photo: Pixeden.com, CC BY 3.0
 ⌚ Apple Watch Ultra (2022) = 799 | File:Apple Watch Ultra Series 4 Natural Titanium Case.jpg | Photo: Genetichazzard, CC BY-SA 4.0
 🔊 HomePod (2018) = 349 | File:HomePod 2024.jpg | Photo: Seasider53, CC BY 4.0 | full
 ✏️ Apple Pencil (2015) = 99 | File:Apple Pencil 1 2019-01-27 (cropped).jpg | Photo: F ASTILY, CC BY-SA 4.0
-💻 Apple II (1977) = 1 298 | File:Apple II-IMG 7064.jpg | Photo: Rama & Musée Bolo, CC BY-SA 2.0 fr
-💻 Apple Lisa (1983) = 9 995 | File:Apple-lisa-1.jpg | Photo: Timothy Colegrove, CC BY-SA 4.0
 💻 MacBook Neo (2026) = 599 | File:MacBook Neo in Citrus.jpg | Photo: Padgriffin, CC BY 4.0 | full
-💻 Twentieth Anniversary Mac (1997) = 7 499 | File:Apple Museum (Prague) 20th Anniversary Mac (1997).jpg | Photo: Benoît Prieur, CC0 | full
 📱 Samsung Galaxy Fold (2019) = 1 980 | File:Samsung Galaxy Fold.png | Photo: Louis PL, CC BY-SA 4.0
 📱 Samsung Galaxy Z Flip (2020) = 1 380 | File:Samsung Galaxy Z Flip fold cr.jpg | Photo: Grace R. Samson, CC BY 4.0 | full
 📱 Samsung Galaxy Z TriFold (2026) = 2 899 | File:20251209 삼성 갤럭시 Z 트라이폴드.jpg | Photo: Striker9498, CC0 | full
 📱 Samsung Galaxy S25 (2025) = 799 | File:第一手！Samsung Galaxy S25系列拿到了：5个升级！S Pen不支持蓝牙了？ (2160p 50fps VP9-96kbit AAC)-00.00.07.100.png | Photo: 可恩Ke En, CC BY 3.0 | full
 📱 Google Pixel (the first one, 2016) = 649 | File:Pixel (2016).svg | Picture: JorgenQ, CC BY-SA 4.0
-📺 Chromecast (2013) = 35 | File:Collection of Chromecast devices.jpg | Photo: Y2kcrazyjoker4, CC BY-SA 4.0 | full
-📱 Amazon Fire Phone (2014) = 649 | File:Fire Phone.jpg | Photo: Frmorrison, CC BY-SA 3.0
-💻 IBM PC (1981) = 1 565 | File:IBM PC-IMG 7271 (transparent).png | Photo: Rama & Musée Bolo, CC BY-SA 2.0 fr
-💻 Osborne 1 (the first portable computer, 1981) = 1 795 | File:Osborne 1 open.jpg | Photo: Bilby, CC BY 3.0
-💻 Altair 8800 (kit, 1975) = 439 | File:Altair 8800 Computer.jpg | Photo: Michael Holley, Public domain | full
-💻 Amiga 500 (1987) = 699 | File:Amiga500 system.jpg | Photo: Bill Bertram, CC BY-SA 2.5
-📷 Polaroid SX-70 (1972) = 180 | File:Polaroid SX-70 (4462345243).jpg | Photo: Thomas Backa, CC0 | full
-⌚ Pebble (smartwatch, 2013) = 150 | File:Pebble watch trio group 04.png | Photo: Pebble Technology, CC BY-SA 1.0
-🤖 Rabbit r1 (2024) = 199 | File:Rabbit r1 (Booredatwork.com) 04.png | Photo: Booredatwork.com, CC BY 3.0 | full
-🤖 Humane AI Pin (2024) = 699
 🎵 Simon (1978) = 24.95 | File:Simon Electronic Game.jpg | Photo: Shritwod, CC0
 🤖 Lego Mindstorms (1998) = 199 | File:LegoMindstormsRCX.jpg | Photo: Mairi, CC BY-SA 3.0
-🧮 HP-35 (the first scientific calculator, 1972) = 395 | File:HP-35 Red Dot.jpg | Photo: Mister rf, CC BY-SA 4.0
 🤖 Unitree G1 (walking robot, 2024) = 16 000 | File:Unitree G1.jpg | Photo: Sayanesy, CC0 | full
-📺 RCA CT-100 (one of the first colour TVs, 1954) = 1 000
-⌚ Pulsar watch (the first digital watch, 1972) = 2 100 | File:PulsarLED.jpg | Photo: Alison Cassidy, CC BY-SA 3.0 | full
-🖨️ Xerox 914 (the first office copier, 1959) = 27 500
-🥽 Samsung Gear VR (2015) = 99.99 | File:Samsung Unpacked 2017 Gear VR.jpg | Photo: Anthony Quintano, CC BY 2.0 | full
-📦 Nintendo Labo Variety Kit (cardboard, 2018) = 69.99 | File:Nintendo labo rc car.jpeg | Photo: Tinh tế Photo, CC0 | full
 🏃 Wii Fit (with the Balance Board, 2008) = 89.99 | File:Wii Balance Board transparent.png | Photo: Dddeco, pro2, CC BY-SA 3.0
-📀 Philips CD-i (1991) = 799 | File:CD-i-910-Console-Set.jpg | Photo: Evan-Amos, Public domain
-📱 Nokia N-Gage (2003) = 299 | File:Nokia-NGage-LL.png | Photo: Evan-Amos, CC0
-🎮 Atari Jaguar (1993) = 249.99 | File:Atari-Jaguar-Console-Set.png | Photo: Evan-Amos, CC BY-SA 3.0
 🕶️ Meta Ray-Ban glasses (2023) = 299 | File:Ray-Ban Stories.jpg | Photo: cavebear42, CC BY-SA 4.0 | full
 📷 GoPro HERO3 Black (2012) = 399 | File:GoProHero3BlackEdition.jpg | Photo: ROTFLOLEB, CC BY-SA 3.0 | full
-💻 Microsoft Surface (2012) = 499 | File:Microsoft Surface Pro.jpg | Photo: KK IN HK, Public domain | full
-🧸 Teddy Ruxpin (the teddy bear that talks, 1985) = 69.99
-🥚 Hatchimals (the toy that hatches, 2016) = 49.99
-🖨️ HP DeskJet (printer for the home, 1988) = 995 | File:HP DeskJet 500.jpg | Photo: Stahlkocher, CC BY-SA 3.0 | full
-🍿 Home microwave oven (the first one for homes, 1955) = 1 295
+🚁 DJI Phantom (the first one, 2013) = 629 | File:2015 Dron DJI Phantom 3 Advanced.JPG | Photo: Jacek Halicki, CC BY-SA 4.0 | full
+🛞 Four wheels for a Mac Pro (2020) = 699 | File:Mac Pro 2019 on wheels.jpg | Photo: Gavin Lckg, CC BY-SA 4.0 | full
+🖥️ GeForce RTX 5090 (graphics card, 2025) = 1 999 | File:Palit GeForce RTX 5090 Gamerock 20250530 HOF4166 RAW-Export.png | Photo: PantheraLeo1359531, CC BY 4.0
+🤖 Roomba (the first robot vacuum, 2002) = 199.95 | File:Roomba original.jpg | Photo: Larry D. Moore, CC BY 4.0
+💨 Dyson Supersonic (hair dryer, 2016) = 399 | File:Dyson Supersonic Hair Dryer 1 2017-01-28.jpg | Photo: F ASTILY, CC BY-SA 4.0 | full
+🎮 Switch 2 Pro Controller (2025) = 84.99 | File:Nintendo Switch 2 Pro Controller.jpg | Photo: Kyu3a, CC BY-SA 4.0 | full
 
 
 # From each one's Wikipedia article. Planes: the price of one new plane that year. Voyager: science.nasa.gov. Space tickets: starwalk.space. Concorde: npr.org.
+# SR-71: aerospaceweb.org. Goodyear airship: abcnews.go.com.
 TOPIC: 🚀 Planes, ships and space
 SHARE: 3
 PHOTOS: full
@@ -534,120 +486,100 @@ PHOTOS: full
 🧑‍🚀 NASA spacesuit (one that is ready for space) = 12 000 000 | File:STS51 EVA cropped.jpg | Photo: NASA, Public domain
 🎫 Ticket to the edge of space (with Virgin Galactic) = 750 000 | File:Virgin Galactic SpaceShipTwo "Unity" rollout 19Feb2016, FAITH hangar, Mojave, California.jpg | Photo: Ronrosano, CC BY-SA 3.0
 ✈️ Airbus A380 (the biggest passenger plane, 2018) = 445 600 000 | File:A6-EDY A380 Emirates 31 jan 2013 jfk (8442269364) (cropped).jpg | Photo: Maarten Visser, CC BY-SA 2.0
-⛵ Koru (Jeff Bezos's sailing yacht, 2023) = 500 000 000 | File:Koru Superyacht.jpg | Photo: Conmat13, CC BY-SA 4.0 | whole
+🛥️ Dilbar (one of the biggest yachts in the world, 2016) = 600 000 000 | File:Le Dilbar dans le port Vauban d’Antibes le 24 avril 2018.jpg | Photo: Jpchevreau, CC BY-SA 4.0
 🚀 Falcon 9 launch (one trip with a SpaceX rocket, 2026) = 74 000 000 | File:SpaceX Demo-2 Launch (NHQ202005300044) (cropped).jpg | Photo: Joel Kowsky, Public domain
+⛵ Koru (Jeff Bezos's sailing yacht, 2023) = 500 000 000 | File:Koru Superyacht.jpg | Photo: Conmat13, CC BY-SA 4.0 | whole
+✈️ SR-71 Blackbird (the fastest plane ever, 1966) = 34 000 000 | File:Lockheed SR-71 Blackbird.jpg | Photo: USAF / Judson Brohmer, Public domain
 ✈️ Concorde ticket (Europe to America and back, in the 1990s) = 10 000 | File:British Airways Concorde G-BOAC 03.jpg | Photo: Eduard Marmet, CC BY-SA 3.0
 🤖 Perseverance (Mars rover, 2020) = 2 750 000 000 | File:Perseverance-Selfie-at-Rochette-Horizontal-V2.gif | Photo: NASA/JPL-Caltech, Public domain
 ✈️ Air Force One (two new planes for the US president) = 3 900 000 000 | File:U.S. Air Force showcases past and present presidential airlift assets at Freedom 250 celebration (9795370) (cropped).jpg | Photo: Tech. Sgt. Isaac March, Public domain
+🚀 Artemis Moon rocket (one launch) = 2 500 000 000 | File:Artemis II Launch (NHQ202604010307).jpg | Photo: NASA HQ PHOTO, Public domain
 🚀 Space Shuttle Endeavour (the last Space Shuttle they built, 1991) = 1 700 000 000 | File:STS-123 Dextre&Kibo ELM-PS in orbit (cropped).jpg | Photo: NASA, Public domain
 🚽 Space toilet (for the space station, 2020) = 23 000 000 | File:Space Toilet (8687080967).jpg | Photo: Don DeBold, CC BY 2.0
+🎈 Goodyear airship (the flying advert) = 21 000 000 | File:Goodyear Blimp - Wingfoot One (23486052948).jpg | Photo: Raymond Wambsgans, CC BY-SA 2.0
 🛩️ B-2 Spirit (stealth plane, 1997) = 2 130 000 000 | File:RAF F-35B integration flying training with USAF B-2 30092019 - 4.jpg | Photo: Royal Air Force, OGL v1.0
 🛩️ F-22 Raptor (fighter jet, 2009) = 138 000 000 | File:F-22 Raptor edit1 (cropped).jpg | Photo: Andy Dunaway, U.S. Air Force, Public domain
 🌙 Moon buggies (four cars for the Moon, 1971) = 38 000 000 | File:Apollo15LunarRover.jpg | Photo: NASA, Dave Scott, Public domain
 👨‍🚀 Dennis Tito's trip to space (the first space tourist, 2001) = 20 000 000 | File:ISS-02 Soyuz TM-32 Taxi crewmembers.jpg | Photo: NASA, Public domain
 🚀 Saturn V launch (the rocket that went to the Moon, 1969) = 185 000 000 | File:Apollo 11 Launch - GPN-2000-000630.jpg | Photo: NASA, Public domain
+🛥️ Eclipse (yacht with two helicopter pads, 2010) = 590 000 000 | File:MYEclipse-Frederikshavn-Denmark.JPG | Photo: Keld Gydum, Attribution
 🚁 Ingenuity (the little helicopter on Mars, 2020) = 80 000 000 | File:Mars helicopter on sol 46.png | Photo: NASA, Public domain
 🛳️ Disney Wish (cruise ship, 2022) = 1 100 000 000 | File:Disney Wish Departs Port Canaveral (September 2026).jpg | Photo: Jack Adamenko, CC0
 👩‍🚀 Seat on a trip to the space station (two weeks with SpaceX) = 60 000 000 | File:Iss071e052057.jpg | Photo: NASA Johnson Space Center, Public domain
+🚜 Crawler-transporter (it carries rockets to the launch pad, 1965) = 14 000 000 | File:Crawler-transporter 2 moves to CT Park Site West (KSC-2013-1509).jpg | Photo: NASA/Jim Grossmann, Public domain
 🛩️ Gulfstream G650 (private jet, 2013) = 64 500 000 | File:G-ULFS Gulfstream G650 CVT 05-05-16 (27046023031) (cropped).jpg | Photo: Rob Hodgkins, CC BY-SA 2.0
 🚢 USS Gerald R. Ford (the biggest warship in the world, 2017) = 12 800 000 000 | File:USS Gerald R. Ford (CVN-78) underway in the Atlantic Ocean on 9 October 2022 (221009-N-TL968-1248).JPG | Photo: Jackson Adkins, U.S. Navy, Public domain
 🛰️ Voyager 1 and 2 (the furthest things from Earth, 1977) = 865 000 000 | File:Voyager spacecraft model.png | Photo: NASA, Public domain | whole
 🚀 Falcon Heavy launch (one trip with the big SpaceX rocket, 2022) = 97 000 000 | File:Falcon Heavy Demo Mission (40126461851).jpg | Photo: SpaceX, CC0
-🛩️ Spirit of St. Louis (one pilot flew it over the Atlantic, 1927) = 10 580 | File:Spirit Of St Louis2.jpg | Photo: Ad Meskens, zie ook: vliegtuigen, CC BY-SA 3.0
 ✈️ Boeing 737 MAX (passenger plane, 2019) = 121 600 000 | File:Alaska 737 Max 9.jpg | Photo: KirkXWB, CC BY-SA 4.0
 🛩️ F-35 Lightning II (fighter jet, 2026) = 92 000 000 | File:F-35A flight (cropped).jpg | Photo: Donald R. Allen, U.S. Air Force, Public domain
-🛰️ New Horizons (trip to Pluto, 2006) = 700 000 000 | File:Encounter 01 lg.jpg | Photo: NASA, Johns Hopkins APL, SwRI, Public domain
-🛩️ Cessna 172 (the most built plane ever, the 1966 one) = 12 450 | File:G-BGMP Reims F172 @Cotswold Airport, July 2005.jpg | Photo: Adrian Pingstone, Public domain
 🛥️ Azzam (the longest yacht in the world, 2013) = 600 000 000 | File:AzzamCadiz.jpg | Photo: Javier Virués Ortega, CC BY-SA 4.0
 🛰️ DART (it crashed into an asteroid on purpose, 2021) = 330 000 000 | File:Dart-poster3.jpg | Photo: NASA, Johns Hopkins APL, Public domain
 🛳️ Oasis of the Seas (cruise ship, 2009) = 1 400 000 000 | File:Oasis of the Seas Departs Port Canaveral (September 2026).jpg | Photo: Jack Adamenko, CC0
-🛰️ Mars Climate Orbiter (lost because of a maths mistake, 1999) = 125 000 000 | File:Mars Climate Orbiter 2.jpg | Photo: NASA/JPL/Corby Waste, Public domain
 ✈️ Boeing 787 Dreamliner (passenger plane, 2019) = 248 300 000 | File:Japan Airlines Boeing 787-9 JA867J after departing Runway 33L Boston Feb 2025 3.jpg | Photo: 4300streetcar, CC BY 4.0
 🤖 Curiosity (Mars rover, 2011) = 2 500 000 000 | File:Curiosity Self-Portrait at 'Big Sky' Drilling Site.jpg | Photo: NASA, Public domain
-🤖 Spirit and Opportunity (two Mars rovers, 2003) = 820 000 000 | File:NASA Mars Rover.jpg | Photo: NASA, JPL, Cornell, Maas Digital, Public domain
 🛩️ F-16 Fighting Falcon (fighter jet, 1998) = 18 800 000 | File:F-16 June 2008.jpg | Photo: Master Sgt. Andy Dunaway, Public domain
 🛩️ Cirrus Vision Jet (the smallest private jet, 2013) = 1 960 000 | File:Cirrus Vision SF50 N124MW cn 0009 (28664083278).jpg | Photo: Markus Eigenheer, CC BY-SA 2.0
 🚀 Starship (the biggest rocket ever, all the work so far) = 15 000 000 000 | File:SpaceX Starship ignition during IFT-5.jpg | Photo: Steve Jurvetson, CC BY 2.0
-🛩️ Spruce Goose (giant plane made of wood, 1947) = 23 000 000 | File:H-4 Hercules 2.jpg | Photo: SDASM Archives, Public domain
 ✈️ Airbus A320neo (passenger plane, 2018) = 110 600 000 | File:IndiGo Airbus A320neo F-WWDG (to VT-ITI) (28915135713).jpg | Photo: BriYYZ, CC BY-SA 2.0
 🛩️ HondaJet (small private jet, 2022) = 5 750 000 | File:Honda HA-420 HondaJet Elite II (N420LR, cn 42000240) (7-28-2023).jpg | Photo: ZLEA, CC BY-SA 4.0
-🪐 Cassini (trip to Saturn, 1997) = 3 260 000 000 | File:Cassini Saturn Orbit Insertion.jpg | Photo: NASA/JPL, Public domain
 🚁 Osprey (half plane, half helicopter, 2014) = 73 000 000 | File:MV-22 mcas Miramar 2014.JPG | Photo: FOX 52, CC BY-SA 4.0
-🤖 Mars Pathfinder (the first rover on Mars, 1996) = 280 000 000 | File:Mars Pathfinder Lander preparations.jpg | Photo: NASA, Public domain
-⛵ USS Constitution (wooden warship, 1797) = 302 718 | File:USS Constitution fires a 17-gun salute.jpg | Photo: Matthew R. Fairchild, U.S. Navy, Public domain
-🛳️ Quantum of the Seas (cruise ship with robot arms, 2014) = 935 000 000 | File:Juneau - Alaska (53099015406).jpg | Photo: Thank You (25 Millions ) views, CC BY 2.0
 ✈️ Boeing 777 (passenger plane, 777-300ER, 2019) = 375 500 000 | File:Cathay Pacific Boeing 777-200; B-HNL@HKG.jpg | Photo: Aero Icarus, CC BY-SA 2.0
-🛰️ Mangalyaan (India's trip to Mars, 2013) = 73 000 000 | File:Mars Orbiter Mission Over Mars (15237158879).jpg | Photo: Kevin Gill, CC BY-SA 2.0
 ☀️ Parker Solar Probe (trip to the Sun, 2018) = 1 500 000 000 | File:Parker Solar Probe.jpg | Photo: NASA/Johns Hopkins APL/Steve Gribben, Public domain
-🌊 Trieste (it dived to the deepest place on Earth, sold in 1958) = 267 000 | File:Bathyscaphe Trieste.jpg | Photo: U.S. Navy, Public domain
 🛩️ Global 7500 (private jet, 2023) = 78 000 000 | File:N182QS-Global7500-120823.png | Photo: KeepPhlyingHigh, CC0
-🛰️ Skylab (the first US space station, 1973) = 2 200 000 000 | File:Skylab (SL-4).jpg | Photo: NASA, Public domain
 🪂 Cirrus SR22 (small plane with its own parachute, 2024) = 844 900 | File:Cirrus Design Corp (N20GH) Cirrus SR22T G7 GTS taxiing at Wagga Wagga Airport.jpg | Photo: Bidgee, CC BY-SA 3.0 au
-🚀 Electron launch (one trip with a small rocket) = 7 500 000 | File:Rocket Lab PREFIRE and Ice Launch (KSC-20240605-PH-RKL01 0005).jpg | Photo: NASA Kennedy Space Center / Rocket Lab, Public domain
-🛳️ Disney Dream (cruise ship, 2011) = 900 000 000 | File:Disney Dream leaving Kiel 27.jpg | Photo: HenSti, CC BY-SA 4.0
-☄️ OSIRIS-REx (it brought home a piece of an asteroid, 2016) = 800 000 000 | File:OSIRIS-REx spacecraft model.png | Photo: NASA, Public domain | whole
 🚄 Shanghai Maglev (the fastest train in the world, 2004) = 1 200 000 000 | File:A maglev train coming out, Pudong International Airport, Shanghai.jpg | Photo: Alex Needham, Public domain
 🌊 Virginia submarine (navy submarine, 2019) = 2 800 000 000 | File:US Navy 040730-N-1234E-002 PCU Virginia (SSN 774) returns to the General Dynamics Electric Boat shipyard.jpg | Photo: General Dynamics, U.S. Navy, Public domain
 🚀 SpaceShipOne (the first private spaceship, 2004) = 25 000 000 | File:SpaceShipOne Flight 15P photo Don Ramey Logan.jpg | Photo: Don Ramey Logan, CC BY-SA 3.0
 🐙 Octopus (yacht with its own submarine, 2003) = 200 000 000 | File:OctopusYacht.JPG | Photo: Metallion, CC BY-SA 3.0
-🛰️ Juno (trip to Jupiter, 2011) = 1 460 000 000 | File:Juno spacecraft model 1.png | Photo: NASA, Public domain | whole
 🛩️ Phenom 300 (private jet, 2023) = 10 995 000 | File:Embraer Phenom 300 N310GV taxiing at Scottsdale Airport, October 2023.jpg | Photo: Piemags Aviation, CC BY-SA 4.0
-🔭 Kepler telescope (it finds new planets, 2009) = 600 000 000 | File:Kepler Space Telescope spacecraft model 2.png | Photo: NASA, Public domain | whole
-🛰️ Galileo (trip to Jupiter, 1989) = 1 390 000 000 | File:Artwork Galileo-Io-Jupiter.JPG | Photo: NASA, Public domain
 ✈️ Airbus A350 (passenger plane, 2018) = 317 400 000 | File:EGLF - Airbus A350-941 - F-WZNW.jpg | Photo: Steve Lynes, CC BY 2.0
 🚁 Black Hawk (army helicopter) = 5 900 000 | File:National-Guard-UH-60-Black-Hawk-operations-at-Fort-McCoy.jpg | Photo: 147th Aviation Regiment, Public domain
-👨‍🚀 Project Mercury (first Americans in space, 1958 to 1963) = 277 000 000 | File:Friendship 7 the National Air and Space Museum.JPG | Photo: HrAtsuo, CC0
 
 
 # What it cost to build, in the money of that year, from each one's Wikipedia article. Prices in other money are changed to dollars
-# at that year's rate. Epic Universe: rnz.co.nz. Galaxy's Edge: blooloop.com. Panama Canal: pancanal.com.
+# at that year's rate. Epic Universe: rnz.co.nz. Galaxy's Edge: blooloop.com.
 TOPIC: 🏗️ Buildings and big projects
 UNIT: to build
-SHARE: 3
+SHARE: 2.5
 PHOTOS: full
 🗼 Eiffel Tower (Paris, 1889) = 1 500 000 | File:La Tour Eiffel vue de la Tour Saint-Jacques, Paris août 2014 (2).jpg | Photo: Yann Caradec, CC BY-SA 2.0
 🏙️ Burj Khalifa (the world's tallest building, 2010) = 1 500 000 000 | File:Burj Khalifa (worlds tallest building) and the Dubai skyline (25781049892).jpg | Photo: imran shahabuddin, CC BY 2.0
 🏰 Disneyland (California, 1955) = 17 000 000 | File:Sleeping Beauty Castle - February 2024.png | Photo: Parksfan1955, CC0
 🚢 Titanic (the ship, 1912) = 7 500 000 | File:RMS Titanic 3 (cropped to ship).jpg | Photo: Francis Godolphin Osbourne Stuart, Public domain
-🗽 Statue of Liberty (the part she stands on, New York, 1886) = 300 000 | File:Front view of Statue of Liberty (cropped).jpg | Photo: AskALotl, CC0
+🍄 Super Nintendo World (the land in Japan, 2021) = 351 000 000 | File:USJ Super Nintendo World overview.jpg | Photo: Jpatokal, CC BY-SA 4.0
 🏙️ Empire State Building (New York, 1931) = 40 948 900 | File:Empire State Building (aerial view).jpg | Photo: Sam Valadi, Public domain
-🎬 Hollywood Sign (Los Angeles, 1923) = 21 000 | File:Hollywood sign (8485145044).jpg | Photo: Gnaphron, CC BY-SA 2.0
 🌉 Golden Gate Bridge (San Francisco, 1937) = 35 000 000 | File:Golden Gate Bridge as seen from Battery East.jpg | Photo: Frank Schulenburg, CC BY-SA 4.0
 🔮 Sphere (the giant screen ball in Las Vegas, 2023) = 2 300 000 000 | File:Sphere-exosphere-on-Jan-26-2024.jpg | Photo: Y2kcrazyjoker4, CC BY 4.0
-🏛️ The White House (Washington, 1800) = 232 372 | File:1122-WAS-The White House.JPG | Photo: Ingfbruno, CC BY-SA 3.0
-🗿 Christ the Redeemer (Rio de Janeiro, 1931) = 250 000 | File:Christ on Corcovado mountain.JPG | Photo: Artyominc, CC BY-SA 3.0
-🗿 Mount Rushmore (four presidents in a mountain, 1941) = 989 992 | File:Mount Rushmore detail view (100MP).jpg | Photo: Thomas Wolf, www.foto-tw.de, CC BY-SA 3.0
+🏟️ Real Madrid's new stadium (the rebuilt Bernabéu, 2024) = 1 900 000 000 | File:M-estadio-santiago-bernabeu-diciembre-2024-c.jpg | Photo: MottaW, CC BY 4.0
 🛰️ International Space Station (1998 until now) = 150 000 000 000 | File:The station pictured from the SpaceX Crew Dragon 5.jpg | Photo: NASA, Public domain
 🎭 Sydney Opera House (Australia, 1973) = 102 000 000 | File:Sydney opera house side view.jpg | Photo: Matthew Field, CC BY-SA 3.0
+🏨 Burj Al Arab (the hotel that looks like a sail, Dubai, 1999) = 1 000 000 000 | File:Burj al Arab sunset.jpg | Photo: Siu2016, CC BY-SA 4.0
 🏟️ Wembley Stadium (London, 2007) = 1 600 000 000 | File:London Wembley.jpg | Photo: Arne Müseler, CC BY-SA 3.0 de
 🎢 Universal Epic Universe (theme park in Florida, 2025) = 7 700 000 000 | File:Chronos Tower Front Epic Universe.jpg | Photo: Gfgbeach, CC0
+🎢 Radiator Springs Racers (the Cars ride at Disney, 2012) = 200 000 000 | File:Radiator Springs Racers (18406621499).jpg | Photo: HarshLight, CC BY 2.0
 🚇 Channel Tunnel (train tunnel from England to France, 1994) = 7 100 000 000 | File:TGV TMST 3011-2 - Sortie Tunnel sous la Manche à Coquelles.jpg | Photo: Billy69150, CC BY-SA 4.0
+🏙️ Steinway Tower (the skinniest skyscraper, New York, 2022) = 2 000 000 000 | File:At New York City 2024 514.jpg | Photo: Mike Peel, www.mikepeel.net, CC BY-SA 4.0
 🏨 Marina Bay Sands (hotel with a boat on top, Singapore, 2010) = 6 880 000 000 | File:Marina Bay Sands (I).jpg | Photo: Supanut Arunoprayote, CC BY 4.0
-🏠 Fallingwater (the house over a waterfall, 1939) = 155 000 | File:Fallingwater3.jpg | Photo: lachrimae72, CC0
-🏞️ Hoover Dam (USA, 1936) = 49 000 000 | File:2017 Aerial view Hoover Dam 4774.jpg | Photo: Mario Roberto Durán Ortiz, CC BY-SA 4.0
 🎡 London Eye (the big wheel, 2000) = 106 000 000 | File:London-Eye-2009.JPG | Photo: Khamtran, CC BY-SA 3.0
 🛸 Star Wars: Galaxy's Edge (the land at Disneyland, 2019) = 1 000 000 000 | File:Star Wars, Galaxy's Edge at WDW.jpg | Photo: Jedi94, CC BY-SA 4.0
 🏍️ Hagrid's Motorbike Adventure (Harry Potter roller coaster, 2019) = 300 000 000 | File:HagridsMagicalCreaturesMotorbikeAdventureEntrance.jpg | Photo: BsaPR1996, CC BY-SA 4.0
+🏗️ Jeddah Tower (it will be the tallest in the world) = 1 900 000 000 | File:Torre de Jeddah.jpg | Photo: Omar David Sandoval Sida, CC BY-SA 4.0
+🏙️ Central Park Tower (the world's tallest apartment building, 2021) = 3 000 000 000 | File:Central Park Tower from south.jpg | Photo: Itrytohelp32, CC BY-SA 4.0
 🏟️ SoFi Stadium (Los Angeles, 2020) = 5 500 000 000 | File:SoFi Stadium 2023.jpg | Photo: Troutfarm27, CC BY-SA 4.0
 🏙️ One World Trade Center (New York, 2014) = 3 900 000 000 | File:Lower Manhattan from Jersey City November 2014 panorama 3 cropped.jpg | Photo: King of Hearts, CC BY-SA 4.0
-🌉 Brooklyn Bridge (New York, 1883) = 15 500 000 | File:Brooklyn Bridge and the Lower Manhattan skyline from Pebble Beach, New York.jpg | Photo: Christian David, CC BY-SA 4.0
-🚢 Panama Canal (1914) = 375 000 000 | File:Agua Clara Locks 09 2019 0822.jpg | Photo: Mario Roberto Durán Ortiz, CC BY-SA 4.0
 🏟️ MetLife Stadium (home of the 2026 World Cup final, 2010) = 1 600 000 000 | File:Metlife stadium (Aerial view).jpg | Photo: Anthony Quintano, CC BY 2.0
 🍏 Apple Park (Apple's round office, 2017) = 5 000 000 000 | File:Aerial view of Apple Park dllu.jpg | Photo: Daniel L. Lu, CC BY-SA 4.0
 🏞️ Three Gorges Dam (the world's biggest dam, China, 2012) = 31 765 000 000 | File:ThreeGorgesDam-China2009.jpg | Photo: Le Grand Portage, Rehman, CC BY 2.0
-🛸 Space Needle (Seattle, 1962) = 4 500 000 | File:Space Needle 2011-07-04.jpg | Photo: Jordon Kalilich, Public domain
 🕰️ Makkah Clock Tower (Saudi Arabia, 2012) = 15 000 000 000 | File:Abraj Al Bait Tower 2017.jpg | Photo: King Eliot, CC BY-SA 4.0
 🗿 Statue of Unity (the world's tallest statue, India, 2018) = 422 000 000 | File:Statue of Unity - View from the other bank of Narmada.jpg | Photo: Pradeep717, CC BY-SA 4.0
 🏟️ Tottenham Hotspur Stadium (London, 2019) = 1 300 000 000 | File:London Tottenham Hotspur Stadium.jpg | Photo: Arne Müseler, CC BY-SA 3.0 de
 🎢 Expedition Everest (roller coaster at Disney World, 2006) = 100 000 000 | File:Expedition Everest (42563554354).jpg | Photo: HarshLight, CC BY 2.0
 🗼 Tokyo Skytree (the world's tallest tower, Japan, 2012) = 806 000 000 | File:Tokyo Skytree 2014 Ⅲ.jpg | Photo: Kakidai, CC BY-SA 3.0
-🏀 Madison Square Garden (New York, 1968) = 123 000 000 | File:Madison Square Garden (MSG) - Full (48124330357).jpg | Photo: Ajay Suresh, CC BY 2.0
 🌐 Epcot (the giant ball at Disney World, 1982) = 800 000 000 | File:Spaceship Earth, EPCOT.jpg | Photo: Jedi94, CC BY-SA 4.0
-🏢 The Pentagon (giant office with five sides, 1943) = 83 000 000 | File:The Pentagon, Headquarters of the US Department of Defense (cropped2).jpg | Photo: Touch Of Light, CC BY-SA 4.0
 🏟️ AT&T Stadium (home of the Dallas Cowboys, 2009) = 1 300 000 000 | File:Arlington June 2020 4 (AT&T Stadium).jpg | Photo: Michael Barera, CC BY-SA 4.0
 🎢 Kingda Ka (it was the tallest coaster, 2005) = 25 000 000 | File:Kingda Ka.jpg | Photo: Dusso Janladde, CC BY-SA 3.0
 🌉 Hong Kong–Zhuhai–Macau Bridge (the longest sea bridge, 2018) = 18 800 000 000 | File:West section of Hong Kong-Zhuhai-Macau Bridge (20180902174105).jpg | Photo: N509FZ, CC BY-SA 4.0
-🎻 Harpa (glass concert hall in Reykjavík, 2011) = 228 000 000
 🏰 Shanghai Disneyland (China, 2016) = 5 500 000 000 | File:18-03-12 ShanghaiDisney 013.jpg | Photo: Josh Grenier, CC BY 2.0
 ⚾ Yankee Stadium (New York, 2009) = 2 300 000 000 | File:Yankee Stadium overhead 2010.jpg | Photo: vtravelled.com, CC BY 2.0
 ⚛️ Large Hadron Collider (giant science machine, 2008) = 9 000 000 000 | File:Views of the LHC tunnel sector 3-4, tirage 2.jpg | Photo: Maximilien Brice, CERN, CC BY-SA 3.0
@@ -655,265 +587,159 @@ PHOTOS: full
 🏙️ The Shard (London, 2012) = 690 000 000 | File:The Shard at sunset 2017 (cropped).jpg | Photo: Colin, CC BY-SA 4.0
 🏙️ Taipei 101 (Taiwan, 2004) = 1 900 000 000 | File:Taipei 101 from Xiangshan 20260927 (cropped).jpg | Photo: Sinsyuan, CC BY-SA 4.0
 🏙️ Petronas Towers (Malaysia, 1998) = 1 600 000 000 | File:Petronas Panorama II (4to3).jpg | Photo: Someformofhuman, CC BY-SA 4.0
-🌈 Gateway Arch (St. Louis, 1965) = 13 000 000 | File:St Louis night expblend cropped.jpg | Photo: Daniel Schwen, fetchcomms, CC BY-SA 3.0
 🏠 Antilia (a family home with 27 floors, Mumbai, 2010) = 2 000 000 000 | File:Mumbai 03-2016 19 Antilia Tower.jpg | Photo: A.Savin, FAL
 🏟️ Allianz Arena (Munich, 2005) = 423 000 000 | File:Allianz Arena 2008-02-09.jpg | Photo: 2015 Michael 2015, CC BY-SA 4.0
 🦒 Disney's Animal Kingdom (Florida, 1998) = 800 000 000 | File:Tree of Life, Disney's Animal Kingdom.jpg | Photo: Jedi94, CC BY-SA 4.0
-🏅 2008 Summer Olympics (Beijing) = 44 000 000 000 | File:Birds Nest at Night.jpg | Photo: chumsdock cheng, CC BY-SA 2.0
-🌱 Seed Vault (freezer for the world's seeds, Norway, 2008) = 8 800 000 | File:The Svalbard Global Seed Vault February 2025.jpg | Photo: Michael Major for Crop Trust, CC BY-SA 2.0
 🔺 Luxor Las Vegas (the pyramid hotel, 1993) = 375 000 000 | File:Luxor (870133356).jpg | Photo: Rob Young from United Kingdom, CC BY 2.0
 🏟️ Allegiant Stadium (Las Vegas, 2020) = 1 900 000 000 | File:Allegiant Stadium Street View on Super Bowl LVIII.jpg | Photo: U.S. Customs and Border Protection, Public domain
-🗼 Tokyo Tower (Japan, 1958) = 8 400 000 | File:Tokyo Tower 2023.jpg | Photo: Akonnchiroll, CC BY-SA 4.0
 🌉 Millau Viaduct (the tallest bridge in Europe, France, 2004) = 490 000 000 | File:Creissels et Viaduct de Millau.jpg | Photo: Stefan Krause, Germany, CC BY-SA 3.0
-🏙️ Willis Tower (Chicago, 1973) = 150 000 000 | File:Sears Tower, Wacker Drive and Jackson Boulevard, Chicago, IL - 54189600901.jpg | Photo: w_lemay, CC BY-SA 2.0
 🏎️ Yas Marina Circuit (Formula 1 track in Abu Dhabi, 2009) = 1 322 000 000 | File:Yas Marina Circuit, Abu Dhabi.jpg | Photo: Abdul Awaes, CC BY 2.0
-🛫 Kansai Airport (on an island made by people, Japan, 1994) = 20 000 000 000 | File:関西国際空港全体写真20220811.jpg | Photo: Ankou1192, CC BY-SA 4.0
-⛷️ 2014 Winter Olympics (Sochi) = 51 000 000 000 | File:Sochi Olympic Park Fisht Olympic Stadium P5020324 2200.jpg | Photo: Alexxx1979, CC BY-SA 4.0
-🏞️ Itaipu Dam (Brazil and Paraguay, 1984) = 19 600 000 000 | File:Itaipu geral.jpg | Photo: Jonas de Carvalho, CC BY-SA 2.0
 🎢 Millennium Force (roller coaster in Ohio, 2000) = 25 000 000 | File:Millennium Force (Cedar Point) 06.JPG | Photo: Coasterman1234, CC BY-SA 3.0
-🏟️ Mercedes-Benz Stadium (Atlanta, 2017) = 1 600 000 000 | File:Mercedes Benz Stadium time lapse capture 2017-08-13.jpg | Photo: Atlanta Falcons, CC BY 3.0
 🏀 Intuit Dome (basketball arena, Los Angeles, 2024) = 2 000 000 000 | File:Intuit Dome Façade.jpg | Photo: Haruhi8, CC BY 4.0
 🎡 High Roller (the giant wheel in Las Vegas, 2014) = 550 000 000 | File:Downtown, Las Vegas, NV, USA - panoramio (6).jpg | Photo: Roman Eugeniusz, CC BY-SA 3.0
 🏺 Grand Egyptian Museum (next to the pyramids, 2025) = 1 200 000 000 | File:Entrance Grand Egyptian museum.jpg | Photo: Mohamed abdelzaher, CC BY-SA 4.0
 🔋 Tesla's Gigafactory (the battery factory in Nevada, 2016) = 5 000 000 000 | File:Tesla Gigafactory 1 - December 2019.jpg | Photo: Smnt, CC BY-SA 4.0
-🚄 Danyang–Kunshan Grand Bridge (the world's longest bridge, 2011) = 8 500 000 000 | File:201603 Danyang-Kunshan grand bridge (wuxi) (cropped).JPG | Photo: MNXANL, CC BY-SA 4.0
-🏀 Chase Center (basketball arena, San Francisco, 2019) = 1 400 000 000 | File:Chase Center.jpg | Photo: dtstuff9, CC BY 2.0
-🌵 Biosphere 2 (a mini Earth under glass, Arizona, 1991) = 150 000 000 | File:Wiki bio2 sunset 001.jpg | Photo: Johndedios, CC BY 3.0
-🗼 Canton Tower (China, 2010) = 450 000 000 | File:Canton Tower 20241027 (cropped).jpg | Photo: Tim Wu, CC BY-SA 4.0
-🌉 Bay Bridge (the new part, San Francisco, 2013) = 6 500 000 000 | File:Bay Bridge 2022.jpg | Photo: InvadingInvader, CC BY-SA 4.0
 🏎️ Bahrain International Circuit (Formula 1 track, 2004) = 150 000 000 | File:Bahrain International Circuit back straight.jpg | Photo: Derek Morrison, CC BY 2.0
-🚇 Big Dig (road tunnels under Boston, 2007) = 14 800 000 000 | File:Ted Williams Tunnel Boston (0208).jpg | Photo: Anthony Citrano, CC BY 2.5
-🛫 Denver Airport (1995) = 4 800 000 000 | File:DenverAirport2023.jpg | Photo: Murphpics, CC BY-SA 4.0
-⚾ Globe Life Field (baseball stadium in Texas, 2020) = 1 100 000 000 | File:GlobeLifeField2021.jpg | Photo: slgckgc, CC BY 2.0
-🚝 Las Vegas Monorail (2004) = 650 000 000 | File:Las Vegas Monorail-01.JPG | Photo: Priwo, Public domain
-🛢️ Trans-Alaska Pipeline (1977) = 8 000 000 000 | File:Trans-Alaska Pipeline System Luca Galuzzi 2005.jpg | Photo: Luca Galuzzi, www.galuzzi.it, CC BY-SA 2.5
 🌙 Apollo programme (all the trips to the Moon, 1961 to 1972) = 25 400 000 000 | File:A Man on the Moon, AS11-40-5903.jpg | Photo: Neil Armstrong, Public domain
 
 
-# Prices in the USA in the second half of 2026, before tax: the shops' own pages, brickfanatics.com (LEGO), originalpricing.com (shoes),
-# Tom's Guide, Tech Insider, Fox 11 and eesel.ai (subscriptions), bgr.com (phones), Kotaku (Pokémon cards), goal.com (World Cup tickets).
+# Prices in the USA in 2026, before tax: the shops' own pages, target.com, brickfanatics.com (LEGO), originalpricing.com (shoes),
+# Tom's Guide and Tech Insider (subscriptions), bgr.com (phones), Kotaku (Pokémon cards), goal.com (World Cup tickets), mta.info (subway).
 TOPIC: 🛒 In the shops
-SHARE: 2
+SHARE: 2.5
 PHOTOS: full
-🌴 GTA 6 (the normal game) = 79.99
+🌴 GTA 6 (the normal game) = 79.99 | File:Grand Theft Auto VI logo (with gradient).svg | Picture: Rockstar Games, Public domain | whole
 🎮 PlayStation 5 (in 2026) = 649.99 | File:Black and white Playstation 5 base edition with controller.png | Photo: Howardcorn33, CC0 | whole
 📱 iPhone 17 (in 2026) = 899 | File:IPhone 17 Vector.svg | Picture: Rafael Fernandez, CC BY-SA 4.0 | whole
-🛸 LEGO Millennium Falcon (7,541 bricks) = 849.99
-🎮 Robux (1,000 of them for Roblox) = 9.99
+🛸 LEGO Millennium Falcon (7,541 bricks) = 849.99 | File:LEGO Millenium Falcon (6740892809).jpg | Photo: Tim Moreillon from Geelong, Australia, CC BY-SA 2.0
+🎮 Robux (1,000 of them for Roblox) = 9.99 | File:Robux 2019 Logo gold.svg | Picture: Roblox Corporation, Public domain | whole
 🎮 Nintendo Switch 2 (in 2026) = 499.99 | File:Nintendo Switch 2 20250605 HOF4681 RAW-Export.png | Photo: PantheraLeo1359531, CC BY 4.0 | whole
-🧸 Labubu (one mystery box) = 26.99
-🎮 V-Bucks (800 of them for Fortnite) = 8.99
+🧸 Labubu (one mystery box) = 26.99 | File:Dusit Central Park (07-09-2025) - img 06.jpg | Photo: Chainwit, CC BY 4.0
+🎮 V-Bucks (800 of them for Fortnite) = 8.99 | File:Real-life Fortnite Battle Bus 2.jpg | Photo: Sergey Galyonkin, CC BY-SA 2.0
+🐊 Crocs (the classic clogs) = 49.99 | File:Crocs-synthetic-clogs.jpg | Photo: Skyeyemx, CC BY-SA 4.0
 🥤 Stanley cup (the big Quencher) = 45 | File:Stanley Quencher H2.0 Tumbler —Limit 2 per customer.png | Photo: PK-WIKI, CC BY 4.0
 👟 Air Force 1 (Nike shoes) = 115 | File:Nike air Force 1 white on white.jpg | Photo: HI 622, CC BY-SA 4.0
 ⚡ Pokémon cards (one pack) = 4.49 | File:Pokemon collection.jpg | Photo: Jarek Tuszyński, CC BY-SA 4.0
-🍿 Netflix (one month, no ads) = 19.99
-🌑 LEGO Death Star (9,023 bricks) = 999.99
+🍿 Netflix (one month, no ads) = 19.99 | File:Netflix 2015 logo.svg | Picture: TM/®Netflix Inc, Public domain | whole
+🦈 IKEA shark (Blåhaj, the big soft one) = 29.99 | File:Blahaj yn Kernow.jpg | Photo: Flynn Peck, CC BY-SA 4.0
+🌑 LEGO Death Star (9,023 bricks) = 999.99 | File:Lego Death Star.png | Photo: Warner Bros. Games, CC BY 3.0
 🏎️ Hot Wheels car (just one) = 1.25 | File:HOT WHEELS MAINLINE 2013 - CHEVY CAMARO.jpg | Photo: BenedictLiang, CC0
+🏠 Barbie Dreamhouse (the big doll house) = 215.99 | File:Barbie Dream House.jpg | Photo: Barry haynes, CC BY-SA 3.0
+🎴 UNO (the card game) = 6.99 | File:Uno.jpg | Photo: Cburnett, Public domain
+🎵 Spotify Premium (one month) = 12.99 | File:Spotify logo Square.svg | Picture: Yoshii Lizcano, CC0 | whole
+🍄 Mario Kart World (the game) = 79.99 | File:Mario Kart 2025Logo.png | Photo: Nintendo, Public domain | whole
+🎮 DualSense (PlayStation 5 controller) = 74.99 | File:Playstation DualSense Controller.png | Photo: Alex Cochrane, CC BY-SA 4.0 | whole
+🎩 Monopoly (the board game) = 13.99 | File:Monopoly board game.jpg | Photo: Yahya, CC BY-SA 4.0
+🚇 New York subway ride (one trip, 2026) = 3 | File:R211 4291.jpg | Photo: Kidfly182, CC BY 4.0
+🥾 Timberland boots (the yellow ones) = 220 | File:Timberland Shoes 1.jpg | Photo: Kquaglia, CC BY-SA 4.0
+👟 Nike Dunk Low Panda (black and white shoes) = 115 | File:Panda Nike Dunk.jpg | Photo: LeDroider, CC0
+🎮 Xbox controller (the normal black one) = 64.99 | File:Xbox Series Controller Carbon Black.jpg | Photo: uKER, CC BY-SA 4.0
 🏰 Disney World ticket (one day at Christmas) = 229 | File:Cinderella Castle, Magic Kingdom (2026).jpg | Photo: TheWanderingTraders, CC BY-SA 4.0
-🎵 Spotify Premium (one month) = 12.99
 🎧 AirPods 5 (in 2026) = 129 | File:AirPods 5.jpg | Photo: Arnaud, CC0 | whole
 👟 Converse All Stars (high tops) = 65 | File:Black Converse sneakers.JPG | Photo: Brooke Fishwick, CC BY-SA 3.0
-🍄 Mario Kart World (the game) = 79.99
 🏆 World Cup final ticket (2026, the cheapest seats) = 2 030 | File:Metlife stadium (Aerial view).jpg | Photo: Anthony Quintano, CC BY 2.0
 🎮 Xbox Series X (in 2026) = 799.99 | File:Xbox Series X mit Controller (transparent background).png | Photo: Der. Bellemer, CC BY 4.0 | whole
-🚢 LEGO Titanic (9,090 bricks) = 679.99
+🚢 LEGO Titanic (9,090 bricks) = 679.99 | File:Lego Titanic.jpg | Photo: Norsyazwan, CC BY 4.0 | whole
 👟 Air Jordan 1 High (Nike shoes) = 185 | File:Nike Air Jordan I.jpg | Photo: Osyffar, CC0
-📱 iPhone 18 Pro Max (in 2026) = 1 299 | File:IPhone 18 Pro Vector.svg | Picture: Rafael Fernandez, CC BY-SA 4.0 | whole
 🎮 PlayStation 5 Pro (in 2026) = 899.99 | File:PlayStation 5 Pro no disc drive.jpg | Photo: BeatEmUps, CC BY 3.0 | whole
-💬 Discord Nitro (one month) = 9.99
-🗼 LEGO Eiffel Tower (10,001 bricks) = 629.99
+🗼 LEGO Eiffel Tower (10,001 bricks) = 629.99 | File:LEGO Eiffel Tower on Display.jpg | Photo: DiscoA340, CC BY-SA 4.0
 ⚽ World Cup ball (the real one from 2026) = 170 | File:Trionda (cropped).jpg | Photo: User34790, CC BY-SA 4.0
-🍥 Crunchyroll (anime, one month) = 9.99
-👟 Vans Old Skool (skate shoes) = 80
-📦 Box of Pokémon cards (36 packs) = 143.64
-🌴 GTA 6 Ultimate Edition (the big version) = 99.99
+👟 Vans Old Skool (skate shoes) = 80 | File:Vans Shoe.jpg | Photo: William Mucci, CC BY-SA 4.0
+🌴 GTA 6 Ultimate Edition (the big version) = 99.99 | File:GTA 6 Advertisements at Bloor-Yonge Station, November 13 2026 (03).jpg | Photo: Dillan Payne, CC BY-SA 4.0
 🎮 Xbox Series S (in 2026) = 499.99 | File:Xbox Series S with controller (transparent background).png | Photo: AsmodeanUnderscore, CC BY 4.0 | whole
-▶️ YouTube Premium (one month) = 15.99
-💧 Owala bottle (the big FreeSip) = 39.99
-🪄 LEGO Ministry of Magic (Harry Potter) = 449.99
+▶️ YouTube Premium (one month) = 15.99 | File:YouTube Premium logo.svg | Picture: YouTube, Public domain | whole
+💧 Owala bottle (the big FreeSip) = 39.99 | File:Owala Water Bottle.jpg | Photo: Dirt Smurf, CC0 | whole
 👟 Adidas Samba (shoes) = 100 | File:Adidas Samba OG.jpg | Photo: LeDroider, CC0
 🏆 World Cup final ticket (2026, the best seats) = 6 730 | File:Metlife stadium (Aerial view).jpg | Photo: Anthony Quintano, CC BY 2.0
-📱 iPhone Duo (the one that folds) = 1 999 | File:IPhone Duo Folded Vector.svg | Picture: Rafael Fernandez, CC BY-SA 4.0 | whole
-🎮 Xbox Game Pass Ultimate (one month) = 22.99
-🐘 LEGO AT-AT (the giant Star Wars walker) = 849.99
+🎮 Xbox Game Pass Ultimate (one month) = 22.99 | File:Xbox Game Pass new logo - colored version.svg | Picture: Microsoft, Public domain | whole
+🐘 LEGO AT-AT (the giant Star Wars walker) = 849.99 | File:LEGO Star Wars AT-AT Walker (6740909421).jpg | Photo: Tim Moreillon from Geelong, Australia, CC BY-SA 2.0
 🏰 Disney World ticket (one day in a quiet week) = 119 | File:Cinderella Castle, Magic Kingdom (2026).jpg | Photo: TheWanderingTraders, CC BY-SA 4.0
 ⌚ Apple Watch (Series 12) = 399 | File:Apple Watch Series 10.jpg | Photo: KK IN HK, Public domain
-🎮 Nintendo Switch Online (one whole year) = 19.99
-🩺 Operation (the board game that buzzes) = 19.99
-⛪ LEGO Sagrada Família (the church in Barcelona) = 799.99
+⛪ LEGO Sagrada Família (the church in Barcelona) = 799.99 | File:Tienda Lego de Barcelona - Sagrada Familia Lego.jpg | Photo: El Mono Español, CC BY-SA 4.0
 🏰 Disney World pass (every day for a year) = 1 749 | File:Cinderella Castle, Magic Kingdom (2026).jpg | Photo: TheWanderingTraders, CC BY-SA 4.0
-📦 Amazon Prime (one whole year) = 139
 👟 Air Jordan 4 (Nike shoes) = 230 | File:Nike Air Jordan IV.jpg | Photo: Osyffar, CC0
-🐢 LEGO Venusaur, Charizard and Blastoise (Pokémon) = 649.99
-🏰 Disney+ and Hulu (one month, with ads) = 12.99
-⚽ World Cup training ball (from 2026) = 45 | File:Trionda (cropped).jpg | Photo: User34790, CC BY-SA 4.0
 📱 Galaxy Z Fold8 Ultra (Samsung phone that folds) = 2 099 | File:Samsung Galaxy Z Fold8 and Fold8 Ultra.jpg | Photo: ScribblingGeek, CC BY-SA 4.0
-🎮 PlayStation Plus Essential (one whole year) = 79.99
 👟 Air Jordan 11 (the Space Jam shoes) = 235 | File:Air Jordan XI (cropped).jpg | Photo: 2Pacalyp, CC BY-SA 4.0
-🏰 LEGO Minas Tirith (The Lord of the Rings) = 649.99
 ⌚ Apple Watch Ultra 4 (in 2026) = 799 | File:Apple Watch Ultra Series 4 Natural Titanium Case.jpg | Photo: Genetichazzard, CC BY-SA 4.0 | whole
-🍿 Netflix (one month, with ads) = 8.99
 👟 Puma Speedcat (shoes) = 100 | File:Puma Speedcat.jpg | Photo: LeDroider, CC0
-🦖 LEGO Godzilla (the big one) = 449.99
 🎢 Epic Universe ticket (one day in a quiet week) = 139 | File:Chronos Tower Front Epic Universe.jpg | Photo: Gfgbeach, CC0
-👟 Reebok Club C (shoes) = 85
-📱 iPhone 17e (in 2026) = 699 | File:IPhone 17e Vector.svg | Picture: Pncke, CC BY-SA 4.0 | whole
-🚁 LEGO Helicarrier (the flying ship from Marvel) = 399.99
-⛽ Petrol (one gallon in the USA) = 3.95 | File:Gas-pump-Indiana-USA.jpg | Photo: Tysto, Public domain
-🏰 LEGO Main Street, U.S.A. (Disneyland) = 399.99
-🎮 PlayStation Plus Premium (one whole year) = 159.99
-📺 HBO Max (one month, with ads) = 10.99
-👟 Fila Disruptor II (shoes) = 70
-📺 Apple TV (one month) = 12.99
-⛰️ Paramount+ (one month, with ads) = 8.99
-💧 Simple Modern bottle (the big tumbler) = 29.99
-🎧 Sennheiser HE 1 (the most expensive headphones in the world) = 59 000
+🎮 DualSense Edge (the pro controller for PlayStation 5) = 219.99 | File:DualSense Edge Controller.jpg | Photo: Sonson2, CC0
+🚴 Peloton bike (exercise bike with a screen) = 1 695 | File:Peloton Bike.jpg | Photo: SpartyZag, CC BY-SA 4.0
+🥾 Dr. Martens (the classic boots) = 170 | File:Dr. Martens 1460 01.jpg | Photo: Pannet, CC BY 4.0 | whole
 
 
-# Shop prices: the average in US cities in November 2026, from the Bureau of Labor Statistics (bls.gov).
-# The first Big Mac: its Wikipedia article. Restaurant prices: the middle price on US menus in November 2026, from Toast. Big Mac: The Economist, July 2026.
+# Shop prices in the USA in 2026: walmart.com and costco.com. Big Mac: The Economist, July 2026. Butterbeer: theparkprodigy.com. Doughnut: menupedia.us.
 # The gold and truffle ones: lovefood.com, SCMP, Fox News and Guinness World Records.
 TOPIC: 🍕 Food
-SHARE: 2
+SHARE: 1.5
 PHOTOS: full
 🍔 Big Mac (at McDonald's in the USA) = 6.22 | File:Big Mac.png | Photo: Anemonemma, 3df, CC BY-SA 4.0 | whole
-🍌 Bananas (1 lb in a US shop) = 0.65 | File:Bananas.jpg | Photo: Steve Hopson, www.stevehopson.com, CC BY-SA 2.5
-🍕 Gold pizza (gold leaf and caviar, New York) = 2 000
-🥚 Eggs (a dozen in a US shop) = 2.30 | File:Huevo frito.jpg | Photo: Horacio Cambeiro, CC BY-SA 4.0
-🍔 Golden Boy burger (gold leaf bun, the Netherlands) = 5 384
+🍕 Gold pizza (gold leaf and caviar, New York) = 2 000 | File:Truffle pizza at Obica in Roppongi Hills.jpg | Photo: Syced, CC0
+🧴 Prime (one bottle, at Walmart) = 2.18 | File:Blue Raspberry and Ice Pop Prime Hydration.jpg | Photo: Harry Cavanagh, CC0
+🍔 Golden Boy burger (gold leaf bun, the Netherlands) = 5 384 | File:Truffle-flavored Foie Gras Wagyu Burger at Blue Frog Bar & Grill, INDIGO (20220926152542).jpg | Photo: N509FZ, CC BY-SA 4.0
 🌭 Hot dog and a drink (at Costco) = 1.50 | File:Hot dog with mustard.png | Photo: Renee Comet, Czar, Public domain | whole
-🌮 Golden taco (gold leaf and caviar, Mexico) = 25 000
-🍔 The very first Big Mac (in the USA, 1967) = 0.45 | File:Big Mac.png | Photo: Anemonemma, 3df, CC BY-SA 4.0 | whole
+🌮 Golden taco (gold leaf and caviar, Mexico) = 25 000 | File:Tacos on a plate.jpg | Photo: Evgeny Krivosheev, Public domain
+🍺 Butterbeer (at the Harry Potter park in Florida) = 9.49 | File:ButterbeerUniversalStudios.JPG | Photo: Snowman Guy, Public domain
+🍫 Dubai chocolate (one bar with pistachio) = 18.50 | File:Dubai-Schokolade-Riegel-Angeschnitten.jpg | Photo: WiseWoman, CC BY 4.0
+🍩 Krispy Kreme doughnut (one Original Glazed) = 1.59 | File:Krispy Kreme glazed donut.JPG | Photo: BrokenSphere, CC BY-SA 3.0
+🍟 World's fanciest fries (gold dust and truffles, New York) = 200 | File:Truffle Fries (Unsplash).jpg | Photo: Stephanie McCabe stephaniemccabe, CC0
 🍉 Square watermelon (from Japan, sold in Canada, 2014) = 200 | File:Square watermelon.jpg | Photo: laughlin, CC BY 2.0
-🥔 Potato chips (1 lb in a US shop) = 6.73 | File:Potato-Chips.jpg | Photo: Evan-Amos, Public domain
-🍟 World's fanciest fries (gold dust and truffles, New York) = 200
-🥛 Milk (a gallon in a US shop) = 4.19 | File:Glass of Milk (33657535532).jpg | Photo: NIAID, CC BY 2.0
-🍨 Ice cream (half a gallon in a US shop) = 5.74 | File:Vanilla Ice Cream Cone at Camp Manitoulin.jpg | Photo: Steven Depolo, CC BY 2.0
-🍓 Strawberries (a box in a US shop) = 3.53 | File:Garden strawberry (Fragaria × ananassa) single2.jpg | Photo: Ivar Leidus, CC BY-SA 4.0
-🍔 Burger (in a US restaurant) = 14.85 | File:Cheeseburger.jpg | Photo: Renee Comet, Public domain | whole
-🍪 Chocolate chip cookies (1 lb in a US shop) = 5.48 | File:Choco chip cookie.png | Photo: Bob Smith (brainloc), CC BY 2.5 | whole
-🍞 White bread (1 lb in a US shop) = 1.88 | File:Weißbrot-1.jpg | Photo: Rainer Zenz, CC BY-SA 3.0
-🍦 World's fanciest ice cream (rare truffles, Japan) = 6 696
-🌯 Burrito (in a US restaurant) = 13.75 | File:Burrito.JPG | Photo: samuelfernandezrivera, CC0
-🍨 Golden Opulence Sundae (gold leaf ice cream, New York) = 1 000
-🥪 World's fanciest grilled cheese (gold leaf, New York) = 214
-🍗 Chicken wings (in a US restaurant) = 13.88 | File:Buffalo wings-01.jpg | Photo: Clotee Pridgen Allochuku, CC BY 2.0
-🥔 Potatoes (1 lb in a US shop) = 0.96 | File:Patates.jpg | Photo: Scott Bauer, USDA ARS, Public domain
-🍝 Spaghetti (1 lb in a US shop) = 1.40 | File:Spaghettoni.jpg | Photo: Nnaluci, CC BY-SA 3.0
-🥓 Bacon (1 lb in a US shop) = 6.36 | File:Made20bacon.png | Photo: Made20rder555, Public domain | whole
-🧀 Cheddar cheese (1 lb in a US shop) = 5.78 | File:Somerset-Cheddar.jpg | Photo: J.P.Lon, CC BY-SA 3.0
-🥤 World's fanciest milkshake (3,000 crystals on the glass) = 100
-🌭 Juuni Ban hot dog (with caviar and truffles, Seattle) = 169
-🍅 Tomatoes (1 lb in a US shop) = 2.53 | File:Tomato je.jpg | Photo: Softeis, CC BY-SA 3.0 | whole
-🍋 Lemons (1 lb in a US shop) = 2.14 | File:P2101990,lemon.jpg | Photo: Kiyochan50, CC BY 3.0
-☕ Coffee (a hot cup in a US café) = 3.80 | File:Latte and dark coffee.jpg | Photo: Bex Walton, CC BY 2.0
-🍬 Sugar (1 lb in a US shop) = 0.93 | File:Sucre blanc cassonade complet rapadura.jpg | Photo: Romain Behar, Public domain
-🍚 Rice (1 lb in a US shop) = 1.12 | File:Meshi 001.jpg | Photo: Ocdp, CC0
-🍿 Billion Dollar Popcorn (a big tin with gold flakes, Chicago) = 250
-🌭 Hot dog (in a US restaurant) = 7.75 | File:Hot dog with mustard.png | Photo: Renee Comet, Czar, Public domain | whole
-🧁 Gold cupcake (edible gold, Dubai) = 1 000
-🍗 Whole chicken (1 lb in a US shop) = 2.01 | File:Max's Roasted Chicken - Evan Swigart.jpg | Photo: Evan Swigart, CC BY 2.0
-🥩 Minced beef (1 lb in a US shop) = 6.76 | File:Hackfleisch-1.jpg | Photo: Rainer Zenz, CC BY-SA 3.0
-🍔 Lobster burger (Kobe beef and lobster, Las Vegas) = 777
-🍗 Fried chicken with caviar (two whole chickens, New York) = 600
-🥩 Golden steak (wrapped in gold leaf, London) = 1 735
-🥯 Truffle bagel (with gold flakes, New York) = 1 000
-🍳 Omelette (in a US restaurant) = 15.13 | File:FoodOmelete.jpg | Photo: Renee Comet, Public domain | whole
-🥩 Steak (1 lb of sirloin in a US shop) = 13.93 | File:Sirloin steak.JPG | Photo: SpaceMonkey, Public domain
-🍗 Chicken breast (1 lb in a US shop) = 4.02
-🥬 Lettuce (1 lb of romaine in a US shop) = 3.75 | File:Starr 070730-7911 Lactuca sativa.jpg | Photo: Forest & Kim Starr, CC BY 3.0
-🍖 Ham (1 lb in a US shop) = 5.12 | File:Ham (4).jpg | Photo: Renee Comet, Public domain | whole
-🥩 Pork chops (1 lb in a US shop) = 4.23 | File:Pork chops 167541218.jpg | Photo: penny, CC BY 2.0
-🧀 American cheese (1 lb in a US shop) = 4.78 | File:Single wrapped slice of processed cheese.jpg | Photo: Amin, CC BY-SA 4.0 | whole
-🧊 Iced coffee (cold brew in a US café) = 5.77 | File:Preparation of cold brew coffee 06.jpg | Photo: Sage Ross, CC BY-SA 3.0
-☕ Coffee beans (1 lb of ground coffee in a US shop) = 9.33 | File:Roasted coffee beans.jpg | Photo: MarkSweep, Public domain
-🌾 Flour (1 lb in a US shop) = 0.53 | File:All-Purpose Flour (4107895947).jpg | Photo: Veganbaking.net, CC BY-SA 2.0
-🫘 Beans (1 lb of dried beans in a US shop) = 1.62 | File:Small red beans.jpg | Photo: Nonagon123, CC BY-SA 4.0
-🥪 Philly cheesesteak (with truffles, Philadelphia) = 140
-🌭 Haute Dog (a hot dog with truffles, New York) = 69
-🍔 Le Burger Extravagant (with a gold toothpick, New York) = 295
-🐔 Golden Nugget (one nugget with caviar, New York) = 28
-🍮 Fisherman's Indulgence (dessert with a real gem, Sri Lanka) = 14 500
-🍕 Louis XIII pizza (cooked at your home, Italy) = 8 942
+🍫 Nutella (a jar at Walmart) = 4.97 | File:Nutella ak.jpg | Photo: donald, CC BY-SA 3.0
+🍦 World's fanciest ice cream (rare truffles, Japan) = 6 696 | File:Gold leaf on soft ice cream - Kanazawa, Japan - DSC00135.jpg | Photo: Daderot, CC0
+🍕 Giant pizza (a whole one at Costco) = 9.95 | File:Costco Pizza CLS 5635 (6753145757).jpg | Photo: Charles Smith, CC BY-SA 2.0
+🍗 Whole chicken (roasted, at Costco) = 4.99 | File:RotisserieChicken.jpg | Photo: Joe Schneid, Louisville, KY, CC BY 3.0
+🍕 Slice of pizza (at Costco) = 1.99 | File:Costco Pizza and Hot Dog (52504855383).jpg | Photo: Matt Johnson, CC BY 2.0
+🍨 Golden Opulence Sundae (gold leaf ice cream, New York) = 1 000 | File:Danryans3.jpg | Photo: Chensiyuan, CC BY-SA 3.0
+🥪 World's fanciest grilled cheese (gold leaf, New York) = 214 | File:Simple grilled cheese.jpg | Photo: Mack Male, CC BY-SA 2.0
+🥤 World's fanciest milkshake (3,000 crystals on the glass) = 100 | File:Freaky shake.jpg | Photo: Ritujain95, CC BY-SA 4.0
+🍿 Billion Dollar Popcorn (a big tin with gold flakes, Chicago) = 250 | File:Caramel Popcorn (32402585090).jpg | Photo: Steven Miller, CC BY 2.0
+🧁 Gold cupcake (edible gold, Dubai) = 1 000 | File:Chocolate Vanilla Cupcake with Black Gold Icing.jpg | Photo: ShmilyDigital, CC BY-SA 4.0
+🍔 Lobster burger (Kobe beef and lobster, Las Vegas) = 777 | File:Lobster burger.jpg | Photo: stu_spivack, CC BY-SA 2.0
+🍗 Fried chicken with caviar (two whole chickens, New York) = 600 | File:Korean fried chicken 240206.jpg | Photo: Startandstar, CC0
+🥩 Golden steak (wrapped in gold leaf, London) = 1 735 | File:Gold leaf-covered steak.jpg | Photo: Baoothersks, CC BY-SA 4.0
+🥪 Philly cheesesteak (with truffles, Philadelphia) = 140 | File:Philly Cheesesteak.jpg | Photo: Shoshanah, CC BY 2.0
 🍄 White truffles (1 lb of the rare mushroom) = 3 000 | File:Truffle washed and cut.jpg | Photo: MatthiasKabel, CC BY-SA 3.0 | whole
 
 
 # What the new owner paid, with the year, from Wikipedia. Taylor Swift's albums: Billboard, through aol.com.
-TOPIC: 💼 Apps, companies and countries
-SHARE: 2
+TOPIC: 💼 Apps and companies
+SHARE: 1.5
 PHOTOS: full
-⛏️ Minecraft (Microsoft bought it, 2014) = 2 500 000 000
-▶️ YouTube (Google bought it, 2006) = 1 650 000 000
+⛏️ Minecraft (Microsoft bought it, 2014) = 2 500 000 000 | File:Minecraft-creeper-face.svg | Picture: MCGAMER YOUTUBE, Public domain | whole
+▶️ YouTube (Google bought it, 2006) = 1 650 000 000 | File:YouTube Logo 2017.svg | Picture: YouTube, Public domain | whole
 🐦 Twitter (Elon Musk bought it, 2022) = 44 000 000 000 | File:Elon Musk - 54820081119 (3x4 cropped, Rule of thirds).jpg | Photo: Gage Skidmore, CC BY-SA 4.0
-📸 Instagram (Facebook bought it, 2012) = 1 000 000 000
-⭐ Star Wars (Disney bought it, 2012) = 4 050 000 000
-💬 WhatsApp (Facebook bought it, 2014) = 19 000 000 000
-🔴 Pokémon GO (Scopely bought it, 2025) = 3 500 000 000
-🦸 Marvel (Disney bought it, 2009) = 4 000 000 000
-🏔️ Alaska (the USA bought it from Russia, 1867) = 7 200 000 | File:Wonder Lake and Denali.jpg | Photo: Denali National Park and Preserve, Public domain
-🍟 McDonald's (Ray Kroc bought it, 1961) = 2 700 000 | File:DowneyMcdonalds.jpg | Photo: Bryan Hong, CC BY-SA 2.5
+📸 Instagram (Facebook bought it, 2012) = 1 000 000 000 | File:Instagram logo 2022.svg | Picture: Instagram, Public domain | whole
+⭐ Star Wars (Disney bought it, 2012) = 4 050 000 000 | File:Star Wars Celebration IV - Darth Vader gathers his troops (4878894218).jpg | Photo: The Conmunity - Pop Culture Geek, CC BY 2.0
+💬 WhatsApp (Facebook bought it, 2014) = 19 000 000 000 | File:WhatsApp.svg | Picture: WhatsApp, Public domain | whole
+🔴 Pokémon GO (Scopely bought it, 2025) = 3 500 000 000 | File:Pokémon GO logo.svg | Picture: Nintendo, EEIM, Public domain | whole
+🦸 Marvel (Disney bought it, 2009) = 4 000 000 000 | File:NYCC 2019 Cosplay of the Avengers 02.jpg | Photo: LostplanetKD73, CC BY-SA 4.0
 💡 Pixar (Disney bought it, 2006) = 7 400 000 000 | File:Pixaranimationstudios.jpg | Photo: Coolcaesar, CC BY-SA 3.0
-🎮 Twitch (Amazon bought it, 2014) = 970 000 000
-🐦 Angry Birds (Sega bought the makers, 2023) = 776 000 000
+🎮 Twitch (Amazon bought it, 2014) = 970 000 000 | File:Twitch Glitch Logo Purple.svg | Picture: Twitch Interactive, Inc, Public domain | whole
+🐦 Angry Birds (Sega bought the makers, 2023) = 776 000 000 | File:Angry Birds Land5.jpg | Photo: Tiia Monto, CC BY-SA 3.0
 💿 Taylor Swift's first six albums (she bought them back, 2025) = 360 000 000 | File:Taylor Swift at the 2023 MTV Video Music Awards (3).png | Photo: iHeartRadioCA, CC BY 3.0
-⚔️ Clash of Clans (Tencent bought most of its makers, 2016) = 8 600 000 000
-🏈 One ad at the Super Bowl (30 seconds on TV, 2026) = 8 000 000
-🐷 Peppa Pig (Hasbro bought her company, 2019) = 4 000 000 000
-🍗 KFC (Colonel Sanders sold it, 1964) = 2 000 000 | File:Colonel Harland Sanders in character (3x4 cropped).jpg | Photo: Edgy01 /Dan Lindsay, CC BY-SA 3.0
-🎶 Musical.ly (the app that became TikTok, 2017) = 1 000 000 000
-🏀 Los Angeles Lakers (the basketball team, 2025) = 10 000 000 000 | File:Crypto.com Arena exterior 2023.jpg | Photo: Troutfarm27, CC BY-SA 4.0
-🍬 Candy Crush (Activision bought the makers, 2016) = 5 900 000 000
-🐸 The Muppets (Disney bought them, 2004) = 75 000 000
-🐊 Louisiana (the USA bought it from France, 1803) = 15 000 000 | File:Louisiana Purchase.png | Photo: William Morris, CC BY-SA 4.0
-🎧 Activision Blizzard (makers of Call of Duty, 2023) = 68 700 000 000
+⚔️ Clash of Clans (Tencent bought most of its makers, 2016) = 8 600 000 000 | File:Supercell games.svg | Picture: Supercell, Public domain | whole
+🏈 One ad at the Super Bowl (30 seconds on TV, 2026) = 8 000 000 | File:Super Bowl LII Eagles entrance.jpg | Photo: Quintin3265, CC BY-SA 4.0
+🐷 Peppa Pig (Hasbro bought her company, 2019) = 4 000 000 000 | File:Peppa Pig and George in Peppa Pig World at Paultons Park.jpg | Photo: Paultons Park, CC BY 2.0
+🎶 Musical.ly (the app that became TikTok, 2017) = 1 000 000 000 | File:TikTok Logo.svg | Picture: ByteDance, Public domain | whole
+🍬 Candy Crush (Activision bought the makers, 2016) = 5 900 000 000 | File:Abellio London 9529 (Candy Crush) on Route 211, Victoria Coach Station (15492767754).jpg | Photo: Aubrey Morandarte from Guildford or Coventry…, CC BY-SA 2.0
+🐸 The Muppets (Disney bought them, 2004) = 75 000 000 | File:Kermit puppet.jpg | Photo: Pattie, Public domain
+🎧 Activision Blizzard (makers of Call of Duty, 2023) = 68 700 000 000 | File:Call of Duty logo 2023.svg | Picture: Activision, Public domain | whole
 🎵 The Beatles' songs (Michael Jackson bought them, 1985) = 47 500 000 | File:The Beatles 1963 Dezo Hoffman Capitol Records press photo 2.jpg | Photo: Dezo Hoffmann, Capitol Records, Public domain | whole
-🦖 Power Rangers (Hasbro bought them, 2018) = 522 000 000
-🤖 Android (Google bought it, 2005) = 50 000 000
-🚂 Thomas the Tank Engine (Mattel bought his company, 2012) = 680 000 000
-⚽ Electronic Arts (makers of EA Sports FC, 2026) = 55 000 000 000
-📝 Tumblr (Yahoo bought it, 2013) = 1 100 000 000
-📝 Tumblr (sold again, 2019) = 3 000 000
+🦖 Power Rangers (Hasbro bought them, 2018) = 522 000 000 | File:Power Rangers cosplay - 33231746103.jpg | Photo: rksebast, CC BY 2.0
+🤖 Android (Google bought it, 2005) = 50 000 000 | File:Android Jelly Bean Lawn Statue (12757851595).jpg | Photo: Atomic Taco, CC BY-SA 2.0
+🚂 Thomas the Tank Engine (Mattel bought his company, 2012) = 680 000 000 | File:Thomas the Tank Engine at Greenfield Village, April 26, 2008 (53514774597).jpg | Photo: Joe Ross from Lansing, Michigan, CC BY-SA 2.0
+⚽ Electronic Arts (makers of EA Sports FC, 2026) = 55 000 000 000 | File:Electronic-Arts-Logo.svg | Picture: Electronic Arts, Public domain | whole
 🎧 Beats headphones (Apple bought the company, 2014) = 3 000 000 000 | File:Whitesolobeatsbydreheadphones.jpg | Photo: Matthew Raymundo from Torrance, CC BY 2.0
-🍦 Ben & Jerry's (ice cream company, 2000) = 326 000 000 | File:Ben & Jerry's factory.jpg | Photo: Ɱ, CC BY-SA 4.0
 🏎️ Formula 1 (the whole sport, 2017) = 4 400 000 000 | File:2010 Malaysian GP opening lap.jpg | Photo: Morio, CC BY-SA 3.0
 👑 Queen's songs (Sony bought them, 2024) = 1 270 000 000 | File:Queen A Night At The Opera (1975 Elektra publicity photo 02).jpg | Photo: Koh Hasebe, Elektra Records, Public domain
-🥽 Oculus (Facebook bought the VR company, 2014) = 2 000 000 000
-📞 Skype (Microsoft bought it, 2011) = 8 500 000 000
-🎵 Shazam (Apple bought it, 2018) = 400 000 000
+🥽 Oculus (Facebook bought the VR company, 2014) = 2 000 000 000 | File:Oculus-Rift-CV1-Headset-Front.jpg | Photo: Evan-Amos, Public domain | whole
+🎵 Shazam (Apple bought it, 2018) = 400 000 000 | File:Shazam icon.svg | Picture: Shazam, Public domain | whole
 🥪 Subway (the sandwich shops, 2024) = 9 600 000 000 | File:A Subway restaurant in a strip mall in Franklin, North Carolina, United States.jpg | Photo: Harrison Keely, CC BY 4.0
-🏈 Dallas Cowboys (Jerry Jones bought the team, 1989) = 140 000 000 | File:Jerry Jones2026.jpg | Photo: The White House, Public domain
 🎤 Justin Bieber's songs (2023) = 200 000 000 | File:Justin Bieber in 2015.jpg | Photo: Lou Stejskal, CC BY 2.0
-📊 PowerPoint (Microsoft bought it, 1987) = 14 000 000
-🏀 Boston Celtics (the basketball team, 2025) = 6 100 000 000 | File:TD Garden (54960947755).jpg | Photo: ajay_suresh, CC BY 4.0
-🎆 Katy Perry's songs (2023) = 225 000 000 | File:Katy Perry 2026 Tribeca Film Festival (cropped).jpg | Photo: Colleen Sturtevant, CC BY-SA 4.0
-🍩 Krispy Kreme (doughnut company, 2016) = 1 350 000 000 | File:A Krispy Kreme Doughnuts shop in Concord, North Carolina 04.jpg | Photo: Harrison Keely, CC BY 4.0
-🥊 UFC (the fighting league, 2016) = 4 025 000 000
-🎵 Myspace (the owner of Fox bought it, 2005) = 580 000 000
-🏀 Golden State Warriors (the basketball team, 2010) = 450 000 000 | File:Chase Center.jpg | Photo: dtstuff9, CC BY 2.0
-🖼️ GIPHY (Facebook bought it, 2020) = 400 000 000
-🗺️ Waze (Google bought it, 2013) = 966 000 000
-🎸 Bruce Springsteen's songs (Sony bought them, 2021) = 500 000 000 | File:Bruce Springsteen Springsteen-79 (cropped).jpg | Photo: Bryan Berlin, CC BY-SA 4.0
-🏀 Los Angeles Clippers (Steve Ballmer bought the team, 2014) = 2 000 000 000 | File:Steve ballmer 2007 outdoors2-2.jpg | Photo: Martin Olsson, Off2riorob, CC BY-SA 3.0
-🏝️ US Virgin Islands (the USA bought them from Denmark, 1917) = 25 000 000 | File:StJohnTrunkBay.jpg | Photo: Ben Whitney, Public domain
-⌚ Fitbit (Google bought it, 2021) = 2 100 000 000
-🚀 Bungie (makers of Destiny, 2022) = 3 600 000 000
-🍩 Dunkin' (doughnut shops, 2020) = 11 300 000 000 | File:A Dunkin' Donuts restaurant in Hiawassee, Georgia, United States 01.jpg | Photo: Harrison Keely, CC BY 4.0
-🥑 Whole Foods (Amazon bought the shops, 2017) = 13 700 000 000 | File:Whole Foods Market in the Lower East Side of New York.jpg | Photo: David Shankbone, CC BY-SA 3.0
-🐻 Rare (makers of Banjo-Kazooie, 2002) = 375 000 000
-🌈 Pink Floyd's recordings (Sony bought them, 2024) = 400 000 000
-🔔 Ring doorbells (Amazon bought the company, 2018) = 839 000 000
-🧁 Twinkies (the makers were bought, 2023) = 5 600 000 000
-🎸 Bob Dylan's songs (2020) = 300 000 000 | File:DylanYoungKilkenny140719v2 (50 of 52) (52246124397) (cropped) (cropped).jpg | Photo: Raph_PH, CC BY 2.0
-🍫 Cadbury (the chocolate company, 2010) = 19 000 000 000
-🍗 Popeyes (the chicken shops, 2017) = 1 800 000 000 | File:Popeyes Louisiana Kitchen (51195358373).jpg | Photo: Phillip Pessar, CC BY 2.0
-⚾ Los Angeles Dodgers (the baseball team, 2012) = 2 150 000 000 | File:Dodger Stadium and Chavez Ravine far view, Chicago Cubs at Los Angeles Dodgers, (April 12, 2025).jpg | Photo: Spatms, CC BY-SA 4.0
-🏈 Denver Broncos (the football team, 2022) = 4 650 000 000 | File:Empower Field at Mile High 20241001.jpg | Photo: Pdubs.94, CC BY-SA 4.0
-🏈 Washington Commanders (the football team, 2023) = 6 050 000 000 | File:Commanders vs Giants (53345178211).jpg | Photo: Maryland GovPics, CC BY 2.0
-🎬 IMDb (Amazon bought it, 1998) = 55 000 000
-💼 LinkedIn (Microsoft bought it, 2016) = 26 200 000 000
-🐙 GitHub (Microsoft bought it, 2018) = 7 500 000 000
-💬 Slack (Salesforce bought it, 2021) = 27 700 000 000
-🏝️ The Philippines (the USA paid Spain, 1898) = 20 000 000 | File:Boracay White Beach.png | Photo: Jhun Sacapano, CC BY-SA 4.0
+🥊 UFC (the fighting league, 2016) = 4 025 000 000 | File:The UFC Logo at The O2 Arena.jpg | Photo: Timmy96, CC0
+🍩 The Simpsons and all of Fox (Disney bought it, 2019) = 71 300 000 000 | File:Wax Museum Plus (6345577800).jpg | Photo: Miguel Mendez from Malahide, Ireland, CC BY 2.0
+🛹 Supreme (the skateboard shop, 2020) = 2 100 000 000 | File:Supreme Logo.svg | Picture: Bizart, Public domain | whole
+👟 Converse (Nike bought it, 2003) = 305 000 000 | File:Converse All Star low top red.jpg | Photo: Rachmaninoff, CC BY-SA 4.0
 
 
 # What the new club paid for the player: Wikipedia's list of the most expensive transfers, goal.com, and the players' own articles.
@@ -1030,27 +856,11 @@ PHOTOS: full
 🏈 Los Angeles Rams (American football) = 10 500 000 000 | File:SoFi Stadium 2023.jpg | Photo: Troutfarm27, CC BY-SA 4.0
 ⚽ Everton (football, England) = 930 000 000 | File:Hill Dickinson Stadium, Liverpool Waterfront - geograph.org.uk - 8170881.jpg | Photo: David Dixon, CC BY-SA 2.0
 🏀 Los Angeles Clippers (basketball) = 7 500 000 000 | File:Intuit Dome Façade.jpg | Photo: Haruhi8, CC BY 4.0
-⚽ Benfica (football, Portugal) = 960 000 000 | File:Estadio da Luz 2012.jpg | Photo: Florent Dusonchet, CC BY 2.0
 🏈 Miami Dolphins (American football) = 7 500 000 000 | File:Hard Rock Stadium for Super Bowl LIV (49606710103).jpg | Photo: elisfkc2, CC BY-SA 2.0
-🏀 Toronto Raptors (basketball) = 5 400 000 000 | File:Scotiabank Arena along Bay Street, May 13 2026 (01).jpg | Photo: Dillan Payne, CC BY-SA 4.0
 🏈 Chicago Bears (American football) = 8 200 000 000 | File:Soldier Field S.jpg | Photo: Sea Cow, CC BY-SA 4.0
-⚽ Roma (football, Italy) = 940 000 000 | File:Stadio Olimpico 2024.jpg | Photo: Messapi, cropped by Blackcat, CC BY-SA 4.0
 🏈 Green Bay Packers (American football) = 6 650 000 000 | File:Lambeau Field - Green Bay Packers Football Stadium - Wisconsin.jpg | Photo: Tony Webster, CC BY 2.0
-⚽ Los Angeles FC (football, USA) = 1 320 000 000 | File:BMO Stadium (Los Angeles).jpg | Photo: Quintin Soloviev, CC BY 4.0
 🏈 Seattle Seahawks (American football) = 6 700 000 000 | File:2026 FIFA World Cup - Belgium v. Egypt in Seattle - 04.jpg | Photo: SounderBruce, CC BY-SA 4.0
-⚽ Brighton (football, England) = 910 000 000 | File:Amex Community Stadium.jpg | Photo: Barbara van Cleve, CC BY-SA 4.0
 🏈 Pittsburgh Steelers (American football) = 6 500 000 000 | File:Acrisure Stadium 2024.jpg | Photo: Cramerwiki, CC0
-🏀 Phoenix Suns (basketball) = 5 430 000 000 | File:Mortgage Matchup Center.webp | Photo: Wikifan3934564, CC BY-SA 4.0
-⚽ Fulham (football, England) = 920 000 000 | File:Craven Cottage (Fulham).jpg | Photo: Quintin Soloviev, CC BY 4.0
-🏈 Buffalo Bills (American football) = 5 950 000 000 | File:Bills Stadium May26.jpg | Photo: Dekema, CC0
-🏀 Houston Rockets (basketball) = 5 900 000 000 | File:Toyota Center entr.jpg | Photo: Ed Uthman, CC BY 2.0
-⚽ New York City FC (football, USA) = 1 020 000 000 | File:Yankee Stadium overhead 2010.jpg | Photo: vtravelled.com, CC BY 2.0
-🏈 Baltimore Ravens (American football) = 6 100 000 000 | File:M&T Bank Stadium in Baltimore.jpg | Photo: Quintin Soloviev, CC BY 4.0
-⚽ VfB Stuttgart (football, Germany) = 880 000 000 | File:Stuttgart stadium.jpg | Photo: Arne Müseler, CC BY-SA 3.0 de
-🏈 Detroit Lions (American football) = 5 400 000 000 | File:Detroit December 2015 09 (Ford Field).jpg | Photo: Michael Barera, CC BY-SA 4.0
-⚽ Atlanta United (football, USA) = 1 000 000 000 | File:Mercedes Benz Stadium time lapse capture 2017-08-13.jpg | Photo: Atlanta Falcons, CC BY 3.0
-⚽ Seattle Sounders (football, USA) = 860 000 000 | File:2026 FIFA World Cup - Belgium v. Egypt in Seattle - 04.jpg | Photo: SounderBruce, CC BY-SA 4.0
-🏈 Minnesota Vikings (American football) = 6 250 000 000 | File:U.S. Bank Stadium (cropped).jpg | Photo: Lectrician2, CC BY-SA 4.0
 
 
 # What it cost to make each one (the budget, not what it earned), from its Wikipedia article and Wikipedia's lists of the most expensive films.
@@ -1086,8 +896,6 @@ PHOTOS: whole
 🤖 WALL-E (2008) = 180 000 000 | File:WALL·E Logo.svg | Picture: Pixar, Public domain
 😢 Inside Out (2015) = 175 000 000 | File:Inside Out (2015 film) Logo.svg | Picture: Pixar, Public domain
 🦸 Incredibles 2 (2018) = 200 000 000 | File:Textlogo Incredibles 2 rot.svg | Picture: Disney, Pixar, Public domain
-🦌 Bambi (1942) = 2 000 000 | File:Bambi Logo Black.svg | Picture: The Walt Disney Company, Public domain
-🤥 Pinocchio (1940) = 2 600 000 | File:Pinocchio Logo.jpg | Picture: Walt Disney Productions, Public domain
 🧜‍♀️ The Little Mermaid (1989) = 40 000 000 | File:The Little Mermaid logo.svg | Picture: The Walt Disney Company, Public domain
 🧞 Aladdin (1992) = 28 000 000 | File:Aladdin (Disney franchise) logo.svg | Picture: w:The Walt Disney Company, Public domain
 🐉 Mulan (1998) = 90 000 000 | File:Mulan Logo Black.svg | Picture: Walt Disney Animation Studios, Public domain
@@ -1121,5 +929,4 @@ PHOTOS: whole
 🪐 Interstellar (2014) = 165 000 000 | File:Interstellar-logo.jpg | Picture: Super Galaxy II, CC0
 🌀 Inception (2010) = 160 000 000 | File:Inception-wordmark.svg | Picture: Know-World, Public domain
 🥔 The Martian (2015) = 108 000 000 | File:The-martian-logo.svg | Picture: Cygomezm, Public domain
-🥇 Goldfinger (1964) = 3 000 000 | File:Logo goldfinger de.svg | Picture: United Artists, Public domain
 ⛵ The Odyssey (2026) = 250 000 000 | File:TheOdysseyMovie2026Logo.png | Picture: Dam0812, CC0

@@ -54,10 +54,10 @@
         else skip('PHOTOS must be full or whole');
         return;
       }
-      // After the price, optional parts split by | : a photo, the photo's credit, and the word whole or full (how the photo of this card is shown).
+      // After the price, optional parts split by | : a photo, the photo's credit, and the word whole, full or top (how the photo of this card is shown).
       // The photo is a Wikimedia Commons file name (File:Ferrari LaFerrari.jpg) or a link that starts with https://
       const parts = line.split('|').map((x) => x.trim()), last = parts.length > 1 ? parts[parts.length - 1].toLowerCase() : '';
-      const how = last === 'whole' || last === 'full' ? parts.pop().toLowerCase() : '';
+      const how = /^(whole|full|top)$/.test(last) ? last : ''; if (how) parts.pop();
       const [body, photoPart = '', credit = ''] = parts;
       const photo = /^file:/i.test(photoPart) ? photoPart.replace(/^file:\s*/i, 'File:') : /^https:\/\/\S+$/.test(photoPart) ? photoPart : '';
       if (photoPart && !photo) skip('the photo must be File:name.jpg from Wikimedia Commons, or a link that starts with https:// (the card is still used, without the photo)');
@@ -69,7 +69,7 @@
       if (!(value > 0)) { skip('the price after = is not a number'); return; }
       // Words in brackets at the end, like "LaFerrari (new in 2013)", show as a small line under the name.
       const m = name.match(/^(.+?)\s*\(([^()]*)\)$/);
-      topic.cards.push({ rank: topic.cards.length, name, short: m ? m[1] : name, note: m ? m[2] : '', value, emoji: emoji || topic.emoji, photo, credit, whole: how ? how === 'whole' : topic.whole, topic });
+      topic.cards.push({ rank: topic.cards.length, name, short: m ? m[1] : name, note: m ? m[2] : '', value, emoji: emoji || topic.emoji, photo, credit, whole: how ? how === 'whole' : topic.whole, top: how === 'top', topic });
     });
     quiz.topics = quiz.topics.filter((t) => t.cards.length);
     quiz.cards = quiz.topics.flatMap((t) => t.cards);
@@ -203,13 +203,18 @@
       const pic = el('div', 'hlp'), text = el('div', 'hlt');
       pic.append(el('span', 'hle', c.emoji)); // The emoji is there until the photo has loaded, and stays if there is none.
       if (c.photo) {
-        const img = el('img', 'hlimg'); img.alt = ''; img.referrerPolicy = 'no-referrer';
-        img.onload = () => { img.classList.toggle('tall', img.naturalHeight > img.naturalWidth * 1.1); img.classList.add('on'); };
-        img.src = this.src(c); pic.append(img);
+        const img = this.ahead && this.ahead.of === c ? this.ahead : this.photo(c); // The one that prepare() asked for, if this is that card.
+        const on = () => { img.classList.toggle('tall', img.naturalHeight > img.naturalWidth * 1.1); img.classList.add('on'); };
+        let again = true;
+        const off = () => { // It did not come: asked for once more after a second. If that fails too, the emoji stays.
+          if (again) { again = false; setTimeout(() => { if (b.isConnected) img.src = this.src(c); }, 1000); return; }
+          b.classList.remove('whole'); b.classList.add('drawn'); pic.replaceChildren(pic.firstChild);
+        };
+        img.className = 'hlimg' + (c.top ? ' top' : ''); img.onload = on; img.onerror = off; pic.append(img);
+        if (img.complete) { if (img.naturalWidth) on(); else off(); }
         if (c.credit) { // The photographer and licence, as free photos (like Wikimedia Commons) ask. It links to the photo's own page.
           const a = el('a', 'hlcred', c.credit); a.href = sourcePage(c.photo); a.target = '_blank'; a.rel = 'noopener'; pic.append(a);
         }
-        img.onerror = () => { b.classList.remove('whole'); b.classList.add('drawn'); pic.replaceChildren(pic.firstChild); };
       }
       b.num = el('span', 'hlprice'); if (shown) this.write(b.num, c.value); else b.num.textContent = '$?';
       text.append(el('b', 'hln', c.short), el('small', 'hls', [c.note, c.topic.unit.replace(/ /g, '\u00a0')].filter(Boolean).join('\u00a0· ')), b.num);
@@ -218,6 +223,7 @@
     },
     upright() { return getComputedStyle(this.row).flexDirection === 'column'; }, // The cards are one above the other.
     src(c) { return photoUrl(c.photo, this.view.clientWidth / (this.upright() ? 1 : 2) > 430); },
+    photo(c) { const img = new Image(); img.of = c; img.alt = ''; img.referrerPolicy = 'no-referrer'; img.src = this.src(c); return img; },
     // Writes a price on a tag. --one and --two are how wide it is on one line and on two, for the size of the letters.
     write(node, v, like = v) {
       const [n, word] = price(v, like), w = wide(price(like)[0]);
@@ -232,12 +238,20 @@
       this.row.replaceChildren(this.leftEl, this.rightEl);
       this.settled();
     },
-    // The cards stand still: the question under them, and the next card gets ready, so its photo is there when it slides in.
+    // The cards stand still: the question under them, and the next card gets ready.
     settled() {
       this.askEl.replaceChildren('Higher or lower than ', el('b', '', this.left.short), '?');
-      this.coming = this.next(this.right, this.score + 1);
-      if (this.coming.photo) { this.ahead = new Image(); this.ahead.referrerPolicy = 'no-referrer'; this.ahead.src = this.src(this.coming); }
+      this.prepare(3);
       this.lock = false;
+    },
+    // Picks the next card and loads its photo, so it is there when the card slides in. A photo that can't load: another card comes
+    // instead, so no card is without a picture. After three of them the internet is gone, and the card shows its emoji.
+    // Not in Jurtu Rivals: both friends get the same cards there.
+    prepare(tries) {
+      const run = this.run, c = this.coming = this.next(this.right, this.score + 1);
+      if (!c.photo) return;
+      const img = this.ahead = this.photo(c); // card() takes this very picture later.
+      img.onerror = () => { if (tries > 1 && this.run === run && this.ahead === img && !Arcade.trying()) this.prepare(tries - 1); };
     },
 
     /* ---------- Playing ---------- */
