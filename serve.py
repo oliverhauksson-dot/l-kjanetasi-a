@@ -18,8 +18,10 @@ PORT = 8000
 
 
 TAG = re.compile(r"(\{%.*?%\}|\{\{.*?\}\})", re.S)
-with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "_data", "games.json"), encoding="utf-8") as f:
-    GAMES = json.load(f)  # The one list of games. The pages, the sitemap and sw.js are filled in from it.
+DATA = {}  # The one list of games, and the one of stories. The pages, the sitemap and sw.js are filled in from them.
+for name in ("games", "stories"):
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "_data", name + ".json"), encoding="utf-8") as f:
+        DATA[name] = json.load(f)
 
 
 def value(name, scope):
@@ -37,6 +39,9 @@ def true(test, scope):
     if "==" in test:
         left, right = test.split("==")
         return value(left, scope) == value(right, scope)
+    if " contains " in test:
+        items, item = test.split(" contains ")
+        return value(item, scope) in (value(items, scope) or [])
     return value(test, scope) not in (None, False)
 
 
@@ -47,7 +52,7 @@ def skipped(scope):
 
 def render(parts, scope, stop=()):
     """Fill in the {{ ... }} and {% ... %} parts of a page, the small set of them this site uses.
-    Stops at one of the `stop` tags (like endfor) and returns the text so far and the parts that are left."""
+    Stops at one of the `stop` tags (like endfor) and returns the text so far, the parts that are left, and the tag it stopped at."""
     out = []
     while parts:
         part = parts.pop(0)
@@ -67,7 +72,7 @@ def render(parts, scope, stop=()):
             continue
         tag, _, rest = part[2:-2].strip().partition(" ")
         if tag in stop:
-            return "".join(out), parts
+            return "".join(out), parts, tag
         if tag == "include":
             name, _, args = rest.partition(" ")
             with open(os.path.join("_includes", name), encoding="utf-8") as f:
@@ -78,27 +83,31 @@ def render(parts, scope, stop=()):
             items, body, text = value(items, scope) or [], None, ""
             for i, item in enumerate(items):
                 loop = {"index": i + 1, "first": i == 0, "last": i == len(items) - 1}
-                text, body = render(list(parts), {**scope, name.strip(): item, "forloop": loop}, ("endfor",))
+                text, body, _ = render(list(parts), {**scope, name.strip(): item, "forloop": loop}, ("endfor",))
                 out.append(text)
             parts = body if body is not None else render(parts, skipped(scope), ("endfor",))[1]
         elif tag in ("if", "unless"):
             wanted = true(rest, scope) == (tag == "if")
-            text, parts = render(parts, scope if wanted else skipped(scope), ("end" + tag,))
+            text, parts, ended = render(parts, scope if wanted else skipped(scope), ("else", "end" + tag))
             if wanted:
                 out.append(text)
+            if ended == "else":
+                text, parts, _ = render(parts, skipped(scope) if wanted else scope, ("end" + tag,))
+                if not wanted:
+                    out.append(text)
         elif tag == "assign":
             name, _, what = rest.partition("=")
             scope["set"][name.strip()] = value(what, scope)
         else:
             raise ValueError("serve.py does not know {% " + tag + " %} yet. Teach it in render().")
-    return "".join(out), parts
+    return "".join(out), parts, ""
 
 
 def build(text):
     """Do what GitHub Pages does: drop the --- lines at the top and fill in the {% ... %} and {{ ... }} parts."""
     if text.startswith("---\n"):
         text = text.split("---\n", 2)[2]
-    return render(TAG.split(text), {"site": {"data": {"games": GAMES}}, "set": {}})[0]
+    return render(TAG.split(text), {"site": {"data": DATA}, "set": {}})[0]
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):

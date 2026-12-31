@@ -14,6 +14,7 @@
    shareText(s) (the "Challenge a friend" message, or null for the usual one),
    picture() (a picture of how the game ended, as an image File or a promise of one: the end box gets a "Share picture" button for it. Jurtu Bowling),
    square (a dom game whose board is square, so it shrinks to fit a short full screen),
+   fills (a dom game that takes all the room under the bar: the shell gives #mem its height, and the game's own look does the rest. Higher or Lower),
    Two fingers: the newest finger plays and older ones are ignored. twoThumbs: 'steer' (hold to steer: when a thumb lifts and
    the other is still down, that one takes over) or 'fire' (the finger that drags moves, the others only press) changes that.
    second({x, y}): another finger lands while one plays. Answer true and the first one goes on playing (Hot Dog Rush: it holds
@@ -384,7 +385,7 @@
   function setScore(v) {
     if (phase === 'play' && v > lastScore && !game.quietScore) { sfx.point(); popScore(); }
     lastScore = v; showNum(scoreEl, v);
-    if (trying && phase === 'play') trying.so(...soFar());
+    if (trying && phase === 'play') { const goal = trying.goal; trying.so(...soFar()); if (trying.goal !== goal) paintNames(); }
   }
   // The score number jumps up a little and settles back each time it goes up.
   let scoreTw = null;
@@ -1193,11 +1194,11 @@
   // other devices, the rest stays here), today's ladder, Wingsuit's records and the bests that have no leaderboard. While a
   // player is away theirs wait under <key>@<name> (empty: that player had none).
   const OWN_SAVES = ['arcade:fliprider-levels', 'arcade:ladder-days', 'arcade:ladder', 'wingsuit.flightRecords.v1', 'arcade:rhythm-save', 'territory:save',
-    'arcade:towergrind', 'arcade:towergrindwave', 'arcade:slicerelax', 'arcade:lights-fast', 'arcade:ski-outfit', 'dunkduel-save', 'arcade:stickswing-levels', 'arcade:hotdog:save', 'arcade:tower-save', 'arcade:fishing-save', 'arcade:bottleflip-save', SEEN,
+    'arcade:towergrind', 'arcade:towergrindwave', 'arcade:slicerelax', 'arcade:lights-fast', 'arcade:ski-outfit', 'dunkduel-save', 'jgt3.driver.v1', 'arcade:stickswing-levels', 'arcade:hotdog:save', 'arcade:tower-save', 'arcade:fishing-save', 'arcade:bottleflip-save', SEEN,
     'arcade:talk']; // The last one is the key to this player's private chats with the owner (js/talk.js): the next player on a shared computer must not see them.
-  // Flip Rider's ghosts (your best run of a level, one key per level) go along with its levels. who: '' for the ones in use now,
-  // '@<name>' for the ones that wait for that player.
-  const ghosts = (who) => { try { return Object.keys(localStorage).filter((k) => /^arcade:fliprider-ghost-\d+(@|$)/.test(k) && k.replace(/^[^@]*/, '') === who); } catch (e) { return []; } };
+  // Flip Rider's ghosts (your best run of a level, one key per level) go along with its levels, and so do Jurtu GT3's best laps
+  // and ghosts (one key per car and circuit). who: '' for the ones in use now, '@<name>' for the ones that wait for that player.
+  const ghosts = (who) => { try { return Object.keys(localStorage).filter((k) => /^(arcade:fliprider-ghost-\d+|jgt3Records\.[^@]+|jurtuGT3SoloPose[^@]*)(@|$)/.test(k) && k.replace(/^[^@]*/, '') === who); } catch (e) { return []; } };
   // Gives a save another key. The old one goes first, so it also works when the browser's storage is nearly full.
   function move(from, to) {
     const v = localStorage.getItem(from); localStorage.removeItem(from);
@@ -1537,7 +1538,7 @@
     invaders: 'Drag anywhere to move, tap to fire', flappy: 'Tap anywhere to fly up', muncher: 'Swipe to move', rhythm: 'Tap anywhere, hold to keep jumping',
     chase: 'Drag anywhere to drive', tower: 'Tap the grass to build, tap a tower to upgrade',
     stack: 'Tap anywhere to drop the block', minigolf: 'Pull back and let go to putt', words: 'Tap the letters to make a word',
-    higherlower: 'Tap HIGHER or LOWER', pool: 'Drag on the table to aim, pull the power bar to shoot', gp: 'Steer with ◀ ▶, brake with BRAKE',
+    pool: 'Drag on the table to aim, pull the power bar to shoot', gp: 'Steer with ◀ ▶, brake with BRAKE',
     pingpong: 'Slide left and right, your bat swings by itself', lights: 'Tap the moment the lights change', slice: 'Swipe to slice the fruit, not the chillies',
     ladder: 'Tap the letters to make the next word', ski: 'Hold a side to steer, swipe up and let go to jump',
     fliprider: 'Left buttons lean, right buttons brake and gas', territory: 'Drag to steer, loop back to your land to capture it',
@@ -1893,14 +1894,14 @@
   }
 
   /* ---------- A try in Jurtu Rivals ----------
-     On the Rivals page (js/rivals.js) a game is played as one of the three tries in a match with a friend. That page opens it with
+     On the Rivals page (js/rivals.js) a game is played as one of the three tries in a match with friends. That page opens it with
      Arcade.openTry(gid, t), and t says what happens:
        name                 stands in front of the game's title, like "Try 2/3" (short: a phone has little room there)
        goal                 { name, score }: the friend's score, shown at the top as the one to beat. Or null
        start()              asks the server for a try. Only once the game is here, so a download that fails never costs one.
                             Resolves to { run, seed }: the game's ticket ("Real games only" above) and its dice. Or { error }
        began()              the game starts (after the first tap, if it waits for one): the try is used now
-       so(score, sum)       the score so far, every time it changes
+       so(score, sum)       the score so far, every time it changes. It may put another goal there
        over(end, show)      the game is over: { score, sum, title, text }. show({ title, text, box, next, back }) fills the Game over
                             box, now and again when the server has answered. next: the button for another try ('' for none)
        left(score, sum)     the player stopped in the middle, with this many points (null: nothing that counts). Not called before began()
@@ -2224,7 +2225,15 @@
     // In full screen a canvas game grows as big as it can while keeping its shape.
     if (!game) return;
     shape();
+    screen.classList.toggle('fills', !!game.fills);
     if (game.dom) {
+      // A game that fills the screen (Higher or Lower) gets all the room under the bar.
+      const mem = $('#mem'); mem.style.height = '';
+      if (game.fills) {
+        const h = isFull() ? Math.max(200, Math.floor(room())) : 560;
+        mem.style.height = h + 'px'; stage.style.maxWidth = Math.round(h * 2.9) + 'px';
+        return;
+      }
       // A square board (Memory) shrinks to fit a short screen, so no row is cut off. On a phone held sideways it is 1.9 times as wide
       // as high (the same number as for .mem in css/arcade.css).
       // On a tablet (fingers, and at least 600 px each way) the board gets bigger.

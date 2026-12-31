@@ -38,8 +38,8 @@
    GET  /api/tv?game=snake&crown=1                 -> { game, day: 'crown', name, score, at, tape }
    The crown (see "Crowns" further down): the number 1 of Snake is its world champion. The answers to /api/scores for
    Snake also carry lost: { at } when that name was number 1 and someone took the crown from them.
-   A match between two friends that lasts a week, and the players' profile pics (see "Jurtu Rivals" at the end of this
-   file): /api/rivals. The pic is also in the answers to /api/scores (each of the top 10) and /api/profile, as pic.
+   A match that lasts a week, between two friends or in a group, and the players' profile pics (see "Jurtu Rivals" at the end of
+   this file): /api/rivals. The pic is also in the answers to /api/scores (each of the top 10) and /api/profile, as pic.
    Private messages to the owner, without a name (see "Talk to Jurtu" further down): /api/talk. */
 
 // The best score a very good player can really reach in each game (for Memory, the fewest moves).
@@ -72,6 +72,7 @@ const GAMES = {
   reactionchain: { max: 10000, noBoard: true }, // Reaction Chain: the longest chain of words said back. No leaderboard, because anybody could write the words down.
   bottleflip: { max: 40, noBoard: true }, // Bottle Flip: how many of its 40 levels are cleared. No leaderboard, the same as Stick Swing.
   manhattan: { max: 0, noBoard: true }, // Manhattan Landscape: a 3D city to look around in, without points. It is here so its plays and likes are counted.
+  gt3: { max: 0, noBoard: true }, // Jurtu GT3: a 3D race game with a page of its own. No leaderboard. It is here so its plays, likes and crashes are counted.
   territory: { max: 1000000, noBoard: true }, // Territory.io: 1 a square of land captured and 100 a knock-out, x2 on Normal and x3 on Hard. Endless, so the cap is generous. noBoard: the site shows no leaderboard for it, so it is never in the news either.
   fliprider: { max: 40000 }, // Flip Rider: the total of the best points on its 20 levels, at most 2000 a level.
   lights: { min: 100, max: 1000, lowerWins: true }, // Start Lights: the average of 5 reaction times in milliseconds. Under 100 is a jump start in the game, 1000 its slowest time.
@@ -1449,10 +1450,13 @@ async function admin(request, env, ctx) {
     return json({ ok: true, kept: !done.meta.changes });
   }
   if (act === 'ban') {
+    await makeRivalTables(db);
     const done = await db.batch([
       db.prepare('INSERT INTO players (name, pin, at) VALUES (?, ?, ?) ON CONFLICT (name) DO UPDATE SET pin = excluded.pin, at = excluded.at').bind(name, BANNED, now),
       ...toBin(db, name, null, now),
       db.prepare('DELETE FROM held WHERE name = ?').bind(name),
+      db.prepare('DELETE FROM rivalmembers WHERE name = ?').bind(name), // Out of the groups of Jurtu Rivals, and nobody plays in "their" group anymore.
+      ...passOn(db, name),
     ]);
     forgetKept();
     return json({ ok: true, name, n: done[2].meta.changes });
@@ -1481,6 +1485,7 @@ async function admin(request, env, ctx) {
       ...['best', 'bin', 'profiles', 'tapes', 'crowntapes', 'crowns', 'held', 'runs', ...RIVAL_TABLES].map((t) => db.prepare(`DELETE FROM ${t} WHERE name = ?`).bind(name)),
       db.prepare('DELETE FROM rivals WHERE a = ?1 OR b = ?1').bind(name), // Also out of the old matches of the friends they played.
       db.prepare('DELETE FROM rivaloff WHERE other = ?').bind(name),
+      ...passOn(db, name), // The groups they made go to the next player in them.
       // "TEDDA took the crown from OLIVER": TEDDA's crown stays, without the name it was taken from.
       db.prepare("UPDATE crowns SET was = '', was_score = 0 WHERE was = ?").bind(name),
       db.prepare("UPDATE crowntapes SET was = '' WHERE was = ?").bind(name),
@@ -2022,12 +2027,18 @@ async function adminOne(db, id) {
 }
 
 /* ---------- Jurtu Rivals ----------
-   A match between two friends that lasts a week, from Monday to Sunday (the page is rivals/index.html, its code js/rivals.js).
+   A match that lasts a week, from Monday to Sunday, between two friends or in a group (the page is rivals/index.html, its code
+   js/rivals.js).
    Every week has five games, the same five for everyone. A player gets three tries in each and the best one counts. The better
    score wins the game (nobody does if they are the same), and who wins the most games wins the week.
    - A player has one link. A friend who opens it is in a match with them, and so is the next friend: the tries belong to the
      player and not to the match, so they count against everyone they play that week.
-   - Without that link nobody can find a player or start a match with them. There is nothing to write or upload: the profile
+   - A group is up to RIVAL_CROWD players with one link. In every game somebody gets a point for each player of the group they beat
+     there, so it is the same rule as between two, and most points win the week. Who has no score this week yet is not counted.
+     Nobody has to ask for a rematch: the group stays together and begins again at 0 every Monday. It is called after who made it,
+     so there is no name to make up. Everyone in it has the link. Only who made it can take somebody out or make a new link, and
+     when they leave themselves, the one who has been in it longest takes over.
+   - Without a link nobody can find a player or start a match with them. There is nothing to write or upload: the profile
      pics are our own drawings (icons/pics/).
    - A try is used the moment its game starts. The server then gives out the game's ticket ("Real games only" above) and its
      dice (seed): the same dice for everyone in the same try of the same game, so both friends get the same course in the games
@@ -2037,8 +2048,9 @@ async function adminOne(db, id) {
      week after, and then it can't change anymore. The tries themselves are deleted after RIVAL_KEEP weeks.
    GET  /api/rivals                        -> { ok }   yes, this server has it. Until then the site keeps Rivals hidden (js/sidebar.js)
    POST /api/rivals { act, name, pin, ... } where act is one of:
-     week    { code }                      -> { now, week, end, games, lower, from, gone }   needs no name and PIN. from: the
-                                              name and pic of the player whose link has this code, gone: nobody has it (anymore)
+     week    { code, group }               -> { now, week, end, games, lower, crowd, from, gone }   needs no name and PIN. from: the
+                                              name and pic of the player whose link has this code, gone: nobody has it (anymore).
+                                              group: it is a group's link. Then from is { owner, players: [{ name, pic }] }
      see                                   -> everything the page shows, see rivalSee(). Most of the others answer the same
      join    { code }                      a match with the player whose link it is
      rematch { rival }                     a match with somebody they have played before
@@ -2048,8 +2060,15 @@ async function adminOne(db, id) {
      pic     { pic }                       -> { pic }   the player's profile pic: a free one, or one they have won
      link                                  a new link. The old one stops working
      off     { rival }                     no more matches with this player. The one that is running goes on for the other player
-   What there is to win: a profile pic for every week somebody wins, one more for winning all five games, and six badges. prizes()
-   works that out from table rivals every time, so it is not written down anywhere, and weeks from before it existed count too.
+     group                                 makes a group (a player can make one). The answer says which one in group, as for enter
+     enter   { code }                      into the group whose link this is
+     add     { group, rival }              puts somebody they have had a match with in the group. Not somebody who left it themselves
+     leave   { group }                     out of the group. With the link they can come back
+     drop    { group, rival }              takes somebody out, only for who made the group. The link doesn't work for them anymore
+     relink  { group }                     a new link for the group, only for who made it. The old one stops working
+   What there is to win: a profile pic for every week somebody wins, against a friend or in a group, and eight badges. prizes()
+   works that out from tables rivals and rivalplaces every time, so it is not written down anywhere, and weeks from before it existed
+   count too.
    The tables are made here the first time they are needed:
    - rivalweeks: the five games of each week. They are picked when the week's first visitor comes and then they stay, also when this
      file changes. To pick a coming week yourself, put it in by hand (week: its Monday, games: five ids with a space between).
@@ -2059,6 +2078,12 @@ async function adminOne(db, id) {
      the last day, games has the best scores of both, and done is when the result was written down (0: not yet).
    - rivaltries: at is when the try started, got when its score came in.
    - rivaloff: name wants no more matches with other.
+   - rivalgroups: id, code (in the link), owner (who made it), at, and done: the newest week whose results are written down.
+   - rivalmembers: who is in which group. at is since when, gone since when not anymore (0: still in), and why is 1 if they were taken
+     out, or 2 if they left.
+   - rivalplaces: how a week ended in a group, one row for everybody who played: place, points, size (how many played), win (1: won
+     the week), won (how many games they won), back (1: they won, and somebody was ahead of them when Sunday began), and games with
+     their best scores.
    - pics: the profile pics. They are also on the leaderboards. */
 const RIVAL_GAMES = { // Only games where two scores can be compared. The word is the kind of game: a week never has three of a kind.
   __proto__: null,
@@ -2070,6 +2095,9 @@ const RIVAL_GAMES = { // Only games where two scores can be compared. The word i
 const RIVAL_FIRST = ['snake', 'minigolf', 'lights', 'stack', 'fishing']; // The games of the very first week, picked by oliver.
 const RIVAL_TRIES = 3;
 const RIVAL_MOST = 20; // Matches one player can have in one week.
+const RIVAL_CROWD = 12; // Players in one group.
+const RIVAL_GROUPS = 5; // Groups one player can be in at the same time.
+const RIVAL_PAST = 8; // Weeks a group's page looks back.
 const RIVAL_LATE = 60 * 60 * 1000;
 const RIVAL_KEEP = 4;
 const RIVAL_OLD = 150; // Old matches that are sent to the page at most. All of them are read, because they all count for prizes().
@@ -2081,7 +2109,7 @@ const RIVAL_LIMIT = 600; // What one visitor can save here in 10 minutes. A whol
 const RIVAL_PICS = ['snake', 'jurtu', 'alien', 'shark', 'skier', 'ninja', 'fish', 'melon', 'helmet', 'cube', 'eight', 'golf'];
 const RIVAL_WINS = ['hotdog', 'basket', 'wing', 'muncher', 'queen', 'police', 'golem', 'count'];
 const RIVAL_LETTERS = 'bcdfghjkmnpqrstvwxyz23456789'; // For the codes. No vowels, so a code is never a word.
-const RIVAL_TABLES = ['pics', 'rivalcodes', 'rivaltries', 'rivaloff']; // Those with a player's name in the column name, for the admin page's delete.
+const RIVAL_TABLES = ['pics', 'rivalcodes', 'rivaltries', 'rivaloff', 'rivalmembers', 'rivalplaces']; // Those with a player's name in the column name, for the admin page's delete.
 const WEEK = 7 * 864e5, A_MONDAY = Date.parse('2026-12-21');
 const weekOf = (ms) => dayOf(ms - (ms - A_MONDAY) % WEEK); // The Monday of that week, like '2026-12-21'.
 const weekEnd = (week) => Date.parse(week) + WEEK;
@@ -2111,6 +2139,14 @@ async function makeRivalTables(db) {
     db.prepare(`CREATE TABLE IF NOT EXISTS rivaltries (week TEXT NOT NULL, name TEXT NOT NULL, game TEXT NOT NULL, n INTEGER NOT NULL, at INTEGER NOT NULL,
       run TEXT NOT NULL, score INTEGER, got INTEGER, PRIMARY KEY (week, name, game, n)) WITHOUT ROWID`),
     db.prepare('CREATE TABLE IF NOT EXISTS rivaloff (name TEXT NOT NULL, other TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (name, other)) WITHOUT ROWID'),
+    db.prepare('CREATE TABLE IF NOT EXISTS rivalgroups (id TEXT PRIMARY KEY, code TEXT NOT NULL UNIQUE, owner TEXT NOT NULL, at INTEGER NOT NULL, done TEXT NOT NULL) WITHOUT ROWID'),
+    db.prepare('CREATE INDEX IF NOT EXISTS rivalgroups_by_owner ON rivalgroups (owner)'),
+    db.prepare(`CREATE TABLE IF NOT EXISTS rivalmembers (grp TEXT NOT NULL, name TEXT NOT NULL, at INTEGER NOT NULL, gone INTEGER NOT NULL DEFAULT 0,
+      why INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (grp, name)) WITHOUT ROWID`),
+    db.prepare('CREATE INDEX IF NOT EXISTS rivalmembers_by_name ON rivalmembers (name)'),
+    db.prepare(`CREATE TABLE IF NOT EXISTS rivalplaces (grp TEXT NOT NULL, week TEXT NOT NULL, name TEXT NOT NULL, place INTEGER NOT NULL, points INTEGER NOT NULL,
+      size INTEGER NOT NULL, win INTEGER NOT NULL, won INTEGER NOT NULL, back INTEGER NOT NULL, games TEXT NOT NULL, PRIMARY KEY (grp, week, name)) WITHOUT ROWID`),
+    db.prepare('CREATE INDEX IF NOT EXISTS rivalplaces_by_name ON rivalplaces (name)'),
   ]);
   rivalTables = true;
 }
@@ -2142,10 +2178,19 @@ function pickFive(weeks) {
 async function tidyRivals(db, week, now) {
   const { results } = await db.prepare('SELECT a, b, week FROM rivals WHERE done = 0 AND week < ? LIMIT 500').bind(weeksBack(week, 1)).all();
   if (results.length) await judge(db, results, await triesOf(db, results.flatMap((r) => [[r.week, r.a], [r.week, r.b]])), now);
-  if (results.length === 500) return; // There are more, and those still need their tries.
+  // The groups. First those where nobody played in the weeks that are still open, all at once: there is nothing to work out.
+  const last = weeksBack(week, 2), open = JSON.stringify(Array.from({ length: RIVAL_KEEP - 1 }, (_, i) => weeksBack(week, i + 2)));
+  await db.prepare(`UPDATE rivalgroups SET done = ?1 WHERE done < ?1 AND NOT EXISTS (SELECT 1 FROM rivalmembers m CROSS JOIN json_each(?2) w
+    CROSS JOIN rivaltries t ON t.week = w.value AND t.name = m.name WHERE m.grp = rivalgroups.id AND w.value > rivalgroups.done)`).bind(last, open).run();
+  const { results: crews } = await db.prepare(`SELECT g.id, g.done, m.name, m.at, m.gone FROM (SELECT id, done FROM rivalgroups WHERE done < ? LIMIT 100) g
+    JOIN rivalmembers m ON m.grp = g.id ORDER BY g.id, m.at, m.name`).bind(last).all();
+  const groups = crewsOf(crews);
+  await judgeGroups(db, groups, now);
+  if (results.length === 500 || groups.length === 100) return; // There are more, and those still need their tries.
   await db.batch([
     db.prepare('DELETE FROM rivaltries WHERE week < ?').bind(weeksBack(week, RIVAL_KEEP)),
     db.prepare('DELETE FROM rivals WHERE done > 0 AND wa IS NULL AND week < ?').bind(weeksBack(week, RIVAL_KEEP)), // Weeks that did not count.
+    db.prepare('DELETE FROM rivalmembers WHERE grp NOT IN (SELECT id FROM rivalgroups)'), // Of groups that everybody has left.
   ]);
 }
 
@@ -2162,20 +2207,35 @@ async function triesOf(db, keys) {
 function standing(games, a, b, before = Infinity) {
   let wa = 0, wb = 0;
   const rows = games.map((g) => {
-    const low = GAMES[g].lowerWins;
-    const best = (tries) => tries.reduce((s, t) => (t.game !== g || t.score === null || t.got >= before || (s !== null && (low ? s <= t.score : s >= t.score)) ? s : t.score), null);
-    const x = best(a), y = best(b);
-    if (x !== y) { if (y === null || (x !== null && (low ? x < y : x > y))) wa++; else wb++; } // Somebody who is the only one to play a game wins it.
+    const x = bestTry(g, a, before), y = bestTry(g, b, before);
+    if (beats(g, x, y)) wa++; else if (beats(g, y, x)) wb++;
     return [g, x, y];
   });
   return { wa, wb, rows };
+}
+const bestTry = (g, tries, before = Infinity) => tries.reduce((s, t) => (t.game !== g || t.score === null || t.got >= before || (s !== null && !beats(g, t.score, s)) ? s : t.score), null);
+// Is score x better than y in this game? null is no score: somebody who is the only one to play a game wins it.
+const beats = (g, x, y) => x !== null && x !== y && (y === null || (GAMES[g].lowerWins ? x < y : x > y));
+// The table of a group: in every game a point for each player somebody beats there. players: [name, tries] of everyone in it, and only those with
+// a score somewhere count. Answers { name, place, points, win, won, games }, the best first. With the same points they share the place, and
+// if they all have the same, nobody wins the week. won: the games in which they beat everyone. games: [[game, best score], ...].
+// before: only counts the scores from before that time.
+function groupTable(games, players, before) {
+  const rows = players.map(([name, tries]) => ({ name, games: games.map((g) => [g, bestTry(g, tries, before)]) })).filter((r) => r.games.some(([, v]) => v !== null));
+  for (const r of rows) {
+    const beaten = r.games.map(([g, v], i) => rows.filter((o) => beats(g, v, o.games[i][1])).length);
+    r.points = beaten.reduce((a, b) => a + b, 0);
+    r.won = rows.length > 1 ? beaten.filter((n) => n === rows.length - 1).length : 0;
+  }
+  rows.sort((x, y) => y.points - x.points);
+  for (const r of rows) { r.place = 1 + rows.filter((o) => o.points > r.points).length; r.win = r.place === 1 && r.points > rows[rows.length - 1].points ? 1 : 0; }
+  return rows;
 }
 // Works out matches of weeks that are over (rows of table rivals, which get wa, wb, back and games), and writes down those that
 // can't change anymore.
 async function judge(db, rows, of, now) {
   if (!rows.length) return;
-  const { results } = await db.prepare('SELECT week, games FROM rivalweeks WHERE week IN (SELECT value FROM json_each(?))').bind(JSON.stringify([...new Set(rows.map((r) => r.week))])).all();
-  const games = new Map(results.map((w) => [w.week, rivalGames(w.games)]));
+  const games = await gamesOf(db, rows.map((r) => r.week));
   for (const r of rows) {
     const five = games.get(r.week) || [], a = of(r.week, r.a), b = of(r.week, r.b), end = standing(five, a, b);
     const counts = [a, b].every((tries) => tries.some((t) => t.score !== null)); // Both of them have played.
@@ -2191,23 +2251,62 @@ async function judge(db, rows, of, now) {
     WHERE rivals.a = v.a AND rivals.b = v.b AND rivals.week = v.week AND rivals.done = 0`).bind(now, JSON.stringify(over)).run();
   for (const r of over) r.done = now;
 }
+// The games of these weeks: a Map.
+async function gamesOf(db, weeks) {
+  const { results } = await db.prepare('SELECT week, games FROM rivalweeks WHERE week IN (SELECT value FROM json_each(?))').bind(JSON.stringify([...new Set(weeks)])).all();
+  return new Map(results.map((w) => [w.week, rivalGames(w.games)]));
+}
+// Groups with their players, from rows that have a group's id, code, owner and done and one player's name, at and gone.
+function crewsOf(rows) {
+  const all = new Map();
+  for (const { id, code, owner, done, ...m } of rows) { if (!all.has(id)) all.set(id, { id, code, owner, done, who: [] }); all.get(id).who.push(m); }
+  return [...all.values()];
+}
+// The same as judge(), for groups: works out their weeks that are over and not written down yet, and writes down those that can't change
+// anymore. Answers the new rows of table rivalplaces, also those that are not sure yet (final: false).
+async function judgeGroups(db, groups, now) {
+  const week = weekOf(now), sure = weeksBack(weekOf(now - RIVAL_LATE), 1), open = []; // sure: the newest week that all scores are in of.
+  for (const g of groups) {
+    for (let n = RIVAL_KEEP; n > 0; n--) { // Of the weeks before there are no tries anymore.
+      const w = weeksBack(week, n), end = weekEnd(w);
+      if (w > g.done) open.push({ grp: g.id, week: w, who: g.who.filter((m) => m.at < end && (!m.gone || m.gone >= end)).map((m) => m.name) });
+    }
+  }
+  if (!open.length) return [];
+  const of = await triesOf(db, open.flatMap((o) => o.who.map((name) => [o.week, name]))), games = await gamesOf(db, open.map((o) => o.week));
+  const rows = open.flatMap((o) => {
+    const five = games.get(o.week) || [], players = o.who.map((name) => [name, of(o.week, name)]), table = groupTable(five, players);
+    const early = groupTable(five, players, weekEnd(o.week) - 864e5), had = (name) => (early.find((r) => r.name === name) || { points: 0 }).points; // As it stood when Sunday began.
+    return table.length < 2 ? [] : table.map((r) => ({ ...r, grp: o.grp, week: o.week, size: table.length, back: r.win && early.some((e) => e.points > had(r.name)) ? 1 : 0,
+      games: JSON.stringify(r.games), final: o.week <= sure })); // One player alone is no match.
+  });
+  if (groups.some((g) => g.done < sure)) await db.batch([
+    db.prepare(`INSERT INTO rivalplaces (grp, week, name, place, points, size, win, won, back, games) SELECT json_extract(value, '$.grp'), json_extract(value, '$.week'),
+      json_extract(value, '$.name'), json_extract(value, '$.place'), json_extract(value, '$.points'), json_extract(value, '$.size'), json_extract(value, '$.win'),
+      json_extract(value, '$.won'), json_extract(value, '$.back'), json_extract(value, '$.games') FROM json_each(?) WHERE true ON CONFLICT DO NOTHING`).bind(JSON.stringify(rows.filter((r) => r.final))),
+    db.prepare('UPDATE rivalgroups SET done = ?1 WHERE done < ?1 AND id IN (SELECT value FROM json_each(?2))').bind(sure, JSON.stringify(groups.map((g) => g.id))),
+  ]);
+  return rows;
+}
 
 // What their weeks have brought a player: badges (their ids in js/progress.js) and pics, the oldest first. rows: all their matches of weeks
-// that are over, after judge(). Each one gets a list, got, of what came with it.
-function prizes(rows, name) {
-  const badges = [], pics = [], met = {};
+// that are over, after judge(). places: their rows of table rivalplaces. Each one gets a list, got, of what came with it.
+function prizes(rows, places, name) {
+  const badges = [], pics = [], met = {}, all = [...places.map((r) => Object.assign(r, { at: 0 })), ...rows]; // In a week the groups come first.
   let week = '', hit = true, run = 0, won = 0; // hit: there is a win in this week already. run: how many weeks they played were won in a row. won: all of them.
-  for (const r of rows.sort((x, y) => (x.week < y.week ? -1 : x.week > y.week ? 1 : x.at - y.at))) {
+  for (const r of all.sort((x, y) => (x.week < y.week ? -1 : x.week > y.week ? 1 : x.at - y.at))) {
     r.got = [];
     if (r.wa === null) continue; // One of the two never played, so it does not count.
     const give = (list, id) => { if (id && !list.includes(id)) { list.push(id); r.got.push(id); } };
-    const [me, them, other] = r.a === name ? [r.wa, r.wb, r.b] : [r.wb, r.wa, r.a];
+    const [me, them, other] = r.grp ? [r.won, 0, ''] : r.a === name ? [r.wa, r.wb, r.b] : [r.wb, r.wa, r.a]; // me: the games they won.
     if (r.week !== week) { if (!hit) run = 0; week = r.week; hit = false; }
     give(badges, 'rivalfirst');
-    met[other] = (met[other] || 0) + 1;
-    if (met[other] >= 10) give(badges, 'rivalold');
-    if (me <= them) continue;
+    if (other) met[other] = (met[other] || 0) + 1;
+    if (other && met[other] >= 10) give(badges, 'rivalold');
+    if (r.grp && r.size >= RIVAL_CROWD) give(badges, 'rivalfull');
+    if (r.grp ? !r.win : me <= them) continue;
     give(badges, 'rivalwon');
+    if (r.grp) give(badges, 'rivalgroup');
     if (r.back) give(badges, 'rivalback');
     if (me === 5) give(badges, 'rivalsweep');
     if (hit) continue; // Two friends beaten in one week is still one week won.
@@ -2223,15 +2322,42 @@ async function linkOwner(db, code) {
   if (typeof code !== 'string' || !/^[a-z0-9]{8}$/.test(code)) return null;
   return db.prepare('SELECT c.name, p.pic FROM rivalcodes c JOIN players o ON o.name = c.name AND o.pin != ? LEFT JOIN pics p ON p.name = c.name WHERE c.code = ?').bind(BANNED, code).first();
 }
+const newCode = () => [...crypto.getRandomValues(new Uint8Array(8))].map((n) => RIVAL_LETTERS[n % RIVAL_LETTERS.length]).join('');
 // Gives a player a code, or with again a new one.
 async function giveCode(db, name, again) {
-  const code = [...crypto.getRandomValues(new Uint8Array(8))].map((n) => RIVAL_LETTERS[n % RIVAL_LETTERS.length]).join('');
+  const code = newCode();
   const [, row] = await db.batch([
     db.prepare(`INSERT INTO rivalcodes (name, code, at) VALUES (?, ?, ?) ON CONFLICT (name) DO ${again ? 'UPDATE SET code = excluded.code, at = excluded.at' : 'NOTHING'}`).bind(name, code, Date.now()),
     db.prepare('SELECT code FROM rivalcodes WHERE name = ?').bind(name),
   ]);
   return row.results[0].code;
 }
+
+// The group whose link has this code: { id, owner, players: [{ name, pic }] }, or null.
+async function linkGroup(db, code) {
+  if (typeof code !== 'string' || !/^[a-z0-9]{8}$/.test(code)) return null;
+  const { results } = await db.prepare(`SELECT g.id, g.owner, m.name, p.pic FROM rivalgroups g JOIN rivalmembers m ON m.grp = g.id AND m.gone = 0
+    JOIN players o ON o.name = m.name AND o.pin != ? LEFT JOIN pics p ON p.name = m.name WHERE g.code = ? ORDER BY m.at, m.name`).bind(BANNED, code).all();
+  return results.length ? { id: results[0].id, owner: results[0].owner, players: results.map((r) => ({ name: r.name, pic: r.pic })) } : null;
+}
+// Puts a player in a group. again: who may come back, those who were taken out (1) or those who left (2). Answers nothing, or why it can't be:
+// out or left (they are one of the others), full (the group) or many (they are in too many groups).
+async function intoGroup(db, grp, name, again, now) {
+  const [, there] = await db.batch([
+    db.prepare(`INSERT INTO rivalmembers (grp, name, at) SELECT ?1, ?2, ?3 WHERE (SELECT COUNT(*) FROM rivalmembers WHERE grp = ?1 AND gone = 0) < ${RIVAL_CROWD}
+      AND (SELECT COUNT(*) FROM rivalmembers WHERE name = ?2 AND gone = 0) < ${RIVAL_GROUPS}
+      ON CONFLICT (grp, name) DO UPDATE SET at = excluded.at, gone = 0, why = 0 WHERE rivalmembers.gone > 0 AND rivalmembers.why = ?4`).bind(grp, name, now, again),
+    db.prepare('SELECT SUM(gone = 0) AS players, SUM(name = ?2 AND gone = 0) AS yes, MAX(CASE WHEN name = ?2 THEN why END) AS why FROM rivalmembers WHERE grp = ?1').bind(grp, name),
+  ]);
+  const { players, yes, why } = there.results[0];
+  return yes ? '' : why && why !== again ? ['', 'out', 'left'][why] : players >= RIVAL_CROWD ? 'full' : 'many';
+}
+// After somebody has gone out of a group they made: the one who has been in it longest has it now. A group with nobody in it goes.
+const passOn = (db, name) => [
+  db.prepare(`UPDATE rivalgroups SET owner = COALESCE((SELECT m.name FROM rivalmembers m WHERE m.grp = rivalgroups.id AND m.gone = 0 ORDER BY m.at, m.name LIMIT 1), '')
+    WHERE owner = ?1 AND NOT EXISTS (SELECT 1 FROM rivalmembers m WHERE m.grp = rivalgroups.id AND m.name = ?1 AND m.gone = 0)`).bind(name),
+  db.prepare("DELETE FROM rivalgroups WHERE owner = ''"),
+];
 // The dice for one try. Nobody can work them out before that try starts.
 async function rivalSeed(db, week, game, n) {
   const sign = await crypto.subtle.sign('HMAC', await getRunKey(db), new TextEncoder().encode(['rivals', week, game, n].join('|')));
@@ -2246,24 +2372,35 @@ const rivalLower = Object.keys(RIVAL_GAMES).filter((g) => GAMES[g].lowerWins);
    rivals: this week's matches, [{ name, at, tries: the same as mine }], the oldest first
    past: the weeks before, the newest first: [{ name, week, me, them, games: [[game, my best, their best], ...], final, got }]. me and them
          are the games won, or null if the week did not count. final: the last scores are in. got: the badges and pics that came with it
-   won, badges: all the pics and badges the player has won, see prizes() */
+   won, badges: all the pics and badges the player has won, see prizes()
+   crowd: how many players fit in a group
+   groups: the groups they are in, [{ id, code, owner, players: [{ name, at, tries }] }], the player too. Those who have been in it longest first
+   weeks: how the last weeks ended in those groups, the newest first: [{ group, week, final, got, table }]. table: what groupTable() answers */
 async function rivalState(db, name) {
   const now = Date.now(), { week, games } = await thisWeek(db, now), cols = 'SELECT a, b, week, at, done, wa, wb, back, games FROM rivals WHERE';
-  const [asA, asB, codes, off] = await db.batch([
+  const [asA, asB, codes, off, mates, places, tables] = await db.batch([
     db.prepare(`${cols} a = ?`).bind(name),
     db.prepare(`${cols} b = ?`).bind(name),
     db.prepare('SELECT code FROM rivalcodes WHERE name = ?').bind(name),
     db.prepare('SELECT other FROM rivaloff WHERE name = ?').bind(name),
+    db.prepare(`SELECT g.id, g.code, g.owner, g.done, x.name, x.at, x.gone FROM rivalmembers m JOIN rivalgroups g ON g.id = m.grp JOIN rivalmembers x ON x.grp = g.id
+      WHERE m.name = ? AND m.gone = 0 ORDER BY m.at, g.id, x.at, x.name`).bind(name),
+    db.prepare('SELECT grp, week, size, win, won, back FROM rivalplaces WHERE name = ?').bind(name),
+    db.prepare(`SELECT p.grp, p.week, p.name, p.place, p.points, p.win, p.games FROM rivalmembers m JOIN rivalplaces p ON p.grp = m.grp
+      WHERE m.name = ? AND m.gone = 0 AND p.week >= ? ORDER BY p.week DESC, p.place, p.name`).bind(name, weeksBack(week, RIVAL_PAST)),
   ]);
   const all = [...asA.results, ...asB.results], gone = new Set(off.results.map((r) => r.other)), other = (r) => (r.a === name ? r.b : r.a);
+  const groups = crewsOf(mates.results), fresh = await judgeGroups(db, groups, now), here = (m) => !m.gone, rows = [...tables.results, ...fresh];
+  const crew = new Set([...groups.flatMap((g) => g.who.filter(here)), ...rows].map((m) => m.name));
   const { results: faces } = await db.prepare(`SELECT n.value AS name, p.pic FROM json_each(?) n LEFT JOIN pics p ON p.name = n.value
-    WHERE NOT EXISTS (SELECT 1 FROM players WHERE name = n.value AND pin = ?)`).bind(JSON.stringify([...new Set([name, ...all.map(other)])]), BANNED).all();
-  const pics = Object.fromEntries(faces.filter((r) => !gone.has(r.name)).map((r) => [r.name, r.pic])); // Without those the player or the owner has shut out.
-  const list = all.filter((r) => other(r) in pics).sort((x, y) => (x.week < y.week ? 1 : x.week > y.week ? -1 : x.at - y.at));
+    WHERE NOT EXISTS (SELECT 1 FROM players WHERE name = n.value AND pin = ?)`).bind(JSON.stringify([...new Set([name, ...all.map(other), ...crew])]), BANNED).all();
+  const pics = Object.fromEntries(faces.filter((r) => !gone.has(r.name) || crew.has(r.name)).map((r) => [r.name, r.pic])); // Without those the player or the owner has shut out.
+  const list = all.filter((r) => other(r) in pics && !gone.has(other(r))).sort((x, y) => (x.week < y.week ? 1 : x.week > y.week ? -1 : x.at - y.at));
   const running = list.filter((r) => r.week === week), old = all.filter((r) => r.week < week), open = old.filter((r) => !r.done);
-  const of = await triesOf(db, [[week, name], ...running.map((r) => [week, other(r)]), ...open.flatMap((r) => [[r.week, r.a], [r.week, r.b]])]);
+  const of = await triesOf(db, [...[name, ...running.map(other), ...groups.flatMap((g) => g.who.filter(here).map((m) => m.name))].map((n) => [week, n]), ...open.flatMap((r) => [[r.week, r.a], [r.week, r.b]])]);
   await judge(db, open, of, now);
-  const { pics: won, badges } = prizes(old, name); // Also from weeks against somebody they don't see here anymore.
+  const own = [...places.results, ...fresh.filter((r) => r.name === name)];
+  const { pics: won, badges } = prizes(old, own, name); // Also from weeks against somebody they don't see here anymore.
   const scores = (tries) => { const out = {}; for (const t of tries) (out[t.game] = out[t.game] || []).push(t.score); return out; };
   return {
     ok: true, now, week, end: weekEnd(week), games, tries: RIVAL_TRIES, lower: rivalLower, won, badges,
@@ -2274,12 +2411,18 @@ async function rivalState(db, name) {
       const flip = r.b === name, rows = JSON.parse(r.games || '[]');
       return { name: other(r), week: r.week, me: flip ? r.wb : r.wa, them: flip ? r.wa : r.wb, games: flip ? rows.map(([g, x, y]) => [g, y, x]) : rows, final: r.done > 0, got: r.got };
     }),
+    crowd: RIVAL_CROWD,
+    groups: groups.map((g) => ({ id: g.id, code: g.code, owner: g.owner, players: g.who.filter((m) => here(m) && m.name in pics).map((m) => ({ name: m.name, at: m.at, tries: scores(of(week, m.name)) })) })),
+    weeks: own.filter((o) => o.week >= weeksBack(week, RIVAL_PAST) && groups.some((g) => g.id === o.grp)).sort((x, y) => (x.week < y.week ? 1 : x.week > y.week ? -1 : 0)).map((o) => ({
+      group: o.grp, week: o.week, final: o.final !== false, got: o.got,
+      table: rows.filter((r) => r.grp === o.grp && r.week === o.week && r.name in pics).map((r) => ({ name: r.name, place: r.place, points: r.points, win: r.win, games: JSON.parse(r.games) })),
+    })),
   };
 }
 const rivalSee = async (db, name, more) => json({ ...await rivalState(db, name), ...more });
 
 async function rivals(request, env) {
-  if (request.method === 'GET') return json({ ok: true });
+  if (request.method === 'GET') return json({ ok: true, crowd: RIVAL_CROWD });
   if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
   if (!SITES.includes(request.headers.get('origin'))) return json({ error: 'Forbidden' }, 403);
   let body;
@@ -2289,8 +2432,9 @@ async function rivals(request, env) {
   await makeRivalTables(db);
   const { week, games } = await thisWeek(db, now);
   if (act === 'week') {
-    const from = body.code ? await linkOwner(db, body.code) : null;
-    return json({ ok: true, now, week, end: weekEnd(week), games, tries: RIVAL_TRIES, lower: rivalLower, from, gone: !!body.code && !from });
+    const from = body.code ? await (body.group ? linkGroup : linkOwner)(db, body.code) : null;
+    if (from) delete from.id; // Only for who is in the group.
+    return json({ ok: true, now, week, end: weekEnd(week), games, tries: RIVAL_TRIES, lower: rivalLower, crowd: RIVAL_CROWD, from, gone: !!body.code && !from });
   }
 
   const who = await visitor(request, env), name = cleanName(body.name);
@@ -2334,11 +2478,14 @@ async function rivals(request, env) {
       .bind(score, now, body.week, name, body.game, Number(body.n) || 0, real.id).run();
     return rivalSee(db, name);
   }
+  // Somebody they have had a match with, and who isn't banned.
+  const friend = (old) => old && db.prepare(`SELECT o.name FROM players o WHERE o.name = ?1 AND o.pin != ?3
+    AND EXISTS (SELECT 1 FROM rivals WHERE a = min(?1, ?2) AND b = max(?1, ?2))`).bind(old, name, BANNED).first();
+  const NO_LINK = { error: 'This link does not work anymore. Ask your friend for a new one.', gone: true };
   if (act === 'join' || act === 'rematch') {
     const old = act === 'rematch' && cleanName(body.rival);
-    const to = act === 'join' ? await linkOwner(db, body.code) : old && await db.prepare(`SELECT o.name FROM players o WHERE o.name = ?1 AND o.pin != ?3
-      AND EXISTS (SELECT 1 FROM rivals WHERE a = min(?1, ?2) AND b = max(?1, ?2))`).bind(old, name, BANNED).first();
-    const shut = act === 'join' ? { error: 'This link does not work anymore. Ask your friend for a new one.', gone: true } : { error: (old || 'Your friend') + ' can\'t play right now.' };
+    const to = act === 'join' ? await linkOwner(db, body.code) : await friend(old);
+    const shut = act === 'join' ? NO_LINK : { error: (old || 'Your friend') + ' can\'t play right now.' };
     if (!to) return json(shut, 404);
     if (to.name === name) return json({ error: 'This is your own link. Send it to a friend!', own: true }, 400);
     if (await db.prepare('SELECT 1 AS yes FROM rivaloff WHERE name = ? AND other = ?').bind(to.name, name).first()) return json(shut, 404);
@@ -2356,6 +2503,56 @@ async function rivals(request, env) {
     if (!rival || rival === name) return json({ error: 'Bad request' }, 400);
     await db.prepare('INSERT INTO rivaloff (name, other, at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING').bind(name, rival, now).run();
     return rivalSee(db, name);
+  }
+
+  // Groups.
+  const FULL = { error: 'This group is full. ' + RIVAL_CROWD + ' players are in it.', full: true };
+  const MANY = { error: 'You are in ' + RIVAL_GROUPS + ' groups already. Leave one first.', many: true };
+  if (act === 'group') {
+    const id = newCode();
+    const [, , own] = await db.batch([
+      db.prepare(`INSERT INTO rivalgroups (id, code, owner, at, done) SELECT ?1, ?2, ?3, ?4, ?5 WHERE NOT EXISTS (SELECT 1 FROM rivalgroups WHERE owner = ?3)
+        AND (SELECT COUNT(*) FROM rivalmembers WHERE name = ?3 AND gone = 0) < ${RIVAL_GROUPS}`).bind(id, newCode(), name, now, weeksBack(week, 1)),
+      db.prepare('INSERT INTO rivalmembers (grp, name, at) SELECT id, owner, at FROM rivalgroups WHERE id = ?').bind(id),
+      db.prepare('SELECT id FROM rivalgroups WHERE owner = ? ORDER BY at LIMIT 1').bind(name),
+    ]);
+    if (!own.results[0]) return json(MANY, 409);
+    return rivalSee(db, name, { group: own.results[0].id });
+  }
+  if (act === 'enter') {
+    const to = await linkGroup(db, body.code);
+    if (!to) return json(NO_LINK, 404);
+    const no = await intoGroup(db, to.id, name, 2, now);
+    if (no) return json(no === 'full' ? FULL : no === 'many' ? MANY : { error: 'You can\'t join this group.', gone: true }, 409);
+    return rivalSee(db, name, { group: to.id });
+  }
+  if (['add', 'leave', 'drop', 'relink'].includes(act)) {
+    const grp = typeof body.group === 'string' ? body.group : '', rival = cleanName(body.rival);
+    const in_ = await db.prepare('SELECT g.owner FROM rivalgroups g JOIN rivalmembers m ON m.grp = g.id WHERE g.id = ? AND m.name = ? AND m.gone = 0').bind(grp, name).first();
+    if (!in_) return json({ error: 'You are not in this group anymore.', gone: true }, 404);
+    const boss = in_.owner === name;
+    if (act === 'leave') {
+      await db.batch([db.prepare('UPDATE rivalmembers SET gone = ?, why = 2 WHERE grp = ? AND name = ?').bind(now, grp, name), ...passOn(db, name)]);
+      return rivalSee(db, name);
+    }
+    if (act === 'add') {
+      const cant = { error: (rival || 'Your friend') + ' can\'t play right now.' };
+      if (!await friend(rival) || await db.prepare('SELECT 1 AS yes FROM rivaloff WHERE name = ? AND other = ?').bind(rival, name).first()) return json(cant, 404);
+      const no = await intoGroup(db, grp, rival, boss ? 1 : 0, now);
+      if (no) return json(no === 'full' ? FULL : no === 'many' ? { error: rival + ' is in ' + RIVAL_GROUPS + ' groups already.' } : { error: no === 'left' ? rival + ' has left this group. With the link they can come back.' : 'Only ' + in_.owner + ' can let ' + rival + ' in again.' }, 409);
+      return rivalSee(db, name, { group: grp });
+    }
+    if (!boss) return json({ error: 'Only ' + in_.owner + ' can do that.' }, 403);
+    if (act === 'drop') {
+      if (rival === name) return json({ error: 'Bad request' }, 400);
+      await db.prepare('UPDATE rivalmembers SET gone = ?, why = 1 WHERE grp = ? AND name = ? AND gone = 0').bind(now, grp, rival).run();
+    } else {
+      await db.batch([ // With the new link everybody can come in again, also who was taken out.
+        db.prepare('UPDATE rivalgroups SET code = ? WHERE id = ?').bind(newCode(), grp),
+        db.prepare('DELETE FROM rivalmembers WHERE grp = ? AND why = 1').bind(grp),
+      ]);
+    }
+    return rivalSee(db, name, { group: grp });
   }
   return json({ error: 'Bad request' }, 400);
 }

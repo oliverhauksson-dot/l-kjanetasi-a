@@ -6,7 +6,7 @@
    (a quick "no" when it hasn't). So a new version of the site shows up on the very next visit.
    A first visit should be light, so the big files are not saved for everyone, only for those who use them:
    - three.js (for the 3D games) is saved once one of those games has been played, and the 3D games' own code with it.
-   - The Higher or Lower cards (higher-or-lower-questions.txt, over 1 MB) are saved once that game has been opened.
+   - The Higher or Lower cards (higher-or-lower-questions.txt, it can be over 1 MB) are saved once that game has been opened.
    Everything else (the front page and the other games) is saved at the first visit, as before.
    Change CACHE (v1 -> v2) only if you want every phone to throw away its saved copy.
    The two --- lines at the very top tell GitHub Pages to fill in the list of games from _data/games.json. */
@@ -190,7 +190,7 @@ self.addEventListener('message', (e) => {
    A player can turn notifications on in the chat (js/talk-box.js). When the owner answers, the server sends an empty message
    here through the browser's maker (leaderboard/worker.js, pushTell). The words are here, so the answer itself is only ever
    read on the site. Browsers want something shown for every message, also when the site is open. */
-const chatPages = async () => (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).filter((c) => !/\/((wingsuit|manhattan)(\.html)?|(utlendingaleikurinn|admin)\/.*)$/.test(new URL(c.url).pathname)); // The pages with a chat.
+const chatPages = async () => (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).filter((c) => !/\/((wingsuit|manhattan|gt3)(\.html)?|(utlendingaleikurinn|admin)\/.*)$/.test(new URL(c.url).pathname)); // The pages with a chat.
 self.addEventListener('push', (e) => {
   e.waitUntil((async () => {
     for (const c of await chatPages()) c.postMessage({ talk: 'news' });
