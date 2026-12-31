@@ -285,7 +285,7 @@
       const ms = calm() ? 0 : 600, t0 = performance.now();
       let lastTick = 0;
       const step = (t) => {
-        const k = ms ? Math.min(1, (t - t0) / ms) : 1, e = 1 - Math.pow(1 - k, 3);
+        const k = ms ? Math.min(1, Math.max(0, t - t0) / ms) : 1, e = 1 - Math.pow(1 - k, 3); // The first t can be a little before t0: no price below zero.
         const v = value * e, shown = Number.isInteger(value) ? Math.round(v) : v;
         this.write(node, k >= 1 ? value : shown, value);
         if (t - lastTick > 70 && k < 1) { lastTick = t; sfx.tone(500 + 500 * e, 0.03, 'square', 0.025); }
