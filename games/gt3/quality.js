@@ -58,7 +58,7 @@ function tooSoon(now,ms){
 // If even the fewest lines don't make it quicker, the picture is not the reason, and it gets its lines back. Then either the page itself is
 // too slow, or the device doesn't give more (phones that save energy often stop at 30 pictures a second).
 function sampleFrames(now,ms){
- const racing=phase==='drive',open=phase==='lobby'&&warmed&&!menu.calm;
+ const racing=phase==='drive',open=phase==='lobby'&&warmed&&!menu.calm&&!picker.open;
  if(paused||!racing&&!open||document.hidden||ms>240){meterStart=framesSeen=slowFrames=workTime=0;return}
  if(!meterStart){meterStart=now;workTime=0;return}
  framesSeen++;if(ms>1260/most)slowFrames++;

@@ -188,7 +188,6 @@ function hitRival(bot){
  bot.b=clamp(bot.b-(nx*cos-ny*sin)*give,-5.55,Math.max(5.55,bot.b));bot.s-=(nx*sin+ny*cos)*give;
  const moved=Math.abs(bot.b-oldB)>1e-4||Math.abs(nx*sin+ny*cos)>.5?.61:1.01;
  car.x+=nx*least*moved;car.y+=ny*least*moved;
- if(field.career)bot.contact=true;
  if(!hit)return;
  bot.v=Math.max(0,bot.v-(sin*hit.jx+cos*hit.jy)/mass);
  bot.swerve=clamp(bot.swerve-(cos*hit.jx-sin*hit.jy)/mass,-5,5);bot.sideAccel=0;
@@ -299,7 +298,7 @@ function displayGame(elapsed){
  document.body.classList.toggle('helmet',mode===3&&phase==='drive');
  details.frame(paused?0:elapsed,rpm,gear);
  weekend.draw(elapsed,words);
- if(field?.career&&weekend.state.service>0&&phase==='drive'){
+ if(weekend.state.service>0&&phase==='drive'){
   cam.position.copy(vehicle.localToWorld(V(-4.4,2.45,4.85)));
   cam.lookAt(vehicle.localToWorld(V(0,.59,0)));cam.fov=48
  }
@@ -308,7 +307,7 @@ function displayGame(elapsed){
  // On an upright phone the picture is narrow: show more above and below, so that the road beside the car stays in it.
  if(cam.aspect<1&&!show.active)cam.fov=Math.max(cam.fov,Math.atan(.445/cam.aspect)*114.6);
  cam.updateProjectionMatrix();
- if(inside&&phase==='drive'&&!show.active&&!(field?.career&&weekend.state.service>0))cam.layers.disable(2); // See scene.js.
+ if(inside&&phase==='drive'&&!show.active&&!(weekend.state.service>0))cam.layers.disable(2); // See scene.js.
  renderer.render(scene,cam);cam.layers.enable(2);heatHaze();if(all||turn%2===0)drawNames(order);needsFrame=false;frameID++
 }
 // The cars move in steps of 1/180 s, and a picture hardly ever comes at the end of a step. So a picture shows every car where it is at that
@@ -328,9 +327,12 @@ function frame(now){
  requestAnimationFrame(frame)
 }
 function turnOf(now){
- touch.frame();
+ touch.frame();if(phase==='lobby')menu.turn();
  sampleFrames(now,now-last);
- if(!needsFrame&&!show.active&&(phase==='lobby'?menu.calm&&!warming:phase==='results'&&finishIdle||paused)&&now-last<200)return;
+ if(!needsFrame&&!warming&&!show.active){
+  if(phase==='lobby'&&picker.open)return; // "Choose your car" covers the lobby.
+  if((phase==='lobby'?menu.calm:phase==='results'&&finishIdle||paused)&&now-last<200)return
+ }
  const elapsed=clamp((now-last)*.001,0,.12);last=now;
  if(show.podium){show.stage(elapsed);return}
  if(phase==='replay'){weekend.film.draw(elapsed,weekend.fx);return}
@@ -347,7 +349,7 @@ function turnOf(now){
 // when they come into view for the first time.
 let warming=null,warmed=false;
 async function warmUp(){
- for(let i=0;i<40&&phase==='lobby'&&$('session').value!=='solo'&&eventGrid.some(o=>o.id!==7&&opponents[o.id]?.name!==o.model);i++)await breath(); // The menu puts the rivals together.
+ for(let i=0;i<40&&phase==='lobby'&&$('session').value!=='solo'&&eventGrid.some(o=>o.id!==7&&opponents[o.id]?.name!==o.model);i++)await breath(); // menu.js puts the rivals together.
  const lights=[],things=[],stage=new T.Scene(),eye=new T.PerspectiveCamera(90,1,.1,9000),size=new T.Vector4();eye.layers.enableAll();
  scene.traverse(o=>{if(o.isLight)lights.push(o);else if(o.material)things.push(o)});
  for(let i=0;i<things.length;i+=12)await prepare({traverse:use=>things.slice(i,i+12).forEach(use),traverseVisible(){}});
@@ -389,10 +391,12 @@ renderer.domElement.addEventListener('webglcontextrestored',()=>{setQuality(qual
 // The land, the stands and the signs never move.
 for(const o of scene.children)if(o.isMesh&&o!==sky)still(o);
 manager.onProgress=(_,done,total)=>loadingPart('pictures',done/total);
-// Everything for the menu is there. The graphics chip makes all shaders of its first picture at the same time, so nothing stands still.
+// Everything for the menu is there: "Choose your car" opens, and the lobby gets ready behind it. After a change of the circuit the lobby
+// comes right away, with its first picture. The graphics chip makes all shaders of it at the same time, so nothing stands still.
 manager.onLoad=()=>{
- setupLobby();menu.set(0);
- const seen={traverse:use=>scene.traverseVisible(use),traverseVisible(){}},go=()=>{last=performance.now();requestAnimationFrame(frame);loaded()};
- prepare(seen).then(go,go)
+ let switched=false;try{switched=!!sessionStorage.getItem('jgt3Switch');sessionStorage.removeItem('jgt3Switch')}catch{}
+ setupLobby();menu.set(0);if(!switched){picker.show();loaded()}
+ const seen={traverse:use=>scene.traverseVisible(use),traverseVisible(){}},go=()=>{last=performance.now();requestAnimationFrame(frame);if(switched)breath().then(loaded)};
+ breath().then(()=>prepare(seen)).then(go,go)
 };
 

@@ -86,10 +86,10 @@ function planLap(bot,lap,seed){
  bot.path=line;bot.speeds=speed;bot.lap=lap
 }
 class Field{
- constructor(level,laps,guide,seed=Math.floor(Math.random()*4294967296),lineup=null){
+ constructor(level,laps,guide,seed=Math.floor(Math.random()*4294967296)){
   this.seed=seed;
   this.laps=laps;this.length=laps*lengthM;this.guide=guide;this.time=0;
-  const grid=lineup||drawGrid(seed);
+  const grid=drawGrid(seed);
   this.bots=grid.filter(p=>p.id!==7).sort((a,b)=>a.id-b.id).map(p=>({
    ...p,pace:level*p.form*(p.model==="vela"?1.022:p.model==="aero"?.984:1),startB:p.b,v:0,finish:0,swerve:0,
    braking:false,accel:0,sideAccel:0,roll:0,pitch:0,steer:0,spin:0,pass:null,clearTime:0
@@ -113,10 +113,6 @@ class Field{
    let target=sampleLine(bot.speeds,bot.s+v*.14+bot.early*.18);
    let lane=sampleLine(bot.path,bot.s+v*.44);
    const wet=this.wet||0;
-   if(this.career&&!self.finish&&Math.abs(bot.s-self.s)<24&&v>9){
-    bot.battle=(bot.battle||0)+dt;
-    if(!this.yellow&&bot.s>self.s+6&&!bot.pass)lane+=clamp(self.b-lane,-1,1)*bot.intensity*1.25
-   }
    target*=1-.20*wet;
    bot.mistake=0;
    if(bot.miss){
@@ -146,7 +142,7 @@ class Field{
      bot.pass=null;bot.clearTime=this.time+.55
     }
    }
-   if(!this.yellow&&!bot.pass&&leader&&this.time>1.2&&this.time>bot.clearTime&&gap<clamp(v*.65+(v-leader.v)*2,13,46)&&target>leader.v+.6-(leader===self?(bot.intensity||0)*.48:0)){
+   if(!this.yellow&&!bot.pass&&leader&&this.time>1.2&&this.time>bot.clearTime&&gap<clamp(v*.65+(v-leader.v)*2,13,46)&&target>leader.v+.6){
     let chosen=0,score=-Infinity;
     for(let side of [-1,1]){
      let dest=leader.b+side*3.25;

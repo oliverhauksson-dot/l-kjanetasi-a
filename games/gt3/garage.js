@@ -8,33 +8,42 @@ const signaturePaint={gt3:'#6210b4',vela:'#db2417',aero:'#04ae9a'};
 const modelPaint={...signaturePaint,...stored.modelPaint};
 if(!stored.modelPaint&&stored.custom)modelPaint[stored.modelChoice||'gt3']=stored.custom;
 if(!stored.paintVersion&&modelPaint.aero==='#144bdc')modelPaint.aero=signaturePaint.aero;
-const settingIds=['fuel','intro','modelChoice','compound','weather','sunlight','wing','spring','bias','absLevel','tcLevel','engineer','useGhost','motion','tags','session','distance','laps','level','custom','finish','cameraMode','line','graphics','audioMode','steering','autoGas','hand','brakeHelp'];
+const settingIds=['fuel','intro','modelChoice','compound','weather','sunlight','wing','spring','bias','absLevel','tcLevel','engineer','useGhost','motion','tags','session','distance','laps','level','custom','finish','cameraMode','line','graphics','audioMode','preview','steering','autoGas','hand','brakeHelp'];
 function storeSetup(){try{localStorage.jurtuSetup=JSON.stringify({qualityVersion:1,paintVersion:1,modelPaint,...Object.fromEntries(settingIds.map(id=>[id,$(id).value]))})}catch{}}
+// Every change in the lobby comes here: it puts all settings into the game and writes what follows from them.
 function tune(){
  selectModel();modelPaint[$('modelChoice').value]=$('custom').value;
  needsFrame=true;
- let solo=$('session').value==='solo';
- $('lapsRow').hidden=$('paceRow').hidden=solo;
+ const kind=$('session').value,solo=kind==='solo',enduro=kind==='endurance';
+ $('lapsRow').hidden=solo||enduro;$('distanceRow').hidden=!enduro;$('paceRow').hidden=solo;
  $('entries').replaceChildren();
  for(let slider of document.querySelectorAll('#strategy input'))slider.nextElementSibling.textContent=slider.value+(['spring','bias'].includes(slider.id)?'%':slider.id==='fuel'?' L':'');
  tagsOn=$('tags').value==='1';$('shuffle').hidden=solo;
- if(championship.active())eventGrid=championship.grid(eventSeed);
  const lineup=solo?[eventGrid.find(p=>p.id===7)]:eventGrid;
  lineup.forEach((driver,i)=>{
   let you=driver.id===7;
-  let row=document.createElement('div');row.innerHTML='<strong>'+(i+1)+'</strong><i></i><b>'+driver.name+'</b><span>'+modelNames[you?$('modelChoice').value:driver.model]+(you?'':', '+driver.skill)+'</span>';
+  let row=document.createElement('div');row.innerHTML='<span>0'+(i+1)+'</span><i></i>'+driver.name+'<span>'+modelNames[you?$('modelChoice').value:driver.model]+' · '+(solo?'Solo':driver.skill)+'</span>';
   if(you)row.className='you';
   row.querySelector('i').style.background=you?$('custom').value:'#'+driver.color.toString(16).padStart(6,'0');$('entries').append(row)
  });
- $('format').textContent=solo?'Alone on the track against your own best lap. Its ghost drives with you.':'You start in place '+(lineup.findIndex(p=>p.id===7)+1)+' of 8.';
- if(ready){$('start').disabled=waiting;$('start').textContent=waiting?'Loading':solo?'Start time trial':'Start race'}
+ $('format').textContent=solo?'Set a personal best. Compare sector splits and chase your best lap on the map.':
+  'Starting P'+(lineup.findIndex(p=>p.id===7)+1)+' of 8  •  '+(enduro?'Changing weather'+(city?'':', day and night')+'. Plan fuel and tyres in Setup.':'Mixed skill grid');
+ if(ready){$('start').disabled=waiting;$('start').innerHTML=waiting?'LOADING':(solo?'START TIME TRIAL':'START RACE')+'<span>→</span>'}
+ // Some races have their own sky and time of day.
+ const event=raceOptions();
+ for(const [id,value,locked] of [['weather',event.weather,enduro],['sunlight',event.light,enduro||city]]){
+  const el=$(id);el.disabled=el.hidden=locked;let fixed=$(id+'Fixed');
+  if(!fixed){fixed=document.createElement('strong');fixed.id=id+'Fixed';el.after(fixed)}
+  fixed.hidden=!locked;fixed.textContent=value
+ }
  let color=$('custom').value,finish=$('finish').value;
  $('paintName').textContent=paints.find(p=>p[1]===color)?.[0]||'Custom';
  for(let button of $('swatches').children)button.classList.toggle('chosen',button.dataset.color===color);
  let paint=mats.Amethyst;paint.color.set(color);
  paint.roughness=finish==='Satin'?.59:.22;paint.metalness=finish==='Gloss'?.08:.46;paint.clearcoat=finish==='Satin'?.12:1;
  muted=$('audioMode').value==='0';if(qualityKey!==$('graphics').value)setQuality($('graphics').value)
- helpBrake=$('brakeHelp').value==='1';touch.refresh();championship.configure();menu.refresh();storeSetup()
+ $('profileButton').textContent=logbook.saveFailed?'SAVE UNAVAILABLE':'DRIVER PROFILE ↗';
+ helpBrake=$('brakeHelp').value==='1';touch.refresh();storeSetup()
 }
 function setupLobby(){
  for(let id of settingIds){
@@ -44,25 +53,43 @@ function setupLobby(){
  }
  $('custom').value=modelPaint[$('modelChoice').value];
  $('modelChoice').oninput=()=>{$('custom').value=modelPaint[$('modelChoice').value];tune();menu.arrive()};
+ $('session').oninput=()=>{stopWaiting();eventSeed=randomSeed();eventGrid=drawGrid(eventSeed);tune()}; // A time trial needs no rivals.
+ $('circuit').value=+city;$('circuit').onchange=()=>changeCircuit(!!+$('circuit').value);
+ if(city){
+  document.title='Jurtu GT3 · Harbour Circuit';
+  document.querySelector('header small').textContent='HARBOUR CIRCUIT  /  6 KM';
+  document.querySelector('#results .eyebrow').textContent='HARBOUR CIRCUIT';
+  $('trackName').innerHTML='Harbour Circuit<small>6 KM &nbsp; / &nbsp; 16 TURNS &nbsp; / &nbsp; NIGHT</small>'
+ }
+ const ctx=$('layout').getContext('2d');ctx.beginPath();
+ for(const p of track)ctx.lineTo((city?28:39)+p.x*(city?.087:.043),69-p.y*(city?.087:.043));
+ ctx.closePath();ctx.lineWidth=4;ctx.strokeStyle='#c5fa49';ctx.stroke();
  for(let [name,color] of paints){
   let button=document.createElement('button');button.title=name;button.setAttribute('aria-label',name);button.dataset.color=color;button.style.setProperty('--paint',color);
-  button.onclick=()=>{$('custom').value=color;tune()};$('swatches').lastElementChild.before(button)
+  button.onclick=()=>{$('custom').value=color;tune()};$('swatches').append(button)
  }
- championship.setup();
  $('shuffle').onclick=reshuffle;$('start').onclick=()=>{countPlay();whenHere(()=>{if(!lesson?.launch())go()})};$('again').onclick=openLobby;
  setQuality($('graphics').value);ready=true;$('start').disabled=false;openLobby()
 }
-// What START in the menu does.
-function go(){
- if(championship.launch())return;
- startEvent(false);if(field&&$('intro').value==='1')show.begin()
+// What the race is like: how long, how quick the rivals, the sky and the time of day.
+function raceOptions(){
+ const enduro=$('session').value==='endurance';
+ return {laps:+$(enduro?'distance':'laps').value,level:+$('level').value,weather:enduro?'Changing':$('weather').value,
+  light:city?'Night':enduro?'Day cycle':$('sunlight').value}
 }
+// The other circuit is another world, so the page opens again for it, and then the lobby is there right away.
+function changeCircuit(to){
+ if(to===city)return;
+ storeSetup();try{sessionStorage.setItem('jgt3Switch','1')}catch{}location.hash=to?'harbour':'';location.reload()
+}
+// What START in the lobby does.
+function go(){startEvent(false);if(field&&$('intro').value==='1')show.begin()}
 function openLobby(){
- championship.leave();
+ logbook.leave();
  show.reset();details.restore();document.body.classList.remove('helmet','driverView','racing');
  document.body.classList.remove('classified');vehicle.visible=true;cam.clearViewOffset();
  if(field){eventSeed=randomSeed();eventGrid=drawGrid(eventSeed)}
- weekend.close();phase='lobby';document.body.classList.add('lobby');$('lobby').hidden=false;$('results').hidden=true;
+ weekend.close();phase='lobby';document.body.classList.add('lobby');$('garage').hidden=false;$('results').hidden=true;
  hideRivals();
  field=null;reset();mode=0;guide.mesh.visible=false;keys.clear();if(audio)audio.suspend();
  $('status').textContent='';updateRaceOverlay();drawNames();tune();menu.enter()
@@ -150,7 +177,8 @@ withPack('rivals',async({pieces})=>{
  }
  rivalsReady=true;rivalsWaiting?.();rivalsWaiting=null
 });
-// A race needs the rivals and the car that was picked. START waits for them, if they are still on their way, until another page is opened.
+// A race needs the rivals and the car that was picked. START waits for them, if they are still on their way. Whoever opens another tab
+// has changed their mind, and START can be pressed again.
 function whenHere(use){
  const id=$('modelChoice').value,mine=++waits,wait=()=>{
   if(mine!==waits)return;
@@ -193,14 +221,13 @@ function startEvent(restart=false){
  if(!ready)return;
  vehicle.visible=true;document.body.classList.remove('classified');
  sound();reset();cam.clearViewOffset();mode=+$('cameraMode').value;
- document.body.classList.remove('lobby');$('lobby').hidden=$('results').hidden=true;menu.leave();
+ document.body.classList.remove('lobby');$('garage').hidden=$('results').hidden=true;menu.leave();
  guide.mesh.visible=$('line').value==='1';
  if($('session').value!=='solo'&&!lesson?.on){
 
-  if(restart&&!championship.active())reshuffle();
-  const opts=championship.options();
-  field=new Field(opts.level,opts.laps,guide,eventSeed,opts.career?eventGrid:null);
-  field.career=!!opts.career;
+  if(restart)reshuffle();
+  const {level,laps}=raceOptions();
+  field=new Field(level,laps,guide,eventSeed);
   if(field.laps>=6){
    // Not all of them on the same lap.
    for(const bot of field.bots){

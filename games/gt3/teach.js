@@ -2,7 +2,7 @@
 // rounds of the other games (js/practice.js). In a strip at the top Jurtu asks for one move at a time, on a phone a hand shows it
 // on the buttons, and time only moves while the player makes that move. So there is always time to read. The last move is a
 // real bend: whoever leaves the road there starts again before it. SKIP goes to the race right away.
-// - It comes by itself with the first START on a device, and any time from Learn to drive in the menu.
+// - It comes by itself with the first START on a device, and any time from Teach me in the lobby.
 // - garage.js asks lesson.launch() at every START and lesson.again() at every restart. play.js uses lesson.pace as the speed of
 //   time and lesson.drive() for what the car gets. While lesson.on is set no lap, ghost or damage is kept.
 // - Jurtu, the strip and the hand are the site's own: js/mascot.js and css/mascot.css. They are only fetched when there is

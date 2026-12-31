@@ -38,7 +38,7 @@ function updateClassification(){
   if(o.finish&&row.dataset.done!=='yes'&&nextBoard)row.animate([{background:'#c6fc6266'},{background:'transparent'}],650);
   row.dataset.done=o.finish?'yes':'no'
  });
- if(done===count)championship.settle();
+ if(done===count)logbook.settle();
  nextBoard=field.time+.1
 }
 function finishView(elapsed){

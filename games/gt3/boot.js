@@ -4,7 +4,7 @@
 // The scripts are plain ones that share their names with each other, so the order in SCRIPTS matters. What each one does stands
 // at its top, and the README has a list.
 const SCRIPTS=['quality','dynamics','route','land','forest','city','scene','carparts','world','race','guide','v12','traffic','sound','opponents','cars','garage',
- 'awareness','strategy','effects','replay','engineer','steward','cockpit','detail','presentation','weekend','finish','career','touch','play','menu','teach'];
+ 'awareness','strategy','effects','replay','engineer','steward','cockpit','detail','presentation','weekend','finish','profile','touch','play','menu','picker','teach'];
 const {href:folder}=new URL('.',document.currentScript.src),{search:version}=new URL(document.currentScript.src);
 // Scripts get the ?v= of the page, so that a new version is used right away. Pictures and packed files hardly ever change: a new
 // version of one of those needs a new name.
@@ -49,21 +49,18 @@ function fetchPack(name,got){
  return packing[name]??=fetchBytes(packURL(name),got).then(unpack).then(pack=>{packs[name]=pack;for(const use of packWaiting[name]||[])use(pack);return pack}).catch(e=>{delete packing[name];throw e})
 }
 
-// The five start lights: how much of the whole wait each part is.
+// The bar: how much of the whole wait each part is.
 const loadingParts={data:[0,.25],scripts:[.25,.4],pictures:[.65,.35]},loadingShare={data:0,scripts:0,pictures:0};
 function loadingPart(part,share){
  loadingShare[part]=Math.max(loadingShare[part],Math.min(1,share));let all=0;for(const k in loadingParts)all+=loadingParts[k][1]*loadingShare[k];
- [...document.getElementById('startLights').children].forEach((o,i)=>o.classList.toggle('lit',all*5>i+.98))
+ const bar=document.getElementById('loadingBar');if(bar)bar.style.transform='scaleX('+all.toFixed(3)+')'
 }
 function loadingFailed(text){
  const box=document.getElementById('loading');if(!box)return;
  box.classList.add('failed');document.getElementById('loadingText').textContent=text
 }
-// The first picture is drawn: lights out. (Called by play.js.) After a change of the circuit the page of the race opens right away.
-function loaded(){
- let name='home';try{if(sessionStorage.getItem('jgt3Switch')){name='race';sessionStorage.removeItem('jgt3Switch')}}catch{}
- requestAnimationFrame(()=>requestAnimationFrame(()=>{document.getElementById('loading')?.remove();menu.begin(name);fetchRest()}))
-}
+// The menu is there. (Called by play.js.)
+function loaded(){document.getElementById('loading')?.remove();breath().then(fetchRest)}
 // One small piece of work in each picture, so that the menu goes on moving.
 const breath=()=>new Promise(done=>{let on=false;const go=()=>{if(!on){on=true;done()}};requestAnimationFrame(()=>setTimeout(go));setTimeout(go,120)});
 // Things nobody sees in the menu, like the driver's hands. They are made behind it, or at START at the latest.
@@ -71,7 +68,9 @@ const laterWork=[],later=work=>laterWork.push(work);
 function finishWork(){while(laterWork.length)laterWork.shift()()}
 let restLoaded=false;
 async function fetchRest(){
- const rivals=fetchPack('rivals').catch(()=>{}); // On its way while the rest is made.
+ // "Choose your car" shows all three cars, so they come first then. START needs the rivals. They are on their way while the rest is made.
+ if(picker.open)for(const name of carFiles)fetchPack(name).catch(()=>{});
+ const rivals=fetchPack('rivals').catch(()=>{});
  while(await breath(),laterWork.length)laterWork.shift()();
  await rivals;
  // No connection for a moment: it tries again until everything is there.
@@ -79,7 +78,8 @@ async function fetchRest(){
   for(const name of ['rivals',...carFiles,...compactBuild||city?[]:['firs']])await fetchPack(name);
   break
  }catch(e){console.warn(e);await new Promise(done=>{setTimeout(done,pause*1000);addEventListener('online',done,{once:true})})}
- // The big pictures wait while you drive: to put one into the graphics chip takes a moment.
+ // The big pictures come after the three cards, and they wait while you drive: to put one into the graphics chip takes a moment.
+ if(picker.open)await Promise.all(carFiles.map(id=>new Promise(done=>withCar(id,done))));
  if(!compactBuild)for(const better of betterPictures.splice(0)){while(phase==='drive'&&!paused)await new Promise(done=>setTimeout(done,500));await better();await breath()}
  restLoaded=true;warmUp();if(!compactBuild)setTimeout(()=>{try{localStorage.removeItem('jgt3.full')}catch{}},8000)
 }
@@ -111,7 +111,7 @@ function better(texture,name,then){
   await Promise.all(files.map(src=>new Promise((done,no)=>document.head.append(Object.assign(document.createElement('script'),{src,async:false,onerror:no,
    onload(){loadingPart('scripts',++ran/files.length);done()}})))));
   failed='The game could not start in this browser.';
-  if(typeof ready==='undefined'||typeof menu==='undefined')throw Error('A script stopped');
+  if(typeof ready==='undefined'||typeof picker==='undefined')throw Error('A script stopped');
   manager.itemEnd('scene')
  }catch(e){console.error(e);loadingFailed(failed)}
 })();

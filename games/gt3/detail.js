@@ -256,7 +256,7 @@ function pitTeam(){
   return {root,side,upper,wheel,i}
  });
  return s=>{
-  const on=!!(phase==='drive'&&field?.career&&s.service>0);
+  const on=phase==='drive'&&s.service>0;
   if(!on&&!team.visible)return;
   team.visible=on;
   for(const {root,side,upper,wheel,i} of people){

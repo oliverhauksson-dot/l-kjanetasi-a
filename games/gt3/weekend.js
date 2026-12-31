@@ -20,7 +20,7 @@ function raceWeekend(){
  function start(){
   close();director=null;spotter=raceSpotter(radio);radioUntil=service=callCooldown=grime=lastSector=0;advised=false;clean=true;
   state.compound=$('compound').value;
-  const event=championship.options();
+  const event=raceOptions();
   state.weather=event.weather;state.light=event.light;
   Object.assign(state,climate(state.weather,state.light,0));state.wiper=state.rain>.1;
   car.spec=models[$("modelChoice").value];
@@ -81,7 +81,7 @@ function raceWeekend(){
  }
  function lapDone(){
   if(lesson?.on)return;
-  championship.sample(lengthM,clean);
+  logbook.lap(lengthM,clean);
   const result=timer.last;director.lap(result);
   const pb=timer.best===result.time;
   try{localStorage.setItem('jgt3Records.'+(field?'race':'solo')+modelSuffix(),JSON.stringify(packLap(timer.record,timer.pb)))}catch{}
