@@ -6,6 +6,7 @@
      Game Over box.
    - Losing it: the old champion gets a "You lost your crown" box the next time they open the front page, with a
      button straight into the game to win it back. Once answered, it is not shown again on that device.
+   - The golden snake goes with it: a profile pic that only Snake's champion wears (picOf() in js/arcade.js).
    Where the facts come from: every answer of a leaderboard that passes through js/arcade.js (Arcade.on('board')): at
    game over, on the Leaderboard page, and one question of its own when the game is opened, or when the front page is
    opened by a player with a leaderboard name. The last champion heard of is kept on this device ("arcade:crowns"),
@@ -44,7 +45,7 @@
   // Arcade.champ('snake') -> { name, score, you, since } or null when nobody is known yet.
   // you: it is the player on this device. since: when the name came or changed (performance.now(); 0: known from the
   // start), so the game can fade the line in. It is called for every picture the game draws, so it only hands out what
-  // is already known, and asks the leaderboard in the background when that is getting old.
+  // is already known, and asks the leaderboard in the background when that is older than age (a minute if not given).
   const live = {};
   function publish(gid, fade) {
     const c = S.champ[gid], old = live[gid];
@@ -58,12 +59,13 @@
     asking[gid] = true; asked[gid] = now;
     A.scores(gid).catch(() => null).then(() => { asking[gid] = false; }); // The answer comes in through 'board' below.
   }
-  A.champ = (gid) => {
+  A.champ = (gid, age) => {
     if (!GAMES.includes(gid)) return null;
-    refresh(gid);
+    refresh(gid, age);
     return live[gid] || null;
   };
   GAMES.forEach((gid) => publish(gid, false));
+  A.paintPics(); // Those that were on the page before anybody knew who wears the golden snake.
   // Opening the game: the name on this device may have changed since the line was made, and the champion too.
   A.on('open', (d) => { if (GAMES.includes(d.id)) { publish(d.id, false); refresh(d.id); } });
 
@@ -86,6 +88,7 @@
     }
     save();
     publish(gid, true);
+    if ((before && before.name) !== (now && now.name)) A.paintPics(); // The golden snake moves.
     // The score that was just saved went to number 1 past someone else (or onto an empty board).
     if (d.saved && me && now && now.name === me && (!before || before.name !== me)) took(gid, before);
     notice();
@@ -109,7 +112,7 @@
     if (!cur || cur.id !== gid || !ov || ov.hidden || !line || A.playing()) return;
     line.querySelectorAll('.crown-won').forEach((el) => el.remove());
     const el = document.createElement('span'); el.className = 'crown-won';
-    el.textContent = before ? '👑 You took the ' + titleOf(gid) + ' crown from ' + before.name + '!' : '👑 You are the first ' + titleOf(gid) + ' world champion!';
+    el.textContent = (before ? '👑 You took the ' + titleOf(gid) + ' crown from ' + before.name + '!' : '👑 You are the first ' + titleOf(gid) + ' world champion!') + (gid === 'snake' ? ' Now you wear the golden snake.' : '');
     line.append(' ', el);
     try { A.sfx.win(); } catch (e) {}
   }
@@ -123,7 +126,7 @@
   // tool, __tcfapi, is on the page). It takes a moment to come and leaves no mark when it is done: so with that tool
   // on the page, wait until the page is 5 seconds old, then go ahead if the message is not on the screen.
   function busy() {
-    if (document.querySelector('.fc-consent-root') || document.getElementById('signin-pop')) return true;
+    if (document.querySelector('.fc-consent-root, #signin-pop, #pic-pop')) return true;
     if (/\b(lock|talk-open)\b/.test(document.documentElement.className)) return true; // A game is open or loading, or the chat is open.
     return typeof window.__tcfapi === 'function' && performance.now() < 5000;
   }
@@ -146,13 +149,14 @@
       '<div class="sbox">' +
       '<div class="sicon" aria-hidden="true">' + CROWN + '</div>' +
       '<h2 id="crown-title">You lost your crown</h2>' +
-      '<p class="slead"><b class="cname"></b> is the new <span class="cgame"></span> world champion with <b class="cscore"></b>.<span class="cmine"></span></p>' +
+      '<p class="slead"><b class="cname"></b> is the new <span class="cgame"></span> world champion with <b class="cscore"></b><span class="cgold"></span>.<span class="cmine"></span></p>' +
       '<button class="sgo" type="button">Win it back</button>' +
       '<button class="sguest" type="button">Not now</button>' +
       '</div>';
     pop.querySelector('.cname').textContent = c.name;
     pop.querySelector('.cgame').textContent = game;
     pop.querySelector('.cscore').textContent = fmt(c.score);
+    if (gid === 'snake') pop.querySelector('.cgold').textContent = ' and wears the golden snake now';
     if (owe.best !== null && owe.best !== undefined && Number.isFinite(Number(owe.best))) pop.querySelector('.cmine').textContent = ' Your best is ' + fmt(owe.best) + '.';
     const close = () => { done(); pop.classList.add('out'); document.removeEventListener('keydown', esc); setTimeout(() => pop.remove(), 180); };
     const esc = (e) => { if (e.key === 'Escape') close(); };
