@@ -1344,8 +1344,8 @@ html:not(.row-recent) .w-recent, .no-trending .w-trending, .no-new .w-new { disp
    Safari window that is not full screen): the front page sits on the left, next to the sidebar, and Jurtu TV gets
    a column of its own on the right, in the room the page left empty there. Its top is level with the top 5 (the
    third row of the page: the title and the search box come first), and it goes down with the page (sticky), so it
-   stays in view while the rows of games scroll by. It is the same box as on smaller screens, only stacked: the screen on top, then
-   the game, player and score, then PLAY, then the channels by name. Narrower screens keep one column with
+   stays in view while the rows of games scroll by. It is the same box as on smaller screens, only stacked: the game, player and
+   score on top, then the screen, then PLAY, then the channels by name. Narrower screens keep one column with
    the TV between the rows. Here the TV stays while searching or with a category picked too, as it is beside the
    games and not above them (on smaller screens it steps aside then, so the games come up). ---------- */
 @media (min-width: 1180px) {
@@ -1359,7 +1359,8 @@ html:not(.row-recent) .w-recent, .no-trending .w-trending, .no-new .w-new { disp
   #home > * { grid-column: 1; }
   #home > .tv {
     grid-column: 2; grid-row: 3 / span 4; align-self: start; position: sticky; top: 16px; /* Row 3: level with the top 5. */
-    grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: "tag" "set" "info"; padding: 16px 18px 18px;
+    grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: repeat(3, auto) minmax(0, 1fr) auto; column-gap: 14px; padding: 16px 18px 18px;
+    grid-template-areas: "tag tag" "game score" "who score" "set set" "btns btns";
     /* As long as the top 5 to the Daily Challenge (--tvlen, from js/tv.js), but never longer than the window, so the
        channels at the bottom stay in view while it goes down with the page. The screen gets the extra room.
        72 px: 16 above it, and the record strip with a little air below. */
@@ -1367,14 +1368,16 @@ html:not(.row-recent) .w-recent, .no-trending .w-trending, .no-new .w-new { disp
   }
   .has-rivals #home > .tv { grid-row-end: span 5; } /* The Rivals box is one more row beside it. */
   .tv .tvtag { margin: 0 0 12px; font-size: 9px; letter-spacing: .5px; white-space: nowrap; } /* "JURTU TV · BEST RUNS OF THE DAY" on one line. */
-  .tv .tvset { width: 100%; margin: 0 0 14px; align-self: stretch; grid-template-rows: minmax(0, 1fr) auto; align-content: stretch; }
+  .tv .tvset { width: 100%; margin: 10px 0 0; align-self: stretch; grid-template-rows: minmax(0, 1fr) auto; align-content: stretch; }
   /* At least 4:3 (less in a low window, so the channels still fit), taller when the box is longer. contain: the picture in
      it, which has its height in pixels, must not hold the box open when the window gets smaller. */
   .tv .tvscreen { aspect-ratio: auto; contain: size; min-height: clamp(130px, calc(100vh - 440px), calc((var(--tvw) - 38px) * .75)); }
-  .tv .tvinfo { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "game score" "who score" "btns btns"; column-gap: 14px; align-items: start; }
+  /* The words and the score stand above the screen (the areas of .tv). Under it they could not be seen when the page opens: the record
+     strip at the bottom of the window lay right on top of them, in a window of any height (oliver, 30 Dec 2026). */
+  .tv .tvinfo { display: contents; }
   .tv .tvgame { grid-area: game; font-size: 17px; margin: 0 0 6px; }
-  .tv .tvwho { grid-area: who; }
-  .tv .tvwho span { min-height: 3em; } /* Room for two lines, so nothing under the box moves between channels. */
+  .tv .tvwho { grid-area: who; align-self: start; }
+  .tv .tvwho span { min-height: 3em; } /* Room for two lines, so the screen under them doesn't move between channels. */
   .tv .tvscore { grid-area: score; margin: 0; flex-direction: column; align-items: flex-end; gap: 6px; }
   /* PLAY across the box, and under it the channels by name, one under the other (oliver: "under it Snake, Ski Runner
      and Sleigh Ride, and you click that"). */
@@ -1383,7 +1386,7 @@ html:not(.row-recent) .w-recent, .no-trending .w-trending, .no-new .w-new { disp
   .tv .tvchs { margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
   .tv .tvchs button { width: 100%; height: 38px; padding: 0 12px 0 8px; justify-content: flex-start; gap: 10px; font-size: 11px; text-align: left; }
   .tv .tvchs button i { width: 22px; height: 22px; font-size: 12px; flex: none; }
-  .tv .tvplay span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* Just "PLAY": the name is right above it. */
+  .tv .tvplay span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* Just "PLAY": the game is on the screen right above it. */
   .tv .tvchs button span { position: static; width: auto; height: auto; overflow: hidden; clip-path: none; text-overflow: ellipsis; white-space: nowrap; padding-bottom: .25em; margin-bottom: -.25em; }
   html #home:is(.searching, .browsing) > .tv { display: grid !important; }
   /* A short list (Recently played with nothing in it): the last row takes the spare height beside the TV, not the heading. */
