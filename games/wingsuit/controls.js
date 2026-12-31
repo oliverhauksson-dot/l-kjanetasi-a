@@ -99,7 +99,12 @@
     } catch(error) {return failed(error)}
     loading.hidden=true;
     // The recordings are more than half of the game's download, and nobody hears them on the start screen, so they come now.
-    if(typeof recordings==='undefined')document.head.append(Object.assign(document.createElement('script'),{src:'wingsuit/sounds.js'}));
+    // A phone's connection can stumble, so it tries three times.
+    (function sounds(tries){
+      const script=Object.assign(document.createElement('script'),{src:'wingsuit/sounds.js'});
+      if(tries>1)script.onerror=()=>setTimeout(sounds,4000,tries-1);
+      document.head.append(script);
+    })(3);
     // Slow computers (Chromebooks, older laptops): if the first seconds on the home screen run under about 22
     // frames a second on the usual graphics, switch to Fast by itself. Only when the player never picked a
     // setting with G; the choice is kept, and G still changes it.
