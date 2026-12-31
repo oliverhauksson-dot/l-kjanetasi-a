@@ -59,18 +59,19 @@ function loadingFailed(text){
  const box=document.getElementById('loading');if(!box)return;
  box.classList.add('failed');document.getElementById('loadingText').textContent=text
 }
-// The menu is there. (Called by play.js.)
-function loaded(){document.getElementById('loading')?.remove();breath().then(fetchRest)}
+// The menu is there. cards: when "Choose your car" has drawn its cars. (Called by play.js.)
+function loaded(cards){document.getElementById('loading')?.remove();breath().then(()=>fetchRest(cards))}
 // One small piece of work in each picture, so that the menu goes on moving.
 const breath=()=>new Promise(done=>{let on=false;const go=()=>{if(!on){on=true;done()}};requestAnimationFrame(()=>setTimeout(go));setTimeout(go,120)});
 // Things nobody sees in the menu, like the driver's hands. They are made behind it, or at START at the latest.
 const laterWork=[],later=work=>laterWork.push(work);
 function finishWork(){while(laterWork.length)laterWork.shift()()}
 let restLoaded=false;
-async function fetchRest(){
+async function fetchRest(cards){
  // "Choose your car" shows all three cars, so they come first then. START needs the rivals. They are on their way while the rest is made.
  if(picker.open)for(const name of carFiles)fetchPack(name).catch(()=>{});
  const rivals=fetchPack('rivals').catch(()=>{});
+ await cards;
  while(await breath(),laterWork.length)laterWork.shift()();
  await rivals;
  // No connection for a moment: it tries again until everything is there.

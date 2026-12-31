@@ -391,12 +391,13 @@ renderer.domElement.addEventListener('webglcontextrestored',()=>{setQuality(qual
 // The land, the stands and the signs never move.
 for(const o of scene.children)if(o.isMesh&&o!==sky)still(o);
 manager.onProgress=(_,done,total)=>loadingPart('pictures',done/total);
-// Everything for the menu is there: "Choose your car" opens, and the lobby gets ready behind it. After a change of the circuit the lobby
-// comes right away, with its first picture. The graphics chip makes all shaders of it at the same time, so nothing stands still.
+// Everything for the menu is there: "Choose your car" opens, and when its cars are drawn, the lobby gets ready behind it. After a change
+// of the circuit the lobby comes right away, with its first picture. The graphics chip makes all shaders of it at the same time, so
+// nothing stands still.
 manager.onLoad=()=>{
  let switched=false;try{switched=!!sessionStorage.getItem('jgt3Switch');sessionStorage.removeItem('jgt3Switch')}catch{}
- setupLobby();menu.set(0);if(!switched){picker.show();loaded()}
- const seen={traverse:use=>scene.traverseVisible(use),traverseVisible(){}},go=()=>{last=performance.now();requestAnimationFrame(frame);if(switched)breath().then(loaded)};
- breath().then(()=>prepare(seen)).then(go,go)
+ setupLobby();menu.set(0);const cards=switched?breath():picker.show();if(!switched)loaded(cards);
+ const seen={traverse:use=>scene.traverseVisible(use),traverseVisible(){}},go=()=>{last=performance.now();requestAnimationFrame(frame);if(switched)breath().then(()=>loaded())};
+ cards.then(()=>prepare(seen)).then(go,go)
 };
 

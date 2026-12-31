@@ -1,7 +1,8 @@
 // "Choose your car", the first screen: three cards, each with a car, its paint and its engine. Its words are in gt3.html, its look is in
 // style.css. The cars stand still until the mouse, a finger or a key is on a card. Then that car turns round with its lights on, and its
 // engine revs. A finger or the mouse can turn it too. The page opens before the cars are drawn: first the one you had last time, and
-// the other two a moment later.
+// the other two a moment later. The lobby gets ready after them, because nobody sees it yet. show() says when it can start: all three
+// are there, one is chosen, or five seconds are over (a slow line).
 const picker=(()=>{
  const panel=$('carPicker'),list=$('carList'),byTouch=document.body.classList.contains('fingers');
  function show(){
@@ -59,6 +60,8 @@ const picker=(()=>{
    ctx.putImageData(picture,0,0)
   }
 
+  let allDrawn;const drawn=new Promise(done=>{allDrawn=done;setTimeout(done,5000)});
+
   // ---- The turntable ----
   let drag=null,active=null,request=0,startedAt=0,lastDraw=0,cost=5,wanted=null;
   function stop(){
@@ -83,7 +86,7 @@ const picker=(()=>{
    wanted=card;if(!card.still){card.go.textContent='LOADING';return}
    stop();sounds.close();removeEventListener('blur',stop);panel.hidden=true;$('garage').hidden=false;
    target.dispose();for(const o of [front,back,halo,flare,beam,rearGlow,rearPool,plane])o.dispose();list.replaceChildren();cards.clear();
-   $('modelChoice').value=card.id;$('modelChoice').oninput();menu.tab('event');menu.enter();menu.arrive();
+   $('modelChoice').value=card.id;$('modelChoice').oninput();menu.tab('event');menu.enter();menu.arrive();allDrawn();
    if(document.body.classList.contains('byPad'))$('start').focus()
   }
   addEventListener('blur',stop);
@@ -160,12 +163,13 @@ const picker=(()=>{
     const here=()=>{
      if(!cards.size)return;
      rest();button.classList.remove('onItsWay');
-     if(wanted===card)choose(card);else if(tile.matches(':hover')&&!byTouch)start(card)
+     if(wanted===card)choose(card);else if(tile.matches(':hover')&&!byTouch)start(card);
+     if([...cards.values()].every(c=>c.still))allDrawn()
     };
     painted.then(()=>prepare(group)).then(here,here)
    })
   }
-  panel.hidden=false;$('garage').hidden=true
+  panel.hidden=false;$('garage').hidden=true;return drawn
  }
 
  // The engines. A browser plays nothing before the first click, so until then the line below the cards says how to hear them.
