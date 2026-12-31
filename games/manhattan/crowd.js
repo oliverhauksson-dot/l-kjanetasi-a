@@ -295,7 +295,7 @@ async function build(){
   G={un,near,mid:num(most[0]),far:num(most[1]),spot:spots(),mN:bodyMat(1,0,un),mM:bodyMat(0,0,un),mF:bodyMat(0,2,un),mS:spotMat(un,false),mW:spotMat(un,true)}
   try{shade=(await import('./shade.js?2')).shadowMat;const mk=(lev,key)=>{const m=shade({key:'crowd'+key,vh:`#define LEV ${lev}\n`+VH(0).replace(/(flat )?varying [^;]*;/g,''),skin:'body_();p=gP;',lift:.02});Object.assign(m.uniforms,un);return m};G.sM=mk(0,'M');G.sF=mk(2,'F')}catch(e){shade=null}
   for(const f of FIG){f.near=f.mid=f.far=null}
-  const bike=bikeGeo();for(const m of[G.mN,G.mM,G.mF,G.mS,G.mW,G.sM,G.sF,bike.m,bike.s])if(m)begin(m,1)
+  const bike=bikeGeo(),each='aA aB',b4=[Uint8Array,4];begin(G.mN,1,{each,aS:[Uint8Array,2],aBo:b4,aWe:b4});for(const m of[G.mM,G.mF,G.mS,G.mW,G.sM,G.sF,bike.m,bike.s])if(m)begin(m,1,{each})
   return G
 }
 // ---------- drawing many: lists that are filled anew in every frame

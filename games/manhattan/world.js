@@ -1,5 +1,5 @@
 // Manhattan Landscape: the flight over the city, walking, flying, riding a bicycle, places, and the loop that draws it all.
-import {T,$,Q,clamp,touch,nap,hash,load,bar,R,scene,cam,view,size,sun,sunDir,U,dome,day,setTime,weak} from './core.js?2'
+import {T,$,Q,clamp,touch,nap,hash,load,bar,drawn,programs,peek,endPeek,R,scene,cam,view,size,sun,sunDir,U,dome,day,setTime,weak} from './core.js?2'
 import {index,build,chunks,stat,off,roff,inside,screens} from './build.js?2'
 import {ground,groundReach,REACH} from './ground.js?2'
 import {build as stilts,looks as stiltLooks,fence} from './rails.js?2'
@@ -115,26 +115,26 @@ function frame(t){requestAnimationFrame(frame);const raw=Math.min(.2,(t-last)/10
 // Shows one of everything behind the green sheet, so that nothing stops when you come down to the street. The program of every surface has
 // to be ready (begin in core.js started them long ago), and the first picture with each of them takes the graphics chip a moment more. So
 // they come a few at a time: the page never stands still for long, and the bar moves.
-const breath=()=>new Promise(r=>{requestAnimationFrame(()=>setTimeout(r));setTimeout(r,250)})
-const ready=m=>{for(const p of R.properties.get(m).programs?.values()||[]){if(!p.isReady())return false;p.getUniforms()}return true}
+const ready=m=>programs(m).every(p=>p.isReady()&&p.getUniforms())
 async function first(){
-  move(0);cam.updateMatrixWorld();shade()
+  endPeek();move(0);cam.updateMatrixWorld();shade()
   const old=[],by=new Map(),gl=R.getContext(),end=performance.now()+30000
   scene.traverse(o=>{const m=o.material,g=o.geometry;if(!m)return;old.push([o,o.visible,o.frustumCulled,o.count,g.instanceCount]);o.layers.set(1) // 1: not in the picture
     if(!by.has(m)){by.set(m,[]);o.visible=true;o.frustumCulled=false}
     if(o.isInstancedMesh||g.isInstancedBufferGeometry){o.visible=true;if(o.count===0)o.count=1;if(g.instanceCount===0)g.instanceCount=1}
     by.get(m).push(o)})
-  const left=[...by],all=left.length;let few=2;bar(.8,8);await breath()
+  const left=[...by],all=left.length;let few=2;bar(.8,8);await drawn()
   while(left.length&&!gl.isContextLost()){const t=performance.now(),now=[]
     for(let i=0;i<left.length&&now.length<few&&performance.now()-t<12;)if(t>end||ready(left[i][0]))now.push(...left.splice(i,1)[0][1]);else i++
     if(now.length){for(const o of now)o.layers.set(0);if(now.some(o=>o.castShadow))R.shadowMap.needsUpdate=true;R.render(scene,cam);for(const o of now)o.layers.set(1)}
-    bar(.75+.25*(1-left.length/all));await breath();const ms=performance.now()-t;few=document.hidden?99:ms<45?few*2:ms>150?1:few}
-  for(const[o,v,f,c,n]of old){o.visible=v;o.frustumCulled=f;o.layers.set(0);if(c!=null)o.count=c;if(n!=null)o.geometry.instanceCount=n}shK=''}
+    bar(.75+.25*(1-left.length/all));await drawn();const ms=performance.now()-t;few=document.hidden?99:ms<45?few*2:ms>150?1:few}
+  for(const[o,v,f,c,n]of old){o.visible=v;o.frustumCulled=f;o.layers.set(0);if(c!=null)o.count=c;if(n!=null)o.geometry.instanceCount=n}shK='';$('c').style.display=''}
 async function start(){
-  const map=load();stiltLooks();if(!Q.has('empty'))early()
+  $('c').style.display='none' // (see peek in core.js)
+  const map=load();stiltLooks();if(!Q.has('empty'))early();peek().catch(e=>console.warn(e))
   const sky=new T.TextureLoader().loadAsync(new URL('sky.webp',import.meta.url).href).catch(()=>{const t=new T.DataTexture(new Uint8Array([255,255,255,255]),1,1);t.needsUpdate=true;return t});[D,N]=await map;const t0=performance.now();$('msg').textContent='Laying the streets';bar(.57,3);U.uSky.value=await sky;U.uSky.value.minFilter=T.LinearFilter;U.uSky.value.generateMipmaps=false;try{await Promise.race([document.fonts.load('800 40px Overpass'),new Promise(r=>setTimeout(r,1500))])}catch{}await nap()
   names();index(D);solid();screens();await ground(D,N);stilts(D);REACH.push(...D.reach);const t1=performance.now();$('msg').textContent='Building 45,624 houses';go(+Q.get('go')||0);setTime(Q.has('night'));const l=[...chunks.values()].sort((a,b)=>Math.hypot(a.cx-pos.x,a.cy+pos.z)-Math.hypot(b.cx-pos.x,b.cy+pos.z));let k=0,tt=performance.now();for(const c of l){build(c);k++;if(performance.now()-tt>40){bar(.57+.13*k/l.length);await nap();tt=performance.now()}}
   $('msg').textContent='Hanging the signs';bar(.72,1);await nap();await furnish(D,N);$('msg').textContent='Letting the people out';bar(.75,2);await nap();if(!Q.has('empty')){await enliven(D,N);go(+Q.get('go')||0)}size();stat.ms=performance.now()-t0;stat.ground=t1-t0;stat.chunks=l.length;window.NY={life,lifeStep:live,bump,U,cam,stat,warm,cam,R,go,setTime,setFly,setMode,tour:fly1,mode:()=>mode,B,ride:()=>mode=='bike'?B:null,under:(x,y)=>(under??=makeUnder(D)).at(x,y),pos,refill:()=>{fresh();refill()},shade,scene,waiting,look:(a,b)=>{yaw=-a*Math.PI/180;pit=b*Math.PI/180},ll,move,key,roof,street,D};if(Q.has('at')){const a=Q.get('at').split(',').map(Number),[x,y]=ll(a[0],a[1]);pos.set(x,a[2],-y);yaw=-a[3]*Math.PI/180;pit=a[4]*Math.PI/180;mode='fly';fly=true}
-  if(!Q.has('go')&&!Q.has('at')&&!Q.has('shot')&&!matchMedia('(prefers-reduced-motion:reduce)').matches)fly1(0);else setMode(mode);onChange(()=>shK='');fresh();refill();warm();$('msg').textContent='Mixing the colours';await nap();await first();day.changed=()=>{shK='';fresh();lifeNight()};requestAnimationFrame(frame);setTimeout(()=>{$('wait').style.opacity=0;setTimeout(()=>$('wait').remove(),500);window.READY=1;seen();quietAt+=7000;window.seenManhattan?.();if(mode=='tour'){$('title').classList.add('on');setTimeout(()=>$('title').classList.remove('on'),8000)}},60)
+  if(!Q.has('go')&&!Q.has('at')&&!Q.has('shot')&&!matchMedia('(prefers-reduced-motion:reduce)').matches)fly1(0);else setMode(mode);onChange(()=>shK='');fresh();refill();warm();$('msg').textContent='Mixing the colours';await nap();await first();day.changed=()=>{shK='';fresh();lifeNight()};requestAnimationFrame(t=>{frame(t);requestAnimationFrame(()=>{$('wait').style.opacity=0;setTimeout(()=>$('wait').remove(),500);window.READY=1;seen();quietAt+=7000;window.seenManhattan?.();if(mode=='tour'){$('title').classList.add('on');setTimeout(()=>$('title').classList.remove('on'),8000)}})}) // the second picture: the first one is on the page then
 }
-start().catch(e=>{$('msg').textContent='The map did not load: '+(e.message||e.type||e);console.error(e)})
+start().catch(e=>{const m=String(e.message||e.type||e);$('msg').textContent='The map did not load'+(/fetch|import|load/i.test(m)?'. Check your connection and open the page again.':': '+m);console.error(e)})

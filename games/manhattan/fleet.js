@@ -520,7 +520,7 @@ let going;export const fleet=()=>going??=make();async function make(){const t0=p
   const near=[],mid=[],far=[];for(let k=0;k<10;k++){near.push(build(k,0));mid.push(build(k,1));far.push(build(k,2));await nap()}
   G.info.tris=NAME.map((n,k)=>[n,near[k].tris,mid[k].tris,far[k].tris]);const t1=performance.now();await sheets();G.info.ms=[t1-t0,performance.now()-t1]
   G.near=near.map(m=>m.geo());G.mid=pulled(mid);G.far=pulled(far);LAMPS.forEach((l,k)=>{const o=G.sh[k],h=FX.uHe.value[k],t=FX.uTa.value[k];h.z=o.tub(o.sx(l[0]),l[1])[2];if(k!=7)t.z=o.tub(o.sx(l[3],1),l[4])[2]});letters();G.gDark=planes([[(a,b)=>[a,0,-b]]]);G.gPool=planes([[(a,b)=>[a,0,-b]],[(a,b)=>[a,1,-b]]]);G.gHalo=planes([0,1,2,3].map(i=>[(a,b)=>[a,b,i]]));G.mDark=DARK();G.mPool=POOL();G.mHalo=HALO();for(const[n,g]of[['mShade',G.mid],['mShadeF',G.far]]){const m=G[n]=shadowMat({key:'fleet',vh:VERT(1),skin:'pull();p=gP;'});m.uniforms.uK=SK.uK;Object.assign(m.uniforms,g.u)}G.mNear=skin('N',0,0);G.mMid=skin('M',1,1,G.mid.u);G.mFar=skin('F',2,1,G.far.u)
-  for(const m of[G.mNear,G.mMid,G.mFar,G.mShade,G.mShadeF])begin(m,1);for(const m of[G.mDark,G.mPool,G.mHalo])begin(m,0)
+  for(const m of[G.mNear,G.mMid,G.mFar,G.mShade,G.mShadeF])begin(m,1,{each:'aI aC',normal:[Int8Array,4,true]});for(const m of[G.mDark,G.mPool,G.mHalo])begin(m,0,{each:'iP iR'})
 }
 // ---------- flat things on the road and halos: the soft dark under every vehicle, the pool of the headlamps, a red one behind, points of light seen from far away
 // where the lamps are: head x,y,z, tail x,y,z

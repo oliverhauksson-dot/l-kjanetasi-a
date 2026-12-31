@@ -1,5 +1,5 @@
 // Buildings: one mesh per 512 m square for the walls and roofs, painted by the FACADE shader.
-import {T,U,mat,scene,hash,clamp,P2,touch} from './core.js?2'
+import {T,U,mat,scene,hash,clamp,P2,touch,I4,B4} from './core.js?2'
 // looks: 0 brick, 1 glass, 2 limestone, 3 concrete, 4 brownstone, 5 cast iron, 6 white brick, 7 dark metal and glass
 export const grid=(st,s1,s2,w,lo,hi)=>{ // where the windows are; the shader does the same sum
   const h=hi-lo,bay=[2.7+s1*.8,1.5+s1*.4,2.5+s1*.9,3.2+s1*1.6,2.1+s1*.4,1.9+s1*.4,4.0+s1,1.52][st],n=Math.max(1,Math.floor(w/bay+.5)),gf=lo<3?(st==4?2.3:Math.min(4.6,h*.45)):0,top=st==1||st==7?.4:1.3,F=[3.25+s2*.35,3.9,3.45+s2*.3,3.3+s2*.35,3.7,4.1,2.95,3.8][st],nf=Math.max(1,Math.floor((h-gf-top)/F+.5));return{n,cw:w/n,gf,nf,fh:(h-gf-top)/nf,top}}
@@ -73,7 +73,7 @@ const FACADE={key:'facade',vh:'attribute vec2 aU,aT;attribute vec4 aB,aC;varying
   if(scr>.5&&y>6.5&&y<min(h-1.,58.)){ // the big screens of Times Square
    float pw_=ww<9.?ww:ww/floor(ww/8.+.5),ph=pw_*(.55+.5*h1(vec2(vB.y,1.))),pi=floor(vU.x/pw_),pj=floor((y-6.5)/ph);vec2 q=vec2(fract(vU.x/pw_),fract((y-6.5)/ph));float top_=6.5+(pj+1.)*ph;if(top_<h&&top_<62.){float sd=h1(vec2(pi+vB.y,pj*3.+vB.z)),tt=uT/7.+h1(vec2(vB.y,vB.z))*9.+.05*mod(pi*3.+pj,7.),k=mod(floor(tt),160.),a=mod(pi*5.+pj*7.+k*3.+floor(vB.y),16.),a0=mod(a+13.,16.);q=(q-.5)*1.03+.5;float in_=bar(q.x,.006,.994,fu/pw_)*bar(q.y,.01,.99,fv/ph);vec2 c=clamp(q,.004,.996);vec2 gx=sX/vec2(pw_,ph)*.25,gy=sY/vec2(pw_,ph)*.25;vec3 im=mix(textureGrad(uAds,(vec2(mod(a0,4.),3.-floor(a0/4.))+c)/4.,gx,gy).rgb,textureGrad(uAds,(vec2(mod(a,4.),3.-floor(a/4.))+c)/4.,gx,gy).rgb,smoothstep(0.,.06,fract(tt)));im=im*im;im/=1.+.9*dot(im,vec3(.333));float led=1.-.35*(1.-box(fract(vU.x/.05),.15,1.,px/.05)*box(fract(y/.05),.15,1.,px/.05))*(1.-smoothstep(.01,.03,px));im*=led;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.02),1.);glow=im*mix(1.5,2.6,uNight)*in_;}}
  }`}
-export const MB=mat({...FACADE,on:0})
+export const MB=mat({...FACADE,on:0,of:{position:[Int16Array,4],normal:I4,aU:[Uint16Array,2],aT:[Uint16Array,2],aB:[Uint8Array,4],aC:B4}})
 const CH=512;export const chunks=new Map(),stat={tri:0,v:0},tanks=[];let D
 export let off,roff,cen
 export function index(d){D=d;const N=D.bn.length;off=new Uint32Array(N+1);roff=new Uint32Array(N+1);cen=new Float32Array(N*2);let r=0,q=0

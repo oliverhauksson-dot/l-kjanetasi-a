@@ -1,11 +1,8 @@
 // Manhattan Landscape: set-up shared by every part. Data: city.js (packed from New York City's open data, Overture Maps and OpenStreetMap, see LICENSE.txt).
-import {photo} from './photo.js?2'
+// The number behind the names below: raise it in every file here when one of them has changed (README). Data files have none: they never change.
 import {repair,dry} from './repair.js?2'
-import {lanefix} from './lanefix.js'
-import {corners} from './corners.js'
 import {streets} from './streets.js?2'
 import {rails} from './rails.js?2'
-import {addWalks} from './addwalks.js?2'
 import * as T from '../../js/vendor/three.module.min.js'
 export{T}
 const here=f=>new URL(f,import.meta.url).href
@@ -27,15 +24,15 @@ export async function unpack(url,seen=()=>{}){
     const q=new Uint8Array(raw,4+hl+off,len*4),v=o[k]=new Int32Array(len);let z=0;for(let i=0;i<len;i++){z+=q[i]|q[len+i]<<8|q[2*len+i]<<16|q[3*len+i]<<24;v[i]=z}} // running sums
   return o
 }
-// the city and the plan for the traffic come together
-export const load=()=>{let a=0,b=0;const p=()=>bar(.08+.37*Math.min(1,(a+b)/8.05e6));return Promise.all([unpack(here('city.js'),n=>{a=n;p()}),unpack(here('net.js'),n=>{b=n;p()})]).then(async([D,N])=>{bar(.5,3)
+// the city and the plan for the traffic come together, and with them the files that put them right (they are big too)
+export const load=()=>{let a=0,b=0;const p=()=>bar(.08+.37*Math.min(1,(a+b)/8.05e6));return Promise.all([unpack(here('city.js'),n=>{a=n;p()}),unpack(here('net.js'),n=>{b=n;p()}),import('./photo.js?2'),import('./lanefix.js'),import('./corners.js'),import('./addwalks.js?2')]).then(async([D,N,{photo},{lanefix},{corners},{addWalks}])=>{bar(.5,3)
   // lanes that lay half on the pavement are moved in, and junctions whose lights only OpenStreetMap knows get their posts
   if(N.fi)for(let i=0;i<N.fi.length;i++){const p=N.fi[i];D.la[p*3]=N.f0[i];D.la[p*3+1]=N.f1[i];D.lk[p]=D.lk[p]&~7|N.fn[i]}
   if(N.qx)for(const[a,b]of[['sigx',N.qx],['sigy',N.qy],['siga',N.qa]]){const o=new D[a].constructor(D[a].length+b.length);o.set(D[a]);o.set(b,D[a].length);D[a]=o}
   repair(D,N);if(!N.other){const n0=D.ln.length,cut=lanefix(D,N);await corners(D,N,n0,cut);await photo(D,N);await streets(D,N);await rails(D);await addWalks(N);dry(N)}return[D,N]})}
 // ---------- drawing set-up
 let r_;try{r_=new T.WebGLRenderer({canvas:$('c'),antialias:true,stencil:true,powerPreference:'high-performance',preserveDrawingBuffer:Q.has('shot')})}catch(e){$('msg').textContent='This browser cannot show 3D graphics (WebGL is off)';throw e}
-export const R=r_
+export const R=r_;R.capabilities.getMaxAnisotropy() // asked now, while the chip has nothing to do: later the page would wait for all its work. (three.js keeps the answer)
 {const g=R.getContext(),pv=g.getExtension('WEBGL_provoking_vertex');if(pv)pv.provokingVertexWEBGL(pv.FIRST_VERTEX_CONVENTION_WEBGL)} // much cheaper on Apple's graphics
 // small graphics chips (Chromebooks, older laptops) start lighter
 export const weak=(()=>{try{if(sessionStorage.nyLight)return true}catch{}try{const g=R.getContext(),x=g.getExtension('WEBGL_debug_renderer_info');return/Intel|Mali|Adreno|PowerVR|Videocore/i.test(g.getParameter(x?x.UNMASKED_RENDERER_WEBGL:g.RENDERER))}catch{return false}})()
@@ -61,12 +58,31 @@ vec3 lampLight(vec3 w,vec3 n){vec2 q=(w.xz-uLampO)/1024.;vec2 e=abs(q);float k=1
 float bar(float x,float a,float b,float w){w=max(w,1e-5);return max(0.,clamp((x-a)/w+.5,0.,1.)-clamp((x-b)/w+.5,0.,1.));}
 float box(float x,float a,float b,float w){float av=b-a;float s=clamp((x-a)/w+.5,0.,1.)-clamp((x-b)/w+.5,0.,1.);return mix(s,av,smoothstep(.35,1.,w));}
 `
+// ---------- the graphics programs
 // Every kind of surface has a small program of its own, and getting all of them ready takes the graphics chip longer than anything else
-// here. So it starts on them while the map is still on its way: begin(material, what will wear it: 0 a thing, 1 many of the same thing,
-// 2 the same with a colour for each). Most browsers do that in the background. first() in world.js waits for the last ones.
-const none=new T.BufferGeometry(),wear=[0,1,2].map(k=>{const q=k?new T.InstancedMesh(none,null,1):new T.Mesh(none,null);if(k>1)q.instanceColor=new T.InstancedBufferAttribute(new Float32Array(3),3);return q})
-export function begin(m,on){wear[on].material=m;try{R.compile(wear[on],cam,scene)}catch(e){console.warn(e)}return m}
-// a lit material whose colour, glow and shade come from our own code (o.on: see begin)
+// here. So it starts on them while the map is still on its way: begin(material, on: what will wear it, of: what its corners carry).
+// on: 0 a thing, 1 many of the same thing, 2 the same with a colour for each. of: only what is not a plain float, [kind of number, how many, 0 to 1],
+// and each: the names that are there once for every thing and not for every corner. first() in world.js waits for the last programs.
+export const I4=[Int8Array,4,true],B4=[Uint8Array,4,true]
+const begun=[],none=new T.BufferGeometry(),one=(g,m,on)=>{const q=on?new T.InstancedMesh(g,m,1):new T.Mesh(g,m);if(on>1)q.instanceColor=new T.InstancedBufferAttribute(new Float32Array(3),3);return q},wear=[0,1,2].map(k=>one(none,null,k))
+export const programs=m=>[...R.properties.get(m).programs?.values()||[]]
+export function begin(m,on,of={}){wear[on].material=m;try{R.compile(wear[on],cam,scene);begun.push([m,on,of])}catch(e){console.warn(e)}return m}
+const breath=()=>new Promise(r=>setTimeout(r,8)) // (not the next picture: while the chip works, that comes late)
+// until the chip has drawn everything so far. The page goes on meanwhile
+export async function drawn(){const gl=R.getContext(),s=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0),end=performance.now()+3000;gl.flush();do await breath();while(s&&gl.getSyncParameter(s,gl.SYNC_STATUS)!==gl.SIGNALED&&performance.now()<end&&!gl.isContextLost());gl.deleteSync(s)}
+// Most browsers make programs in the background. There the first picture with each of them comes early too, because that takes the chip
+// another moment: one empty triangle, on a layer that only this camera sees. The canvas is not on the page meanwhile (world.js shows it
+// at the end), or the page would wait for the chip before every picture.
+let peeking=false,behind=false;const eye=new T.PerspectiveCamera(),EYE=5
+export const endPeek=()=>{peeking=false}
+export async function peek(){if(!behind)return;const gl=R.getContext();peeking=true;eye.layers.set(EYE);sun.layers.enable(EYE);hemi.layers.enable(EYE)
+  while(peeking&&!gl.isContextLost()){const i=begun.slice(0,6).findIndex(([m])=>programs(m).every(p=>p.isReady()));if(i<0){await breath();continue}
+    const[m,on,of]=begun.splice(i,1)[0],each=(of.each||'').split(' '),g=on||of.each?new T.InstancedBufferGeometry():new T.BufferGeometry()
+    for(const[k,a]of Object.entries({position:{type:gl.FLOAT_VEC3},...programs(m)[0].getAttributes()})){if(/^instance/.test(k))continue
+      const[A,n,z]=of[k]||[Float32Array,[gl.FLOAT,gl.FLOAT_VEC2,gl.FLOAT_VEC3,gl.FLOAT_VEC4].indexOf(a.type)+1];g.setAttribute(k,each.includes(k)?new T.InstancedBufferAttribute(new A(n),n,z):new T.BufferAttribute(new A(n*3),n,z))}
+    if(g.isInstancedBufferGeometry)g.instanceCount=1
+    const q=one(g,m,on);q.frustumCulled=false;q.layers.set(EYE);scene.add(q);R.render(scene,eye);scene.remove(q);g.dispose();await drawn()}}
+// a lit material whose colour, glow and shade come from our own code (o.on, o.of: see begin)
 export function mat(o){
   const m=new T.MeshLambertMaterial({side:o.side??T.FrontSide,vertexColors:!!o.vc});if(o.set)Object.assign(m,o.set)
   m.onBeforeCompile=s=>{Object.assign(s.uniforms,U)
@@ -81,7 +97,7 @@ export function mat(o){
       #endif
       `+(o.vb||''))
     s.fragmentShader='varying vec3 vW,vNw;\n'+COMMON+(o.fh||'')+'\n'+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\nvec3 glow=vec3(0.);float ao=1.;{'+o.fb+'}if(uNight>.5)glow+=diffuseColor.rgb*lampLight(vW,normalize(vNw));').replace('#include <emissivemap_fragment>','totalEmissiveRadiance+=glow;').replace('#include <aomap_fragment>','reflectedLight.indirectDiffuse*=ao;').replace('#include <opaque_fragment>','outgoingLight=haze(outgoingLight,vW);\n#include <opaque_fragment>')}
-  m.customProgramCacheKey=()=>o.key;return o.on==null?m:begin(m,o.on)
+  m.customProgramCacheKey=()=>o.key;return o.on==null?m:begin(m,o.on,o.of)
 }
 // ---------- sky
 export const dome=new T.Mesh(new T.SphereGeometry(26500,48,30),new T.ShaderMaterial({uniforms:U,side:T.BackSide,depthWrite:false,vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec3 d;'+COMMON+`void main(){vec3 v=normalize(d);vec3 c=skyFull(v);float s=dot(v,uSun);c+=uSunC*smoothstep(.9996,.9999,s)*(uNight>.5?3.:14.);if(uNight>.5&&v.y>.05){vec2 p=v.xz/(v.y+.3)*140.;c+=step(.9975,h1(floor(p)))*smoothstep(.45,.1,length(fract(p)-.5))*.22*v.y*v.y;}c+=vec3(.10,.075,.055)*uNight*pow(1.-max(v.y,0.),5.);
@@ -89,6 +105,7 @@ gl_FragColor=vec4(c,1.);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }`}));dome.renderOrder=-11;dome.frustumCulled=false;scene.add(dome);begin(dome.material,0)
+behind=!programs(dome.material)[0]?.isReady() // ready at once: this browser stops and waits for a program instead (or still has it from last time)
 export const day={night:false,changed(){}}
 export function setTime(n){day.night=n;U.uNight.value=n?1:0;const az=(n?150:221)*Math.PI/180,el=(n?48:45)*Math.PI/180;sunDir.set(Math.sin(az)*Math.cos(el),Math.sin(el),-Math.cos(az)*Math.cos(el))
   U.uSunC.value.set(...(n?[.5,.6,.85]:[1.6,1.25,.85]));U.uTop.value.set(...(n?[.006,.012,.035]:[.10,.27,.62]));U.uHor.value.set(...(n?[.055,.05,.075]:[.62,.74,.90]))

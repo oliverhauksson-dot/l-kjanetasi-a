@@ -1,6 +1,6 @@
 // The ground, in flat layers: water, asphalt, lanes, crossings, kerbs, pavements, parks (the numbers say which lies on top).
 // The top layer is drawn first and marks its dots, so every dot is worked out once and nothing flickers from high up.
-import {T,U,mat,scene,nap,hash,touch,P2} from './core.js?2'
+import {T,U,mat,I4,B4,scene,nap,hash,touch,P2} from './core.js?2'
 const TILE=1024,OVER={depthFunc:T.AlwaysDepth,depthWrite:true,stencilWrite:true,stencilRef:1,stencilFunc:T.NotEqualStencilFunc,stencilZPass:T.ReplaceStencilOp}
 export const REACH=[] // tiles that are switched off when they are far away
 class Mesh{ // collects corners per tile, so that only the tiles in view are drawn
@@ -46,8 +46,8 @@ const PAVE=`float px=length(fwidth(vW.xz));ao=mix(open(vW),1.,.12);float a=vG.x;
     if(px<.05){float k=1.-smoothstep(.015,.05,px);vec2 gq=vW.xz/.31,gi=floor(gq),gf=(fract(gq)-.2-.6*vec2(h1(gi+2.),h1(gi+4.)))*.31;c*=1.-.42*k*step(.72,h1(gi+9.))*smoothstep(.026,.018,length(gf));float cr=vn(vW.xz*.8+vn(vW.xz*3.)*.6);c*=1.-.35*k*(1.-smoothstep(.0,.006,abs(cr-.5)))*step(.80,h1(i+3.7));}`
 const kerbM=`vec3 kc=vec3(.40,.395,.38)*(.82+.3*vn(vW.xz*3.)+.12*vn(vW.xz*30.));`
 const LOOK={};for(const[k,o]of Object.entries({
-  water:{fb:WATER},
-  far:{fb:`ao=open(vW);diffuseColor.rgb=vec3(.27,.27,.26)*(.75+.4*fb(vW.xz*.03));`},
+  water:{of:{},fb:WATER},
+  far:{on:null,fb:`ao=open(vW);diffuseColor.rgb=vec3(.27,.27,.26)*(.75+.4*fb(vW.xz*.03));`},
   green:{fb:GREEN},
   road:{fh:ASPHALT+TOWNGLOW,fb:`float px=length(fwidth(vW.xz));ao=open(vW);vec3 c=asphalt(vW.xz,px);diffuseColor.rgb=c;glow=c*vec3(1.,.66,.34)*farGlow(vW)*.8;`},
   pave:{vh:'attribute vec2 aG;flat varying vec2 vG;\n',vb:'vG=aG;',fh:'flat varying vec2 vG;\n'+TOWNGLOW,fb:PAVE+`diffuseColor.rgb=c;glow=c*vec3(1.,.66,.34)*farGlow(vW)*.35;`},
@@ -60,7 +60,7 @@ const LOOK={};for(const[k,o]of Object.entries({
   edgey:{fb:`ao=open(vW);diffuseColor.rgb=mix(vec3(.13),vec3(.60,.38,.045),.45+.55*smoothstep(.25,.6,fb(vW.xz*2.3)));`},
   kerbside:{fb:kerbM+`ao=open(vW)*(vW.y<-.05?.6:.75);diffuseColor.rgb=kc*(vW.y<-.05?.6:.86);`},
   lip:{vh:'attribute float aG;varying float vG;\n',vb:'vG=aG;',fh:'varying float vG;\n',fb:kerbM+`ao=mix(open(vW),1.,.12);float px=fwidth(vG);diffuseColor.rgb=kc*1.05*(1.-.4*bar(vG,.88,1.05,px)*(1.-smoothstep(.2,.8,px)));`},
-  lane:{vh:'attribute vec4 aG,aH;attribute vec4 aK,aE;varying vec4 vG,vE;flat varying vec4 vH,vK;\n',vb:'vG=aG;vH=aH;vK=aK;vE=aE;',fh:'varying vec4 vG,vE;flat varying vec4 vH,vK;uniform sampler2D uPaint;\n'+ASPHALT+TOWNGLOW+`vec2 gX,gY;float ink(float i,vec2 q,float w,float l){if(q.x<0.||q.x>1.||q.y<0.||q.y>1.)return 0.;vec2 s=vec2(1./(8.*w),1./l);return textureGrad(uPaint,vec2((i+q.x)/8.,q.y),gX*s,gY*s).r;}
+  lane:{of:{normal:I4,aE:B4},vh:'attribute vec4 aG,aH;attribute vec4 aK,aE;varying vec4 vG,vE;flat varying vec4 vH,vK;\n',vb:'vG=aG;vH=aH;vK=aK;vE=aE;',fh:'varying vec4 vG,vE;flat varying vec4 vH,vK;uniform sampler2D uPaint;\n'+ASPHALT+TOWNGLOW+`vec2 gX,gY;float ink(float i,vec2 q,float w,float l){if(q.x<0.||q.x>1.||q.y<0.||q.y>1.)return 0.;vec2 s=vec2(1./(8.*w),1./l);return textureGrad(uPaint,vec2((i+q.x)/8.,q.y),gX*s,gY*s).r;}
 uniform sampler2D uSlots;uniform vec3 uPark;uniform vec4 uSim;vec3 cGlow;
 // a car seen from far above: body, glass, a dark rim on the road. p: metres to the side and to the front of its middle
 vec4 topCar(vec3 c,vec2 p,float len,vec3 col,float px,float py){float b=bar(p.x,-.92,.92,px)*bar(p.y,-len*.5,len*.5,py),g=bar(p.x,-.74,.74,px)*(bar(p.y,len*.10,len*.24,py)+bar(p.y,-len*.40,-len*.29,py)),sh=bar(p.x,-1.25,1.25,px+.3)*bar(p.y,-len*.5-.35,len*.5+.35,py+.3);return vec4(mix(c*(1.-.55*sh),mix(col*(.8+.25*bar(p.y,-len*.29,len*.10,py)),vec3(.03,.035,.045),g*.9),b),b);}
@@ -107,8 +107,8 @@ vec3 carTint(float r,float q){return r<.17?vec3(.92,.43,.005):r<.42?vec3(.012):r
   bed:{vh:'attribute vec4 aG;varying vec4 vG;\n',vb:'vG=aG;',fh:'varying vec4 vG;\n',fb:`vec2 q=vG.xy,z=vG.zw;float px=length(fwidth(vW.xz)),in_=bar(q.x,.05,z.x-.05,px)*bar(q.y,.05,z.y-.05,px),n=vn(vW.xz*7.),m=vn(vW.xz*31.);ao=mix(open(vW),1.,.12);vec3 c=mix(vec3(.105,.08,.058),vec3(.16,.125,.09),n)*(.75+.5*m);float gr=smoothstep(.62,.72,vn(vW.xz*2.1+z))*.8;c=mix(c,vec3(.10,.17,.05)*(.6+.8*m),gr);diffuseColor.rgb=mix(vec3(.20,.195,.185),c,in_);`},
   ramp:{vh:'attribute vec3 aG;varying vec3 vG;\n',vb:'vG=aG;',fh:'varying vec3 vG;\n',fb:`float px=length(fwidth(vW.xz));ao=mix(open(vW),1.,.12);float x=vG.x,y=vG.y;vec3 c=vec3(.42,.415,.40)*(.82+.2*fb(vW.xz*.7)+.12*vn(vW.xz*30.)*(1.-smoothstep(.02,.08,px)));float pl=bar(x,-.62,.62,px)*bar(y,.10,.72,px);vec3 pc=(vG.z<.55?vec3(.085,.088,.09):vec3(.26,.075,.05))*(.8+.3*vn(vW.xz*3.));vec2 d=(fract(vec2(x,y)/.06)-.5);pc*=1.+.5*smoothstep(.34,.22,length(d))*(1.-smoothstep(.01,.03,px));c=mix(c,pc,pl);c*=1.-.35*max(bar(abs(x),.98,1.0,px),bar(y,1.62,1.65,px));diffuseColor.rgb=c;`},
   path:{fb:`ao=mix(open(vW),1.,.3);diffuseColor.rgb=vec3(.30,.285,.26)*(.8+.35*fb(vW.xz*1.3));`},
-  rim:{set:null,side:T.DoubleSide,fb:`ao=open(vW);diffuseColor.rgb=vec3(.40,.39,.36)*(.8+.3*vn(vW.xz*2.)+.15*vn(vW.xz*19.));`}
-}))LOOK[k]=mat({key:k,on:0,set:OVER,...o})
+  rim:{of:{},set:null,side:T.DoubleSide,fb:`ao=open(vW);diffuseColor.rgb=vec3(.40,.39,.36)*(.8+.3*vn(vW.xz*2.)+.15*vn(vW.xz*19.));`}
+}))LOOK[k]=mat({key:k,on:0,of:{normal:I4},set:OVER,...o})
 export async function ground(D,N){
   U.uPaint.value=paintSheet();const V2=(x,y)=>new P2(x,y)
   // sea
