@@ -1,14 +1,13 @@
-// PCM is embedded so the game also works offline from file://.
+// The recordings are in a script (sounds.js), so the game also works offline from file://. It comes after the start screen
+// (controls.js). Who has started before it is there hears the jump and the wind from that moment on, and the rest right away.
 function createDropAudio(){
  let context,output,buffers,wind,volume,filter,pan,clip,origin;
  // arcade:sound is the sound button of the whole site ('0' is off), so Wingsuit starts the way the player left it there.
  let muted=(()=>{try{return localStorage.getItem('arcade:sound')==='0'}catch{return false}})();
  let whistle,whistleLevel,caveSend;
  let fallsLevel,fallsPan,fallsFilter;
- function init(){
-  if(!window.AudioContext)return;
-  if(context){context.resume();return}
-  context=new AudioContext();
+ function unpackRecordings(){
+  if(typeof recordings==='undefined')return;
   buffers=recordings.map(encoded=>{
    const pcm=new Int16Array(Uint8Array.from(atob(encoded),c=>c.charCodeAt(0)).buffer,44);
    const buf=context.createBuffer(2,pcm.length/2,32000);
@@ -18,11 +17,16 @@ function createDropAudio(){
    }
    return buf
   });
+  wind=context.createBufferSource();wind.buffer=buffers[1];wind.loop=true;wind.connect(filter);wind.start()
+ }
+ function init(){
+  if(!window.AudioContext)return;
+  if(context){context.resume();return}
+  context=new AudioContext();
   output=context.createGain();output.gain.value=muted?0:.65;output.connect(context.destination);
-  wind=context.createBufferSource();wind.buffer=buffers[1];wind.loop=true;
   filter=context.createBiquadFilter();filter.type='lowpass';filter.Q.value=.35;
   pan=context.createStereoPanner();volume=context.createGain();volume.gain.value=0;
-  wind.connect(filter).connect(pan).connect(volume).connect(output);wind.start();
+  filter.connect(pan).connect(volume).connect(output);unpackRecordings();
   // Narrow-band air noise gives the whistle a little natural variation.
   const breeze=context.createBufferSource();
   breeze.buffer=context.createBuffer(1,64000,32000);
@@ -92,7 +96,7 @@ function createDropAudio(){
  }
  function cue(offset){
   if(clip){clip.stop();clip.disconnect();clip=null}
-  if(offset===null)return;
+  if(offset===null||!buffers)return;
   clip=context.createBufferSource();clip.buffer=buffers[0];clip.connect(output);origin=context.currentTime-offset;clip.start(0,offset)
  }
  function transition(next,prior,time){
@@ -103,6 +107,7 @@ function createDropAudio(){
  }
  function update(state,t,speed,bank,tuck,dive=0,inside=false,falls=null){
   if(!context)return;
+  if(!buffers)unpackRecordings();
   const now=context.currentTime;
   const distance=state==='fly'&&falls?falls.distance:Infinity;
   const proximity=Math.max(0,1-distance/180)/(1+distance/37);
@@ -110,14 +115,14 @@ function createDropAudio(){
   fallsFilter.frequency.setTargetAtTime(940+9400*proximity,now,.12);
   fallsPan.pan.setTargetAtTime((falls?.pan||0)*.73,now,.1);
   caveSend.gain.setTargetAtTime(state==='fly'&&inside?1:0,now,.07);
-  if(state==='intro'&&clip&&Math.abs(t-(now-origin))>.135)cue(t);
+  if(state==='intro'&&(!clip||Math.abs(t-(now-origin))>.135))cue(t);
   const v=Math.min(1,(speed||0)/85);
   const rush=Math.max(0,Math.min(1,((speed||0)-19)/78));
   whistle.frequency.setTargetAtTime(460+1190*rush,now,.1);
   whistleLevel.gain.setTargetAtTime(state==='fly'?dive*rush*.76:0,now,.085);
   const level=state==='fly'?(.95+v*1.23)*(1-.21*tuck):state==='crash'?.32*Math.exp(-t*.6):0;
   volume.gain.setTargetAtTime(level,now,state==='fly'&&clip?.19:.065);
-  wind.playbackRate.setTargetAtTime(.73+.64*v,now,.12);
+  wind?.playbackRate.setTargetAtTime(.73+.64*v,now,.12);
   filter.frequency.setTargetAtTime(1650+v*7800,now,.12);
   pan.pan.setTargetAtTime((bank||0)*.24,now,.09)
  }

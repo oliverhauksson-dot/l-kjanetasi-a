@@ -4,8 +4,9 @@
 // - arcade:progress: it counts as tried, for the badges Explorer and Collector (js/progress.js).
 // - arcade:recent: it shows in Recently played (js/sidebar.js).
 (()=>{
-  // One of the many files of the city did not arrive: say so, instead of loading for ever.
-  addEventListener('error',e=>{const m=document.getElementById('msg');if(m&&e.target&&e.target.type==='module')m.textContent='The map did not load. Check your connection and open the page again.'},true)
+  // One of the many files of the city did not arrive: say so, instead of loading for ever. Only the city's own files count: outside
+  // Europe Cloudflare puts a counter (also a module) in every page, the browser doesn't let it in, and the city loads fine without it.
+  addEventListener('error',e=>{const m=document.getElementById('msg'),f=e.target;if(m&&f&&f.type==='module'&&/\/manhattan\//.test(f.src))m.textContent='The map did not load. Check your connection and open the page again.'},true)
   const ID='manhattan',API=/(^|\.)jurtu\.com$/.test(location.hostname)?'https://pocketarcade.net':''
   const read=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}}
   const was=read('arcade:recent',[]);write('arcade:recent',[ID,...(Array.isArray(was)?was:[]).filter(g=>typeof g=='string'&&g!=ID)].slice(0,12))
