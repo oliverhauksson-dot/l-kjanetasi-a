@@ -14,7 +14,7 @@
 {% for s in site.data.stories %}  <url><loc>https://jurtu.com/stories/{{ s.id }}.html</loc><lastmod>{{ s.updated }}</lastmod><image:image><image:loc>https://jurtu.com/images/stories/{{ s.id }}.jpg</image:loc></image:image></url>
 {% endfor %}  <url><loc>https://jurtu.com/about.html</loc><lastmod>2026-12-28</lastmod></url>
   <url><loc>https://jurtu.com/privacy.html</loc><lastmod>2026-12-28</lastmod></url>
-  <url><loc>https://jurtu.com/whats-new.html</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://jurtu.com/whats-new.html</loc><lastmod>2026-12-31</lastmod></url>
   <url><loc>https://jurtu.com/contact.html</loc><lastmod>2026-12-24</lastmod></url>
   <url><loc>https://jurtu.com/terms.html</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://jurtu.com/utlendingaleikurinn/</loc><lastmod>2026-12-17</lastmod></url>
