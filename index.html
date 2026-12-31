@@ -336,7 +336,15 @@
       <button class="back" id="bback">◀ FRONTPAGE</button>
       <h2>Leaderboard</h2>
     </div>
-    <div class="tabs" id="btabs" aria-label="Pick a board"></div>
+    <!-- The games: a search bar (js/boardpick.js), and a button for every board (js/arcade.js makes them). On a phone this is a side panel. -->
+    <div class="bgames" id="bgames">
+      <div class="gsearch" role="search">
+        <label for="bsearch" class="sr">Search games</label>
+        <input type="search" id="bsearch" maxlength="40" placeholder="Search games…" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="go">
+      </div>
+      <p class="bnone" id="bnone" role="status" hidden>No games match "<b></b>".<span hidden> Did you mean:</span></p>
+      <div class="tabs" id="btabs" aria-label="Pick a board"></div>
+    </div>
     <div class="lb wide" id="blist" aria-live="polite"></div>
   </section>
 
