@@ -3,8 +3,8 @@
      The icon is a real file (not drawn inside the page), so Google and Bing can fetch it and show it beside the site in search results.
      A page with little of its own to read passes ads="off", because Google's rules don't allow ads there: 404.html, the
      quiz pages (mostly lists of numbers), the list of guides, Contact, Terms, Privacy and Útlendingaleikurinn.
-     A page without the menu (_includes/nav.html) passes side="off", so it doesn't load the look and code of the sidebar and the
-     search bar, nor the Talk to Jurtu button (js/talk.js), the private chat with the owner of the site. -->
+     A page without the menu (_includes/nav.html) passes side="off", so it doesn't load the sidebar's look and code, nor the
+     Talk to Jurtu button (js/talk.js), the private chat with the owner of the site. -->
 <link rel="icon" href="{{ include.root }}icons/icon-192.png" type="image/png" sizes="192x192">
 <link rel="icon" href="{{ include.root }}icons/favicon.svg" type="image/svg+xml">
 <link rel="manifest" href="{{ include.root }}manifest.webmanifest">
@@ -20,7 +20,5 @@
 <script async src="https://plausible.io/js/pa-ox2vORn5nT5_muIE5Je-V.js"></script>
 {% unless include.side == "off" %}<link rel="stylesheet" href="{{ include.root }}css/sidebar.css?v={{ site.time | date: '%s' }}">
 <script src="{{ include.root }}js/sidebar.js?v={{ site.time | date: '%s' }}" defer></script>
-<link rel="stylesheet" href="{{ include.root }}css/search.css?v={{ site.time | date: '%s' }}">
-<script src="{{ include.root }}js/search.js?v={{ site.time | date: '%s' }}" defer></script>
 <script src="{{ include.root }}js/talk.js?v={{ site.time | date: '%s' }}" defer></script>{% endunless %}
 {% unless include.ads == "off" %}<script async data-ad-frequency-hint="120s" src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2098088933955391" crossorigin="anonymous"></script>{% endunless %}

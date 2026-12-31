@@ -3,10 +3,10 @@
    - Remembers the games played on this device, newest first ("arcade:recent"), for Recently played.
    - Front page: a category link (href="#sports", data-cat="sports") shows only the game cards whose data-cats has
      that name (_includes/cards.html), under a heading. The address becomes jurtu.com/#sports, so it can be shared, and
-     the browser's Back button goes back to all games.
+     the browser's Back button goes back to all games. Typing in the search box searches all games again.
      #recent and #new work the same way, from this device's played games and the cards' data-new date.
    - Other pages link to the front page with #sports, #leaderboard, #badges, #random, #search, #daily or #tv,
-     and this file does the rest when the front page opens. On a page with a search bar, Search games goes to that one. */
+     and this file does the rest when the front page opens. */
 (() => {
   const side = document.getElementById('side');
   if (!side) return;
@@ -14,7 +14,6 @@
   const root = document.documentElement;
   const btn = $('sidebtn'), dim = $('sidedim');
   const phone = matchMedia('(max-width: 759px)');
-  const track = (item) => { if (window.track) window.track('sidebar', { item }); };
   const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   /* ---------- Phones: open and close ---------- */
@@ -73,20 +72,19 @@
     .then((r) => (r.ok ? r.json() : {})).then((d) => { if (!d.ok) return; there(); localStorage.setItem('arcade:rivals-on', '1'); }).catch(() => {});
 
   const menu = $('menu'), home = $('home');
-  const front = !!(menu && home), box = $('gsearch'); // box: the search bar (js/search.js).
-  // Every link closes the sidebar on a phone. On other pages the links simply go to the front page, except Search games.
+  const front = !!(menu && home);
+  // Every link closes the sidebar on a phone. On other pages the links simply go to the front page.
   side.addEventListener('click', (e) => {
     const a = e.target.closest('a');
     if (!a) return;
     // On a tablet or small laptop the slim bar stays open while a link in it has the focus, so a click lets go of it.
     if (phone.matches) setOpen(false); else if (e.detail) a.blur(); // e.detail is 0 for the keyboard, which keeps its place.
     if (front) go(a, e);
-    else if (a.dataset.side === 'search' && box && !(e.ctrlKey || e.metaKey || e.shiftKey)) { e.preventDefault(); track('search'); box.focus(); }
   });
   if (!front) return;
 
   /* ---------- Front page ---------- */
-  const head = $('cathead'), none = $('catnone'), chips = $('chips');
+  const head = $('cathead'), none = $('catnone'), box = $('gsearch'), chips = $('chips');
   const boards = $('boards'), profile = $('profile');
   const today = new Date().toISOString().slice(0, 10); // The same day js/popular.js uses for data-new.
   const cats = () => [...side.querySelectorAll('a[data-cat]')];
@@ -167,6 +165,7 @@
   }
   const plain = () => location.pathname.replace(/^\/{2,}/, '/') + location.search; // '//games' would be read as the name of another site.
   const hashKey = (h) => { try { return decodeURIComponent(h.slice(1)); } catch (e) { return ''; } };
+  const track = (item) => { if (window.track) window.track('sidebar', { item }); };
 
   // What a #name in the address does. Lists stay in the address; the rest happen once and the #name goes away.
   function act(key, how) {
@@ -183,7 +182,7 @@
       return;
     }
     toGames();
-    if (how !== 'back') clearSearch(); // Closing a game ('back') keeps what is in the search bar.
+    if (how !== 'back') clearSearch(); // Home, Daily and TV are hidden while searching. Closing a game ('back') keeps the search.
     const search = box && box.closest('.gsearch');
     if (catLink(key)) {
       // The search box, the category buttons and the heading come to the top, with the games right under them.
@@ -226,6 +225,8 @@
   $('catall').addEventListener('click', (e) => go(e.currentTarget, e, 'all'));
   // The "All" links of the rows of games on the front page (js/shelves.js), and any other link marked data-go.
   home.addEventListener('click', (e) => { const a = e.target.closest('a[data-go]'); if (a) go(a, e); });
+  // Searching looks through every game, so a picked category lets go.
+  if (box) box.addEventListener('input', () => { if (current && box.value) { history.replaceState(history.state, '', plain()); show(''); } });
   // The browser's Back and Forward buttons move between the categories.
   const talkStep = (e) => { const t = window.JurtuTalk; return !!(t && t.box && t.box.back(e)); }; // Only the chat window (js/talk-box.js) was closed.
   window.addEventListener('popstate', (e) => { if (!talkStep(e)) act(hashKey(location.hash), 'back'); });
