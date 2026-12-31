@@ -24,7 +24,7 @@
      where they were last heard of (by their speed), so they line up with what their owner sees. Crashes: each phone pushes
      only its own car when it touches a friend's car, so both players feel the hit. See "Racing friends" further down. */
 (() => {
-  const { ctx, C, clamp, font, setScore, over, sfx } = Arcade;
+  const { ctx, C, clamp, font, setScore, over, sfx, ready3d = (r) => (r ? 1 : 0), bar3d = () => {} } = Arcade;
 
   let T = null, failed = false;
   const here = typeof document !== 'undefined' && document.currentScript ? document.currentScript.src : (typeof location !== 'undefined' ? location.href : '');
@@ -1130,31 +1130,38 @@
     draw() {
       if (window.GP_NO_3D) return;
       if (!R && T && !failed) initRenderer();
-      if (!R) return this.loading(failed ? "3D DIDN'T LOAD" : 'LOADING...', failed);
+      if (!R) return this.loading(failed ? "3D DIDN'T LOAD" : 'LOADING...', failed, failed ? 0 : ready3d());
       const want = MENUS.has(this.phase) ? this.ti : this.tr ? TRACKS.indexOf(this.tr.def) : this.ti;
+      const building = 'BUILDING ' + TRACKS[want].name.toUpperCase() + '...';
       if (!S || S.ti !== want) {
         // Building a track takes a moment: show a loading screen for one frame first.
-        if (this.buildAsk !== want) { this.buildAsk = want; return this.loading('BUILDING ' + TRACKS[want].name.toUpperCase() + '...'); }
+        if (this.buildAsk !== want) { this.buildAsk = want; return this.loading(building, false, ready3d()); }
         buildScene(track(want), want);
       }
+      const on = ready3d(R, S.scene, S.cam, () => this.picture()); if (on < 1) return this.loading(building, false, on);
       this.ui = [];
+      this.picture();
       if (MENUS.has(this.phase)) {
-        this.menuCam(); renderScene();
         if (this.phase === 'menu') this.menu(); else if (this.phase === 'friends') this.friendsMenu(); else if (this.phase === 'join') this.joinMenu(); else this.roomMenu();
         return;
       }
-      syncCars(this);
-      this.camera();
-      renderScene(this);
       if (this.phase === 'results') { this.results(); return; }
       this.hud();
       this.sound();
     },
-    loading(text, bad) {
+    // The 3D picture: the chosen track behind a menu, or the race.
+    picture() {
+      if (MENUS.has(this.phase)) { this.menuCam(); renderScene(); return; }
+      syncCars(this);
+      this.camera();
+      renderScene(this);
+    },
+    loading(text, bad, on) {
       ctx.fillStyle = '#060b1f'; ctx.fillRect(0, 0, W, H);
       ctx.fillStyle = C.ink; ctx.font = font(12); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText(text, W / 2, H / 2);
       if (bad) { ctx.font = font(8); ctx.fillStyle = C.muted; ctx.fillText(T ? 'This device can\'t show 3D games' : 'Check your connection and try again', W / 2, H / 2 + 24); }
+      else bar3d(on, W / 2, H / 2 + 22);
     },
     // Menu background: a slow flight round the chosen track.
     menuCam() {

@@ -8,7 +8,7 @@
    (chunks) that are made just ahead of you and thrown away behind you.
    Units are metres. d is how far down the mountain, x is left/right. In three.js, z = -d. */
 (() => {
-  const { ctx, rand, clamp, font, sfx, setScore, over, tween, banner } = Arcade;
+  const { ctx, rand, clamp, font, sfx, setScore, over, tween, banner, ready3d = (r) => (r ? 1 : 0), bar3d = () => {} } = Arcade;
   const THREE_URL = new URL('../vendor/three.module.min.js', document.currentScript.src).href;
   let T = null, failed = false;
   // Asked for again each time the game is opened, until it is there. The ?again is for browsers that remember a failed import.
@@ -877,10 +877,12 @@
     });
     sjBoard.draw(null);
     const boards = {};
-    const distBoard = (txt, c) => boards[txt] || (boards[txt] = textCanvas(256, 128, (g) => {
-      g.fillStyle = c; g.fillRect(0, 0, 256, 128); g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold 72px sans-serif'; g.fillText(txt, 128, 68);
-    })).mat;
-    for (const k of Object.keys(boards)) boards[k].draw();
+    const distBoard = (txt, c) => {
+      if (!boards[txt]) (boards[txt] = textCanvas(256, 128, (g) => {
+        g.fillStyle = c; g.fillRect(0, 0, 256, 128); g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold 72px sans-serif'; g.fillText(txt, 128, 68);
+      })).draw();
+      return boards[txt].mat;
+    };
 
     S = { renderer, scene, camera, hemi, sun, lamp, sky, skyMat, stars, aurora, auroraMat, peaks, ranges, tiles, trees, forest, rocks, coins, flags, rampMat, railMat, legMat, bannerMat, bannerSide, banners, railMat2, tubeMat, handMat, fencePosts, fenceNet, lightPoles, lampMat, lamps, glow, towers, cables, chairs, boothGlow, boothGlow2, wallMat, crowdBody, crowdHead, speakers, feats: [], skier, blob, tracks, spray, sparks, flakes, box1, icicle, clock, spire, houseMat, winMat, bulbMat, smoke, snowmen, cableMat, iceMat, starMat, treeMat, sjBoard, distBoard: (t, c) => { const m = distBoard(t, c); boards[t].draw(); return m; }, sjMesh: null, built: '', sparkle, q: 2, lag: 1 / 60, watch: 0, last: null };
     setQuality(lastQ);
@@ -1588,7 +1590,7 @@
       if (!this.locker && g !== this.gateBeep) { this.gateBeep = g; if (g > 0 && g < 4) snd.note(g === 1 ? 660 : 520, 0.12, 'square', 0.03); }
     },
     drop() {
-      if (this.go || !S) return;
+      if (this.go || !S || !S.on) return;
       if (this.locker) this.closeLocker();
       this.go = true; this.v = 4; this.t = 0; snd.note(880, 0.3, 'square', 0.035);
     },
@@ -2096,7 +2098,7 @@
     },
 
     update(dt) {
-      if (!S || S.lost) return; // Still downloading the 3D engine: the gate stays shut until there is something to see.
+      if (!S || !S.on || S.lost) return; // The 3D engine is still on its way or getting ready: the gate stays shut until there is something to see.
       if (!this.go) { this.gateUpdate(dt); this.moveBits(dt); return; }
       this.t += dt;
       if (this.crash) {
@@ -2649,8 +2651,9 @@
     draw() {
       if (T && !S && !failed) initScene();
       if (S && S.lost) { this.drawLoading('3D IS COMING BACK...', ''); return; }
-      if (!S) { this.drawLoading(!failed ? 'LOADING 3D...' : T ? 'SORRY, YOUR BROWSER' : '3D DIDN\'T LOAD', !failed ? '' : T ? 'CAN\'T SHOW 3D GAMES' : 'CHECK YOUR CONNECTION'); return; }
-      if (!this.cam) this.moveBits(0);
+      if (S && !this.cam) this.moveBits(0);
+      const on = failed ? 0 : ready3d(S && S.renderer, S && S.scene, S && S.camera, () => this.sync()); if (S) S.on = on === 1;
+      if (on < 1) { this.drawLoading(!failed ? 'LOADING 3D...' : T ? 'SORRY, YOUR BROWSER' : '3D DIDN\'T LOAD', !failed ? '' : T ? 'CAN\'T SHOW 3D GAMES' : 'CHECK YOUR CONNECTION'); if (!failed) bar3d(on, W / 2, H / 2 + 22); return; }
       this.sync();
       ctx.save();
       if (this.shake > 0 && !Arcade.calm()) ctx.translate(rand(-1, 1) * this.shake * 8, rand(-1, 1) * this.shake * 6);
