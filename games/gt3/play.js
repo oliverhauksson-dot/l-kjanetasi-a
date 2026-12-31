@@ -349,7 +349,8 @@ function turnOf(now){
 // when they come into view for the first time.
 let warming=null,warmed=false;
 async function warmUp(){
- for(let i=0;i<40&&phase==='lobby'&&$('session').value!=='solo'&&eventGrid.some(o=>o.id!==7&&opponents[o.id]?.name!==o.model);i++)await breath(); // menu.js puts the rivals together.
+ // The rivals belong to it too. The lobby puts them together, but maybe it has no picture yet.
+ for(let i=0;i<600&&phase==='lobby'&&(!rivalsReady||menu.rivals());i++)await breath();
  const lights=[],things=[],stage=new T.Scene(),eye=new T.PerspectiveCamera(90,1,.1,9000),size=new T.Vector4();eye.layers.enableAll();
  scene.traverse(o=>{if(o.isLight)lights.push(o);else if(o.material)things.push(o)});
  for(let i=0;i<things.length;i+=12)await prepare({traverse:use=>things.slice(i,i+12).forEach(use),traverseVisible(){}});

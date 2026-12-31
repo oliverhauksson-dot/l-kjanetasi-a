@@ -93,11 +93,13 @@ const menu=(()=>{
   if(!rolling||activeBody!==choice.value)return; // It is still on its way.
   roll*=Math.exp(-elapsed*4.2);if(roll>-.004){roll=0;rolling=false}
  }
- // The rivals are put together behind the menu, one in each picture. So START has nothing to wait for.
+ // The rivals are put together behind the menu, one in each picture, and the graphics chip makes their shaders. So START has nothing to
+ // wait for. The answer is whether there was one to make.
  function rivals(){
-  if(!rivalsReady||$('session').value==='solo')return;
+  if(!rivalsReady||$('session').value==='solo')return false;
   const next=eventGrid.find(o=>o.id!==7&&opponents[o.id]?.name!==o.model);
-  if(next){buildRivals([next]);opponents[next.id].visible=false}
+  if(next){buildRivals([next]);opponents[next.id].visible=false;prepare(opponents[next.id])}
+  return !!next
  }
  let shadows=0;
  function set(elapsed){
@@ -126,7 +128,7 @@ const menu=(()=>{
  for(const end of ['pointerup','pointercancel','lostpointercapture'])view.addEventListener(end,e=>{if(drag?.id===e.pointerId){spin=e.timeStamp-drag.t>90?0:clamp(spin,-5,5);drag=null}});
 
  return {
-  calm,tab,key,arrive,set,draw,
+  calm,tab,key,arrive,set,draw,rivals,
   // In every picture of the loop, also while "Choose your car" covers the lobby.
   turn(){gamepad();rivals()},
   // The first time, and every time a race is left: the camera comes from close by.

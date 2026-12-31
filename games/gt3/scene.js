@@ -12,8 +12,18 @@ const scene=new T.Scene(),cam=new T.PerspectiveCamera(62,1,.045,4700);for(const 
 const renderer=new T.WebGLRenderer({canvas:$('view'),antialias:false,powerPreference:'high-performance'});
 resize();addEventListener('resize',resize);
 // Makes the shaders of a thing before it is seen, all at the same time where the browser can, so that nothing stands still for them.
+// The answer comes when they are ready. (The compileAsync of three.js fails if a material is thrown away while it waits.)
 const atOnce=!!renderer.getContext().getExtension('KHR_parallel_shader_compile');
-function prepare(thing){if(atOnce)return renderer.compileAsync(thing,cam,scene);renderer.compile(thing,cam,scene);return Promise.resolve()}
+function prepare(thing){
+ const made=renderer.compile(thing,cam,scene);
+ return new Promise(done=>{
+  const look=()=>{
+   for(const m of made)if(renderer.properties.get(m).currentProgram?.isReady()!==false)made.delete(m);
+   if(atOnce&&made.size)setTimeout(look,10);else done()
+  };
+  look()
+ })
+}
 scene.background=new T.Color(0xc3d9e6);scene.fog=new T.FogExp2(0xadbccb,.00068);
 scene.add(new T.HemisphereLight(0xdceaff,0x9e8690,1.11));
 const sun=new T.DirectionalLight(0xfff0da,3.55);scene.add(sun,sun.target);
