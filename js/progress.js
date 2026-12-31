@@ -335,7 +335,7 @@
       if (secret && !has) { icon = '❓'; title = 'Secret badge'; how = 'Find it!'; }
       const t = el('div', 'pbadge' + (has ? ' got' : ''));
       t.append(el('span', 'ticon', icon), el('b', '', title), el('span', '', how));
-      if (has) t.append(el('em', '', 'Earned ' + new Date(P.badges[bid]).toLocaleDateString('en', { month: 'short', day: 'numeric' })));
+      if (has) t.append(el('em', '', 'Earned ' + new Date(P.badges[bid]).toLocaleDateString(document.documentElement.lang, { month: 'short', day: 'numeric' })));
       t.title = has ? 'Earned!' : 'Not yet: ' + how;
       grid.appendChild(t);
     });

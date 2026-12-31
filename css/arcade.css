@@ -676,6 +676,8 @@ html.lock:has(#ov[hidden]) .toast.in { opacity: 0; } /* Not over a game that is 
   .lbname input.pin { flex: 1 1 0; width: 0; }
 }
 .marquee h1 .tagline { width: 31.2em; max-width: 100%; padding-right: 20.5%; } /* 30 letters at 1.04em each */
+html[lang="es"] .marquee h1 .tagline { width: auto; padding-right: 0; } /* The Spanish line is a bit longer. */
+@media (max-width: 343px) { html[lang="es"] .marquee h1 .tagline { font-size: 8.6px; letter-spacing: 0; } } /* On the narrowest phones it would end behind Jurtu (js/mascot.js). */
 .daily > div:not(.who) > .dtag { word-spacing: .73em; } /* these two lines have many spaces, and a pixel space was a whole letter wide */
 .party .dtag { word-spacing: .62em; }
 .daily .dwords { padding-right: 6%; }
@@ -940,6 +942,7 @@ html:root .marquee h1.lit { background: none; filter: none; }
 .facepick button[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--gold), 0 0 18px -3px var(--gold); }
 .facepick button:focus-visible { outline: 3px solid var(--amber); outline-offset: 4px; }
 .facepick .new::after { content: "NEW"; position: absolute; left: 50%; bottom: -5px; transform: translateX(-50%); padding: 5px 8px 4px; border-radius: 99px; font: 9px/1 var(--display); color: #1c1300; background: var(--gold); box-shadow: 0 0 0 3px #0b0e1c; }
+html[lang="es"] .facepick .new::after { content: "NUEVO"; }
 @media (hover: hover) { .facepick button:hover { transform: scale(1.06); } }
 .signin-pop.pic-pop .sbox { grid-template-columns: minmax(0, 1fr); }
 .pic-pop .slead { margin-bottom: 2px; }
@@ -1083,6 +1086,7 @@ html.touchui .game.full .hud .sound[aria-pressed="false"] { background-image: ur
 html.touchui .game.full .hud .pausebtn[hidden] { display: none; }
 html.touchui .game.full .hud .back:active, html.touchui .game.full .hud .sound:active, html.touchui .game.full .hud .pausebtn:active { background-color: rgba(255, 255, 255, .2); }
 html.touchui .game.full .hud h2 { order: 1; flex: 1 1 0; min-width: 0; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html.touchui[lang="es"] .game.full .hud h2 { line-height: 1.2; max-height: 2.4em; white-space: normal; } /* Spanish names are longer, and may take two lines. */
 html.touchui .game.full .hud .stat { order: 2; flex: none; gap: 3px; }
 html.touchui .game.full .hud .stat span { font-size: 9px; letter-spacing: 0; white-space: nowrap; }
 html.touchui .game.full .hud .stat b { font-size: 14px; }
@@ -1310,6 +1314,7 @@ html:not(.row-recent) .w-recent, .no-trending .w-trending, .no-new .w-new { disp
     content: "PICK A GAME"; position: absolute; top: 27px; left: 16px;
     font: 11px/1 var(--display); letter-spacing: 1px; color: var(--gold);
   }
+  html[lang="es"] .boards #btabs::before { content: "ELIGE UN JUEGO"; }
   .boards #btabs button {
     flex: none; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 50px; padding: 5px 10px 5px 6px;
     font-size: 10px; line-height: 1.3; letter-spacing: 0; text-align: left; white-space: normal;

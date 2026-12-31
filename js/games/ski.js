@@ -2089,7 +2089,7 @@
       const msg = (this.crash.msg || 'You hit ' + this.crash.what) + ' after ' + this.crash.m + ' m';
       // A new best can unlock new things in the locker.
       const was = bestScore(), fresh = [];
-      if (this.score > was) for (const [slot] of SLOTS) for (const it of OUTFIT[slot]) if (it.at && it.at > was && it.at <= this.score) fresh.push(it.name.toLowerCase());
+      if (this.score > was) for (const [slot] of SLOTS) for (const it of OUTFIT[slot]) if (it.at && it.at > was && it.at <= this.score) fresh.push(Arcade.say(it.name).toLowerCase());
       const gear = fresh.length ? ' New in the locker: ' + fresh.slice(0, 3).join(', ') + (fresh.length > 3 ? ' and ' + (fresh.length - 3) + ' more' : '') + '!' : '';
       const chals = this.chalN ? ' Park challenges: ' + this.chalDone + ' of ' + this.chalN + '.' : '';
       over(this.score, msg + (this.coins ? ' and grabbed ' + this.coins + (this.coins === 1 ? ' coin.' : ' coins.') : '.') + chals + gear);

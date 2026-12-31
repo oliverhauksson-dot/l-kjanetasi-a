@@ -245,6 +245,7 @@
       if (!TW || !/^[a-z]+$/.test(gid)) { reject(new Error('cannot play ' + gid)); return; }
       const s = document.createElement('script');
       s.src = A.root + 'js/games/' + gid + '.js' + VERSION;
+      if (window.Lang && Lang.load) { Lang.load(gid); s.async = false; } // On a Spanish page: the game's Spanish words first.
       standIn.set(s, lent);
       s.onload = () => (S.game && S.game.tape && !S.game.dom ? resolve(S) : reject(new Error('not a TV game: ' + gid)));
       s.onerror = () => { delete copies[key]; s.remove(); reject(new Error('could not load ' + gid)); };

@@ -1,17 +1,18 @@
 /* The find box on the Game guides page (games/index.html). It looks at the games' names only, like the search on the
-   front page (js/search.js): "s" leaves every guide with an s in its game's name. A group with no match is hidden. */
+   front page (js/search.js): "s" leaves every guide with an s in its game's name. A group with no match is hidden.
+   On the Spanish page a guide is found by the game's English name too (data-en on the name). */
 (() => {
   const box = document.getElementById('gfind'), none = document.getElementById('gnone');
   const groups = [...document.querySelectorAll('.guides')];
   if (!box || !groups.length) return;
-  const plain = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, ''); // "ping pong", "PingPong" and "ping-pong" are the same.
+  const plain = (s) => s.toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, ''); // "ping pong", "PingPong" and "ping-pong" are the same, and so are "ñ" and "n".
   function find() {
     const want = plain(box.value);
     let any = false;
     groups.forEach((group) => {
       let here = false;
       group.querySelectorAll('li').forEach((li) => {
-        const hit = plain(li.querySelector('b').textContent).includes(want);
+        const name = li.querySelector('b'), hit = [name.textContent, name.dataset.en || ''].some((n) => plain(n).includes(want));
         li.hidden = !hit;
         here = here || hit;
       });

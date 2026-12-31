@@ -270,7 +270,7 @@
   }
   const yymmdd = () => { const d = new Date(); return (d.getFullYear() % 100) * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); };
   const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
-  const dayText = (n) => (n ? new Date(2000 + Math.floor(n / 10000), Math.floor(n / 100) % 100 - 1, n % 100).toLocaleDateString('en', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
+  const dayText = (n) => (n ? new Date(2000 + Math.floor(n / 10000), Math.floor(n / 100) % 100 - 1, n % 100).toLocaleDateString(document.documentElement.lang, { day: 'numeric', month: 'short', year: 'numeric' }) : '');
   const sizeText = (cm) => (cm >= 1000 ? (cm / 100).toFixed(1) + ' m' : cm + ' cm');
 
   // Everything the rest of the game asks about the save.
@@ -1938,7 +1938,7 @@
     finish() {
       if (this.state === 'done') return;
       this.state = 'done'; this.caughtToday = 0;
-      const names = Object.keys(RACE).filter((s) => this.caught[s]).map((s) => this.caught[s] + ' ' + FISH[s].name.toLowerCase());
+      const names = Object.keys(RACE).filter((s) => this.caught[s]).map((s) => Arcade.say(this.caught[s] + ' ' + FISH[s].name.toLowerCase()));
       let msg;
       if (!this.count) msg = 'No fish this time. Wait for the float to go under, then press!';
       else msg = 'You caught ' + this.count + ' fish (' + names.join(', ') + ') for ' + this.score + ' points. Biggest: ' + FISH[this.best.kind].name + ', ' + this.best.cm + ' cm.';
@@ -2142,7 +2142,7 @@
   // The same over more than one line, w pixels wide. o.mid: y is the middle of it all. Says how high it was.
   function lines(s, x, y, size, w, o = {}) {
     g.font = size + 'px ' + FONT; const out = []; let row = '';
-    for (const word of String(s).split(' ')) { const next = row ? row + ' ' + word : word; if (row && g.measureText(next).width > w) { out.push(row); row = word; } else row = next; }
+    for (const word of String(Arcade.say(s)).split(' ')) { const next = row ? row + ' ' + word : word; if (row && g.measureText(next).width > w) { out.push(row); row = word; } else row = next; }
     if (row) out.push(row); const gap = o.gap || size * 1.24, top = o.mid ? y - (out.length - 1) * gap / 2 : y;
     out.forEach((l, i) => text(l, x, top + i * gap, size, o)); return out.length * gap;
   }
@@ -2467,7 +2467,7 @@
     drawMenu() {
       const { W, H, SURF, DOCK, tall, small } = V, n = found(), best = Arcade.store.get('fishing'), r = rumour(), cx = tall ? W / 2 + 20 : (DOCK + W) / 2 + 6;
       // The name of the game rocks on the waves.
-      const size = tall ? 66 : small ? 54 : 84, word = [...'FISHING'], left = cx - (widthOf('FISHING', size) + 18) / 2, y = tall ? 46 + (H - 560) * 0.16 : small ? 46 : 78, t = calm() ? 0 : this.t, edges = [], tops = [];
+      const size = tall ? 66 : small ? 54 : 84, word = [...Arcade.say('FISHING')], left = cx - (widthOf('FISHING', size) + 18) / 2, y = tall ? 46 + (H - 560) * 0.16 : small ? 46 : 78, t = calm() ? 0 : this.t, edges = [], tops = [];
       let x = left; word.forEach((l, i) => { // First the dark edge of every letter, then the letters: painted once each.
         const w = widthOf(l, size), pw = w + size * 0.5, ph = size * 1.4, at = [x + w / 2, y + Math.sin(t * 2 + i * 0.7) * 3.4, Math.sin(t * 1.4 + i) * 0.03]; x += w + 3;
         for (const top of [0, 1]) (top ? tops : edges).push([at, pw, ph, painted('letter' + i + top, pw, ph, () => { g.translate(pw / 2, ph / 2); if (top) text(l, 0, 0, size, { c: shade(0, -size * 0.4, 0, size * 0.4, '#fff7c2', '#ffc93c') }); else for (const d of [5, 0]) text(l, 0, d, size, { c: INK, line: INK, lw: size * 0.22 }); })]);

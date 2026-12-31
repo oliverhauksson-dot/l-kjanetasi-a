@@ -504,7 +504,7 @@
       if (game.level === 0) { words(g, 'STICK', tx - (tall ? 0 : 98), top, tall ? 84 : 66, '#fff', { tilt: -0.03 }); words(g, 'SWING', tx + (tall ? 0 : 108), top + (tall ? 78 : 0), tall ? 84 : 66, '#ffd23f', { tilt: -0.03 }); }
       else { words(g, 'LEVEL ' + (game.level + 1), tx, top, tall ? 62 : 54); if (lv.tip) words(g, lv.tip, tx, top + (tall ? 50 : 44), 25, '#ffd23f'); }
       words(g, 'HOLD TO SWING', cx, low, 34, '#fff', { k: beat });
-      if (game.falls >= 8 && game.level < LEVELS.length - 1) { const bw = 168, bx = view.tall ? cx - bw / 2 : W - bw - 20, by = view.tall ? low + 44 : view.H - 72; button(g, 'skip', bx, by, bw, 44); words(g, 'SKIP THIS LEVEL', bx + bw / 2, by + 23, 18, INK, { flat: true }); }
+      if (game.falls >= 8 && game.level < LEVELS.length - 1) { const bw = 168, bx = view.tall ? cx - bw / 2 : W - bw - 20, by = view.tall ? low + 44 : view.H - 72; button(g, 'skip', bx, by, bw, 44); words(g, 'SKIP THIS LEVEL', bx + bw / 2, by + 23, 18, INK, { flat: true, max: bw - 14 }); }
     } else if (r.mode === 'go' && game.level < 2 && !game.save.best[1]) {
       // The first two levels say when to press.
       const o = r.rope; if (o) { const ux = (r.x - o.hx) / o.L; if (ux > 0.42 && r.vx > 0 && r.y > o.hy) words(g, 'LET GO!', cx, low, 44, '#ffd23f', { k: 1.05 }); else words(g, 'KEEP HOLDING', cx, low, 32, '#fff'); }
@@ -517,7 +517,7 @@
     if (r.downT > 0.12) words(g, 'LEVEL ' + (game.level + 1), cx, y, 34, '#fff', { k: pop(0.12) });
     if (r.downT > 0.2) words(g, last ? 'ALL DONE!' : 'CLEARED!', cx, y + 56, view.tall ? 78 : 70, '#ffd23f', { k: pop(0.2), tilt: -0.03 });
     if (r.downT > 0.5) words(g, secs(r.time) + (game.record && game.hadBest ? '   NEW BEST!' : game.hadBest ? '   BEST ' + secs(game.save.best[game.level]) : ''), cx, y + 112, 27, '#fff', { a: (r.downT - 0.5) * 5 });
-    if (r.downT > 0.6) { const w = 230, h = 62, by = H - (view.tall ? 210 : 92), k = 1 + 0.03 * Math.sin(S.t * 6); g.save(); g.translate(cx, by + h / 2); g.scale(k, k); g.translate(-cx, -by - h / 2); button(g, last ? 'levels' : 'next', cx - w / 2, by, w, h, '#3ddc97'); g.restore(); words(g, last ? 'ALL LEVELS' : 'NEXT LEVEL', cx, by + h / 2 + 1, 31, '#fff'); }
+    if (r.downT > 0.6) { const w = 230, h = 62, by = H - (view.tall ? 210 : 92), k = 1 + 0.03 * Math.sin(S.t * 6); g.save(); g.translate(cx, by + h / 2); g.scale(k, k); g.translate(-cx, -by - h / 2); button(g, last ? 'levels' : 'next', cx - w / 2, by, w, h, '#3ddc97'); g.restore(); words(g, last ? 'ALL LEVELS' : 'NEXT LEVEL', cx, by + h / 2 + 1, 31, '#fff', { max: w - 26 }); }
   }
 
   // The page with all the levels: one colour for every ten.

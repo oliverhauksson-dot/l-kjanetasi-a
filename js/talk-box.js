@@ -38,12 +38,11 @@
   /* ---------- Times ---------- */
   let ahead = 0; // How far this device's clock is ahead of the server's.
   const two = (n) => String(n).padStart(2, '0');
-  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   function when(at) {
     const t = new Date(at + ahead), now = new Date(), day = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
     const days = Math.round((day(now) - day(t)) / 864e5), clock = two(t.getHours()) + ':' + two(t.getMinutes());
     if (now - t < 60e3) return 'just now';
-    return days <= 0 ? clock : days === 1 ? 'yesterday ' + clock : t.getDate() + ' ' + MONTHS[t.getMonth()] + (t.getFullYear() === now.getFullYear() ? '' : ' ' + t.getFullYear());
+    return days <= 0 ? clock : days === 1 ? 'yesterday ' + clock : t.getDate() + ' ' + t.toLocaleDateString(document.documentElement.lang, { month: 'short' }) + (t.getFullYear() === now.getFullYear() ? '' : ' ' + t.getFullYear());
   }
 
   /* ---------- The window ---------- */

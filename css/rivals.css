@@ -71,6 +71,7 @@ button.rvrow { cursor: pointer; }
 .rvrow .rvgame { grid-template-columns: 40px 1fr; align-items: center; justify-items: start; gap: 9px; text-align: left; }
 .rvgame img { width: 40px; height: 40px; border-radius: 10px; background: var(--bg); box-shadow: 0 0 0 1px var(--edge); display: block; }
 .rvrow .rvgame b { font-size: 10px; line-height: 1.35; letter-spacing: 0; color: var(--ink); white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 699px) { html[lang="es"] .rvrow { grid-template-columns: 1fr 140px 1fr; } html[lang="es"] .rvrow .rvgame b { font-size: 9.5px; } } /* The Spanish words are longer: "Persecución policial". */
 .rvdots { display: flex; gap: 5px; }
 .rvdots i { width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid rgba(220, 230, 255, .62); }
 .rvdots i.used { background: rgba(220, 230, 255, .82); border-color: transparent; }
@@ -235,6 +236,9 @@ button.rvrow { cursor: pointer; }
   .rvrow { grid-template-columns: 1fr 116px 1fr; }
   .rvrow b { font-size: 16px; }
   .rvrow b.long { font-size: 12px; }
+  html[lang="es"] .rvrow { grid-template-columns: 1fr 130px 1fr; }
+  html[lang="es"] .rvrow .rvgame { gap: 6px; }
+  html[lang="es"] .rvrow .rvgame b { font-size: 9px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .rv.in .rvvs > *, .rv.in .rvrows:not(.small) > *, .rv.in .rvprize, .rv.in .rvhead ~ .rvvs .fish::after { animation: none !important; }

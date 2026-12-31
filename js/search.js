@@ -5,7 +5,8 @@
    The first letter brings the box up to the top of the screen, so the games found are in view without scrolling.
    When no name has it, the closest names show instead, under "Did you mean:" ("snaek" shows Snake, "pinpong" Ping
    Pong): a letter or two wrong, missing, extra or swapped round still finds the game. Enter opens the first one.
-   It reads the cards straight from the page, so a new game card is searchable without changing this file. */
+   It reads the cards straight from the page, so a new game card is searchable without changing this file.
+   On the Spanish front page a game is found by its English name too (data-en on the card's name): "pool" shows Billar. */
 (() => {
   const box = document.getElementById('gsearch');
   const menu = document.getElementById('menu');
@@ -14,6 +15,8 @@
 
   // Lower case, no accents, and only letters and digits, so "snap-grid", "Snap Grid" and "snapgrid" all match.
   const norm = (s) => s.toLowerCase().replace(/þ/g, 'th').replace(/ð/g, 'd').replace(/æ/g, 'ae').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+
+  const nameOf = (card) => { const h = card.querySelector('h2'); return norm(h ? h.textContent + ' ' + (h.dataset.en || '') : card.dataset.game); };
 
   // How many letters must change, go, come or swap places to turn a into b (Damerau-Levenshtein distance).
   function dist(a, b) {
@@ -36,7 +39,7 @@
     if (q.length < 3) return [];
     const slips = q.length <= 4 ? 1 : q.length <= 7 ? 2 : 3;
     return cards.map((card, i) => {
-      const name = norm(card.querySelector('h2') ? card.querySelector('h2').textContent : card.dataset.game);
+      const name = nameOf(card);
       const whole = name.replace(/ /g, '');
       const tries = [...name.split(' '), whole];
       for (let n = q.length - 1; n <= q.length + 1; n++) if (n > 0 && n < whole.length) tries.push(whole.slice(0, n));
@@ -50,8 +53,7 @@
     const typed = box.value.trim(), words = norm(typed).split(' ').filter(Boolean);
     let shown = 0;
     menu.querySelectorAll('[data-game]').forEach((card) => {
-      const h = card.querySelector('h2');
-      const name = norm(h ? h.textContent : card.dataset.game);
+      const name = nameOf(card);
       const text = name + ' ' + name.replace(/ /g, ''); // "snap grid" and "snapgrid" both find Snap Grid.
       const hit = words.length ? words.every((w) => text.includes(w)) : !typed; // Only a "?" or a smiley: no game has that.
       card.hidden = !hit;

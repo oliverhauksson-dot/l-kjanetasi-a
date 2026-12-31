@@ -30,6 +30,7 @@
   const MOST = 24; // Lines in the strip at most.
   const UNIT = { memory: ' moves', minigolf: ' shots' }; // Boards where a bare number doesn't say what it counts.
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const say = A.say; // On the Spanish front page: the lines are measured as soon as they are made, so they ask for the Spanish themselves.
   const saver = !!(navigator.connection && navigator.connection.saveData);
 
   // Every board the Leaderboard page has a tab for: a game's own, or one per track for Apex GP.
@@ -37,7 +38,7 @@
   A.cards().forEach((c) => {
     if (c.hasAttribute('data-noboard')) return;
     const title = c.querySelector('h2').textContent;
-    if (c.dataset.boards) c.dataset.boards.split(',').forEach((b) => { const [bid, name] = b.split(':'); boards.set(bid, title + ' ' + name); });
+    if (c.dataset.boards) c.dataset.boards.split(',').forEach((b) => { const [bid, name] = b.split(':'); boards.set(bid, title + ' ' + say(name)); });
     else boards.set(c.dataset.game, title);
   });
 
@@ -55,7 +56,7 @@
   // 1250000 -> 1,250,000. Lap times (1:21.44) and reaction times (215 ms) come ready from Arcade.fmt.
   function scoreText(gid, v) {
     const t = A.fmt(gid, v);
-    return (/^\d+$/.test(t) ? Number(t).toLocaleString('en-US') : t) + (UNIT[gid] || '');
+    return (/^\d+$/.test(t) ? Number(t).toLocaleString('en-US') : t) + say(UNIT[gid] || '');
   }
   const stage = (it) => { const a = age(it); return a < HOT ? 0 : a < RECENT ? 1 : 2; };
 
@@ -75,15 +76,15 @@
     const el = document.createElement('button');
     el.type = 'button'; el.tabIndex = -1; el.dataset.board = it.game;
     el.className = 'tk-item' + (first ? ' first' : '') + (st === 0 ? ' hot' : '') + (me ? ' me' : '') + (from ? ' took' : '');
-    const put = (to, tag, text, cls) => { const n = document.createElement(tag); n.textContent = text; if (cls) n.className = cls; to.appendChild(n); return n; };
+    const put = (to, tag, text, cls) => { const n = document.createElement(tag); n.textContent = tag === 'b' ? text : say(text); if (cls) n.className = cls; to.appendChild(n); return n; };
     if (st === 0) put(el, 'i', 'NEW', 'tk-new');
     if (first) put(el, 'i', '👑', 'tk-crown');
     const text = put(el, 'span', '');
     put(text, 'b', it.name);
-    text.append(from ? (st === 0 ? ' just took the ' : ' took the ') : first ? (st === 0 ? ' just set a new ' : st === 1 ? ' set a new ' : ' holds the ') : (st < 2 ? ' is now #' : ' is #') + it.rank + ' in ');
+    text.append(say(from ? (st === 0 ? ' just took the ' : ' took the ') : first ? (st === 0 ? ' just set a new ' : st === 1 ? ' set a new ' : ' holds the ') : (st < 2 ? ' is now #' : ' is #') + it.rank + ' in '));
     put(text, 'em', boards.get(it.game));
-    if (from) { text.append(' crown from '); put(text, 'b', from, 'tk-from' + ((A.player.get() || {}).name === from ? ' you' : '')); }
-    text.append(from ? ' with ' : first ? ' record: ' : ' with ');
+    if (from) { text.append(say(' crown from ')); put(text, 'b', from, 'tk-from' + ((A.player.get() || {}).name === from ? ' you' : '')); }
+    text.append(say(!from && first ? ' record: ' : ' with '));
     put(text, 'strong', scoreText(it.game, it.score));
     return el;
   }

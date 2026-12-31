@@ -41,7 +41,7 @@
     v.addEventListener('playing', () => { if (now === card) card.classList.add('previewing'); });
     // A clip that can't load: this card just stays a normal card, and the clip is asked for again the next time.
     v.addEventListener('error', () => { if (now === card) now = null; drop(card); });
-    v.src = 'previews/' + gid + '.mp4';
+    v.src = (window.Arcade ? Arcade.root : '') + 'previews/' + gid + '.mp4'; // From the top folder: the Spanish front page is in es/.
     box.append(v);
     if (card.querySelector('h2')) { // A card gets the name and PLAY on the clip. A tile has its name under the picture.
       cap.className = 'pvcap';

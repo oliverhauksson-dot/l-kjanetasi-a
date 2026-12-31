@@ -737,7 +737,7 @@
         r.score = this.score; r.text += ' Score ' + this.score + '.';
       }
       const { all, sum } = this.ranking();
-      if (all.length) r.text += ' Most damage: ' + nameOf(all[0]).toLowerCase() + ' (' + share(all[0].dealt, sum) + ').';
+      if (all.length) r.text += ' Most damage: ' + Arcade.say(nameOf(all[0])).toLowerCase() + ' (' + share(all[0].dealt, sum) + ').';
       if (now || !all.length) { this.goOn(true); return; }
       this.state = 'end'; this.endT = 0; this.pops = [];
       if (won) for (let i = 0; i < r.stars; i++) setTimeout(() => sfx.tone(660 + i * 220, 0.18, 'square', 0.05, 990 + i * 330), 120 + i * 350); // With the stars (drawResults).
@@ -1048,7 +1048,7 @@
       this.banner = text; this.bannerT = 2.2;
       if (!calm()) { this.bannerX = { x: MAP.w }; tween(this.bannerX, { x: 0 }, 420, { ease: 'back' }); } // Slides in from the right.
     },
-    float(x, y, text, color) { this.pops.push({ x, y, text, color, t: 0 }); },
+    float(x, y, text, color) { this.pops.push({ x, y, text: Arcade.say(text), color, t: 0 }); },
     puff(x, y, color, n) {
       for (let i = 0; i < n; i++) {
         const a = Math.random() * Math.PI * 2, s = 30 + Math.random() * 90;
@@ -1865,7 +1865,7 @@
     // Breaks a text into lines of at most max letters.
     lines(s, max) {
       const out = [''];
-      for (const w of s.split(' ')) { const l = out[out.length - 1]; if (l && l.length + w.length + 1 > max) out.push(w); else out[out.length - 1] = l ? l + ' ' + w : w; }
+      for (const w of Arcade.say(s).split(' ')) { const l = out[out.length - 1]; if (l && l.length + w.length + 1 > max) out.push(w); else out[out.length - 1] = l ? l + ' ' + w : w; }
       return out;
     },
     // A box that lights up under the mouse. on: the one that was picked last.
@@ -1935,7 +1935,7 @@
       CHALS.forEach((c, i) => {
         const b = B.chals[i], n = save.stars[c.id] || 0;
         this.card(b, '#ffd27a', false);
-        this.text(c.name, b.x + 10, b.y + 17, 10, n ? '#ffd27a' : C.ink, 'left');
+        this.text(c.name, b.x + 10, b.y + 17, 10, n ? '#ffd27a' : C.ink, 'left', b.w - 18);
         this.lines(c.tip, Math.floor((b.w - 16) / 8)).forEach((l, j) => this.text(l, b.x + 10, b.y + 36 + j * 12, 8, C.muted, 'left'));
         this.text(c.waves + ' WAVES', b.x + 10, b.y + b.h - 13, 8, C.cyan, 'left');
         for (let k = 0; k < 3; k++) this.star(b.x + b.w - 54 + k * 20, b.y + b.h - 15, 7, k < n ? '#ffd27a' : '#3a3052');
@@ -1946,8 +1946,8 @@
     button(b, label, sub, color, on, off) {
       ctx.fillStyle = on ? '#3a3052' : '#211b31'; ctx.fillRect(b.x, b.y, b.w, b.h);
       ctx.strokeStyle = off ? '#3a3052' : color; ctx.lineWidth = 2; ctx.strokeRect(b.x + 1, b.y + 1, b.w - 2, b.h - 2);
-      this.text(label, b.x + b.w / 2, b.y + b.h / 2 - (sub ? 6 : 0), 10, off ? '#5d5578' : color);
-      if (sub) this.text(sub, b.x + b.w / 2, b.y + b.h / 2 + 9, 8, off ? '#5d5578' : C.ink);
+      this.text(label, b.x + b.w / 2, b.y + b.h / 2 - (sub ? 6 : 0), 10, off ? '#5d5578' : color, 'center', b.w - 4);
+      if (sub) this.text(sub, b.x + b.w / 2, b.y + b.h / 2 + 9, 8, off ? '#5d5578' : C.ink, 'center', b.w - 4);
     },
     // The signs at the top of the map: a new combo, the rule of this game, and what is coming and what beats it (while you
     // build, and in the first 6 seconds of the wave, so they don't hide the top of the map for long).
@@ -1967,7 +1967,7 @@
       const red = '#ff5470', wide = side ? (CASTLE.c + 0.5) * CELL * MAP.k - 64 : 400, mid = side ? MAP.x + 8 + wide / 2 : MID, x0 = mid - wide / 2; // Sideways the castle is at the top too, so they stay left of it.
       let y = MAP.y + 6;
       if (this.state === 'wave' && isBoss(this.wave) && this.bossAll > 0 && !this.choosing) { // One bar for the health of all bosses together.
-        const left = this.bossLeft(), f = clamp(left / this.bossAll, 0, 1), name = this.bossN > 1 ? this.bossN + 'x ' + BOSSES[this.bossIs].name : BOSSES[this.bossIs].name;
+        const left = this.bossLeft(), f = clamp(left / this.bossAll, 0, 1), name = (this.bossN > 1 ? this.bossN + 'x ' : '') + Arcade.say(BOSSES[this.bossIs].name);
         if (left > 0) {
           ctx.fillStyle = 'rgba(13,10,21,.86)'; ctx.fillRect(x0, y, wide, 24);
           ctx.strokeStyle = red; ctx.lineWidth = 2; ctx.strokeRect(x0 + 1, y + 1, wide - 2, 22);
@@ -1979,7 +1979,8 @@
           y += 28;
         }
       }
-      if (!this.choosing && this.state !== 'end') for (const [title, tip, color] of this.signs().slice(0, 3)) {
+      if (!this.choosing && this.state !== 'end') for (const [en1, en2, color] of this.signs().slice(0, 3)) {
+        const title = Arcade.say(en1), tip = Arcade.say(en2);
         const w = Math.max(220, Math.max(tip.length * 8, title.length * 10) + 24), x = mid - w / 2;
         ctx.fillStyle = color === red ? 'rgba(48,8,18,.9)' : 'rgba(13,10,21,.88)'; ctx.fillRect(x, y, w, 38);
         ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1, w - 2, 36);
@@ -1987,13 +1988,13 @@
         y += 41;
       }
       if (this.bossT > 0) { // The big card at the start of a boss level.
-        const k = clamp(Math.min(this.bossT * 2.5, (this.bossT0 - this.bossT) * 6), 0, 1), cy = MAP.y + MAP.h / 2 - 20, b = BOSSES[this.bossIs], tx = MID + 38;
+        const k = clamp(Math.min(this.bossT * 2.5, (this.bossT0 - this.bossT) * 6), 0, 1), cy = MAP.y + MAP.h / 2 - 20, b = BOSSES[this.bossIs], tx = MID + 38, most = (tx - MAP.x - 104) * 2;
         ctx.globalAlpha = k;
         ctx.fillStyle = 'rgba(60,8,20,.92)'; ctx.fillRect(MAP.x, cy - 52, MAP.w, 104);
         ctx.fillStyle = red; ctx.fillRect(MAP.x, cy - 52, MAP.w, 3); ctx.fillRect(MAP.x, cy + 49, MAP.w, 3);
         this.foeIcon('boss', this.bossIs, MAP.x + 54, cy + 18, 1.5);
         this.text('BOSS LEVEL', tx, cy - 32, 10, '#ffd27a');
-        this.text(b.name, tx + 3, cy - 5, 24, '#1a0810'); this.text(b.name, tx, cy - 8, 24, red);
+        this.text(b.name, tx + 3, cy - 5, 24, '#1a0810', 'center', most); this.text(b.name, tx, cy - 8, 24, red, 'center', most);
         this.text(b.tip, tx, cy + 17, 8, C.ink);
         this.text('WAVE ' + (this.wave - RULE.from) + (this.bossN > 1 ? '   ' + this.bossN + ' OF THEM' : ''), tx, cy + 35, 8, '#ffd27a');
         ctx.globalAlpha = 1;
@@ -2025,7 +2026,7 @@
       if (!t.near.length) { this.text(RULE.team ? 'NO COMBO, SO IT DOES NOT SHOOT!' : 'NO COMBO YET. PUT ANOTHER KIND OF TOWER NEXT TO IT', x0, y + 29, 8, RULE.team ? C.pink : C.muted, 'left'); return; }
       let x = x0;
       this.text(t.near.length > 1 ? 'COMBOS:' : 'COMBO:', x, y + 29, 8, C.muted, 'left'); x += t.near.length > 1 ? 64 : 56;
-      for (const type of t.near) { const c = comboOf(t.type, type); this.text(c.name, x, y + 29, 8, c.color, 'left'); x += c.name.length * 8 + 16; }
+      for (const type of t.near) { const c = comboOf(t.type, type), name = Arcade.say(c.name); this.text(name, x, y + 29, 8, c.color, 'left'); x += name.length * 8 + 16; }
       if (t.near.length === 1) this.text(comboOf(t.type, t.near[0]).text, x1, y + 29, 8, C.muted, 'right');
     },
 
@@ -2100,8 +2101,8 @@
         this.card(b, boss ? '#ff5470' : C.lime, false);
         this.foeIcon(boss ? 'boss' : k, k, b.x + b.w / 2, b.y + (boss ? 32 : k === 'bat' || k === 'ghost' ? 29 : 27), boss ? 0.6 : 0.95);
       });
-      this.text('WAVE', x, y + 95, 9, C.ink, 'left'); this.text(String(this.wave + (on ? 1 : 0)), MID, y + 95, 12, on ? C.ink : '#5d5578');
-      this.text('TWIST', x, y + 132, 9, C.ink, 'left'); this.text(t ? t.name : 'NONE', MID, y + 132, 9, t ? (t.good ? C.lime : '#d48bff') : C.muted);
+      this.text('WAVE', x, y + 95, 9, C.ink, 'left', 45); this.text(String(this.wave + (on ? 1 : 0)), MID, y + 95, 12, on ? C.ink : '#5d5578');
+      this.text('TWIST', x, y + 132, 9, C.ink, 'left', 45); this.text(t ? t.name : 'NONE', MID, y + 132, 9, t ? (t.good ? C.lime : '#d48bff') : C.muted);
       TOOLS.forEach((o, i) => this.button(B.kit[i], o.id, '', o.wave ? C.cyan : o.twist ? '#d48bff' : C.amber, false, !!o.wave && !on));
     },
 
@@ -2222,7 +2223,7 @@
     drawBar() {
       this.around();
       const shown = Math.max(1, this.wave + (this.state === 'build' ? 1 : 0)), bossy = isBoss(shown), build = this.state === 'build';
-      if (this.free) this.text('SANDBOX', ...B.lives, B.money, '#d48bff', 'left');
+      if (this.free) this.text('SANDBOX', ...B.lives, B.money, '#d48bff', 'left', side ? B.towers[0].w : 170);
       else { this.text('♥ ' + this.lives, ...B.lives, B.money, this.hurt > 0 ? C.pink : '#ff6b9a', 'left'); this.text('● ' + num(this.coins), ...B.coins, B.money, C.amber, 'left'); }
       this.text((bossy ? 'BOSS ' : 'WAVE ') + (this.goal ? shown - RULE.from + '/' + RULE.waves : shown), ...B.wave, 11, bossy ? (Math.sin(this.t * 6) > 0 || calm() ? '#ff5470' : '#ffb3c0') : C.ink, 'left');
       const [lx, ly, align] = B.left;
@@ -2261,7 +2262,7 @@
           this.text(String(Math.ceil(cd)), cx, cy, 12, C.ink);
         }
         ctx.globalAlpha = glow; ctx.strokeStyle = on ? '#ffffff' : ready ? k.color : '#3a3052'; ctx.lineWidth = on ? 3 : 2; ctx.strokeRect(b.x + 1, b.y + 1, b.w - 2, b.h - 2); ctx.globalAlpha = 1;
-        this.text(k.name, cx, b.y + 44, 7, ready ? k.color : '#5d5578');
+        this.text(k.name, cx, b.y + 44, 7, ready ? k.color : '#5d5578', 'center', b.w - 4);
         this.text(on ? 'AIM!' : ready ? 'READY' : 'WAIT', cx, b.y + 53, 7, on ? '#ffffff' : ready ? C.ink : '#5d5578');
         this.text(k.key.slice(3), b.x + 4, b.y + 8, 7, '#5d5578', 'left');
       });
@@ -2297,7 +2298,7 @@
           RULE.most ? ['TOWERS: ' + this.towers.length + ' OF ' + RULE.most, full ? C.pink : C.cyan] : [this.towers.length ? list[n] : 'TAP THE GRASS TO BUILD', n && this.towers.length ? comboOf(mates[n - 1], this.pick).color : C.muted],
         ];
         let [tx, ty] = B.name;
-        for (const [tip, color] of two) { for (const l of this.lines(tip, B.line)) { this.text(l, tx, ty, 8, color, 'left'); ty += 12; } ty += 5; }
+        for (const [tip, color] of two) { for (const l of this.lines(tip, B.line)) { this.text(l, tx, ty, 8, color, 'left', side ? undefined : 178); ty += 12; } ty += 5; }
       }
       this.button(B.stats, 'STATS', '', C.cyan, false);
       this.button(B.auto, autoOn ? 'AUTO: ON' : 'AUTO: OFF', '', autoOn ? C.lime : C.violet, autoOn); // Purple when off, so it doesn't look like QUIT NOW.

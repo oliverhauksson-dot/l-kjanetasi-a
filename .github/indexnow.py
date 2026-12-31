@@ -25,21 +25,30 @@ with open("_data/stories.json", encoding="utf-8") as f:
 with open("sitemap.xml", encoding="utf-8") as f:
     in_sitemap = set(re.findall(r"<loc>https://jurtu\.com/([^<{]*)</loc>", f.read()))
 in_sitemap |= {"games/" + g + ".html" for g in games} | {"stories/" + s + ".html" for s in stories}
+for folder, _, files in os.walk("es"):  # The Spanish pages: es/index.html is the page es/.
+    in_sitemap |= {re.sub(r"(^|/)index\.html$", r"\1", folder.replace(os.sep, "/") + "/" + f) for f in files if f.endswith(".html")}
 
 
 def pages(path):
     """The pages (as in the sitemap) that show a changed file."""
     if path in ("_data/games.json", "_includes/cards.html"):
-        return ["", "games/"]  # The front page and the list of all games show every game.
+        return ["", "games/", "es/"]  # The front pages and the list of all games show every game.
+    if path == "_includes/home.html":
+        return ["", "es/"]  # The front page, in both languages.
+    if path.startswith("_data/es/"):
+        return ["es/"]  # Its Spanish words.
     if path == "_data/stories.json":
         return ["stories/"]
     if path == "_includes/daily-box.html":
-        return ["", "games/ladder.html"]  # The Daily Challenge box is on both.
+        return ["", "games/ladder.html", "es/"]  # The Daily Challenge box is on all three.
     if path == "js/ladder-days.js":
         return ["games/ladder.html"]
     game = re.fullmatch(r"js/games/([\w-]+)\.js", path)
     if game:
-        return ["games/" + game[1] + ".html"]
+        return ["games/" + game[1] + ".html", "es/games/" + game[1] + ".html"]
+    game = re.fullmatch(r"js/es/([\w-]+)\.js", path)  # The Spanish words of a game.
+    if game:
+        return ["es/games/" + game[1] + ".html", "es/" + game[1] + "/"]  # es/rivals/ has its words in js/es/ too.
     if path.startswith("utlendingaleikurinn/"):
         return ["utlendingaleikurinn/"]
     if path.endswith("index.html"):

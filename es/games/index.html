@@ -1,0 +1,132 @@
+---
+updated: 2026-12-28
+---
+{% capture html %}<!doctype html>
+<!-- The Game guides page in Spanish. When a game is added, add its card here too, with the same English name as in games/index.html
+     (the name becomes Spanish by itself, see _includes/spanish.html) and the line under it in Spanish. A guide that has no Spanish
+     page yet opens in English, and its card says so by itself. -->
+<html lang="es">
+<head>
+{% include head-top.html %}
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guías de juegos: cómo se juega cada juego gratis | jurtu.com</title>
+<meta name="description" content="Cómo se juega cada juego de jurtu.com: reglas, controles, puntos y consejos para deportes y carreras en 3D, clásicos arcade, ingenio y trivias. Todo gratis.">
+<meta name="robots" content="index, follow, max-image-preview:large">
+{% include head-end.html root="../../" ads="off" %}
+<link rel="stylesheet" href="../../page.css?v={{ site.time | date: '%s' }}">
+<script src="../../js/guides.js?v={{ site.time | date: '%s' }}" defer></script>
+<meta property="og:site_name" content="jurtu.com">
+<meta property="og:title" content="Guías de juegos: cómo se juega cada juego gratis | jurtu.com">
+<meta property="og:description" content="Cómo se juega cada juego de jurtu.com: reglas, controles, puntos y consejos para deportes y carreras en 3D, clásicos arcade, ingenio y trivias. Todo gratis.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://jurtu.com/es/games/">
+<meta property="og:image" content="https://jurtu.com/images/es/og-image.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://jurtu.com/es/games/">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    {
+      "@type": "ListItem",
+      "position": 1,
+      "name": "jurtu.com",
+      "item": "https://jurtu.com/es/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 2,
+      "name": "Guías de juegos",
+      "item": "https://jurtu.com/es/games/"
+    }
+  ]
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "ItemList",
+  "name": "Todos los juegos de jurtu.com",
+  "numberOfItems": {{ site.data.games | size }},
+  "itemListElement": [{% for g in site.data.games %}{% capture mark %}|games/{{ g.id }}.html|{% endcapture %}
+    {
+      "@type": "ListItem",
+      "position": {{ forloop.index }},
+      "url": "https://jurtu.com/{% if lang_all contains mark %}es/{% endif %}games/{{ g.id }}.html",
+      "name": "{{ g.name }}"
+    }{% unless forloop.last %},{% endunless %}{% endfor %}
+  ]
+}
+</script>
+</head>
+<body>
+<main class="wide">
+{% include nav.html root="../../" back="◀ PLAY GAMES" %}
+<h1>Guías de juegos</h1>
+<p>Cómo se juega cada uno de los {{ site.data.games | size }} juegos: reglas, controles, puntos y consejos. Elige un juego para leer su guía, y empieza a jugar desde ahí. Algunas guías todavía están solo en inglés.</p>
+<!-- The find box looks at the games' names, in Spanish and in English (js/guides.js, which also shows the box). -->
+<input class="gfind" id="gfind" type="search" placeholder="Busca una guía" aria-label="Busca una guía por el nombre del juego" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" hidden>
+<p class="gnone" id="gnone" role="status" hidden>No hay ninguna guía con ese nombre.</p>
+<section class="guides">
+<h2>Deportes y carreras</h2>
+<ul>
+  {% include guide-card.html root="../../" id="ski" name="Endless Ski" text="Baja con esquís o snowboard por un parque en 3D con trucos, barandas y un megasalto." %}
+  {% include guide-card.html root="../../" id="wingsuit" name="Wingsuit" text="Salta de un helicóptero, vuela pegado a los acantilados y cruza cuevas." page="wingsuit-guide" %}
+  {% include guide-card.html root="../../" id="runner" name="Ski Runner" text="Baja una montaña en zigzag y salta los icebergs y los árboles." %}
+  {% include guide-card.html root="../../" id="gp" name="Apex GP" text="Carreras de Gran Premio en 3D con neumáticos, combustible y boxes." %}
+  {% include guide-card.html root="../../" id="fliprider" name="Flip Rider" text="Acrobacias en moto en 20 niveles con saltos, loopings y trampas." %}
+  {% include guide-card.html root="../../" id="lights" name="Start Lights" text="Prueba de reacción estilo F1. Se apagan las luces: ¿qué tan rápido tocas?" %}
+  {% include guide-card.html root="../../" id="minigolf" name="Minigolf" text="Nueve hoyos en 3D, de un molino a una vuelta completa, contra tres bots." %}
+  {% include guide-card.html root="../../" id="dunkduel" name="Dunk Duel" text="Básquet 1 contra 1: 16 estrellas, 16 superpoderes y una copa." %}
+  {% include guide-card.html root="../../" id="hotdog" name="Hot Dog Rush" text="Tu propio puesto de hot dogs: gente con hambre, una gaviota traviesa, una tienda y un viaje a la Luna." %}
+  {% include guide-card.html root="../../" id="bowling" name="Jurtu Bowling" text="Bolos en 3D en una pista de neón, con un dibujo animado para cada strike." %}
+  {% include guide-card.html root="../../" id="pool" name="Pool" text="Las reglas reales de la bola 8, en 3D. Contra la computadora o un amigo." %}
+  {% include guide-card.html root="../../" id="pingpong" name="Ping Pong" text="Tenis de mesa en 3D con efecto real. Tú eliges qué tan buena es la computadora." %}
+  {% include guide-card.html root="../../" id="fishing" name="Fishing" text="Encuentra 84 especies de peces en seis lagos y enfrenta a los gigantes que llegan con el reloj." %}
+</ul>
+</section>
+<section class="guides">
+<h2>Arcade y acción</h2>
+<ul>
+  {% include guide-card.html root="../../" id="snake" name="Snake" text="Come fruta, crece y no te acerques a tu propia cola." %}
+  {% include guide-card.html root="../../" id="flappy" name="Jurtu Run" text="Vuela con Jurtu entre los postes de madera. ¿Hasta dónde llegas?" %}
+  {% include guide-card.html root="../../" id="breakout" name="Breakout" text="Haz rebotar la bola en tu barra y rompe todos los ladrillos." %}
+  {% include guide-card.html root="../../" id="pong" name="Pong" text="El duelo clásico de raquetas. El partido termina cuando la computadora llega a 5." %}
+  {% include guide-card.html root="../../" id="invaders" name="Invaders" text="Detén una oleada tras otra de alienígenas y esquiva sus disparos." %}
+  {% include guide-card.html root="../../" id="muncher" name="Maze Muncher" text="Cómete todas las bolitas. Con una bolita grande puedes perseguir tú a los fantasmas." %}
+  {% include guide-card.html root="../../" id="rhythm" name="Rhythm Jumper" text="Cada salto va con el ritmo. 15 niveles, y además Sin fin." %}
+  {% include guide-card.html root="../../" id="stack" name="Stack Tower" text="Suelta los bloques en línea y construye lo más alto que puedas." %}
+  {% include guide-card.html root="../../" id="slice" name="Smoothie Slice" text="Corta la fruta que vuela, llena tu vaso y deja en paz los chiles picantes." %}
+  {% include guide-card.html root="../../" id="stickswing" name="Stick Swing" text="Columpia a un muñeco de palitos de gancho en gancho en 40 niveles cortos." %}
+  {% include guide-card.html root="../../" id="chase" name="Police Chase" text="Conduce el auto de fuga y haz que los policías choquen entre ellos." %}
+</ul>
+</section>
+<section class="guides">
+<h2>Ingenio, trivias y estrategia</h2>
+<ul>
+  {% include guide-card.html root="../../" id="words" name="Word Guesser" text="Encuentra la palabra secreta de 5 letras en 6 intentos. Las palabras son en inglés." %}
+  {% include guide-card.html root="../../" id="ladder" name="Daily Word Ladder" text="Un reto de palabras al día: cambia una letra cada vez. Las palabras son en inglés." %}
+  {% include guide-card.html root="../../" id="higherlower" name="Higher or Lower" text="¿Qué canción tiene más reproducciones en Spotify? 10,000 canciones famosas." %}
+  {% include guide-card.html root="../../" id="snapgrid" name="Snap Grid" text="Encaja las piezas en la cuadrícula y limpia filas y columnas completas." %}
+  {% include guide-card.html root="../../" id="memory" name="Memory" text="Encuentra los 8 pares con las menos jugadas que puedas." %}
+  {% include guide-card.html root="../../" id="reactionchain" name="Reaction Chain" text="Repite una cadena de palabras mientras Jurtu intenta engañarte." %}
+  {% include guide-card.html root="../../" id="tower" name="Tower Defense" text="Construye y mejora torres para parar a los monstruos antes de tu castillo." %}
+  {% include guide-card.html root="../../" id="territory" name="Territory.io" text="Dibuja un rastro, cierra el recorrido y quédate con el terreno antes que los bots." %}
+</ul>
+</section>
+<section class="guides">
+<h2>Lugares para explorar</h2>
+<ul>
+  {% include guide-card.html root="../../" id="manhattan" name="Manhattan Landscape" text="Todo Manhattan en 3D. Qué es real, los controles y de dónde sale el mapa." page="manhattan-guide" %}
+</ul>
+</section>
+<h2>Juegos nuevos</h2>
+<p>Casi todas las semanas salen juegos nuevos y mejoras. Mira las <a href="../../whats-new.html">novedades</a>, y el <a href="../../quiz/">archivo de trivias</a> con las trivias pasadas de Mayor o menor (en inglés).</p>
+<p class="muted"><a href="../../about.html">Acerca de</a> · <a href="../../whats-new.html">Novedades</a> · <a href="../../quiz/">Archivo de trivias</a> · <a href="../../contact.html">Contacto</a> · <a href="../../terms.html">Términos</a> · <a href="../../privacy.html">Política de privacidad</a></p>
+</main>
+</body>
+</html>
+{% endcapture %}{% include spanish.html root="../../" home="../" %}

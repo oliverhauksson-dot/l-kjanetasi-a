@@ -1,0 +1,8 @@
+{% comment %} Which language is this page in, and does it exist in the other one too? Sets, for _includes/head-end.html and
+     _includes/nav.html: lang_here ("en" or "es"), lang_path (the page's address in English, like "games/snake.html") and
+     lang_both (true when there is a Spanish page at es/<lang_path>). A page is Spanish when it is in the folder es/. {% endcomment %}{% capture done %}
+{% assign lang_path = page.url | remove_first: "/" %}{% assign lang_here = "en" %}{% assign lang_start = lang_path | slice: 0, 3 %}
+{% if lang_start == "es/" %}{% assign lang_here = "es" %}{% assign lang_path = lang_path | remove_first: "es/" %}{% endif %}
+{% capture lang_mark %}|{{ lang_path }}|{% endcapture %}{% capture lang_all %}{% include es-pages.html %}{% endcapture %}
+{% assign lang_both = false %}{% if lang_all contains lang_mark %}{% assign lang_both = true %}{% endif %}
+{% endcapture %}

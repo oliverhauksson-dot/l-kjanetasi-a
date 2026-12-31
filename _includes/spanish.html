@@ -1,0 +1,36 @@
+{% comment %}
+  Makes a Spanish page out of shared parts that are written in English (the front page, the menu, the game cards).
+  How a page uses it: see es/index.html, or a game's page in es/games/. It puts everything between
+  {% raw %}{% capture html %} and {% endcapture %}{% endraw %}, and then this file writes it out in Spanish:
+  1. Every text that is in the word lists (_data/es/pages.json and _data/es/scripts.json) becomes Spanish: a text between
+     two tags, and a text in quotes (a tooltip, a line for screen readers, what Google reads). Only whole texts count,
+     so a word inside another text is never touched. A text that is not in the lists stays English until it is added.
+     One small word in quotes, like "score", is left alone: that is the name of a part of the page, not a text.
+  2. Links to pages that also exist in Spanish go to the Spanish one.
+  root: the way to the top folder of the site ("../"). home: the way to es/ ("./" or "../"). Never empty.
+{% endcomment %}
+{% capture done %}
+{% assign n = site.data.games | size %}
+{% capture names_en %}{% include game-names.html %}{% endcapture %}
+{% capture names_es %}{% for g in site.data.games %}{% unless forloop.first %}{% if forloop.last %} y {% endif %}{% unless forloop.last %}, {% endunless %}{% endunless %}{{ site.data.es.scripts[g.name] | default: g.name }}{% endfor %}{% endcapture %}
+{% assign html = html | replace: names_en, names_es %}
+{% assign lists = "pages,scripts" | split: "," %}
+{% for list in lists %}{% for pair in site.data.es[list] %}
+  {% assign en = pair[0] | replace: "{games}", n | replace: "&", "&amp;" %}{% if en contains "{" %}{% continue %}{% endif %}
+  {% assign es = pair[1] | replace: "{games}", n | replace: "&", "&amp;" %}
+  {% capture was %}>{{ en }}<{% endcapture %}{% capture now %}>{{ es }}<{% endcapture %}{% assign html = html | replace: was, now %}
+  {% assign low = en | downcase %}{% unless en contains " " %}{% if en == low %}{% continue %}{% endif %}{% endunless %}
+  {% capture was %}"{{ en }}"{% endcapture %}{% capture now %}"{{ es }}"{% endcapture %}{% assign html = html | replace: was, now %}
+{% endfor %}{% endfor %}
+{% for g in site.data.games %}
+  {% assign es = site.data.es.scripts[g.name] | default: g.name %}
+  {% capture was %}<h2>{{ es }}</h2>{% endcapture %}{% capture now %}<h2 data-en="{{ g.name }}">{{ es }}</h2>{% endcapture %}{% assign html = html | replace: was, now %}
+  {% capture was %}<span><b>{{ es }}</b>{% endcapture %}{% capture now %}<span><b data-en="{{ g.name }}">{{ es }}</b>{% endcapture %}{% assign html = html | replace: was, now %}
+{% endfor %}
+{% for p in site.pages %}
+  {% assign start = p.url | slice: 0, 4 %}{% unless start == "/es/" %}{% continue %}{% endunless %}
+  {% capture was %}href="{{ include.root }}{{ p.url | remove_first: "/es/" }}{% endcapture %}{% capture now %}href="{{ include.home }}{{ p.url | remove_first: "/es/" }}{% endcapture %}
+  {% capture was_a %}{{ was }}"{% endcapture %}{% capture now_a %}{{ now }}"{% endcapture %}{% assign html = html | replace: was_a, now_a %}
+  {% capture was_a %}{{ was }}#{% endcapture %}{% capture now_a %}{{ now }}#{% endcapture %}{% assign html = html | replace: was_a, now_a %}
+{% endfor %}
+{% endcapture %}{{ html }}

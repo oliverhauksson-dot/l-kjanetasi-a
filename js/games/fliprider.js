@@ -1841,7 +1841,7 @@
       panel(10, 10, 236, 50);
       ctx.textAlign = 'left';
       ctx.font = font(7); ctx.fillStyle = '#a39abb'; ctx.fillText('LEVEL ' + (this.levelIdx + 1) + ' / ' + LEVELS.length, 20, 22);
-      ctx.font = font(10); ctx.fillStyle = '#f4ecdc'; ctx.fillText(def.name.toUpperCase(), 20, 36);
+      ctx.font = font(10); ctx.fillStyle = '#f4ecdc'; ctx.fillText(def.name.toUpperCase(), 20, 36, 216);
       const px = 20, pw = 200, py = 49, prog = clamp(this.bike.B.x / L.finish.x, 0, 1);
       ctx.fillStyle = 'rgba(255,255,255,0.12)'; roundRect(px, py - 2, pw, 4, 2); ctx.fill();
       ctx.fillStyle = '#ffd56b'; roundRect(px, py - 2, Math.max(4, pw * prog), 4, 2); ctx.fill();
@@ -1863,7 +1863,7 @@
       drawMedal(W / 2 - 66, 50, 7, goal[0]);
       ctx.font = font(7); ctx.textAlign = 'left';
       if (goal[1]) { ctx.fillStyle = goal[0] === 3 ? '#ffd56b' : '#dfe6f5'; ctx.fillText((goal[0] === 3 ? 'GOLD' : 'SILVER') + ' UNDER ' + fmtT(goal[1]).slice(0, -3), W / 2 - 54, 51); }
-      else { ctx.fillStyle = '#e0a070'; ctx.fillText('BRONZE: JUST FINISH', W / 2 - 54, 51); }
+      else { ctx.fillStyle = '#e0a070'; ctx.fillText('BRONZE: JUST FINISH', W / 2 - 54, 51, 142); }
       // Against the ghost: ahead (green) or behind (red).
       let y = 76;
       if (this.ghostX && this.going && this.phase === 'ride') {
@@ -2046,7 +2046,7 @@
         drawMedal(r.x + r.w - 14, r.y + 14, 8, lv ? lv.st : 0);
         const ch = lv ? lv.ch || 0 : 0;
         for (let k = 0; k < 3; k++) { ctx.fillStyle = ch & (1 << k) ? ['#b8e65c', '#ffd56b', '#5ce1e6'][k] : 'rgba(255,255,255,0.18)'; ctx.beginPath(); ctx.arc(r.x + r.w - 46 + k * 9, r.y + 14, 3, 0, TAU); ctx.fill(); }
-        ctx.font = font(7); ctx.fillStyle = '#ffffff'; ctx.fillText(LEVELS[i].name.toUpperCase(), r.x + r.w / 2, r.y + r.h - 20);
+        ctx.font = font(7); ctx.fillStyle = '#ffffff'; ctx.fillText(LEVELS[i].name.toUpperCase(), r.x + r.w / 2, r.y + r.h - 20, r.w - 10);
         ctx.font = font(6); ctx.fillStyle = lv ? '#ffd56b' : 'rgba(255,255,255,0.45)'; ctx.fillText(lv ? fmtT(lv.t) : 'NOT RIDDEN', r.x + r.w / 2, r.y + r.h - 8);
         if (loadGhostFlag(i)) { ctx.fillStyle = 'rgba(190,235,255,0.85)'; ctx.font = font(5); ctx.textAlign = 'left'; ctx.fillText('GHOST', r.x + 28, r.y + 15); }
         ctx.restore();
@@ -2119,7 +2119,7 @@
       ctx.textAlign = 'left';
       bikeStats(t).forEach(([lab, v], j) => {
         const y = 74 + j * 20, b0 = bikeStats(base)[j][1];
-        ctx.font = font(6); ctx.fillStyle = '#a39abb'; ctx.fillText(lab, 410, y);
+        ctx.font = font(6); ctx.fillStyle = '#a39abb'; ctx.fillText(lab, 410, y, 104);
         ctx.fillStyle = 'rgba(255,255,255,0.1)'; roundRect(520, y - 4, 248, 8, 4); ctx.fill();
         ctx.fillStyle = '#b8e65c'; roundRect(520, y - 4, 248 * clamp(v, 0.05, 1), 8, 4); ctx.fill();
         ctx.fillStyle = bk.body; roundRect(520, y - 4, 248 * clamp(b0, 0.05, 1), 8, 4); ctx.fill();
@@ -2131,7 +2131,7 @@
         if (on) { ctx.strokeStyle = '#ffd56b'; ctx.lineWidth = 2; ctx.stroke(); }
         drawUpIcon(b.x + 18, b.y + b.h / 2, U.key);
         ctx.textAlign = 'left'; ctx.font = font(7); ctx.fillStyle = '#f4ecdc'; ctx.fillText(U.name, b.x + 36, b.y + 14);
-        ctx.font = font(5); ctx.fillStyle = '#a39abb'; ctx.fillText(U.text, b.x + 36, b.y + 28);
+        ctx.font = font(5); ctx.fillStyle = '#a39abb'; ctx.fillText(U.text, b.x + 36, b.y + 28, b.w - 126);
         for (let k = 0; k < UP_COST.length; k++) { ctx.fillStyle = k < lvl ? '#b8e65c' : 'rgba(255,255,255,0.15)'; roundRect(b.x + 214 + k * 16, b.y + 9, 12, 8, 2); ctx.fill(); }
         const cost = max ? null : UP_COST[lvl], afford = !max && own && sv.coins >= cost;
         ctx.fillStyle = max ? 'rgba(184,230,92,0.2)' : afford ? '#ffd56b' : 'rgba(255,255,255,0.12)'; roundRect(b.x + b.w - 84, b.y + 8, 76, 26, 6); ctx.fill();
@@ -3856,12 +3856,12 @@
     ctx.fillStyle = 'rgba(255,255,255,0.32)'; roundRect(x + 6, y + 4 - bob, w - 12, h * 0.36, 8); ctx.fill();
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = font(size); ctx.fillStyle = '#13101c';
     const ly = y + h / 2 - bob + (price != null ? -7 : 1);
-    ctx.fillText(label, x + w / 2, ly);
+    ctx.fillText(label, x + w / 2, ly, w - 16);
     if (price != null) { ctx.font = font(8); ctx.fillText(price.toLocaleString('en'), x + w / 2 - 6, ly + 17); drawCoinIcon(x + w / 2 + ctx.measureText(price.toLocaleString('en')).width / 2 + 4, ly + 16, 6); }
   }
   function smallButton(b, label) {
     glossBox(b.x, b.y, b.w, b.h, 9);
-    ctx.font = font(7); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#f4ecdc'; ctx.fillText(label, b.x + b.w / 2, b.y + b.h / 2 + 1);
+    ctx.font = font(7); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#f4ecdc'; ctx.fillText(label, b.x + b.w / 2, b.y + b.h / 2 + 1, b.w - 10);
   }
   function coinChip(xr, y, n, big) {
     const txt = n.toLocaleString('en');
@@ -3918,7 +3918,7 @@
     ctx.lineCap = 'butt';
   }
   function wrapText(text, x, y, maxW, lh) {
-    const words = text.split(' '); let lineTxt = '';
+    const words = Arcade.say(text).split(' '); let lineTxt = '';
     for (const w of words) {
       const test = lineTxt ? lineTxt + ' ' + w : w;
       if (ctx.measureText(test).width > maxW && lineTxt) { ctx.fillText(lineTxt, x, y); y += lh; lineTxt = w; } else lineTxt = test;
