@@ -442,7 +442,7 @@
   /* ---------- Drawing: the rules, the fuse and the buttons ---------- */
   function chips(g) {
     for (const c of S.chips) {
-      const o = c.out || 0, look = game.state === 'turn' && c === game.hint ? Math.max(0, Math.sin(S.t * 9)) * 0.1 : 0, w = chipWide(g, c.rule), k = c.k * (1 + look + c.wob * 0.14);
+      const o = c.out || 0, look = game.state === 'turn' && c === game.nudge ? Math.max(0, Math.sin(S.t * 9)) * 0.1 : 0, w = chipWide(g, c.rule), k = c.k * (1 + look + c.wob * 0.14);
       g.save(); g.translate(c.x + (c.wob && !calm() ? Math.sin(S.t * 50) * 9 * c.wob : 0), c.y + o * o * 420); g.rotate(o * 0.7); g.scale(k, k); g.globalAlpha = 1 - clamp(o * 1.2 - 0.1, 0, 1);
       g.fillStyle = INK; box(g, -w / 2 - 4, -27, w + 8, 57, 18); g.fill(); g.fillStyle = c.wob > 0 || look ? '#fff3a8' : '#fff'; box(g, -w / 2, -23, w, 46, 14); g.fill();
       row(g, ruleRow(c.rule), 0, -1, 34, 999);
@@ -535,7 +535,7 @@
 
     reset() {
       this.run = newRun(); view.key = ''; S = null; layout(); freshLooks();
-      this.state = 'hello'; this.t = 0; this.fuse = this.left = 0; this.fun = this.slow = false; this.hint = null; this.over = null; this.idle = 0; this.why = '';
+      this.state = 'hello'; this.t = 0; this.fuse = this.left = 0; this.fun = this.slow = false; this.nudge = null; this.over = null; this.idle = 0; this.why = '';
       const old = (Arcade.store.get('reactionchain') || 0) > 2; this.hold = old ? 1.1 : 2;
       speak({ text: old ? 'READY?' : 'SAY WHAT I SAY!' }); S.jump = 1;
     },
@@ -543,7 +543,7 @@
     // The next round: one more word, and maybe a trick.
     next() {
       const r = this.run, n = r.chain.length + 1; let trick = trickFor(n), rule = null, card = null;
-      r.memory = r.dark = false; r.fake = ''; this.hint = null;
+      r.memory = r.dark = false; r.fake = ''; this.nudge = null;
       if (r.lies && !--r.lies) r.tint = null;
       if (trick === 'surprise') {
         if (!r.bag.length) r.bag = shuffle(SURPRISES.slice());
@@ -602,7 +602,7 @@
       if (this.state === 'say' && this.i === r.say.length - 1 && this.t > 0.2) { for (const x in S.btn) S.btn[x].on = false; this.turn(); } // He is saying the last word, and you know enough.
       if (this.state !== 'turn') { snd.deaf(); S.deaf = 1; return; }
       const q = r.need[r.at]; if (w !== q.tap) { this.wrong(w); return; }
-      r.at++; this.left = this.fuse; this.idle = 0; this.hint = null; snd.word(w); snd.tink(r.at / r.need.length); hush();
+      r.at++; this.left = this.fuse; this.idle = 0; this.nudge = null; snd.word(w); snd.tink(r.at / r.need.length); hush();
       S.bump = 1; if (!calm()) S.sqV += 1.8; if (r.dark && !r.found.includes(w)) r.found.push(w); // In the dark a button that was right has its light on again.
       const l = S.links[q.link], c = tint(w).c, h = hang(q.link, r.chain.length); l.coming = true;
       S.sparks.push({ x0: b.x + b.w / 2, y0: b.y + b.h / 3, x1: h.x, y1: h.y, c, t: 0, done: () => { l.coming = false; l.fill = q.part; l.c = c; l.pulse = 1; burst(h.x, h.y, 7, [c, '#fff'], 190); } });
@@ -663,7 +663,7 @@
         if (!q || this.t > end + (q.w ? GAP : 0)) { this.i++; this.t = 0; if (this.i < r.say.length) this.tell(r.say[this.i]); else this.turn(); }
       } else if (this.state === 'turn') {
         this.idle += dt; if (this.t > 0.8 && S.bub && S.bub.text === 'YOUR TURN!') hush();
-        const q = r.need[r.at]; if (q.rule && r.chain.length < 8 && this.idle > 1.7) this.hint = S.chips.find((c) => c.rule === q.rule); // Somebody who hesitates at the first rules: look here.
+        const q = r.need[r.at]; if (q.rule && r.chain.length < 8 && this.idle > 1.7) this.nudge = S.chips.find((c) => c.rule === q.rule); // Somebody who hesitates at the first rules: look here.
         if (this.fuse) {
           this.left -= dt; const k = this.left / this.fuse;
           if (k < 0.4 && (S.tick -= dt) < 0) { snd.tick(); S.tick = k < 0.2 ? 0.14 : 0.28; }
