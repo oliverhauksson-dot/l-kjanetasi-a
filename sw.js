@@ -12,6 +12,7 @@
    The two --- lines at the very top tell GitHub Pages to fill in the list of games from _data/games.json. */
 const CACHE = 'arcade-v1';
 const BIG = /\/games\/manhattan(\/|\.html$|$)/; // Manhattan Landscape is 12 MB of map: too big for the offline copy.
+const HEAVY = /\/previews\/|\/images\/prices\//; // Clips and photos: the browser gets these by itself, and they are not saved for offline.
 // The time the site was published. It makes this file new at every update, so the offline copy of all the games is refreshed too.
 const BUILT = "{{ site.time | date: '%s' }}";
 const GAMES = [{% for g in site.data.games %}{% unless g.standalone %}'{{ g.id }}', {% endunless %}{% endfor %}'ladder']; // From _data/games.json. Word Ladder is only the Daily Challenge, so it is not in that list.
@@ -150,7 +151,8 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
   // The moving previews of the game cards (previews/*.mp4) are left to the browser too: video is asked for in pieces,
   // and megabytes of clips have no place in the offline copy. Offline, a card simply has no preview.
-  if (url.pathname.includes('/previews/')) return;
+  // The same for the photos of Higher or Lower (images/prices/, 50 MB of them). Offline, its cards show an emoji.
+  if (HEAVY.test(url.pathname)) return;
   if (url.pathname.endsWith('/version.json')) return; // A saved one would say that an old version is the newest.
   const key = url.origin + url.pathname; // Saved without ?v=..., so one copy per file.
   // A page (navigate) is asked again by its address, because a page request can't be copied with new settings.
@@ -177,7 +179,7 @@ self.addEventListener('message', (e) => {
   finish(e, caches.open(CACHE).then((c) => Promise.all(list.map(async (name) => {
     try {
       const url = new URL(name), key = url.origin + url.pathname;
-      if (url.origin !== self.location.origin || url.pathname.startsWith('/api/') || url.pathname.includes('/previews/') || BIG.test(url.pathname)) return;
+      if (url.origin !== self.location.origin || url.pathname.startsWith('/api/') || HEAVY.test(url.pathname) || BIG.test(url.pathname)) return;
       if (await c.match(key)) return;
       const res = await fetch(url.href, { cache: 'force-cache' });
       await keep(c, key, res);
