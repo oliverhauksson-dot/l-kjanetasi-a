@@ -71,6 +71,7 @@ const GAMES = {
   hotdog: { max: 100000, noBoard: true }, // Hot Dog Rush: the most money made in one day, in dollars. No leaderboard either.
   reactionchain: { max: 10000, noBoard: true }, // Reaction Chain: the longest chain of words said back. No leaderboard, because anybody could write the words down.
   manhattan: { max: 0, noBoard: true }, // Manhattan Landscape: a 3D city to look around in, without points. It is here so its plays and likes are counted.
+  gt3: { max: 0, noBoard: true }, // Jurtu GT3: a 3D race game with a page of its own. No leaderboard. It is here so its plays, likes and crashes are counted.
   territory: { max: 1000000, noBoard: true }, // Territory.io: 1 a square of land captured and 100 a knock-out, x2 on Normal and x3 on Hard. Endless, so the cap is generous. noBoard: the site shows no leaderboard for it, so it is never in the news either.
   fliprider: { max: 40000 }, // Flip Rider: the total of the best points on its 20 levels, at most 2000 a level.
   lights: { min: 100, max: 1000, lowerWins: true }, // Start Lights: the average of 5 reaction times in milliseconds. Under 100 is a jump start in the game, 1000 its slowest time.

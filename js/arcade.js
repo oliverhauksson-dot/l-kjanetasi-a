@@ -1187,11 +1187,11 @@
   // other devices, the rest stays here), today's ladder, Wingsuit's records and the bests that have no leaderboard. While a
   // player is away theirs wait under <key>@<name> (empty: that player had none).
   const OWN_SAVES = ['arcade:fliprider-levels', 'arcade:ladder-days', 'arcade:ladder', 'wingsuit.flightRecords.v1', 'arcade:rhythm-save', 'territory:save',
-    'arcade:towergrind', 'arcade:towergrindwave', 'arcade:slicerelax', 'arcade:lights-fast', 'arcade:ski-outfit', 'dunkduel-save', 'arcade:stickswing-levels', 'arcade:hotdog:save', 'arcade:tower-save', 'arcade:fishing-save', SEEN,
+    'arcade:towergrind', 'arcade:towergrindwave', 'arcade:slicerelax', 'arcade:lights-fast', 'arcade:ski-outfit', 'dunkduel-save', 'jgt3.driver.v1', 'arcade:stickswing-levels', 'arcade:hotdog:save', 'arcade:tower-save', 'arcade:fishing-save', SEEN,
     'arcade:talk']; // The last one is the key to this player's private chats with the owner (js/talk.js): the next player on a shared computer must not see them.
-  // Flip Rider's ghosts (your best run of a level, one key per level) go along with its levels. who: '' for the ones in use now,
-  // '@<name>' for the ones that wait for that player.
-  const ghosts = (who) => { try { return Object.keys(localStorage).filter((k) => /^arcade:fliprider-ghost-\d+(@|$)/.test(k) && k.replace(/^[^@]*/, '') === who); } catch (e) { return []; } };
+  // Flip Rider's ghosts (your best run of a level, one key per level) go along with its levels, and so do Jurtu GT3's best laps
+  // and ghosts (one key per car and circuit). who: '' for the ones in use now, '@<name>' for the ones that wait for that player.
+  const ghosts = (who) => { try { return Object.keys(localStorage).filter((k) => /^(arcade:fliprider-ghost-\d+|jgt3Records\.[^@]+|jurtuGT3SoloPose[^@]*)(@|$)/.test(k) && k.replace(/^[^@]*/, '') === who); } catch (e) { return []; } };
   // Gives a save another key. The old one goes first, so it also works when the browser's storage is nearly full.
   function move(from, to) {
     const v = localStorage.getItem(from); localStorage.removeItem(from);
