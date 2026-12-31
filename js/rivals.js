@@ -157,7 +157,8 @@
   const ended = () => !!plan() && now() >= plan().end;
   const lower = (g) => plan().lower.includes(g);
   const cardOf = (g) => A.card(g) || A.cards().find((c) => (c.dataset.boards || '').split(',').some((b) => b.split(':')[0] === g)); // 60-Second Rush is a board of Smoothie Slice.
-  const title = (g) => { const c = cardOf(g); return c ? c.querySelector('h2').textContent : g; };
+  // Without what comes after a colon: "Higher or Lower: Price Edition" is four lines in a row of a match on a phone.
+  const title = (g) => { const c = cardOf(g); return c ? c.querySelector('h2').textContent.split(':')[0] : g; };
   const num = (g, v) => A.fmt(g, v);
   // A player's tries are { game: [score or null, ...] }. Mine: also those that are not on the server yet.
   function mine() {
