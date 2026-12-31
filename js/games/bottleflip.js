@@ -28,7 +28,7 @@
     HELP: [0.5, 0.5], MORE: [0.9, 1.6], // A flight that would come down just beside something is bent on to it, by this much at the most (further, less far): after the first tap, and after the second.
     SLIDE: 3.2,        // Down a side it slides no faster than this, and a tap flips it up again.
     SAVE: 0.3,         // Tipping over an edge: this long a tap can still save it.
-    SOON: 0.07,        // A tap this long before the landing counts as a tap right after it.
+    SOON: 0.12,        // Quick players tap for the next jump just before the bottle is down. A tap this long before the landing counts as one right after it.
     LATE: 0.12,        // It skims over a bad thing for this long before that ruins it: a second tap that comes a bit too late still counts.
     END: 0.25,         // A belt stops carrying the bottle this far from its end: it never throws it off.
     PRESS: 0.075,      // How long a springy thing is pressed in before it throws the bottle.
@@ -126,8 +126,17 @@
   // A tap.
   function tap(r) {
     if (r.mode === 'stand' && !r.L.things[r.on].spring || r.mode === 'tip' && r.tipT < R.SAVE) { const saved = r.mode === 'tip'; leap(r, R.JUMP); r.tell('jump', saved); return; }
-    if (r.mode !== 'air') return;
-    if (r.left) { r.left--; r.vy = Math.max(R.JUMP, r.vy); r.flips++; aim(r, r.wall ? [0, 3] : R.MORE); r.tell('again'); } else r.want = r.t;
+    if (r.mode !== 'air' || r.vy > R.JUMP) return; // A springy thing has just thrown it up, faster than a flip could: the flip is kept for later.
+    const o = r.vy < 0 && soon(r); if (o && (o.spring || o.i === r.L.end)) return; // It is about to bounce, or to win: let it.
+    if (!r.left) { r.want = r.t; return; }
+    if (!o) r.left--; // Just above a good thing it is the next jump already, so its second flip is still to come.
+    r.vy = R.JUMP; r.flips++; aim(r, r.wall ? [0, 3] : R.MORE); r.tell('again');
+  }
+
+  // The thing it comes down on in the next moment, if that is a good one.
+  function soon(r) {
+    const q = { ...r, broken: { ...r.broken }, tell: () => {}, want: -9, caps: 7 }; for (let t = 0; t < R.SOON && q.mode === 'air'; t += 1 / 120) step(q, 1 / 120);
+    return q.mode === 'stand' || q.mode === 'won' ? r.L.things[q.on] : null;
   }
 
   const down = (r, why, way = 0) => { r.mode = 'down'; r.why = why; r.way = way; r.tell('down', why, way); };
@@ -251,7 +260,7 @@
     { name: 'TRAMPOLINE', map: 'picnic 0 4.5; tramp 1.6; *1.3 5.2; barrel 0.9; tramp 1.7 4; tramp 1.9 4; *-2.4 4.3; stump 2 1.6; picnic 1.4 3; *0 1.2; F 2', tip: 'HIGH IN THE SKY' },
     { name: 'BARBECUE', map: 'picnic 0 4.6; grill 0.4 2; picnic 0.4 3.6; *2.1 1.2; cooler 1.5 2.4; grill 0.3 1.7; barrel 0.3 2.1 2.4; *0.9 4.3; grill 0.4 1.9; tramp 0.4 4.2; *0.8 2.7; F 1.6', tip: 'THE GRILL IS HOT' },
     { name: 'POOL PARTY', map: 'bench 0 4.5; pool 13.8; float 1.4 2.6 0.5 @0 0.15 3; float 1.4 2.6 0.5 @0.8 0 4; *0.2 4.1; float 1.9 2.6 0.5 @1 0 4 0.5; cooler 2.4 2.6; *3.3 4.2; pool 8.3; float 2.1 2.6 0.5 @1 0 4; barrel 2 2 2; *1.3 1.2; F 1.8', tip: 'DO NOT GET WET' },
-    { name: 'SWINGS', map: 'picnic 0 4.5; swing 2.2 2 2.4 @1.7 0 4 0 6; *2.5 2.7; barrel 2.4 1.7; *1.85 4.1; swing 2.8 2 2.4 @1.9 0 3.6 0 6; swing 3 2 2.4 @1.9 0 3.6 0.5 6; *0 3.3; picnic 2 3; F 1.8' },
+    { name: 'SWINGS', map: 'picnic 0 4.5; swing 2.2 2.1 2.4 @1.5 0 4 0 6; *2.5 2.7; barrel 2.3 1.9; *1.85 4.1; swing 2.6 2.2 2.4 @1.4 0 3.6 0 6; swing 3 2.2 2.4 @1.4 0 3.6 0.5 6; *0 3.3; picnic 1.8 3; F 1.8' },
     { name: 'SPRINKLERS', map: 'picnic 0 4.5; sprinkler 2.3; barrel 2.3; !umbrella 2.4 2.6 7.4; stump 2.6 1.6 2; *-0.2 4.1; sprinkler 1.3; sprinkler 1.8; *-2.15 4.3; cooler 1.4 2.4 2.6; grill 0.5 2; bench 0.3 2.3; !umbrella 0.6 2 6.4; *3.6 3.8; F 0.6' },
     { name: 'CATS IN THE GARDEN', map: 'bench 0 3 1.9 at 2.4; picnic 0.8 3.4 3.2 cat 2.6; *0.2 3.5; cactus 0.2 1.3; barrel 0.4 2.2 2.6 cat 2.6; tramp 1.9 4; *2.3 3.5; cooler 1.7 2.8 1.9; swing 1.4 2.1 2.6 @1.2 0 3.6 0 6; bench 2 2.8 1.9 cat 2.6; *-0.2 2.7; stump 2 2 3 cat 2.6; cactus 0.5 1.4; F 0.4 3', tip: 'THE CACTUS PRICKS' },
     { name: 'STUMPS', map: 'bench 0 3 at 2.4; stump 2 1.8 1.6; stump 1.2 1.9 2.6; *1.3 4.3; fire 0.4 1.7; stump 0.4 2 1.6; *-0.8 2.5; cactus 0.4 1.3; stump 0.3 1.9 2.6; stump 1 1.8 3.4; stump 1.2 2 2; *-2.7 5; fire 0.4 1.7; F 0.5', tip: 'SIT BY THE FIRE, NOT IN IT' },
