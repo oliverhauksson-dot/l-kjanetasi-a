@@ -1,9 +1,9 @@
 // Puts the traffic and the people of traffic.js and walkers.js on the screen: moving cars, parked cars, people, cyclists, and painted cars far away.
-import {T,U,Q,touch,weak,cam,hash,day,clamp} from './core.js'
-import * as F from './fleet.js'
-import * as C from './crowd.js'
-import {makeTraffic} from './traffic.js'
-import {makeWalkers} from './walkers.js'
+import {T,U,Q,touch,weak,cam,hash,day,clamp} from './core.js?2'
+import * as F from './fleet.js?2'
+import * as C from './crowd.js?2'
+import {makeTraffic} from './traffic.js?2'
+import {makeWalkers} from './walkers.js?2'
 const light=touch||weak,A1=Math.PI*2/256
 // how far things reach (metres) and how many there may be
 const S={cars:light?270:520,parked:light?170:400,people:touch?95:weak?110:175,cap:touch?230:weak?260:800,q:1}
@@ -28,6 +28,8 @@ const N_dir=(i,b,a)=>{const n=N.kn[i],left=b-off[i]<n;return tr.TWO[i]&&left?-1:
 function paint(){let n=0;off=new Uint32Array(N.kn.length+1);for(let i=0;i<N.kn.length;i++)off[i+1]=off[i]+N.kn[i]*2;n=off[N.kn.length];const W=512,H=Math.ceil(n/W),A=new Uint8Array(W*H*4),bit=(a,i)=>a[i>>3]>>(7-(i&7))&1,tint=F.tint||(()=>[.1,.1,.11]);for(let b=0;b<n;b++)if(bit(N.kb,b)){const k=parkedKind(b,0);if(k<0)continue;const c=tint(k,pseed(b));for(let z=0;z<3;z++)A[b*4+z]=Math.sqrt(clamp(c[z],0,1))*255;A[b*4+3]=k==6?200:k==2||k==9?150:100}
   const t=new T.DataTexture(A,W,H);t.needsUpdate=true;U.uSlots.value=t}
 // ---------- one picture
+// the cars and the people can be made while the map is still on its way: they don't need it
+export const early=()=>{for(const f of[F.fleet,C.crowd])f().catch(()=>{})} // what goes wrong is heard in start()
 export async function start(d,n){D=d;N=n;await Promise.all([F.fleet(),C.crowd()]);const o={bikes:1,sees:(x,y)=>seen(x,y,3),block:(c,m,k)=>wk.block(c,m,k)};tr=makeTraffic(D,N,F.KINDS,o);wk=makeWalkers(D,N,C.person,{cap:S.cap,a1:A1,gap:c=>tr.gap(c),phase:(j,g,t)=>tr.phase(j,g,t),sees:(x,y)=>seen(x,y,1.5)})
   moving=F.layer({near:light?24:60,mid:light?90:260,far:light?500:1500});still=F.layer({near:light?20:46,mid:light?120:360,far:light?900:3600});crowd=C.layer({near:touch?10:20,mid:touch?70:150,far:light?240:900});wheels=C.bikes();paint();night();ready=true}
 export function night(){if(!tr)return;tr.scale=(day.night?.72:1)*S.q;wk.base=(day.night?.55:1)*S.q}

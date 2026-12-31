@@ -1,21 +1,24 @@
 // Manhattan Landscape: set-up shared by every part. Data: city.js (packed from New York City's open data, Overture Maps and OpenStreetMap, see LICENSE.txt).
-import {photo} from './photo.js'
-import {repair,dry} from './repair.js'
+import {photo} from './photo.js?2'
+import {repair,dry} from './repair.js?2'
 import {lanefix} from './lanefix.js'
 import {corners} from './corners.js'
-import {streets} from './streets.js'
-import {rails} from './rails.js'
-import {addWalks} from './addwalks.js'
+import {streets} from './streets.js?2'
+import {rails} from './rails.js?2'
+import {addWalks} from './addwalks.js?2'
 import * as T from '../../js/vendor/three.module.min.js'
 export{T}
 const here=f=>new URL(f,import.meta.url).href
 export const $=i=>document.getElementById(i),Q=new URLSearchParams(location.search),clamp=(x,a,b)=>x<a?a:x>b?b:x
 export const touch=matchMedia('(pointer:coarse)').matches; if(touch)document.body.classList.add('touch')
 export const nap=()=>new Promise(r=>setTimeout(r)),hash=n=>{n=Math.imul(n^n>>>15,2246822519);n=Math.imul(n^n>>>13,3266489917);return((n^n>>>16)>>>0)/4294967296}
+// The bar on the green sheet: on to k (0 to 1) in so many seconds. The browser moves it by itself, also while the code here is busy.
+let far=0;export const bar=(k,s=.3)=>{const p=$('pr');if(!p||k<far)return;far=k;p.style.transition='transform '+s+'s cubic-bezier(.1,.6,.3,1)';p.style.transform=`translateX(${k*100-100}%)`}
 // ---------- the map file
 export async function unpack(url,seen=()=>{}){
   if(!('DecompressionStream'in window))throw Error('this browser is too old, it needs Safari 16.4 or newer')
-  const r=await fetch(url),rd=r.body.getReader(),bits=[];let n=0
+  const r=await(window.onTheWay?.[url]?.catch(()=>fetch(url))||fetch(url));if(!r.ok)throw Error('error '+r.status) // (visit.js has asked for it already)
+  const rd=r.body.getReader(),bits=[];let n=0
   for(;;){const{done,value}=await rd.read();if(done)break;bits.push(value);n+=value.length;seen(n)}
   const s=await new Blob(bits).text(),b=atob(s.slice(s.indexOf('"')+1,s.lastIndexOf('"'))),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i)
   const raw=await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(),hl=new DataView(raw).getUint32(0,true),h=JSON.parse(new TextDecoder().decode(new Uint8Array(raw,4,hl))),o={names:h.names,texts:h.texts,shops:h.shops,stations:h.stations}
@@ -25,7 +28,7 @@ export async function unpack(url,seen=()=>{}){
   return o
 }
 // the city and the plan for the traffic come together
-export const load=()=>{let a=0,b=0;const p=()=>$('pr').style.width=Math.min(55,(a+b)/7.3e6*55)+'%';return Promise.all([unpack(here('city.js'),n=>{a=n;p()}),unpack(here('net.js'),n=>{b=n;p()})]).then(async([D,N])=>{
+export const load=()=>{let a=0,b=0;const p=()=>bar(.08+.37*Math.min(1,(a+b)/8.05e6));return Promise.all([unpack(here('city.js'),n=>{a=n;p()}),unpack(here('net.js'),n=>{b=n;p()})]).then(async([D,N])=>{bar(.5,3)
   // lanes that lay half on the pavement are moved in, and junctions whose lights only OpenStreetMap knows get their posts
   if(N.fi)for(let i=0;i<N.fi.length;i++){const p=N.fi[i];D.la[p*3]=N.f0[i];D.la[p*3+1]=N.f1[i];D.lk[p]=D.lk[p]&~7|N.fn[i]}
   if(N.qx)for(const[a,b]of[['sigx',N.qx],['sigy',N.qy],['siga',N.qa]]){const o=new D[a].constructor(D[a].length+b.length);o.set(D[a]);o.set(b,D[a].length);D[a]=o}
@@ -43,7 +46,7 @@ export const scene=new T.Scene(),cam=new T.PerspectiveCamera(62,1,.25,27000),vie
 export function size(){R.setPixelRatio(view.PR);R.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.fov=cam.aspect<1?74:60;cam.updateProjectionMatrix()}addEventListener('resize',size)
 export const sunDir=new T.Vector3(),sun=new T.DirectionalLight(0xffffff,3),hemi=new T.HemisphereLight(0xffffff,0x777777,1);scene.add(sun,sun.target,hemi)
 sun.castShadow=true;sun.shadow.mapSize.setScalar(touch||weak?2048:4096);sun.shadow.bias=-.0004;sun.shadow.normalBias=.35
-export const U={uSun:{value:sunDir},uNight:{value:0},uSky:{value:null},uT:{value:0},uSunC:{value:new T.Color()},uTop:{value:new T.Color()},uHor:{value:new T.Color()},uLamp:{value:null},uLampO:{value:new T.Vector2()},uLampAll:{value:null},uPark:{value:new T.Vector3(0,0,-1)},uSim:{value:new T.Vector4(0,0,-1,1)},uSlots:{value:null},uHop:{value:new T.Vector3()}}
+export const U={uSun:{value:sunDir},uNight:{value:0},uSky:{value:null},uT:{value:0},uSunC:{value:new T.Color()},uTop:{value:new T.Color()},uHor:{value:new T.Color()},uLamp:{value:null},uLampO:{value:new T.Vector2()},uLampAll:{value:null},uPark:{value:new T.Vector3(0,0,-1)},uSim:{value:new T.Vector4(0,0,-1,1)},uSlots:{value:null},uHop:{value:new T.Vector3()},uPaint:{value:null},uAds:{value:null},uTall:{value:null},uShop:{value:touch?165:305},uWords:{value:null},uSigns:{value:null}}
 export const COMMON=`uniform vec3 uSun,uSunC,uTop,uHor;uniform float uNight,uT;uniform sampler2D uSky,uLamp,uLampAll;uniform vec2 uLampO;
 float h1(vec2 p){uvec2 q=floatBitsToUint(p+0.);uint n=(q.x^(q.x>>15))*1597334673u^(q.y^(q.y>>13))*3812015801u;n^=n>>15;n*=2246822519u;n^=n>>13;return float(n>>8)*5.9604645e-8;}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y);}
@@ -58,7 +61,12 @@ vec3 lampLight(vec3 w,vec3 n){vec2 q=(w.xz-uLampO)/1024.;vec2 e=abs(q);float k=1
 float bar(float x,float a,float b,float w){w=max(w,1e-5);return max(0.,clamp((x-a)/w+.5,0.,1.)-clamp((x-b)/w+.5,0.,1.));}
 float box(float x,float a,float b,float w){float av=b-a;float s=clamp((x-a)/w+.5,0.,1.)-clamp((x-b)/w+.5,0.,1.);return mix(s,av,smoothstep(.35,1.,w));}
 `
-// a lit material whose colour, glow and shade come from our own code
+// Every kind of surface has a small program of its own, and getting all of them ready takes the graphics chip longer than anything else
+// here. So it starts on them while the map is still on its way: begin(material, what will wear it: 0 a thing, 1 many of the same thing,
+// 2 the same with a colour for each). Most browsers do that in the background. first() in world.js waits for the last ones.
+const none=new T.BufferGeometry(),wear=[0,1,2].map(k=>{const q=k?new T.InstancedMesh(none,null,1):new T.Mesh(none,null);if(k>1)q.instanceColor=new T.InstancedBufferAttribute(new Float32Array(3),3);return q})
+export function begin(m,on){wear[on].material=m;try{R.compile(wear[on],cam,scene)}catch(e){console.warn(e)}return m}
+// a lit material whose colour, glow and shade come from our own code (o.on: see begin)
 export function mat(o){
   const m=new T.MeshLambertMaterial({side:o.side??T.FrontSide,vertexColors:!!o.vc});if(o.set)Object.assign(m,o.set)
   m.onBeforeCompile=s=>{Object.assign(s.uniforms,U)
@@ -73,14 +81,14 @@ export function mat(o){
       #endif
       `+(o.vb||''))
     s.fragmentShader='varying vec3 vW,vNw;\n'+COMMON+(o.fh||'')+'\n'+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\nvec3 glow=vec3(0.);float ao=1.;{'+o.fb+'}if(uNight>.5)glow+=diffuseColor.rgb*lampLight(vW,normalize(vNw));').replace('#include <emissivemap_fragment>','totalEmissiveRadiance+=glow;').replace('#include <aomap_fragment>','reflectedLight.indirectDiffuse*=ao;').replace('#include <opaque_fragment>','outgoingLight=haze(outgoingLight,vW);\n#include <opaque_fragment>')}
-  m.customProgramCacheKey=()=>o.key;return m
+  m.customProgramCacheKey=()=>o.key;return o.on==null?m:begin(m,o.on)
 }
 // ---------- sky
 export const dome=new T.Mesh(new T.SphereGeometry(26500,48,30),new T.ShaderMaterial({uniforms:U,side:T.BackSide,depthWrite:false,vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec3 d;'+COMMON+`void main(){vec3 v=normalize(d);vec3 c=skyFull(v);float s=dot(v,uSun);c+=uSunC*smoothstep(.9996,.9999,s)*(uNight>.5?3.:14.);if(uNight>.5&&v.y>.05){vec2 p=v.xz/(v.y+.3)*140.;c+=step(.9975,h1(floor(p)))*smoothstep(.45,.1,length(fract(p)-.5))*.22*v.y*v.y;}c+=vec3(.10,.075,.055)*uNight*pow(1.-max(v.y,0.),5.);
 gl_FragColor=vec4(c,1.);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
-}`}));dome.renderOrder=-11;dome.frustumCulled=false;scene.add(dome)
+}`}));dome.renderOrder=-11;dome.frustumCulled=false;scene.add(dome);begin(dome.material,0)
 export const day={night:false,changed(){}}
 export function setTime(n){day.night=n;U.uNight.value=n?1:0;const az=(n?150:221)*Math.PI/180,el=(n?48:45)*Math.PI/180;sunDir.set(Math.sin(az)*Math.cos(el),Math.sin(el),-Math.cos(az)*Math.cos(el))
   U.uSunC.value.set(...(n?[.5,.6,.85]:[1.6,1.25,.85]));U.uTop.value.set(...(n?[.006,.012,.035]:[.10,.27,.62]));U.uHor.value.set(...(n?[.055,.05,.075]:[.62,.74,.90]))

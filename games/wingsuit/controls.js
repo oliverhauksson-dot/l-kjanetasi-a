@@ -24,6 +24,7 @@
   window.addEventListener('error',bootError,true);
   // How far the bar may creep after each file. Nearly everything there is to download is in models.js.
   const creep={'three.min.js':[.6,7],'models.js':[.7,3],'hands.js':[.74,1]};
+  bar?.getBoundingClientRect(); // So that it starts at zero.
   progress(.12,3);
   window.warmShare=share=>progress(.75+.25*share,.2); // The graphics are getting ready (flight.js).
   document.addEventListener('load',event=>{

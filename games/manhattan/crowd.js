@@ -1,6 +1,6 @@
 // People and cyclists. Bodies and clothes: crowddata.js (made by py/crowd from the CC0 MakeHuman mesh). The way they move is worked out here, for every body on its own.
-import {T,U,mat,scene,hash,touch,cam} from './core.js'
-import {MESH,MAPS} from './crowddata.js'
+import {T,U,mat,begin,scene,hash,touch,cam} from './core.js?2'
+let MESH,MAPS // crowddata.js, 1 MB: build() gets it, so that nothing else has to wait for it
 export const CLIP={walk:0,walkphone:1,walkbag:2,jog:3,stand:4,standphone:5,talk:6,sit:7}
 const CYCLE=8,RACE=9,WALKCUP=10,STANDCUP=11,WAIT=12,WAITR=13,STANDBAG=14,TREAD=15,PADDLE=16,SLOW=17,CLIPS=18,FR=40,ROWS=FR+1,NB=29,D2R=Math.PI/180
 const SLOTS=['skin','hair','top','bottom','shoe','bag','inner','sole','eye','dark','screen','cup','hat','beard','tie','hair2']
@@ -275,7 +275,7 @@ function strips(I){
 let busy=null
 export function crowd(){return busy??=build()}
 async function build(){
-  FIG=await unpack();const uMap={value:await maps()},K=FIG.length,W=BW(),half=T.DataUtils.toHalfFloat,B16=new Uint16Array(W*BH*4),row=new Float32Array(NB*12);
+  ({MESH,MAPS}=await import('./crowddata.js'));FIG=await unpack();const uMap={value:await maps()},K=FIG.length,W=BW(),half=T.DataUtils.toHalfFloat,B16=new Uint16Array(W*BH*4),row=new Float32Array(NB*12);
   FIG.forEach((f,k)=>{const b=new Body(f),L=LOOKS[k],o=k*NB*3;f.stride=.80*f.H*(L.old?.92:L.child?1.0:L.n==='m_heavy'||L.n==='f_heavy'?.92:1);const sty={S:f.stride/f.H,lean:L.old?6:2.5,aa:L.old?14:L.n==='m_heavy'?16:19,ab:f.heavy?3:0,roll:L.n[0]==='f'?4.6:3,yaw:L.n[0]==='f'?6:4.5,w:L.n[0]==='f'?.036:L.n==='m_heavy'?.07:.05,toe:L.n==='m_heavy'?11:L.n[0]==='f'?4:7}
     const put=(id,i,b)=>{b.write(row,0);for(const r of i?[i]:[0,FR]){const y=id*ROWS+r;let p=(y*W+o)*4;for(let j=0;j<NB*3;j++){const q=j*4,g=j%3;/* seen from a point one metre up: the numbers stay small and exact */const a=row[q],c=row[q+1],d=row[q+2],t=row[q+3]+c*1-(g===1?1:0);B16[p++]=half(a);B16[p++]=half(c);B16[p++]=half(d);B16[p++]=half(t)}}};b.fist=0;clips(b,sty,put)})
   const bones=new T.DataTexture(B16,W,BH,T.RGBAFormat,T.HalfFloatType);bones.minFilter=bones.magFilter=T.LinearFilter;bones.generateMipmaps=false;bones.needsUpdate=true
@@ -293,8 +293,9 @@ async function build(){
   const near=FIG.map(f=>{const e=f.near,g=new T.BufferGeometry(),s=new Uint8Array(e.nv*2);for(let i=0;i<e.nv;i++){s[i*2]=e.s[i]&15;s[i*2+1]=e.s[i]>>4}g.setIndex(new T.BufferAttribute(e.I,1));g.setAttribute('position',new T.BufferAttribute(e.P,3));g.setAttribute('normal',new T.BufferAttribute(e.N,3));g.setAttribute('aU',new T.BufferAttribute(e.U,2));g.setAttribute('aS',new T.BufferAttribute(s,2));g.setAttribute('aBo',new T.BufferAttribute(e.b,4));g.setAttribute('aWe',new T.BufferAttribute(e.w,4));return g})
   const num=n=>{const a=new Float32Array(n*3),I=new Uint16Array((n-2)*3);for(let i=0;i<n;i++)a[i*3]=i;for(let i=0;i<n-2;i++){I[i*3]=i+(i&1);I[i*3+1]=i+1-(i&1);I[i*3+2]=i+2}const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(a,3));g.setIndex(new T.BufferAttribute(I,1));return g}
   G={un,near,mid:num(most[0]),far:num(most[1]),spot:spots(),mN:bodyMat(1,0,un),mM:bodyMat(0,0,un),mF:bodyMat(0,2,un),mS:spotMat(un,false),mW:spotMat(un,true)}
-  try{shade=(await import('./shade.js')).shadowMat;const mk=(lev,key)=>{const m=shade({key:'crowd'+key,vh:`#define LEV ${lev}\n`+VH(0).replace(/(flat )?varying [^;]*;/g,''),skin:'body_();p=gP;',lift:.02});Object.assign(m.uniforms,un);return m};G.sM=mk(0,'M');G.sF=mk(2,'F')}catch(e){shade=null}
+  try{shade=(await import('./shade.js?2')).shadowMat;const mk=(lev,key)=>{const m=shade({key:'crowd'+key,vh:`#define LEV ${lev}\n`+VH(0).replace(/(flat )?varying [^;]*;/g,''),skin:'body_();p=gP;',lift:.02});Object.assign(m.uniforms,un);return m};G.sM=mk(0,'M');G.sF=mk(2,'F')}catch(e){shade=null}
   for(const f of FIG){f.near=f.mid=f.far=null}
+  const bike=bikeGeo();for(const m of[G.mN,G.mM,G.mF,G.mS,G.mW,G.sM,G.sF,bike.m,bike.s])if(m)begin(m,1)
   return G
 }
 // ---------- drawing many: lists that are filled anew in every frame
