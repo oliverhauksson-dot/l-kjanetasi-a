@@ -100,7 +100,7 @@ PHOTOS: full
 🏎️ Ferrari SF90 (hybrid supercar) = 524 815 | File:Ferrari SF90 Stradale Mayfair.jpg | Photo: Calreyn88, CC BY 4.0
 🚗 Tesla Model Y (electric car) = 39 990 | File:Tesla Model Y Premium (Facelift) – f 05052026.jpg | Photo: © M 93, CC BY-SA 3.0 de
 🏎️ Lamborghini Huracán (the cheapest one, 2016) = 201 100 | File:2017 Lamborghini Huracan LP610.jpg | Photo: MrWalkr, CC BY-SA 4.0
-🏎️ Corvette ZR1 (the 233 mph Corvette) = 173 300 | File:2025 Chevrolet C8 Corvette ZR1.jpg | Photo: This picture has been taken by Oleg Yunakov…, CC BY-SA 4.0
+🏎️ Corvette ZR1 (the 233 mph Corvette) = 173 300 | File:2025 Chevrolet C8 Corvette ZR1.jpg | Photo: Oleg Yunakov, CC BY-SA 4.0
 🚗 Citroën Ami (tiny electric car for the city) = 9 200 | File:2021 Citroen Ami.jpg | Photo: John K, CC BY-SA 4.0
 🛻 Ford F-150 (America's favourite pickup) = 38 110 | File:2021 Ford F-150 SuperCrew, front 4.28.21.jpg | Photo: Kevauto, CC BY-SA 4.0
 🏎️ Mercedes SLS AMG (with doors that open like wings, 2011) = 183 000 | File:Mercedes-Benz SLS AMG (C 197) – Frontansicht geöffnet, 10. August 2011, Düsseldorf.jpg | Photo: M 93, CC BY-SA 3.0 de
@@ -108,7 +108,7 @@ PHOTOS: full
 🏎️ Ferrari F50 (supercar, 1995) = 487 000 | File:1999 Ferrari F50.jpg | Photo: MrWalkr, CC BY-SA 4.0
 🏎️ Koenigsegg Regera (hypercar without a gearbox) = 1 890 000 | File:2019 Koenigsegg Regera HCC23.jpg | Photo: MrWalkr, CC BY-SA 4.0
 🏎️ Honda Civic Type R (the fast Civic) = 48 090 | File:HONDA CIVIC TYPE R FL5 China.jpg | Photo: Dinkun Chen, CC BY-SA 4.0
-🏎️ Lamborghini Diablo (supercar, 1990) = 239 000 | File:Lamborghini Diablo (14486997194).jpg | Photo: Rutger van der Maar from Leiden, The Netherl…, CC BY 2.0
+🏎️ Lamborghini Diablo (supercar, 1990) = 239 000 | File:Lamborghini Diablo (14486997194).jpg | Photo: Rutger van der Maar, CC BY 2.0
 🚘 Bentley Continental GT (luxury sports car) = 288 750 | File:Bentley Continental GT First Edition (49919050697) (cropped) (cropped).jpg | Photo: Alexandre Prevot, CC BY-SA 2.0
 🛞 Four tyres for a Bugatti Veyron (only the tyres, not the car) = 25 000 | File:Bugatti Veyron EB 16.4 Grand Sport (wheel).JPG | Photo: Gons, CC BY-SA 4.0
 🏎️ Aston Martin DB12 (James Bond's favourite brand) = 266 000 | File:Aston Martin DB12 1X7A1921.jpg | Photo: Alexander-93, CC BY-SA 4.0
@@ -214,7 +214,7 @@ PHOTOS: full
 👜 Jane Birkin's own Birkin (the very first Birkin bag, sold in 2025) = 10 100 000 | File:Jane birkin 1970.jpg | Photo: unknown, Public domain | whole
 ⌚ Rolex Daytona (watch for racing drivers) = 16 900 | File:Rolex Cosmograph Daytona Panda.jpg | Photo: Shuntfield, CC BY-SA 4.0 | whole
 👟 Balenciaga Triple S (giant sneakers, 2019) = 995 | File:Balenciaga-Triple S.jpg | Photo: Abigail1714, CC BY-SA 4.0
-⌚ Casio G-Shock (the tough plastic watch) = 99.95 | File:Casio G-Shock DW-5600E wristwatch.jpg | Photo: File:DW-5600E.png : Simon Le Bon derivative…, Public domain | whole
+⌚ Casio G-Shock (the tough plastic watch) = 99.95 | File:Casio G-Shock DW-5600E wristwatch.jpg | Photo: Simon Le Bon, Pittigrilli, Public domain | whole
 ⌚ Paul Newman's Rolex (the movie star's own watch, sold in 2017) = 17 753 000 | File:Cosmo.jpg | Photo: Rastapopoulos, Public domain
 ⌚ Audemars Piguet Royal Oak (steel watch with eight corners) = 31 900 | File:Audemars 2385 Royal Oak resized.jpg | Photo: Magnus26, CC BY-SA 3.0
 ⌚ Omega Moonwatch (the watch that went to the Moon) = 7 800 | File:OMEGA-Speedmaster-Professional-Front.jpg | Photo: Torsten Bolten, Public domain
@@ -225,7 +225,7 @@ PHOTOS: full
 ⌚ Back to the Future watch (Casio with a calculator, 2025) = 120 | File:DeLorian und Casio CA-53W-1EZ Rechneruhr 2022.jpg | Photo: VSchagow, CC BY-SA 4.0 | whole
 ⌚ Rolex Pepsi (red and blue GMT-Master, 2026) = 11 800 | File:30-Rolex-GMT-Master-Pepsi-mostra-store-aix-1675.jpg | Photo: Thierry Mostra-store, CC BY-SA 4.0
 ⌚ Gold watch from the Titanic (it stopped when the ship sank, sold in 2025) = 2 300 000 | File:Isidor Straus, 1845-1912, bust portrait, facing left LCCN2006677848 Trim Edit.jpg | Photo: James E. Purdy, Public domain
-🎹 Steinway concert piano (the biggest grand piano they make) = 235 000 | File:Steinway & Sons concert grand piano, model D-274, manufactured at Steinway's factory in Hamburg, Germany.png | Photo: Steinway & Sons, 10 Rondenbarg, Hamburg D-22…, CC BY-SA 3.0 | whole
+🎹 Steinway concert piano (the biggest grand piano they make) = 235 000 | File:Steinway & Sons concert grand piano, model D-274, manufactured at Steinway's factory in Hamburg, Germany.png | Photo: Steinway & Sons, eu.steinway.com, CC BY-SA 3.0 | whole
 ⌚ TAG Heuer Monaco (the square racing watch) = 9 350 | File:TAG Heuer Monaco, 2020.jpg | Photo: EMore98, CC BY-SA 4.0
 
 
@@ -321,7 +321,7 @@ PHOTOS: full
 💻 Working Apple I (computer from 1976, 2014) = 905 000 | File:CopsonApple1 2k cropped.jpg | Photo: Achim Baqué, CC BY-SA 4.0
 ⚽ Lionel Messi card (football sticker, 2025) = 1 500 000 | File:Leo Messi Argentina v Egypt 7 July 2026-1.jpg | Photo: Bryan Berlin, CC BY-SA 4.0
 🐕 Tibetan mastiff (a fluffy dog, 2014) = 1 950 000 | File:BIR Grupp 2- TIBETANSK MASTIFF, Legenda Tibeta Temudzhin (23938629470).jpg | Photo: Svenska Mässan from Sweden, CC BY 2.0
-🍫 Willy Wonka's candy bars (five of them, 2019) = 17 000 | File:ExpoSYFY - Charlie and the Chocolate Factory (10756984573).jpg | Photo: Urko Dorronsoro from Donostia - San Sebastia…, CC BY-SA 2.0
+🍫 Willy Wonka's candy bars (five of them, 2019) = 17 000 | File:ExpoSYFY - Charlie and the Chocolate Factory (10756984573).jpg | Photo: Urko Dorronsoro, CC BY-SA 2.0
 🖥️ Everydays (Beeple's digital picture, 2021) = 69 300 000 | File:TORTOR2.jpg | Photo: Mike Winkelmann, CC BY 4.0
 🪲 Giant stag beetle (a pet beetle, 1999) = 89 000 | File:Dorcushopeibinodulosus.JPG | Photo: keusju, CC BY-SA 3.0
 🎮 Nintendo PlayStation (a console that never came out, 2020) = 360 000 | File:Nintendo Playstation Prototype (26398118438).jpg | Photo: Mats Lindh, CC BY 2.0
@@ -721,7 +721,7 @@ PHOTOS: full
 🏈 One ad at the Super Bowl (30 seconds on TV, 2026) = 8 000 000 | File:Super Bowl LII Eagles entrance.jpg | Photo: Quintin3265, CC BY-SA 4.0
 🐷 Peppa Pig (Hasbro bought her company, 2019) = 4 000 000 000 | File:Peppa Pig and George in Peppa Pig World at Paultons Park.jpg | Photo: Paultons Park, CC BY 2.0
 🎶 Musical.ly (the app that became TikTok, 2017) = 1 000 000 000 | File:TikTok Logo.svg | Picture: ByteDance, Public domain | whole
-🍬 Candy Crush (Activision bought the makers, 2016) = 5 900 000 000 | File:Abellio London 9529 (Candy Crush) on Route 211, Victoria Coach Station (15492767754).jpg | Photo: Aubrey Morandarte from Guildford or Coventry…, CC BY-SA 2.0
+🍬 Candy Crush (Activision bought the makers, 2016) = 5 900 000 000 | File:Abellio London 9529 (Candy Crush) on Route 211, Victoria Coach Station (15492767754).jpg | Photo: Aubrey Morandarte, CC BY-SA 2.0
 🐸 The Muppets (Disney bought them, 2004) = 75 000 000 | File:Kermit puppet.jpg | Photo: Pattie, Public domain
 🎧 Activision Blizzard (makers of Call of Duty, 2023) = 68 700 000 000 | File:Call of Duty logo 2023.svg | Picture: Activision, Public domain | whole
 🎵 The Beatles' songs (Michael Jackson bought them, 1985) = 47 500 000 | File:The Beatles 1963 Dezo Hoffman Capitol Records press photo 2.jpg | Photo: Dezo Hoffmann, Capitol Records, Public domain | whole
@@ -897,7 +897,7 @@ PHOTOS: whole
 😢 Inside Out (2015) = 175 000 000 | File:Inside Out (2015 film) Logo.svg | Picture: Pixar, Public domain
 🦸 Incredibles 2 (2018) = 200 000 000 | File:Textlogo Incredibles 2 rot.svg | Picture: Disney, Pixar, Public domain
 🧜‍♀️ The Little Mermaid (1989) = 40 000 000 | File:The Little Mermaid logo.svg | Picture: The Walt Disney Company, Public domain
-🧞 Aladdin (1992) = 28 000 000 | File:Aladdin (Disney franchise) logo.svg | Picture: w:The Walt Disney Company, Public domain
+🧞 Aladdin (1992) = 28 000 000 | File:Aladdin (Disney franchise) logo.svg | Picture: The Walt Disney Company, Public domain
 🐉 Mulan (1998) = 90 000 000 | File:Mulan Logo Black.svg | Picture: Walt Disney Animation Studios, Public domain
 🦍 Tarzan (1999) = 130 000 000 | File:Tarzan1999DisneyLogo.svg | Picture: Walt Disney Pictures, Public domain
 🕹️ Wreck-It Ralph (2012) = 165 000 000 | File:Wreck-It Ralph Logo.svg | Picture: Disney, Public domain
