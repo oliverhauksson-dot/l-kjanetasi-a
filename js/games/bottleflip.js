@@ -3,6 +3,7 @@
    One button:
    - TAP: the bottle jumps forward with a flip. That jump is always the same.
    - TAP AGAIN IN THE AIR: one more flip. The later you tap, the further it goes.
+   Some things ruin the bottle when it lands on them: hot things, glass, water, a cactus, the bin. Fly over those.
    Every level has three bottle caps to find. Caps open new bottles.
 
    The 3D picture is drawn with three.js (js/vendor, only downloaded for the 3D games) and copied onto the arcade's canvas
@@ -35,7 +36,9 @@
      w, h: how wide it is and how high its top is, when the level doesn't say. thin: it is a top on legs (or on the wall) this
      thick, so you can fall under it. What it does:
        spring: throws the bottle up this fast        belt: carries the bottle along, this fast
-       hot: melts the bottle after this long         cat: a cat pushes the bottle off after this long
+       bad: the end of the bottle, as soon as it lands there: 'hot' melts it, 'glass' breaks under it, 'spike' pricks it,
+            'wet' and 'bin' swallow it. all: its side does the same (a fire, a cactus)
+       cat: a cat pushes the bottle off after this long
        crumble: falls over this long after you land  wind: blows everything above it up
        lamp: hangs from the ceiling, don't bump into it (h is its underside)
      parts: a thing with more than one top: [from, to, height, what it does]. A to under 1 counts back from the right side. */
@@ -43,15 +46,15 @@
     F: { w: 2.6, h: 2.4 }, // The winner's stand.
     box: { w: 1.5, h: 1.4 }, table: { w: 4, h: 3.3, thin: 0.3 }, chair: { w: 1.8, h: 2.1, thin: 0.3 }, stool: { w: 1.4, h: 2.7, thin: 0.25 }, shelf: { w: 3, h: 4.6, thin: 0.22 },
     // Kitchen.
-    counter: { w: 5, h: 4 }, fridge: { w: 2.4, h: 6.2 }, washer: { w: 2.6, h: 3.6 }, stove: { w: 2.6, h: 4, hot: 1.7 }, toaster: { w: 1.5, h: 0.95, spring: 17.8 }, pot: { w: 1.5, h: 0.95 }, micro: { w: 2.2, h: 1.25 }, cereal: { w: 1.05, h: 1.55 },
+    counter: { w: 5, h: 4 }, fridge: { w: 2.4, h: 6.2 }, washer: { w: 2.6, h: 3.6 }, stove: { w: 2.6, h: 4, bad: 'hot' }, toaster: { w: 1.5, h: 0.95, spring: 17.8 }, pot: { w: 1.5, h: 0.95 }, micro: { w: 2.2, h: 1.25 }, cereal: { w: 1.05, h: 1.55 },
     // Living room.
-    sofa: { w: 6, h: 1.95, parts: (w, h) => [[0, 0.85, h + 0.95], [0.85, w - 0.85, h], [w - 0.85, w, h + 0.95]] }, coffee: { w: 3.6, h: 1.7, thin: 0.25 }, tv: { w: 5, h: 1.9 }, bookcase: { w: 3, h: 4.6 }, speaker: { w: 1.7, h: 3.2, spring: 16.8 }, vac: { w: 1.7, h: 0.5 }, tread: { w: 5, h: 1, belt: -1.3 }, side: { w: 1.5, h: 2.5, thin: 0.22 },
+    sofa: { w: 6, h: 1.95, parts: (w, h) => [[0, 0.85, h + 0.95], [0.85, w - 0.85, h], [w - 0.85, w, h + 0.95]] }, coffee: { w: 3.6, h: 1.7, thin: 0.25 }, tv: { w: 5, h: 1.9 }, bookcase: { w: 3, h: 4.6 }, speaker: { w: 1.7, h: 3.2, spring: 16.8 }, vac: { w: 1.7, h: 0.5 }, tread: { w: 5, h: 1, belt: -1.3 }, side: { w: 1.5, h: 2.5, thin: 0.22 }, glass: { w: 2.2, h: 1.7, thin: 0.12, bad: 'glass' }, heater: { w: 2, h: 2.6, bad: 'hot' },
     // Kid's room.
-    bed: { w: 6, h: 2.2, parts: (w, h) => [[0, 0.4, h + 1.7], [0.4, w, h, { spring: 18 }]] }, cubes: { w: 1.3, h: 2.6 }, dresser: { w: 2.6, h: 3.8 }, drawer: { w: 1.9, h: 2.6, thin: 0.7 }, train: { w: 2.3, h: 1.2 }, drum: { w: 1.9, h: 1.9, spring: 16 }, jack: { w: 1.6, h: 2.6, thin: 0.95 }, skate: { w: 2.3, h: 0.62 }, desk: { w: 4.6, h: 3.4, thin: 0.3 },
+    bed: { w: 6, h: 2.2, parts: (w, h) => [[0, 0.4, h + 1.7], [0.4, w, h, { spring: 18 }]] }, cubes: { w: 1.3, h: 2.6 }, dresser: { w: 2.6, h: 3.8 }, drawer: { w: 1.9, h: 2.6, thin: 0.7 }, train: { w: 2.3, h: 1.2 }, drum: { w: 1.9, h: 1.9, spring: 16 }, jack: { w: 1.6, h: 2.6, thin: 0.95 }, skate: { w: 2.3, h: 0.62 }, desk: { w: 4.6, h: 3.4, thin: 0.3 }, tank: { w: 2.1, h: 2.8, bad: 'wet' },
     // School.
-    sdesk: { w: 2.5, h: 3.1, thin: 0.75 }, schair: { w: 1.6, h: 2, thin: 0.25 }, tdesk: { w: 4.6, h: 3.4 }, books: { w: 1.5, h: 2.8, crumble: 1.6 }, locker: { w: 1.7, h: 5.6 }, cubby: { w: 4, h: 3.5 }, fan: { w: 1.9, h: 0.9, spring: 12, wind: 4.6 }, lamp: { w: 1.9, h: 8, lamp: 1 }, cart: { w: 2.4, h: 2.9, thin: 0.25 },
+    sdesk: { w: 2.5, h: 3.1, thin: 0.75 }, schair: { w: 1.6, h: 2, thin: 0.25 }, tdesk: { w: 4.6, h: 3.4 }, books: { w: 1.5, h: 2.8, crumble: 1.6 }, locker: { w: 1.7, h: 5.6 }, cubby: { w: 4, h: 3.5 }, fan: { w: 1.9, h: 0.9, spring: 12, wind: 4.6 }, lamp: { w: 1.9, h: 8, lamp: 1 }, cart: { w: 2.4, h: 2.9, thin: 0.25 }, bin: { w: 1.4, h: 2.2, bad: 'bin' },
     // Garden.
-    picnic: { w: 5, h: 3.2, thin: 0.3 }, bench: { w: 4, h: 1.9, thin: 0.25 }, grill: { w: 2.3, h: 3.4, hot: 1.7 }, tramp: { w: 4.4, h: 2.2, thin: 0.3, spring: 20.6 }, stump: { w: 1.5, h: 1.8 }, swing: { w: 2, h: 2.4, thin: 0.2 }, float: { w: 2.3, h: 0.5 }, cooler: { w: 2.3, h: 1.7 }, barrel: { w: 1.7, h: 2.6 }, sprinkler: { w: 1.7, h: 0.5, spring: 12, wind: 4.6 }, umbrella: { w: 3, h: 7.4, lamp: 1 },
+    picnic: { w: 5, h: 3.2, thin: 0.3 }, bench: { w: 4, h: 1.9, thin: 0.25 }, grill: { w: 2.3, h: 3.4, bad: 'hot' }, fire: { w: 2, h: 1.1, bad: 'hot', all: 1 }, cactus: { w: 1.4, h: 2.4, bad: 'spike', all: 1 }, tramp: { w: 4.4, h: 2.2, thin: 0.3, spring: 20.6 }, stump: { w: 1.5, h: 1.8 }, swing: { w: 2, h: 2.4, thin: 0.2 }, float: { w: 2.3, h: 0.5 }, cooler: { w: 2.3, h: 1.7 }, barrel: { w: 1.7, h: 2.6 }, sprinkler: { w: 1.7, h: 0.5, spring: 12, wind: 4.6 }, umbrella: { w: 3, h: 7.4, lamp: 1 },
   };
 
   /* From a level's text to its things. The text goes from left to right; every piece stands to the right of the one before it.
@@ -61,9 +64,10 @@
        *1.2 2.4          a bottle cap: 1.2 from the left side of the last piece and 2.4 above its top
        pool 14           water on the floor, from here on, 14 wide
        ... @2 0 4 0.5    moves to and fro by 2, 0 in 4 seconds, starting half way round
-       ... cat           a cat sits on it                    ... belt 1.5, hot 0.7   another number than usual
+       ... cat           a cat sits on it                    ... belt 1.5, cat 1.9   another number than usual
        ... at 3          only for the first piece: the bottle starts this far from its left side (0.8 if it doesn't say)
-     The first tap of a level always has to land somewhere, because its way is painted on the wall (see trace() below). */
+     The first tap of a level always has to land somewhere, because its way is painted on the wall (see trace() below).
+     Between two pieces there may be something bad, but the way over it has to be fair. */
   function build(text) {
     const L = { things: [], models: [], caps: [], pools: [], end: 0, far: 0 };
     let cx = 0, base = null; // cx: the right side of the last piece. base: that piece, for what stands on it.
@@ -79,7 +83,7 @@
       const model = { k: name, x0, w, h: y - b, b, y, go, ...mv, more, at: L.things.length }; L.models.push(model);
       const { parts, thin, w: _w, h: _h, ...does } = K; if (more.cat) more.cat = more.cat === true ? 2.2 : more.cat;
       for (const [from, to, top, own] of parts ? parts(w, h) : [[0, w, y]]) {
-        L.things.push({ k: name, x0: x0 + from, x1: x0 + to, y: top, b: hang ? b : thin ? top - thin : b, ...mv, ...does, ...own, ...(more.cat && { cat: more.cat }), ...(more.belt && { belt: more.belt }), ...(more.hot && { hot: more.hot }), ...(more.spring && { spring: more.spring }), model, i: L.things.length });
+        L.things.push({ k: name, x0: x0 + from, x1: x0 + to, y: top, b: hang ? b : thin ? top - thin : b, ...mv, ...does, ...own, ...(more.cat && { cat: more.cat }), ...(more.belt && { belt: more.belt }), ...(more.spring && { spring: more.spring }), model, i: L.things.length });
       }
       if (!up && !hang) { cx = x0 + w; base = { x0, y, go }; }
       if (name === 'F') L.end = L.things.length - 1;
@@ -116,6 +120,7 @@
 
   function land(r, i, ox, oy) {
     const o = r.L.things[i], v = r.vy; r.on = i; r.s = Math.max(r.x - ox, o.x0 + 0.02); r.x = r.s + ox; r.y = o.y + oy; r.stay = 0; r.left = 0; // It goes to the right, so a left edge it just touches still catches it.
+    if (o.bad) { r.vx = r.vy = 0; down(r, o.bad); return; }
     const edge = Math.min(r.s - o.x0, o.x1 - r.s), mid = Math.abs(r.s - (o.x0 + o.x1) / 2), good = mid <= clamp((o.x1 - o.x0) * 0.07, 0.14, 0.3);
     if (edge < -R.EASY) { r.mode = 'tip'; r.tipT = 0; r.way = r.s > o.x1 ? 1 : -1; r.vx = r.vy = 0; r.tell('edge', r.way); return; }
     r.vx = r.vy = 0; r.mode = 'stand';
@@ -135,7 +140,6 @@
       if (o.mx) for (const p of L.things) if (p !== o && !p.lamp && p.y > r.y + R.STEP && p.b < r.y + 0.8) { const px = moved(p, r.t)[0], a = p.x0 + px - 0.16, b = p.x1 + px + 0.16; if (r.x > a && r.x < b) { r.s += (r.x < (a + b) / 2 ? a : b) - r.x; r.x = r.s + ox; } }
       if (r.s < o.x0 - R.EASY || r.s > o.x1 + R.EASY) { r.mode = 'tip'; r.tipT = 0; r.way = r.s > o.x1 ? 1 : -1; r.tell('edge', r.way); return; }
       if (o.spring && r.stay >= R.PRESS) { leap(r, o.spring); r.tell('boing', o); return; }
-      if (o.hot && r.stay >= o.hot) { down(r, 'hot'); return; }
       if (o.cat && r.stay >= o.cat) { down(r, 'cat', 1); return; }
       if (o.crumble && r.t - r.broken[r.on] >= o.crumble) { down(r, 'books'); return; }
     } else if (r.mode === 'tip') {
@@ -149,6 +153,9 @@
     }
   }
 
+  // How much too low it may come in and still get on top. A bad thing lifts nothing up: there it slides down in front, and one more flip can still save it.
+  const lip = (o) => (o.bad ? 0.02 : R.STEP);
+
   function air(r, dt) {
     const L = r.L, y0 = r.y; let g = R.G, held = false;
     for (const o of L.things) if (o.wind && r.x > o.x0 - 0.1 && r.x < o.x1 + 0.1 && r.y < o.y + o.wind && r.y > o.y - 0.3) { g = r.vy < R.BLOW ? R.G - R.WIND : 0; break; }
@@ -160,8 +167,8 @@
       const [ox, oy] = moved(o, r.t), a = o.x0 + ox, b = o.x1 + ox, top = o.y + oy; near.push([o, a, b, top, o.b + oy]);
       // On to its top. A top that comes up by itself counts too.
       if (o.lamp) continue; const was = o.T ? o.y + moved(o, r.t - dt)[1] : top;
-      if (r.vy <= (top - was) / dt + 0.01 && r.y <= top && y0 >= was - R.STEP && r.x >= a - R.FOOT && r.x <= b + R.FOOT) {
-        tops.push(o); const inside = Math.min(r.x - a, b - r.x);
+      if (r.vy <= (top - was) / dt + 0.01 && r.y <= top && y0 >= was - lip(o) && r.x >= a - R.FOOT && r.x <= b + R.FOOT) {
+        tops.push(o); const inside = Math.min(r.x - a, b - r.x) - (o.bad ? 2 * R.EASY : 0); // Half on the counter and half on the stove: that still counts as the counter.
         // A bit too low: only when the middle of the bottle gets over the edge in time. Where two pieces stand side by side it lands on the one that is more under it.
         if ((r.x >= a - R.EASY || y0 >= was - 0.02) && (!best || inside > best.inside)) best = { o, ox, oy, inside };
       }
@@ -169,10 +176,11 @@
     if (best) { land(r, best.o.i, best.ox, best.oy); return; }
     for (const [o, a, b, top, low] of near) {
       if (tops.includes(o)) continue;
-      if (r.x < a - 0.16 || r.x > b + 0.1 || r.y + 0.9 <= low || r.y >= top - R.STEP) continue;
+      if (r.x < a - 0.16 || r.x > b + 0.1 || r.y + 0.9 <= low || r.y >= top - lip(o)) continue;
       // Its head against a lamp, or the underside of a table: that only stops the way up.
       if (y0 + 0.9 <= low + 0.1 && r.x > a - 0.1) { r.y = low - 0.9; if (r.vy > 0) { r.vy = -1; r.tell('bump', o); } continue; }
       // Against its side: it stays there, and goes on as soon as it is high enough. One more flip can be just enough for that.
+      if (r.x < a + 0.3 && o.all) { r.on = o.i; r.x = r.s = a - 0.1; r.y = Math.max(0, r.y); down(r, o.bad); return; }
       if (r.x < a + 0.3) { r.x = a - 0.16; held = true; if (!r.wall) r.tell('side', o); }
     }
     r.wall = held; r.vx = held ? 0 : R.V;
@@ -183,7 +191,7 @@
   function ahead(r) {
     const q = { ...r, broken: { ...r.broken }, tell: () => {}, want: -9, caps: 7 }; let t = 0, top = r.y;
     while (q.mode === 'air' && t < 5) { step(q, 1 / 120); t += 1 / 120; top = Math.max(top, q.y); }
-    return { t, top, x: q.x, y: q.y, ok: q.mode === 'stand' || q.mode === 'won', won: q.mode === 'won', edge: q.on >= 0 && q.mode !== 'air' ? Math.min(q.s - q.L.things[q.on].x0, q.L.things[q.on].x1 - q.s) : -1 };
+    return { t, top, x: q.x, y: q.y, on: q.on >= 0 && q.mode !== 'air' && q.mode !== 'tip', ok: q.mode === 'stand' || q.mode === 'won', won: q.mode === 'won', edge: q.on >= 0 && q.mode !== 'air' ? Math.min(q.s - q.L.things[q.on].x0, q.L.things[q.on].x1 - q.s) : -1 };
   }
 
   /* ---------- The levels ---------- How they are written: see build() above. tip: a line at the start, where something is new. */
@@ -194,45 +202,45 @@
     { name: 'BREAKFAST', map: 'table 0 4.5 at 2.9; chair 1; *1.9 5; table 1.3 3.6; chair 0.6; *1.4 5; counter 1.3 4; chair 1.2; *1.1 3.5; table 1.4 3.4; F 2.1' },
     { name: 'TOAST', map: 'counter 0 6.5 at 1.3; ^toaster 3.6; *7.4 2.5; table 2 4.2; *1.5 1.2; counter 1.1 6; ^toaster 3.4; *5.8 1; washer 2 2.9; F 2.4', tip: 'THE TOASTER THROWS YOU' },
     { name: 'BAR STOOLS', map: 'counter 0 3.6 at 3; stool 1.8 2; *0.5 5.2; stool 1.2 2; stool 1.5 2; *-1.2 5.2; counter 1 3.6; stool 1.8 2 3.2; stool 1.5 2; *1.3 2.7; F 1.6' },
-    { name: 'HOT STOVE', map: 'counter 0 4.5; stove 0; counter 0 3; *2.4 3.3; table 1.4 3.4; *0.7 2.5; counter 1.2 1.6; stove 0; counter 0 1.6; stove 0; *2.5 2.7; counter 0 2; F 2.4', tip: 'HOT! DO NOT STAY' },
+    { name: 'HOT STOVE', map: 'counter 0 4.5; stove 0; counter 0 3.2; *2.6 3.3; table 1.3 3.4; *0.7 1; counter 1.2 2.6; stove 0; counter 0 2.8; stove 0; *-0.2 2.7; counter 0 2.6; F 2.2', tip: 'HOT! IT MELTS THE BOTTLE' },
     { name: 'TO THE TOP', map: 'table 0 3.6 at 2.2; washer 1; *0.8 4.3; shelf 0.9 2.6 5; fridge 0.8; *1.2 1; shelf 1.4 2.4 4.4; *0.9 1.9; table 1.2 3.4; counter 1.8 3; F 2' },
-    { name: 'THE BIG BREAKFAST', map: 'counter 0 8.2; ^pot 3; ^toaster 6.2; *6.3 1.9; stove 1.8; counter 0 4.4; ^micro 1.6; stool 2.3 2; *0 4.3; table 1.4 4.4; ^cereal 2.6 1.3; counter 2 4.9; ^toaster 3.4; *7.2 1.9; F 3' },
+    { name: 'THE BIG BREAKFAST', map: 'counter 0 8.2; ^pot 3; ^toaster 6.6; *5.2 1.2; stove 0; counter 0 4.4; ^micro 1.6; stool 1.8 2; *1 3.3; table 1.7 4.7; ^cereal 2.6 1.3; stove 0.5 1.8; counter 0 4.6; ^toaster 3.4; *7.2 1.9; F 2.8' },
     // 9-16: the living room.
-    { name: 'COUCH', map: 'tv 0 4.4 at 3.7; coffee 1.4 3; *3 5.2; sofa 1.2 6; *2 3.3; coffee 1.2 3; sofa 1.2 4.6; *3.3 1.7; F 2' },
+    { name: 'COUCH', map: 'tv 0 4.4 at 3.7; coffee 1.3 2.8; *3.5 5.2; sofa 1.5 6.7; *2 3.3; glass 0.5 2.3; sofa 0.7 5.3; *2.8 1.2; F 1.7', tip: 'GLASS BREAKS' },
     { name: 'BASS', map: 'bookcase 0 4.5 3.6; speaker 1.4; speaker 1.6; *-0.15 1.7; speaker 1.9; coffee 1.6 3.4; *-2.4 2.7; speaker 1.4 1.7 3.6; bookcase 2 3 4.4; *2 1.2; speaker 2; F 2.4', tip: 'SPEAKERS BOUNCE' },
     { name: 'THE CAT', map: 'coffee 0 4.5; tv 1.3 5.5 1.9 cat; *3 5.2; side 1; sofa 1.2 5; *1 4.1; side 1 1.8 2.9; tv 1.2 4.4 1.9 cat; *-0.8 3.3; F 1', tip: 'QUICK! THE CAT PUSHES BOTTLES' },
     { name: 'ROBOT VACUUM', map: 'coffee 0 4.4; vac 3 1.9 @2 0 5; *2 1.7; coffee 2.4 3; *2 1.2; bookcase 1.4 2.6 3.4; vac 2.4 1.9 @1.8 0 4; tv 3 3; *0 1.2; F 1.8', tip: 'THE ROBOT DRIVES AROUND' },
-    { name: 'BOOKCASES', map: 'tv 0 3.6 at 3.2; bookcase 0.9 2.2 3.6; bookcase 1.2 2.5 5; *0 1; shelf 1.5 1.5 6.2; *0 1; bookcase 1 1.5 4.4; side 1.7; *-0.25 3.3; bookcase 1 2.4 4; speaker 1.3; F 2.1' },
+    { name: 'BOOKCASES', map: 'tv 0 3.6 at 3.2; bookcase 1.1 2.5 3.6; *3.5 2.5; heater 0.4 2.1; bookcase 0.6 2.8 4.6; bookcase 1.6 2.1 5.4; *-1 1.9; heater 0.4 1.8; bookcase 0.5 2.4 4.4; side 1.4; *-1 4.3; speaker 1.8; F 1.8', tip: 'THE HEATER IS HOT' },
     { name: 'TREADMILL', map: 'tv 0 4.5 2; tread 1.2 6 1 belt -1.2; *2.5 4.3; coffee 1.2 2.6; tread 1.2 5 1 belt 1.6; *2.5 3.8; side 1.2 1.7; *2.7 4.6; tread 1.6 3.6 1 belt -1.2; F 1.4', tip: 'THE BELT CARRIES YOU' },
-    { name: 'HOUSE PARTY', map: 'bookcase 0 3.4 3.6 at 2.4; speaker 1.7; coffee 1.9 3 1.7 cat; *2.5 5; speaker 2; speaker 1.8; *1.6 3.3; side 2.2; sofa 1.5 4.9 1.95 cat; *1.9 3.5; speaker 2.1 2 3.6; F 3.4' },
-    { name: 'MOVIE NIGHT', map: 'coffee 0 4.5 at 4; sofa 0.9 4.8; *0.9 4.3; vac 2.8 1.8 @1.8 0 4; bookcase 2.4 2 3.4 cat; *1.5 1.2; speaker 1.4; tread 2.4 3.8 1 belt -1.2; side 1.2 1.6 2.5; *4 1.2; tv 2.7 3 1.9 cat; F 2.5' },
+    { name: 'HOUSE PARTY', map: 'bookcase 0 3.4 3.6 at 2.4; speaker 1.7; coffee 1.9 3 1.7 cat; *2.5 5; speaker 2; glass 0.2 1.4; speaker 0.2; *1.6 3.3; side 2.2; sofa 1.5 4.9 1.95 cat; *1.9 3.5; speaker 2.1 2 3.6; glass 0.6 2.2; F 0.6' },
+    { name: 'MOVIE NIGHT', map: 'coffee 0 4.5 at 4; sofa 0.9 4.8; *0.9 4.3; vac 2.8 1.8 @1.8 0 4; bookcase 2.4 2 3.4 cat; *1.5 1.2; speaker 1.4; heater 0.3 1.8 2.4; tread 0.3 3.8 1 belt -1.2; side 1.2 1.6 2.5; *4 1.2; glass 0.35 2; tv 0.35 3 1.9 cat; F 2.5' },
     // 17-24: the kid's room.
     { name: 'BOUNCY BED', map: 'desk 0 4.4 at 3; bed 1 7.6; *5.5 4.3; cubes 2.4 1.8 2.4; bed 0.4 5.9; *1.5 3.5; desk 0.6 3.5; *0.3 1.2; F 1.7', tip: 'BOING!' },
     { name: 'DRAWERS', map: 'desk 0 3.6 at 2; dresser 0.9 2.4 3.6; drawer -0.45 2.3 2.4 @0.55 0 4; *2.4 2.5; desk 1.4 3; dresser 1.4 2.2 4.4; drawer -0.75 2.3 3 @0.55 0 3.2; *2.8 1.7; cubes 1.6 1.6 2; drawer 1.9 2.3 3 @0.55 0 3.2 0.5; dresser -0.75 2.2 4; *0.6 1.9; F 2.2', tip: 'DRAWERS OPEN AND CLOSE' },
     { name: 'TAKE THE TRAIN', map: 'desk 0 4.5 at 0.6; train 2.9 2.6 @2.4 0 6; *0.7 1.9; cubes 2.5 2.2 2.4; desk 1.4 3; *0 1.2; train 2.6 2.4 @2 0 5; train 0.3 2.4 @2 0 5; *-0.5 4.3; dresser 2.6 2.6 3; F 1.8', tip: 'TAKE THE TRAIN' },
     { name: 'JACK IN THE BOX', map: 'desk 0 4.5 at 0.6; jack 1 1.7 2.6 @0 1.3 3; *-0.15 2.5; cubes 1.3 1.5 2.6; jack 1.6 1.7 3 @0 1.5 3; jack 2.2 1.7 3 @0 1.5 3 0.5; *-0.15 2.5; dresser 1.6 2.4 3.8; jack 1.8 1.6 2.6 @0 1.4 2.4; *-0.2 4.1; F 2' },
     { name: 'SKATE PARK', map: 'desk 0 4.5 at 0.6; skate 2.3 2.3 @1.8 0 4; *2.6 1.9; cubes 2.1 1.5 2; skate 2.6 2.2 @2 0 3.2; bed 2.5 5.4; *2.5 1.2; cubes 1.8 2 2.4; skate 2.8 2.2 @1.8 0 4; *1.1 5.8; dresser 2.6 2.2 2.6; F 2' },
-    { name: 'ABC', map: 'desk 0 3.4 at 2.6; cubes 1.6 1.7 2.4; cubes 0.9 1.7 3.4; *0.85 3.8; cubes 1.7 1.7 4.4; cubes 2 1.7 3.4; *-0.65 3.5; cubes 2.7 1.7 2.4; cubes 3 1.7 1.4; *-0.65 5.2; dresser 1.6 2.4 3; F 2.2' },
+    { name: 'ABC', map: 'desk 0 3.4 at 2.6; cubes 1.6 1.7 2.4; cubes 0.9 1.7 3.4; *0.85 3.8; cubes 1.7 1.7 4.4; cubes 2 1.7 3.4; *-0.65 3.5; tank 0.3 2.1; cubes 0.3 1.7 2.4; tank 0.4 2.2 2.4; cubes 0.4 1.7 1.4; *-0.65 5.2; dresser 1.6 2.4 3; F 2.2', tip: 'MIND THE FISH TANK' },
     { name: 'DRUM KIT', map: 'desk 0 3.4 at 2.6; drum 1.6; drum 2.43; *-0.55 1.2; drum 0.9; cubes 1.6 1.4 2.6; *-0.8 1.2; drum 2.3 1.8; drum 2.8 2; *0.1 4.3; drum 1.6 1.8; desk 2.3 2.4; F 1.3' },
-    { name: 'TOY BOX', map: 'desk 0 3 at 2.2; bed 1.2 5; cubes 1.8 2 3; *-0.5 3.5; jack 1.8 1.8 3 @0 1.2 3; drum 2 2; cubes 2.7 1.8 2.4; train 2.5 2.3 @2 0 6; *-0.4 5; drawer 3 2.6 2.8 @0.55 0 3 0.5; dresser -0.75 2 3.8; *2.5 1.2; drum 1.7 1.9; F 2.5' },
+    { name: 'TOY BOX', map: 'desk 0 3 at 2.2; bed 1.2 5; cubes 1.7 1.9 3; *0.5 4.1; jack 1.5 1.8 3 @0 1.2 3; drum 2 2.3; tank 0.35 2; cubes 0.5 1.8 2.4; train 2.2 2.3 @2 0 6; *-1.9 2.7; drawer 3 2.6 2.8 @0.55 0 3 0.5; dresser -0.75 2 3.8; *2.5 1.2; drum 1.7 1.9; tank 0.25 2; F 0.25' },
     // 25-32: school.
-    { name: 'FIRST LESSON', map: 'tdesk 0 4.5 at 3; sdesk 1.4; schair 2.1; *-0.2 4.1; sdesk 1.5; schair 1.2; sdesk 1; *2.25 1.7; schair 1.5; sdesk 1.8; *-1.5 3.5; cubby 1.4 3; F 2' },
+    { name: 'FIRST LESSON', map: 'tdesk 0 4.5 at 3; sdesk 1.4; bin 0.35 1.4; schair 0.35; *-0.2 4.1; sdesk 1.5; schair 1.2; sdesk 1; *2.25 1.7; schair 1.5; bin 0.25 1.3; sdesk 0.25; *-1.5 3.5; cubby 1.4 3; F 2', tip: 'STAY OUT OF THE BIN' },
     { name: 'MIND THE LAMPS', map: 'tdesk 0 4.6; !lamp 1.6 1.6 8.4; sdesk 1.1; schair 1.1; !lamp 0.1 1.8 8; *-0.4 3.8; tdesk 0.8 5.2; !lamp 2 1.8 8.5; *4.8 3.5; sdesk 1.7; *2.2 1.7; schair 0.9; !lamp 0.4 2 7.2; cubby 0.8 3; F 2.2', tip: 'DO NOT BUMP THE LAMPS' },
     { name: 'THE CART', map: 'tdesk 0 4.5; cart 2.2 2.4 @1.8 0 4; *2.7 1.9; cubby 2 2.6; cart 2.4 2.2 @1.6 0 3.2; cart 3.6 2.2 @1.6 0 3.2 0.5; *-2.3 4.3; schair 2.8; *-0.7 2.7; sdesk 1.2; F 1.8' },
     { name: 'WOBBLY BOOKS', map: 'tdesk 0 4.5; books 1.4 1.6 2.8; *-0.7 5.2; sdesk 1.4; books 1.9 1.6 3.4; books 2 1.6 2.6; *-0.7 5.2; cubby 1.3 3; books 1.9 1.5 4.2; books 1.7 1.5 3.2; *-1.3 1.9; F 1.8', tip: 'THE BOOKS FALL OVER' },
     { name: 'THE FAN', map: 'tdesk 0 4.5; fan 2.5; *1.45 5.2; cubby 1.9 3.3; *1 1.2; fan 0.9; locker 1.5 1.6 5.2; sdesk 1.1; fan 1.3; *-2.05 4.3; cubby 1.6 3.4; F 2.2', tip: 'THE FAN BLOWS YOU UP' },
-    { name: 'LOCKERS', map: 'cubby 0 3.4 at 2.2; locker 0.7 1.9 4.6; locker 1.6 1.7 5.6; *2.85 1.7; locker 1.3 1.9 6.6; sdesk 2.4; *-1 4.1; cubby 1 2.9; locker 1.6 1.6 5; books 1.5 1.6 3.6; *-0.25 3.3; F 1.8' },
+    { name: 'LOCKERS', map: 'cubby 0 3.4 at 2.2; locker 0.7 1.9 4.6; locker 1.6 1.7 5.6; *2.85 1.7; locker 1.3 1.9 6.6; bin 0.5 1.4; sdesk 0.5; *-1 4.1; cubby 1 2.9; locker 1.6 1.6 5; books 1.5 1.6 3.6; *-0.25 3.3; F 1.8' },
     { name: 'BOOK FAIR', map: 'tdesk 0 3.6 at 2.8; books 1.5 1.4 3; !lamp 1.9 1.6 7.8; books 2.1 1.5 3; *-0.25 1.7; fan 2.8; books 3.4 1.9 3.8; *-0.3 1.2; books 1.3 1.4 3; sdesk 1.9; !lamp 1.8 1.8 7.7; books 1.1 1.7 2.4; fan 2; *-0.55 2.7; F 1.9' },
-    { name: 'LAST BELL', map: 'tdesk 0 3 at 1.4; schair 1.4; cart 2.8 2.2 @1.6 0 4; *-0.4 1.2; books 2.1 1.5 3.4; fan 1.9 2.3; locker 1.9 1.6 5; *1.3 1.9; sdesk 2.6 2.4 3.1 cat; sdesk 1.2 2.2 3; !lamp 1.4 1.6 7.6; cart 2.5 2.4 @1.2 0 4; *-0.4 1.2; F 3' },
+    { name: 'LAST BELL', map: 'tdesk 0 3 at 1.4; schair 1.4; cart 2.8 2.2 @1.6 0 4; *-0.4 1.2; books 2.1 1.5 3.4; fan 1.9 2.3; locker 1.9 1.6 5; *1.3 1.9; bin 0.6 1.4; sdesk 0.6 2.4 3.1 cat; sdesk 1.2 2.2 3; !lamp 1.4 1.6 7.6; cart 2.5 2.4 @1.2 0 4; *-0.4 1.2; F 3' },
     // 33-40: the garden.
     { name: 'TRAMPOLINE', map: 'picnic 0 4.5; tramp 1.6; *1.3 5.2; barrel 1.3; tramp 2.2 4; tramp 1.8 4; *-2.4 4.3; stump 2 1.6; picnic 1.4 3; *0 1.2; F 2', tip: 'HIGH IN THE SKY' },
-    { name: 'BARBECUE', map: 'picnic 0 3.6 at 2; grill 1; cooler 1.7; *1.1 5; grill 1; grill 1.4; *-0.4 2.7; barrel 1.2; grill 1 2.2 3.4 hot 1.5; tramp 1.4 4; *1.3 4.3; F 1.8' },
+    { name: 'BARBECUE', map: 'picnic 0 4.6; grill 0.4 2; picnic 0.4 3.6; *2.1 1.2; cooler 1.5 2.4; grill 0.5 2; barrel 0.5 1.9; *0.9 4.3; grill 0.5 2.1; tramp 0.6 4; *0.8 2.7; F 1.8', tip: 'THE GRILL IS HOT' },
     { name: 'POOL PARTY', map: 'bench 0 4.5; pool 14; float 1.6 2.4 0.5 @0 0.15 3; float 1.6 2.4 0.5 @1 0 4; *0.2 4.1; float 3 2.4 0.5 @1.4 0 4 0.5; cooler 3; *3.3 4.2; pool 9; float 2.4 2.2 0.5 @1.5 0 3; barrel 2.7 1.9 2; *1.3 1.2; F 2', tip: 'DO NOT GET WET' },
     { name: 'SWINGS', map: 'picnic 0 4.5; swing 2.2 2 2.4 @1.7 0 4 0 6; *2.5 2.7; barrel 2.4 1.7; *1.85 4.1; swing 2.8 2 2.4 @1.9 0 3.6 0 6; swing 3 2 2.4 @1.9 0 3.6 0.5 6; *0 3.3; picnic 2 3; F 1.8' },
-    { name: 'SPRINKLERS', map: 'picnic 0 4.5; sprinkler 2; barrel 2.1; !umbrella 2.4 2.6 7.4; stump 2.6 1.6 2; *0.8 4.1; sprinkler 1.5; sprinkler 1.8; *-0.65 2.7; grill 1.5 2.4 3.4 hot 1.5; bench 0.5 2.4; !umbrella 0.6 2 6.4; *3.6 3.8; F 0.6' },
-    { name: 'CATS IN THE GARDEN', map: 'bench 0 3 1.9 at 2.4; picnic 0.8 3.4 3.2 cat 2; *0.2 3.5; barrel 2.7 1.6 2.6 cat 1.9; tramp 2 4; *2.3 3.5; cooler 2.2 2.6 1.9; swing 2 2 2.6 @1.6 0 3.6 0 6; bench 2.7 2.6 1.9 cat 1.9; *-0.2 2.7; stump 3 1.7 3 cat 1.9; F 2.9' },
-    { name: 'STUMPS', map: 'bench 0 3 at 2.4; stump 2 1.6 1.6; stump 1.2 1.8 2.2; *0.8 3.8; stump 1.3 1.5 2.8; stump 2.2 1.6 1.6; *-0.3 1.9; stump 2.1 1.8 2.6; stump 0.9 1.4 3.4; stump 2 1.6 2; *-0.2 1.2; F 2.7' },
-    { name: 'THE LAST FLIP', map: 'picnic 0 3 at 2.5; tramp 1.5 3.9; barrel 1.3 1.8 3; *1.9 5; pool 9.5; float 2.2 2.2 0.5 @1.2 0 3.6; swing 3.4 2 2.6 @1.6 0 3.6 0.25 6; grill 2.8 2.2 3.4 hot 1.5; *3.1 1; stump 1.4 1.4 2.6 cat 1.9; sprinkler 1.5; stump 1.6 1.3 3.4; tramp 2.2 3.6; *2.9 1.2; F 2.4' },
+    { name: 'SPRINKLERS', map: 'picnic 0 4.5; sprinkler 2.3; barrel 2.3; !umbrella 2.4 2.6 7.4; stump 2.6 1.6 2; *-0.2 4.1; sprinkler 1.3; sprinkler 1.8; *-2.15 4.3; cooler 1.4 2.4 2.6; grill 0.5 2; bench 0.3 2.3; !umbrella 0.6 2 6.4; *3.6 3.8; F 0.6' },
+    { name: 'CATS IN THE GARDEN', map: 'bench 0 3 1.9 at 2.4; picnic 0.8 3.4 3.2 cat 2; *0.2 3.5; cactus 0.65 1.4; barrel 0.65 1.6 2.6 cat 1.9; tramp 2 4; *2.3 3.5; cooler 2.2 2.6 1.9; swing 2 2 2.6 @1.6 0 3.6 0 6; bench 2.7 2.6 1.9 cat 1.9; *-0.2 2.7; stump 3 1.7 3 cat 1.9; cactus 0.7 1.5; F 0.7', tip: 'THE CACTUS PRICKS' },
+    { name: 'STUMPS', map: 'bench 0 3 at 2.4; stump 2.2 1.7 1.6; stump 1.3 1.8 2.6; *1.3 4.3; fire 0.6 2; stump 0.5 1.8 1.6; *0.2 4.3; cactus 0.5 1.4; stump 0.3 1.7 2.6; stump 1.2 1.5 3.4; stump 1.4 1.8 2; *-1.7 5.2; fire 0.5 1.8; F 0.6', tip: 'SIT BY THE FIRE, NOT IN IT' },
+    { name: 'THE LAST FLIP', map: 'picnic 0 3 at 2.5; tramp 1.5 3.9; barrel 1.3 1.8 3; *1.9 5; pool 9.5; float 2.2 2.2 0.5 @1.2 0 3.6; swing 3.4 2 2.6 @1.6 0 3.6 0.25 6; cooler 2.8 2.1 3; *3.1 1; stump 1.4 1.6 2.6 cat 1.9; sprinkler 1.5; stump 1.4 1.3 3.4; cactus 0.7 1.4; tramp 0.4 3.6; *1.4 1.2; fire 0.35 1.7; F 0.35' },
   ];
 
   /* ==========================================================================================================
@@ -321,10 +329,12 @@
     };
   }
 
-  // What a piece of furniture is built with: piles for solid things, for things that shine by themselves, for pictures (glass: pictures that shine) and for soft shadows.
+  // What a piece of furniture is built with: piles for solid things, for things that shine by themselves (hot: and glow up and down), for clear glass, for
+  // pictures (glass: pictures that shine) and for soft shadows. fires: where flames burn, as [x, y, z, how high, how wide].
   class Kit {
-    constructor() { this.solid = new Pile(); this.shine = new Pile(); this.pics = new Pile(); this.glass = new Pile(); this.dark = new Pile(); }
-    at(x, y, z, fn, ...r) { this.solid.at(x, y, z, () => this.shine.at(x, y, z, () => this.pics.at(x, y, z, () => this.dark.at(x, y, z, fn, ...r), ...r), ...r), ...r); }
+    constructor() { this.solid = new Pile(); this.shine = new Pile(); this.hot = new Pile(); this.clear = new Pile(); this.fires = []; this.pics = new Pile(); this.glass = new Pile(); this.dark = new Pile(); }
+    at(x, y, z, fn, ...r) { [this.solid, this.shine, this.hot, this.clear, this.pics, this.dark].reduceRight((f, pile) => () => pile.at(x, y, z, f, ...r), fn)(); }
+    flame(x, y, z, h, wide) { const v = new T.Vector3(x, y, z); if (this.solid.m) v.applyMatrix4(this.solid.m); this.fires.push([v.x, v.y, v.z, h, wide]); }
     box(...a) { this.solid.box(...a); } turn(...a) { this.solid.turn(...a); } cyl(...a) { this.solid.cyl(...a); } ball(...a) { this.solid.ball(...a); } rod(...a) { this.solid.rod(...a); }
     // A picture on something: seen from the front, from the left, or from above.
     pic(name, x0, x1, y0, y1, z, px, paint) { const w = Math.round(px), h = Math.max(4, Math.round(px * (y1 - y0) / (x1 - x0))); this.pics.flat([[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]], G.sheet.of(name, w, h, paint)); }
@@ -334,7 +344,7 @@
     shade(x0, x1, z0, z1, y = 0.012, soft = 0.7) { this.dark.flat([[x0 - soft, y, z1 + soft], [x1 + soft, y, z1 + soft], [x1 + soft, y, z0 - soft], [x0 - soft, y, z0 - soft]], [0, 0, 1, 1]); }
     group(cast = true) {
       const g = new T.Group(), add = (pile, mat, uv, order) => { if (!pile.i.length) return null; const m = pile.mesh(mat, uv); m.frustumCulled = false; if (order) m.renderOrder = order; g.add(m); return m; };
-      const s = add(this.solid, G.m.solid); if (s) { s.castShadow = cast; s.receiveShadow = true; } add(this.shine, G.m.shine); const p = add(this.pics, G.m.pics, true); if (p) p.receiveShadow = true; add(this.glass, G.m.glass, true); add(this.dark, G.m.dark, true, 1); return g;
+      const s = add(this.solid, G.m.solid); if (s) { s.castShadow = cast; s.receiveShadow = true; } add(this.shine, G.m.shine); add(this.hot, G.m.hot); add(this.clear, G.m.clear, false, 1); const p = add(this.pics, G.m.pics, true); if (p) p.receiveShadow = true; add(this.glass, G.m.glass, true); add(this.dark, G.m.dark, true, 1); return g;
     }
   }
 
@@ -393,10 +403,13 @@
     },
     fridge(b, w, h) { b.box(0, w, 0.12, h, BACK, FRONT - 0.12, '#8fd8dc', 0.14, { lo: 0.78 }); b.box(0.1, w - 0.1, 0, 0.2, BACK, FRONT - 0.3, INK); const y = h * 0.63; for (const [y0, y1] of [[0.24, y - 0.04], [y + 0.04, h - 0.06]]) b.box(0.05, w - 0.05, y0, y1, FRONT - 0.2, FRONT, '#a5e4e6', 0.1, { lo: 0.86 }); b.box(0.24, 0.36, y - 1.3, y - 0.2, FRONT, FRONT + 0.14, STEEL, 0.05); b.box(0.24, 0.36, y + 0.2, y + 1.05, FRONT, FRONT + 0.14, STEEL, 0.05); b.pic('note', w * 0.5, w * 0.82, y + 0.65, y + 1.15, FRONT + 0.006, 90, (g, W, H) => { paper(g, W, H, '#fff3a3'); g.strokeStyle = '#d8a93c'; g.lineWidth = 3; for (let i = 0; i < 3; i++) { g.beginPath(); g.moveTo(10, 16 + i * 15); g.lineTo(W - 12 - i * 12, 16 + i * 15); g.stroke(); } }); [[0.45, 0.95, RED], [0.72, 0.4, YELLOW], [0.62, 1.3, BLUE]].forEach(([x, dy, k]) => b.ball(w * x, y - dy, FRONT + 0.01, 0.075, k, { sz: 0.6, seg: 8, rings: 6 })); b.shade(0, w, BACK, FRONT); },
     washer(b, w, h) { b.box(0, w, 0, h, BACK, FRONT, WHITE, 0.1, { lo: 0.8 }); b.box(0.1, w - 0.1, h - 0.75, h - 0.18, FRONT - 0.04, FRONT + 0.03, '#dfe8f2', 0.03); const y = (h - 0.75) / 2 + 0.05, r = Math.min(w * 0.36, y * 0.78); b.at(w / 2, y, FRONT, () => { b.turn(0, 0, 0, [[r, -0.02], [r, 0.09], [r * 0.82, 0.13], [r * 0.78, 0.06]], STEEL, { seg: 24, lo: 1 }); b.turn(0, 0, 0, [[r * 0.8, 0.02], [r * 0.6, 0.07], [0, 0.09]], '#4c86b8', { seg: 24, lo: 1 }); }, 0, 0, Math.PI / 2); b.at(w - 0.5, h - 0.46, FRONT + 0.03, () => b.cyl(0, 0, 0.1, 0, 0.17, STEEL, { seg: 16 }), 0, 0, Math.PI / 2); for (let i = 0; i < 3; i++) b.ball(0.45 + i * 0.3, h - 0.46, FRONT + 0.03, 0.07, [GREEN, YELLOW, RED][i], { seg: 8, rings: 6 }); b.shade(0, w, BACK, FRONT); },
-    // The rings glow: do not stay.
+    // The rings glow: nothing for a bottle.
     stove(b, w, h) {
       b.box(0, w, 0.15, h - 0.1, BACK, FRONT - 0.08, '#eef1f4', 0.05, { lo: 0.8 }); b.box(0.1, w - 0.1, 0, 0.2, BACK, FRONT - 0.35, INK); b.box(0, w, h - 0.16, h, BACK, FRONT, '#3a3950', 0.05, { lo: 1 }); b.box(0.2, w - 0.2, 0.5, h - 1.2, FRONT - 0.1, FRONT + 0.02, '#3a3950', 0.06); b.box(0.2, w - 0.2, h - 1.1, h - 1, FRONT + 0.06, FRONT + 0.15, STEEL, 0.04); for (let i = 0; i < 4; i++) b.at(0.4 + i * (w - 0.8) / 3, h - 0.5, FRONT - 0.06, () => b.cyl(0, 0, 0.13, 0, 0.12, i % 2 ? RED : INK, { seg: 12 }), 0, 0, Math.PI / 2);
-      for (const [x, z, r] of [[w * 0.27, 0.1, 0.42], [w * 0.74, -0.05, 0.42], [w * 0.27, -1.2, 0.34], [w * 0.74, -1.25, 0.34]]) for (const q of [1, 0.66, 0.32]) b.shine.turn(x, h, z, [[r * q + 0.055, 0.008], [r * q + 0.03, 0.03], [r * q - 0.03, 0.03], [r * q - 0.055, 0.008]], q === 0.66 ? '#ffb03a' : '#ff5a26', { seg: 20, lo: 1 });
+      const R1 = Math.min(0.42, w * 0.19), R2 = R1 * 0.8, x1 = w * 0.27, x2 = w * 0.74; for (const [x, z, r] of [[x1, 0.1, R1], [x2, -0.05, R1], [x1, -1.2, R2], [x2, -1.25, R2]]) for (const q of [1, 0.66, 0.32]) b.hot.turn(x, h, z, [[r * q + 0.055, 0.008], [r * q + 0.03, 0.03], [r * q - 0.03, 0.03], [r * q - 0.055, 0.008]], q === 0.66 ? '#ffb03a' : '#ff5a26', { seg: 20, lo: 1 });
+      // Soup on one of the back rings, a fried egg on the other.
+      b.cyl(x1, h + 0.04, h + 0.62, -1.25, R2 * 1.02, STEEL, { seg: 22, lo: 0.75 }); b.cyl(x1, h + 0.58, h + 0.64, -1.25, R2 * 0.92, '#ff9142', { seg: 22, lo: 1 }); for (const s of [-1, 1]) b.box(x1 + s * R2 * 1.15 - 0.09, x1 + s * R2 * 1.15 + 0.09, h + 0.44, h + 0.52, -1.37, -1.13, INK, 0.03);
+      b.turn(x2, h + 0.04, -1.25, [[R2 * 0.85, 0], [R2 * 1.08, 0.16], [R2 * 1, 0.16], [R2 * 0.8, 0.05], [0, 0.05]], '#4a4960', { seg: 22, lo: 1 }); b.cyl(x2, h + 0.08, h + 0.12, -1.22, R2 * 0.62, '#ffffff', { seg: 14, lo: 1 }); b.ball(x2, h + 0.13, -1.2, R2 * 0.26, '#ffc21f', { sy: 0.6, seg: 10, rings: 6 }); b.rod([x2 + R2 * 0.95, h + 0.17, -1.35], [x2 + R2 * 0.95 + 0.62, h + 0.27, -1.5], 0.05, INK, { seg: 6 });
       b.shade(0, w, BACK, FRONT);
     },
     toaster(b, w, h) { b.box(0.03, w - 0.03, 0.07, h, -0.62, 0.62, RED, 0.17, { lo: 0.8 }); b.box(0.1, w - 0.1, 0, 0.12, -0.55, 0.55, INK, 0.03); for (const z of [-0.24, 0.24]) b.box(0.2, w - 0.2, h - 0.01, h + 0.014, z - 0.12, z + 0.12, INK, 0.006, { lo: 1 }); b.box(-0.06, 0.06, h * 0.35, h * 0.55, -0.12, 0.12, STEEL, 0.04); b.at(w * 0.8, h * 0.35, 0.62, () => b.cyl(0, 0, 0.07, 0, 0.12, STEEL, { seg: 12 }), 0, 0, Math.PI / 2); },
@@ -433,6 +446,15 @@
     tread(b, w, h) { b.box(0, w, 0.1, h - 0.06, -1.05, 1.05, '#4b4a6a', 0.1, { lo: 0.75 }); for (const z of [-1.02, 0.86]) b.box(0, w, h - 0.12, h, z, z + 0.16, '#ff5d73', 0.05, { lo: 1 }); for (const x of [0.4, w - 0.4]) b.box(x - 0.2, x + 0.2, 0, 0.16, -1, 1, INK, 0.04); b.rod([w - 0.5, h, -1.05], [w - 0.2, h + 2.5, -1.2], 0.07, STEEL); b.rod([w - 0.25, h + 1.6, -1.18], [w - 1.5, h + 1.5, -1.15], 0.055, STEEL); b.at(w - 0.35, h + 2.6, -1.2, () => { b.box(-0.75, 0.35, -0.3, 0.35, -0.1, 0.1, '#4b4a6a', 0.06); b.shine.box(-0.6, 0.2, -0.16, 0.22, 0.09, 0.112, '#7cf0ff', 0.01); }, 0.15); b.shade(0, w, -1, 1); },
     side(b, w, h, o) { const r = w / 2; b.cyl(r, h - 0.2, h, 0, r, some(o, [WOOD, WHITE, '#f2b872']), { seg: 24, cut: 0.06, lo: 0.85 }); b.cyl(r, 0.1, h - 0.15, 0, 0.1, WOOD3); b.turn(r, 0, 0, [[r * 0.75, 0], [r * 0.75, 0.08], [0.1, 0.2]], WOOD3, { seg: 18 }); b.shade(0.1, w - 0.1, -r, r); },
 
+    // A table of glass. Its pane is a thing of its own (see scenery), because it breaks.
+    glass(b, w, h) { const z0 = BACK + 0.62, z1 = FRONT - 0.12, y = h - 0.14; for (const x of [0.12, w - 0.12]) { for (const z of [z0, z1]) b.rod([x, 0, z], [x, y, z], 0.055, STEEL, { seg: 8 }); b.rod([x, y, z0], [x, y, z1], 0.05, STEEL, { seg: 8 }); b.rod([x, 0.35, z0], [x, 0.35, z1], 0.035, STEEL, { seg: 6 }); } for (const z of [z0, z1]) b.rod([0.12, y, z], [w - 0.12, y, z], 0.05, STEEL, { seg: 8 }); b.shade(0.1, w - 0.1, z0, z1, 0.012, 0.45); },
+    // A stove with a wood fire in it. Its top glows.
+    heater(b, w, h) {
+      for (const x of [0.2, w - 0.2]) for (const z of [-0.95, 0.6]) b.cyl(x, 0, 0.4, z, 0.09, INK, { seg: 8 }); b.box(0.04, w - 0.04, 0.34, h - 0.16, -1.25, 0.78, '#4a4960', 0.1, { lo: 0.75 }); b.box(0, w, h - 0.2, h - 0.03, -1.32, 0.86, '#3a3950', 0.05, { lo: 1 }); b.hot.box(0.14, w - 0.14, h - 0.06, h, -1.16, 0.72, '#ff5a26', 0.03, { lo: 1 }); for (let i = 1; i < 4; i++) b.box(0.1, w - 0.1, h - 0.05, h + 0.008, -1.2 + i * 0.5 - 0.05, -1.2 + i * 0.5 + 0.05, '#3a3950', 0.01, { lo: 1 });
+      const y0 = 0.7, y1 = h - 0.62; b.box(0.22, w - 0.22, y0 - 0.12, y1 + 0.12, 0.74, 0.86, '#6a6984', 0.05); b.hot.box(0.32, w - 0.32, y0, y1, 0.84, 0.88, '#7a1f10', 0.01, { lo: 1 }); const n = 3; for (let i = 0; i < n; i++) b.flame(w * (0.3 + 0.2 * i), y0, 0.86, (y1 - y0) * (i === 1 ? 0.92 : 0.66), 0.75); for (let i = 1; i < 4; i++) b.box(0.32 + i * (w - 0.64) / 4 - 0.025, 0.32 + i * (w - 0.64) / 4 + 0.025, y0, y1, 1.1, 1.14, '#2a2740', 0.01);
+      const y = h + 1.15; b.cyl(w / 2, h - 0.1, y, -1, 0.2, '#4a4960', { seg: 14, lo: 1 }); b.ball(w / 2, y, -1, 0.2, '#4a4960', { seg: 14 }); b.rod([w / 2, y, -1], [w / 2, y, WALL], 0.2, '#4a4960', { seg: 14 }); b.rod([w / 2, y, WALL], [w / 2, y, WALL + 0.12], 0.34, '#6a6984', { seg: 16 }); b.cyl(w / 2, h - 0.05, h + 0.12, -1, 0.27, '#6a6984', { seg: 14 }); b.shade(0, w, -1.2, 0.8);
+    },
+
     /* The kid's room. */
     bed(b, w, h, o) {
       const c = o.c[1]; b.box(0, 0.36, 0, h + 1.7, BACK, FRONT, WOOD, 0.14, { lo: 0.8 }); b.box(0.2, w, 0.35, h - 0.7, BACK, FRONT - 0.02, WOOD2, 0.05, { lo: 0.85 }); b.box(w - 0.24, w, 0, h - 0.4, BACK, FRONT, WOOD, 0.08, { lo: 0.8 }); b.box(0.36, w - 0.1, h - 0.85, h - 0.06, BACK + 0.08, FRONT - 0.06, WHITE, 0.17, { lo: 0.85 });
@@ -451,6 +473,15 @@
     skate(b, w, h, o) { const c = TOYS[(o.at * 5 + 1) % 8]; b.box(0.2, w - 0.2, h - 0.13, h, -0.42, 0.42, c, 0.05, { lo: 0.8, top: '#3c3a55' }); b.at(0.22, h - 0.07, 0, () => b.box(-0.3, 0.05, -0.06, 0.06, -0.4, 0.4, c, 0.05), 0, -0.35); b.at(w - 0.22, h - 0.07, 0, () => b.box(-0.05, 0.3, -0.06, 0.06, -0.4, 0.4, c, 0.05), 0, 0.35); for (const x of [0.5, w - 0.5]) { b.box(x - 0.08, x + 0.08, 0.2, h - 0.1, -0.15, 0.15, STEEL, 0.03); for (const z of [-0.3, 0.3]) wheel(b, x, 0.18, z, 0.18, YELLOW, WHITE, 0.18); } b.shade(0.1, w - 0.1, -0.35, 0.35, 0.012, 0.35); },
     desk(b, w, h, o) { const c = o.c[0]; b.box(0, w, h - 0.24, h, BACK + 0.1, FRONT, WOOD, 0.07, { lo: 0.85 }); if (w > 3) { b.box(0.15, 1.45, 0.1, h - 0.2, BACK + 0.2, FRONT - 0.15, c, 0.05, { lo: 0.8 }); for (let i = 0; i < 3; i++) { b.box(0.24, 1.36, 0.25 + i * (h - 0.6) / 3, 0.15 + (i + 1) * (h - 0.6) / 3, FRONT - 0.2, FRONT - 0.08, WHITE, 0.04); knob(b, 0.8, 0.2 + (i + 0.5) * (h - 0.6) / 3, FRONT - 0.05, 0.07, YELLOW); } for (const z of [BACK + 0.35, FRONT - 0.2]) b.cyl(w - 0.3, 0, h - 0.2, z, 0.12, WHITE); } else legs(b, w, h - 0.2, BACK + 0.2, FRONT - 0.1, 0.13, WHITE); if (w > 2.8 && !o.busy) { const x = clear(o, 0.2, w - 0.75, 0.45), q = clear(o, 0.45, w - 1.75, 0.6); if (x) { b.cyl(x, h, h + 0.5, -1.35, 0.2, c); [RED, YELLOW, BLUE].forEach((k, i) => b.at(x, h + 0.3, -1.35, () => b.rod([0, 0, 0], [0, 0.65, 0], 0.035, k, { seg: 6 }), i * 2, 0.22)); } if (q && Math.abs(q - x) > 0.7) { b.box(q - 0.45, q + 0.4, h, h + 0.09, -1.7, -1, BLUE, 0.02); b.box(q - 0.35, q + 0.45, h + 0.09, h + 0.16, -1.65, -0.95, YELLOW, 0.02); } } b.shade(0.1, w - 0.1, BACK + 0.2, FRONT); },
 
+    // A fish tank on a cupboard, open on top. The fish swims by itself (see scenery).
+    tank(b, w, h, o) {
+      const y = h - 1.45, z0 = -1.15, z1 = 0.8, c = o.c[0]; b.box(0, w, 0.14, y, z0, z1, WHITE, 0.05, { lo: 0.82 }); b.box(0.1, w - 0.1, 0, 0.18, z0 + 0.1, z1 - 0.2, INK, 0.02); door(b, 0.08, w / 2 - 0.03, 0.24, y - 0.1, z1, c, 1); door(b, w / 2 + 0.03, w - 0.08, 0.24, y - 0.1, z1, c, -1);
+      b.shine.box(0.05, w - 0.05, y + 0.02, h - 0.2, z0 + 0.06, z1 - 0.04, '#58c4f0', 0.02, { lo: 0.86, top: '#9fe2fb' }); b.box(0.05, w - 0.05, y, y + 0.22, z0 + 0.05, z1 - 0.02, '#f0d79a', 0.03, { lo: 0.95 });
+      for (const [x, k, t] of [[w * 0.16, '#3fae63', 0.75], [w * 0.24, '#58c874', 0.5], [w * 0.86, '#3fae63', 0.6]]) b.at(x, y + 0.2 + t / 2, z1, () => b.ball(0, 0, 0, 0.09, k, { sy: t * 5.4, sz: 0.4, seg: 7, rings: 6 }), 0, 0.1);
+      for (const [x, q, r] of [[0.68, 0.55, 0.045], [0.71, 0.75, 0.06], [0.67, 0.98, 0.05]]) b.shine.ball(w * x, y + q, z1, r, '#e8fbff', { seg: 7, rings: 5 });
+      for (const x of [0.03, w - 0.03]) for (const z of [z0, z1]) b.rod([x, y, z], [x, h - 0.03, z], 0.045, STEEL, { seg: 6 }); for (const z of [z0, z1]) b.box(0, w, h - 0.09, h, z - 0.05, z + 0.05, STEEL, 0.02); for (const x of [0.04, w - 0.04]) b.box(x - 0.04, x + 0.04, h - 0.09, h, z0, z1, STEEL, 0.02); b.shade(0, w, z0, z1);
+    },
+
     /* School. */
     sdesk(b, w, h, o) { b.box(0, w, h - 0.16, h, -0.95, 0.9, '#efc188', 0.06, { lo: 0.9 }); b.box(0.12, w - 0.12, h - 0.74, h - 0.12, -0.8, 0.7, '#8fa3b8', 0.05, { lo: 0.8 }); b.box(0.25, w - 0.25, h - 0.62, h - 0.24, 0.66, 0.72, '#3f4c63', 0.02); for (const x of [0.22, w - 0.22]) { for (const z of [-0.7, 0.62]) b.rod([x, 0.1, z], [x, h - 0.7, z], 0.06, o.c[1]); b.rod([x, 0.08, -0.95], [x, 0.08, 0.9], 0.06, o.c[1]); } if (o.rnd() < 0.6) { b.at(w * 0.62, h + 0.05, -0.55, () => { b.box(-0.35, 0.35, -0.04, 0.04, -0.27, 0.27, some(o, TOYS), 0.02); }, 0.3); b.rod([w * 0.3, h + 0.04, -0.7], [w * 0.55, h + 0.04, -0.35], 0.035, YELLOW, { seg: 6 }); } b.shade(0.1, w - 0.1, -0.8, 0.8); },
     schair(b, w, h, o) { const c = o.c[2], d = w / 2; b.box(0, w, h - 0.18, h, -d, d, c, 0.09, { lo: 0.85 }); b.box(0.12, w - 0.12, h + 0.85, h + 1.7, -d - 0.08, -d + 0.06, c, 0.08); for (const x of [0.2, w - 0.2]) { b.rod([x, h - 0.1, -d + 0.1], [x, h + 1.2, -d - 0.06], 0.055, STEEL); b.rod([x, 0, d + 0.05], [x, h - 0.14, d - 0.25], 0.055, STEEL); b.rod([x, 0, -d - 0.1], [x, h - 0.14, -d + 0.2], 0.055, STEEL); } b.shade(0.1, w - 0.1, -d, d); },
@@ -464,13 +495,27 @@
     lamp(b, w) { const r = w / 2; b.turn(r, 0, 0, [[r, 0], [r, 0.08], [r * 0.62, 0.5], [0.16, 0.78], [0.1, 0.95], [0, 0.95]], RED, { seg: 26, lo: 1 }); b.turn(r, 0, 0, [[0.14, 0.6], [r * 0.58, 0.44], [r - 0.05, 0.03]], '#fff1c9', { seg: 26, lo: 1 }); b.shine.ball(r, 0.2, 0, 0.24, '#fff6cf'); b.rod([r, 0.9, 0], [r, 12, 0], 0.035, INK, { seg: 6 }); },
     cart(b, w, h, o) { const c = o.c[1]; for (const y of [0.45, h * 0.52, h - 0.2]) b.box(0, w, y, y + 0.2, -0.85, 0.85, c, 0.06, { lo: 0.85 }); for (const x of [0.13, w - 0.13]) for (const z of [-0.72, 0.72]) { b.rod([x, 0.36, z], [x, h - 0.15, z], 0.05, STEEL); wheel(b, x, 0.2, z, 0.2); } books(b, 0.25, w - 0.25, 0.65, h * 0.3, 0.5, o); books(b, 0.25, w * 0.6, h * 0.52 + 0.2, h * 0.27, 0.5, o); b.ball(w * 0.78, h * 0.52 + 0.45, 0.1, 0.27, ORANGE); b.shade(0.1, w - 0.1, -0.75, 0.75); },
 
+    // The bin for bottles, open on top: a bottle that falls in is gone.
+    bin(b, w, h) {
+      const r = w / 2, c = '#2fa565'; b.turn(r, 0, 0, [[0, 0.02], [r * 0.76, 0], [r * 0.95, h - 0.24], [r, h - 0.22, '#37bd75'], [r, h - 0.02], [r - 0.05, h], [r - 0.1, h - 0.02], [r - 0.13, h - 0.24, '#17492f'], [r * 0.7, 0.3], [0, 0.3]], c, { seg: 26, lo: 0.85 }); b.ball(r * 0.62, h - 0.42, -r * 0.42, 0.24, WHITE, { seg: 7, rings: 5 }); b.ball(r * 1.36, h - 0.46, -r * 0.4, 0.2, '#ffe9a8', { seg: 7, rings: 5 });
+      const s = r * 0.5, y = h * 0.46; b.pic('recycle', r - s, r + s, y - s, y + s, r * 0.97, 110, (g, W) => { paper(g, W, W, c); g.fillStyle = g.strokeStyle = '#fff'; g.lineWidth = W * 0.13; g.lineCap = 'butt'; for (let i = 0; i < 3; i++) { g.save(); g.translate(W / 2, W * 0.54); g.rotate(i * TAU / 3); g.beginPath(); g.moveTo(-W * 0.2, -W * 0.27); g.lineTo(W * 0.09, -W * 0.27); g.stroke(); g.beginPath(); g.moveTo(W * 0.07, -W * 0.42); g.lineTo(W * 0.28, -W * 0.25); g.lineTo(W * 0.07, -W * 0.12); g.closePath(); g.fill(); g.restore(); } }); b.shade(0, w, -r, r);
+    },
+
     /* The garden. */
     picnic(b, w, h, o) {
       for (let i = 0; i < 5; i++) b.box(0, w, h - 0.18, h - 0.008, BACK + 0.12 + i * 0.57, BACK + 0.65 + i * 0.57, i % 2 ? WOOD : '#e8b27a', 0.04, { lo: 0.85 }); for (const x of [0.55, w - 0.55]) { b.rod([x, 0, BACK - 0.2], [x, h - 0.15, -0.9], 0.1, WOOD2, { seg: 6 }); b.rod([x, 0, FRONT + 0.3], [x, h - 0.15, -0.2], 0.1, WOOD2, { seg: 6 }); b.box(x - 0.1, x + 0.1, h * 0.42, h * 0.42 + 0.18, BACK - 0.6, FRONT + 1.1, WOOD2, 0.03); }
       b.box(0.1, w - 0.1, h * 0.42 + 0.18, h * 0.42 + 0.32, FRONT + 0.55, FRONT + 1.15, WOOD, 0.05, { lo: 0.9 }); const cw = Math.min(1.9, w * 0.5), x = (w - cw) / 2; b.top('cloth', x, x + cw, h, BACK + 0.1, FRONT + 0.02, 128, CHECK); b.pic('cloth2', x, x + cw, h - 0.6, h, FRONT + 0.024, 128, CHECK); const q = !o.busy && clear(o, 0.45, w * 0.5, w - 0.6); if (q) { b.turn(q, h, -1.35, [[0.3, 0], [0.42, 0.28], [0.38, 0.28], [0, 0.12]], WOOD2, { seg: 14 }); for (let i = 0; i < 5; i++) b.ball(q + Math.cos(i * 1.3) * 0.18, h + 0.32, -1.35 + Math.sin(i * 1.3) * 0.18, 0.13, i % 2 ? RED : '#8bd05a', { seg: 8, rings: 6 }); } b.shade(0.2, w - 0.2, BACK, FRONT + 1, 0.012, 0.9);
     },
     bench(b, w, h) { for (let i = 0; i < 3; i++) b.box(0, w, h - 0.17, h, -0.8 + i * 0.56, -0.28 + i * 0.56, i % 2 ? '#5cc38a' : '#6fd39b', 0.05, { lo: 0.85 }); for (let i = 0; i < 2; i++) b.box(0, w, h + 0.55 + i * 0.6, h + 1 + i * 0.6, -1.08, -0.94, '#6fd39b', 0.05); for (const x of [0.4, w - 0.4]) { b.box(x - 0.08, x + 0.08, 0, h - 0.12, -0.75, -0.6, IRON, 0.03); b.box(x - 0.08, x + 0.08, 0, h - 0.12, 0.6, 0.75, IRON, 0.03); b.box(x - 0.08, x + 0.08, h - 0.2, h - 0.1, -0.95, 0.78, IRON, 0.03); b.box(x - 0.07, x + 0.07, h - 0.15, h + 1.65, -0.98, -0.84, IRON, 0.03); } b.shade(0.1, w - 0.1, -0.8, 0.8); },
-    grill(b, w, h) { b.box(0.05, w - 0.05, h - 0.95, h - 0.08, -1.05, 0.95, '#d8433f', 0.12, { lo: 0.75 }); b.box(0, w, h - 0.14, h - 0.03, -1.1, 1, '#3a3950', 0.04, { lo: 1 }); b.shine.box(0.16, w - 0.16, h - 0.05, h - 0.02, -0.95, 0.85, '#ff6a2a', 0.01, { lo: 1 }); const n = 9; for (let i = 0; i < n; i++) b.box(0.12 + i * (w - 0.3) / (n - 1), 0.18 + i * (w - 0.3) / (n - 1), h - 0.04, h, -1, 0.9, '#4e4d66', 0.015, { lo: 1 }); for (const x of [0.3, w - 0.3]) for (const z of [-0.8, 0.7]) b.rod([x, 0.1, z], [x, h - 0.8, z], 0.07, IRON); b.box(0.2, w - 0.2, 0.8, 0.92, -0.85, 0.75, IRON, 0.03); wheel(b, 0.3, 0.24, 0.84, 0.24); wheel(b, w - 0.3, 0.24, 0.84, 0.24); for (let i = 0; i < 3; i++) b.ball(0.6 + i * (w - 1.2) / 2, h - 0.5, 0.95, 0.1, STEEL, { seg: 8, rings: 6 }); b.shade(0.1, w - 0.1, -0.9, 0.9); },
+    grill(b, w, h) { b.box(0.05, w - 0.05, h - 0.95, h - 0.08, -1.05, 0.95, '#d8433f', 0.12, { lo: 0.75 }); b.box(0, w, h - 0.14, h - 0.03, -1.1, 1, '#3a3950', 0.04, { lo: 1 }); b.hot.box(0.16, w - 0.16, h - 0.05, h - 0.02, -0.95, 0.85, '#ff6a2a', 0.01, { lo: 1 }); for (let i = 0; i < 4; i++) b.flame(w * (0.2 + i * 0.2), h - 0.06, i % 2 ? 0.5 : 0.1, i % 2 ? 0.5 : 0.66, 0.8); const n = 9; for (let i = 0; i < n; i++) b.box(0.12 + i * (w - 0.3) / (n - 1), 0.18 + i * (w - 0.3) / (n - 1), h - 0.04, h, -1, 0.9, '#4e4d66', 0.015, { lo: 1 }); for (const x of [0.3, w - 0.3]) for (const z of [-0.8, 0.7]) b.rod([x, 0.1, z], [x, h - 0.8, z], 0.07, IRON); b.box(0.2, w - 0.2, 0.8, 0.92, -0.85, 0.75, IRON, 0.03); wheel(b, 0.3, 0.24, 0.84, 0.24); wheel(b, w - 0.3, 0.24, 0.84, 0.24); for (let i = 0; i < 3; i++) b.ball(0.6 + i * (w - 1.2) / 2, h - 0.5, 0.95, 0.1, STEEL, { seg: 8, rings: 6 }); b.shade(0.1, w - 0.1, -0.9, 0.9); },
+    // A camp fire: stones, logs and flames.
+    fire(b, w, h) { const r = w / 2, n = 10; for (let i = 0; i < n; i++) { const a = i / n * TAU; b.ball(r + Math.cos(a) * (r - 0.2), 0.13, Math.sin(a) * (r - 0.2) * 0.8, 0.21 + (i % 3) * 0.025, i % 2 ? '#9a9bb0' : '#b7b8c9', { sy: 0.75, seg: 8, rings: 6 }); } for (let i = 0; i < 3; i++) { const a = 0.5 + i * TAU / 3; b.rod([r + Math.cos(a) * r * 0.62, 0.12, Math.sin(a) * r * 0.5], [r - Math.cos(a) * 0.12, 0.62, -Math.sin(a) * 0.1], 0.12, i % 2 ? WOOD3 : WOOD2, { seg: 8 }); } b.flame(r - 0.36, 0.16, 0.1, h * 0.72, 1.15); b.flame(r + 0.36, 0.16, 0.14, h * 0.8, 1.15); b.flame(r, 0.2, 0.22, h * 1.12, 1.5); b.shade(0, w, -r * 0.7, r * 0.7, 0.012, 0.5); },
+    // Spikes all round.
+    cactus(b, w, h) {
+      const m = w / 2, p = Math.min(0.72, h * 0.32), q = w * 0.27, c = '#3fb568', d = '#2f9e62'; b.cyl(m, 0, p - 0.1, 0, w * 0.27, '#e07a4f', { r2: w * 0.35, seg: 20, lo: 0.8 }); b.cyl(m, p - 0.2, p, 0, w * 0.4, '#ef9168', { seg: 20, cut: 0.05 }); b.cyl(m, p - 0.04, p + 0.02, 0, w * 0.33, '#6b4630', { seg: 18, lo: 1 });
+      const pin = (x, y, z, a, e) => b.rod([x, y, z], [x + Math.cos(a) * Math.cos(e) * 0.15, y + Math.sin(e) * 0.15, z + Math.sin(a) * Math.cos(e) * 0.15], 0.018, '#fff6d8', { seg: 4 }), stem = (x, y0, y1, r, z = 0) => { const H = y1 - y0; b.turn(x, y0, z, [[r * 0.8, 0], [r, H * 0.2], [r, H - r * 0.9], [r * 0.8, H - r * 0.36], [r * 0.42, H - r * 0.08], [0, H]], c, { seg: 20, wave: 0.11, lo: 0.82 }); const n = Math.max(2, Math.round(H / 0.34)); for (let j = 0; j < n; j++) for (let i = 0; i < 5; i++) { const a = 0.35 + i * 0.6 + (j % 2) * 0.3; pin(x + Math.cos(a) * r * 0.95, y0 + (j + 0.7) * H / (n + 0.6), z + Math.sin(a) * r * 0.95, a, 0.25); } for (let i = 0; i < 5; i++) pin(x + Math.cos(i * 1.26) * r * 0.4, y1 - r * 0.1, z + Math.sin(i * 1.26) * r * 0.4, i * 1.26, 1); };
+      stem(m, p, h - 0.06, q); for (const [s, y, t] of [[-1, 0.38, 0.72], [1, 0.52, 0.86]]) { const y0 = p + (h - p) * y, x = m + s * (w / 2 - w * 0.12), y1 = p + (h - p) * t; b.rod([m + s * q * 0.7, y0, 0], [x, y0, 0], w * 0.095, d, { seg: 10 }); b.ball(x, y0, 0, w * 0.1, d, { seg: 10 }); stem(x, y0 - 0.02, y1, w * 0.11); } for (let i = 0; i < 5; i++) b.ball(m + Math.cos(i * TAU / 5) * 0.11, h - 0.04, Math.sin(i * TAU / 5) * 0.11, 0.085, PINK, { seg: 7, rings: 5 }); b.ball(m, h, 0, 0.07, YELLOW, { seg: 7, rings: 5 }); b.shade(w * 0.15, w * 0.85, -w * 0.3, w * 0.3, 0.012, 0.4);
+    },
     tramp(b, w, h) { const r = w / 2; b.turn(r, h - 0.2, 0, [[r - 0.3, 0.02], [r - 0.06, 0], [r, 0.1], [r - 0.06, 0.2], [r - 0.42, 0.19]], '#3f7ff0', { seg: 34, sz: 0.62, lo: 0.85 }); b.cyl(r, h - 0.1, h - 0.015, 0, r - 0.34, '#3a3950', { seg: 34, sz: 0.62, cut: 0.02, lo: 1 }); b.turn(r, h - 0.012, 0, [[r * 0.3, 0], [r * 0.33, 0.004], [r * 0.36, 0]], WHITE, { seg: 26, sz: 0.62, lo: 1 }); for (let i = 0; i < 6; i++) { const a = i * TAU / 6 + 0.3, x = r + Math.cos(a) * (r - 0.15), z = Math.sin(a) * (r - 0.15) * 0.62; b.rod([x, 0, z], [x, h - 0.12, z], 0.07, STEEL); } b.shade(0.1, w - 0.1, -r * 0.6, r * 0.6); },
     stump(b, w, h) { const r = w / 2; b.turn(r, 0, 0, [[r * 1.18, 0], [r * 1.02, 0.25], [r * 0.95, 0.6], [r, h - 0.05], [r - 0.05, h]], '#9a6640', { seg: 15, lo: 0.75 }); b.turn(r, h - 0.001, 0, [[r - 0.05, 0], [0, 0.001]], '#f0c78d', { seg: 15, lo: 1 }); for (const q of [0.75, 0.5, 0.25]) b.turn(r, h + 0.004, 0, [[(r - 0.05) * q + 0.025, 0], [(r - 0.05) * q - 0.025, 0.001]], '#cf9a5e', { seg: 18, lo: 1 }); b.ball(r * 1.9, 0.12, r * 0.6, 0.17, RED, { sy: 0.7 }); b.cyl(r * 1.9, 0, 0.14, r * 0.6, 0.06, WHITE); b.shade(0, w, -r, r); },
     // The seat of the swing. The frame stays where it is (see DEEP).
@@ -716,7 +761,7 @@
     // Water that goes round in a washing machine.
     const swirl = spot(128, (g) => { disc(g, 64, 64, 64, '#58b8ec'); g.lineCap = 'round'; for (const [c, w, o] of [['#2f8fd0', 11, 0], ['#ffffff', 7, 0.5], ['#a9dcf7', 6, 0.27]]) for (let k = 0; k < 3; k++) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); for (let i = 0; i <= 24; i++) { const q = 8 + i * 2.2, a = (k / 3 + o / 3) * TAU + i * 0.13; g[i ? 'lineTo' : 'moveTo'](64 + Math.cos(a) * q, 64 + Math.sin(a) * q); } g.stroke(); } });
     G.tex = { water, belt, swirl };
-    G.m = { solid: new T.MeshLambertMaterial({ vertexColors: true }), shine: new T.MeshBasicMaterial({ vertexColors: true }), pics: new T.MeshLambertMaterial({ map: G.sheet.t, vertexColors: true }), glass: new T.MeshBasicMaterial({ map: G.sheet.t }), dark: new T.MeshBasicMaterial({ map: dark, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }), blob: new T.MeshBasicMaterial({ map: round1, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), hot: new T.MeshBasicMaterial({ vertexColors: true }) };
+    G.m = { solid: new T.MeshLambertMaterial({ vertexColors: true }), shine: new T.MeshBasicMaterial({ vertexColors: true }), pics: new T.MeshLambertMaterial({ map: G.sheet.t, vertexColors: true }), glass: new T.MeshBasicMaterial({ map: G.sheet.t }), dark: new T.MeshBasicMaterial({ map: dark, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }), blob: new T.MeshBasicMaterial({ map: round1, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), hot: new T.MeshBasicMaterial({ vertexColors: true }), clear: new T.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.55, depthWrite: false }) };
     // The bottle's own shadow, straight under it: it tells where it is.
     G.blob = new T.Mesh(new T.PlaneGeometry(1, 1), G.m.blob); G.blob.rotation.x = -Math.PI / 2; G.blob.renderOrder = 2; G.blob.frustumCulled = false; G.scene.add(G.blob);
     // The ribbon behind the bottle.
@@ -724,6 +769,8 @@
     G.ribbon = new T.Mesh(rg, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: T.DoubleSide })); G.ribbon.frustumCulled = false; G.ribbon.renderOrder = 3; G.scene.add(G.ribbon);
     // A bottle cap to collect.
     const cap = new Pile(); cap.at(0, 0, 0, () => { cap.turn(0, 0, 0, [[0.25, -0.075], [0.3, -0.07], [0.285, -0.02]], '#e02a48', { seg: 42, lo: 1, wave: 0.08 }); cap.turn(0, 0, 0, [[0.285, -0.02], [0.25, 0.045], [0.2, 0.062]], '#ff4560', { seg: 42, lo: 1, wave: 0.03 }); cap.turn(0, 0, 0, [[0.215, 0.05], [0.205, 0.068], [0.18, 0.07]], '#ffffff', { seg: 28, lo: 1 }); cap.turn(0, 0, 0, [[0.19, 0.064], [0, 0.066]], '#ff4560', { seg: 28, lo: 1 }); cap.turn(0, 0, 0, [[0, -0.02], [0.2, -0.02], [0.25, -0.075]], '#f3e4cc', { seg: 20, lo: 1 }); const y = 0.073, P = (a, q) => [Math.sin(a) * q, y, -Math.cos(a) * q]; for (let i = 0; i < 5; i++) { const a = i * TAU / 5; cap.flat([[0, y, 0], P(a + TAU / 10, 0.068), P(a, 0.16), P(a - TAU / 10, 0.068)], [0, 0, 1, 1], rgb('#ffffff')); } }, 0, 0, Math.PI / 2);
+    // One flame, 1 high: orange, with a yellow heart in front.
+    const fl = new Pile(); fl.turn(0, 0, 0, [[0.03, 0], [0.17, 0.09], [0.2, 0.25], [0.12, 0.6], [0, 1]], '#ff7a1f', { seg: 10, lo: 1 }); fl.turn(0, 0, 0.13, [[0.02, 0], [0.095, 0.06], [0.11, 0.17], [0.065, 0.42], [0, 0.66]], '#ffd84a', { seg: 8, lo: 1 }); G.flame = fl.mesh(G.m.hot).geometry;
     // One piece of a broken bottle: thin, with four crooked corners.
     const bitOf = new Pile(), Z = 0.014, P4 = [[-0.1, -0.07], [0.07, -0.11], [0.11, 0.05], [-0.03, 0.12]]; bitOf.flat(P4.map(([x, y]) => [x, y, Z]), [0, 0, 1, 1]); bitOf.flat([...P4].reverse().map(([x, y]) => [x, y, -Z]), [0, 0, 1, 1]); P4.forEach(([x, y], i) => { const [u, v] = P4[(i + 1) % 4]; bitOf.flat([[x, y, -Z], [u, v, -Z], [u, v, Z], [x, y, Z]], [0, 0, 1, 1]); });
     G.bits3 = new T.InstancedMesh(bitOf.mesh(G.m.solid).geometry, G.m.solid, BITS); G.bits3.castShadow = true; G.bits3.frustumCulled = false; G.bits3.visible = false; G.scene.add(G.bits3);
@@ -733,7 +780,7 @@
   // Slow phones get a lighter picture: 1 = fewer pixels, 0 = no shadows either, -1 = also a small picture with no smooth edges.
   function quality(q) { G.q = q; game.lowest = q <= -1; G.sun.castShadow = q >= 1; }
 
-  const drop = (o) => o.traverse((m) => { if (m.isInstancedMesh) m.dispose(); if (m.geometry && m.geometry !== G.capMesh.geometry) m.geometry.dispose(); const k = m.material; if (k && !Object.values(G.m).includes(k) && k !== G.capGhost) { if (k.map && !Object.values(G.tex).includes(k.map) && k.map !== G.sheet.t) k.map.dispose(); k.dispose(); } });
+  const drop = (o) => o.traverse((m) => { if (m.isInstancedMesh) m.dispose(); if (m.geometry && m.geometry !== G.capMesh.geometry && m.geometry !== G.flame) m.geometry.dispose(); const k = m.material; if (k && !Object.values(G.m).includes(k) && k !== G.capGhost) { if (k.map && !Object.values(G.tex).includes(k.map) && k.map !== G.sheet.t) k.map.dispose(); k.dispose(); } });
 
   // What a springy thing gives when the bottle lands on it, as a part of its height.
   const GIVE = { toaster: 0.2, speaker: 0.1, drum: 0.09, bed: 0.1, tramp: 0.2 };
@@ -764,12 +811,12 @@
   function scenery(L, i) {
     if (G.lvl) { G.scene.remove(G.lvl); drop(G.lvl); } G.lvl = new T.Group(); G.scene.add(G.lvl); G.sheet.clear(); G.built = i;
     const P = placeOf(i), l = lookOf(i), b = new Kit(), sun = l.sun || P.sun; G.hemi.color.set(P.sky); G.hemi.groundColor.set(P.low); G.hemi.intensity = P.hemi; G.sun.color.set(sun[0]); G.sun.intensity = sun[1]; G.scene.background = new T.Color(P.out ? l.air[1] : l.wall);
-    room(G.lvl, b, L, i); G.lvl.add(trace(L, P.out)); finish(b, L.things[L.end], P.out ? '' : l.wall); G.acts = []; G.cats = []; G.stacks = []; G.caps = []; G.belts = []; G.fans = []; G.spins = [];
+    room(G.lvl, b, L, i); G.lvl.add(trace(L, P.out)); finish(b, L.things[L.end], P.out ? '' : l.wall); G.acts = []; G.cats = []; G.stacks = []; G.caps = []; G.belts = []; G.fans = []; G.spins = []; G.panes = []; G.fish = []; G.flames = null;
     L.models.forEach((m, n) => {
       const K = KINDS[m.k], w = m.w, h = m.h > 50 ? 1 : m.h, busy = !!m.more.cat || L.models.some((q) => q !== m && q.b > 0 && Math.abs(q.b - m.y) < 0.01 && q.x0 < m.x0 + w && q.x0 + q.w > m.x0) || L.caps.some((c) => c.x > m.x0 && c.x < m.x0 + w && c.y < m.y + 1.4), o = { rnd: dice(i * 41 + n * 7 + 5), c: l.c, at: i * 3 + n, busy, len: m.len, first: !n, from: n ? -9 : L.from - m.x0 };
       if (m.k === 'books') { stack(m, o); b.shade(m.x0 + 0.1, m.x0 + w - 0.1, -0.6, 0.6, 0.012, 0.4); return; }
       if (DEEP[m.k]) DEEP[m.k](b, m, o);
-      const alive = m.T || GIVE[m.k] || m.k === 'lamp' || m.k === 'umbrella';
+      const alive = m.T || GIVE[m.k] || m.k === 'lamp' || m.k === 'umbrella' || m.k === 'bin';
       if (!alive) b.at(m.x0, m.b, 0, () => THINGS[m.k](b, w, h, o));
       else {
         const k = new Kit(), a = { m, press: 0, v: 0, swing: 0, sv: 0 }; if (m.k === 'swing') k.at(-w / 2, -(m.y + m.len), 0, () => THINGS.swing(k, w, m.y, o)); else if (m.k === 'lamp') k.at(-w / 2, -8, 0, () => THINGS.lamp(k, w, 1, o)); else THINGS[m.k](k, w, h, o);
@@ -779,10 +826,13 @@
       }
       if (K.belt || m.more.belt) { const p = new Pile(); p.flat([[m.x0 + 0.06, m.y + 0.004, 0.86], [m.x0 + w - 0.06, m.y + 0.004, 0.86], [m.x0 + w - 0.06, m.y + 0.004, -0.86], [m.x0 + 0.06, m.y + 0.004, -0.86]], [0, 0, 1, 1]); const q = p.mesh(new T.MeshLambertMaterial({ map: G.tex.belt }), true); q.receiveShadow = true; q.frustumCulled = false; G.lvl.add(q); G.belts.push({ q, w, v: m.more.belt || K.belt }); }
       if (m.k === 'washer') { const y = (h - 0.75) / 2 + 0.05, q = new T.Mesh(new T.CircleGeometry(Math.min(w * 0.36, y * 0.78) * 0.79, 28), new T.MeshBasicMaterial({ map: G.tex.swirl })); q.position.set(m.x0 + w / 2, y, FRONT + 0.1); q.visible = false; q.frustumCulled = false; G.lvl.add(q); G.spins.push({ q, m, v: 0 }); }
+      // The pane of a glass table: clear, with a light edge and two streaks of light on it.
+      if (m.k === 'glass') { const k = new Kit(), z0 = BACK + 0.5, s = (x, d) => k.shine.flat([[x, h + 0.004, FRONT - 0.3], [x + d, h + 0.004, FRONT - 0.3], [x + d + 0.55, h + 0.004, z0 + 0.5], [x + 0.55, h + 0.004, z0 + 0.5]], [0, 0, 1, 1]); k.clear.box(0, w, h - 0.1, h, z0, FRONT, '#9fdcf2', 0.02, { lo: 1, top: '#c4eefa' }); k.shine.box(0, w, h - 0.1, h, FRONT - 0.02, FRONT + 0.004, '#e6faff', 0.008, { lo: 1 }); s(w * 0.2, 0.16); s(w * 0.2 + 0.28, 0.07); const g = k.group(false); g.position.x = m.x0; G.lvl.add(g); G.panes.push({ m, g }); }
+      if (m.k === 'tank') { const p = new Pile(), c = ['#ff8a2b', '#ff5d73', '#ffc933'][n % 3]; p.ball(0, 0, 0, 0.24, c, { sy: 0.68, sz: 0.4, seg: 14 }); p.ball(0.02, -0.02, 0.03, 0.17, WHITE, { sy: 0.7, sz: 0.42, seg: 10 }); p.at(-0.27, 0, 0, () => { p.ball(-0.06, 0.08, 0, 0.11, c, { sy: 1.1, sz: 0.3, seg: 8, rings: 6 }); p.ball(-0.06, -0.08, 0, 0.11, c, { sy: 1.1, sz: 0.3, seg: 8, rings: 6 }); }); for (const s of [-1, 1]) { p.ball(0.13, 0.045, 0.085 * s, 0.045, WHITE, { seg: 8, rings: 6 }); p.ball(0.145, 0.045, 0.12 * s, 0.024, INK, { seg: 6, rings: 4 }); } const q = p.mesh(G.m.solid); q.frustumCulled = false; G.lvl.add(q); G.fish.push({ q, m, n }); }
       if (m.k === 'fan') { const p = new Pile(); for (let s = 0; s < 4; s++) p.at(0, 0, 0, () => p.at(w * 0.2, 0, 0, () => p.box(-0.08, w * 0.22, -0.015, 0.015, -0.13, 0.13, '#ffffff', 0.01, { lo: 1 }), 0, 0, 0.5), s * Math.PI / 2); const q = p.mesh(G.m.solid); q.position.set(m.x0 + w / 2, m.y - 0.16, 0); q.frustumCulled = false; G.lvl.add(q); G.fans.push(q); }
       if (m.more.cat) { const c = makeCat(i + n), peek = SMALL.includes(m.k); G.lvl.add(c.g); G.cats.push({ ...c, m, peek, x: m.x0 + w * (peek ? 0.5 : 0.62), home: m.x0 + w * (peek ? 0.5 : 0.62), y: peek ? m.y - 0.72 : m.y, z: peek ? -Math.min(w / 2, 1.9) - 0.42 : -1.2, look: 0, hit: 0, t: n * 1.7 }); }
     });
-    G.lvl.add(b.group());
+    G.lvl.add(b.group()); if (b.fires.length) { const q = new T.InstancedMesh(G.flame, G.m.hot, b.fires.length); q.frustumCulled = false; G.lvl.add(q); G.flames = { q, at: b.fires }; }
     L.caps.forEach((c, n) => { const m = new T.Mesh(G.capMesh.geometry, G.m.solid); m.castShadow = true; m.frustumCulled = false; m.position.set(c.x, c.y, 0); G.lvl.add(m); G.caps.push({ m, c, n, got: 0 }); });
   }
 
@@ -797,7 +847,7 @@
   let S = null;
   const freshLooks = () => {
     const k = S || {}, r = game.run; S = { t: k.t || 0, rest: 0, cx: r.x + view.lead, cy: view.mid, zoom: 1, lead: view.lead, top: 0, set: false, ang: 0, w: 0, lean: 0, leanV: 0, slosh: 0, sloshV: 0, fly: null, body: null, broke: -1, bits: [], trail: [], melt: 0, fade: k.fade || 0, good: 0, hop: 0 };
-    if (G && G.built === game.level) { for (const c of G.caps) c.got = 0; for (const s of G.stacks) { s.fell = false; s.wob = 0; s.books = s.start.map((q) => ({ ...q })); } for (const c of G.cats) { c.hit = 0; c.x = c.home; } for (const s of G.spins) { s.on = false; s.v = 0; } for (const a of G.acts) { a.press = a.v = a.swing = a.sv = 0; } }
+    if (G && G.built === game.level) { for (const c of G.caps) c.got = 0; for (const s of G.stacks) { s.fell = false; s.wob = 0; s.books = s.start.map((q) => ({ ...q })); } for (const c of G.cats) { c.hit = 0; c.x = c.home; } for (const s of G.spins) { s.on = false; s.v = 0; } for (const q of G.panes) q.g.visible = true; for (const a of G.acts) { a.press = a.v = a.swing = a.sv = 0; } }
   };
   const bit = (o) => { if (S.bits.length < 260) S.bits.push({ kind: 'dot', x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, g: 9, life: 0.6, t: 0, r: 0.08, a: fizz(0, 6.28), va: 0, c: '#fff', ...o }); };
   const burst = (x, y, z, n, c, sp, o = {}) => { for (let i = 0; i < n; i++) { const a = fizz(0, TAU), b = fizz(-0.3, 1.2), v = fizz(0.35, 1) * sp; bit({ x, y, z, vx: Math.cos(a) * Math.cos(b) * v, vy: Math.sin(b) * v, vz: Math.sin(a) * Math.cos(b) * v, c: Array.isArray(c) ? c[i % c.length] : c, r: fizz(0.04, 0.1), life: fizz(0.3, 0.65), ...o }); } };
@@ -806,7 +856,7 @@
 
   // How the camera stands for a bottle that stands at x: how far in front of it it looks, and how close it is. The next thing has to be in the picture.
   function framing(x) {
-    const n = game.run.L.things.find((o) => !o.lamp && o.x0 > x + 0.3), need = n ? Math.min(n.x1 + Math.abs(n.mx), n.x0 + 2, x + 7.6) + 0.3 - x : 0, half = view.across / 2, lead = view.lead + clamp(need - view.lead - half, 0, 1);
+    const n = game.run.L.things.find((o) => !o.lamp && !o.bad && o.x0 > x + 0.3), need = n ? Math.min(n.x1 + Math.abs(n.mx), n.x0 + 2, x + 7.6) + 0.3 - x : 0, half = view.across / 2, lead = view.lead + clamp(need - view.lead - half, 0, 1);
     return [lead, clamp(half / Math.max(0.1, need - lead), 0.8, 1)];
   }
 
@@ -815,17 +865,17 @@
   const SPIN = 0.6875;
   function takeOff(on) {
     const r = game.run, a = ahead(r), f = S.fly, goal = on && f ? f.goal - TAU : -TAU; S.top = a.top;
-    S.fly = { from: on ? S.ang : 0, goal, t0: r.t, len: a.ok ? Math.min(SPIN, a.t) : SPIN }; if (!on) S.ang = 0;
+    S.fly = { from: on ? S.ang : 0, goal, t0: r.t, len: a.on ? Math.min(SPIN, a.t) : SPIN }; if (!on) S.ang = 0;
   }
   // It bumped into something: the turn goes on, but it may have less time left.
-  function bumped() { const r = game.run, f = S.fly, a = ahead(r); if (!f) return; const left = Math.max(0.02, f.t0 + f.len - r.t); S.fly = { from: S.ang, goal: f.goal, t0: r.t, len: a.ok ? Math.min(left, a.t) : left }; }
+  function bumped() { const r = game.run, f = S.fly, a = ahead(r); if (!f) return; const left = Math.max(0.02, f.t0 + f.len - r.t); S.fly = { from: S.ang, goal: f.goal, t0: r.t, len: a.on ? Math.min(left, a.t) : left }; }
 
   // Everything that moves for show: the turn, the water, the camera.
   function looks(dt) {
     const r = game.run, L = r.L, was = S.ang; S.t += dt; S.rest += dt;
     if (r.mode === 'air' && S.fly) { const f = S.fly; S.ang = lerp(f.from, f.goal, clamp((r.t + game.rest - f.t0) / f.len, 0, 1)); S.w = dt > 0 ? (S.ang - was) / dt : 0; }
     else if (r.mode === 'tip') { S.leanV += S.lean * 53 * dt; S.lean += S.leanV * dt; } else if (r.mode !== 'down') { S.ang = S.w = S.lean = S.leanV = 0; }
-    if (S.body) tumble(S.body, dt); if (S.broke >= 0) shards(dt);
+    if (S.body) { const b = S.body; tumble(b, dt); if (b.leak > 0 && S.broke < 0) { b.leak -= dt; const q = BOTTLES[game.bottle].wet; for (let n = 0; n < 3; n++) bit({ x: b.x, y: b.y, z: b.z, vx: fizz(-3.4, 3.4), vy: fizz(0, 4), vz: fizz(-1, 2), g: 20, c: q ? q[n % 2] : '#ffffff', r: fizz(0.045, 0.085), life: 0.5 }); } } if (S.broke >= 0) shards(dt);
     // The water swings back to level, pulled along by the bottle when that turns.
     const drag = r.mode === 'air' ? clamp(S.w * 0.06, -0.75, 0.75) : 0, th = BOTTLES[game.bottle].thick; S.sloshV += ((drag - S.slosh) * (th ? 90 : 170) - S.sloshV * (th ? 9 : 5)) * dt; S.slosh = clamp(S.slosh + S.sloshV * dt, -1.1, 1.1);
     if (r.mode === 'down' && r.why === 'hot') S.melt = Math.min(1, S.melt + dt * 2.4); if (r.mode === 'won') S.hop += dt;
@@ -837,8 +887,8 @@
     if (r.mode === 'air') { const [px, py] = middle(); S.trail.unshift([px, py, 0]); } for (const q of S.trail) q[2] += dt; while (S.trail.length && (S.trail[S.trail.length - 1][2] > 0.34 || S.trail.length > 34)) S.trail.pop();
     for (const q of S.bits) { q.t += dt; if (q.drag) { const d = Math.exp(-q.drag * dt); q.vx *= d; q.vy *= d; q.vz *= d; } q.vy -= q.g * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; q.a += q.va * dt; if (q.floor !== undefined && q.y < q.floor) { q.y = q.floor; q.vy = 0; q.vx *= 0.8; q.vz *= 0.8; } } S.bits = S.bits.filter((q) => q.t < q.life);
     // Steam from hot things, streaks of wind, drops from a sprinkler: only near the bottle.
-    S.puff = (S.puff || 0) + dt; if (S.puff > 0.07) { S.puff = 0; for (const o of L.things) { if (Math.abs((o.x0 + o.x1) / 2 - S.cx) > view.across) continue; const x = fizz(o.x0 + 0.2, o.x1 - 0.2); if (o.hot && Math.random() < 0.55) bit({ kind: 'puff', x, y: o.y + 0.1, z: fizz(-1, 0.5), vx: 0, vy: fizz(0.8, 1.5), g: -0.4, c: 'rgba(255,255,255,.45)', r: fizz(0.07, 0.15), life: fizz(0.6, 1), va: 1 }); if (o.wind) bit(o.k === 'fan' ? { kind: 'line', x, y: o.y + 0.2, z: fizz(-0.5, 0.5), vy: fizz(9, 13), g: 0, c: 'rgba(255,255,255,.75)', r: fizz(0.5, 0.9), life: fizz(0.3, 0.46) } : { kind: 'dot', x: (o.x0 + o.x1) / 2, y: o.y, z: 0, vx: fizz(-0.9, 0.9), vz: fizz(-0.75, 0.75), vy: fizz(14, 19.5), g: 35.2, c: Math.random() < 0.4 ? '#ffffff' : '#7fd8ff', r: fizz(0.05, 0.1), life: 1 }); } }
-    if (r.mode === 'stand' && L.things[r.on].hot && Math.random() < dt * 34) bit({ kind: 'puff', x: r.x + fizz(-0.15, 0.15), y: r.y + 0.1, z: fizz(-0.1, 0.2), vy: fizz(1, 2), g: 0, c: 'rgba(255,255,255,.75)', r: fizz(0.08, 0.16), life: 0.6 });
+    S.puff = (S.puff || 0) + dt; if (S.puff > 0.07) { S.puff = 0; for (const o of L.things) { if (Math.abs((o.x0 + o.x1) / 2 - S.cx) > view.across) continue; const x = fizz(o.x0 + 0.2, o.x1 - 0.2); if (o.bad === 'hot' && Math.random() < 0.55) bit({ kind: 'puff', x, y: o.y + 0.1, z: fizz(-1, 0.5), vx: 0, vy: fizz(0.8, 1.5), g: -0.4, c: 'rgba(255,255,255,.45)', r: fizz(0.07, 0.15), life: fizz(0.6, 1), va: 1 }); if (o.wind) bit(o.k === 'fan' ? { kind: 'line', x, y: o.y + 0.2, z: fizz(-0.5, 0.5), vy: fizz(9, 13), g: 0, c: 'rgba(255,255,255,.75)', r: fizz(0.5, 0.9), life: fizz(0.3, 0.46) } : { kind: 'dot', x: (o.x0 + o.x1) / 2, y: o.y, z: 0, vx: fizz(-0.9, 0.9), vz: fizz(-0.75, 0.75), vy: fizz(14, 19.5), g: 35.2, c: Math.random() < 0.4 ? '#ffffff' : '#7fd8ff', r: fizz(0.05, 0.1), life: 1 }); } }
+    if (r.mode === 'down' && r.why === 'hot' && r.over < 1.3 && !S.body && Math.random() < dt * 24) bit({ kind: 'puff', x: r.x + fizz(-0.3, 0.3), y: r.y + 1.05 - S.melt * 0.7, z: fizz(-0.3, 0), vx: fizz(-0.4, 0.4), vy: fizz(1.4, 2.4), g: 0, c: 'rgba(255,255,255,.6)', r: fizz(0.07, 0.14), life: 0.7 });
   }
   // The middle of the bottle, where it turns round.
   const MID = 0.5, middle = () => { const r = game.run; return [r.x, r.y + MID]; };
@@ -846,12 +896,13 @@
   /* A bottle that falls: a stiff thing with six corners that turns, and bounces off the furniture. On the floor it breaks. */
   const CORNERS = [[-0.16, -0.5], [0.16, -0.5], [0.14, 0.25], [-0.14, 0.25], [0.05, 0.5], [-0.05, 0.5]];
   function tumble(b, dt) {
-    const L = game.run.L, t = game.run.t; if (b.wet) { b.t += dt; const y = -0.02 + Math.sin(b.t * 5) * 0.05 * Math.exp(-b.t); b.y += (y - b.y) * nudge(5, dt); b.a += (b.lie - b.a) * nudge(4, dt); b.x += b.vx * dt; b.vx *= Math.exp(-3 * dt); return; }
+    const L = game.run.L, t = game.run.t; if (b.into) { b.vy -= R.G * dt; b.x += (b.into[0] - b.x) * nudge(14, dt); b.a += (0.2 - b.a) * nudge(9, dt); b.y = Math.max(b.into[1], b.y + b.vy * dt); return; }
+    if (b.wet) { b.t += dt; const y = (b.level || 0) - 0.02 + Math.sin(b.t * 5) * 0.05 * Math.exp(-b.t); b.y += (y - b.y) * nudge(5, dt); b.a += (b.lie - b.a) * nudge(4, dt); b.x += b.vx * dt; b.vx *= Math.exp(-3 * dt); return; }
     for (let n = Math.ceil(dt / 0.005); n > 0; n--) {
       const h = Math.min(0.005, dt); b.vy -= R.G * h; b.x += b.vx * h; b.y += b.vy * h; b.a += b.w * h; b.z += b.vz * h; const C = Math.cos(b.a), Q = Math.sin(b.a); b.hits = 0;
       for (const [u, v] of CORNERS) {
         const rx = u * C - v * Q, ry = u * Q + v * C, x = b.x + rx, y = b.y + ry; let nx = 0, ny = 0, deep = 0; if (y < 0) { smash(b); return; }
-        if (Math.abs(b.z) < 0.9) for (const o of L.things) { if (o.lamp || o.crumble && game.run.broken[o.i] !== undefined && t - game.run.broken[o.i] > o.crumble) continue; const [ox, oy] = moved(o, t), a = o.x0 + ox, e = o.x1 + ox, top = o.y + oy, low = o.b + oy; if (x <= a || x >= e || y >= top || y <= low) continue; const up = top - y, left = x - a, right = e - x, m = Math.min(up, left, right); if (m > 0.6) continue; if (m === up) { nx = 0; ny = 1; } else if (m === left) { nx = -1; ny = 0; } else { nx = 1; ny = 0; } deep = m; }
+        if (Math.abs(b.z) < 0.9) for (const o of L.things) { if (o.lamp || o.i === S.gone || o.crumble && game.run.broken[o.i] !== undefined && t - game.run.broken[o.i] > o.crumble) continue; const [ox, oy] = moved(o, t), a = o.x0 + ox, e = o.x1 + ox, top = o.y + oy, low = o.b + oy; if (x <= a || x >= e || y >= top || y <= low) continue; const up = top - y, left = x - a, right = e - x, m = Math.min(up, left, right); if (m > 0.6) continue; if (m === up) { nx = 0; ny = 1; } else if (m === left) { nx = -1; ny = 0; } else { nx = 1; ny = 0; } deep = m; }
         if (!deep) continue; const vx = b.vx - b.w * ry, vy = b.vy + b.w * rx, vn = vx * nx + vy * ny, rn = rx * ny - ry * nx; b.x += nx * deep * 0.5; b.y += ny * deep * 0.5; b.hits++; if (vn >= 0) continue;
         const bounce = vn < -1.4 ? 0.38 : 0, j = -(1 + bounce) * vn / (1 + rn * rn / 0.1); b.vx += j * nx; b.vy += j * ny; b.w += rn * j / 0.1; const tx = -ny, ty = nx, vt = (b.vx - b.w * ry) * tx + (b.vy + b.w * rx) * ty, rt = rx * ty - ry * tx, f = clamp(-vt / (1 + rt * rt / 0.1), -0.35 * j, 0.35 * j); b.vx += f * tx; b.vy += f * ty; b.w += rt * f / 0.1; b.vz *= 0.93;
         if (vn < -2.2 && S.t - (b.said || -1) > 0.09) { b.said = S.t; snd.clonk(-vn); dust(x, Math.max(0, y), 5); }
@@ -874,7 +925,7 @@
   // Where the bottle is drawn: its foot, and how far it is turned.
   function pose() {
     const r = game.run, b = S.body; if (b) return { x: b.x + Math.sin(b.a) * MID, y: b.y - Math.cos(b.a) * MID, z: b.z, a: b.a };
-    let x = r.x, y = r.y, a = S.ang; if (r.mode === 'air') { x += r.vx * game.rest; y += r.vy * game.rest; return { x: x + Math.sin(a) * MID, y: y + MID - Math.cos(a) * MID, z: 0, a }; }
+    let x = r.x, y = r.y, a = S.ang; if (r.why === 'hot' && r.L.things[r.on].k === 'fire') y -= Math.min(1, S.melt * 1.6) * (y - 0.3); if (r.mode === 'air') { x += r.vx * game.rest; y += r.vy * game.rest; return { x: x + Math.sin(a) * MID, y: y + MID - Math.cos(a) * MID, z: 0, a }; }
     const o = r.on >= 0 ? r.L.things[r.on] : null; if (o && r.mode === 'stand' && (o.T || o.belt)) { const [ox, oy] = moved(o, r.t + game.rest); x += ox - moved(o, r.t)[0]; y = o.y + oy; } const act = o && G ? G.acts.find((q) => q.m === o.model) : null; if (act && act.press) y -= act.press * (GIVE[o.k] || 0) * o.model.h;
     if (o && o.k === 'swing') { const m = o.model, w = Math.asin(m.mx / m.len) * Math.sin((r.t / m.T + m.ph) * TAU), px = m.x0 + m.w / 2, sx = r.s - px; x = px + sx * Math.cos(w) + m.len * Math.sin(w); y = m.y + m.len + sx * Math.sin(w) - m.len * Math.cos(w); a += w; }
     // Over an edge: it turns round that edge.
@@ -890,21 +941,21 @@
       const m = a.m, [ox, oy] = moved(m, t); a.v += (-a.press * 700 - a.v * 15) * dt; a.press = clamp(a.press + a.v * dt, -0.6, 1); a.sv += (-a.swing * 60 - a.sv * 1.6) * dt; a.swing += a.sv * dt;
       if (m.k === 'swing') { a.g.position.set(m.x0 + m.w / 2, m.y + m.len, 0); a.g.rotation.z = Math.asin(m.mx / m.len) * Math.sin((t / m.T + m.ph) * TAU); }
       else if (m.k === 'lamp') { a.g.position.set(m.x0 + m.w / 2, m.b + 8, 0); a.g.rotation.z = a.swing; }
-      else { const g = (GIVE[m.k] || 0) * a.press; a.g.position.set(m.x0 + ox, m.b + oy, 0); a.g.scale.set(1, 1 - g, 1); if (m.k === 'umbrella') a.g.rotation.z = a.swing * 0.3; if (g) { a.g.scale.x = 1 + g * 0.35; a.g.position.x -= m.w * g * 0.175; } }
+      else { const g = (GIVE[m.k] || 0) * a.press; a.g.position.set(m.x0 + ox, m.b + oy, 0); a.g.scale.set(1, 1 - g, 1); if (m.k === 'umbrella') a.g.rotation.z = a.swing * 0.3; if (m.k === 'bin') a.g.rotation.z = a.swing * 0.12; if (g) { a.g.scale.x = 1 + g * 0.35; a.g.position.x -= m.w * g * 0.175; } }
       if (a.coil) { const top = m.y + oy - 0.98; a.coil.position.set(m.x0 + m.w / 2, a.foot - 0.02, 0); a.coil.scale.y = Math.max(0.05, top - a.foot); }
       if (a.toast) for (const q of a.toast) { if (q.up) { q.v -= 15 * dt; q.y += q.v * dt; q.a += q.w * dt; if (q.y < -0.2 && q.v < 0) { q.up = false; q.y = 0; q.a = 0; } } q.t.position.set(m.x0 + m.w / 2, m.b + m.h - 0.42 + q.y, q.z + q.y * q.z * 0.5); q.t.rotation.x = q.a; q.t.visible = q.y > -0.1; }
     }
     for (const s of G.stacks) books3(s, dt, r);
     for (const c of G.cats) catMoves(c, dt, r);
     for (const b of G.belts) { const u = b.q.geometry.attributes.uv, k = b.w, q = -b.v * t, way = Math.sign(b.v); [[0, 0], [k, 0], [k, 1], [0, 1]].forEach(([a, v], i) => u.setXY(i, (a + q) * way, v)); u.needsUpdate = true; }
-    for (const f of G.fans) f.rotation.y = S.rest * 22; for (const s of G.spins) { s.q.visible = s.on; if (s.on) { s.v += (9 - s.v) * nudge(2.5, dt); s.q.rotation.z -= s.v * dt; } } G.tex.water.offset.set(Math.sin(S.rest * 0.4) * 0.12, S.rest * 0.06); G.clouds.forEach((c, i) => { c.position.x += dt * (0.25 + i * 0.05); }); G.m.hot.color.setScalar(1);
+    for (const f of G.fans) f.rotation.y = S.rest * 22; for (const s of G.spins) { s.q.visible = s.on; if (s.on) { s.v += (9 - s.v) * nudge(2.5, dt); s.q.rotation.z -= s.v * dt; } } G.tex.water.offset.set(Math.sin(S.rest * 0.4) * 0.12, S.rest * 0.06); G.clouds.forEach((c, i) => { c.position.x += dt * (0.25 + i * 0.05); }); G.m.hot.color.setScalar(0.9 + 0.1 * Math.sin(S.rest * 4.4)); if (G.flames) flicker(G.flames); for (const f of G.fish) swim(f, r);
     // The bottle caps turn, and fly up when they are found.
     for (const c of G.caps) { const has = r.caps >> c.n & 1, old = game.had >> c.n & 1; if (has) c.got += dt; c.m.visible = c.got < 0.3; c.m.material = old ? G.capGhost : G.m.solid; c.m.castShadow = !old; c.m.rotation.y = Math.sin(S.rest * 1.9 + c.n * 2) * 0.85; c.m.position.y = c.c.y + Math.sin(S.rest * 2.6 + c.n * 2) * 0.05 + c.got * 3; c.m.scale.setScalar((1 + Math.sin(Math.min(1, c.got / 0.3) * Math.PI) * 0.6) * (c.got > 0.15 ? 1 - (c.got - 0.15) / 0.16 : 1) * 1.12 || 0.001); }
     // The bottle.
     const p = pose(), b = G.bottle; b.g.position.set(p.x, p.y, p.z); b.g.rotation.set(0, 0, p.a); const fat = 1 + S.melt * 0.9; b.g.scale.set(fat, 1 - S.melt * 0.78, fat); b.g.visible = !S.hide; b.face(0); pieces(); b.tilt(p.a, S.slosh, S.rest);
     // Its shadow: on the highest thing under it.
     let under = L.pools.some(([a, c]) => p.x > a && p.x < c) ? 0.06 : 0.02; for (const o of L.things) { if (o.lamp) continue; const [ox, oy] = moved(o, t); if (p.x > o.x0 + ox - 0.12 && p.x < o.x1 + ox + 0.12 && o.y + oy < Math.max(r.y, p.y) + 0.12 && Math.abs(p.z) < 1.1 && !(o.crumble && r.broken[o.i] !== undefined && t - r.broken[o.i] > o.crumble)) under = Math.max(under, o.y + oy); }
-    const off = clamp((r.mode === 'air' ? r.y : p.y) - under, 0, 6); G.blob.position.set(r.mode === 'air' ? r.x : p.x, under + 0.016, p.z); G.blob.scale.setScalar(0.72 + off * 0.09); G.m.blob.opacity = (0.95 - off * 0.1) * (S.hide || S.body && S.body.wet ? 0 : 1);
+    const off = clamp((r.mode === 'air' ? r.y : p.y) - under, 0, 6), gone = S.hide || S.body && (S.body.wet || S.body.into); G.blob.position.set(r.mode === 'air' ? r.x : p.x, under + 0.016, p.z); G.blob.scale.setScalar(0.72 + off * 0.09); G.m.blob.opacity = (0.95 - off * 0.1) * (gone ? 0 : 1);
     ribbon(); lights();
     // The camera.
     const cam = G.cam, high = view.high / S.zoom, D = view.far; cam.aspect = W / H; cam.fov = 2 * Math.atan(high / 2 / D) * 180 / Math.PI; cam.updateProjectionMatrix();
@@ -912,6 +963,10 @@
     const cw = Math.min(ctx.canvas.width, [420, 700, 1000, 1500][G.q + 1]), ch = Math.round(cw * H / W); if (G.cw !== cw || G.ch !== ch) { G.cw = cw; G.ch = ch; G.r.setSize(cw, ch, false); }
     G.r.render(G.scene, cam);
   }
+  // Flames lick up and down, each in its own time.
+  function flicker(f) { const M = new T.Matrix4(), Q = new T.Quaternion(), E = new T.Euler(), V = new T.Vector3(), Z = new T.Vector3(); f.at.forEach(([x, y, z, h, w], i) => { const k = S.rest * 9 + i * 2.1, s = 1 + 0.15 * Math.sin(k) + 0.09 * Math.sin(k * 2.3 + 1); M.compose(V.set(x, y, z), Q.setFromEuler(E.set(0, 0, 0.13 * Math.sin(k * 0.6 + i))), Z.set(w * (1.6 - s * 0.6), h * s, w)); f.q.setMatrixAt(i, M); }); f.q.instanceMatrix.needsUpdate = true; }
+  // The fish swims to and fro behind the front pane. A bottle that falls in makes it jump.
+  function swim(f, r) { const m = f.m, k = S.rest * 0.8 + f.n * 2, wide = m.w / 2 - 0.62, up = r.mode === 'down' && r.why === 'wet' && r.L.things[r.on].model === m ? Math.sin(clamp(r.over / 0.75, 0, 1) * Math.PI) : 0; f.q.position.set(m.x0 + m.w / 2 + Math.sin(k) * wide * (1 - up * 0.6), m.y - 0.72 + Math.sin(k * 2.3) * 0.07 + up * 1.5, 0.84); f.q.rotation.set(0, Math.cos(k) > 0 ? 0 : Math.PI, up * 0.9); }
   // The pieces of a broken bottle: many copies of one small shape.
   function pieces() {
     const m = G.bits3; m.visible = S.broke >= 0; if (!m.visible) return; const M = new T.Matrix4(), Q = new T.Quaternion(), E = new T.Euler(), V = new T.Vector3(), Z = new T.Vector3(), C = new T.Color();
@@ -942,6 +997,7 @@
     for (const o of S.bits) {
       const k = 1 - o.t / o.life, [x, y, u] = toS(o.x, o.y, o.z); if (x < -60 || x > view.W + 60) continue; g.fillStyle = g.strokeStyle = o.c;
       if (o.kind === 'conf') { g.save(); g.globalAlpha = Math.min(1, k * 3); g.translate(x, y); g.rotate(o.a); g.scale(1, Math.sin(o.a * 1.7)); g.fillRect(-o.r * u, -o.r * u * 0.6, o.r * 2 * u, o.r * 1.2 * u); g.restore(); }
+      else if (o.kind === 'shard') { g.save(); g.globalAlpha = Math.min(0.95, k * 4); g.translate(x, y); g.rotate(o.a); const q = o.r * u; g.beginPath(); g.moveTo(-q, -q * 0.6); g.lineTo(q, -q * 0.25); g.lineTo(-q * 0.1, q * 0.8); g.closePath(); g.fill(); g.restore(); }
       else if (o.kind === 'star') { g.save(); g.translate(x, y); g.rotate(o.a); star(g, 0, 0, o.r * u * 1.6 * Math.min(1, k * 2), o.c); g.restore(); }
       else if (o.kind === 'line') { g.globalAlpha = Math.sin(k * Math.PI) * 0.8; g.lineWidth = 0.035 * u; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + o.r * u); g.stroke(); g.globalAlpha = 1; }
       else if (o.kind === 'ring') { g.globalAlpha = k * 0.9; g.lineWidth = 0.09 * u * k; g.beginPath(); g.ellipse(x, y, (0.25 + (1 - k) * 0.75) * u * o.r, (0.25 + (1 - k) * 0.75) * u * o.r * 0.32, 0, 0, 7); g.stroke(); g.globalAlpha = 1; }
@@ -976,6 +1032,12 @@
     splash() { this.hiss(0.5, 0.3, 'bandpass', 900, 2600, 0, 0.012, 0.6); this.note(260, 0.22, 'sine', 0.16, 0, 70); this.glug(5, 0.06, 0.18); },
     meow() { if (!this.ready()) return; try { const t = sfx.ac.currentTime, o = sfx.ac.createOscillator(), q = sfx.ac.createBiquadFilter(); o.type = 'sawtooth'; o.frequency.setValueAtTime(420, t); o.frequency.linearRampToValueAtTime(720, t + 0.12); o.frequency.linearRampToValueAtTime(390, t + 0.42); q.type = 'bandpass'; q.Q.value = 3; q.frequency.setValueAtTime(800, t); q.frequency.linearRampToValueAtTime(1700, t + 0.14); q.frequency.linearRampToValueAtTime(700, t + 0.42); o.connect(q); q.connect(this.env(0.21, 0.45, t, 0.05)); o.start(t); o.stop(t + 0.47); } catch (e) {} this.hiss(0.07, 0.16, 'bandpass', 1900, 700, 0.03); },
     books() { for (let i = 0; i < 6; i++) { this.note(120 + Math.random() * 90, 0.08, 'triangle', 0.13, i * 0.055 + 0.12, 70); this.hiss(0.06, 0.1, 'lowpass', 1500, 400, i * 0.055 + 0.12); } },
+    // A table of glass breaks.
+    crash() { this.hiss(0.16, 0.13, 'highpass', 2600, 7000, 0, 0.004, 0.7); for (let i = 0; i < 13; i++) { const f = 2400 + Math.random() * 3600; this.note(f, 0.1 + Math.random() * 0.14, 'sine', 0.04 * (1 - i / 17), i * 0.022 + Math.random() * 0.03, f * 0.98); } },
+    // Pricked: a pop, and then the air goes out.
+    prick() { this.note(700, 0.05, 'triangle', 0.12, 0, 1500); this.hiss(0.6, 0.1, 'bandpass', 2600, 900, 0.03, 0.02, 2.2); this.note(1500, 0.55, 'triangle', 0.03, 0.05, 400); },
+    // Into the bin, between the paper.
+    bin() { this.note(150, 0.18, 'sine', 0.24, 0.12, 70); this.hiss(0.09, 0.14, 'lowpass', 900, 300, 0.12, 0.005); for (let i = 0; i < 4; i++) this.hiss(0.05, 0.05, 'highpass', 3000, 5200, 0.15 + i * 0.055); },
     // It breaks: one crack, and then the pieces that drop on the floor.
     smash() { this.hiss(0.09, 0.18, 'highpass', 1800, 5200, 0, 0.004, 0.7); this.note(180, 0.09, 'sine', 0.16, 0, 70); for (let i = 0; i < 9; i++) { const d = 0.02 + i * 0.028 + Math.random() * 0.03, f = 2100 + Math.random() * 2600; this.note(f, 0.07 + Math.random() * 0.08, 'sine', 0.05 * (1 - i / 12), d, f * 0.97); this.hiss(0.03, 0.05, 'highpass', 4200, 0, d); } },
     won() { [523.25, 659.26, 783.99, 1046.5].forEach((f, i) => { this.note(f, 0.34, 'triangle', 0.1, 0.08 + i * 0.085); this.note(f * 1.5, 0.3, 'sine', 0.035, 0.1 + i * 0.085); }); this.note(1318.5, 0.6, 'triangle', 0.08, 0.46); this.hiss(0.6, 0.06, 'highpass', 3000, 7000, 0.08, 0.1); },
@@ -1045,10 +1107,12 @@
   // Which part of the way to the winner's stand is done, 0 to 1.
   const progress = (r) => { const e = r.L.things[r.L.end]; return clamp((r.x - r.L.from) / ((e.x0 + e.x1) / 2 - r.L.from), 0, 1); };
 
+  // What ruined the bottle, in a word.
+  const WHY = { hot: 'TOO HOT!', glass: 'THE GLASS BROKE!', spike: 'OUCH!', wet: 'SPLASH!', splash: 'SPLASH!', bin: 'IN THE BIN!' };
   // After a fall: how much of the level was done. A tap starts it again. After five misses the level can be skipped.
   function fellCard(g) {
     const W = view.W, H = view.H, a = clamp((game.since() - 0.5) / 0.2, 0, 1), mid = W / 2, tall = view.tall; if (!a) return; g.globalAlpha = a; g.fillStyle = 'rgba(24,30,58,.62)'; g.fillRect(0, 0, W, H); g.globalAlpha = 1;
-    words(g, Math.floor(progress(game.run) * 100) + '%', mid, H * 0.24, tall ? 74 : 64, '#ff7a8e', { a }); words(g, 'COMPLETED', mid, H * 0.24 + (tall ? 58 : 50), tall ? 36 : 32, '#fff', { a }); words(g, 'TAP TO CONTINUE', mid, H * 0.86, tall ? 32 : 28, '#fff', { a: a * (0.72 + 0.28 * Math.sin(S.rest * 5)) });
+    words(g, Math.floor(progress(game.run) * 100) + '%', mid, H * 0.24, tall ? 74 : 64, '#ff7a8e', { a }); words(g, 'COMPLETED', mid, H * 0.24 + (tall ? 58 : 50), tall ? 36 : 32, '#fff', { a }); if (WHY[game.run.why]) words(g, WHY[game.run.why], mid, H * 0.24 + (tall ? 116 : 98), tall ? 34 : 30, '#ffd23f', { a }); words(g, 'TAP TO CONTINUE', mid, H * 0.86, tall ? 32 : 28, '#fff', { a: a * (0.72 + 0.28 * Math.sin(S.rest * 5)) });
     if (game.falls >= 4 && game.level < LEVELS.length - 1) { const w = 230, h = 60; button(g, 'skip', mid - w / 2, H * 0.55 - h / 2, w, h, PINKY); words(g, 'SKIP THIS LEVEL', mid, H * 0.55 + 2, 25); }
   }
 
@@ -1151,8 +1215,13 @@
     },
     // This try is over.
     fell(why, way) {
-      const r = this.run, p = pose(), a = p.a, body = { x: p.x - Math.sin(a) * MID, y: p.y + Math.cos(a) * MID, z: 0, a, vx: 0, vy: 0, vz: 0, w: 0, t: 0 }; S.good = 0;
-      if (why === 'hot') { snd.hot(); burst(r.x, r.y + 0.3, 0, 14, 'rgba(255,255,255,.8)', 2.6, { kind: 'puff', g: -1, r: 0.13, life: 0.8 }); return; }
+      const r = this.run, on = r.on >= 0 ? r.L.things[r.on] : null, side = on && r.x < on.x0 - 0.05; if (on && on.bad && !side) { S.fly = null; S.ang = 0; } const p = pose(), a = p.a, body = { x: p.x - Math.sin(a) * MID, y: p.y + Math.cos(a) * MID, z: 0, a, vx: 0, vy: 0, vz: 0, w: 0, t: 0 }; S.good = 0;
+      // Hot things melt it, and it falls over when it only touched the side of a fire.
+      if (why === 'hot') { snd.hot(); for (let i = 0; i < 9; i++) bit({ kind: 'puff', x: r.x + (i % 2 ? 0.3 : -0.3), y: r.y + 0.1, z: fizz(-0.4, 0.2), vx: (i % 2 ? 1 : -1) * fizz(0.6, 2), vy: fizz(0.6, 1.8), g: -1, drag: 2, c: 'rgba(255,255,255,.75)', r: fizz(0.08, 0.14), life: 0.7 }); burst(r.x, r.y + 0.1, 0.2, 9, ['#ffb03a', '#ff5a26'], 4, { g: 6, r: 0.06 }); if (side) S.body = { ...body, vx: -0.7, w: 1.6 }; return; }
+      if (why === 'glass') { snd.crash(); S.gone = on.i; const q = G && G.built === this.level && G.panes.find((o) => o.m === on.model); if (q) q.g.visible = false; for (let i = 0; i < 34; i++) bit({ kind: 'shard', x: fizz(on.x0 + 0.1, on.x1 - 0.1), y: on.y - 0.05, z: fizz(-1.2, 0.9), vx: fizz(-1.6, 1.6), vy: fizz(-1.5, 3.5), vz: fizz(-0.4, 1.4), g: 24, c: i % 3 ? '#c4eefa' : '#ffffff', r: fizz(0.09, 0.22), life: fizz(0.45, 0.8), va: fizz(-9, 9) }); S.body = { ...body, vx: 0.4, vy: -2, w: -1 }; return; }
+      if (why === 'spike') { snd.prick(); burst(p.x, p.y + 0.3, 0.3, 9, ['#ffd23f', '#ffffff'], 4.5, { kind: 'star', r: 0.1, va: 6 }); S.body = { ...body, vx: side ? -1.6 : 1.2, vy: 7.5, vz: 3.8, w: side ? 6 : -7, leak: 0.8 }; return; }
+      if (why === 'bin') { snd.bin(); const q = G && G.built === this.level && G.acts.find((o) => o.m === on.model); if (q) q.sv = -3; for (let i = 0; i < 7; i++) bit({ kind: 'shard', x: (on.x0 + on.x1) / 2 + fizz(-0.35, 0.35), y: on.y - 0.1, z: fizz(-0.3, 0.3), vx: fizz(-1.6, 1.6), vy: fizz(4, 7), g: 13, drag: 0.8, c: i % 3 ? '#ffffff' : '#ffe08a', r: fizz(0.12, 0.19), life: fizz(0.8, 1.1), va: fizz(-7, 7) }); S.body = { ...body, vy: -5, into: [clamp(r.x, (on.x0 + on.x1) / 2 - 0.2, (on.x0 + on.x1) / 2 + 0.2), on.y - 1.3] }; return; }
+      if (why === 'wet') { snd.splash(); for (let i = 0; i < 26; i++) bit({ x: r.x, y: on.y - 0.1, z: 0, vx: fizz(-2.4, 2.4), vy: fizz(3, 8), vz: fizz(-1.4, 2), g: 19, c: i % 3 ? '#8fdcff' : '#ffffff', r: fizz(0.05, 0.12), life: 0.9 }); S.body = { ...body, x: clamp(r.x, on.x0 + 0.6, on.x1 - 0.6), wet: true, level: on.y - 0.12, lie: -1.2 }; return; }
       if (why === 'splash') { snd.splash(); for (let i = 0; i < 34; i++) bit({ x: r.x, y: 0.1, z: 0, vx: fizz(-3, 3), vy: fizz(3, 9), vz: fizz(-2, 2.5), g: 17, c: i % 3 ? '#8fdcff' : '#ffffff', r: fizz(0.06, 0.14), life: 1 }); for (let i = 0; i < 2; i++) bit({ kind: 'ring', x: r.x, y: 0.08, r: 1.8 + i, g: 0, life: 0.6 + i * 0.25, c: '#ffffff' }); S.body = { ...body, y: -0.25, wet: true, lie: -1.25, vx: 1.4 }; return; }
       if (why === 'floor') { smash({ ...body, vx: r.wall ? 0 : R.V }); return; }
       // Over the edge it goes on turning round that edge. The cat pushes it off to the front.
@@ -1160,7 +1229,7 @@
       if (why === 'cat') { snd.meow(); Object.assign(body, { vx: 2, vy: 3, vz: 3.8, w: -7 }); } S.body = body;
     },
     // How long ago a try ended: since the bottle lies there in pieces, has melted, or floats in the water. Below 0: not yet.
-    since() { const r = this.run; return r.mode !== 'down' ? -1 : r.why === 'hot' || r.why === 'splash' ? r.over - 0.35 : Math.max(S.broke, r.over - 1.8); },
+    since() { const r = this.run; return r.mode !== 'down' ? -1 : S.broke < 0 && ['hot', 'splash', 'wet', 'bin'].includes(r.why) ? r.over - 0.45 : Math.max(S.broke, r.over - 1.8); },
     done() {
       const i = this.level, s = this.save, before = this.total(), first = s.caps[i] === undefined, n = elsewhere(); s.caps[i] = (s.caps[i] || 0) | this.run.caps; s.open = Math.max(s.open, Math.min(LEVELS.length, i + 2)); s.at = Math.min(i + 1, LEVELS.length - 1); const now = this.total();
       // Bottle caps open bottles.
