@@ -114,6 +114,10 @@
     ['rjall', '🎧', 'Rhythm master', 'Finish all 15 levels of Rhythm Jumper.', () => !!P.flags.rjall],
     ['chain10', '⛓️', 'Strong link', 'Say back a chain of 10 words in Reaction Chain.', () => !!P.flags.chain10],
     ['chain20', '🐘', 'Never forgets', 'Say back a chain of 20 words in Reaction Chain.', () => !!P.flags.chain20],
+    ['flipcaps', '🧢', 'Cap collector', 'Find all 3 bottle caps of a level in Bottle Flip.', () => !!P.flags.flipcaps],
+    ['flipperfect', '👌', 'Perfect five', 'Land right in the middle 5 times in a row in Bottle Flip.', () => !!P.flags.flipperfect],
+    ['flipdone', '💧', 'Bottle boss', 'Clear all 40 levels of Bottle Flip.', () => !!P.flags.flipdone],
+    ['flipgold', '🏅', 'Solid gold', 'Find all 120 bottle caps in Bottle Flip.', () => !!P.flags.flipgold],
     ['jurtufound', '🔎', 'Found you!', 'Find Jurtu 3 times on a day he is hiding.', () => !!P.flags.jurtufound, true], // js/mascot.js, "Secret days".
     ['fish10', '🐟', 'Good catch', 'Find 10 kinds of fish in Fishing.', () => !!P.flags.fish10],
     ['fish40', '🎣', 'Fish expert', 'Find 40 kinds of fish in Fishing.', () => !!P.flags.fish40],
