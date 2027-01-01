@@ -67,7 +67,7 @@ void main(){ivec2 q=ivec2(p+at);float y=h(q);vP=vec3((p+at).x*${CELL}.-${EDGE}.,
 void main(){vec2 x=vP.xz;float l=distance(vP,uEye);vec2 q=(x+${EDGE}.)/${CELL}.;float h=max(abs(x.x),abs(x.y))<${EDGE - CELL}.?hh(q):-6.;if(h>.35)discard;float dp=-h;
 vec2 a=texture(uNoise,x/43.+uTime*vec2(.006,.011)).rg-.5,b=texture(uNoise,x/13.+uTime*vec2(-.017,.012)).gr-.5,c=texture(uNoise,x/190.+uTime*.0016).rg-.5;float k=1./(1.+l*.0016);vec3 n=normalize(vec3((a*.11+b*.085)*k+c*.05,1.).xzy);
 vec3 v=normalize(uEye-vP),r=reflect(-v,n);r.y=abs(r.y);float f=.025+.975*pow(1.-max(dot(n,v),0.),5.);vec3 w=mix(vec3(.085,.115,.085),vec3(.012,.040,.052),smoothstep(.0,3.4,dp));float s=shade(vP,vec3(0.,1.,0.));vec4 t=town(vP);
-vec3 L=w*(uSky*open(t,0.)+uSunC*.5*s*max(uSun.y,0.));L=mix(L,sky(r)*mix(.42,1.,open(t,0.)),f);L+=uSunC*pow(max(dot(r,uSun),0.),420.)*5.*s;L+=lamps(t,2.,vec3(0.,1.,0.))*.22;float fo=smoothstep(.5,.05,dp+(a.x+b.y)*.5)*.22;L=mix(L,uSky*.8+uSunC*.35*s,fo);o=vec4(film(haze(L,vP)),smoothstep(-.3,.25,dp));}`, { transparent: true, depthWrite: false }), 6);
+vec3 L=w*(uSky*open(t,0.)+uSunC*.5*s*max(uSun.y,0.));L=mix(L,sky(r)*mix(.42,1.,open(t,0.)),f);vec2 g=texture(uNoise,x/6.1+uTime*vec2(.031,-.023)).rg+texture(uNoise,x/2.3-uTime*vec2(.027,.041)).gr-1.;float e=mix(380.,70.,smoothstep(80.,1100.,l));vec3 m=reflect(-v,normalize(n+vec3(g.x,0.,g.y)*.34));L+=uSunC*pow(max(dot(m,uSun),0.),e)*(e*.0062)*s;L+=lamps(t,2.,vec3(0.,1.,0.))*.22;float fo=smoothstep(.5,.05,dp+(a.x+b.y)*.5)*.22;L=mix(L,uSky*.8+uSunC*.35*s,fo);o=vec4(film(haze(L,vP)),smoothstep(-.3,.25,dp));}`, { transparent: true, depthWrite: false }), 6);
   }
   // ---- trees: photographs of Blender trees that turn to you
   makeTrees(art) {
