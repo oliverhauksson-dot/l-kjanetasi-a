@@ -20,6 +20,8 @@ onkeydown=e=>{
  // A driving key that is held counts in every phase, also behind the intro and while paused. It ends when it is let go.
  if(/^(Arrow(Up|Down|Left|Right)|Key[WASD]|Space)$/.test(e.code)&&!/INPUT|SELECT|TEXTAREA/.test(e.target.tagName||''))keys.add(e.code);
  if(show.key(e.code))return;
+ // Ctrl+R, Cmd+L and the like belong to the browser.
+ if((e.ctrlKey||e.metaKey||e.altKey)&&(phase==='lobby'||!/^(Arrow(Up|Down|Left|Right)|Key[WASD]|Space|Escape)$/.test(e.code)))return;
  if(phase==='lobby'){menu.key(e);return}
  if(phase==='replay'){if(!e.repeat&&['KeyV','Escape'].includes(e.code))weekend.film.exit();return}
  if(['KeyV','KeyB','KeyT','KeyH'].includes(e.code)){if(!e.repeat)weekend.key(e.code);return}
@@ -31,6 +33,7 @@ onkeydown=e=>{
  // Esc pauses too. The way to the menu is in the pause panel, so nobody loses a race by one wrong key.
  if(e.code==='Escape'){if(!e.repeat)switchPause();return}
  if(!/^(Arrow(Up|Down|Left|Right)|Key[WASDRPCMQLN]|Space|Escape)$/.test(e.code))return;
+ if(paused&&e.code==='Space'&&e.target.tagName==='BUTTON')return; // It presses the button of the pause panel.
  e.preventDefault();if(e.repeat)return;
  if(!paused)sound();
  if(e.code==='KeyR'){startEvent(true);return}
@@ -51,7 +54,7 @@ function command(code){
 onkeyup=e=>keys.delete(e.code);
 function away(){keys.clear();touch.release();if(phase==='lights'||phase==='drive'&&started)paused=true;if(audio)audio.suspend()}
 onblur=away;document.addEventListener('visibilitychange',()=>{if(document.hidden)away()});
-onfocus=()=>{if(phase==='results'&&audio&&!muted)audio.resume()};
+onfocus=()=>{if((phase==='results'||show.running)&&audio&&!muted)audio.resume()}; // show.running: the engine in the showroom.
 const held=(...codes)=>codes.some(c=>keys.has(c));
 function input(){
  let pad=navigator.getGamepads?.()[0],axis=pad?.axes[0]||0,analog=Math.abs(axis)>.10;

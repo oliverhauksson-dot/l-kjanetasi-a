@@ -254,7 +254,7 @@
     hint: 'Hold <kbd>Space</kbd> to jump and let go in the green. <kbd>A</kbd><kbd>D</kbd> move, <kbd>E</kbd> steal, <kbd>W</kbd> block or fake, <kbd>Shift</kbd> dash, <kbd>Z</kbd> super.',
 
     reset() {
-      this.keys = new Set(); this.downs = new Set(); this.tap = null; this.tapDash = 0; this.t = 0; this.fx = []; this.texts = []; this.shakeP = 0; this.freeze = 0; this.slow = 1; this.slowT = 0; this.flash = 0; this.hype = 0.15;
+      this.keys = new Set(); this.downs = new Set(); this.lastDir = null; this.tapDash = 0; this.t = 0; this.fx = []; this.texts = []; this.shakeP = 0; this.freeze = 0; this.slow = 1; this.slowT = 0; this.flash = 0; this.hype = 0.15;
       this.cam = { x: COURT / 2, k: 1, tk: 1 }; this.sel = 0; this.ui = [];
       this.toMenu();
     },
@@ -1774,7 +1774,7 @@
       const c = e.code; if (down && !e.repeat) {
         // Two quick presses the same way: a dash.
         const dir = { KeyA: -1, ArrowLeft: -1, KeyD: 1, ArrowRight: 1 }[c];
-        if (dir && this.phase === 'play') { if (this.tap && this.tap.c === c && this.t - this.tap.t < 0.27) this.tapDash = dir; this.tap = { c, t: this.t }; }
+        if (dir && this.phase === 'play') { if (this.lastDir && this.lastDir.c === c && this.t - this.lastDir.t < 0.27) this.tapDash = dir; this.lastDir = { c, t: this.t }; }
       }
       if (/^(Meta|OS|Control|Alt)/.test(c)) { this.keys.clear(); this.downs.clear(); return; } // While Cmd is down a Mac doesn't say which keys were let go.
       if (down) { this.keys.add(c); if (!e.repeat && this.phase === 'play') this.downs.add(c); } else this.keys.delete(c); if (!down || e.repeat && !/Arrow|Key[WASD]/.test(c)) return;

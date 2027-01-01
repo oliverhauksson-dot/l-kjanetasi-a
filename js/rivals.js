@@ -187,8 +187,8 @@
   const ago = (w) => Math.round((Date.parse(see.week) - Date.parse(w)) / (7 * DAY)); // How many weeks ago that was.
   const weekName = (w) => { const n = ago(w); return n < 1 ? 'this week' : n === 1 ? 'last week' : n < 5 ? n + ' weeks ago' : new Date(w).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }); };
   // The newest result of every rival, if this device hasn't shown it yet. A game that began just before midnight can still change
-  // a result for an hour. Then it is shown again.
-  const mark = (p) => p.week + ' ' + (p.table ? p.table.map((o) => o.name + ' ' + o.points).join() : p.me + '-' + p.them);
+  // a result for an hour. Then it is shown again. In a group the players with the same points don't always come in the same order.
+  const mark = (p) => p.week + ' ' + (p.table ? [...p.table].sort((x, y) => y.points - x.points || (x.name < y.name ? -1 : 1)).map((o) => o.name + ' ' + o.points).join() : p.me + '-' + p.them);
   const keyOf = (p) => (p.table ? '#' + p.group : p.name); // A group's week has a table. No name has a # in it.
   const due = () => {
     const last = new Map();

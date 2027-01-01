@@ -18,7 +18,7 @@ const menu=(()=>{
  const ways={ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right'};
  const room=()=>picker.open?$('carPicker'):lobby,first=()=>picker.open?picker.first:$('start'),inside=()=>room().contains(document.activeElement);
  function key(e){
-  if($('driverBook').open||$('loading'))return;
+  if($('driverBook').open||$('loading')||show.active)return; // show: the showroom has buttons of its own.
   const way=ways[e.code];
   if(e.code==='Enter'&&!inside()&&!e.repeat){if(picker.open){body.classList.add('byPad');first().focus()}else $('start').click()}
   if(way){e.preventDefault();press(way)}

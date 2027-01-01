@@ -88,7 +88,7 @@ class Steward{
     if(gap>2)this.lastGap.set(o.id,true);
     if(gap< -2){
      if(last&&s.t>1){
-      if(field.yellow&&!o.mistake&&o.v>10)this.charge(s,5,'Pass under yellow');
+      if(field.yellow&&!o.mistake&&o.v>10&&!(o.b>6))this.charge(s,5,'Pass under yellow'); // Not for a car on its way through the pit lane.
       else this.passes++
      }
      this.lastGap.set(o.id,false)

@@ -88,7 +88,7 @@ function makeRecorder(){
   if(frames.length<2||previous)return;
   previous={phase,paused,near,mode,raceTime:field?.time,bots:field?.bots.map(o=>({...o}))};
   vehicle.visible=true;phase='replay';playing=true;paused=false;keys.clear();if(audio)audio.suspend();
-  document.body.classList.add('replay');$('results').hidden=true;panel.hidden=false;
+  document.body.classList.add('replay');document.body.classList.remove('helmet');$('results').hidden=true;panel.hidden=false;
   if(ghost)ghost.visible=false;
   seek.min=frames[0].t;seek.max=frames.at(-1).t;playhead=Math.max(+seek.min,+seek.max-15);
   $('playback').textContent='Pause'
@@ -129,7 +129,7 @@ function makeRecorder(){
   }
   cam.lookAt(target);cam.updateProjectionMatrix();sky.position.copy(target);
   sun.target.position.copy(target);sun.position.copy(target).add(V(63,88,-85));
-  forest3D.update(target.x,target.z,uhd,h,true,qualityKey==='lite');nearbyGrass();fx.environment(a);fx.particles(a,0);
+  forest3D.update(target.x,target.z,uhd,h,true,qualityKey==='lite');nearbyGrass();fx.environment(a);fx.particles(a,0);fx.pane.visible=false;
   renderer.shadowMap.needsUpdate=true;renderer.render(scene,cam)
  }
  $('watch').onclick=enter;$('returnLive').onclick=exit;
