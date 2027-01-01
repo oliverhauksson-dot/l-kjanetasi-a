@@ -11,6 +11,7 @@
 # - The price is a whole number, or has cents with a dot (4.50). Spaces between the thousands are fine.
 # - Give every thing a photo: a card is only fun with a picture. It is a file from Wikimedia Commons, or a link that starts with https://.
 #   Only use photos that may be used for free, and write who took it and the licence. The price must not be in the photo.
+#   The site has its own copies of the photos, in images/prices. A new one that has no copy there yet comes straight from Wikimedia Commons.
 #   Without a photo the card shows the emoji, big.
 # - At the end you can write | whole (the whole photo on white: good for things in a shop, paintings and logos), | full (the photo fills the card)
 #   or | top (it fills the card too, and its upper edge is never cut off: good when a head is close to it).

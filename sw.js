@@ -13,6 +13,7 @@
    Change CACHE (v1 -> v2) only if you want every phone to throw away its saved copy.
    The two --- lines at the very top tell GitHub Pages to fill in the list of games from _data/games.json. */
 const CACHE = 'arcade-v1';
+const HEAVY = /\/previews\/|\/images\/prices\//; // Clips and photos: the browser gets these by itself, and they are not saved for offline.
 // The files that NEVER change: the 3D engines, the packed models, maps and sounds of the 3D games, and the letters. A new version of
 // one of these needs a NEW NAME (city.js -> city2.js, here and in the page that asks for it). Under the old name, players who have
 // the old file could keep it for up to a month (MONTH, below).
@@ -172,7 +173,8 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
   // The moving previews of the game cards (previews/*.mp4) are left to the browser too: video is asked for in pieces,
   // and megabytes of clips have no place in the offline copy. Offline, a card simply has no preview.
-  if (url.pathname.includes('/previews/')) return;
+  // The same for the photos of Higher or Lower (images/prices/, 50 MB of them). Offline, its cards show an emoji.
+  if (HEAVY.test(url.pathname)) return;
   if (url.pathname.endsWith('/version.json')) return; // A saved one would say that an old version is the newest.
   const key = url.origin + url.pathname; // Saved without ?v=..., so one copy per file.
   // A page (navigate) is asked again by its address, because a page request can't be copied with new settings.
@@ -204,7 +206,7 @@ self.addEventListener('message', (e) => {
   finish(e, caches.open(CACHE).then((c) => Promise.all(list.map(async (name) => {
     try {
       const url = new URL(name), key = url.origin + url.pathname;
-      if (url.origin !== self.location.origin || url.pathname.startsWith('/api/') || url.pathname.includes('/previews/')) return;
+      if (url.origin !== self.location.origin || url.pathname.startsWith('/api/') || HEAVY.test(url.pathname)) return;
       if (await c.match(key)) return;
       const res = await fetch(url.href, { cache: 'force-cache' });
       await keep(c, key, res);

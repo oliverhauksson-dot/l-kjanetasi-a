@@ -107,8 +107,14 @@
 
   /* ---------- Photos and prices ---------- */
   const commons = (photo) => encodeURIComponent(photo.slice(5).trim().replace(/ /g, '_'));
-  // Wikimedia Commons sends the photo in the size we ask for: 960 pixels wide for a big card, 500 on a phone.
-  const photoUrl = (photo, big) => (photo.startsWith('File:') ? 'https://commons.wikimedia.org/wiki/Special:FilePath/' + commons(photo) + '?width=' + (big ? 960 : 500) : photo);
+  // The site has its own copy of the photos: File:Ferrari LaFerrari.jpg is images/prices/ferrari-laferrari.webp.
+  const own = (photo) => (Arcade.root || '') + 'images/prices/' + photo.slice(5).replace(/\.\w+$/, '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.webp';
+  // Where to ask for a photo, one place after the other. One that has no copy on the site yet comes from Wikimedia Commons, 960 pixels wide.
+  const places = (photo) => (photo.startsWith('File:') ? [own(photo), 'https://commons.wikimedia.org/wiki/Special:FilePath/' + commons(photo) + '?width=960'] : [photo]);
+  const more = (img) => { const url = img.places.shift(); if (url) img.src = url; return !!url; }; // Asks at the next place. false: there is none left.
+  const load = (img) => { img.places = places(img.of.photo); more(img); };
+  const photoOf = (c) => { const img = new Image(); img.of = c; img.alt = ''; load(img); return img; };
   // The photo's credit links to the photo's own page on Commons.
   const sourcePage = (photo) => (photo.startsWith('File:') ? 'https://commons.wikimedia.org/wiki/File:' + commons(photo) : photo);
   // A price in two parts, the number and the word after it: $2.30, $45, $2,495, $1.96 million, $12.8 billion.
@@ -203,11 +209,12 @@
       const pic = el('div', 'hlp'), text = el('div', 'hlt');
       pic.append(el('span', 'hle', c.emoji)); // The emoji is there until the photo has loaded, and stays if there is none.
       if (c.photo) {
-        const img = this.ahead && this.ahead.of === c ? this.ahead : this.photo(c); // The one that prepare() asked for, if this is that card.
+        const img = this.ahead && this.ahead.of === c ? this.ahead : photoOf(c); // The one that prepare() asked for, if this is that card.
         const on = () => { img.classList.toggle('tall', img.naturalHeight > img.naturalWidth * 1.1); img.classList.add('on'); };
         let again = true;
-        const off = () => { // It did not come: asked for once more after a second. If that fails too, the emoji stays.
-          if (again) { again = false; setTimeout(() => { if (b.isConnected) img.src = this.src(c); }, 1000); return; }
+        const off = () => { // It did not come from anywhere: asked for once more after a second. If that fails too, the emoji stays.
+          if (more(img)) return;
+          if (again) { again = false; setTimeout(() => { if (b.isConnected) load(img); }, 1000); return; }
           b.classList.remove('whole'); b.classList.add('drawn'); pic.replaceChildren(pic.firstChild);
         };
         img.className = 'hlimg' + (c.top ? ' top' : ''); img.onload = on; img.onerror = off; pic.append(img);
@@ -222,8 +229,6 @@
       return b;
     },
     upright() { return getComputedStyle(this.row).flexDirection === 'column'; }, // The cards are one above the other.
-    src(c) { return photoUrl(c.photo, this.view.clientWidth / (this.upright() ? 1 : 2) > 430); },
-    photo(c) { const img = new Image(); img.of = c; img.alt = ''; img.referrerPolicy = 'no-referrer'; img.src = this.src(c); return img; },
     // Writes a price on a tag. --one and --two are how wide it is on one line and on two, for the size of the letters.
     write(node, v, like = v) {
       const [n, word] = price(v, like), w = wide(price(like)[0]);
@@ -250,8 +255,8 @@
     prepare(tries) {
       const run = this.run, c = this.coming = this.next(this.right, this.score + 1);
       if (!c.photo) return;
-      const img = this.ahead = this.photo(c); // card() takes this very picture later.
-      img.onerror = () => { if (tries > 1 && this.run === run && this.ahead === img && !Arcade.trying()) this.prepare(tries - 1); };
+      const img = this.ahead = photoOf(c); // card() takes this very picture later.
+      img.onerror = () => { if (!more(img) && tries > 1 && this.run === run && this.ahead === img && !Arcade.trying()) this.prepare(tries - 1); };
     },
 
     /* ---------- Playing ---------- */
