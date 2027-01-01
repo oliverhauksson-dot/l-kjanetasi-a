@@ -7,7 +7,7 @@
    A first visit should be light, so the big files are not saved for everyone, only for those who use them:
    - three.js (for the 3D games) is saved once one of those games has been played, and the 3D games' own code with it.
    - The Higher or Lower cards (higher-or-lower-questions.txt, it can be over 1 MB) are saved once that game has been opened.
-   - Wingsuit, Manhattan Landscape and Jurtu GT3 (up to 12 MB on the device) are saved once that game has been opened.
+   - Wingsuit, Manhattan Landscape, Jurtu GT3 and Jurtu City (up to 12 MB on the device) are saved once that game has been opened.
    Everything else (the front page and the other games) is saved at the first visit, as before.
    The biggest files are the exception from "always the network first", so that nobody downloads them again after every update: see FIXED.
    Change CACHE (v1 -> v2) only if you want every phone to throw away its saved copy.
@@ -22,6 +22,7 @@ const FIXED = new RegExp('/(' + [
   'games/wingsuit/(three\\.min|models|hands|sounds)\\.js',
   'games/manhattan/((city|net|(crowd|street|corner|photo|walls|rails)data|lanefix|parkwalks|corners)\\.js|sky\\.webp)',
   'games/gt3/(land\\.bin|(full|lite)/.+)',
+  'games/city/art/.+',
 ].join('|') + ')$');
 // The time the site was published. It makes this file new at every update, so the offline copy of all the games is refreshed too.
 const BUILT = "{{ site.time | date: '%s' }}";
@@ -217,7 +218,7 @@ self.addEventListener('message', (e) => {
    A player can turn notifications on in the chat (js/talk-box.js). When the owner answers, the server sends an empty message
    here through the browser's maker (leaderboard/worker.js, pushTell). The words are here, so the answer itself is only ever
    read on the site. Browsers want something shown for every message, also when the site is open. */
-const chatPages = async () => (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).filter((c) => !/\/((wingsuit|manhattan|gt3)(\.html)?|(utlendingaleikurinn|admin)\/.*)$/.test(new URL(c.url).pathname)); // The pages with a chat.
+const chatPages = async () => (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).filter((c) => !/\/((wingsuit|manhattan|gt3|city)(\.html)?|(utlendingaleikurinn|admin)\/.*)$/.test(new URL(c.url).pathname)); // The pages with a chat.
 self.addEventListener('push', (e) => {
   e.waitUntil((async () => {
     for (const c of await chatPages()) c.postMessage({ talk: 'news' });

@@ -1,0 +1,234 @@
+---
+---
+<!doctype html>
+<!-- The guide for Jurtu City. It has a page of its own because games/city.html is the game itself, full screen, with no room for text.
+     The prices and numbers are from games/city/town.js and the models. If one of them changes there, change it here too. -->
+<html lang="en">
+<head>
+{% include head-top.html %}
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jurtu City Guide: Build a City, Prices and Tips | jurtu.com</title>
+<meta name="description" content="How to play Jurtu City, the free 3D city builder on jurtu.com: roads, homes, power and water, what everything costs, when skyscrapers open, and tips.">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta property="og:site_name" content="jurtu.com">
+<meta property="og:title" content="Jurtu City Guide: Build a City, Prices and Tips | jurtu.com">
+<meta property="og:description" content="How to play Jurtu City, the free 3D city builder on jurtu.com: roads, homes, power and water, what everything costs, when skyscrapers open, and tips.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://jurtu.com/games/city-guide.html">
+<meta property="og:image" content="https://jurtu.com/images/games/city.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Jurtu City on jurtu.com: skyscrapers and brownstones by a river">
+<meta name="twitter:card" content="summary_large_image">
+{% include head-end.html root="../" %}
+<link rel="stylesheet" href="../page.css?v={{ site.time | date: '%s' }}">
+<link rel="canonical" href="https://jurtu.com/games/city-guide.html">
+<script type="application/ld+json">
+[
+  {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    "itemListElement": [
+      {
+        "@type": "ListItem",
+        "position": 1,
+        "name": "jurtu.com",
+        "item": "https://jurtu.com/"
+      },
+      {
+        "@type": "ListItem",
+        "position": 2,
+        "name": "Game guides",
+        "item": "https://jurtu.com/games/"
+      },
+      {
+        "@type": "ListItem",
+        "position": 3,
+        "name": "Jurtu City guide",
+        "item": "https://jurtu.com/games/city-guide.html"
+      }
+    ]
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "Can I play Jurtu City on my phone, iPad or Chromebook?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes. Phones, tablets and Chromebooks get lighter walls and trees by themselves, and the picture gets a little coarser when the game runs slowly. Every button is there on a phone too."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Is my town saved?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes, by itself, on the device you play on. You can have one town and one sandbox at the same time. If you clear the data of your browser, they are gone."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "What is the sandbox?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "A town where everything is open from the start and nothing costs money. Choose Sandbox on the start screen. Your own town stays as it is."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Why does nobody move in?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Every house needs a road, power, water and a pipe for its waste water. When one of them is missing, a yellow sign says which one. If nothing is missing, look at the ring round Homes. When it is empty, people need somewhere to work first, so paint factories, shops and offices."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "My money is gone. What now?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Wait a little, because taxes come in every hour. Remove what you don’t need, like a power plant too many. And when you are more than $3,000 in debt, the bank gives you $20,000."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "When do the skyscrapers come?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Apartment towers open when 1,800 people live in your town, and office skyscrapers with 3,500. The highest ones, about 300 metres, come with 7,000 people. In the sandbox you have them all from the start."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Why does it take a moment to open?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "The walls, the trees and the buildings are fetched first: about 4 MB on a computer, and 2 MB on phones and Chromebooks. The next time they are already there."
+        }
+      }
+    ]
+  }
+]
+</script>
+</head>
+<body>
+<main>
+{% include nav.html root="../" back="◀ ALL GAMES" %}
+<h1>Jurtu City guide</h1>
+<p>Build your own city in an empty valley by a river. You draw the roads and paint where people may live, shop and work, and the town builds itself. It starts with small houses, and it can end with towers 300 metres high. Free to play in your browser, with no download and no account.</p>
+<a class="play" href="city.html">▶ PLAY JURTU CITY</a>
+<a class="shot" href="city.html" aria-label="Play Jurtu City"><img src="../images/games/city.jpg" alt="Jurtu City on jurtu.com: skyscrapers and brownstones by a river" width="1200" height="630" decoding="async"></a>
+<h2>How to play</h2>
+<ul>
+  <li><b>Draw a road.</b> Choose Roads and drag from the end of the road that is already there. With Curved you click where it starts, where it bends and where it ends.</li>
+  <li><b>Paint homes.</b> Choose Homes and click beside your road. You don't place the houses yourself: people come and build them.</li>
+  <li><b>Bring power and water.</b> A windmill can stand by any road. A water pump and a waste water pipe have to stand by the river. Power and water run under your roads, so there are no wires or pipes to draw.</li>
+  <li><b>Paint shops and factories</b>, so that people can buy things and have work. The coloured ring round a button shows how much your town wants it.</li>
+  <li><b>Watch your money.</b> People and companies pay taxes every hour. Roads, parks, power and water cost money every hour. One hour in the town takes 20 seconds.</li>
+  <li><b>Grow.</b> When enough people live in your town, it gets a new name, a gift of money and new things to build.</li>
+</ul>
+<p>The first time, Jurtu builds the first street together with you. Show me how in the menu brings that back.</p>
+<div class="figs">
+<figure><img src="../images/guides/city/road.jpg" alt="A blue curved road that is about to be built at the edge of a small town, with the price of 720 dollars beside it" width="900" height="506" loading="lazy" decoding="async"><figcaption>A curved road. You see the price and the length before you build it.</figcaption></figure>
+<figure><img src="../images/guides/city/homes.jpg" alt="A small town with green squares beside its streets for homes, blue ones for shops and yellow ones for factories" width="900" height="506" loading="lazy" decoding="async"><figcaption>Green is for homes, blue for shops and yellow for factories.</figcaption></figure>
+</div>
+<h2>Low, medium and high</h2>
+<p>Homes, shops and offices come in three sizes. Low is for the edge of your town, and high is for the centre. All 46 buildings were made in Blender, and many of them look like the ones in New York.</p>
+<div class="tablewrap"><table class="facts">
+<thead><tr><th></th><th>What is built</th><th>Room for</th></tr></thead>
+<tbody>
+<tr><td>Homes, low</td><td>Houses with a garden</td><td>1 to 2 homes</td></tr>
+<tr><td>Homes, medium</td><td>Brownstones and blocks of flats</td><td>9 to 64 homes</td></tr>
+<tr><td>Homes, high</td><td>Apartment towers</td><td>130 to 240 homes</td></tr>
+<tr><td>Shops, low</td><td>Corner shops and diners</td><td>8 to 40 jobs</td></tr>
+<tr><td>Shops, medium</td><td>Lofts and cinemas</td><td>55 to 70 jobs</td></tr>
+<tr><td>Shops, high</td><td>Hotels, department stores, bright screens</td><td>150 to 300 jobs</td></tr>
+<tr><td>Offices, medium</td><td>Office blocks</td><td>210 to 230 jobs</td></tr>
+<tr><td>Offices, high</td><td>Skyscrapers</td><td>500 to 900 jobs</td></tr>
+<tr><td>Factories</td><td>Brick works, halls, tanks and depots</td><td>35 to 75 jobs</td></tr>
+</tbody></table></div>
+<div class="figs">
+<figure><img src="../images/guides/city/densities.jpg" alt="Houses with gardens in front, red brownstones behind them and a centre of high towers" width="900" height="506" loading="lazy" decoding="async"><figcaption>Houses at the edge, brownstones behind them, and towers in the centre.</figcaption></figure>
+<figure><img src="../images/guides/city/night.jpg" alt="The same city at night, with thousands of lit windows, street lamps and a lit bridge over the river" width="900" height="506" loading="lazy" decoding="async"><figcaption>It gets dark at half past eight in the evening, and the lights go on.</figcaption></figure>
+</div>
+<h2>From a field to a megacity</h2>
+<div class="tablewrap"><table class="facts">
+<thead><tr><th>Your town</th><th class="n">People</th><th class="n">Gift</th><th>New</th></tr></thead>
+<tbody>
+<tr><td>Hamlet</td><td class="n">60</td><td class="n">$6,000</td><td>Pocket park</td></tr>
+<tr><td>Village</td><td class="n">160</td><td class="n">$10,000</td><td>Avenues, playground</td></tr>
+<tr><td>Small town</td><td class="n">400</td><td class="n">$18,000</td><td>Medium homes and shops, water tower</td></tr>
+<tr><td>Town</td><td class="n">900</td><td class="n">$30,000</td><td>Office blocks, coal power plant, city park</td></tr>
+<tr><td>Big town</td><td class="n">1,800</td><td class="n">$45,000</td><td>High homes and shops, waterworks, treatment plant</td></tr>
+<tr><td>City</td><td class="n">3,500</td><td class="n">$70,000</td><td>Skyscrapers</td></tr>
+<tr><td>Big city</td><td class="n">7,000</td><td class="n">$110,000</td><td>Towers of 300 metres, Statue of Jurtu</td></tr>
+<tr><td>Metropolis</td><td class="n">15,000</td><td class="n">$200,000</td><td></td></tr>
+<tr><td>Megacity</td><td class="n">30,000</td><td class="n">$500,000</td><td></td></tr>
+</tbody></table></div>
+<p>We let a test player build three towns. It never stops to think, so each time it had a small town after 4 minutes, a big town after 7 and a metropolis after about 15. You will need longer, and that is fine.</p>
+<h2>What things cost</h2>
+<div class="tablewrap"><table class="facts">
+<thead><tr><th></th><th class="n">Price</th><th class="n">Every hour</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td>Street</td><td class="n">$5 a metre</td><td class="n"></td><td>One lane each way</td></tr>
+<tr><td>Avenue</td><td class="n">$14 a metre</td><td class="n"></td><td>Two lanes each way</td></tr>
+<tr><td>Windmill</td><td class="n">$6,000</td><td class="n">$55</td><td>Power for 110 homes</td></tr>
+<tr><td>Coal power plant</td><td class="n">$26,000</td><td class="n">$480</td><td>Power for 1,500 homes, and dirty air within 230 metres</td></tr>
+<tr><td>Water pump</td><td class="n">$3,500</td><td class="n">$50</td><td>Water for 320 homes, by the river</td></tr>
+<tr><td>Waste water pipe</td><td class="n">$3,500</td><td class="n">$50</td><td>Takes the waste water of 320 homes, by the river</td></tr>
+<tr><td>Water tower</td><td class="n">$5,000</td><td class="n">$50</td><td>Water for 200 homes, anywhere</td></tr>
+<tr><td>Waterworks</td><td class="n">$24,000</td><td class="n">$260</td><td>Water for 2,400 homes, by the river</td></tr>
+<tr><td>Treatment plant</td><td class="n">$28,000</td><td class="n">$300</td><td>Cleans the waste water of 2,400 homes, by the river</td></tr>
+<tr><td>Pocket park</td><td class="n">$900</td><td class="n">$12</td><td>Happy people within 85 metres</td></tr>
+<tr><td>Playground</td><td class="n">$2,200</td><td class="n">$25</td><td>Happy people within 115 metres</td></tr>
+<tr><td>City park</td><td class="n">$9,000</td><td class="n">$80</td><td>Happy people within 190 metres</td></tr>
+<tr><td>Statue of Jurtu</td><td class="n">$60,000</td><td class="n">$150</td><td>Happy people within 320 metres</td></tr>
+</tbody></table></div>
+<p>You start with $70,000. Painting homes, shops, offices and factories is free. If you remove something within a minute, you get all of its money back. Later you get 30%.</p>
+<div class="figs">
+<figure><img src="../images/guides/city/water.jpg" alt="Three silver egg-shaped towers joined by a glass bridge, and a stone hall with a green roof and a tall stone tower, in front of a big city by the river" width="900" height="506" loading="lazy" decoding="async"><figcaption>The treatment plant with its steel eggs, like the ones in Brooklyn, and the waterworks with its stone tower.</figcaption></figure>
+</div>
+<h2>When something is wrong</h2>
+<p>A yellow sign at the top says what is missing and what helps. Click it, and you fly to the house. Maps shows what you can't see from above: power, water, how happy people are, traffic, dirty air and parks.</p>
+<div class="figs">
+<figure><img src="../images/guides/city/air.jpg" alt="The map of dirty air: purple around the factories, and orange houses beside them" width="900" height="506" loading="lazy" decoding="async"><figcaption>The map of dirty air. The orange houses are too close to the factories.</figcaption></figure>
+<figure><img src="../images/guides/city/phone.jpg" alt="Jurtu City on a phone held sideways, with the whole centre of a big city and ten buttons below" width="900" height="506" loading="lazy" decoding="async"><figcaption>On a phone held sideways. All the buttons are there.</figcaption></figure>
+</div>
+<h2>Controls</h2>
+<p>On a computer: drag to move, turn the wheel to zoom, and hold the right mouse button to turn the camera. W A S D or the arrow keys move too, Q and E turn, and R and F tilt. 1 to 9 choose what to build, Space pauses, U undoes, M turns the sound off, and Esc puts a tool away.</p>
+<p>On a phone or tablet: one finger moves the map, and when you have chosen something to build, it draws and paints. Two fingers always move, zoom and turn the camera.</p>
+<p>Click a house to see who lives there, or a car to see where it is going. With Follow you drive along.</p>
+<h2>Tips</h2>
+<ul>
+  <li>Start with one street of homes, one windmill, one pump and one waste water pipe. That is enough for the first 100 homes.</li>
+  <li>The river runs down the map. Put the pump up the river and the waste water pipe further down. The other way round, people drink dirty water. What comes out of a treatment plant is clean, so that one can stand anywhere by the river.</li>
+  <li>Keep homes more than 100 metres away from factories, and 230 metres from a coal power plant.</li>
+  <li>Use avenues where many cars meet, and give every part of the town more than one way out.</li>
+  <li>Put a park in before you paint the towers. Later there is no room for it.</li>
+  <li>Paint high only in the middle, medium round it and low outside. That is how you get a real skyline.</li>
+</ul>
+<h2>Questions</h2>
+<h3>Can I play Jurtu City on my phone, iPad or Chromebook?</h3>
+<p>Yes. Phones, tablets and Chromebooks get lighter walls and trees by themselves, and the picture gets a little coarser when the game runs slowly. Every button is there on a phone too.</p>
+<h3>Is my town saved?</h3>
+<p>Yes, by itself, on the device you play on. You can have one town and one sandbox at the same time. If you clear the data of your browser, they are gone.</p>
+<h3>What is the sandbox?</h3>
+<p>A town where everything is open from the start and nothing costs money. Choose Sandbox on the start screen. Your own town stays as it is.</p>
+<h3>Why does nobody move in?</h3>
+<p>Every house needs a road, power, water and a pipe for its waste water. When one of them is missing, a yellow sign says which one. If nothing is missing, look at the ring round Homes. When it is empty, people need somewhere to work first, so paint factories, shops and offices.</p>
+<h3>My money is gone. What now?</h3>
+<p>Wait a little, because taxes come in every hour. Remove what you don’t need, like a power plant too many. And when you are more than $3,000 in debt, the bank gives you $20,000.</p>
+<h3>When do the skyscrapers come?</h3>
+<p>Apartment towers open when 1,800 people live in your town, and office skyscrapers with 3,500. The highest ones, about 300 metres, come with 7,000 people. In the sandbox you have them all from the start.</p>
+<h3>Why does it take a moment to open?</h3>
+<p>The walls, the trees and the buildings are fetched first: about 4 MB on a computer, and 2 MB on phones and Chromebooks. The next time they are already there.</p>
+<p class="muted">The buildings, trees and cars were made for this game in <a href="https://www.blender.org/">Blender</a>, and the 3D engine is <a href="https://threejs.org/">three.js</a>. Guide checked against the game on 1 January 2027.</p>
+<h2>More games</h2>
+<p>{% include game-links.html skip="city" %}</p>
+<p class="muted"><a href="../about.html">About</a> · <a href="../whats-new.html">What's new</a> · <a href="../quiz/">Quiz archive</a> · <a href="../contact.html">Contact</a> · <a href="../terms.html">Terms</a> · <a href="../privacy.html">Privacy policy</a></p>
+</main>
+</body>
+</html>

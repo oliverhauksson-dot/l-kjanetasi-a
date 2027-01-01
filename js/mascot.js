@@ -5,7 +5,7 @@
    - At game over it comes up and cheers, but only when there is something to cheer about: a new best, a badge, a streak, a
      friend's challenge, a place in the top 10, the crown.
    - Tutorials: it teaches every game in a practice round that you play yourself. That is js/practice.js, and
-     games/wingsuit/teach.js and games/gt3/teach.js for the two that have a page of their own. The strip and the hand they use are here.
+     games/wingsuit/teach.js, games/gt3/teach.js and games/city/teach.js for the three that have a page of their own. The strip and the hand they use are here.
    - Clothes: by the date, see SEASONS.
    - Secret days: on a few days every month Jurtu is not in its place but hides on the front page. The days come from the
      date, so they are the same for everyone. Whoever finds it 3 times gets a secret badge (js/progress.js).
@@ -418,7 +418,7 @@
 
   /* ---------- When it teaches a game ---------- */
   // The strip in which Jurtu asks for a move, and on the game the hand that shows it and an arrow. js/practice.js uses them in
-  // the game window, games/wingsuit/teach.js and games/gt3/teach.js on those games' own pages. What is taught, and when, is up to those three.
+  // the game window, and the teach.js of Wingsuit, Jurtu GT3 and Jurtu City on those games' own pages. What is taught, and when, is up to those four.
   const svg = (w, h, rows, cls) => '<svg class="' + cls + '" viewBox="0 0 ' + w + ' ' + h + '" aria-hidden="true" shape-rendering="crispEdges">' + Art.pix(0, 0, rows) + '</svg>';
   const HAND = svg(14, 17, [
     '....kk........', '...kwwk.......', '...kwwk.......', '...kwwk.......', '...kwwkkk.....', '...kwwkwwkkk..', '...kwwkwwkwwkk', '.kkkwwkwwkwwkw', 'kwwkwwwwwwwwkw',

@@ -1,0 +1,38 @@
+---
+---
+<!doctype html>
+<!-- Jurtu City: a 3D city builder with a page of its own. The scripts, the look and the pictures from Blender are in games/city/
+     (what is what: see "Jurtu City" in README.md). The text about it is in games/city-guide.html, because there is no room for it here. -->
+<html lang="en">
+<head>
+{% include head-top.html %}
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Jurtu City: Free 3D City Builder Game | jurtu.com</title>
+<meta name="description" content="Build your own city in 3D. Draw roads, paint homes, shops and skyscrapers, bring power and water, and watch people move in. Play free in the browser, no download.">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta property="og:site_name" content="jurtu.com">
+<meta property="og:title" content="Jurtu City: Free 3D City Builder Game | jurtu.com">
+<meta property="og:description" content="Build your own city in 3D. Draw roads, paint homes, shops and skyscrapers, bring power and water, and watch people move in. Play free in the browser, no download.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://jurtu.com/games/city.html">
+<meta property="og:image" content="https://jurtu.com/images/games/city.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Jurtu City on jurtu.com: skyscrapers and brownstones by a river">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://jurtu.com/games/city.html">
+{% include head-end.html root="../" ads="off" side="off" %}
+<link rel="preload" href="../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="modulepreload" href="../js/vendor/three.module.min.js">
+<link rel="stylesheet" href="city/city.css?v={{ site.time | date: '%s' }}">
+</head>
+<body>
+<canvas id="view" aria-label="Your town, seen from above"></canvas>
+<div id="cover" aria-hidden="true"></div>
+<div id="ui"></div>
+<div id="loading"><div class="sign title"><h1 aria-label="Jurtu City"><i class="bullet" style="--c:#996633">J</i><i class="bullet" style="--c:#00933C">u</i><i class="bullet" style="--c:#FCCC0A;--i:#000">r</i><i class="bullet" style="--c:#00ADD0;--i:#000">t</i><i class="bullet" style="--c:#EE352E">u</i><span>City</span></h1><p id="loadingText">Opening the town</p><i class="load"><i id="loadingBar"></i></i>
+<noscript><p>This game needs JavaScript. <a href="city-guide.html">Read about it here</a>.</p></noscript></div><p class="links"><a href="../">jurtu.com</a></p></div>
+<script src="city/visit.js?v={{ site.time | date: '%s' }}" defer></script>
+<script type="module" src="city/main.js?v={{ site.time | date: '%s' }}"></script>
+</body>
+</html>
