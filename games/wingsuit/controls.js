@@ -8,7 +8,7 @@
     bar.style.transform='scaleX('+share+')';
   }
   function message(text){document.getElementById('loadText').textContent=text;if(bar)bar.parentNode.hidden=true}
-  let stopped=false;
+  let stopped=false,gone=false; // gone: the graphics chip gave up (webglcontextlost, below).
   function failed(error){
     if(stopped)return;
     stopped=true;
@@ -75,7 +75,7 @@
   let told=0;
   window.addEventListener('error',e=>{if(told++<3&&e.error)oops((e.message||'Error')+' @'+(e.lineno||0))});
   document.querySelector('canvas').addEventListener('webglcontextlost',e=>{
-    e.preventDefault();
+    e.preventDefault();stopped=gone=true; // Its own message comes now, and it stays.
     let mode=0,tried=false;
     try{mode=parseInt(localStorage.getItem('wingsuit-graphics'))||0;tried=sessionStorage.getItem('wingsuit-lost')==='1'}catch{}
     oops('WebGL context lost (graphics '+mode+(tried?', again':'')+') '+innerWidth+'x'+innerHeight+'@'+devicePixelRatio);
@@ -97,6 +97,7 @@
       if(state!=='home' || !renderer.getContext())return failed();
       await window.warming;
     } catch(error) {return failed(error)}
+    if(gone||renderer.getContext().isContextLost())return; // While the game was getting ready.
     loading.hidden=true;
     // The recordings are more than half of the game's download, and nobody hears them on the start screen, so they come now.
     // A phone's connection can stumble, so it tries three times.
@@ -107,12 +108,13 @@
     })(3);
     // Slow computers (Chromebooks, older laptops): if the first seconds on the home screen run under about 22
     // frames a second on the usual graphics, switch to Fast by itself. Only when the player never picked a
-    // setting with G; the choice is kept, and G still changes it.
+    // setting with G; the choice is kept, and G still changes it. While the rest of the graphics gets ready behind the start
+    // screen (warmBusy, flight.js) the pictures come slowly, and that says nothing about the computer.
     let picked=null;try{picked=localStorage.getItem('wingsuit-graphics')}catch{}
     if(picked===null&&quality===0){
       const gaps=[];let prev=0;
       const watch=now=>{
-        if(document.hidden||state!=='home'){prev=0;if(gaps.length<90)requestAnimationFrame(watch);return}
+        if(document.hidden||state!=='home'||window.warmBusy){prev=0;if(gaps.length<90)requestAnimationFrame(watch);return}
         if(prev)gaps.push(now-prev);prev=now;
         if(gaps.length<90&&gaps.reduce((a,b)=>a+b,0)<6000)return requestAnimationFrame(watch);
         const sorted=gaps.slice(Math.min(15,gaps.length>>2)).sort((a,b)=>a-b),mid=sorted[sorted.length>>1]||0;
