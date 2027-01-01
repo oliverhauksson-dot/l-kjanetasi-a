@@ -1,6 +1,6 @@
 // The people around you: they keep to the right of the pavement, pick a way at every corner, wait at the kerb, cross, stop to look at a phone, talk, sit.
 // Only arithmetic in here, no drawing, so that it can also be tested without a browser. All positions are map metres: x east, y north.
-import {rnd} from './traffic.js'
+import {rnd} from './traffic.js?2'
 const hyp=(a,b)=>Math.sqrt(a*a+b*b),NONE=65535,bit=(a,i)=>a[i>>3]>>(7-(i&7))&1,clamp=(x,a,b)=>x<a?a:x>b?b:x,TAU=Math.PI*2,turn=a=>a-Math.round(a/TAU)*TAU
 // who(seed) tells how fast somebody walks and what they do; o.gap(crossing) = seconds until the next car, o.phase(junction, group, time)
 export function makeWalkers(D,N,who,o={}){

@@ -1,5 +1,5 @@
 // The shadows of moving things: the same shape, flattened on to the ground along the sun. The big shadow map only holds the houses and is redrawn only when you move.
-import {T,U} from './core.js'
+import {T,U} from './core.js?2'
 // o.key: any name, o.vh: attributes, o.skin: code that changes the local corner p before the thing is put in its place, o.lift: height above its base, o.k: strength
 export function shadowMat(o={}){
   const m=new T.ShaderMaterial({lights:true,transparent:true,depthWrite:false,side:T.DoubleSide,

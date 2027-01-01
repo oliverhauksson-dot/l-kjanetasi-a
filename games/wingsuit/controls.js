@@ -1,13 +1,36 @@
 // Jurtu's touch controls use the same flight inputs as the keyboard.
 (() => {
-  const loading=document.getElementById('loading');
-  function failed(){
-    document.getElementById('loadText').textContent='Wingsuit needs WebGL and all its game files. Check your connection and reload.';
+  const loading=document.getElementById('loading'),bar=document.getElementById('loadBar');
+  // The bar creeps on towards share (0 to 1) for so many seconds. The browser moves it by itself, also while the game's code is busy.
+  function progress(share,seconds){
+    if(!bar)return;
+    bar.style.transition='transform '+seconds+'s cubic-bezier(.1,.6,.3,1)';
+    bar.style.transform='scaleX('+share+')';
   }
+  function message(text){document.getElementById('loadText').textContent=text;if(bar)bar.parentNode.hidden=true}
+  let stopped=false;
+  function failed(error){
+    if(stopped)return;
+    stopped=true;
+    message(/WebGL/.test(error?.message)?'This browser can\'t show 3D games right now. Close other tabs and reload, or try another browser (Chrome works best).'
+      :'Wingsuit could not load. Check your connection and reload.');
+  }
+  // Only Wingsuit's own files: Cloudflare puts a counter in every page outside Europe that the browser doesn't let in, and an ad
+  // blocker stops the visitor numbers. The game is fine without them.
+  const own=url=>/\/wingsuit\//.test(url);
   function bootError(event){
-    if(event.target instanceof HTMLScriptElement || event.error)failed();
+    if(event.target instanceof HTMLScriptElement?own(event.target.src):event.error&&own(event.filename))failed(event.error);
   }
   window.addEventListener('error',bootError,true);
+  // How far the bar may creep after each file. Nearly everything there is to download is in models.js.
+  const creep={'three.min.js':[.6,7],'models.js':[.7,3],'hands.js':[.74,1]};
+  bar?.getBoundingClientRect(); // So that it starts at zero.
+  progress(.12,3);
+  window.warmShare=share=>progress(.75+.25*share,.2); // The graphics are getting ready (flight.js).
+  document.addEventListener('load',event=>{
+    const next=own(event.target.src)&&creep[event.target.src.split('/').pop().split('?')[0]];
+    if(next)progress(...next);
+  },true);
   // jurtu.com/games/wingsuit.html?debug shows a small box with what the game and the graphics chip are doing, for a
   // screenshot when something goes wrong on one computer (like a black screen). Players never see it.
   if(/[?&]debug\b/.test(location.search)){
@@ -42,8 +65,11 @@
   // browser takes the 3D picture away and the screen goes black. Then the page tells the leaderboard server, so it
   // shows under crashes on the admin page, and reloads once with the lightest graphics (Fast). If that happens on
   // Fast too, it says so instead of staying black.
+  // Search engines' robots, AI browsers and automatic tests often have no 3D at all. They are no players, so they tell nothing.
   const API=/(^|\.)jurtu\.com$/.test(location.hostname)?'https://pocketarcade.net':'';
+  const robot=navigator.webdriver||/bot|crawl|spider|headless|lighthouse|-agent/i.test(navigator.userAgent);
   function oops(text){
+    if(robot)return;
     try{fetch(API+'/api/oops',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({game:'wingsuit',text:String(text).slice(0,160)})}).catch(()=>{})}catch{}
   }
   let told=0;
@@ -57,20 +83,28 @@
     loading.hidden=false;
     if(!tried){
       try{sessionStorage.setItem('wingsuit-lost','1');localStorage.setItem('wingsuit-graphics','3')}catch{}
-      document.getElementById('loadText').textContent='Switching to lighter graphics…';
+      message('Switching to lighter graphics…');
       setTimeout(()=>location.reload(),600);
     }else{
       // Phones also take the picture away from a tab that was in the background for a while, so trying again can help.
-      document.getElementById('loadText').textContent='Your graphics chip could not keep up with Wingsuit. Try closing other tabs, or another browser (Chrome works best). Tap here to try again.';
+      message('Your graphics chip could not keep up with Wingsuit. Try closing other tabs, or another browser (Chrome works best). Tap here to try again.');
       loading.style.cursor='pointer';loading.onclick=()=>{try{sessionStorage.removeItem('wingsuit-lost')}catch{}location.reload()};
     }
   });
-  document.addEventListener('DOMContentLoaded',()=>{
+  document.addEventListener('DOMContentLoaded',async()=>{
     window.removeEventListener('error',bootError,true);
     try {
       if(state!=='home' || !renderer.getContext())return failed();
-    } catch {return failed()}
+      await window.warming;
+    } catch(error) {return failed(error)}
     loading.hidden=true;
+    // The recordings are more than half of the game's download, and nobody hears them on the start screen, so they come now.
+    // A phone's connection can stumble, so it tries three times.
+    (function sounds(tries){
+      const script=Object.assign(document.createElement('script'),{src:'wingsuit/sounds.js'});
+      if(tries>1)script.onerror=()=>setTimeout(sounds,4000,tries-1);
+      document.head.append(script);
+    })(3);
     // Slow computers (Chromebooks, older laptops): if the first seconds on the home screen run under about 22
     // frames a second on the usual graphics, switch to Fast by itself. Only when the player never picked a
     // setting with G; the choice is kept, and G still changes it.
