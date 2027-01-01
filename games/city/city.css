@@ -69,7 +69,7 @@ svg { display: block; flex: none; }
 .item small { font-size: 13px; color: #c9c9c9; display: flex; align-items: center; gap: 4px; }
 .item[aria-pressed=true] { border-color: #fff; }
 .item[aria-disabled=true] { opacity: .55; } .item[aria-disabled=true] .pic { filter: grayscale(1) brightness(.7); }
-.pic { width: 76px; height: 62px; background: url(art/buttons1.webp) 0 0 / 600% 300% no-repeat; }
+.pic { width: 76px; height: 62px; background: url(art/buttons1.webp) 0 0 / 600% 400% no-repeat; }
 .pic.way { background: none; display: grid; place-items: center; }
 .pic.way::before { content: ""; display: block; width: calc(74px * var(--k, 1)); height: calc(30px * var(--k, 1)); box-sizing: border-box; transform: perspective(120px) rotateX(24deg); border-block: 5px solid #b9b5ad; background: linear-gradient(#e9b53a, #e9b53a) center / 100% 2px no-repeat, #55565a; }
 .pic.way.avenue::before { height: calc(50px * var(--k, 1)); background: linear-gradient(#6cbe45, #6cbe45) center / 100% 7px no-repeat, repeating-linear-gradient(90deg, #fff 0 7px, transparent 7px 14px) center 30% / 100% 2px no-repeat, repeating-linear-gradient(90deg, #fff 0 7px, transparent 7px 14px) center 70% / 100% 2px no-repeat, #55565a; }
