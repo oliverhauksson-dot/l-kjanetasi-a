@@ -66,7 +66,7 @@ const GAMES = {
   pool: { max: 100000 }, // 3D Pool: points for balls potted plus a win bonus, against the computer.
   pingpong: { max: 1000 }, // Ping Pong: 1 a point won, 10 a game won, 40 for winning the match (best of 3).
   dunkduel: { max: 100000, noBoard: true }, // Dunk Duel: the number of cups won. It has no leaderboard (see noBoard in the next line); it is here so its plays and likes are counted.
-  stickswing: { max: 100, noBoard: true }, // Stick Swing: how many of its 100 levels are cleared. No leaderboard, the same as Dunk Duel.
+  stickswing: { max: 200, noBoard: true }, // Stick Swing: how many of its 200 levels are cleared. No leaderboard, the same as Dunk Duel.
   bowling: { max: 300, noBoard: true }, // Jurtu Bowling: the points in one game. No leaderboard, the same as Dunk Duel.
   hotdog: { max: 100000, noBoard: true }, // Hot Dog Rush: the most money made in one day, in dollars. No leaderboard either.
   reactionchain: { max: 10000, noBoard: true }, // Reaction Chain: the longest chain of words said back. No leaderboard, because anybody could write the words down.
