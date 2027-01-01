@@ -12,7 +12,7 @@
    - the pockets have angled jaws, so a ball that comes in badly can rattle out.
    Everything runs in fixed small steps, so the computer player can try a shot in its head and get the same result. */
 (() => {
-  const { ctx, C, clamp, font, setScore, over, calm } = Arcade;
+  const { ctx, C, clamp, font, setScore, over, calm, ready3d = (r) => (r ? 1 : 0), bar3d = () => {} } = Arcade;
 
   let T = null, failed = false;
   const here = document.currentScript ? document.currentScript.src : location.href;
@@ -721,7 +721,7 @@
     pop(text, col) { (this.pops || (this.pops = [])).push({ text, col, t: 0 }); },
 
     /* ---------- Input ---------- */
-    ready() { return !!G || !!window.POOL_NO_3D; }, // No buttons to press while the 3D table is still loading.
+    ready() { return !!(G && G.on) || !!window.POOL_NO_3D; }, // No buttons to press while the 3D table is still loading.
     canAim() { return (this.phase === 'aim') && !this.ask; },
     key(e, down) {
       this.keys[e.code] = down;
@@ -1008,18 +1008,8 @@
     },
 
     /* ---------- Drawing ---------- */
-    draw() {
-      this.pictures = (this.pictures || 0) + 1; // See cpuThink().
-      soundsThisFrame = 0;
-      if (!G && T && !failed) setup();
-      if (!G) {
-        ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
-        ctx.fillStyle = C.ink; ctx.font = font(12); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText(failed ? "3D DIDN'T LOAD" : 'SETTING UP THE TABLE...', W / 2, H / 2);
-        if (failed) { ctx.font = font(8); ctx.fillStyle = C.muted; ctx.fillText(T ? 'This device can\'t show 3D games' : 'Check your connection and try again', W / 2, H / 2 + 24); }
-        ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-        return;
-      }
+    // The 3D picture. It is only made again when something in it has changed.
+    picture() {
       const now = performance.now(), fdt = Math.min(0.1, (now - (G.last || now)) / 1000); G.last = now;
       // A phone that can't keep up gets a lighter picture (see quality()), if that helps (see Arcade.gfx.step). Judged on 3 seconds of play, not a number of frames.
       if (fdt > 0 && G.rendered) { G.watch += fdt; G.lag = G.lag * 0.95 + fdt * 0.05; if (G.watch > 3 && Arcade.gfx?.step) { const q = Arcade.gfx.step('pool', G, G.lag, 1 / 36); if (q !== G.q) { quality(q); G.lag = 1 / 60; } G.watch = 0; } }
@@ -1041,6 +1031,21 @@
         G.dirty = false; G.lastPhase = this.phase; G.rendered = true;
       }
       cam.updateMatrixWorld();
+    },
+    draw() {
+      this.pictures = (this.pictures || 0) + 1; // See cpuThink().
+      soundsThisFrame = 0;
+      if (!G && T && !failed) setup();
+      const on = failed ? 0 : ready3d(G && G.r, G && G.scene, G && G.cam, () => { this.picture(); G.dirty = true; }); if (G) G.on = on === 1;
+      if (on < 1) {
+        ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = C.ink; ctx.font = font(12); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(failed ? "3D DIDN'T LOAD" : 'SETTING UP THE TABLE...', W / 2, H / 2); if (!failed) bar3d(on, W / 2, H / 2 + 22);
+        if (failed) { ctx.font = font(8); ctx.fillStyle = C.muted; ctx.fillText(T ? 'This device can\'t show 3D games' : 'Check your connection and try again', W / 2, H / 2 + 24); }
+        ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+        return;
+      }
+      this.picture();
       if (G.r.getContext().isContextLost()) { ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H); }
       ctx.drawImage(G.r.domElement, 0, 0, W, H);
       this.hud();

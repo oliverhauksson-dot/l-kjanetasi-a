@@ -49,7 +49,7 @@ function makeSpeedBlur(){
   `
  }));
  quad.frustumCulled=false;screen.add(quad);
- return (velocity,wet=0)=>{
+ const blur=(velocity,wet=0)=>{
   if(((quality===3||velocity<=20)&&!wet)||!renderer.copyFramebufferToTexture)return;
   const {width,height}=renderer.domElement;
   uniforms.wet.value=wet;uniforms.aspect.value=width/height;uniforms.time.value=t;
@@ -65,7 +65,8 @@ function makeSpeedBlur(){
   renderer.autoClear=false;
   renderer.render(screen,camera);
   renderer.autoClear=clear
- }
+ };
+ return Object.assign(blur,{prepare:()=>renderer.compile(screen,camera)})
 }
 const speedBlur=makeSpeedBlur();
 const modes=['Balanced','1440p','4K UHD','Fast'];
@@ -605,7 +606,7 @@ window.onclick=e=>{
 for(const el of [$('retry'),renderer.domElement])el.onclick=()=>{};
 function pause(value){$('skip').hidden=value||state!=='intro';$('quality').hidden=!value&&state!=='home';dropAudio.pause(value);paused=value;keys={};$('pause').hidden=!paused}
 onkeydown=e=>{
- if(e.repeat||e.target?.tagName==='INPUT')return;
+ if(e.repeat||e.target?.tagName==='INPUT'||!$('loading').hidden)return;
  if(e.code==='Escape'&&canRetry()){menu();return}
  if(e.target?.tagName==='BUTTON'&&(e.code==='Enter'||e.code==='Space'))return;
  if(e.code==='KeyP'||(state==='pilot'&&e.code==='Escape')){togglePilot();return}
@@ -653,4 +654,31 @@ function frame(now){
  frameFrozen=paused||state==='end';
  requestAnimationFrame(frame)
 }
-frame(last+1);
+// The graphics chip needs a small program for every kind of surface. They are all started at once here and get ready behind the
+// loading page, so that the page doesn't stand still for them. Many browsers make them in the background. The others stand still
+// for each one, so there is a break every few milliseconds. share hears how much is ready, from 0 to 1.
+async function warmUp(compile,share){
+ const made=renderer.info.programs,old=new Set(made),gl=renderer.getContext(),latest=performance.now()+20000;
+ compile();
+ const left=made.filter(program=>!old.has(program)),all=left.length;
+ while(left.length&&!gl.isContextLost()){
+  for(let i=left.length,since=performance.now();i--&&performance.now()-since<12;)
+   if(left[i].isReady()||performance.now()>latest){left[i].getUniforms();left.splice(i,1)}
+  share?.(1-left.length/all);
+  await new Promise(done=>{requestAnimationFrame(()=>setTimeout(done));setTimeout(done,100)})
+ }
+}
+const shapes=(look,wanted=()=>true)=>{const list=[];scene[look](o=>{if(o.material&&wanted(o.material))list.push(o)});return list};
+const compileAll=list=>{for(const o of list)renderer.compile(o,cam,scene)};
+// First what the start screen shows. (controls.js waits for warming, and window.warmShare is its bar.)
+window.warming=warmUp(()=>compileAll(shapes('traverseVisible')),window.warmShare).catch(e=>console.warn(e)).then(()=>{
+ last=performance.now();frame(last+1);
+ // Behind the start screen comes the rest: the cabin with its light on (a light changes the program of everything it can shine on),
+ // the pilot, the snow and the blur. Whoever starts before it is done doesn't have to wait for it.
+ setTimeout(()=>warmUp(()=>{
+  const lit=cabinLight.visible;
+  cabinLight.visible=true;compileAll(shapes('traverse',m=>m.isMeshStandardMaterial));
+  cabinLight.visible=false;compileAll(shapes('traverse'));
+  cabinLight.visible=lit;speedBlur.prepare()
+ }).catch(e=>console.warn(e)),300)
+});
