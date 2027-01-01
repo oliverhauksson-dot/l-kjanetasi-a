@@ -674,11 +674,15 @@ const compileAll=list=>{for(const o of list)renderer.compile(o,cam,scene)};
 window.warming=warmUp(()=>compileAll(shapes('traverseVisible')),window.warmShare).catch(e=>console.warn(e)).then(()=>{
  last=performance.now();frame(last+1);
  // Behind the start screen comes the rest: the cabin with its light on (a light changes the program of everything it can shine on),
- // the pilot, the snow and the blur. Whoever starts before it is done doesn't have to wait for it.
- setTimeout(()=>warmUp(()=>{
-  const lit=cabinLight.visible;
-  cabinLight.visible=true;compileAll(shapes('traverse',m=>m.isMeshStandardMaterial));
-  cabinLight.visible=false;compileAll(shapes('traverse'));
-  cabinLight.visible=lit;speedBlur.prepare()
- }).catch(e=>console.warn(e)),300)
+ // the pilot, the snow and the blur. Whoever starts before it is done doesn't have to wait for it. Until then the pictures can be
+ // slow because of it, and not because of the computer: warmBusy is for controls.js, which measures them.
+ setTimeout(()=>{
+  window.warmBusy=true;
+  warmUp(()=>{
+   const lit=cabinLight.visible;
+   cabinLight.visible=true;compileAll(shapes('traverse',m=>m.isMeshStandardMaterial));
+   cabinLight.visible=false;compileAll(shapes('traverse'));
+   cabinLight.visible=lit;speedBlur.prepare()
+  }).catch(e=>console.warn(e)).then(()=>{window.warmBusy=false})
+ },300)
 });
