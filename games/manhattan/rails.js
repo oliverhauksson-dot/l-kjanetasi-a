@@ -1,5 +1,5 @@
 // The railways on stilts (Park Avenue, the 1 train at 125th Street and from Dyckman Street up) and the High Line. Shapes: the city's survey, put in rows of cross-sections by merge/mkdeck.py.
-import {T,mat,scene,P2} from './core.js'
+import {T,mat,scene,P2} from './core.js?2'
 const Z=.15
 async function list(f){const s=(await import(f)).default,b=Uint8Array.from(atob(s),c=>c.charCodeAt(0)),raw=await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(),hl=new DataView(raw).getUint32(0,true),K={u1:Uint8Array,u2:Uint16Array,i2:Int16Array,i4:Int32Array},z={}
   for(const[n,t,len,d,off]of JSON.parse(new TextDecoder().decode(new Uint8Array(raw,4,hl)))){const v=new K[t](raw,4+hl+off,len);if(d){const o=z[n]=new Int32Array(len);let q=0;for(let i=0;i<len;i++)o[i]=q+=v[i]}else z[n]=v}return z}
@@ -15,7 +15,7 @@ export async function rails(D){
   // nobody walks or rides through a column; walls are boxes (life.js)
   D.pylx=z.cx;D.pyly=z.cy}
 // ---------- how it looks: v.x along the line, v.y up (or across), v.z which material
-const LOOK=()=>mat({key:'rail',side:T.DoubleSide,vh:'attribute vec3 aR;varying vec3 vR;\n',vb:'vR=aR;',fh:'varying vec3 vR;\n',fb:`
+const LOOK=()=>mat({key:'rail',on:0,side:T.DoubleSide,vh:'attribute vec3 aR;varying vec3 vR;\n',vb:'vR=aR;',fh:'varying vec3 vR;\n',fb:`
   float px=length(fwidth(vW)),k=floor(vR.z+.5),s=vR.x,t=vR.y,g=vn(vW.xz*.7+vW.y*.9);vec3 c;ao=mix(open(vW),1.,.45);
   if(k<.5){ // painted steel, plate girders with ribs and rivets, rust below the edges
     c=vec3(.150,.185,.165)*(.86+.25*g);float rib=bar(fract(s/1.55)*1.55,.0,.09,px);c*=1.+.35*rib*(1.-smoothstep(.02,.25,px));c*=1.-.30*bar(fract(s/1.55)*1.55,.09,.20,px);
@@ -34,9 +34,10 @@ const LOOK=()=>mat({key:'rail',side:T.DoubleSide,vh:'attribute vec3 aR;varying v
   else{ // wind screens of the platforms
     float u=fract(s/2.2)*2.2;c=mix(vec3(.55,.56,.52),vec3(.20,.29,.24),max(1.-bar(u,.07,2.13,px),1.-bar(vR.y,.9,2.3,px)));}
   if(vNw.y<-.5&&k<.5)ao*=.6;diffuseColor.rgb=c;`})
-const BARS=()=>mat({key:'railb',side:T.DoubleSide,set:{alphaToCoverage:true,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.ZeroFactor,blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor},vh:'attribute vec3 aR;varying vec3 vR;\n',vb:'vR=aR;',fh:'varying vec3 vR;\n',fb:`float fx=fwidth(vR.x)+1e-5,fy=fwidth(vR.y)+1e-5,w=vR.z>.5?.14:1.6,h=max(max(1.2*box(fract(vR.x/w),.0,vR.z>.5?.13:.045,fx/w),bar(vR.y,1.,1.08,fy)),max(bar(vR.y,.05,.1,fy),vR.z>.5?0.:bar(vR.y,.52,.57,fy)));if(h<.04)discard;diffuseColor.a=min(h,1.);diffuseColor.rgb=vec3(.10,.11,.105);`})
+const BARS=()=>mat({key:'railb',on:0,side:T.DoubleSide,set:{alphaToCoverage:true,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.ZeroFactor,blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor},vh:'attribute vec3 aR;varying vec3 vR;\n',vb:'vR=aR;',fh:'varying vec3 vR;\n',fb:`float fx=fwidth(vR.x)+1e-5,fy=fwidth(vR.y)+1e-5,w=vR.z>.5?.14:1.6,h=max(max(1.2*box(fract(vR.x/w),.0,vR.z>.5?.13:.045,fx/w),bar(vR.y,1.,1.08,fy)),max(bar(vR.y,.05,.1,fy),vR.z>.5?0.:bar(vR.y,.52,.57,fy)));if(h<.04)discard;diffuseColor.a=min(h,1.);diffuseColor.rgb=vec3(.10,.11,.105);`})
 // ---------- the shapes, in pieces of about 400 m; low things are drawn only when they are near
-export function build(D){const z=D.rails;if(!z)return;D.reach=[];const M=LOOK(),B=BARS(),cells=new Map()
+let M,B;export function looks(){M=LOOK();B=BARS()} // (this file is read before core.js is ready, so world.js says when)
+export function build(D){const z=D.rails;if(!z)return;D.reach=[];const cells=new Map()
   let Q=440,low=0;const cell=(x,y)=>{const k=low+','+Math.floor(x/Q)+','+Math.floor(y/Q);let c=cells.get(k);if(!c)cells.set(k,c={P:[],N:[],R:[],p:[],n:[],r:[],low});return c}
   // a face with four corners [x, height, y] and what the material needs to know
   const face=(c,a,b,d,e,ra,rb,rd,re,bars)=>{const u=[b[0]-a[0],b[1]-a[1],-(b[2]-a[2])],v=[e[0]-a[0],e[1]-a[1],-(e[2]-a[2])],w=[d[0]-a[0],d[1]-a[1],-(d[2]-a[2])];let n=[u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0]],l=Math.hypot(...n);if(l<1e-5){n=[w[1]*v[2]-w[2]*v[1],w[2]*v[0]-w[0]*v[2],w[0]*v[1]-w[1]*v[0]];l=Math.hypot(...n);if(l<1e-5)return}

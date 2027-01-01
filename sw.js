@@ -7,12 +7,23 @@
    A first visit should be light, so the big files are not saved for everyone, only for those who use them:
    - three.js (for the 3D games) is saved once one of those games has been played, and the 3D games' own code with it.
    - The Higher or Lower cards (higher-or-lower-questions.txt, it can be over 1 MB) are saved once that game has been opened.
+   - Wingsuit, Manhattan Landscape and Jurtu GT3 (up to 12 MB on the device) are saved once that game has been opened.
    Everything else (the front page and the other games) is saved at the first visit, as before.
+   The biggest files are the exception from "always the network first", so that nobody downloads them again after every update: see FIXED.
    Change CACHE (v1 -> v2) only if you want every phone to throw away its saved copy.
    The two --- lines at the very top tell GitHub Pages to fill in the list of games from _data/games.json. */
 const CACHE = 'arcade-v1';
-const BIG = /\/games\/manhattan(\/|\.html$|$)/; // Manhattan Landscape is 12 MB of map: too big for the offline copy.
 const HEAVY = /\/previews\/|\/images\/prices\//; // Clips and photos: the browser gets these by itself, and they are not saved for offline.
+// The files that NEVER change: the 3D engines, the packed models, maps and sounds of the 3D games, and the letters. A new version of
+// one of these needs a NEW NAME (city.js -> city2.js, here and in the page that asks for it). Under the old name, players who have
+// the old file could keep it for up to a month (MONTH, below).
+const FIXED = new RegExp('/(' + [
+  'js/vendor/.+',
+  'fonts/.+\\.woff2',
+  'games/wingsuit/(three\\.min|models|hands|sounds)\\.js',
+  'games/manhattan/((city|net|(crowd|street|corner|photo|walls|rails)data|lanefix|parkwalks|corners)\\.js|sky\\.webp)',
+  'games/gt3/(land\\.bin|(full|lite)/.+)',
+].join('|') + ')$');
 // The time the site was published. It makes this file new at every update, so the offline copy of all the games is refreshed too.
 const BUILT = "{{ site.time | date: '%s' }}";
 const GAMES = [{% for g in site.data.games %}{% unless g.standalone %}'{{ g.id }}', {% endunless %}{% endfor %}'ladder']; // From _data/games.json. Word Ladder is only the Daily Challenge, so it is not in that list.
@@ -79,8 +90,19 @@ async function version() {
 // GitHub gives every file a new mark (ETag) each time the site is published, also the files that did not change. The mark
 // ends with the file's size, so a file with the same size is most likely the same file. That saves a returning visitor
 // about 0.3 MB of games after every update. A copy older than a week is always asked for again, in case it did change.
-const WEEK = 7 * 24 * 60 * 60 * 1000;
+const WEEK = 7 * 24 * 60 * 60 * 1000, MONTH = 30 * 24 * 60 * 60 * 1000;
 const sizeOf = (res) => ((res.headers.get('etag') || '').match(/-([0-9a-f]+)"$/) || [])[1];
+
+// The saved copy of a file that never changes (FIXED), if there is one that can be used. GitHub would send the whole file again after
+// every update of the site, although it is the same: 3 MB for Wingsuit, 9 for Manhattan. So only its size is asked for (HEAD).
+// The saved copy is good unless the server says that the file has another size now. No answer within 3 seconds counts as "good" too.
+async function stillGood(key) {
+  const hit = await (await caches.open(CACHE)).match(key);
+  if (!hit || !(Date.now() - Date.parse(hit.headers.get('date')) < MONTH)) return null;
+  const now = await Promise.race([fetch(key, { method: 'HEAD', cache: 'no-cache' }).catch(() => null), new Promise((done) => setTimeout(done, 3000))]);
+  const size = now && now.ok && sizeOf(now);
+  return !size || size === sizeOf(hit) ? hit : null;
+}
 
 // Saves one file, under its plain name (without ?v=...), so there is one copy per file. false: it must be tried again.
 // Everything in css/ and js/ is asked for with ?v=, as the pages do; only js/vendor/ and the fonts are not.
@@ -160,15 +182,20 @@ self.addEventListener('fetch', (e) => {
   const fresh = req.mode === 'navigate'
     ? new Request(req.url, { cache: 'no-cache', credentials: 'include', redirect: 'manual' })
     : new Request(req, { cache: 'no-cache' });
-  e.respondWith(fetch(fresh).then((res) => {
+  const ask = () => fetch(fresh).then((res) => {
     if (res.status >= 500) return caches.match(key).then((hit) => hit || res); // The web host has a problem: the saved copy still works.
     if (req.mode === 'navigate' && res.ok) finish(e, finishCore());
-    if (res.status === 200 && !BIG.test(url.pathname)) {
+    if (res.status === 200) {
       const copy = res.clone(), saved = caches.open(CACHE).then((c) => keep(c, key, copy));
       finish(e, key === THREE ? saved.then(saveGames3d) : saved);
     }
     return res;
-  }).catch(() => caches.match(key).then((hit) => hit || (req.mode === 'navigate' ? offlinePage(url) : Response.error()))));
+  }).catch(() => caches.match(key).then((hit) => hit || (req.mode === 'navigate' ? offlinePage(url) : Response.error())));
+  if (!FIXED.test(url.pathname)) return e.respondWith(ask());
+  e.respondWith(stillGood(key).catch(() => null).then((hit) => {
+    if (hit && key === THREE) finish(e, saveGames3d());
+    return hit || ask();
+  }));
 });
 
 // On someone's very first visit this script is switched on a few seconds in. The page then sends the list of files it
@@ -179,7 +206,7 @@ self.addEventListener('message', (e) => {
   finish(e, caches.open(CACHE).then((c) => Promise.all(list.map(async (name) => {
     try {
       const url = new URL(name), key = url.origin + url.pathname;
-      if (url.origin !== self.location.origin || url.pathname.startsWith('/api/') || HEAVY.test(url.pathname) || BIG.test(url.pathname)) return;
+      if (url.origin !== self.location.origin || url.pathname.startsWith('/api/') || HEAVY.test(url.pathname)) return;
       if (await c.match(key)) return;
       const res = await fetch(url.href, { cache: 'force-cache' });
       await keep(c, key, res);
