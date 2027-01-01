@@ -17,7 +17,7 @@
    Points for the leaderboard: 1 for every point you win, 10 for every game you win, 40 more for winning the match,
    all times 1 at 0%, up to 3 at 100% (1 + difficulty / 50). */
 (() => {
-  const { ctx, C, clamp, font, setScore, over } = Arcade;
+  const { ctx, C, clamp, font, setScore, over, ready3d = (r) => (r ? 1 : 0), bar3d = () => {} } = Arcade;
 
   let T = null, failed = false;
   const here = document.currentScript ? document.currentScript.src : location.href;
@@ -417,7 +417,7 @@
 
     /* ---------- Input ---------- */
     // Is the dial on the screen? While the 3D is on its way (or didn't come), a key or a tap must not start a match that nobody sees.
-    ready() { return !!G || !!window.PP_NO_3D; },
+    ready() { return !!(G && G.on) || !!window.PP_NO_3D; },
     point(p) {
       if (this.phase === 'pick') { if (this.ready()) this.dialPoint(p); return; }
       const bat = this.bat;
@@ -801,16 +801,8 @@
     },
 
     /* ---------- Drawing ---------- */
-    draw() {
-      if (!G && T && !failed) setup();
-      if (!G) {
-        ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
-        ctx.fillStyle = C.ink; ctx.font = font(12); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText(failed ? "3D DIDN'T LOAD" : 'SETTING UP THE TABLE...', W / 2, H / 2);
-        if (failed) { ctx.font = font(8); ctx.fillStyle = C.muted; ctx.fillText(T ? 'This device can\'t show 3D games' : 'Check your connection and try again', W / 2, H / 2 + 24); }
-        ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-        return;
-      }
+    // The 3D picture.
+    picture() {
       const cam = G.cam, cw = Math.min(ctx.canvas.width, Math.round(QUAL[G.q].px * (WIDE ? Math.sqrt(1.6 * W / H) : 1))), ch = Math.round(cw * H / W); // A wide picture has as many points as an upright one.
       if (G.cw !== cw || G.ch !== ch) { G.cw = cw; G.ch = ch; G.r.setSize(cw, ch, false); cam.aspect = W / H; cam.fov = CAM.fov; cam.updateProjectionMatrix(); }
       // Running slowly (under about 40 frames a second for 3 seconds)? Step the picture quality down, if that helps (see Arcade.gfx.step).
@@ -825,6 +817,19 @@
       this.place3d();
       cam.position.set(CAM.p[0] + this.cam.x, CAM.p[1], CAM.p[2]); cam.lookAt(CAM.l[0] + this.cam.x * 0.75, CAM.l[1], CAM.l[2]);
       G.r.render(G.scene, cam);
+    },
+    draw() {
+      if (!G && T && !failed) setup();
+      const on = failed ? 0 : ready3d(G && G.r, G && G.scene, G && G.cam, () => this.picture()); if (G) G.on = on === 1;
+      if (on < 1) {
+        ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = C.ink; ctx.font = font(12); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(failed ? "3D DIDN'T LOAD" : 'SETTING UP THE TABLE...', W / 2, H / 2); if (!failed) bar3d(on, W / 2, H / 2 + 22);
+        if (failed) { ctx.font = font(8); ctx.fillStyle = C.muted; ctx.fillText(T ? 'This device can\'t show 3D games' : 'Check your connection and try again', W / 2, H / 2 + 24); }
+        ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+        return;
+      }
+      this.picture();
       ctx.drawImage(G.r.domElement, 0, 0, W, H);
       this.hud();
     },

@@ -9,7 +9,7 @@
    - pins knock over other pins, bounce off the side walls, wobble and sometimes stay up;
    - everything runs in fixed small steps with + - * / and square roots only, so the same throw always ends the same way. */
 (() => {
-  const { ctx, C, clamp, font, setScore, over, seeded, calm } = Arcade;
+  const { ctx, C, clamp, font, setScore, over, seeded, calm, ready3d = (r) => (r ? 1 : 0), bar3d = () => {} } = Arcade;
 
   let T = null, failed = false;
   const here = document.currentScript ? document.currentScript.src : location.href;
@@ -548,7 +548,7 @@
     press(down) {
       if (down) { this.path = []; return; }
       const path = this.path; this.path = null;
-      if (!path || !path.length || !(G || window.BOWLING_NO_3D)) return;
+      if (!path || !path.length || !(G && G.on || window.BOWLING_NO_3D)) return;
       const a = path[0], e = path[path.length - 1], tap = Math.abs(a.x - e.x) < 14 && Math.abs(a.y - e.y) < 14;
       if (tap) { const b = this.buttons().find((q) => inBox(a, q)); if (b) { b.go(); return; } }
       if (this.phase === 'menu' || this.ask) return;
@@ -588,7 +588,7 @@
     key(e, down) {
       const k = e.code === 'KeyA' ? 'ArrowLeft' : e.code === 'KeyD' ? 'ArrowRight' : e.code;
       this.keys[k] = down;
-      if (!down || e.repeat || !(G || window.BOWLING_NO_3D)) return;
+      if (!down || e.repeat || !(G && G.on || window.BOWLING_NO_3D)) return;
       const go = k === 'Space' || k === 'Enter' || k === 'ArrowUp';
       if (this.ask) { if (k === 'KeyY' || k === 'Enter') this.toMenu(); else if (k === 'KeyN' || k === 'Space' || k === 'KeyM') this.ask = false; return; }
       if (this.phase === 'menu') {
@@ -799,10 +799,11 @@
       sounds = 0;
       const { W, H } = this;
       if (!G && T && !failed) setup();
-      if (!G) {
+      const on = failed ? 0 : ready3d(G && G.r, G && G.scene, G && G.cam, () => { this.shape(); this.lane(0); }); if (G) G.on = on === 1;
+      if (on < 1) {
         ctx.fillStyle = '#07061a'; ctx.fillRect(0, 0, W, H);
         ctx.fillStyle = C.ink; ctx.font = font(12); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText(failed ? "3D DIDN'T LOAD" : 'TURNING ON THE LIGHTS...', W / 2, H / 2);
+        ctx.fillText(failed ? "3D DIDN'T LOAD" : 'TURNING ON THE LIGHTS...', W / 2, H / 2); if (!failed) bar3d(on, W / 2, H / 2 + 22);
         if (failed) { ctx.font = font(8); ctx.fillStyle = C.muted; ctx.fillText(T ? "This device can't show 3D games" : 'Check your connection and try again', W / 2, H / 2 + 24); }
         ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
         return;
@@ -811,11 +812,16 @@
       // A phone that can't keep up gets a lighter picture (see quality()), if that helps (see Arcade.gfx.step). Judged on 3 seconds of play.
       const tv = this.tv;
       if (dt > 0 && !tv) { G.watch += dt; G.lag = G.lag * 0.95 + dt * 0.05; if (G.watch > 3 && Arcade.gfx && Arcade.gfx.step) { const q = Arcade.gfx.step('bowling', G, G.lag, 1 / 36); if (q !== G.q) { quality(q); G.lag = 1 / 60; } G.watch = 0; } }
-      const most = [150e3, 330e3, 620e3, 1150e3][G.q + 1], cw = Math.round(Math.min(ctx.canvas.width, Math.sqrt(most * W / H))), ch = Math.round(cw * H / W);
-      if (G.cw !== cw || G.ch !== ch) { G.cw = cw; G.ch = ch; G.r.setSize(cw, ch, false); G.cam.aspect = W / H; G.cam.updateProjectionMatrix(); }
-      if (!G.toon && this.t > 0.6) { stage(); G.r.compile(G.toon.S, G.toon.cam); } // The cartoons' stage is built while you look at the menu.
+      this.shape();
+      if (!G.toon && this.t > 0.6) stage(); // The cartoons' stage is built while you look at the menu, and gets ready a bit at a time.
+      if (G.toon) ready3d(G.r, G.toon.S, G.toon.cam);
       if (this.busy) this.both(dt, tv); else { this.lane(dt); ctx.drawImage(G.r.domElement, 0, 0, W, H); }
       this.hud(dt);
+    },
+    // How big the 3D picture is.
+    shape() {
+      const { W, H } = this, most = [150e3, 330e3, 620e3, 1150e3][G.q + 1], cw = Math.round(Math.min(ctx.canvas.width, Math.sqrt(most * W / H))), ch = Math.round(cw * H / W);
+      if (G.cw !== cw || G.ch !== ch) { G.cw = cw; G.ch = ch; G.r.setSize(cw, ch, false); G.cam.aspect = W / H; G.cam.updateProjectionMatrix(); }
     },
     // The alley in 3D.
     lane(dt) {

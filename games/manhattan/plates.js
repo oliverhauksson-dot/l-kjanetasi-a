@@ -1,8 +1,8 @@
 // Draws the words on signs and shops, only for the ones close to you, into two big shared pictures.
-import {T,R,hash} from './core.js'
+import {T,R,hash} from './core.js?2'
 const F='Overpass,"Helvetica Neue",Arial,sans-serif'
 export class Atlas{
-  constructor(cw,ch,cols,rows){Object.assign(this,{cw,ch,cols,rows});this.n=cols*rows;this.map=new Map();this.cells=Array(this.n).fill(null);this.use=new Float64Array(this.n);this.far=new Float32Array(this.n);this.todo=[];this.info=[]
+  constructor({cw,ch,cols,rows}){Object.assign(this,{cw,ch,cols,rows});this.n=cols*rows;this.map=new Map();this.cells=Array(this.n).fill(null);this.use=new Float64Array(this.n);this.far=new Float32Array(this.n);this.todo=[];this.info=[]
     const b=document.createElement('canvas');b.width=cols*cw;b.height=rows*ch;b.getContext('2d').clearRect(0,0,1,1);const t=this.tex=new T.CanvasTexture(b);t.colorSpace=T.SRGBColorSpace;t.flipY=true;t.anisotropy=8;t.minFilter=T.LinearMipmapLinearFilter;R.initTexture(t);b.width=b.height=1
     this.c=document.createElement('canvas');this.c.width=cw;this.c.height=ch;this.x=this.c.getContext('2d',{willReadFrequently:false});this.src=new T.CanvasTexture(this.c);this.src.colorSpace=T.SRGBColorSpace;this.now=1}
   // the cell of a text, or -1 while it still has to be drawn

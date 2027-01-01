@@ -10,7 +10,7 @@
    - round posts and bumpers, spinning bars, sliding pucks, a windmill door, a drawbridge and a loop.
    Every moving part is worked out from the hole's clock, so a bot can try putts in its head and pick a good one. */
 (() => {
-  const { ctx, C, clamp, font, sfx, setScore, over, shake, calm } = Arcade;
+  const { ctx, C, clamp, font, sfx, setScore, over, shake, calm, ready3d = (r) => (r ? 1 : 0), bar3d = () => {} } = Arcade;
 
   let T = null, failed = false;
   const here = document.currentScript ? document.currentScript.src : location.href;
@@ -728,7 +728,7 @@
       if (!at) this.confetti();
     },
     update(dt) {
-      if (!G) return; // Wait for the 3D engine.
+      if (!G || !G.on) return; // Wait for the 3D engine.
       // Slow motion while your ball rolls up to the edge of the cup, and while it drops in.
       const me = this.me(), b = me.ball, c = this.Hl.cup;
       let want = 1;
@@ -990,16 +990,8 @@
     },
 
     /* ---------- Drawing ---------- */
-    draw() {
-      if (!G && T && !failed) setup();
-      if (!G) {
-        ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
-        ctx.fillStyle = C.ink; ctx.font = font(12); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText(failed ? "3D DIDN'T LOAD" : 'LOADING COURSE...', W / 2, H / 2);
-        if (failed) { ctx.font = font(8); ctx.fillStyle = C.muted; ctx.fillText(T ? 'This device can\'t show 3D games' : 'Check your connection and try again', W / 2, H / 2 + 24); }
-        ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-        return;
-      }
+    // The 3D picture.
+    picture() {
       if (G.built !== this.Hl) buildHole(this.Hl);
       if (!this.cam) this.camera(0);
       const Hl = this.Hl, pod = this.phase === 'podium' || (this.phase === 'end' && this.final);
@@ -1026,6 +1018,19 @@
         if (tr !== m.transparent) { m.transparent = tr; m.depthWrite = !tr; m.needsUpdate = true; if (!tr) m.opacity = 1; }
       }
       G.r.render(G.scene, cam);
+    },
+    draw() {
+      if (!G && T && !failed) setup();
+      const on = failed ? 0 : ready3d(G && G.r, G && G.scene, G && G.cam, () => this.picture()); if (G) G.on = on === 1;
+      if (on < 1) {
+        ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = C.ink; ctx.font = font(12); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(failed ? "3D DIDN'T LOAD" : 'LOADING COURSE...', W / 2, H / 2); if (!failed) bar3d(on, W / 2, H / 2 + 22);
+        if (failed) { ctx.font = font(8); ctx.fillStyle = C.muted; ctx.fillText(T ? 'This device can\'t show 3D games' : 'Check your connection and try again', W / 2, H / 2 + 24); }
+        ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+        return;
+      }
+      this.picture();
       ctx.drawImage(G.r.domElement, 0, 0, W, H);
       this.hud();
     },

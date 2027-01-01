@@ -7,7 +7,7 @@
    The police find their way round the buildings with a distance map of the roads that is worked out from your
    position a few times a second. Police that crash into each other, a wall or a car stop for a while. */
 (() => {
-  const { ctx, C, rand, clamp, sfx, setScore, over, font, tween } = Arcade;
+  const { ctx, C, rand, clamp, sfx, setScore, over, font, tween, ready3d = (r) => (r ? 1 : 0), bar3d = () => {} } = Arcade;
 
   let T = null, failed = false;
   const here = document.currentScript ? document.currentScript.src : location.href;
@@ -475,7 +475,7 @@
     // Leaving in the moment after the last crash: the game is over, so the score counts.
     finishNow() { if (this.freeze > 0 && this.lives <= 0) this.finish(); },
     update(dt) {
-      if (!G || G.lost) return; // Still downloading the 3D engine, or the 3D picture is gone for a moment.
+      if (!G || !G.on || G.lost) return; // The 3D engine is still on its way or getting ready, or the 3D picture is gone for a moment.
       this.clock += dt;
       this.shake = Math.max(0, this.shake - dt);
       this.tickBits(dt);
@@ -703,16 +703,9 @@
     },
 
     /* ---------- Drawing ---------- */
-    draw() {
-      const W = this.W, H = this.H;
-      if (!G && T && !failed) build();
-      if (!G || G.lost) {
-        ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
-        ctx.fillStyle = C.ink; ctx.font = font(12); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText(failed ? "3D DIDN'T LOAD" : G ? '3D IS COMING BACK...' : 'LOADING CITY...', W / 2, H / 2);
-        if (failed) { ctx.font = font(8); ctx.fillStyle = C.muted; ctx.fillText(T ? 'This device can\'t show 3D games' : 'Check your connection and try again', W / 2, H / 2 + 24); }
-        return;
-      }
+    // The 3D picture.
+    picture() {
+      const { W, H } = this;
       // Put every 3D thing where the game logic says it is.
       const place = (o, c, lift) => { o.g.position.set(c.x, lift || 0, c.y); o.g.rotation.set(0, -c.a, 0); };
       const pl = this.pl;
@@ -753,10 +746,22 @@
       const now = performance.now(), fdt = Math.min(0.1, (now - (G.last || now)) / 1000); G.last = now;
       if (fdt > 0) { G.watch += fdt; G.lag = G.lag * 0.97 + fdt * 0.03; if (G.watch > 3 && Arcade.gfx?.step) { const q = Arcade.gfx.step('chase', G, G.lag, 1 / 38); if (q !== G.q) quality(q); G.watch = 0; } }
 
-      // Render, then copy the picture onto the arcade's canvas and draw the flat bits on top.
       const cw = Math.min(ctx.canvas.width, Math.round((G.q === 2 ? 900 : G.q >= 0 ? 640 : 320) * (this.side ? Math.sqrt(1.4 * W / H) : 1))), ch = Math.round(cw * H / W); // A wide picture has as many points as an upright one.
       if (G.cw !== cw || G.ch !== ch) { G.cw = cw; G.ch = ch; G.r.setSize(cw, ch, false); G.cam.aspect = W / H; G.cam.fov = this.side ? 32 : 45; G.cam.updateProjectionMatrix(); }
       G.r.render(G.scene, G.cam);
+    },
+    draw() {
+      const W = this.W, H = this.H;
+      if (!G && T && !failed) build();
+      const on = failed || G && G.lost ? 0 : ready3d(G && G.r, G && G.scene, G && G.cam, () => this.picture()); if (G) G.on = on === 1;
+      if (on < 1) {
+        ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = C.ink; ctx.font = font(12); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        const back = G && G.lost; ctx.fillText(failed ? "3D DIDN'T LOAD" : back ? '3D IS COMING BACK...' : 'LOADING CITY...', W / 2, H / 2); if (!failed && !back) bar3d(on, W / 2, H / 2 + 22);
+        if (failed) { ctx.font = font(8); ctx.fillStyle = C.muted; ctx.fillText(T ? 'This device can\'t show 3D games' : 'Check your connection and try again', W / 2, H / 2 + 24); }
+        return;
+      }
+      this.picture(); // Copy it onto the arcade's canvas and draw the flat bits on top.
       ctx.drawImage(G.r.domElement, 0, 0, W, H);
 
       ctx.lineWidth = 3;
