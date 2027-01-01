@@ -80,7 +80,8 @@ function raceOptions(){
 // The other circuit is another world, so the page opens again for it, and then the lobby is there right away.
 function changeCircuit(to){
  if(to===city)return;
- storeSetup();try{sessionStorage.setItem('jgt3Switch','1')}catch{}location.hash=to?'harbour':'';location.reload()
+ storeSetup();try{sessionStorage.setItem('jgt3Switch','1')}catch{}
+ history.replaceState(null,'',to?'#harbour':location.pathname+location.search);location.reload() // In the place of this page, so that Back leaves the game.
 }
 // What START in the lobby does.
 function go(){startEvent(false);if(field&&$('intro').value==='1')show.begin()}

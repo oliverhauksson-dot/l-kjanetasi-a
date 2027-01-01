@@ -12,6 +12,7 @@ const fileURL=name=>folder+name+(/\.js$/.test(name)?version:'');
 // Light or full? Light has cars, trees and pictures with much less in them, for Chromebooks, phones, tablets and simple graphics chips.
 // Whoever picks other graphics in Settings gets the full ones from the next visit on.
 let savedSetup={};try{savedSetup=JSON.parse(localStorage.jurtuSetup||'{}')||{}}catch{}
+const tabName=(()=>{try{return sessionStorage['jgt3.tab']??=Math.random().toString(36).slice(2)}catch{return 'x'}})(); // The same after this tab was loaded again.
 const compactBuild=(()=>{
  let light;
  if(savedSetup.graphics)light=savedSetup.graphics==='lite';
@@ -21,10 +22,16 @@ const compactBuild=(()=>{
   light=/CrOS|Android|iPhone|iPad/.test(n.userAgent)||matchMedia('(pointer:coarse)').matches||/Mac/.test(n.platform)&&n.maxTouchPoints>1||n.deviceMemory<4||
    /SwiftShader|llvmpipe|Software|Basic Render/i.test(chip)||/Intel/.test(chip)&&!/Iris|Arc|Xe/.test(chip)
  }
- // The browser gave up last time while the full cars were loading or just after: light ones this time.
- try{if(localStorage['jgt3.full']){localStorage.removeItem('jgt3.full');if(!light){light=true;savedSetup.graphics='lite';localStorage.jurtuSetup=JSON.stringify(savedSetup)}}}catch{}
+ // The browser gave up last time while the full cars were loading or just after (see risky): light ones this time.
+ // Not when another tab wrote that a moment ago: that one is loading right now.
+ try{
+  const [who,when]=(localStorage['jgt3.full']||'').split(' ');
+  if(who&&(who===tabName||Date.now()-when>6e4)){localStorage.removeItem('jgt3.full');if(!light){light=true;savedSetup.graphics='lite';localStorage.jurtuSetup=JSON.stringify(savedSetup)}}
+ }catch{}
  return light
 })();
+// Written down while something big is on its way, and taken away when that went well.
+function risky(on){if(!compactBuild)try{if(on)localStorage['jgt3.full']=tabName+' '+Date.now();else localStorage.removeItem('jgt3.full')}catch{}}
 // Every device starts with the small pictures. In the harbour nothing grows.
 const picture=name=>fileURL('lite/'+name+'.webp'),pictureNames=['sky','mirror','road','normal',...location.hash==='#harbour'?[]:['grass','meadow','rock','bark','needles','02c','02e']];
 const assets=Object.fromEntries(pictureNames.map(n=>[n,picture(n)])),logos={jurtu:picture('jurtu'),pisteday:picture('pisteday')};
@@ -81,8 +88,11 @@ async function fetchRest(cards){
  }catch(e){console.warn(e);await new Promise(done=>{setTimeout(done,pause*1000);addEventListener('online',done,{once:true})})}
  // The big pictures come after the three cards, and they wait while you drive: to put one into the graphics chip takes a moment.
  if(picker.open)await Promise.all(carFiles.map(id=>new Promise(done=>withCar(id,done))));
- if(!compactBuild)for(const better of betterPictures.splice(0)){while(phase==='drive'&&!paused)await new Promise(done=>setTimeout(done,500));await better();await breath()}
- restLoaded=true;warmUp();if(!compactBuild)setTimeout(()=>{try{localStorage.removeItem('jgt3.full')}catch{}},8000)
+ if(!compactBuild)for(const better of betterPictures.splice(0)){
+  if(phase==='drive'&&!paused){risky(false);while(phase==='drive'&&!paused)await new Promise(done=>setTimeout(done,500));risky(true)}
+  await better();await breath()
+ }
+ restLoaded=true;warmUp();setTimeout(()=>risky(false),8000)
 }
 // On a computer a big picture takes the small one's place. Browsers that can't show AVIF keep the small one.
 const betterPictures=[];
@@ -102,7 +112,7 @@ function better(texture,name,then){
  if(!(test.getContext('webgl2')||test.getContext('webgl')))return loadingFailed('This game needs 3D graphics (WebGL), and they are off or missing in this browser.');
  let failed='The game did not load. Check your connection and open the page again.';
  try{
-  if(!compactBuild)try{localStorage['jgt3.full']=1;addEventListener('pagehide',()=>localStorage.removeItem('jgt3.full'))}catch{}
+  risky(true);addEventListener('pagehide',()=>risky(false));
   const files=['three.min.js',...SCRIPTS.map(s=>s+'.js')].map(fileURL),hint=(as,href,more)=>document.head.append(Object.assign(document.createElement('link'),{rel:'preload',as,href,...more}));
   for(const href of files)hint('script',href);
   for(const href of [...Object.values(assets),...Object.values(logos)])hint('image',href,{crossOrigin:'anonymous'});

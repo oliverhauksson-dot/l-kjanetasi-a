@@ -2,6 +2,7 @@
 let nextBoard=0,finishAccumulator=0,finishIdle=false;
 function complete(){
  details.stow();show.reset();document.body.classList.remove('helmet');phase='results';weekend.finish();weekend.film.hideGhost();keys.clear();
+ field.yellow=false;field.safety=null; // Nobody waves a flag anymore: the others race on to the line.
  paused=false;guide.mesh.visible=false;
  document.body.classList.add('classified');$('results').hidden=false;
  $('rank').textContent='P'+(field.order().indexOf(field.player)+1);
