@@ -96,7 +96,9 @@ kbd{font:700 .95em monospace;color:white;box-shadow:0 2px 0 #ffffff42}
 /* Both listen for a tap (flight.js), and an iPhone would flash them grey on every one. */
 canvas,#retry{-webkit-tap-highlight-color:transparent}
 #loading{position:absolute;inset:0;display:grid;place-items:center;text-align:center;background:#091826;pointer-events:auto;z-index:8;font:700 15px monospace;color:#ffca43}
-#loading a{display:block;margin-top:1rem;color:white}
+#loading>div{max-width:min(34em,88vw);line-height:1.5}#loading a{display:block;margin-top:1rem;color:white}
+#loadLine{display:block;width:min(300px,70vw);height:6px;margin:1rem auto 0;border-radius:3px;background:#ffffff26;overflow:hidden}
+#loadBar{display:block;height:100%;background:#ffca43;transform:scaleX(0);transform-origin:left}
 @media(pointer:coarse),(hover:none){
  body{touch-action:none;user-select:none;-webkit-user-select:none}
  #touch{display:flex;position:absolute;inset:auto 5% max(5%,env(safe-area-inset-bottom));justify-content:space-between;align-items:end}
@@ -142,7 +144,7 @@ canvas,#retry{-webkit-tap-highlight-color:transparent}
 @media(max-width:1099px){.teaching #hud{padding-top:14px}}
 @media(min-width:1100px){#ui .coach{position:absolute;left:0;right:0}}
 </style></head><body>
-<div id="loading"><div><span id="loadText">Loading Wingsuit…</span><a href="../">← Back to Jurtu</a></div></div>
+<div id="loading"><div><span id="loadText">Loading Wingsuit…</span><i id="loadLine"><i id="loadBar"></i></i><a href="../">← Back to Jurtu</a></div></div>
 <canvas></canvas><div id="ui">
 <button id="inspect">P / View pilot</button><b id="guide" hidden>A / D &nbsp; Rotate &nbsp; · &nbsp; Enter &nbsp; Fly</b><button id="quality" title="Change resolution (G)" aria-label="Change graphics resolution"></button><section id="home">
 <div id="brand"><svg viewBox="0 0 72 34" aria-hidden="true"><path d="M0 32 27 3l9 10L47 0l25 32H57L46 15l-7 8-12-11-11 20zm22 0 6-12 12 12zm24 0 3-6 4 6z"/></svg>HIGH ALPINE</div>
@@ -160,10 +162,11 @@ canvas,#retry{-webkit-tap-highlight-color:transparent}
 <button id="resume">Resume &nbsp; / &nbsp; Esc</button><span><button id="sound">Sound on</button><button id="quit">Main menu</button></span></div></div>
 <b id="muted" hidden>Muted</b></div>
 <script src="wingsuit/controls.js?v={{ site.time | date: '%s' }}"></script>
-<script src="wingsuit/three.min.js?v={{ site.time | date: '%s' }}"></script>
-<script src="wingsuit/models.js?v={{ site.time | date: '%s' }}"></script>
-<script src="wingsuit/hands.js?v={{ site.time | date: '%s' }}"></script>
-<script src="wingsuit/sounds.js?v={{ site.time | date: '%s' }}"></script>
+<!-- The three big files never change (see FIXED in sw.js), so they have no ?v=. Then nobody downloads them again after an update. The
+     fourth one, sounds.js, comes after the start screen (controls.js). -->
+<script src="wingsuit/three.min.js"></script>
+<script src="wingsuit/models.js"></script>
+<script src="wingsuit/hands.js"></script>
 <script src="wingsuit/mixer.js?v={{ site.time | date: '%s' }}"></script>
 <script src="wingsuit/daylight.js?v={{ site.time | date: '%s' }}"></script>
 <script src="wingsuit/alpine.js?v={{ site.time | date: '%s' }}"></script>

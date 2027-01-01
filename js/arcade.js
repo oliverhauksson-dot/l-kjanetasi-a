@@ -2458,6 +2458,93 @@
   // and sounds came first can't change the course. In a Daily Challenge everyone then gets the same course.
   function withRandom(r, make) { const was = Math.random; Math.random = r; try { return make(); } finally { Math.random = was; } }
 
+  /* ---------- 3D games get ready ----------
+     A 3D scene needs a small program of its own for every kind of surface. Making them takes the graphics chip a moment, on many
+     Macs and phones seconds in all, and if the first picture asks for all of them at once, the page stands still that long. So
+     a 3D game asks ready3d() at the start of every draw(), and shows its loading text until it says 1:
+       const on = failed ? 0 : ready3d(G && G.r, G && G.scene, G && G.cam, () => this.picture());
+       if (on < 1) { ...the loading text...; bar3d(on, W / 2, H / 2 + 22); return; }
+       this.picture(); // Puts everything in its place and calls G.r.render(G.scene, G.cam).
+     Every time it does a few milliseconds of work, the rest goes on in the background:
+     1. A rehearsal: picture() is called once while nothing is really drawn, to find out what the first picture needs.
+     2. It starts the programs: all at once in browsers that make them in the background, one after the other in the rest.
+     3. As soon as one is ready, a single triangle is drawn with it (the chip has to prepare something for that too, and it gets
+        the textures). Nobody sees that: it lands in one corner dot of a picture that the game paints over.
+     When everything for the first picture is ready it says 1. What is hidden now (the cars of a race, fireworks) follows while the
+     game or its menu is already on. What a game adds to its scene later is not in it.
+     Without a renderer (three.js is still on its way) the bar creeps on. */
+  const EYE = 29, warm3d = new WeakMap(); // EYE: a layer of the scene that only the eye below sees. warm3d: how far every scene is.
+  let from3d = 0, asked3d = 0, bar3dAt = 0;
+  function ready3d(r, scene, cam, picture) {
+    let s = r && warm3d.get(scene); if (s === 1) return 1;
+    const t = performance.now(), gl = r && r.getContext();
+    if (!s || !s.shown) {
+      if (t - asked3d > 1000) { from3d = t; bar3dAt = 0; }
+      asked3d = t; speed.gap = 16; speed.watch = speed.slowFor = 0; // Pictures come slowly now, but that says nothing about the game (see "Softer").
+      if (!r) return 0.4 * (1 - Math.exp((from3d - t) / 1500));
+    }
+    try {
+      if (!s) { warm3d.set(scene, s = { from: t, on: picture ? 0.4 : 1, shown: !picture }); return s.on; } // The loading text comes on the screen before the work begins.
+      if (!s.left) {
+        const kinds = new Map(), seen = new Set(), real = r.renderBufferDirect;
+        if (picture) { r.renderBufferDirect = (c, sc, g, m, o) => { seen.add(o); }; try { picture(); } finally { r.renderBufferDirect = real; } }
+        scene.traverse((o) => {
+          if (o.isLight && o.layers.test(cam.layers)) o.layers.enable(EYE);
+          if (!o.geometry || ![].concat(o.material).every((m) => m && m.isMaterial)) return;
+          const kind = [[].concat(o.material).map((m) => m.uuid), o.type, !!o.isInstancedMesh, !!o.instanceColor, o.castShadow, Object.keys(o.geometry.attributes)].join();
+          if (!kinds.has(kind)) {
+            const one = o.clone(false); kinds.set(kind, { one, now: false }); // A copy that uses the same corners and the same material.
+            one.visible = true; one.frustumCulled = false; one.layers.set(EYE); if (one.isInstancedMesh) one.count = Math.min(1, one.instanceMatrix.count);
+          }
+          if (seen.has(o)) kinds.get(kind).now = true;
+        });
+        const all = [...kinds.values()], first = all.filter((k) => k.now), eye = cam.clone(false); eye.layers.set(EYE);
+        Object.assign(s, { eye, left: [...first, ...all.filter((k) => !k.now)].map((k) => k.one), first: first.length, need: first.length, few: 2, asked: new Set(), drawn: new Set() });
+        return s.on;
+      }
+      if (s.fence) { // Is the chip through with the last ones? The page can look without waiting for it.
+        if (gl.getSyncParameter(s.fence, gl.SYNC_STATUS) !== gl.SIGNALED && t - s.at < 3000 && !gl.isContextLost()) return s.on;
+        gl.deleteSync(s.fence); s.fence = null;
+        s.few = s.shown ? 1 : t - s.at < 45 ? s.few * 2 : t - s.at > 150 ? 1 : s.few;
+      }
+      if (gl.isContextLost() || !s.left.length || t - s.from > 20000) { warm3d.set(scene, 1); return 1; }
+      if (!s.need) { s.shown = true; s.on = 1; }
+      if (s.shown && !s.behind && t - s.at < 250) return 1; // One at a time, and not too fast: every one is a short stop.
+      const t1 = performance.now(), late = () => performance.now() - t1 > (s.shown ? 8 : 30), ask = (o) => { s.asked.add(o); r.compile(o, cam, scene); };
+      const programs = (o) => [].concat(o.material).flatMap((m) => [...(r.properties.get(m).programs || new Map()).values()]);
+      if (s.behind === undefined) { ask(s.left[0]); s.behind = !programs(s.left[0]).every((p) => p.isReady()); } // Not ready at once: this browser makes them in the background.
+      if (s.behind) for (const o of s.left) { if (late()) break; if (!s.asked.has(o)) ask(o); }
+      const now = []; let fresh = 0;
+      for (let i = 0; i < s.left.length && !late();) {
+        const o = s.left[i];
+        if (!s.asked.has(o)) { if (s.behind) break; ask(o); }
+        const mine = programs(o), news = mine.filter((p) => !s.drawn.has(p)).length;
+        if (news && fresh >= s.few || !mine.every((p) => p.isReady())) { i++; continue; }
+        for (const p of mine) { p.getUniforms(); s.drawn.add(p); }
+        fresh += news; now.push(o); s.left.splice(i, 1); if (i < s.need) s.need--;
+      }
+      if (now.length) {
+        const ranges = new Map(), c = r.domElement;
+        for (const o of now) { const g = o.geometry; if (!ranges.has(g)) ranges.set(g, g.drawRange); if (!Array.isArray(o.material)) g.drawRange = { start: 0, count: 3 }; scene.add(o); }
+        r.setScissor(0, 0, 1, 1); r.setScissorTest(true);
+        try { r.render(scene, s.eye); } finally {
+          r.setScissorTest(false); r.setScissor(0, 0, c.width, c.height); r.shadowMap.needsUpdate = true;
+          for (const [g, d] of ranges) g.drawRange = d;
+          for (const o of now) { scene.remove(o); if (o.isInstancedMesh) o.dispose(); }
+        }
+        s.at = t; if (s.behind && gl.fenceSync) { s.fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); } // The other browsers wait with their next question anyway.
+      }
+      return s.on = s.shown ? 1 : 0.4 + 0.59 * (1 - s.need / (s.first || 1));
+    } catch (e) { console.warn(e); warm3d.set(scene, 1); return 1; } // Whatever it was: the game itself can still work, it just starts less smoothly.
+  }
+  // The bar under a loading text: x is its middle.
+  function bar3d(on, x, y) {
+    const w = 132, h = 8; bar3dAt = Math.max(bar3dAt, bar3dAt + (on - bar3dAt) * 0.25);
+    ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(x - w / 2 - 2, y - 2, w + 4, h + 4);
+    ctx.fillStyle = 'rgba(244,236,220,.22)'; ctx.fillRect(x - w / 2, y, w, h);
+    ctx.fillStyle = C.amber; ctx.fillRect(x - w / 2, y, Math.round(w * bar3dAt), h);
+  }
+
   /* ---------- What game files can use ---------- */
   const inFile = () => { const s = document.currentScript; return !!s && s.src.startsWith(new URL(ROOT + 'js/games/', location.href).href); };
   window.Arcade = {
@@ -2473,6 +2560,7 @@
     // renderer and forgets its scene, so the next time it is opened it builds a new one. Without this every 3D game
     // that was played stays in the phone's graphics memory until the page is closed.
     free3d(r) { try { r.dispose(); r.forceContextLoss(); r.domElement.width = r.domElement.height = 0; } catch (e) {} },
+    ready3d, bar3d, // For 3D games too: see "3D games get ready" above.
     // For badges: a game reports something that happened, like Arcade.stat('ace') for a hole in one.
     stat: (kind, n = 1) => { if (coach) coach.did('stat', kind, n); else emit('stat', { id, kind, n }); },
     practice, // For js/practice.js: see "Practice" above.
