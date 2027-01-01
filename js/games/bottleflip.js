@@ -14,7 +14,7 @@
    with its top at y and its underside at b (0: solid down to the floor), and the bottle is the point where it stands. */
 (() => {
   'use strict';
-  const { ctx, clamp, sfx, cached } = Arcade;
+  const { ctx, clamp, sfx, cached, ready3d = (r) => (r ? 1 : 0), bar3d = () => {} } = Arcade; // ready3d, bar3d: an old js/arcade.js in an open tab doesn't have them.
 
   /* ---------- How it moves ---------- */
   const R = {
@@ -22,14 +22,14 @@
     V: 3.73,           // How fast it goes forward in the air (aim() makes that a bit more or less).
     JUMP: 15.36,       // How fast it goes up after a tap, and after a tap in the air: a jump is 3.35 high and 3.26 long.
     FOOT: 0.17,        // Half as wide as the foot of the bottle.
-    EASY: 0.3,         // The middle of the bottle may be this far past an edge when it lands: it is pulled on to it...
-    IN: 0.17,          // ...and then stands this far from the edge, with its whole foot on it.
-    STEP: 0.5,         // A bottle that comes in this much too low is still lifted on to the edge.
-    HELP: [0.5, 0.5], MORE: [0.9, 1.6], // A flight that would come down just beside something is bent on to it, by this much at the most (further, less far): after the first tap, and after the second.
-    SLIDE: 3.2,        // Down a side it slides no faster than this, and a tap flips it up again.
-    SAVE: 0.3,         // Tipping over an edge: this long a tap can still save it.
+    EASY: 0.03,        // The middle of the bottle may be this far past an edge and still stand. Further out it tips over the edge and falls.
+    STEP: 0.08,        // Coming in this much too low it still gets on to the edge (from one picture to the next it falls further than that). Lower down it hits the side.
+    BURN: 0.08,        // With a good thing right beside a bad one, its middle may be this far over the bad one.
+    HELP: [0.6, 0.6], MORE: [1.1, 1.8], // A flight that would come down just beside something is bent on to it from the start, by this much at the most (further, less far): after the first tap, and after the second...
+    SWAY: 1.5,         // ...and it never goes forward more than this faster or slower than usual. Once it is there, nothing moves it any more: a miss has to look like one.
+    SAVE: 0.24,        // Tipping over an edge: this long a tap can still save it.
     SOON: 0.12,        // Quick players tap for the next jump just before the bottle is down. A tap this long before the landing counts as one right after it.
-    LATE: 0.12,        // It skims over a bad thing for this long before that ruins it: a second tap that comes a bit too late still counts.
+    LATE: 0.12,        // It stands on a bad thing for this long before that ruins it: a second tap that comes a bit too late still counts.
     END: 0.25,         // A belt stops carrying the bottle this far from its end: it never throws it off.
     PRESS: 0.075,      // How long a springy thing is pressed in before it throws the bottle.
     WIND: 77, BLOW: 10.5, // Wind from below: how hard it pushes, and how fast the bottle goes up in it at the most.
@@ -108,11 +108,11 @@
   /* ---------- One try at a level ----------
      mode: 'stand', 'air', 'tip' (half over an edge), 'down' (this try is over, why says how) or 'won'.
      x, y: where the bottle stands or would stand. s: x as if the thing it stands on had not moved. left: flips left in the air.
-     v: how fast this flight goes forward. pull: how far it was moved to get on to the edge, for the picture.
+     v: how fast this flight goes forward. hit: how fast it came down on a near edge, while it skims on to it.
      tell(what, ...) is how the rules tell the picture and the sound that something happened; it changes nothing. */
-  const fresh = (L) => ({ L, mode: 'stand', t: 0, x: L.from, y: L.things[0].y, vx: 0, vy: 0, on: 0, s: L.from, left: 0, stay: 0, tipT: 0, want: -9, over: 0, broken: {}, caps: 0, why: '', way: 0, flips: 0, wall: false, late: 0, v: R.V, pull: [0, 0], tell: () => {} });
+  const fresh = (L) => ({ L, mode: 'stand', t: 0, x: L.from, y: L.things[0].y, vx: 0, vy: 0, on: 0, s: L.from, left: 0, stay: 0, tipT: 0, want: -9, over: 0, broken: {}, caps: 0, why: '', way: 0, flips: 0, wall: false, late: 0, hit: 0, v: R.V, tell: () => {} });
 
-  function leap(r, up) { r.mode = 'air'; r.vy = up; r.left = 1; r.from = r.on; r.on = -1; r.wall = false; r.late = 0; r.flips++; aim(r, R.HELP); }
+  function leap(r, up) { r.mode = 'air'; r.vy = up; r.left = 1; r.from = r.on; r.on = -1; r.wall = false; r.late = r.hit = 0; r.flips++; aim(r, R.HELP); }
 
   /* Nobody has to be perfect. When a flight starts, and at the second tap, this looks where it is going to come down. If that is just beside something, or on the
      very edge, it goes forward a bit faster or slower, so that it lands there. The player only sees that it lands. A bad thing is a miss too: next to a safe
@@ -120,17 +120,17 @@
   function aim(r, most) {
     const near = r.L.things.filter((o) => o.x1 + Math.abs(o.mx) > r.x - 1 && o.x0 - Math.abs(o.mx) < r.x + 11), fly = (v) => { const q = { ...r, near, broken: { ...r.broken }, tell: () => {}, want: -9, caps: 7, v }; let t = 0; while (q.mode === 'air' && t < 4) { step(q, 1 / 120); t += 1 / 120; } const o = q.mode === 'stand' || q.mode === 'won' ? r.L.things[q.on] : null; return { t, ok: o && q.edge >= Math.min(0.25, (o.x1 - o.x0) * 0.2) }; };
     r.v = r.vx = R.V; if (fly(R.V).ok) return;
-    for (let k = 1; k <= 27; k++) for (const n of [0, 1]) { const d = k * 0.1, v = R.V + (n ? -d : d); if (d * 0.4 > most[n] || v > 5) continue; const f = fly(v); if (f.ok && d * f.t <= most[n]) { r.v = r.vx = v; return; } }
+    for (let k = 1; k <= 27; k++) for (const n of [0, 1]) { const d = k * 0.1, v = R.V + (n ? -d : d); if (d * 0.4 > most[n] || d > R.SWAY && !r.wall) continue; const f = fly(v); if (f.ok && d * f.t <= most[n]) { r.v = r.vx = v; return; } }
   }
 
   // A tap.
   function tap(r) {
     if (r.mode === 'stand' && !r.L.things[r.on].spring || r.mode === 'tip' && r.tipT < R.SAVE) { const saved = r.mode === 'tip'; leap(r, R.JUMP); r.tell('jump', saved); return; }
     if (r.mode !== 'air' || r.vy > R.JUMP) return; // A springy thing has just thrown it up, faster than a flip could: the flip is kept for later.
-    const o = r.vy < 0 && soon(r); if (o && (o.spring || o.i === r.L.end)) return; // It is about to bounce, or to win: let it.
+    const o = r.vy <= 0 && soon(r); if (o && (o.spring || o.i === r.L.end)) return; // It is about to bounce, or to win: let it.
     if (!r.left) { r.want = r.t; return; }
     if (!o) r.left--; // Just above a good thing it is the next jump already, so its second flip is still to come.
-    r.vy = R.JUMP; r.flips++; aim(r, r.wall ? [0, 3] : R.MORE); r.tell('again');
+    r.vy = R.JUMP; r.hit = 0; r.flips++; aim(r, r.wall ? [0, 3] : R.MORE); r.tell('again');
   }
 
   // The thing it comes down on in the next moment, if that is a good one.
@@ -142,15 +142,29 @@
   const down = (r, why, way = 0) => { r.mode = 'down'; r.why = why; r.way = way; r.tell('down', why, way); };
 
   function land(r, i, ox, oy) {
-    const o = r.L.things[i], v = r.vy, s = r.x - ox, edge = Math.min(s - o.x0, o.x1 - s), { x, y } = r; r.on = i; r.edge = edge; r.stay = 0; r.left = 0;
-    r.s = o.bad ? Math.max(s, o.x0 + 0.02) : clamp(s, o.x0 + R.IN, o.x1 - R.IN); r.x = r.s + ox; r.y = o.y + oy; r.pull = [x - r.x, Math.min(0, y - r.y)];
-    if (o.bad) { r.vx = r.vy = 0; down(r, o.bad); return; }
-    const mid = Math.abs(r.s - (o.x0 + o.x1) / 2), good = mid <= clamp((o.x1 - o.x0) * 0.07, 0.14, 0.3);
-    r.vx = r.vy = 0; r.mode = 'stand';
+    const o = r.L.things[i], v = Math.min(r.vy, r.hit); r.on = i; r.s = r.x - ox; r.y = o.y + oy; r.stay = r.left = r.vx = r.vy = 0;
+    const edge = r.edge = Math.min(r.s - o.x0, o.x1 - r.s), mid = Math.abs(r.s - (o.x0 + o.x1) / 2), good = mid <= clamp((o.x1 - o.x0) * 0.07, 0.14, 0.3);
+    if (o.bad) { down(r, o.bad); return; }
+    if (edge < 0 && tips(r)) return;
+    r.mode = 'stand';
     if (o.crumble && r.broken[i] === undefined) r.broken[i] = r.t;
     if (i === r.L.end) { r.mode = 'won'; r.tell('won', edge, good, v); return; }
     r.tell('land', edge, good, v, o);
     if (!o.spring && r.t - r.want < R.SOON) { r.want = -9; tap(r); }
+  }
+
+  // A pile of books that lies on the floor by now.
+  const gone = (r, o) => !!o.crumble && r.broken[o.i] !== undefined && r.t - r.broken[o.i] >= o.crumble;
+
+  // It stands when there is something under both halves of its foot. If not, it tips over to the empty side and falls, unless a quick tap saves it.
+  function tips(r) {
+    let left = false, right = false;
+    for (const o of r.L.things) {
+      const [ox, oy] = moved(o, r.t), a = o.x0 + ox - r.x, b = o.x1 + ox - r.x; if (o.lamp || gone(r, o) || Math.abs(o.y + oy - r.y) > 0.06) continue;
+      if (a < R.EASY && b > -R.FOOT) left = true; if (b > -R.EASY && a < R.FOOT) right = true;
+    }
+    if (left && right) return false;
+    r.mode = 'tip'; r.tipT = 0; r.way = right ? -1 : 1; r.tell('edge', r.way); return true;
   }
 
   function step(r, dt) {
@@ -160,13 +174,13 @@
       const o = L.things[r.on]; r.stay += dt; if (o.belt && (o.belt < 0 ? r.s > o.x0 + R.END : r.s < o.x1 - R.END)) r.s += o.belt * dt;
       const [ox, oy] = moved(o, r.t); r.x = r.s + ox; r.y = o.y + oy;
       // A drawer that closes: the cupboard it slides into holds the bottle back.
-      if (o.mx) for (const p of L.things) if (p !== o && !p.lamp && p.y > r.y + R.STEP && p.b < r.y + 0.8) { const px = moved(p, r.t)[0], a = p.x0 + px - 0.16, b = p.x1 + px + 0.16; if (r.x > a && r.x < b) { r.s += (r.x < (a + b) / 2 ? a : b) - r.x; r.x = r.s + ox; } }
-      if (r.s < o.x0 - R.EASY || r.s > o.x1 + R.EASY) { r.mode = 'tip'; r.tipT = 0; r.way = r.s > o.x1 ? 1 : -1; r.tell('edge', r.way); return; }
+      if (o.mx) for (const p of L.things) if (p !== o && !p.lamp && p.y > r.y + 0.3 && p.b < r.y + 0.8) { const px = moved(p, r.t)[0], a = p.x0 + px - 0.16, b = p.x1 + px + 0.16; if (r.x > a && r.x < b) { r.s += (r.x < (a + b) / 2 ? a : b) - r.x; r.x = r.s + ox; } }
+      if ((r.s < o.x0 || r.s > o.x1) && tips(r)) return;
       if (o.spring && r.stay >= R.PRESS) { leap(r, o.spring); r.tell('boing', o); return; }
       if (o.cat && r.stay >= o.cat) { down(r, 'cat', 1); return; }
       if (o.crumble && r.t - r.broken[r.on] >= o.crumble) { down(r, 'books'); return; }
     } else if (r.mode === 'tip') {
-      const o = L.things[r.on]; r.tipT += dt; r.y = o.y + moved(o, r.t)[1];
+      const o = L.things[r.on], [ox, oy] = moved(o, r.t); r.tipT += dt; r.x = r.s + ox; r.y = o.y + oy;
       if (r.tipT >= R.SAVE) { down(r, 'edge', r.way); return; }
     } else air(r, dt);
     if (r.mode === 'down') return;
@@ -176,7 +190,7 @@
     }
   }
 
-  // How much too low it may come in and still get on top. A bad thing lifts nothing up: there it slides down in front, and one more flip can still save it.
+  // How much too low it may come in and still get on top. In front of a bad thing it slides down, and one more flip can still save it.
   const lip = (o) => (o.bad ? 0.02 : R.STEP);
 
   function air(r, dt) {
@@ -186,16 +200,18 @@
     const near = [], tops = []; let best = null;
     for (const o of all) {
       if (r.x < o.x0 - Math.abs(o.mx) - 0.4 || r.x > o.x1 + Math.abs(o.mx) + 0.4) continue;
-      if (o.crumble && r.broken[o.i] !== undefined && r.t - r.broken[o.i] >= o.crumble) continue; // It lies on the floor by now.
+      if (gone(r, o)) continue;
       const [ox, oy] = moved(o, r.t), a = o.x0 + ox, b = o.x1 + ox, top = o.y + oy; near.push([o, a, b, top, o.b + oy]);
       // On to its top. A top that comes up by itself counts too.
       if (o.lamp) continue; const was = o.T ? o.y + moved(o, r.t - dt)[1] : top;
-      const out = o.bad ? 0.05 : R.EASY; if (r.vy <= (top - was) / dt + 0.01 && r.y <= top && y0 >= was - lip(o) && r.x >= a - out && r.x <= b + out) {
-        tops.push(o); const inside = Math.min(r.x - a, b - r.x) - (o.bad ? 2 * R.EASY : 0); // Half on the counter and half on the stove: that still counts as the counter.
-        if (!best || inside > best.inside) best = { o, ox, oy, inside }; // Where two pieces stand side by side it lands on the one that is more under it.
+      const out = o.bad ? 0.05 : R.FOOT; if (r.vy <= (top - was) / dt + 0.01 && r.y <= top && y0 >= was - lip(o) && r.x >= a - out && r.x <= b + out) {
+        tops.push(o); const inside = Math.min(r.x - a, b - r.x) - (o.bad ? 2 * R.BURN : 0);
+        if (!best || inside > best.inside) best = { o, ox, oy, inside, front: a - r.x }; // Where two pieces stand side by side it lands on the one that is more under it.
       }
     }
-    if (best && best.o.bad && r.left && r.late < R.LATE) { r.late += dt; r.y = best.o.y + best.oy; r.vy = 0; r.wall = false; return; }
+    if (best && best.o.bad && r.left && r.late < R.LATE) { r.late += dt; r.x -= r.v * dt; r.y = best.o.y + best.oy; r.vx = r.vy = 0; r.wall = false; return; }
+    // Only the front of its foot is on the near edge: it skims on, as fast as it flew, until its middle is on it too.
+    if (best && !best.o.bad && best.front > -0.05) { r.hit = Math.min(r.hit, r.vy); r.y = best.o.y + best.oy; r.vy = 0; r.vx = r.v; r.wall = false; return; }
     if (best) { land(r, best.o.i, best.ox, best.oy); return; }
     for (const [o, a, b, top, low] of near) {
       if (tops.includes(o)) continue;
@@ -207,7 +223,7 @@
       if (r.x < a + 0.3 && o.all) { r.on = o.i; r.x = r.s = a - 0.1; r.y = Math.max(0, r.y); down(r, o.bad); return; }
       if (r.x < a + 0.3) { r.x = a - 0.16; held = true; if (!r.wall) r.tell('side', o); }
     }
-    r.wall = held; r.vx = held ? 0 : r.v; if (held && r.vy < 0) { r.left = 1; r.vy = Math.max(r.vy, -R.SLIDE); } // It slides down slowly, and gets its flip back.
+    r.wall = held; r.vx = held ? 0 : r.v; if (held && r.vy < 0) r.left = 1; // It falls down along that side, and gets its flip back: a quick tap can still save it.
     if (r.y <= 0) { r.y = 0; down(r, L.pools.some(([a, b]) => r.x > a && r.x < b) ? 'splash' : 'floor'); }
   }
 
@@ -226,9 +242,9 @@
     { name: 'BREAKFAST', map: 'table 0 4.5 at 2.9; chair 1; *1.9 5; table 1.3 3.6; chair 0.6; *1.4 5; counter 1.2 4; chair 1.2; *1.1 3.5; table 1.4 3.4; F 2.1' },
     { name: 'TOAST', map: 'counter 0 6.5 at 1.3; ^toaster 3.6; *7.9 2.7; table 2 4.2; *2 1.2; counter 1.1 6; ^toaster 3.4; *5.8 1; washer 2 2.9; F 2.4', tip: 'THE TOASTER THROWS YOU' },
     { name: 'BAR STOOLS', map: 'counter 0 3.6 at 3; stool 1.8 2; *0.5 5.2; stool 1.2 2; stool 1.5 2; *-1.2 5.2; counter 1 3.6; stool 1.8 2 3.2; stool 1.5 2; *1.3 2.7; F 1.6' },
-    { name: 'HOT STOVE', map: 'counter 0 4.5; stove 0 2.3; counter 0 3.7; *2.6 3.3; table 1.3 3.4; *0.7 1; counter 0.8 3.4; stove 0 2.1; counter 0 4; stove 0 2.2; *-0.2 2.7; counter 0 3.6; F 1.2', tip: 'HOT! IT MELTS THE BOTTLE' },
+    { name: 'HOT STOVE', map: 'counter 0 4.5; stove 0 2.3; counter 0 3.7; *2.6 3.3; table 1.3 3.4; *0.7 1; counter 0.8 3.4; stove 0 2.1; counter 0 4; stove 0 2.2; *-0.2 2.7; counter 0 3.6; F 0.8', tip: 'HOT! IT MELTS THE BOTTLE' },
     { name: 'TO THE TOP', map: 'table 0 3.6 at 2.2; washer 1; *0.8 4.3; shelf 0.9 2.6 5; fridge 0.8; *1.2 1; shelf 1.4 2.4 4.4; *0.9 1.9; table 1.2 3.4; counter 1.8 3; F 2' },
-    { name: 'THE BIG BREAKFAST', map: 'counter 0 8.2; ^pot 3; ^toaster 6.6; *5.2 1.2; stove 0 2.3; counter 0 4.4; ^micro 1.6; stool 1.8 2; *-0.5 2.7; table 1.7 4.7; ^cereal 2.3 1.3; stove 0.5 1.8; counter 0 6; ^toaster 3.4; *5.7 1.9; F 2.2 3' },
+    { name: 'THE BIG BREAKFAST', map: 'counter 0 8.2; ^pot 3; ^toaster 6.6; *5.2 1.2; stove 0 2.3; counter 0 4.4; ^micro 1.6; stool 1.8 2; *-0.5 2.7; table 1.7 4.7; ^cereal 2.3 1.3; stove 0.5 1.8; counter 0 6; ^toaster 3.4; *5.7 1.9; F 0.9 3' },
     // 9-16: the living room.
     { name: 'COUCH', map: 'tv 0 4.4 at 3.7; coffee 1.3 2.8; *3.5 5.2; sofa 1.5 6.7; *2 3.3; glass 0.4 2.1; sofa 0.6 5.6; *2.8 1.2; F 1.4', tip: 'GLASS BREAKS' },
     { name: 'BASS', map: 'bookcase 0 4.5 3.6; speaker 1.4; speaker 1.6; *-0.15 1.7; speaker 1.9; coffee 1.6 3.4; *-2.4 2.7; speaker 1.4 1.7 3.6; bookcase 2 3 4.4; *2 1.2; speaker 2; F 2.4', tip: 'SPEAKERS BOUNCE' },
@@ -254,15 +270,15 @@
     { name: 'WOBBLY BOOKS', map: 'tdesk 0 4.5; books 1.4 1.6 2.8; *-2.2 5.2; sdesk 1.4; books 1.9 1.6 3.4; books 2 1.6 2.6; *-0.7 5.2; cubby 1.3 3; books 1.9 1.5 4.2; books 1.7 1.5 3.2; *-2.8 1.9; F 1.8', tip: 'THE BOOKS FALL OVER' },
     { name: 'THE FAN', map: 'tdesk 0 4.5; fan 2.5 2.2; *1.45 5.2; cubby 1.9 3; *1 1.2; fan 0.4 1.8; locker 1.5 1.8 5.2; sdesk 0.9 2.4; fan 1.3; *-2.05 4.3; cubby 1.6 3.5; F 2.4', tip: 'THE FAN BLOWS YOU UP' },
     { name: 'LOCKERS', map: 'cubby 0 3.4 at 2.2; locker 0.7 1.9 4.6; locker 1.6 1.7 5.6; *2.85 1.7; locker 1.3 1.9 6.6; bin 0.5 1.4; sdesk 0.5; *-1 4.1; cubby 1 2.9; locker 1.6 1.6 5; books 1.5 1.6 3.6; *-0.25 3.3; F 1.8' },
-    { name: 'BOOK FAIR', map: 'tdesk 0 3.6 at 2.8; books 1.5 1.5 3; !lamp 1.9 1.6 7.8; books 2 1.6 3; *-0.25 1.7; fan 2.2 2.2; books 2 1.9 3.4; *0.2 4.3; books 1.3 1.9 3; sdesk 1.8 2.4; !lamp 1.8 1.8 7.7; books 1.1 1.9 2.4; fan 1.4; *-2.05 2.7; F 1.8' },
+    { name: 'BOOK FAIR', map: 'tdesk 0 3.6 at 2.8; books 1.5 1.5 3; !lamp 1.9 1.6 7.8; books 2 1.6 3; *-0.25 1.7; fan 2.2 2.4; books 1.3 2.4 3; *0.2 3.6; books 1.3 1.9 3; sdesk 1.8 2.4; !lamp 1.8 1.8 7.7; books 1.1 1.9 2.4; fan 1.4; *-2.05 2.7; F 1.5' },
     { name: 'LAST BELL', map: 'tdesk 0 3 at 1.4; schair 1.4; cart 2.4 2.4 @1.4 0 4; *-0.4 1.2; books 1.9 1.7 3.4; fan 1.7 2.6; locker 1.8 1.7 4.8; *1.3 1.9; bin 0.5 1.4; sdesk 0.5 2.5 3.1 cat; sdesk 1.2 2.3 3; !lamp 1.4 1.6 7.6; cart 2.2 2.6 @1 0 4; *-0.4 1.2; F 2.4' },
     // 33-40: the garden.
     { name: 'TRAMPOLINE', map: 'picnic 0 4.5; tramp 1.6; *1.3 5.2; barrel 0.9; tramp 1.7 4; tramp 1.9 4; *-2.4 4.3; stump 2 1.6; picnic 1.4 3; *0 1.2; F 2', tip: 'HIGH IN THE SKY' },
     { name: 'BARBECUE', map: 'picnic 0 4.6; grill 0.4 2; picnic 0.4 3.6; *2.1 1.2; cooler 1.5 2.4; grill 0.3 1.7; barrel 0.3 2.1 2.4; *0.9 4.3; grill 0.4 1.9; tramp 0.4 4.2; *0.8 2.7; F 1.6', tip: 'THE GRILL IS HOT' },
     { name: 'POOL PARTY', map: 'bench 0 4.5; pool 13.8; float 1.4 2.6 0.5 @0 0.15 3; float 1.4 2.6 0.5 @0.8 0 4; *0.2 4.1; float 1.9 2.6 0.5 @1 0 4 0.5; cooler 2.4 2.6; *3.3 4.2; pool 8.3; float 2.1 2.6 0.5 @1 0 4; barrel 2 2 2; *1.3 1.2; F 1.8', tip: 'DO NOT GET WET' },
-    { name: 'SWINGS', map: 'picnic 0 4.5; swing 2.2 2.1 2.4 @1.5 0 4 0 6; *2.5 2.7; barrel 2.3 1.9; *1.85 4.1; swing 2.6 2.2 2.4 @1.4 0 3.6 0 6; swing 3 2.2 2.4 @1.4 0 3.6 0.5 6; *0 3.3; picnic 1.8 3; F 1.8' },
+    { name: 'SWINGS', map: 'picnic 0 4.5; swing 2.2 2.1 2.4 @1.5 0 4 0 6; *2.5 2.7; barrel 2.3 1.9; *1.85 3.8; swing 2.6 2.2 2.4 @1.4 0 3.6 0 6; swing 3 2.2 2.4 @1.4 0 3.6 0.5 6; *0 3.3; picnic 1.8 3; F 1.8' },
     { name: 'SPRINKLERS', map: 'picnic 0 4.5; sprinkler 2.3; barrel 2.3; !umbrella 2.4 2.6 7.4; stump 2.6 1.6 2; *-0.2 4.1; sprinkler 1.3; sprinkler 1.8; *-2.15 4.3; cooler 1.4 2.4 2.6; grill 0.5 2; bench 0.3 2.3; !umbrella 0.6 2 6.4; *3.6 3.8; F 0.6' },
-    { name: 'CATS IN THE GARDEN', map: 'bench 0 3 1.9 at 2.4; picnic 0.8 3.4 3.2 cat 2.6; *0.2 3.5; cactus 0.2 1.3; barrel 0.4 2.2 2.6 cat 2.6; tramp 1.9 4; *2.3 3.5; cooler 1.7 2.8 1.9; swing 1.4 2.1 2.6 @1.2 0 3.6 0 6; bench 2 2.8 1.9 cat 2.6; *-0.2 2.7; stump 2 2 3 cat 2.6; cactus 0.5 1.4; F 0.4 3', tip: 'THE CACTUS PRICKS' },
+    { name: 'CATS IN THE GARDEN', map: 'bench 0 3 1.9 at 2.4; picnic 0.8 3.4 3.2 cat 2.6; *0.2 3.5; cactus 0.15 1.3; barrel 0.15 2.4 2.6 cat 2.6; tramp 1.9 4; *2.3 3.5; cooler 1.7 2.8 1.9; swing 1.4 2.1 2.6 @1.2 0 3.6 0 6; bench 2 2.8 1.9 cat 2.6; *-0.2 2.7; stump 1.8 2.2 3 cat 2.6; cactus 0.5 1.4; F 0.4 3', tip: 'THE CACTUS PRICKS' },
     { name: 'STUMPS', map: 'bench 0 3 at 2.4; stump 2 1.8 1.6; stump 1.2 1.9 2.6; *1.3 4.3; fire 0.4 1.7; stump 0.4 2 1.6; *-0.8 2.5; cactus 0.4 1.3; stump 0.3 1.9 2.6; stump 1 1.8 3.4; stump 1.2 2 2; *-2.7 5; fire 0.4 1.7; F 0.5', tip: 'SIT BY THE FIRE, NOT IN IT' },
     { name: 'THE LAST FLIP', map: 'picnic 0 3 at 2.5; tramp 1.5 3.9; barrel 1.3 1.8 3; *1.9 5; pool 9.3; float 2 2.5 0.5 @0 0.15 3.6; swing 2.2 2.6 2.4 @1 0 3.6 0.25 6; cooler 2.2 2.6 2.6; *3.1 1; stump 1.4 1.8 2.6 cat 2.6; sprinkler 1.4; stump 1.4 1.7 3.4; cactus 0.5 1.4; tramp 0.4 4; *1.4 1.2; fire 0.35 1.4; F 0.3 3' },
   ];
@@ -870,7 +886,7 @@
   /* ---------- What is only for show ---------- S: where the camera is, how the bottle turns, what flies about. */
   let S = null;
   const freshLooks = () => {
-    const k = S || {}, r = game.run; S = { t: k.t || 0, rest: 0, cx: r.x + view.lead, cy: view.mid, zoom: 1, lead: view.lead, top: 0, set: false, ang: 0, w: 0, lean: 0, leanV: 0, slosh: 0, sloshV: 0, fly: null, body: null, broke: -1, bits: [], trail: [], melt: 0, fade: k.fade || 0, good: 0, hop: 0, pull: [0, 0] };
+    const k = S || {}, r = game.run; S = { t: k.t || 0, rest: 0, cx: r.x + view.lead, cy: view.mid, zoom: 1, lead: view.lead, top: 0, set: false, ang: 0, w: 0, lean: 0, leanV: 0, slosh: 0, sloshV: 0, fly: null, body: null, broke: -1, bits: [], trail: [], melt: 0, fade: k.fade || 0, good: 0, hop: 0 };
     if (G && G.built === game.level) { for (const c of G.caps) c.got = 0; for (const s of G.stacks) { s.fell = false; s.wob = 0; s.books = s.start.map((q) => ({ ...q })); } for (const c of G.cats) { c.hit = 0; c.x = c.home; } for (const s of G.spins) { s.on = false; s.v = 0; } for (const q of G.panes) q.g.visible = true; for (const a of G.acts) { a.press = a.v = a.swing = a.sv = 0; } }
   };
   const bit = (o) => { if (S.bits.length < 260) S.bits.push({ kind: 'dot', x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, g: 9, life: 0.6, t: 0, r: 0.08, a: fizz(0, 6.28), va: 0, c: '#fff', ...o }); };
@@ -900,8 +916,8 @@
     if (r.mode === 'air' && S.fly) { const f = S.fly; S.ang = lerp(f.from, f.goal, clamp((r.t + game.rest - f.t0) / f.len, 0, 1)); S.w = dt > 0 ? (S.ang - was) / dt : 0; }
     else if (r.mode === 'tip') { S.leanV += S.lean * 53 * dt; S.lean += S.leanV * dt; } else if (r.mode !== 'down') { S.ang = S.w = S.lean = S.leanV = 0; }
     if (S.body) { const b = S.body; tumble(b, dt); if (b.leak > 0 && S.broke < 0) { b.leak -= dt; const q = BOTTLES[game.bottle].wet; for (let n = 0; n < 3; n++) bit({ x: b.x, y: b.y, z: b.z, vx: fizz(-3.4, 3.4), vy: fizz(0, 4), vz: fizz(-1, 2), g: 20, c: q ? q[n % 2] : '#ffffff', r: fizz(0.045, 0.085), life: 0.5 }); } } if (S.broke >= 0) shards(dt);
-    // A bottle that only just got on to an edge: it slides on to it quickly, first up and then in. Down a side it scrapes.
-    S.pull[0] *= Math.exp(-17 * dt); S.pull[1] *= Math.exp(-34 * dt); if (r.mode === 'air' && r.wall && r.vy < 0 && Math.random() < dt * 45) bit({ kind: 'puff', x: r.x + 0.17, y: r.y + fizz(0.1, 0.8), z: 0.2, vx: fizz(-0.9, -0.2), vy: fizz(0.4, 1.4), g: 0, drag: 3, c: 'rgba(255,255,255,.8)', r: fizz(0.05, 0.09), life: 0.35 });
+    // Down a side it scrapes.
+    if (r.mode === 'air' && r.wall && r.vy < 0 && Math.random() < dt * 45) bit({ kind: 'puff', x: r.x + 0.17, y: r.y + fizz(0.1, 0.8), z: 0.2, vx: fizz(-0.9, -0.2), vy: fizz(0.4, 1.4), g: 0, drag: 3, c: 'rgba(255,255,255,.8)', r: fizz(0.05, 0.09), life: 0.35 });
     // The water swings back to level, pulled along by the bottle when that turns.
     const drag = r.mode === 'air' ? clamp(S.w * 0.06, -0.75, 0.75) : 0, th = BOTTLES[game.bottle].thick; S.sloshV += ((drag - S.slosh) * (th ? 90 : 170) - S.sloshV * (th ? 9 : 5)) * dt; S.slosh = clamp(S.slosh + S.sloshV * dt, -1.1, 1.1);
     if (r.mode === 'down' && r.why === 'hot') S.melt = Math.min(1, S.melt + dt * 2.4); if (r.mode === 'won') S.hop += dt;
@@ -928,7 +944,7 @@
       const h = Math.min(0.005, dt); b.vy -= R.G * h; b.x += b.vx * h; b.y += b.vy * h; b.a += b.w * h; b.z += b.vz * h; const C = Math.cos(b.a), Q = Math.sin(b.a); b.hits = 0;
       for (const [u, v] of CORNERS) {
         const rx = u * C - v * Q, ry = u * Q + v * C, x = b.x + rx, y = b.y + ry; let nx = 0, ny = 0, deep = 0; if (y < 0) { smash(b); return; }
-        if (Math.abs(b.z) < 0.9) for (const o of L.things) { if (o.lamp || o.i === S.gone || o.crumble && game.run.broken[o.i] !== undefined && t - game.run.broken[o.i] > o.crumble) continue; const [ox, oy] = moved(o, t), a = o.x0 + ox, e = o.x1 + ox, top = o.y + oy, low = o.b + oy; if (x <= a || x >= e || y >= top || y <= low) continue; const up = top - y, left = x - a, right = e - x, m = Math.min(up, left, right); if (m > 0.6) continue; if (m === up) { nx = 0; ny = 1; } else if (m === left) { nx = -1; ny = 0; } else { nx = 1; ny = 0; } deep = m; }
+        if (Math.abs(b.z) < 0.9) for (const o of L.things) { if (o.lamp || o.i === S.gone || gone(game.run, o)) continue; const [ox, oy] = moved(o, t), a = o.x0 + ox, e = o.x1 + ox, top = o.y + oy, low = o.b + oy; if (x <= a || x >= e || y >= top || y <= low) continue; const up = top - y, left = x - a, right = e - x, m = Math.min(up, left, right); if (m > 0.6) continue; if (m === up) { nx = 0; ny = 1; } else if (m === left) { nx = -1; ny = 0; } else { nx = 1; ny = 0; } deep = m; }
         if (!deep) continue; const vx = b.vx - b.w * ry, vy = b.vy + b.w * rx, vn = vx * nx + vy * ny, rn = rx * ny - ry * nx; b.x += nx * deep * 0.5; b.y += ny * deep * 0.5; b.hits++; if (vn >= 0) continue;
         const bounce = vn < -1.4 ? 0.38 : 0, j = -(1 + bounce) * vn / (1 + rn * rn / 0.1); b.vx += j * nx; b.vy += j * ny; b.w += rn * j / 0.1; const tx = -ny, ty = nx, vt = (b.vx - b.w * ry) * tx + (b.vy + b.w * rx) * ty, rt = rx * ty - ry * tx, f = clamp(-vt / (1 + rt * rt / 0.1), -0.35 * j, 0.35 * j); b.vx += f * tx; b.vy += f * ty; b.w += rt * f / 0.1; b.vz *= 0.93;
         if (vn < -2.2 && S.t - (b.said || -1) > 0.09) { b.said = S.t; snd.clonk(-vn); dust(x, Math.max(0, y), 5); }
@@ -949,14 +965,17 @@
   }
 
   // Where the bottle is drawn: its foot, and how far it is turned.
+  // How far down it can be drawn just before it lands: not into the thing that is right under it.
+  function lowest(r, x) {
+    let y = -1; if (r.vy < 0) for (const o of r.L.things) { const [ox, oy] = moved(o, r.t), top = o.y + oy; if (top > y && top <= r.y + 0.001 && x > o.x0 + ox - R.FOOT && x < o.x1 + ox + R.FOOT && !o.lamp && !gone(r, o)) y = top; } return y;
+  }
   function pose() {
     const r = game.run, b = S.body; if (b) return { x: b.x + Math.sin(b.a) * MID, y: b.y - Math.cos(b.a) * MID, z: b.z, a: b.a };
-    let x = r.x, y = r.y, a = S.ang; if (r.why === 'hot' && r.L.things[r.on].k === 'fire') y -= Math.min(1, S.melt * 1.6) * (y - 0.3); if (r.mode === 'air') { x += r.vx * game.rest; y += r.vy * game.rest; return { x: x + Math.sin(a) * MID, y: y + MID - Math.cos(a) * MID, z: 0, a }; }
+    let x = r.x, y = r.y, a = S.ang; if (r.why === 'hot' && r.L.things[r.on].k === 'fire') y -= Math.min(1, S.melt * 1.6) * (y - 0.3); if (r.mode === 'air') { x += r.vx * game.rest; y = Math.max(y + r.vy * game.rest, lowest(r, x)); return { x: x + Math.sin(a) * MID, y: y + MID - Math.cos(a) * MID, z: 0, a }; }
     const o = r.on >= 0 ? r.L.things[r.on] : null; if (o && r.mode === 'stand' && (o.T || o.belt)) { const [ox, oy] = moved(o, r.t + game.rest); x += ox - moved(o, r.t)[0]; y = o.y + oy; } const act = o && G ? G.acts.find((q) => q.m === o.model) : null; if (act && act.press) y -= act.press * (GIVE[o.k] || 0) * o.model.h;
     if (o && o.k === 'swing') { const m = o.model, w = Math.asin(m.mx / m.len) * Math.sin((r.t / m.T + m.ph) * TAU), px = m.x0 + m.w / 2, sx = r.s - px; x = px + sx * Math.cos(w) + m.len * Math.sin(w); y = m.y + m.len + sx * Math.sin(w) - m.len * Math.cos(w); a += w; }
-    if (r.mode === 'stand' || r.mode === 'won') { x += S.pull[0]; y += S.pull[1]; }
     // Over an edge: it turns round that edge.
-    if (r.mode === 'tip' && S.lean) { const ox = moved(o, r.t)[0], p = clamp((r.way > 0 ? o.x1 : o.x0) + ox - x, -0.17, 0.17); return { x: x + p - p * Math.cos(S.lean), y: y - p * Math.sin(S.lean), z: 0, a: S.lean }; } return { x, y, z: 0, a };
+    if ((r.mode === 'tip' || r.why === 'edge') && S.lean) { const ox = moved(o, r.t)[0], p = clamp((r.way > 0 ? o.x1 : o.x0) + ox - x, -0.17, 0.17); return { x: x + p - p * Math.cos(S.lean), y: y - p * Math.sin(S.lean), z: 0, a: S.lean }; } return { x, y, z: 0, a };
   }
 
   // Puts everything in its place for this picture and draws it.
@@ -1230,11 +1249,11 @@
       if (what === 'boing') { snd.boing(a.k); takeOff(false); const q = act(a); if (q) { q.v = -22; if (q.toast) for (const t of q.toast) Object.assign(t, { up: true, v: 7.5 + Math.random(), w: 5 + Math.random() * 3 }); } }
       if (what === 'land' || what === 'won') {
         // It stands still at once. Right in the middle: a small ring and a note, higher and higher for every one in a row.
-        const o = what === 'won' ? on : d, q = act(o); snd.land(o.k, Math.abs(c) * 0.6); S.pull = r.pull.slice(); S.fly = null; S.sloshV += 6; if (q && o.spring) q.v += 30; if (o.spring) return; if (G && G.built === this.level) for (const s of G.spins) if (s.m === o.model) s.on = true;
+        const o = what === 'won' ? on : d, q = act(o); snd.land(o.k, Math.abs(c) * 0.6); S.fly = null; S.sloshV += 6; if (q && o.spring) q.v += 30; if (o.spring) return; if (G && G.built === this.level) for (const s of G.spins) if (s.m === o.model) s.on = true;
         if (b) { S.good++; snd.good(S.good); bit({ kind: 'ring', x: r.x, y: r.y + 0.04, r: 1.3, g: 0, life: 0.4, c: '#ffffff' }); if (Arcade.stat && S.good === 5) Arcade.stat('flipperfect'); } else S.good = 0;
       }
       if (what === 'won') { snd.won(); for (let i = 0; i < 110; i++) bit({ kind: 'conf', x: r.x + (i % 2 ? 1 : -1) * 1.6, y: r.y - 0.2, z: fizz(-0.5, 1), vx: (i % 2 ? -1 : 1) * fizz(-0.6, 3.4), vy: fizz(6, 14), vz: fizz(-1.5, 2), g: 8.5, drag: 0.5, life: fizz(1.6, 3), r: fizz(0.07, 0.14), va: fizz(-9, 9), c: PARTY[i % 6] }); this.done(); }
-      if (what === 'edge') { snd.edge(); S.fly = null; S.ang = 0; S.lean = -a * 0.035; S.leanV = -a * 0.3; }
+      if (what === 'edge') { snd.edge(); S.fly = null; S.ang = 0; S.lean = -a * 0.04; S.leanV = -a * (0.5 + 4 * clamp(-r.edge, 0, R.FOOT)); } // The further out, the faster it goes over.
       if (what === 'cap') { snd.cap(); S.capAt[a] = S.rest; burst(b.x, b.y, 0, 10, ['#ff3f5c', '#ffd23f', '#fff'], 4.5, { kind: 'star', r: 0.09, va: 6 }); }
       if (what === 'bump') { snd.bump(); const q = act(a); if (q) q.sv = 2.4; bumped(); }
       if (what === 'side') { snd.side(); bumped(); }
@@ -1250,7 +1269,7 @@
       if (why === 'bin') { snd.bin(); const q = G && G.built === this.level && G.acts.find((o) => o.m === on.model); if (q) q.sv = -3; for (let i = 0; i < 7; i++) bit({ kind: 'shard', x: (on.x0 + on.x1) / 2 + fizz(-0.35, 0.35), y: on.y - 0.1, z: fizz(-0.3, 0.3), vx: fizz(-1.6, 1.6), vy: fizz(4, 7), g: 13, drag: 0.8, c: i % 3 ? '#ffffff' : '#ffe08a', r: fizz(0.12, 0.19), life: fizz(0.8, 1.1), va: fizz(-7, 7) }); S.body = { ...body, vy: -5, into: [clamp(r.x, (on.x0 + on.x1) / 2 - 0.2, (on.x0 + on.x1) / 2 + 0.2), on.y - 1.3] }; return; }
       if (why === 'wet') { snd.splash(); for (let i = 0; i < 26; i++) bit({ x: r.x, y: on.y - 0.1, z: 0, vx: fizz(-2.4, 2.4), vy: fizz(3, 8), vz: fizz(-1.4, 2), g: 19, c: i % 3 ? '#8fdcff' : '#ffffff', r: fizz(0.05, 0.12), life: 0.9 }); S.body = { ...body, x: clamp(r.x, on.x0 + 0.6, on.x1 - 0.6), wet: true, level: on.y - 0.12, lie: -1.2 }; return; }
       if (why === 'splash') { snd.splash(); for (let i = 0; i < 34; i++) bit({ x: r.x, y: 0.1, z: 0, vx: fizz(-3, 3), vy: fizz(3, 9), vz: fizz(-2, 2.5), g: 17, c: i % 3 ? '#8fdcff' : '#ffffff', r: fizz(0.06, 0.14), life: 1 }); for (let i = 0; i < 2; i++) bit({ kind: 'ring', x: r.x, y: 0.08, r: 1.8 + i, g: 0, life: 0.6 + i * 0.25, c: '#ffffff' }); S.body = { ...body, y: -0.25, wet: true, lie: -1.25, vx: 1.4 }; return; }
-      if (why === 'floor') { smash({ ...body, vx: r.wall ? 0 : R.V }); return; }
+      if (why === 'floor') { smash({ ...body, vx: r.wall ? 0 : r.v }); return; }
       // Over the edge it goes on turning round that edge. The cat pushes it off to the front.
       if (why === 'edge') Object.assign(body, { w: S.leanV, vx: -S.leanV * MID * Math.cos(a), vy: S.leanV * -MID * Math.sin(a) }); if (why === 'books') Object.assign(body, { vx: 0.4, w: -1.6 });
       if (why === 'cat') { snd.meow(); Object.assign(body, { vx: 2, vy: 3, vz: 3.8, w: -7 }); } S.body = body;
@@ -1267,14 +1286,14 @@
     },
 
     update(dt) {
-      if (!G) return; if (this.page) { S.rest += dt; return; } if (this.tapped) { this.tapped = false; this.act(); } const r = this.run;
+      if (!G || !G.on) return; if (this.page) { S.rest += dt; return; } if (this.tapped) { this.tapped = false; this.act(); } const r = this.run;
       this.rest += dt; while (this.rest >= DT) { step(r, DT); this.rest -= DT; } looks(dt); if (r.mode === 'stand' || r.mode === 'down') this.rest = Math.min(this.rest, DT);
     },
     again() { const f = this.falls + 1; this.start(this.level); this.falls = f; S.fade = 1; },
     // A tap that is not on a button.
     act() { const r = this.run; if (r.mode === 'won') { if (S.hop > 0.9) this.go(); return; } if (r.mode === 'down') { if (this.since() > 0.3) this.again(); return; } tap(r); },
     // A press that turns out to be on a small button of the picture (point() comes right after it) is not a flip.
-    press(down) { this.untouched = false; if (down) this.tapped = !this.page; this.pressed = down; }, // A quick tap can be over before the next update(): lifting the finger must not take it back.
+    press(down) { if (!G || !G.on) return; this.untouched = false; if (down) this.tapped = !this.page; this.pressed = down; }, // A quick tap can be over before the next update(): lifting the finger must not take it back.
     point(p) {
       this.over = null; for (const h of hits) if (p.x >= h.x && p.x <= h.x + h.w && p.y >= h.y && p.y <= h.y + h.h) this.over = h.id; if (!this.pressed) return; this.pressed = false; const id = this.over;
       if (id) { this.tapped = false; this.click(id); } else if (this.tapped) { this.tapped = false; this.act(); }
@@ -1289,7 +1308,7 @@
       if (/^b\d/.test(id)) { const i = Number(id.slice(1)); if (BOTTLES[i].need <= this.total()) { this.bottle = i; this.curB = i; this.store(); this.page = ''; if (this.run.flips || this.run.mode !== 'stand') this.start(this.level); } }
     },
     key(e, down) {
-      const c = e.code; if (!down) return;
+      const c = e.code; if (!down || !G || !G.on) return; // Nothing to press while it is still loading.
       if (this.page) {
         const levels = this.page === 'levels', cols = levels ? columns() : view.tall ? 3 : 6, n = levels ? LEVELS.length : BOTTLES.length, d = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: cols, ArrowUp: -cols }[c], k = levels ? 'cur' : 'curB';
         if (d) { const q = this[k] + d; if (q >= 0 && q < n) this[k] = q; } else if (c === 'Enter' || c === 'Space') { if (!e.repeat) this.click((levels ? 'l' : 'b') + this[k]); } else if (c === 'Escape' || c === 'KeyL' || c === 'KeyB') this.click('close'); return;
@@ -1300,7 +1319,9 @@
 
     draw() {
       const g = Arcade.ctx, W = view.W, H = view.H; hits = []; if (!G && T && !failed) setup();
-      if (!G || !S) { g.fillStyle = '#c5eae3'; g.fillRect(0, 0, W, H); words(g, failed ? "3D DIDN'T LOAD" : 'LOADING...', W / 2, H / 2, 40); if (failed) words(g, T ? "THIS DEVICE CAN'T SHOW 3D GAMES" : 'CHECK YOUR CONNECTION AND TRY AGAIN', W / 2, H / 2 + 44, 20); return; }
+      // Its graphics get ready bit by bit, so that the page doesn't stand still (see "3D games get ready" in js/arcade.js). on: how far that is.
+      const on = failed || !S ? 0 : ready3d(G && G.r, G && G.scene, G && G.cam, () => scene(0)); if (G) G.on = on === 1;
+      if (on < 1) { g.fillStyle = '#c5eae3'; g.fillRect(0, 0, W, H); words(g, failed ? "3D DIDN'T LOAD" : 'LOADING...', W / 2, H / 2, 40); if (!failed) bar3d(on, W / 2, H / 2 + 32); if (failed) words(g, T ? "THIS DEVICE CAN'T SHOW 3D GAMES" : 'CHECK YOUR CONNECTION AND TRY AGAIN', W / 2, H / 2 + 44, 20); return; }
       const now = performance.now(), dt = Math.min(0.1, (now - (G.last || now)) / 1000); G.last = now;
       // A phone that can't keep up gets a lighter picture (see quality()). Judged on 3 seconds of play, not a number of frames. Arcade.gfx.step takes it back if it doesn't help.
       if (dt > 0) { G.watch += dt; G.lag = G.lag * 0.97 + dt * 0.03; if (G.watch > 3 && Arcade.gfx && Arcade.gfx.step) { const q = Arcade.gfx.step('bottleflip', G, G.lag, 1 / 38); if (q !== G.q) { quality(q); G.lag = 1 / 60; } G.watch = 0; } }
