@@ -1229,8 +1229,8 @@
     level: 0, falls: 0, page: '', over: null, cur: 0, curB: 0, bottle: 0, had: 0, opened: -1, rest: 0,
 
     reset() { if (failed && !T) load3d(); this.save = loadSave(); this.page = ''; this.bottle = BOTTLES[this.save.bottle].need <= this.total() ? this.save.bottle : 0; this.start(this.save.at); this.untouched = true; },
-    // Closing the game gives the 3D picture's memory back (see Arcade.free3d). draw() builds it again next time.
-    stop() { lastQ = null; if (G) { if (Arcade.free3d) Arcade.free3d(G.r); G = null; } },
+    // Closing the game gives the 3D picture's memory back (see Arcade.free3d). draw() builds it again next time, and tries again if it could not before.
+    stop() { lastQ = null; if (T) failed = false; if (G) { if (Arcade.free3d) Arcade.free3d(G.r); G = null; } },
     total() { let n = 0; for (const k in this.save.caps) n += count(this.save.caps[k]); return n; },
     cleared() { return Math.max(Object.keys(this.save.caps).length, elsewhere()); },
     // The last bottle that is open but was never looked at.
@@ -1290,8 +1290,10 @@
       this.rest += dt; while (this.rest >= DT) { step(r, DT); this.rest -= DT; } looks(dt); if (r.mode === 'stand' || r.mode === 'down') this.rest = Math.min(this.rest, DT);
     },
     again() { const f = this.falls + 1; this.start(this.level); this.falls = f; S.fade = 1; },
+    // R: the level from its start. A try that had begun counts as a miss, so that the skip button comes for keyboard players too.
+    redo() { if (this.run.flips && this.run.mode !== 'won') this.again(); else this.start(this.level); },
     // A tap that is not on a button.
-    act() { const r = this.run; if (r.mode === 'won') { if (S.hop > 0.9) this.go(); return; } if (r.mode === 'down') { if (this.since() > 0.3) this.again(); return; } tap(r); },
+    act() { const r = this.run; if (!G || !G.on) return; if (r.mode === 'won') { if (S.hop > 0.9) this.go(); return; } if (r.mode === 'down') { if (this.since() > 0.3) this.again(); return; } tap(r); },
     // A press that turns out to be on a small button of the picture (point() comes right after it) is not a flip.
     press(down) { if (!G || !G.on) return; this.untouched = false; if (down) this.tapped = !this.page; this.pressed = down; }, // A quick tap can be over before the next update(): lifting the finger must not take it back.
     point(p) {
@@ -1313,7 +1315,7 @@
         const levels = this.page === 'levels', cols = levels ? columns() : view.tall ? 3 : 6, n = levels ? LEVELS.length : BOTTLES.length, d = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: cols, ArrowUp: -cols }[c], k = levels ? 'cur' : 'curB';
         if (d) { const q = this[k] + d; if (q >= 0 && q < n) this[k] = q; } else if (c === 'Enter' || c === 'Space') { if (!e.repeat) this.click((levels ? 'l' : 'b') + this[k]); } else if (c === 'Escape' || c === 'KeyL' || c === 'KeyB') this.click('close'); return;
       }
-      if (e.repeat) return; this.untouched = false; if (c === 'KeyL') this.click('levels'); else if (c === 'KeyB') this.click('bottles'); else if (c === 'KeyR') this.start(this.level); else if (KEYS.includes(c)) this.act();
+      if (e.repeat) return; this.untouched = false; if (c === 'KeyL') this.click('levels'); else if (c === 'KeyB') this.click('bottles'); else if (c === 'KeyR') this.redo(); else if (KEYS.includes(c)) this.act();
     },
     esc() { if (!this.page) return false; this.click('close'); return true; }, // Esc closes the page first, not the game.
 
